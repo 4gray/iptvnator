@@ -1,0 +1,237 @@
+<section class="settings-group storage" id="storage">
+    <header class="settings-group__header">
+        <h2>{{ 'SETTINGS.NAV_STORAGE' | translate }}</h2>
+        <p>{{ 'SETTINGS.STORAGE.SUBTITLE' | translate }}</p>
+    </header>
+
+    @if (facade.view(); as view) {
+        <section class="settings-section">
+            <div
+                class="settings-card storage-summary"
+                data-setting-id="storage-usage"
+            >
+                <div class="storage-summary__head">
+                    <div class="storage-summary__total">
+                        <strong data-test-id="storage-total">{{
+                            formatBytes(view.totalBytes)
+                        }}</strong>
+                        @if (facade.freeDiskBytes(); as free) {
+                            <span>{{
+                                'SETTINGS.STORAGE.FREE_ON_DISK'
+                                    | translate: { size: formatBytes(free) }
+                            }}</span>
+                        }
+                    </div>
+                    <div class="storage-summary__actions">
+                        <button
+                            type="button"
+                            mat-button
+                            [disabled]="
+                                facade.state() === 'loading' ||
+                                facade.busy() !== null
+                            "
+                            (click)="facade.load()"
+                            data-test-id="storage-recalculate"
+                        >
+                            @if (facade.state() === 'loading') {
+                                <mat-spinner diameter="16" />
+                            } @else {
+                                <mat-icon aria-hidden="true">refresh</mat-icon>
+                            }
+                            {{ 'SETTINGS.STORAGE.RECALCULATE' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            mat-button
+                            (click)="facade.revealDataDirectory()"
+                        >
+                            <mat-icon aria-hidden="true">folder_open</mat-icon>
+                            {{ 'SETTINGS.STORAGE.OPEN_FOLDER' | translate }}
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    class="storage-bar"
+                    role="img"
+                    [class.storage-bar--focused]="highlighted() !== null"
+                    [attr.aria-label]="'SETTINGS.STORAGE.BAR_LABEL' | translate"
+                >
+                    @for (row of view.rows; track row.kind) {
+                        @if (row.bytes > 0) {
+                            <span
+                                class="storage-bar__segment"
+                                [class.storage-bar__segment--on]="
+                                    highlighted() === row.kind
+                                "
+                                [attr.data-part]="row.kind"
+                                [style.flex-grow]="row.bytes"
+                            ></span>
+                        }
+                    }
+                </div>
+
+                <p class="storage-summary__path">
+                    {{ facade.dataDirectory() }}
+                </p>
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <ul class="settings-card storage-parts">
+                @for (row of view.rows; track row.kind) {
+                    @let open = isExpanded(row.kind);
+                    <li
+                        class="storage-part"
+                        [attr.data-part]="row.kind"
+                        [attr.data-setting-id]="'storage-' + row.kind"
+                        (mouseenter)="highlighted.set(row.kind)"
+                        (mouseleave)="highlighted.set(null)"
+                        (focusin)="highlighted.set(row.kind)"
+                        (focusout)="highlighted.set(null)"
+                    >
+                        <div class="storage-part__row">
+                            <button
+                                type="button"
+                                class="storage-part__main"
+                                [disabled]="row.items.length === 0"
+                                [attr.aria-expanded]="
+                                    row.items.length > 0 ? open : null
+                                "
+                                (click)="toggle(row.kind)"
+                            >
+                                <mat-icon
+                                    class="storage-part__chevron"
+                                    aria-hidden="true"
+                                    [class.storage-part__chevron--open]="open"
+                                    [class.storage-part__chevron--none]="
+                                        row.items.length === 0
+                                    "
+                                    >chevron_right</mat-icon
+                                >
+                                <span
+                                    class="storage-swatch"
+                                    aria-hidden="true"
+                                ></span>
+                                <span class="storage-part__text">
+                                    <span class="storage-part__name">{{
+                                        row.labelKey | translate
+                                    }}</span>
+                                    <span class="storage-part__desc">{{
+                                        row.descriptionKey | translate
+                                    }}</span>
+                                </span>
+                                <span class="storage-part__size">{{
+                                    formatBytes(row.bytes)
+                                }}</span>
+                            </button>
+                            @if (row.action && row.actionLabelKey) {
+                                <button
+                                    type="button"
+                                    mat-flat-button
+                                    class="storage-part__action"
+                                    [disabled]="isActionDisabled(row)"
+                                    [attr.aria-busy]="isRowBusy(row)"
+                                    (click)="facade.runAction(row)"
+                                    [attr.data-test-id]="
+                                        'storage-action-' + row.kind
+                                    "
+                                >
+                                    @if (isRowBusy(row)) {
+                                        <mat-spinner diameter="16" />
+                                    }
+                                    {{ row.actionLabelKey | translate }}
+                                </button>
+                            }
+                        </div>
+
+                        @if (open && row.items.length > 0) {
+                            <ul class="storage-items">
+                                @for (item of row.items; track item.id) {
+                                    <li class="storage-item">
+                                        <span class="storage-item__text">
+                                            <span class="storage-item__name">{{
+                                                item.label
+                                            }}</span>
+                                            @if (item.count !== undefined) {
+                                                <span
+                                                    class="storage-item__count"
+                                                    >{{
+                                                        'SETTINGS.STORAGE.ITEM_COUNT'
+                                                            | translate
+                                                                : {
+                                                                      count: formatCount(
+                                                                          item.count
+                                                                      ),
+                                                                  }
+                                                    }}</span
+                                                >
+                                            }
+                                        </span>
+                                        <span class="storage-item__size">{{
+                                            row.estimated
+                                                ? ('SETTINGS.STORAGE.ABOUT'
+                                                  | translate
+                                                      : {
+                                                            size: formatBytes(
+                                                                item.bytes
+                                                            ),
+                                                        })
+                                                : formatBytes(item.bytes)
+                                        }}</span>
+                                        @if (facade.canClearItem(row)) {
+                                            <button
+                                                type="button"
+                                                mat-button
+                                                [disabled]="
+                                                    facade.busy() !== null ||
+                                                    item.bytes <
+                                                        clearableMinBytes ||
+                                                    facade.isItemLocked(
+                                                        row,
+                                                        item
+                                                    )
+                                                "
+                                                [attr.aria-busy]="
+                                                    facade.busy() === item.id
+                                                "
+                                                (click)="
+                                                    facade.clearItem(row, item)
+                                                "
+                                            >
+                                                @if (
+                                                    facade.busy() === item.id
+                                                ) {
+                                                    <mat-spinner
+                                                        diameter="16"
+                                                    />
+                                                }
+                                                {{
+                                                    (row.kind === 'xtream'
+                                                        ? 'SETTINGS.STORAGE.CLEAR_CATALOG'
+                                                        : 'SETTINGS.STORAGE.CLEAR'
+                                                    ) | translate
+                                                }}
+                                            </button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    } @else if (facade.state() === 'error') {
+        <app-state-view
+            size="panel"
+            variant="error"
+            [heading]="'SETTINGS.STORAGE.MEASURE_FAILED' | translate"
+        />
+    } @else {
+        <div class="settings-card storage-measuring" role="status">
+            <mat-spinner diameter="24" />
+            <span>{{ 'SETTINGS.STORAGE.MEASURING' | translate }}</span>
+        </div>
+    }
+</section>

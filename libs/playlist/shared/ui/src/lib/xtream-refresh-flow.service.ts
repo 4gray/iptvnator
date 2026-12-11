@@ -150,10 +150,24 @@ export class XtreamRefreshFlowService {
         });
     }
 
-    private async runRefresh(
+    /**
+     * Drops the cached catalog without importing it again, to free disk
+     * space (Settings → Storage). The user data is parked exactly as for a
+     * refresh, so the import that runs when the source is next opened
+     * restores it. Resolves to whether the catalog was deleted.
+     */
+    clearCatalog(
         item: PlaylistMeta,
         reporter: XtreamRefreshProgressReporter
-    ): Promise<void> {
+    ): Promise<boolean> {
+        return this.runRefresh(item, reporter, false);
+    }
+
+    private async runRefresh(
+        item: PlaylistMeta,
+        reporter: XtreamRefreshProgressReporter,
+        reimport = true
+    ): Promise<boolean> {
         // The shared registry also holds deletes, the startup auto-refresh
         // and M3U refreshes from either entry point.
         if (
@@ -161,7 +175,7 @@ export class XtreamRefreshFlowService {
             this.activity.isBusy(item._id) ||
             reporter.isBusy(item._id)
         ) {
-            return;
+            return false;
         }
 
         const operationId =
@@ -178,15 +192,20 @@ export class XtreamRefreshFlowService {
             // catalog at all until the cooldown expires. Both entry points
             // reach the reset through here, which is the point of the shared
             // flow — see docs/architecture/host-connectivity-guard.md.
-            await resetHostConnectivityGuard(this.dataService, item.serverUrl);
+            if (reimport) {
+                await resetHostConnectivityGuard(
+                    this.dataService,
+                    item.serverUrl
+                );
 
-            // Show immediate feedback — deletion can take several seconds for
-            // large playlists.
-            this.notifications.info(
-                'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.STARTED',
-                undefined,
-                { duration: 'short' }
-            );
+                // Show immediate feedback — deletion can take several seconds
+                // for large playlists.
+                this.notifications.info(
+                    'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.STARTED',
+                    undefined,
+                    { duration: 'short' }
+                );
+            }
             await reporter.waitForVisibleProgress?.();
 
             // Migrate an older parked favorite list before replacing its state.
@@ -274,13 +293,15 @@ export class XtreamRefreshFlowService {
 
             // Recovery is durable before deletion. Current positions remain in
             // their own store; the cache policy never rewinds them on retry.
-            const updateDate = Date.now();
-            await Promise.all([
+            const deleteCatalog =
                 this.databaseService.deleteXtreamPlaylistContent(item._id, {
                     operationId,
                     contentTypes: item.xtreamContentTypes,
                     onEvent: (event) => reporter.report(run, event),
-                }),
+                });
+            const updateDate = Date.now();
+            await Promise.all([
+                deleteCatalog,
                 this.databaseService.updateXtreamPlaylistDetails({
                     id: item._id,
                     updateDate,
@@ -299,6 +320,11 @@ export class XtreamRefreshFlowService {
                 () => ({ items: 1 })
             );
 
+            // The new update date is what makes an already opened account
+            // bootstrap again; a plain clear stops here and leaves the import
+            // to whenever the account is next opened.
+            if (!reimport) return true;
+
             // Navigate to the playlist to trigger re-import
             const section = getXtreamContentRoute(item.xtreamContentTypes);
             await this.router.navigate([
@@ -307,13 +333,18 @@ export class XtreamRefreshFlowService {
                 item._id,
                 ...(section ? [section] : []),
             ]);
+            return true;
         } catch (error) {
             if (!isDbAbortError(error)) {
                 console.error('Error refreshing Xtream playlist:', error);
-                this.notifications.error(
-                    'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR'
-                );
+                // The storage page reports its own failure.
+                if (reimport) {
+                    this.notifications.error(
+                        'HOME.PLAYLISTS.REFRESH_XTREAM_DIALOG.ERROR'
+                    );
+                }
             }
+            return false;
         } finally {
             this.setRunning(item._id, false);
             release();

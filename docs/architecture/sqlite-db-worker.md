@@ -89,6 +89,7 @@ Keep SQL-heavy logic here so the worker entry remains a thin dispatcher:
 11. `apps/electron-backend/src/app/database/operations/epg-mapping.operations.ts`
 12. `apps/electron-backend/src/app/database/operations/title-sources.operations.ts`
 13. `apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts`
+14. `apps/electron-backend/src/app/database/operations/storage-usage.operations.ts`
 
 Focused helpers in the same directory keep the operation modules and dispatcher
 small:
@@ -904,6 +905,18 @@ Missing support fails restore with the pending snapshot retained; it does not
 switch ordinary Xtream storage or backup export away from SQLite. Deferred
 catalog import can still seed newly imported categories from pending visibility
 state before that restore pass runs.
+
+### Storage usage and compaction
+
+1. `DB_GET_STORAGE_USAGE`
+2. `DB_COMPACT_DATABASE`
+
+Both are main-dispatched: the renderer calls `STORAGE_GET_USAGE` and
+`STORAGE_COMPACT_DATABASE`, and `events/storage.events.ts` forwards them to the
+worker. Measurement reads `dbstat` in aggregate mode and never writes.
+Compaction runs `VACUUM` and a truncating WAL checkpoint on the writer
+connection, so it queues behind other worker operations like any write. See
+[Storage usage](storage-usage.md).
 
 ## SQLite Concurrency Rules
 

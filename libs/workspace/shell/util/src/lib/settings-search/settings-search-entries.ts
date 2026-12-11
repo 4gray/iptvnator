@@ -1,5 +1,6 @@
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
+import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
 import { SettingsSearchEntry } from './settings-search.types';
 
 const DASHBOARD_KEYWORDS = ['dashboard', 'home', 'rail', 'row'];
@@ -338,6 +339,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['android', 'layout', 'diagnostics', 'debugging', 'reset'],
         requires: ['android-settings'],
     },
+    ...STORAGE_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'import-export-data',
         section: 'backup',

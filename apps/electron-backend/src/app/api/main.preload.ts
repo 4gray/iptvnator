@@ -1222,6 +1222,13 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_SET_TMDB_METADATA', entry),
     dbGetTmdbCacheStats: () => ipcRenderer.invoke('DB_GET_TMDB_CACHE_STATS'),
     dbClearTmdbMetadata: () => ipcRenderer.invoke('DB_CLEAR_TMDB_METADATA'),
+    storageGetUsage: () => ipcRenderer.invoke('STORAGE_GET_USAGE'),
+    storageCompactDatabase: () =>
+        ipcRenderer.invoke('STORAGE_COMPACT_DATABASE'),
+    storageClearImageCache: () =>
+        ipcRenderer.invoke('STORAGE_CLEAR_IMAGE_CACHE'),
+    storageRevealDataDirectory: () =>
+        ipcRenderer.invoke('STORAGE_REVEAL_DATA_DIRECTORY'),
     dbMatchTitles: (titles: string[]) =>
         ipcRenderer.invoke('DB_MATCH_TITLES', titles),
     // VOD multi-source

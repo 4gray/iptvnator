@@ -675,4 +675,62 @@ describe('XtreamRefreshFlowService', () => {
         expect(router.navigate).not.toHaveBeenCalled();
         expect(consoleErrorSpy).toHaveBeenCalled();
     });
+    describe('clearCatalog', () => {
+        it('parks the user data and deletes the catalog without re-importing it', async () => {
+            const { reporter, calls } = createReporter();
+
+            await expect(
+                service.clearCatalog(createPlaylistMeta(), reporter)
+            ).resolves.toBe(true);
+
+            expect(calls[0]).toBe('begin');
+            expect(calls[calls.length - 1]).toBe('end');
+            expect(
+                localStorage.getItem('xtream-restore-playlist-1')
+            ).not.toBeNull();
+            expect(
+                databaseService.setAppState.mock.invocationCallOrder[0]
+            ).toBeLessThan(
+                databaseService.deleteXtreamPlaylistContent.mock
+                    .invocationCallOrder[0]
+            );
+            // No navigation or toast, but the update date moves so an account
+            // that is already open in this session imports again.
+            expect(router.navigate).not.toHaveBeenCalled();
+            expect(snackBar.open).not.toHaveBeenCalled();
+            expect(
+                databaseService.updateXtreamPlaylistDetails
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({ id: 'playlist-1' })
+            );
+            expect(store.dispatch).toHaveBeenCalledTimes(1);
+            expect(dataService.sendIpcEvent).not.toHaveBeenCalled();
+        });
+
+        it('resolves false and leaves the toast to the caller when the delete fails', async () => {
+            jest.spyOn(console, 'error').mockImplementation();
+            databaseService.deleteXtreamPlaylistContent.mockRejectedValue(
+                new Error('Delete failed')
+            );
+
+            await expect(
+                service.clearCatalog(
+                    createPlaylistMeta(),
+                    createReporter().reporter
+                )
+            ).resolves.toBe(false);
+            expect(snackBar.open).not.toHaveBeenCalled();
+        });
+
+        it('skips a source that already has a run in flight', async () => {
+            const { reporter } = createReporter({ isBusy: () => true });
+
+            await expect(
+                service.clearCatalog(createPlaylistMeta(), reporter)
+            ).resolves.toBe(false);
+            expect(
+                databaseService.deleteXtreamPlaylistContent
+            ).not.toHaveBeenCalled();
+        });
+    });
 });

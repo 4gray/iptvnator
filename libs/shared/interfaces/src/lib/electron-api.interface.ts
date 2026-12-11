@@ -81,6 +81,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    CompactDatabaseResult,
+    StorageUsage,
+} from './storage-usage.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -1355,6 +1359,12 @@ export interface ElectronBridgeApi {
     dbClearTmdbMetadata: () => Promise<
         ElectronBridgeResult & { deleted: number }
     >;
+    /** Settings → Storage: disk space by part, measured on demand. */
+    storageGetUsage: () => Promise<StorageUsage>;
+    /** Returns free database pages to the file system (`VACUUM`). */
+    storageCompactDatabase: () => Promise<CompactDatabaseResult>;
+    storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
+    storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
     dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
