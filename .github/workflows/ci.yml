@@ -50,6 +50,11 @@ jobs:
               if: github.event_name == 'pull_request'
               run: node tools/release/build-release-notes.mjs --validate
 
+            # The webOS/Tizen package version must equal package.json's release
+            # version (a release cut runs tv-version.mjs --apply).
+            - name: TV package version follows the release
+              run: node tools/release/tv-version.mjs --check
+
             # Labels are fetched live rather than read from the (stale) event
             # payload, so applying `no-release-note` or `cross-platform-e2e`
             # and re-running works without a new push. Policy lives in

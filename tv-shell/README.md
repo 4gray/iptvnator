@@ -345,23 +345,40 @@ and actual playlist titles.
 The `Build TV shell APK` workflow runs on pull requests and `master` pushes that
 touch `tv-shell/` (artifact only) and on demand (**Actions → Build TV shell APK
 → Run workflow**; tick `create_release` to also publish a GitHub release
-`tv-shell-v0.1.0-N`). The release is a **pre-release never marked "Latest"**
+`tv-shell-v<version>-N`). The release is a **pre-release never marked "Latest"**
 unless you untick `prerelease`: keep it on in the IPTVnator repository itself,
 where a Latest release without the desktop updater's files would break
 auto-update; a fork publishing for its own users can untick it. It builds the PWA
 (`pnpm nx build web --configuration=pwa`, as the Docker image does), checks the
 parser fixtures against the installed parser, drives that PWA with the two
 remote-control suites in Chromium (screenshots are uploaded when one fails),
-runs the backend tests, assembles the release APK and uploads
-`iptvnator-tv-shell-0.1.0-<sha>.apk`.
+runs the backend tests, assembles the release APK, checks its native libraries
+for 16 KB page support (a Google Play requirement) and uploads
+`iptvnator-tv-shell-<version>-<sha>.apk`. With the release key secrets it also
+uploads the Android App Bundle (`.aab`) for Google Play.
+
+Version: `versionName` is the IPTVnator release version from the root
+`package.json` on its release tag (`0.27.0` when run on `v0.27.0`), otherwise
+the desktop nightly version (`0.26.1-nightly.20261211.42`, see
+`tools/release/nightly-version.mjs`). Local builds use the bare `package.json`
+version. The `versionCode` is the commit time in minutes, so every build
+upgrades the previous one and Google Play always sees a higher code.
 
 Signing: without secrets the APK is signed with the **versioned debug key**
 (`android/app/debug.keystore`, password `android`), which is conventional, not
 secret, and stable across builds, so newer builds install over older ones. Add
 the `TVSHELL_KEYSTORE_B64` (base64 keystore), `TVSHELL_KEYSTORE_PASSWORD`,
-`TVSHELL_KEY_ALIAS` and `TVSHELL_KEY_PASSWORD` secrets for a release key. The
-`versionCode` is the commit time in minutes, so every build upgrades the
-previous one.
+`TVSHELL_KEY_ALIAS` and `TVSHELL_KEY_PASSWORD` secrets for a release key; it is
+also the Google Play upload key (Play App Signing re-signs the bundle with the
+app signing key Google holds). An APK from GitHub and one from Google Play then
+have different signers and do not update each other: switching needs a
+reinstall.
+
+Google Play: the application ID is `com.fourgray.iptvnator` (permanent once
+published; the Java namespace and the `org.tvshell.iptvnator://` OAuth callback
+scheme are unchanged), `targetSdk` is 36 as Play requires since 2026-08-31, and
+predictive back is opted out (`enableOnBackInvokedCallback="false"`) so the
+remote's Back key still reaches the shell.
 
 The Android startup mark, legacy and adaptive launcher icons, and TV banner use
 the shared IPTVnator artwork. Regenerate them with
@@ -403,7 +420,7 @@ includes the matching FFmpeg source archive with its artifacts.
 3. **ADB** (from a PC on the same network):
    ```bash
    adb connect 192.168.x.x        # the stick's IP: Settings → My Fire TV → About → Network
-   adb install -r iptvnator-tv-shell-0.1.0-xxxxxxx.apk
+   adb install -r iptvnator-tv-shell-<version>-xxxxxxx.apk
    ```
 4. Start *IPTVnator*. Add a source: **Sources → Add M3U / Add
    Xtream / Add Stalker**; OK on a text field opens the Fire TV keyboard.
@@ -554,7 +571,7 @@ tv-shell/
 ## Status and limitations
 
 - Experimental; tested on a Fire TV Stick Lite (Fire OS 7, 1 GB). Generic icon
-  and banner; `versionName` is bumped by hand.
+  and banner.
 - Only `http`/`https` provider URLs; no EPG, downloads or embedded MPV (PWA
   limits).
 - Playlists and portal answers larger than an eighth of the app's memory (about
@@ -580,7 +597,8 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 - **"App not installed" / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`**: the installed
   APK was signed with another key (a local build, another fork). Uninstall it
   first (Settings → Applications → Manage installed applications, or
-  `adb uninstall org.tvshell.iptvnator`); builds from this repository share one
+  `adb uninstall com.fourgray.iptvnator`, or `org.tvshell.iptvnator` for builds
+  before 0.27); builds from this repository share one
   key and update each other with `adb install -r`.
 - **Downloader refuses to install**: enable *Apps from unknown sources* (or
   *Install unknown apps → Downloader*) in Developer options and use the direct

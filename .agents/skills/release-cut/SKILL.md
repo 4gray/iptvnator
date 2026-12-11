@@ -26,7 +26,7 @@ pnpm run i18n:check
 
 ## Generate
 
-1. Set `package.json.version`.
+1. Set `package.json.version`; sync TV: `node tools/release/tv-version.mjs --apply`.
 2. Run `pnpm run release:notes:changelog`; review the updated changelog and
    `tools/release/release-index.json`. Check it with `pnpm run release:index:check`.
 3. Minor release: run `pnpm run release:notes:blog` and finish every editorial
@@ -47,7 +47,7 @@ pnpm run i18n:check
 Steps 5 and 6 read note files: run before `--consume`. The index retains metadata;
 consumption requires matching notes. Publish announcements manually after release.
 
-`--consume` deletes note files. Stage only release-owned files: `package.json`, `CHANGELOG.md`, the index,
+`--consume` deletes note files. Stage only release-owned files: `package.json`, `apps/tv/public/appinfo.json`, `CHANGELOG.md`, the index,
 release JSONs and website post/assets. Stage consumed notes with
 `git add -A -- .changes`, then commit and create the exact tag.
 

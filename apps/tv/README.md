@@ -58,9 +58,10 @@ directly on the TV.
 
 For Samsung, follow the [Tizen guide](tizen/README.md) to build, sign and install
 a `.wgt` package in Developer Mode. The steps below cover LG webOS and its
-locally built `.ipk` package. The TV application has its own package version,
-declared in [`public/appinfo.json`](public/appinfo.json), independently of the
-desktop app.
+locally built `.ipk` package. The TV package version in
+[`public/appinfo.json`](public/appinfo.json) follows the IPTVnator release
+version in the root `package.json`; a release cut updates both
+(`node tools/release/tv-version.mjs --apply`) and CI checks that they match.
 
 ### 1. Optional: prepare the backend
 
