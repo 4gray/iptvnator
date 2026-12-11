@@ -231,8 +231,9 @@ jobs:
           test -f "$APK"
 
           # Google Play requires 16 KB page support for native code (Android 15+
-          # targets): every LOAD segment of the bundled .so files aligned to at least
-          # 16 KB, and the uncompressed libraries 16 KB aligned inside the APK.
+          # targets): every LOAD segment of the 64-bit .so files (arm64-v8a, x86_64;
+          # 32-bit ABIs never run with 16 KB pages) aligned to at least 16 KB, and the
+          # uncompressed libraries 16 KB aligned inside the APK.
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "${BUILD_TOOLS}zipalign" -c -P 16 4 "$APK"
           READELF=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf | tail -1)
@@ -247,7 +248,7 @@ jobs:
                 BAD=1
               fi
             done
-          done < <(find "$LIBS" -name '*.so')
+          done < <(find "$LIBS/lib/arm64-v8a" "$LIBS/lib/x86_64" -name '*.so' 2>/dev/null)
           test "$BAD" = 0
 
           VERSION="$TVSHELL_VERSION_NAME"
