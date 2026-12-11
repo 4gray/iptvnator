@@ -1131,6 +1131,12 @@ The viewport DOM element reserves `--embedded-mpv-controls-height` (64 px;
 the controls strip — including the in-dock panels — is always DOM and always
 reachable for hover-to-reveal.
 
+A host layout can also reserve a start-edge strip with
+`--embedded-mpv-native-inset-start`. The live layouts set it to 52 px while
+their collapsed-sidebar handle (`.sidebar-restore`) floats over the top-left
+corner, so the handle is drawn instead of hidden under the native video
+(#1571). Frame-copy and fullscreen ignore it.
+
 For frame-copy, `boundsProvider` always returns the measured full host bounds:
 there is no `HIDDEN_BOUNDS` or reserved dock height. Dialogs
 and controls layer naturally over the canvas, while bounds sync still updates
