@@ -1,0 +1,233 @@
+import {
+    afterNextRender,
+    computed,
+    DestroyRef,
+    inject,
+    Injector,
+    linkedSignal,
+    type AfterRenderRef,
+    type Signal,
+} from '@angular/core';
+import {
+    PLAYBACK_SNIFF_BYTES,
+    PlaybackDiagnosticCode,
+    type PlaybackDiagnostic,
+    type PlaybackUrlSourceKind,
+    resolvePlaybackUrlSourceKind,
+    sniffPlaybackSourceKind,
+} from '@iptvnator/playback/util';
+import {
+    type ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
+import { STREAM_HEAD_READER } from './stream-head-reader';
+import {
+    sameLiveTransport,
+    type WebPlayerLiveAutoFormat,
+} from './web-player-live-auto-format';
+
+/** The format stage this one runs after (Xtream live Auto HLS -> TS). */
+export type UpstreamFormatStage = Pick<
+    WebPlayerLiveAutoFormat,
+    'playback' | 'pending' | 'started' | 'tryFallback'
+>;
+
+import type { StreamHeadReader } from './stream-head';
+
+export type { StreamHead, StreamHeadReader } from './stream-head';
+
+/** Failures where the wrong engine is a plausible cause; never network/DRM. */
+const SNIFFABLE_CODES: ReadonlySet<string> = new Set([
+    PlaybackDiagnosticCode.UnsupportedContainer,
+    PlaybackDiagnosticCode.UnknownPlaybackError,
+    PlaybackDiagnosticCode.MediaDecodeError,
+]);
+
+const WEB_PLAYERS: ReadonlySet<VideoPlayer> = new Set([
+    VideoPlayer.Html5Player,
+    VideoPlayer.VideoJs,
+    VideoPlayer.ArtPlayer,
+]);
+
+interface SniffState {
+    readonly attempted: boolean;
+    readonly started: boolean;
+    readonly pending: boolean;
+    readonly sourceKind: PlaybackUrlSourceKind | null;
+}
+
+/**
+ * Picks the web engine from the response after the URL-chosen one failed
+ * (#1959, #2429).
+ *
+ * Engines are chosen from the URL shape, and IPTV URLs lie: an extensionless
+ * `/live/u/p/1` serving HLS, a `.htm?token` page serving HLS, or a Dispatcharr
+ * `?output_format=mp4` channel serving MP4 all reach the wrong engine. The
+ * first attempt stays exactly what the URL rule picks, so nothing that plays
+ * today changes. Only when it fails before the first frame with a container-
+ * shaped error are the stream's first bytes read once; if they name another
+ * engine, playback restarts once with that engine. A URL hint such as
+ * `output_format` is never trusted on its own: a Redirect channel declares
+ * `mp4` and serves MPEG-TS.
+ *
+ * It wraps the Xtream live Auto stage, which gets the first say on every
+ * failure, so the web player view sees a single format pipeline.
+ */
+export class WebPlayerSourceSniff {
+    private callback?: AfterRenderRef;
+    private abort?: AbortController;
+    private destroyed = false;
+    private readonly readHead: StreamHeadReader | null;
+    private readonly injector: Injector;
+    private readonly origin = linkedSignal({
+        source: () => this.deps.upstream.playback(),
+        computation: (
+            source,
+            previous?: { source: ResolvedPortalPlayback | null; value: symbol }
+        ) =>
+            previous && sameLiveTransport(source, previous.source)
+                ? previous.value
+                : Symbol(),
+    });
+    private readonly intent = computed(() => {
+        void this.deps.intent();
+        void this.deps.player();
+        return Symbol();
+    });
+    private readonly state = linkedSignal({
+        source: () => ({ key: this.deps.sessionKey(), origin: this.origin() }),
+        computation: (
+            source,
+            previous?: {
+                source: { key: string; origin: symbol };
+                value: SniffState;
+            }
+        ): SniffState => {
+            const same =
+                previous?.source.key === source.key &&
+                previous.source.origin === source.origin;
+            return {
+                attempted:
+                    previous?.source.key === source.key &&
+                    !!previous.value.attempted,
+                started:
+                    previous?.source.key === source.key &&
+                    !!previous.value.started,
+                pending: false,
+                sourceKind: same ? previous.value.sourceKind : null,
+            };
+        },
+    });
+    readonly pending = computed(() => this.state().pending);
+    /** True while either stage keeps the player empty. */
+    readonly busy = computed(
+        () => this.deps.upstream.pending() || this.state().pending
+    );
+    readonly sourceKind = computed(() => this.state().sourceKind);
+    readonly playback = computed(() => {
+        const playback = this.deps.upstream.playback();
+        const sourceKind = this.sourceKind();
+        return playback && sourceKind ? { ...playback, sourceKind } : playback;
+    });
+
+    /** `readHead` and `injector` default to injection (component fields). */
+    constructor(
+        private readonly deps: {
+            upstream: UpstreamFormatStage;
+            sessionKey: Signal<string>;
+            player: Signal<VideoPlayer>;
+            intent: () => unknown;
+            readHead?: StreamHeadReader | null;
+            injector?: Injector;
+        }
+    ) {
+        this.readHead =
+            deps.readHead !== undefined
+                ? deps.readHead
+                : inject(STREAM_HEAD_READER);
+        this.injector = deps.injector ?? inject(Injector);
+        this.injector.get(DestroyRef).onDestroy(() => this.destroy());
+    }
+
+    started(): void {
+        this.deps.upstream.started();
+        this.state.update((state) => ({ ...state, started: true }));
+    }
+
+    tryRecover(issue: PlaybackDiagnostic): boolean {
+        if (this.deps.upstream.tryFallback(issue)) return true;
+        const source = this.deps.upstream.playback();
+        const state = this.state();
+        const readHead = this.readHead;
+        if (
+            !readHead ||
+            this.destroyed ||
+            state.attempted ||
+            state.started ||
+            state.pending ||
+            !this.deps.sessionKey() ||
+            !source?.streamUrl ||
+            source.drm ||
+            // A single-use link would be spent by the extra request.
+            source.requiresFreshStreamUrl ||
+            !WEB_PLAYERS.has(this.deps.player()) ||
+            !SNIFFABLE_CODES.has(issue.code) ||
+            (issue.httpStatus !== undefined && issue.httpStatus >= 400)
+        )
+            return false;
+        const firstKind = resolvePlaybackUrlSourceKind(
+            source.streamUrl,
+            state.sourceKind
+        );
+        this.state.set({ ...state, attempted: true, pending: true });
+        const origin = this.origin();
+        const key = this.deps.sessionKey();
+        const intent = this.intent();
+        const abort = new AbortController();
+        this.abort?.abort();
+        this.abort = abort;
+        const current = () =>
+            !this.destroyed &&
+            !abort.signal.aborted &&
+            origin === this.origin() &&
+            key === this.deps.sessionKey();
+        // Render an empty application first: every web engine tears its
+        // loader down in ngOnDestroy, so the sniff never competes with the
+        // failed attempt for a per-account connection slot.
+        this.callback?.destroy();
+        this.callback = afterNextRender(
+            () => {
+                this.callback = undefined;
+                if (!current()) return;
+                void readHead(source, abort.signal)
+                    .catch(() => null)
+                    .then((response) => {
+                        if (!current()) return;
+                        const learned = sniffPlaybackSourceKind(
+                            response?.head?.subarray(0, PLAYBACK_SNIFF_BYTES),
+                            response?.contentType
+                        );
+                        this.state.update((value) => ({
+                            ...value,
+                            pending: false,
+                            sourceKind:
+                                learned &&
+                                learned !== firstKind &&
+                                intent === this.intent()
+                                    ? learned
+                                    : value.sourceKind,
+                        }));
+                    });
+            },
+            { injector: this.injector }
+        );
+        return true;
+    }
+
+    destroy(): void {
+        this.destroyed = true;
+        this.abort?.abort();
+        this.callback?.destroy();
+        this.callback = undefined;
+    }
+}

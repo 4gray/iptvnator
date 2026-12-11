@@ -118,6 +118,29 @@ describe('Video.js player setup', () => {
         ).toBe(false);
     });
 
+    it('changes source when only the learned source type changes', () => {
+        expect(
+            shouldChangeVjsSource(
+                {
+                    isLive: true,
+                    sources: [
+                        { src: 'https://example.test/1', type: 'video/mp2t' },
+                    ],
+                },
+                {
+                    isLive: true,
+                    sources: [
+                        {
+                            src: 'https://example.test/1',
+                            type: 'application/x-mpegURL',
+                        },
+                    ],
+                },
+                () => false
+            )
+        ).toBe(true);
+    });
+
     it('combines source identity and raw MPEG-TS live-mode changes', () => {
         const isMpegTsSource = jest.fn(() => true);
 
@@ -134,9 +157,9 @@ describe('Video.js player setup', () => {
                 isMpegTsSource
             )
         ).toBe(true);
-        expect(isMpegTsSource).toHaveBeenCalledWith(
-            'https://example.test/live.ts'
-        );
+        expect(isMpegTsSource).toHaveBeenCalledWith({
+            src: 'https://example.test/live.ts',
+        });
     });
 
     it('contains a failure from the optional quality selector', () => {

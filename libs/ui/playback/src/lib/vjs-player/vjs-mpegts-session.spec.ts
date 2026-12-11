@@ -46,6 +46,37 @@ describe('VjsMpegTsSession', () => {
         expect(session.isSupportedSource()).toBe(false);
     });
 
+    it('lets the chosen source type override the URL shape', () => {
+        const session = createSession().session;
+
+        expect(
+            session.isSupportedSource(
+                'https://example.test/live/user/pass/1',
+                'application/x-mpegURL'
+            )
+        ).toBe(false);
+        expect(
+            session.isSupportedSource(
+                'https://example.test/live/user/pass/1',
+                'video/mp4'
+            )
+        ).toBe(false);
+        expect(
+            session.isSupportedSource(
+                'https://example.test/live.m3u8',
+                'video/mp2t'
+            )
+        ).toBe(true);
+
+        isSupportedMock.mockReturnValue(false);
+        expect(
+            session.isSupportedSource(
+                'https://example.test/live/user/pass/1',
+                'video/mp2t'
+            )
+        ).toBe(false);
+    });
+
     it('attaches VOD playback to the explicit current Tech video', () => {
         const mpegTsPlayer = createMpegTsPlayer();
         createPlayerMock.mockReturnValue(mpegTsPlayer);

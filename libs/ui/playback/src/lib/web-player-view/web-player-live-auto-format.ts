@@ -148,7 +148,7 @@ export class WebPlayerLiveAutoFormat {
     }
 }
 
-function sameLiveTransport(
+export function sameLiveTransport(
     a: ResolvedPortalPlayback | null,
     b: ResolvedPortalPlayback | null
 ): boolean {
