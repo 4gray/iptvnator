@@ -75,8 +75,7 @@ describe('PlayerPictureStore', () => {
     it('moves picture lines from the saved extra MPV options when first created', async () => {
         extraOptions = 'network-timeout=15\ncontrast=10';
         const store = create();
-        await Promise.resolve();
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve));
         expect(store.values().contrast).toBe(10);
         expect(localStorage.getItem(PLAYER_PICTURE_MIGRATED_KEY)).toBe('1');
     });

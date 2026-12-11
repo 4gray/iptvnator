@@ -6,7 +6,6 @@ import {
     normalizePictureAdjustments,
     readPictureAdjustmentsFromExtraOptions,
 } from '@iptvnator/shared/interfaces/picture-adjustments';
-import { SettingsStore } from './settings-store.service';
 
 export const PLAYER_PICTURE_STORAGE_KEY = 'playerPicture';
 export const PLAYER_PICTURE_MIGRATED_KEY = 'playerPictureExtraOptionsMoved';
@@ -76,6 +75,9 @@ export class PlayerPictureStore {
     }
 
     private async adoptFromSettings(): Promise<void> {
+        // Loaded on demand so this entry point adds no static edge to the
+        // startup graph (the settings store is already loaded by then).
+        const { SettingsStore } = await import('./settings-store.service');
         const settings = this.injector.get(SettingsStore, null);
         if (!settings) {
             return;
