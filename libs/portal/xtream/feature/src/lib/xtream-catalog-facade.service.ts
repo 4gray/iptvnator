@@ -149,6 +149,10 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     }
 
     setContentSortMode(mode: PortalCatalogSortMode): void {
+        // Provider order is a server-sorted catalog's mode (Stalker).
+        if (mode === 'provider') {
+            return;
+        }
         if (!this.supportsRatingSort && isRatingSortMode(mode)) {
             return;
         }

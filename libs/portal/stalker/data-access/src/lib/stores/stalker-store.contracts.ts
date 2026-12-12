@@ -6,6 +6,7 @@ import {
     StalkerVodSeriesSeason,
     StalkerVodSource,
 } from '../models';
+import type { StalkerCatalogSortMode } from './features/with-stalker-selection.feature';
 
 export type StalkerContentType = 'vod' | 'series' | 'itv' | 'radio';
 
@@ -29,6 +30,7 @@ export interface StalkerSelectionStoreContract {
     selectedItvId(): string | undefined;
     page(): number;
     searchPhrase(): string;
+    contentSortMode(): StalkerCatalogSortMode;
     selectedItem(): StalkerVodSource | null | undefined;
 }
 

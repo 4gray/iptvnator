@@ -13,7 +13,8 @@ export type PortalCatalogSortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 export interface PortalCatalogPlaylistMeta {
     id: string;
@@ -101,6 +102,12 @@ export interface PortalCatalogFacade<
      * sort options + minimum-rating filter hide themselves in the UI.
      */
     readonly supportsRatingSort?: boolean;
+    /**
+     * Optional: the only sort modes this provider can apply, e.g. a
+     * server-sorted catalog. Unset offers every client-side mode except
+     * provider order.
+     */
+    readonly sortModes?: readonly PortalCatalogSortMode[];
     readonly minRating?: Signal<number | null>;
     /** Optional Movies-only watch status filter. Null selects every movie. */
     readonly supportsWatchStateFilter?: boolean;

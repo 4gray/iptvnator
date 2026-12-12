@@ -2110,11 +2110,13 @@
         "SORT_CUSTOM": "Własna kolejność",
         "SORT_DATE_DESC": "Data dodania (najnowsze pierwsze)",
         "SORT_DATE_ASC": "Data dodania (najstarsze pierwsze)",
+        "SORT_PROVIDER_ORDER": "Kolejność dostawcy",
         "SORT_NAME_ASC": "Nazwa A-Z",
         "SORT_NAME_DESC": "Nazwa Z-A",
         "SORT_TOP_RATED": "Najwyżej oceniane",
         "SORT_LOWEST_RATED": "Najniżej oceniane najpierw",
         "SORT_CHIP": {
+            "PROVIDER": "Dostawca",
             "NEWEST": "Najnowsze",
             "OLDEST": "Najstarsze",
             "TOP_RATED": "Najwyżej oceniane",

@@ -2110,11 +2110,13 @@
         "SORT_CUSTOM": "사용자 지정 순서",
         "SORT_DATE_DESC": "추가 날짜 (최신순)",
         "SORT_DATE_ASC": "추가 날짜 (오래된순)",
+        "SORT_PROVIDER_ORDER": "제공자 순서",
         "SORT_NAME_ASC": "이름 A-Z",
         "SORT_NAME_DESC": "이름 Z-A",
         "SORT_TOP_RATED": "평점 높은 순",
         "SORT_LOWEST_RATED": "평점 낮은 순",
         "SORT_CHIP": {
+            "PROVIDER": "제공자",
             "NEWEST": "최신순",
             "OLDEST": "오래된순",
             "TOP_RATED": "평점 높은 순",

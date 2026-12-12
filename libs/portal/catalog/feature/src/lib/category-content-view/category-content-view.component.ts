@@ -164,9 +164,14 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
             Number(this.hideWatched.active())
     );
     readonly sortOptions = computed(() =>
-        CATALOG_SORT_OPTIONS.filter(
-            (option) => !option.byRating || this.supportsRatingSort()
-        )
+        CATALOG_SORT_OPTIONS.filter((option) => {
+            const modes = this.catalog.sortModes;
+            if (modes) return modes.includes(option.mode);
+            return (
+                option.mode !== 'provider' &&
+                (!option.byRating || this.supportsRatingSort())
+            );
+        })
     );
     readonly activeSortLabels = computed(() =>
         catalogSortLabels(this.contentSortMode())

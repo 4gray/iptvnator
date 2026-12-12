@@ -9,7 +9,9 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import {
     buildStalkerSelectedVodItem,
+    isStalkerCatalogSortMode,
     isStalkerSeriesFlag,
+    STALKER_CATALOG_SORT_MODES,
     StalkerLinkFlagSource,
     StalkerStore,
     StalkerVodSource,
@@ -27,6 +29,8 @@ import { createStalkerCatalogPositions } from './stalker-catalog-positions';
 import { createStalkerCatalogWatchFilter } from './stalker-catalog-watch-filter';
 import { StalkerWorkspaceRouteSession } from './stalker-workspace-route-session.service';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+
+const SORT_STORAGE_KEY = 'stalker-category-sort-mode';
 
 @Injectable()
 export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
@@ -100,9 +104,17 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
         );
     });
     readonly categoryItemCount = computed(() => this.stalkerStore.totalCount());
-    readonly contentSortMode = computed<PortalCatalogSortMode | null>(
-        () => null
-    );
+    /**
+     * Portals order movie and series pages on the server, so the menu offers
+     * only the orders a portal knows: newest first, name A-Z and its own.
+     */
+    readonly sortModes = STALKER_CATALOG_SORT_MODES;
+    readonly contentSortMode = computed<PortalCatalogSortMode | null>(() => {
+        const type = this.contentType();
+        return type === 'vod' || type === 'series'
+            ? this.stalkerStore.contentSortMode()
+            : null;
+    });
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
         const playlist = this.stalkerStore.currentPlaylist();
         if (!playlist?._id) {
@@ -130,6 +142,10 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     }
 
     initialize(categoryId?: string | null): void {
+        const savedSortMode = localStorage.getItem(SORT_STORAGE_KEY);
+        if (isStalkerCatalogSortMode(savedSortMode)) {
+            this.stalkerStore.setContentSortMode(savedSortMode);
+        }
         this.clearSelectedItem();
         // The retained facade also returns from collections, whose watched
         // toggles and inline playback write persistence outside this snapshot.
@@ -207,8 +223,12 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
     }
 
     setContentSortMode(mode: PortalCatalogSortMode): void {
-        void mode;
-        // Stalker catalog content is server-paginated and does not support local sort modes.
+        if (!isStalkerCatalogSortMode(mode)) {
+            return;
+        }
+
+        this.stalkerStore.setContentSortMode(mode);
+        localStorage.setItem(SORT_STORAGE_KEY, mode);
     }
 
     private scrollIdentity(): string {
@@ -220,6 +240,7 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
             this.stalkerStore.selectedContentType(),
             String(this.stalkerStore.selectedCategoryId() ?? ''),
             this.stalkerStore.searchPhrase(),
+            this.stalkerStore.contentSortMode(),
             this.hideWatched.enabled(),
         ].join('|');
     }

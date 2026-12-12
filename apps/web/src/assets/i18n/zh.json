@@ -2110,11 +2110,13 @@
         "SORT_CUSTOM": "自定义顺序",
         "SORT_DATE_DESC": "添加日期（最新优先）",
         "SORT_DATE_ASC": "添加日期（最旧优先）",
+        "SORT_PROVIDER_ORDER": "提供商顺序",
         "SORT_NAME_ASC": "名称 A-Z",
         "SORT_NAME_DESC": "名称 Z-A",
         "SORT_TOP_RATED": "评分最高",
         "SORT_LOWEST_RATED": "评分最低优先",
         "SORT_CHIP": {
+            "PROVIDER": "提供商",
             "NEWEST": "最新",
             "OLDEST": "最旧",
             "TOP_RATED": "评分最高",

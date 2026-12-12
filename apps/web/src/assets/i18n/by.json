@@ -2110,11 +2110,13 @@
         "SORT_CUSTOM": "Свой парадак",
         "SORT_DATE_DESC": "Дата дадання (спачатку новыя)",
         "SORT_DATE_ASC": "Дата дадання (спачатку старыя)",
+        "SORT_PROVIDER_ORDER": "Парадак правайдара",
         "SORT_NAME_ASC": "Назва А-Я",
         "SORT_NAME_DESC": "Назва Я-А",
         "SORT_TOP_RATED": "Найвышэйшы рэйтынг",
         "SORT_LOWEST_RATED": "Спачатку з найніжэйшым рэйтынгам",
         "SORT_CHIP": {
+            "PROVIDER": "Правайдар",
             "NEWEST": "Новыя",
             "OLDEST": "Старыя",
             "TOP_RATED": "Найвышэйшы рэйтынг",

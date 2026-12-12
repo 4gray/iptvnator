@@ -2110,11 +2110,13 @@
         "SORT_CUSTOM": "Eigene Reihenfolge",
         "SORT_DATE_DESC": "Datum (Neueste zuerst)",
         "SORT_DATE_ASC": "Datum (Älteste zuerst)",
+        "SORT_PROVIDER_ORDER": "Anbieterreihenfolge",
         "SORT_NAME_ASC": "Name A-Z",
         "SORT_NAME_DESC": "Name Z-A",
         "SORT_TOP_RATED": "Am besten bewertet",
         "SORT_LOWEST_RATED": "Niedrigste Bewertung zuerst",
         "SORT_CHIP": {
+            "PROVIDER": "Anbieter",
             "NEWEST": "Neueste",
             "OLDEST": "Älteste",
             "TOP_RATED": "Beste Bewertung",

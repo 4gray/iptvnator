@@ -29,6 +29,7 @@ import { StalkerContentTypes } from '../../stalker-content-types';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { StalkerPortalRepairService } from '../../stalker-portal-repair.service';
 import { StalkerSessionService } from '../../stalker-session.service';
+import { stalkerCatalogSortBy } from './with-stalker-selection.feature';
 import {
     ResourceState,
     StalkerCategorySliceContract,
@@ -161,6 +162,7 @@ function catalogWindowKey(params: {
     contentType: StalkerContentType;
     category: string | null | undefined;
     search: string;
+    sortBy: string | null;
     visibilityKey: string;
 }): string {
     return JSON.stringify([
@@ -169,6 +171,7 @@ function catalogWindowKey(params: {
         params.contentType,
         params.category,
         params.search,
+        params.sortBy,
         params.visibilityKey,
     ]);
 }
@@ -350,6 +353,13 @@ export function withStalkerContent() {
                     ])
                 );
                 let lastVisibilityKey: string | null = null;
+                // Only movie and series pages follow the catalog order.
+                const catalogSortBy = (): string | null => {
+                    const type = storeContext.selectedContentType();
+                    return type === 'vod' || type === 'series'
+                        ? stalkerCatalogSortBy(storeContext.contentSortMode())
+                        : null;
+                };
                 let latestCatalogWindow: CatalogWindow | null = null;
                 let catalogReturn: CatalogReturn | null = null;
                 const currentCatalogKey = () =>
@@ -358,6 +368,7 @@ export function withStalkerContent() {
                         contentType: storeContext.selectedContentType(),
                         category: storeContext.selectedCategoryId(),
                         search: storeContext.searchPhrase(),
+                        sortBy: catalogSortBy(),
                         visibilityKey: visibilityKey(),
                     });
                 const props = {
@@ -557,6 +568,7 @@ export function withStalkerContent() {
                                 storeContext.selectedContentType() === 'itv'
                                     ? ''
                                     : storeContext.searchPhrase(),
+                            sortBy: catalogSortBy(),
                             pageIndex: storeContext.page() + 1,
                             currentPlaylist: storeContext.currentPlaylist(),
                             // Re-fires the loader once THIS portal's full ITV
@@ -754,6 +766,7 @@ export function withStalkerContent() {
                                     (params.contentType === 'itv' ||
                                         params.search ===
                                             storeContext.searchPhrase()) &&
+                                    params.sortBy === catalogSortBy() &&
                                     params.pageIndex ===
                                         storeContext.page() + 1 &&
                                     paramsPlaylistKey === currentPlaylistKey &&
@@ -784,11 +797,20 @@ export function withStalkerContent() {
                                     p: params.pageIndex,
                                 };
 
-                            if (params.contentType === 'vod') {
-                                queryParams['genre'] = '0';
+                            if (
+                                params.contentType === 'vod' ||
+                                params.contentType === 'series'
+                            ) {
+                                if (params.contentType === 'vod') {
+                                    queryParams['genre'] = '0';
+                                }
                                 queryParams['category'] = categoryParam;
-                            } else if (params.contentType === 'series') {
-                                queryParams['category'] = categoryParam;
+                                // Provider order: the portal's own order.
+                                if (params.sortBy) {
+                                    queryParams['sortby'] = params.sortBy;
+                                } else {
+                                    delete queryParams['sortby'];
+                                }
                             } else if (params.contentType === 'itv') {
                                 queryParams['category'] = categoryParam;
                                 queryParams['genre'] = categoryParam;
@@ -861,6 +883,7 @@ export function withStalkerContent() {
                                     params.contentType,
                                     params.category,
                                     params.search,
+                                    params.sortBy,
                                 ]);
                                 if (
                                     params.pageIndex === 1 ||
@@ -1346,6 +1369,7 @@ export function withStalkerContent() {
                             storeContext.selectedContentType(),
                             storeContext.selectedCategoryId(),
                             storeContext.searchPhrase(),
+                            storeContext.contentSortMode(),
                             storeContext.page(),
                         ]);
                     const owner = identity();
