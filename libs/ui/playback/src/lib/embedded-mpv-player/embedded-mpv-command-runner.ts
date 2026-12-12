@@ -131,6 +131,17 @@ export class EmbeddedMpvCommandRunner {
         return updated !== null;
     }
 
+    /** Loads (and selects) a subtitle file the main process already has. */
+    async addSubtitleFile(filePath: string): Promise<boolean> {
+        const id = this.ctx.sessionId();
+        const addSubtitle = this.bridge()?.addEmbeddedMpvSubtitle;
+        if (!id || !addSubtitle || !filePath) {
+            return false;
+        }
+        const updated = await this.run(id, () => addSubtitle(id, filePath));
+        return updated !== null;
+    }
+
     async setSubtitleDelay(seconds: number): Promise<void> {
         const id = this.ctx.sessionId();
         const electron = this.bridge();

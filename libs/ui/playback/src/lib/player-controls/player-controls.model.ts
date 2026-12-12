@@ -5,6 +5,7 @@ import type {
     PlayerSubtitleStyle,
 } from '@iptvnator/shared/interfaces';
 import type { PlayerStreamStatsSource } from './player-stream-stats.model';
+import type { PlayerOnlineSubtitlesSource } from './player-online-subtitles.model';
 
 export type PlayerStatus =
     'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -200,4 +201,9 @@ export interface PlayerController {
      * engine reports nothing and the info button is not rendered.
      */
     readonly streamStats?: PlayerStreamStatsSource;
+    /**
+     * Optional online subtitle search (OpenSubtitles). Rendered beside the
+     * load-file action only while `externalSubtitles` is also true.
+     */
+    readonly onlineSubtitles?: PlayerOnlineSubtitlesSource;
 }

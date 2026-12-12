@@ -43,6 +43,7 @@ import { EmbeddedMpvSubtitleSettings } from './embedded-mpv-subtitle-settings';
 import { EmbeddedMpvPictureSettings } from './embedded-mpv-picture-settings';
 import { toPlayerStreamStats } from './embedded-mpv-stream-stats';
 import { EmbeddedMpvLiveEdge } from './embedded-mpv-live-edge';
+import { EmbeddedMpvOnlineSubtitles } from './embedded-mpv-online-subtitles';
 
 type VolumeController = Pick<
     EmbeddedMpvSessionController,
@@ -133,6 +134,13 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
     readonly streamStats: PlayerStreamStatsSource = {
         sample: () => toPlayerStreamStats(this.controller.session()),
     };
+
+    readonly onlineSubtitles = EmbeddedMpvOnlineSubtitles.create({
+        playback: () => this.configuredContext()?.playback() ?? null,
+        session: () => this.controller.session(),
+        appLanguage: () => this.translate.currentLang,
+        addSubtitleFile: (filePath) => this.controller.addSubtitleFile(filePath),
+    });
 
     readonly capabilities = computed<PlayerControlsCapabilities>(() => {
         const context = this.configuredContext();

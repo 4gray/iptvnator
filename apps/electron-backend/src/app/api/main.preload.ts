@@ -17,6 +17,12 @@ import type {
     XtreamStartupRefreshCondition,
 } from '@iptvnator/shared/interfaces';
 import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
+import type {
+    OnlineSubtitleDownloadRequest,
+    OnlineSubtitleDownloadResult,
+    OnlineSubtitleResult,
+    OnlineSubtitleSearchRequest,
+} from '@iptvnator/shared/interfaces';
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import {
     APP_MENU_OPEN,
@@ -742,6 +748,14 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('EMBEDDED_MPV_SET_SUBTITLE_STYLE', sessionId, style),
     selectEmbeddedMpvSubtitleFile: (): Promise<string | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SELECT_SUBTITLE_FILE'),
+    searchOnlineSubtitles: (
+        request: OnlineSubtitleSearchRequest
+    ): Promise<OnlineSubtitleResult[]> =>
+        ipcRenderer.invoke('ONLINE_SUBTITLES_SEARCH', request),
+    downloadOnlineSubtitle: (
+        request: OnlineSubtitleDownloadRequest
+    ): Promise<OnlineSubtitleDownloadResult> =>
+        ipcRenderer.invoke('ONLINE_SUBTITLES_DOWNLOAD', request),
     setEmbeddedMpvSpeed: (
         sessionId: string,
         speed: number

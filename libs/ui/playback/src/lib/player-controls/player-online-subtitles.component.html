@@ -1,0 +1,96 @@
+<button
+    type="button"
+    class="online-subs__toggle"
+    data-test-id="player-controls-search-subtitles"
+    [attr.aria-expanded]="open()"
+    (click)="toggle()"
+>
+    <span>{{ 'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_ONLINE' | translate }}</span>
+    <mat-icon>{{ open() ? 'expand_less' : 'travel_explore' }}</mat-icon>
+</button>
+
+@if (open()) {
+    <form class="online-subs__form" (submit)="$event.preventDefault(); search()">
+        <input
+            class="online-subs__input"
+            type="search"
+            data-test-id="player-controls-search-subtitles-query"
+            [value]="query()"
+            (input)="onQueryInput($event)"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_QUERY' | translate
+            "
+            [placeholder]="
+                'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_QUERY' | translate
+            "
+        />
+        <select
+            class="online-subs__language"
+            [value]="language()"
+            (change)="onLanguageChange($event)"
+            [attr.aria-label]="
+                'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_LANGUAGE' | translate
+            "
+        >
+            @for (lang of languages; track lang.code) {
+                <option [value]="lang.code" [selected]="lang.code === language()">
+                    {{ lang.label }}
+                </option>
+            }
+        </select>
+        <button
+            type="submit"
+            class="online-subs__search"
+            [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES' | translate"
+        >
+            <mat-icon>search</mat-icon>
+        </button>
+    </form>
+
+    <div class="online-subs__status" aria-live="polite">
+        @switch (status()) {
+            @case ('searching') {
+                {{ 'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_SEARCHING' | translate }}
+            }
+            @case ('error') {
+                {{ 'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_ERROR' | translate }}
+            }
+            @case ('done') {
+                @if (results().length === 0) {
+                    {{ 'EMBEDDED_MPV.PLAYER.SEARCH_SUBTITLES_EMPTY' | translate }}
+                }
+            }
+        }
+    </div>
+
+    @if (results().length > 0) {
+        <ul class="online-subs__results">
+            @for (subtitle of results(); track subtitle.id) {
+                <li>
+                    <button
+                        type="button"
+                        class="online-subs__result"
+                        [class.online-subs__result--loaded]="
+                            loadedId() === subtitle.id
+                        "
+                        [disabled]="loadingId() !== null"
+                        (click)="choose(subtitle)"
+                    >
+                        <span class="online-subs__release">{{
+                            subtitle.releaseName || subtitle.movieName
+                        }}</span>
+                        <span class="online-subs__meta">{{ meta(subtitle) }}</span>
+                        @if (loadingId() === subtitle.id) {
+                            <mat-icon class="online-subs__state">downloading</mat-icon>
+                        } @else if (loadedId() === subtitle.id) {
+                            <mat-icon class="online-subs__state">check</mat-icon>
+                        } @else if (loadFailedId() === subtitle.id) {
+                            <mat-icon class="online-subs__state">error</mat-icon>
+                        }
+                    </button>
+                </li>
+            }
+        </ul>
+        <div class="online-subs__credit">opensubtitles.org</div>
+    }
+}

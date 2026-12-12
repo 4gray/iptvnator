@@ -186,6 +186,27 @@
                     ></span>
                     {{ 'EMBEDDED_MPV.PLAYER.SUBTITLES' | translate }}
                 </h3>
+                <!-- Actions first: a file can carry dozens of tracks. -->
+                @if (capabilities().externalSubtitles) {
+                    <!-- An action, not a choice: kept out of the radio group. -->
+                    <button
+                        type="button"
+                        class="player-settings__option player-settings__option--action"
+                        data-test-id="player-controls-load-subtitle"
+                        (click)="loadExternalSubtitle()"
+                    >
+                        <span>{{
+                            'EMBEDDED_MPV.PLAYER.LOAD_SUBTITLE_FILE' | translate
+                        }}</span>
+                        <mat-icon>upload_file</mat-icon>
+                    </button>
+                }
+                @if (
+                    capabilities().externalSubtitles && onlineSubtitles();
+                    as source
+                ) {
+                    <app-player-online-subtitles [source]="source" />
+                }
                 @if (state().subtitleTracks.length > 0) {
                     <div
                         class="player-settings__options"
@@ -228,20 +249,6 @@
                             </button>
                         }
                     </div>
-                }
-                @if (capabilities().externalSubtitles) {
-                    <!-- An action, not a choice: kept out of the radio group. -->
-                    <button
-                        type="button"
-                        class="player-settings__option player-settings__option--action"
-                        data-test-id="player-controls-load-subtitle"
-                        (click)="loadExternalSubtitle()"
-                    >
-                        <span>{{
-                            'EMBEDDED_MPV.PLAYER.LOAD_SUBTITLE_FILE' | translate
-                        }}</span>
-                        <mat-icon>upload_file</mat-icon>
-                    </button>
                 }
 
                 @if (capabilities().subtitleDelay) {
