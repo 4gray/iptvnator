@@ -35,6 +35,9 @@ local MATCH_TOLERANCE = 0.5
 local BIN = 0.2
 
 local processed = {}
+-- Original file -> corrected copy. The app re-adds the original file after a
+-- stream reconnect, and the script outlives the reload: swap the copy back in.
+local synced = {}
 local state = nil
 
 local function parse_time(h, m, s, frac)
@@ -137,6 +140,8 @@ local function solve()
             end
         end
     end
+    -- No external cue lies within MAX_SHIFT of any reference cue.
+    if not best then return nil end
     -- The strongest alignment that puts the current cue somewhere else.
     local x = state.refs[#state.refs]
     local rival = 0
@@ -206,6 +211,7 @@ local function apply(best)
         return
     end
     processed[out] = true
+    synced[state.path] = out
     local old = state.trackId
     msg.info(string.format('synced %s: k=%.5f d=%.3f (%d/%d)', state.path,
         best.k, best.d, best.score, #state.refs))
@@ -227,7 +233,7 @@ local function on_reference(_, value)
     local n = #state.refs
     if n < MIN_REFS then return end
     local best = solve()
-    if best.score >= math.max(MIN_SCORE, MIN_SHARE * n)
+    if best and best.score >= math.max(MIN_SCORE, MIN_SHARE * n)
         and best.score - best.rival >= MIN_MARGIN then
         apply(best)
     elseif n >= GIVE_UP_REFS then
@@ -283,6 +289,18 @@ local function check_selection()
     end
     if not current or not current.external then return end
     local path = current['external-filename']
+    if path and synced[path] then
+        local copy = io.open(synced[path], 'rb')
+        if copy then
+            copy:close()
+            msg.info('restoring synced copy of ' .. path)
+            mp.commandv('sub-add', synced[path], 'select')
+            mp.commandv('sub-remove', tostring(current.id))
+            return
+        end
+        synced[path] = nil
+        processed[path] = nil
+    end
     if not path or processed[path] or not path:lower():match('%.srt$') then
         return
     end
