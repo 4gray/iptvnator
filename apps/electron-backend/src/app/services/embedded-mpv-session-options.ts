@@ -39,8 +39,18 @@ export function readEmbeddedMpvSessionOptions(): EmbeddedMpvSessionOptions {
 /**
  * Loads the subtitle auto-sync script (see `embedded-mpv-autosync.lua.ts`)
  * ahead of the user's options; a user `scripts=` line replaces it.
+ *
+ * Only the Windows runtime ships libmpv with Lua: the macOS and Linux
+ * runtime builders configure `-Dlua=disabled`, where the option would only
+ * make mpv log an unknown script type.
  */
-function withAutosyncScript(options: string[]): string[] {
+export function withAutosyncScript(
+    options: string[],
+    platform: NodeJS.Platform = process.platform
+): string[] {
+    if (platform !== 'win32') {
+        return options;
+    }
     const script = embeddedMpvAutosyncOption();
     return script ? [script, ...options] : options;
 }
