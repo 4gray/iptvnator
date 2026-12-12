@@ -131,6 +131,9 @@
             "@iptvnator/portal/xtream/data-access/android-playback-resets": [
                 "libs/portal/xtream/data-access/src/lib/data-sources/pwa-android-playback-resets.ts"
             ],
+            "@iptvnator/portal/xtream/data-access/data-sources": [
+                "libs/portal/xtream/data-access/src/lib/data-sources/index.ts"
+            ],
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"
             ],

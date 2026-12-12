@@ -13,7 +13,10 @@ import { withRecentItems } from '../with-recent-items';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import {
+    ParentalLockXtreamCatalogs,
+    TmdbEnrichmentService,
+} from '@iptvnator/services';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     withContent,
@@ -379,8 +382,14 @@ export const XtreamStore = signalStore(
             };
             const stopActivityUpdates =
                 observeActivityChanges(refreshPositions);
+            // The app-wide parental lock reaches this catalog through the
+            // registry, so its startup path never imports the store.
+            const leaveParentalLock = inject(
+                ParentalLockXtreamCatalogs
+            ).register(store);
             window.addEventListener('iptvnator-profile-switched', switched);
             inject(DestroyRef).onDestroy(() => {
+                leaveParentalLock();
                 stopActivityUpdates();
                 window.removeEventListener(
                     'iptvnator-profile-switched',
