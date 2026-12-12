@@ -747,11 +747,24 @@
         // by one row, instead of a page scroll and a second look 60 ms later.
         reach[dir === 'up' ? 'top' : dir === 'down' ? 'bottom' : dir] = dir === 'up' || dir === 'down' ? window.innerHeight : window.innerWidth;
         var next;
+        // The sticky Save bar floats over the page, so it is the nearest thing below almost
+        // every control. Down skips it until nothing else is left (see the end of move), and
+        // Down on the bar itself goes nowhere: it is the end of the page.
+        var heldBar = dir === 'down' ? unsavedBar() : null;
+        if (heldBar && exclude && heldBar.contains(exclude)) {
+            reach.top = reach.right = reach.bottom = reach.left = 0;
+            return true;
+        }
+        if (heldBar) heldBar.setAttribute('inert', '');
         try {
             next = findNext(dir, src, scope, exclude);
         } finally {
             reach.top = reach.right = reach.bottom = reach.left = 0;
+            if (heldBar) heldBar.removeAttribute('inert');
         }
+        // Down from the page's last control goes to Save, not across into the settings nav.
+        var barPage = heldBar && heldBar.closest('main');
+        if (barPage && next && exclude && barPage.contains(exclude) && !barPage.contains(next.el)) next = null;
         // A sideways step into another list (rail to categories, categories to channels) lands on
         // that list's selected entry, else its first, instead of whichever entry is level with the
         // source: the Live TV rail icon sits beside the 4th category.
@@ -810,8 +823,25 @@
                 if (picture && picture.isConnected && (scope === document || scope.contains(picture)) && qualifies(picture)) next = { el: picture };
             }
         }
+        // A channel row's own buttons (favourite, details) are side actions of that row: reached
+        // by Right from the row, never by arriving from elsewhere. Up/Down from a heart, or Down
+        // from the header, lands on the neighbouring channel instead of its heart.
+        if (next) {
+            var toRow = next.el.closest && next.el.closest('.channel-list-item');
+            var toMain = toRow && rowMain(toRow);
+            // Leaving the player keeps the plain geometry: the buttons beside the picture are its
+            // way back to the overlay actions (Copy stream URL, Technical details).
+            var fromPlayer = exclude && (exclude.tagName === 'VIDEO' || (exclude.closest && exclude.closest('web-player-view,[class*="player"]')));
+            if (toMain && next.el !== toMain && exclude && !fromPlayer && !toRow.contains(exclude) && qualifies(toMain)) next = { el: toMain };
+        }
+        // Right from a row action with nothing beside the list stays in the row instead of
+        // jumping to the header (the command palette sat up and to the right of the heart).
+        // The player beside the list, its error overlay included, stays reachable.
+        var fromRow = exclude && exclude.closest && exclude.closest('.channel-list-item');
+        if (dir === 'right' && fromRow && exclude !== rowMain(fromRow) && next && shellBar(next.el)) return true;
         if (next) {
             setFocus(next.el);
+            revealAboveUnsavedBar(next.el);
             return true;
         }
         if (!retried) {
@@ -827,7 +857,46 @@
                 return true;
             }
         }
+        // Settings with unsaved changes: the sticky Save bar is the end of the page. Down past
+        // the last control reaches Save changes (Left then gives Discard).
+        if (dir === 'down') {
+            var save = unsavedBarAction(scope, exclude);
+            if (save) {
+                setFocus(save);
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** The row's main button (the channel itself), else the row. */
+    function rowMain(row) {
+        return row.querySelector('.channel-content') || row;
+    }
+
+    function unsavedBar() {
+        var bar = document.querySelector('.unsaved-bar');
+        return bar && isVisible(bar) ? bar : null;
+    }
+
+    function unsavedBarAction(scope, exclude) {
+        var bar = unsavedBar();
+        if (!bar || (exclude && bar.contains(exclude)) || (scope !== document && !scope.contains(bar))) return null;
+        var buttons = bar.querySelectorAll('.unsaved-bar__actions button, button');
+        for (var i = buttons.length - 1; i >= 0; i--) {
+            if (qualifies(buttons[i])) return buttons[i];
+        }
+        return null;
+    }
+
+    /** A control scrolled to the page end can sit behind the sticky Save bar: lift it clear. */
+    function revealAboveUnsavedBar(el) {
+        var bar = unsavedBar();
+        if (!bar || bar.contains(el)) return;
+        var top = bar.getBoundingClientRect().top, r = el.getBoundingClientRect();
+        if (r.bottom <= top - 8 || r.top >= bar.getBoundingClientRect().bottom) return;
+        var scroller = scrollableAncestor(el, 'down');
+        if (scroller) scroller.scrollTop += r.bottom - top + 16;
     }
 
     function focusFirst(scope, exclude) {
