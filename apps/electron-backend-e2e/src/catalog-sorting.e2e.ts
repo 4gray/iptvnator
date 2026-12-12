@@ -102,6 +102,12 @@ test.describe('Electron Catalog Sorting', () => {
             request,
             xtreamCredentials
         );
+        const expectedVodProviderOrder = vodFixture.items
+            .map(getXtreamTitle)
+            .slice(0, visibleComparisonSize);
+        const expectedSeriesProviderOrder = seriesFixture.items
+            .map(getXtreamTitle)
+            .slice(0, visibleComparisonSize);
         const expectedVodDateDesc = [...vodFixture.items]
             .sort(
                 (left, right) =>
@@ -141,6 +147,24 @@ test.describe('Electron Catalog Sorting', () => {
                 vodFixture.categoryName
             );
             await expectVisibleGridTitles(app.mainWindow, expectedVodDateDesc);
+            expect(expectedVodProviderOrder).not.toEqual(expectedVodDateDesc);
+            await app.mainWindow
+                .getByRole('button', { name: 'Refine', exact: true })
+                .click();
+            const providerOrder = app.mainWindow.getByRole('menuitemradio', {
+                name: 'Provider order',
+                exact: true,
+            });
+            await expect(providerOrder).toBeVisible();
+            await test.info().attach('xtream-catalog-sort-menu', {
+                body: await app.mainWindow.screenshot(),
+                contentType: 'image/png',
+            });
+            await providerOrder.click();
+            await expectVisibleGridTitles(
+                app.mainWindow,
+                expectedVodProviderOrder
+            );
 
             await setContentSortMode(
                 app.mainWindow,
@@ -165,6 +189,12 @@ test.describe('Electron Catalog Sorting', () => {
                 expectedSeriesNameAsc
             );
 
+            await setContentSortMode(app.mainWindow, 'Provider order');
+            await expectVisibleGridTitles(
+                app.mainWindow,
+                expectedSeriesProviderOrder
+            );
+
             await openWorkspaceSection(app.mainWindow, 'Live TV');
             await openWorkspaceSection(app.mainWindow, 'Series');
             await clickCategoryByNameExact(
@@ -173,7 +203,7 @@ test.describe('Electron Catalog Sorting', () => {
             );
             await expectVisibleGridTitles(
                 app.mainWindow,
-                expectedSeriesNameAsc
+                expectedSeriesProviderOrder
             );
         } finally {
             await closeElectronApp(app);
@@ -399,6 +429,7 @@ async function setContentSortMode(
     label:
         | 'Date added (latest first)'
         | 'Date added (oldest first)'
+        | 'Provider order'
         | 'Name A-Z'
         | 'Name Z-A'
 ): Promise<void> {

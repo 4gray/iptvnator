@@ -2129,11 +2129,13 @@
         "SORT_CUSTOM": "自訂排序",
         "SORT_DATE_DESC": "新增日期（最新優先）",
         "SORT_DATE_ASC": "新增日期（最舊優先）",
+        "SORT_PROVIDER_ORDER": "供應商順序",
         "SORT_NAME_ASC": "名稱 A-Z",
         "SORT_NAME_DESC": "名稱 Z-A",
         "SORT_TOP_RATED": "評分最高",
         "SORT_LOWEST_RATED": "評分最低優先",
         "SORT_CHIP": {
+            "PROVIDER": "供應商",
             "NEWEST": "最新",
             "OLDEST": "最舊",
             "TOP_RATED": "評分最高",

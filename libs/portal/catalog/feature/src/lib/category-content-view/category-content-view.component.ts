@@ -165,7 +165,10 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     );
     readonly sortOptions = computed(() =>
         CATALOG_SORT_OPTIONS.filter(
-            (option) => !option.byRating || this.supportsRatingSort()
+            (option) =>
+                (!option.byRating || this.supportsRatingSort()) &&
+                (option.mode !== 'provider' ||
+                    this.catalog.supportsProviderOrder)
         )
     );
     readonly activeSortLabels = computed(() =>
