@@ -38,6 +38,22 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'video-player',
         },
         {
+            id: 'player-picture',
+            section: 'playback',
+            labelKey: 'PLAYER_PICTURE.TITLE',
+            descriptionKey: 'PLAYER_PICTURE.SETTINGS_DESCRIPTION',
+            keywords: [
+                'brightness',
+                'contrast',
+                'saturation',
+                'gamma',
+                'hue',
+                'picture',
+                'color',
+            ],
+            fallbackId: 'video-player',
+        },
+        {
             id: 'external-player-double-click',
             section: 'playback',
             labelKey: 'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK',

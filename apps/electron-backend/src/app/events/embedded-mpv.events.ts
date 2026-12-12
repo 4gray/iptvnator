@@ -18,6 +18,7 @@ import {
     EMBEDDED_MPV_SET_SPEED,
     EMBEDDED_MPV_SET_SUBTITLE_DELAY,
     EMBEDDED_MPV_SET_SUBTITLE_STYLE,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_SUBTITLE_TRACK,
     EMBEDDED_MPV_SET_VOLUME,
     EmbeddedMpvSubtitleStyle,
@@ -30,6 +31,10 @@ import {
     EmbeddedMpvRecordingStartOptions,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import {
+    normalizePictureAdjustments,
+    pictureAdjustmentsToMpvOptions,
+} from '@iptvnator/shared/interfaces/picture-adjustments';
 import {
     EmbeddedMpvNativeService,
     embeddedMpvNativeService,
@@ -107,22 +112,26 @@ handleEmbeddedMpv(
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        picture?: unknown
     ) => {
         // Apply an explicit Off at initialization; async sid and loadfile
-        // commands can run out of order in libmpv.
+        // commands can run out of order in libmpv. Picture adjustments
+        // follow the user's extra options so the sliders stay authoritative
+        // and the first frame is already adjusted.
         const options = readEmbeddedMpvSessionOptions();
-        return getService().createSession(
-            bounds,
-            title,
-            initialVolume,
-            subtitlesOff === true
-                ? {
-                      ...options,
-                      extraOptions: [...options.extraOptions, 'sid=no'],
-                  }
-                : options
-        );
+        return getService().createSession(bounds, title, initialVolume, {
+            ...options,
+            extraOptions: [
+                ...options.extraOptions,
+                ...(picture === undefined
+                    ? []
+                    : pictureAdjustmentsToMpvOptions(
+                          normalizePictureAdjustments(picture)
+                      )),
+                ...(subtitlesOff === true ? ['sid=no'] : []),
+            ],
+        });
     }
 );
 
@@ -202,6 +211,12 @@ handleEmbeddedMpv(
     EMBEDDED_MPV_SET_SUBTITLE_STYLE,
     (sessionId: string, style: EmbeddedMpvSubtitleStyle) =>
         getService().setSubtitleStyle(sessionId, style)
+);
+
+handleEmbeddedMpv(
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
+    (sessionId: string, values: unknown) =>
+        getService().setPictureAdjustments(sessionId, values)
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_SELECT_SUBTITLE_FILE, () =>

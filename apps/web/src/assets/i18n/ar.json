@@ -5,6 +5,25 @@
         "CROP": "اقتصاص",
         "STRETCH": "تمديد"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "اللون والسطوع",
+        "ORIGINAL": "الأصلي",
+        "BRIGHTNESS": "السطوع",
+        "CONTRAST": "التباين",
+        "SATURATION": "التشبع",
+        "GAMMA": "غاما",
+        "HUE": "تدرج اللون",
+        "MORE": "المزيد",
+        "LESS": "أقل",
+        "COMPARE": "مقارنة",
+        "COMPARE_HINT": "اضغط مطولًا لرؤية الصورة الأصلية",
+        "RESET_ALL": "إعادة تعيين الكل",
+        "RESET_ONE": "إعادة تعيين {{name}}",
+        "SCOPE_NOTE": "ينطبق على كل القنوات والمشغلات ويبقى بعد إعادة التشغيل.",
+        "BACK": "العودة إلى الإعدادات",
+        "SETTINGS_DESCRIPTION": "السطوع والتباين والتشبع وغاما وتدرج اللون. غيّرها في المشغل: الإعدادات، اللون والسطوع.",
+        "EXTRA_OPTIONS_HINT": "تُضبط brightness وcontrast وsaturation وgamma وhue في المشغل ضمن اللون والسطوع، ولها الأولوية على هذه الأسطر."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "العرض المتعدد",
         "ADD_STREAM": "إضافة بث",

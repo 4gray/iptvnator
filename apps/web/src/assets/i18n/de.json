@@ -5,6 +5,25 @@
         "CROP": "Zuschneiden",
         "STRETCH": "Strecken"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Farbe und Helligkeit",
+        "ORIGINAL": "Original",
+        "BRIGHTNESS": "Helligkeit",
+        "CONTRAST": "Kontrast",
+        "SATURATION": "Sättigung",
+        "GAMMA": "Gamma",
+        "HUE": "Farbton",
+        "MORE": "Mehr",
+        "LESS": "Weniger",
+        "COMPARE": "Vergleichen",
+        "COMPARE_HINT": "Gedrückt halten, um das Originalbild zu sehen",
+        "RESET_ALL": "Alles zurücksetzen",
+        "RESET_ONE": "{{name}} zurücksetzen",
+        "SCOPE_NOTE": "Gilt für alle Sender und Player und bleibt nach einem Neustart erhalten.",
+        "BACK": "Zurück zu den Einstellungen",
+        "SETTINGS_DESCRIPTION": "Helligkeit, Kontrast, Sättigung, Gamma und Farbton. Im Player unter Einstellungen, Farbe und Helligkeit ändern.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma und hue werden im Player unter Farbe und Helligkeit eingestellt und haben Vorrang vor diesen Zeilen."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Mehrfachansicht",
         "ADD_STREAM": "Stream hinzufügen",

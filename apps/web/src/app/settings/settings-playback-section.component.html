@@ -256,6 +256,52 @@
                 </div>
             }
 
+            @if (supportsPictureAdjustments()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="player-picture"
+                    data-test-id="player-picture-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4>{{ 'PLAYER_PICTURE.TITLE' | translate }}</h4>
+                        <p data-test-id="player-picture-setting-summary">
+                            @if (pictureChanged()) {
+                                @for (
+                                    entry of pictureSummary();
+                                    track entry.key;
+                                    let last = $last
+                                ) {
+                                    {{
+                                        'PLAYER_PICTURE.' +
+                                            entry.key.toUpperCase() | translate
+                                    }}
+                                    {{ entry.value > 0 ? '+' : ''
+                                    }}{{ entry.value }}{{ last ? '. ' : ', ' }}
+                                }
+                                {{ 'PLAYER_PICTURE.SCOPE_NOTE' | translate }}
+                            } @else {
+                                {{
+                                    'PLAYER_PICTURE.SETTINGS_DESCRIPTION'
+                                        | translate
+                                }}
+                            }
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <button
+                            mat-flat-button
+                            type="button"
+                            data-test-id="player-picture-setting-reset"
+                            [disabled]="!pictureChanged()"
+                            (click)="picture.reset()"
+                        >
+                            <mat-icon aria-hidden="true">restart_alt</mat-icon>
+                            {{ 'PLAYER_PICTURE.RESET_ALL' | translate }}
+                        </button>
+                    </div>
+                </div>
+            }
+
             @if (supportsManagedExternalPlayers() && isExternalPlayerSelected()) {
                 <div
                     class="setting-item"
@@ -368,8 +414,10 @@
                                     autocomplete="off"
                                 ></textarea>
                                 <mat-hint>{{
-                                    'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_HINT'
-                                        | translate
+                                    (extraOptionsSetPicture()
+                                        ? 'PLAYER_PICTURE.EXTRA_OPTIONS_HINT'
+                                        : 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_HINT'
+                                    ) | translate
                                 }}</mat-hint>
                                 @if (
                                     form().get('embeddedMpvExtraOptions')

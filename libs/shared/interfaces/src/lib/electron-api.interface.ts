@@ -35,6 +35,7 @@ import {
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
 } from './embedded-mpv-session.interface';
+import type { PlayerPictureAdjustments } from './picture-adjustments.util';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
@@ -1499,7 +1500,9 @@ export interface ElectronBridgeApi {
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        /** Applied before the first frame, after the user's extra options. */
+        picture?: PlayerPictureAdjustments
     ) => Promise<EmbeddedMpvSession>;
     loadEmbeddedMpvPlayback: (
         sessionId: string,
@@ -1560,6 +1563,11 @@ export interface ElectronBridgeApi {
     setEmbeddedMpvSpeed?: (
         sessionId: string,
         speed: number
+    ) => Promise<EmbeddedMpvSession | null>;
+    /** Live video equalizer values; see `PlayerPictureAdjustments`. */
+    setEmbeddedMpvPictureAdjustments?: (
+        sessionId: string,
+        values: PlayerPictureAdjustments
     ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvVideoFit?: (
         sessionId: string,

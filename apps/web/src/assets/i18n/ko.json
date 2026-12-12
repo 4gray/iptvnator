@@ -5,6 +5,25 @@
         "CROP": "자르기",
         "STRETCH": "늘이기"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "색상 및 밝기",
+        "ORIGINAL": "원본",
+        "BRIGHTNESS": "밝기",
+        "CONTRAST": "대비",
+        "SATURATION": "채도",
+        "GAMMA": "감마",
+        "HUE": "색조",
+        "MORE": "더 보기",
+        "LESS": "간단히",
+        "COMPARE": "비교",
+        "COMPARE_HINT": "누르고 있으면 원본 화면이 보입니다",
+        "RESET_ALL": "모두 초기화",
+        "RESET_ONE": "{{name}} 초기화",
+        "SCOPE_NOTE": "모든 채널과 플레이어에 적용되며 다시 시작한 뒤에도 유지됩니다.",
+        "BACK": "설정으로 돌아가기",
+        "SETTINGS_DESCRIPTION": "밝기, 대비, 채도, 감마, 색조. 플레이어의 설정 > 색상 및 밝기에서 변경합니다.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma, hue 값은 플레이어의 색상 및 밝기에서 설정되며 이 줄보다 우선합니다."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "멀티뷰",
         "ADD_STREAM": "스트림 추가",

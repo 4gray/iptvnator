@@ -5,6 +5,25 @@
         "CROP": "Ritaglia",
         "STRETCH": "Allunga"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Colore e luminosità",
+        "ORIGINAL": "Originale",
+        "BRIGHTNESS": "Luminosità",
+        "CONTRAST": "Contrasto",
+        "SATURATION": "Saturazione",
+        "GAMMA": "Gamma",
+        "HUE": "Tonalità",
+        "MORE": "Altro",
+        "LESS": "Meno",
+        "COMPARE": "Confronta",
+        "COMPARE_HINT": "Tieni premuto per vedere l’immagine originale",
+        "RESET_ALL": "Ripristina tutto",
+        "RESET_ONE": "Ripristina {{name}}",
+        "SCOPE_NOTE": "Vale per tutti i canali e i lettori e resta dopo un riavvio.",
+        "BACK": "Torna alle impostazioni",
+        "SETTINGS_DESCRIPTION": "Luminosità, contrasto, saturazione, gamma e tonalità. Si cambiano nel lettore: Impostazioni, Colore e luminosità.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma e hue si impostano nel lettore in Colore e luminosità, che ha la precedenza su queste righe."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Vista multipla",
         "ADD_STREAM": "Aggiungi flusso",

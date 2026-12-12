@@ -163,7 +163,14 @@ describe('EmbeddedMpvSessionController', () => {
             { x: 10.6, y: 20.5, width: 640, height: 360 },
             'Example Movie',
             0.7,
-            false
+            false,
+            {
+                brightness: 0,
+                contrast: 0,
+                saturation: 0,
+                gamma: 0,
+                hue: 0,
+            }
         );
         expect(electron.loadEmbeddedMpvPlayback).toHaveBeenCalledWith(
             'mpv-1',

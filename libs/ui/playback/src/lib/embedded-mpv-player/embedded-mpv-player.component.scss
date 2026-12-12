@@ -616,3 +616,11 @@
         width: 96px;
     }
 }
+
+/* Picture strip: back button + five sliders in the panel-mode row. */
+.embedded-mpv-player__picture-dock {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+    min-width: 0;
+}

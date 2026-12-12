@@ -14,6 +14,7 @@ const mockEmbeddedMpvService = {
     setPaused: jest.fn(),
     setFrameVisible: jest.fn(),
     setVideoFit: jest.fn(),
+    setPictureAdjustments: jest.fn(),
     loadPlayback: jest.fn(),
 };
 const mockResolveHlsRedirect = jest.fn(
@@ -50,6 +51,7 @@ import {
     EMBEDDED_MPV_PREPARE,
     EMBEDDED_MPV_SET_FRAME_VISIBLE,
     EMBEDDED_MPV_SET_PAUSED,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     EMBEDDED_MPV_SUPPORT,
 } from '@iptvnator/shared/interfaces';
@@ -348,6 +350,46 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
             );
         }
     );
+
+    it('appends the picture values after the user extra options', async () => {
+        const bounds = { x: 0, y: 0, width: 640, height: 360 };
+        const handler = getIpcMainHandler(EMBEDDED_MPV_CREATE_SESSION);
+
+        await handler({}, bounds, 'Title', 0.5, false, {
+            brightness: 12,
+            contrast: 500,
+        });
+
+        expect(mockEmbeddedMpvService.createSession).toHaveBeenCalledWith(
+            bounds,
+            'Title',
+            0.5,
+            {
+                ...mockSessionOptions,
+                extraOptions: [
+                    'network-timeout=10',
+                    'hwdec=no',
+                    'sid=auto',
+                    'brightness=12',
+                    'contrast=100',
+                    'saturation=0',
+                    'gamma=0',
+                    'hue=0',
+                ],
+            }
+        );
+    });
+
+    it('forwards picture adjustments to the native service', async () => {
+        const handler = getIpcMainHandler(EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS);
+        const values = { brightness: 5 };
+
+        await handler({}, 'session-1', values);
+
+        expect(
+            mockEmbeddedMpvService.setPictureAdjustments
+        ).toHaveBeenCalledWith('session-1', values);
+    });
 
     it('forwards arguments to the native service and returns its result', async () => {
         const session = { id: 'session-1', status: 'paused' };

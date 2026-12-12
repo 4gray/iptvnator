@@ -2530,6 +2530,54 @@ Napi::Value SetAudioTrack(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
+// Picture adjustments (mpv video equalizer). Expects an object with integer
+// `brightness`, `contrast`, `saturation`, `gamma` and `hue` in -100..100; a
+// missing key is left unchanged. Values are sent as strings so mpv's option
+// parser accepts them whether the linked mpv declares them int or float.
+[[maybe_unused]] Napi::Value SetPictureAdjustments(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsObject()) {
+        throw Napi::TypeError::New(env, "Expected session id and picture adjustments.");
+    }
+    const auto session = getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const Napi::Object values = info[1].As<Napi::Object>();
+    static const char* const kKeys[] = {"brightness", "contrast", "saturation", "gamma", "hue"};
+#ifdef __linux__
+    std::string socketPath;
+    {
+        std::lock_guard<std::mutex> lock(session->mutex);
+        socketPath = session->mpvIpcSocketPath;
+    }
+    if (socketPath.empty()) {
+        throw Napi::Error::New(env, "Could not set picture adjustments: mpv IPC socket unavailable.");
+    }
+#endif
+    for (const char* key : kKeys) {
+        const Napi::Value raw = values.Get(key);
+        if (!raw.IsNumber()) continue;
+        const double number = raw.As<Napi::Number>().DoubleValue();
+        if (!std::isfinite(number)) continue;
+        const std::string value = std::to_string(
+            static_cast<int>(std::lround(std::clamp(number, -100.0, 100.0))));
+#ifdef __linux__
+        if (!sendLinuxMpvCommand(socketPath, std::string("{\"command\":[\"set\",\"") + key +
+                "\",\"" + value + "\"]}\n")) {
+            throw Napi::Error::New(env, "Could not set picture adjustments: mpv IPC socket rejected the command.");
+        }
+#else
+        const char* valueText = value.c_str();
+        const int result = mpv_set_property_async(
+            session->handle, nextAsyncRequestId(), key, MPV_FORMAT_STRING,
+            const_cast<char**>(&valueText));
+        if (result < 0) {
+            throw Napi::Error::New(env, mpv_error_string(result));
+        }
+#endif
+    }
+    return env.Undefined();
+}
+
 [[maybe_unused]] Napi::Value SetAspect(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
@@ -2862,6 +2910,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
 #endif
     // Linux sends video fit over the mpv JSON IPC socket, so it is exported everywhere.
     exports.Set("setVideoFit", Napi::Function::New(env, SetVideoFit));
+    // Picture adjustments also use the mpv JSON IPC socket on Linux.
+    exports.Set("setPictureAdjustments", Napi::Function::New(env, SetPictureAdjustments));
     exports.Set("getSessionSnapshot", Napi::Function::New(env, GetSessionSnapshot));
     exports.Set("disposeSession", Napi::Function::New(env, DisposeSession));
     return exports;

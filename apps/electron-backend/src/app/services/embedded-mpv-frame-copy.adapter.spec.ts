@@ -382,6 +382,21 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         ]);
     });
 
+    it('sends all picture values in one video-eq command', () => {
+        const sessionId = createSession();
+
+        adapter.setPictureAdjustments(sessionId, {
+            brightness: 12,
+            contrast: -8,
+            saturation: 0,
+            gamma: 4,
+            hue: 0,
+        });
+        expect(child.stdin.written.at(-1)).toBe(
+            'video-eq\tbrightness=12\tcontrast=-8\tsaturation=0\tgamma=4\thue=0\n'
+        );
+    });
+
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {
         const sessionId = createSession();
         adapter.addSubtitle(sessionId, '/subs/tab\tname.srt');

@@ -37,7 +37,9 @@ import {
     ResolvedPortalPlayback,
     clampSubtitleDelay,
     normalizeSubtitleStyle,
+    type PlayerPictureAdjustments,
 } from '@iptvnator/shared/interfaces';
+import { normalizePictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
 import { embeddedMpvHlsRedirectMemory } from './embedded-mpv-hls-redirect';
@@ -130,6 +132,10 @@ export interface NativeEmbeddedMpvAddon {
     setSpeed?(sessionId: string, speed: number): void;
     setAspect?(sessionId: string, aspect: string): void;
     setVideoFit?(sessionId: string, mode: string): void;
+    setPictureAdjustments?(
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): void;
     startRecording?(sessionId: string, targetPath: string): void;
     stopRecording?(sessionId: string): void;
     getSessionSnapshot(
@@ -385,6 +391,7 @@ export class EmbeddedMpvNativeService {
                 externalSubtitles: true,
                 subtitleDelay: true,
                 subtitleStyle: true,
+                pictureAdjust: true,
             };
         }
         const addon = this.addon;
@@ -400,6 +407,7 @@ export class EmbeddedMpvNativeService {
             externalSubtitles: typeof addon?.addSubtitle === 'function',
             subtitleDelay: typeof addon?.setSubtitleDelay === 'function',
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
+            pictureAdjust: typeof addon?.setPictureAdjustments === 'function',
         };
     }
 
@@ -903,6 +911,25 @@ export class EmbeddedMpvNativeService {
         }
         // Re-validate untrusted IPC input with the exact renderer rules.
         addon.setSubtitleStyle(sessionId, normalizeSubtitleStyle(style));
+        return this.refreshSession(sessionId);
+    }
+
+    setPictureAdjustments(
+        sessionId: string,
+        values: unknown
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const addon = this.getAddon();
+        if (typeof addon.setPictureAdjustments !== 'function') {
+            throw new Error(
+                'Embedded MPV addon does not support picture adjustments. Rebuild the native addon to enable this feature.'
+            );
+        }
+        // Re-validate untrusted IPC input with the exact renderer rules.
+        addon.setPictureAdjustments(
+            sessionId,
+            normalizePictureAdjustments(values)
+        );
         return this.refreshSession(sessionId);
     }
 
