@@ -70,8 +70,22 @@ export class EmbeddedMpvOnlineSubtitles implements PlayerOnlineSubtitlesSource {
         if (!download) {
             return false;
         }
+        const target = this.playingKey();
         const { filePath } = await download({ id: subtitle.id });
+        // The download can outlast the video it was chosen for: never add a
+        // subtitle to whatever started playing meanwhile.
+        if (!target || this.playingKey() !== target) {
+            return false;
+        }
         return this.ctx.addSubtitleFile(filePath);
+    }
+
+    private playingKey(): string | null {
+        const session = this.ctx.session();
+        const playback = this.ctx.playback();
+        return session && playback
+            ? `${session.id}\n${playback.streamUrl}`
+            : null;
     }
 }
 
