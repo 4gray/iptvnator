@@ -21,8 +21,15 @@ local TEXT_CODECS = { subrip = true, ass = true, ssa = true, mov_text = true,
 local NTSC = 24000 / 1001
 -- External time e maps to k * e + d. Frame rate conversions change k.
 local RATIOS = { 1, NTSC / 24, 24 / NTSC, NTSC / 25, 25 / NTSC, 24 / 25, 25 / 24 }
-local MIN_REFS = 8
-local GIVE_UP_REFS = 60
+-- In dense dialogue a wrong shift still matches about a third of the cue
+-- starts by chance, so a handful of matches proves nothing: wait for enough
+-- cues, a clear majority, and a lead over every genuinely different
+-- alignment. (Cue ends are not compared: tracks are often split differently.)
+local MIN_REFS = 12
+local MIN_SCORE = 8
+local MIN_SHARE = 0.6
+local MIN_MARGIN = 3
+local GIVE_UP_REFS = 80
 local MAX_SHIFT = 120
 local MATCH_TOLERANCE = 0.5
 local BIN = 0.2
@@ -63,22 +70,15 @@ local function lower_bound(arr, x)
     return lo
 end
 
--- Distance from x to the closest value of the sorted array.
-local function nearest(arr, x)
-    local i = lower_bound(arr, x)
-    local best = math.huge
-    if arr[i] then best = math.abs(arr[i] - x) end
-    if arr[i - 1] then best = math.min(best, math.abs(arr[i - 1] - x)) end
-    return best, i
-end
-
+-- Counts reference cues that start where an external cue starts (scaled by
+-- k, shifted by d); returns the count and the refined shift.
 local function evaluate(k, d)
-    local scaled, residuals = state.scaled[k], {}
+    local starts, residuals = state.scaled[k], {}
     for _, r in ipairs(state.refs) do
-        local i = lower_bound(scaled, r - d)
+        local i = lower_bound(starts, r - d)
         local diff = math.huge
         for _, j in ipairs({ i - 1, i }) do
-            local v = scaled[j]
+            local v = starts[j]
             if v and math.abs(r - (v + d)) < math.abs(diff) then
                 diff = r - (v + d)
             end
@@ -92,17 +92,16 @@ local function evaluate(k, d)
     return #residuals, d + median
 end
 
--- Picks the best (k, d). Near-ties go to the smaller shift: a frame rate
--- conversion looks like a plain offset over the few minutes watched.
-local function solve()
-    local best = { score = 0 }
+-- Every (k, d) peak of the start-time histogram, refined and scored.
+local function candidates()
+    local out = {}
     for _, k in ipairs(state.ratios) do
-        local scaled = state.scaled[k]
+        local starts = state.scaled[k]
         local bins = {}
         for _, r in ipairs(state.refs) do
-            local i = lower_bound(scaled, r - MAX_SHIFT)
-            while scaled[i] and scaled[i] <= r + MAX_SHIFT do
-                local key = math.floor((r - scaled[i]) / BIN)
+            local i = lower_bound(starts, r - MAX_SHIFT)
+            while starts[i] and starts[i] <= r + MAX_SHIFT do
+                local key = math.floor((r - starts[i]) / BIN)
                 bins[key] = (bins[key] or 0) + 1
                 i = i + 1
             end
@@ -113,17 +112,40 @@ local function solve()
             tops[#tops + 1] = { key = key, total = total }
         end
         table.sort(tops, function(a, b) return a.total > b.total end)
-        for t = 1, math.min(4, #tops) do
+        for t = 1, math.min(6, #tops) do
             local score, d = evaluate(k, (tops[t].key + 0.5) * BIN)
             score, d = evaluate(k, d)
-            local better = score > best.score + 1
-                or (score >= best.score - 1
-                    and math.abs(d) < math.abs(best.d or math.huge))
-            if better then
-                best = { score = score, k = k, d = d }
+            out[#out + 1] = { score = score, k = k, d = d }
+        end
+    end
+    return out
+end
+
+-- Near-ties go to the speed closest to 1, then to the smaller shift: over
+-- the minutes watched, a frame rate conversion looks like a plain offset.
+local function solve()
+    local list = candidates()
+    local top = 0
+    for _, c in ipairs(list) do top = math.max(top, c.score) end
+    local best = nil
+    for _, c in ipairs(list) do
+        if c.score >= top - 1 then
+            local ck, bk = math.abs(c.k - 1), best and math.abs(best.k - 1)
+            if not best or ck < bk - 1e-6
+                or (math.abs(ck - bk) <= 1e-6 and math.abs(c.d) < math.abs(best.d)) then
+                best = c
             end
         end
     end
+    -- The strongest alignment that puts the current cue somewhere else.
+    local x = state.refs[#state.refs]
+    local rival = 0
+    for _, c in ipairs(list) do
+        if math.abs((c.k / best.k) * (x - best.d) + c.d - x) > 1 then
+            rival = math.max(rival, c.score)
+        end
+    end
+    best.rival = rival
     return best
 end
 
@@ -165,13 +187,17 @@ local function finish(text)
         mp.set_property('secondary-sid', 'no')
         state.done = true
     end
-    if text then mp.osd_message(text, 4) end
+    if text then
+        msg.info(text)
+        mp.osd_message(text, 4)
+    end
 end
 
 local function apply(best)
     local seconds = string.format('%+.1f s', best.d)
     if math.abs(best.k - 1) < 1e-6 and math.abs(best.d) < 0.2 then
-        finish('Subtitles already match the built-in track')
+        finish(string.format('Subtitles already match the built-in track (%+.2f s, %d/%d)',
+            best.d, best.score, #state.refs))
         return
     end
     local out = write_synced(best.k, best.d)
@@ -197,10 +223,12 @@ local function on_reference(_, value)
         if math.abs(r - value) < 0.05 then return end
     end
     state.refs[#state.refs + 1] = value
+    msg.debug(string.format('reference cue %.3f', value))
     local n = #state.refs
     if n < MIN_REFS then return end
     local best = solve()
-    if best.score >= math.max(6, math.ceil(0.6 * n)) then
+    if best.score >= math.max(MIN_SCORE, MIN_SHARE * n)
+        and best.score - best.rival >= MIN_MARGIN then
         apply(best)
     elseif n >= GIVE_UP_REFS then
         finish('Subtitle sync: no reliable match with the built-in track')
@@ -228,14 +256,18 @@ local function candidate_ratios(path)
     return RATIOS
 end
 
+-- A full dialogue track: forced tracks only carry signs and foreign lines, so
+-- they never collect enough cues; hearing-impaired tracks add sound cues.
 local function find_reference(tracks)
+    local fallback = nil
     for _, track in ipairs(tracks) do
-        if track.type == 'sub' and not track.external
+        if track.type == 'sub' and not track.external and not track.forced
             and TEXT_CODECS[track.codec or ''] then
-            return track.id
+            if not track['hearing-impaired'] then return track.id end
+            fallback = fallback or track.id
         end
     end
-    return nil
+    return fallback
 end
 
 local function check_selection()
@@ -259,14 +291,12 @@ local function check_selection()
     if not refId then return end
     local cues = parse_srt(path)
     if not cues or #cues < 20 then return end
-    local starts = {}
-    for i, cue in ipairs(cues) do starts[i] = cue.s end
     local ratios = candidate_ratios(path)
     local scaled = {}
     for _, k in ipairs(ratios) do
-        local list = {}
-        for i, s in ipairs(starts) do list[i] = k * s end
-        scaled[k] = list
+        local starts = {}
+        for i, cue in ipairs(cues) do starts[i] = k * cue.s end
+        scaled[k] = starts
     end
     state = { path = path, trackId = current.id, cues = cues, scaled = scaled,
         ratios = ratios,

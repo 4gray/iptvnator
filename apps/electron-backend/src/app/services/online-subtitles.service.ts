@@ -180,18 +180,28 @@ export function normalizeLanguage(value: unknown): string {
 }
 
 /**
- * Best match first: a movie of the requested year, then a release made for
- * the frame rate that is playing (otherwise the subtitles drift), then the
- * most downloaded.
+ * Best match first: the searched title (the API also returns loose word
+ * matches), a movie of the requested year, then a release made for the frame
+ * rate that is playing (otherwise the subtitles drift), then the most
+ * downloaded.
  */
 export function rankResults(
     results: OnlineSubtitleResult[],
-    request: Pick<OnlineSubtitleSearchRequest, 'year' | 'fps'>
+    request: Pick<OnlineSubtitleSearchRequest, 'query' | 'year' | 'fps'>
 ): OnlineSubtitleResult[] {
     const year = request?.year ?? null;
     const fps = request?.fps ?? null;
+    const query = normalizeQuery(request?.query);
+    const queryWords = query.split(' ').filter(Boolean);
+    const titleScore = (result: OnlineSubtitleResult): number => {
+        const name = normalizeQuery(result.movieName);
+        if (!query || !name) return 0;
+        if (name === query) return 8;
+        const words = new Set(name.split(' '));
+        return queryWords.every((word) => words.has(word)) ? 4 : 0;
+    };
     const score = (result: OnlineSubtitleResult): number => {
-        let value = 0;
+        let value = titleScore(result);
         if (year && result.movieYear === year) value += 4;
         if (result.kind === 'movie') value += 1;
         if (fps && result.fps && Math.abs(result.fps - fps) < 0.01) value += 2;

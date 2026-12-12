@@ -10,7 +10,9 @@ import {
     subtitleFileStem,
 } from './online-subtitles.service';
 
-function result(overrides: Partial<OnlineSubtitleResult>): OnlineSubtitleResult {
+function result(
+    overrides: Partial<OnlineSubtitleResult>
+): OnlineSubtitleResult {
     return {
         id: '1',
         movieName: 'Big Buck Bunny',
@@ -54,12 +56,34 @@ describe('online subtitles service helpers', () => {
         ]);
     });
 
+    it('puts the searched title ahead of loose word matches', () => {
+        const ranked = rankResults(
+            [
+                result({
+                    id: 'loose',
+                    movieName: 'Big Day Out',
+                    downloads: 900,
+                }),
+                result({
+                    id: 'other',
+                    movieName: 'Bunny Big Buck Show',
+                    downloads: 50,
+                }),
+                result({
+                    id: 'exact',
+                    movieName: 'Big Buck Bunny',
+                    downloads: 1,
+                }),
+            ],
+            { query: 'Big Buck Bunny', year: null, fps: null }
+        );
+        expect(ranked.map((r) => r.id)).toEqual(['exact', 'other', 'loose']);
+    });
+
     it('decodes legacy code pages to text', () => {
         // "ğ" in windows-1254
         expect(decodeSubtitle(Buffer.from([0xf0]), 'CP1254')).toBe('ğ');
-        expect(decodeSubtitle(Buffer.from('﻿hi', 'utf8'), 'UTF-8')).toBe(
-            'hi'
-        );
+        expect(decodeSubtitle(Buffer.from('﻿hi', 'utf8'), 'UTF-8')).toBe('hi');
         expect(decodeSubtitle(Buffer.from('hi'), 'no-such-encoding')).toBe(
             'hi'
         );
