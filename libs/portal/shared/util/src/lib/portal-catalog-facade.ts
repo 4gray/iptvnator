@@ -102,10 +102,11 @@ export interface PortalCatalogFacade<
      * sort options + minimum-rating filter hide themselves in the UI.
      */
     readonly supportsRatingSort?: boolean;
+    readonly supportsProviderOrder?: boolean;
     /**
      * Optional: the only sort modes this provider can apply, e.g. a
-     * server-sorted catalog. Unset offers every client-side mode except
-     * provider order.
+     * server-sorted catalog. Unset offers every client-side mode, with
+     * provider order only where `supportsProviderOrder` is set.
      */
     readonly sortModes?: readonly PortalCatalogSortMode[];
     readonly minRating?: Signal<number | null>;

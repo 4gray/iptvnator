@@ -165,11 +165,13 @@ export class CategoryContentViewComponent implements OnInit, OnDestroy {
     );
     readonly sortOptions = computed(() =>
         CATALOG_SORT_OPTIONS.filter((option) => {
+            // A server-sorted catalog lists the only orders it can apply.
             const modes = this.catalog.sortModes;
             if (modes) return modes.includes(option.mode);
             return (
-                option.mode !== 'provider' &&
-                (!option.byRating || this.supportsRatingSort())
+                (!option.byRating || this.supportsRatingSort()) &&
+                (option.mode !== 'provider' ||
+                    this.catalog.supportsProviderOrder === true)
             );
         })
     );

@@ -35,7 +35,7 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util/tokens';
 import { STALKER_PLAYLIST_CONNECTION_EDITOR } from '@iptvnator/playlist/shared/ui/stalker-connection-editor';
-import { provideXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
+import { provideXtreamDataSource } from '@iptvnator/portal/xtream/data-access/data-sources';
 import {
     provideParentalLockPlaylistCleanup,
     DataService,
