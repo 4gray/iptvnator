@@ -7,6 +7,7 @@ import {
     CATALOG_WINDOW_CHUNK,
     withSelection,
 } from './with-selection.feature';
+import { sortByMode } from './with-selection-content.util';
 
 /** A category larger than two render windows, for window-growth tests. */
 const BULK_CATEGORY_SIZE = CATALOG_INITIAL_WINDOW + CATALOG_WINDOW_CHUNK + 20;
@@ -138,26 +139,30 @@ const TestSelectionStore = signalStore(
             {
                 xtream_id: 101,
                 category_id: '30',
+                id: 203,
                 title: 'Stargate SG-1',
-                last_modified: '10',
+                added: '10',
             },
             {
                 xtream_id: 102,
                 category_id: '30',
+                id: 201,
                 title: 'The Expanse',
-                last_modified: '9',
+                added: '9',
             },
             {
                 xtream_id: 103,
                 category_id: '40',
+                id: 204,
                 title: 'Stargate Atlantis',
-                last_modified: '8',
+                added: '8',
             },
             {
                 xtream_id: 104,
                 category_id: '40',
+                id: 202,
                 title: 'The Wire',
-                last_modified: '7',
+                added: '7',
             },
         ],
     }),
@@ -326,6 +331,51 @@ describe('withSelection', () => {
         expect(
             store.selectItemsFromSelectedCategory().map((item) => item.title)
         ).toEqual(['Stargate SG-1', 'Stargate Atlantis']);
+    });
+
+    it('restores SQLite provider order across all items and within a category', () => {
+        store.setSelectedContentType('series');
+        store.setSelectedCategory(null);
+        store.setContentSortMode('provider');
+
+        const titles = () =>
+            store.selectItemsFromSelectedCategory().map((item) => item.title);
+
+        expect(titles()).toEqual([
+            'The Expanse',
+            'The Wire',
+            'Stargate SG-1',
+            'Stargate Atlantis',
+        ]);
+
+        store.setSelectedCategory(30);
+        expect(titles()).toEqual(['The Expanse', 'Stargate SG-1']);
+    });
+
+    it('preserves provider array order regardless of stream ID in web catalogs', () => {
+        const items = [
+            { id: 99, title: 'Feature preview', added: '7' },
+            { id: 3, title: 'A synthetic show', added: '10' },
+        ];
+
+        expect(sortByMode(items, 'provider')).toEqual(items);
+        expect(sortByMode(items, 'date-desc')).toEqual([items[1], items[0]]);
+    });
+
+    it('preserves catalog milliseconds and does not use an update for an undated movie', () => {
+        const items = [
+            { added: '1700000000', catalog_added: 1700000000100 },
+            { added: '1700000000', catalog_added: 1700000000200 },
+            { added: '1700000001', catalog_added: 0 },
+            { added: '1700000000', catalog_added: null },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual([
+            items[1],
+            items[0],
+            items[3],
+            items[2],
+        ]);
     });
 
     it('keeps VOD category route search scoped to the selected category', () => {

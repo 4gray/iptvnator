@@ -364,6 +364,10 @@ keeps the sync engine and the status panel's Material view off its initial path.
 conversion/validation to the server adapters and deferred client sync code,
 without re-exporting those functions from the eager interfaces barrel.
 
+`@iptvnator/shared/interfaces/xtream-catalog-timestamp` exposes the Xtream
+catalog recency parser to the lazy Xtream catalog code, the TV client and the
+Electron import, without re-exporting it from the eager interfaces barrel.
+
 `@iptvnator/shared/interfaces/provider-import` keeps provider-message detection
 and its scanners with the lazy auto-import form. The eager interfaces barrel
 re-exports only their types; re-exporting the functions shares their code with

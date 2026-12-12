@@ -38,13 +38,17 @@ export function assertEpgAliasUpgradePreservesRows(
     };
     assert.deepEqual(
         {
-            channels: sqlite.prepare('SELECT * FROM epg_channels ORDER BY id').all(),
+            channels: sqlite
+                .prepare('SELECT * FROM epg_channels ORDER BY id')
+                .all(),
             sources: sqlite
                 .prepare(
                     'SELECT * FROM epg_channel_sources ORDER BY channel_id, source_url'
                 )
                 .all(),
-            programmes: sqlite.prepare('SELECT * FROM epg_programs ORDER BY id').all(),
+            programmes: sqlite
+                .prepare('SELECT * FROM epg_programs ORDER BY id')
+                .all(),
         },
         expectedRows,
         'adding the alias table must preserve existing guide rows'
@@ -58,4 +62,22 @@ export function assertEpgAliasUpgradePreservesRows(
         0,
         'an upgrade creates the alias table without inventing aliases'
     );
+}
+
+export function captureEpgAliasRows(
+    sqlite: Database.Database
+): ExistingEpgRows {
+    return {
+        channels: sqlite
+            .prepare('SELECT * FROM epg_channels ORDER BY id')
+            .all(),
+        sources: sqlite
+            .prepare(
+                'SELECT * FROM epg_channel_sources ORDER BY channel_id, source_url'
+            )
+            .all(),
+        programmes: sqlite
+            .prepare('SELECT * FROM epg_programs ORDER BY id')
+            .all(),
+    };
 }

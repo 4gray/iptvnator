@@ -938,8 +938,8 @@ pruning rows. Home's editorial rails remain capped previews. Provider APIs that
 return whole catalogs/episode arrays still do so; this is not a claim that every
 provider supports network pagination. Guide/search work remains debounced.
 
-Movie/series catalogs default to recently added and offer title A–Z or provider
-order. The two choices are persisted separately, additively hydrated for older
+Movie/series catalogs default to Date added (latest first) and offer title A–Z
+or Provider order. The two choices are persisted separately, additively hydrated for older
 TV data, and published only after storage commits. Sort is part of the request
 identity: changing it aborts an append, resets the scroll/window, and starts the
 new order at its first page. Details/Back and relaunch preserve the selected mode.

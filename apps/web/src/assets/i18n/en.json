@@ -2129,11 +2129,13 @@
         "SORT_CUSTOM": "Custom order",
         "SORT_DATE_DESC": "Date added (latest first)",
         "SORT_DATE_ASC": "Date added (oldest first)",
+        "SORT_PROVIDER_ORDER": "Provider order",
         "SORT_NAME_ASC": "Name A-Z",
         "SORT_NAME_DESC": "Name Z-A",
         "SORT_TOP_RATED": "Top rated",
         "SORT_LOWEST_RATED": "Lowest rated first",
         "SORT_CHIP": {
+            "PROVIDER": "Provider",
             "NEWEST": "Newest",
             "OLDEST": "Oldest",
             "TOP_RATED": "Top rated",

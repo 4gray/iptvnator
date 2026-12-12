@@ -2,6 +2,7 @@ import {
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedTimestamp,
 } from './xtream-recently-added.utils';
+import { xtreamCatalogTimestamp } from './xtream-catalog-timestamp';
 
 describe('Xtream recently-added timestamp helpers', () => {
     const now = Date.parse('2026-05-19T00:00:00.000Z');
@@ -20,6 +21,51 @@ describe('Xtream recently-added timestamp helpers', () => {
         expect(toXtreamRecentlyAddedTimestamp('10000000000', now)).toBe(
             10_000_000_000
         );
+    });
+
+    const expected = Date.parse('2025-10-02T00:00:00Z');
+
+    it.each([
+        expected,
+        String(expected),
+        expected / 1000,
+        String(expected / 1000),
+        '2025-10-02',
+        '2025-10-02T00:00:00Z',
+    ])('normalizes the provider date %p', (added) => {
+        expect(xtreamCatalogTimestamp({ added }, false, now)).toBe(expected);
+    });
+
+    it.each(['N/A', -1, Infinity, '2099-01-01'])(
+        'ignores invalid or future catalog dates: %p',
+        (added) => {
+            expect(xtreamCatalogTimestamp({ added }, false, now)).toBe(0);
+        }
+    );
+
+    it('ignores release metadata for catalog dates', () => {
+        const title: Record<string, unknown> = {
+            year: '2025',
+            releaseDate: '2025-10-02',
+        };
+        expect(xtreamCatalogTimestamp(title, false, now)).toBe(0);
+    });
+
+    it('uses an addition date ahead of a later update', () => {
+        expect(
+            xtreamCatalogTimestamp(
+                { added: '2026-05-17', last_modified: '1779062400' },
+                true,
+                now
+            )
+        ).toBe(Date.parse('2026-05-17T00:00:00.000Z'));
+    });
+
+    it('falls back to the update date only for a series without a valid addition date', () => {
+        const item = { added: '1893456000', last_modified: '1779062400' };
+
+        expect(xtreamCatalogTimestamp(item, true, now)).toBe(1779062400000);
+        expect(xtreamCatalogTimestamp(item, false, now)).toBe(0);
     });
 
     it('builds the query upper-bound with the same future grace window', () => {

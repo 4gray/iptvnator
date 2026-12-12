@@ -296,6 +296,26 @@ describe('XtreamCatalogFacadeService', () => {
         );
     });
 
+    it('restores provider order for Xtream movies and series only', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'provider');
+        contentType.set('live');
+
+        service.initialize();
+
+        expect(service.supportsProviderOrder).toBe(false);
+        expect(service.contentSortMode()).toBe('date-desc');
+
+        contentType.set('series');
+        service.initialize();
+
+        expect(service.supportsProviderOrder).toBe(true);
+        expect(service.contentSortMode()).toBe('provider');
+
+        contentType.set('live');
+
+        expect(service.contentSortMode()).toBe('date-desc');
+    });
+
     it('keeps rating sort modes out of live content', () => {
         contentSortMode.set('rating-desc');
         contentType.set('live');

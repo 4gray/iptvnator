@@ -1528,14 +1528,21 @@ duplicate guard, queued choice), `serial-details-playback.service.spec.ts`
 while a launch is pending) and, for the external-player and reset rows,
 `libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts`.
 
-## Framework-free TV catalog recency
+## Catalog order and recency
 
-The provider client entrypoint exports `xtreamCatalogTimestamp` for the TV
-adapter. It uses the shared recently-added epoch validator, accepts ISO provider
-dates, and falls back to `last_modified` for series without a usable `added`
-value. It does not infer addition time from release dates or IDs. TV applies
-this timestamp before client pagination; see [TV application](tv-application.md).
-The Angular selection store's sort behavior is unchanged.
+Desktop, web, and TV Xtream movie and series catalogs offer Provider order
+and default to Date added (latest first). The API-backed catalogs keep response
+order. The desktop SQLite importer writes rows in that order, so the desktop
+catalog can recover it from local row IDs even when the cache is read by date.
+Titles with the same date keep the provider order.
+
+The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
+and falls back to `last_modified` for series without a usable `added` value.
+TV applies it before client pagination. Desktop and web catalog rows keep
+the timestamp in milliseconds as `catalog_added`, with zero for an undated
+item. The dashboard continues to rank by its legacy `added` field. Desktop
+caches from before the change use the existing date until a catalog refresh.
+See [TV application](tv-application.md).
 
 
 ## Optional shared favorites

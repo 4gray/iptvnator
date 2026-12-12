@@ -28,6 +28,12 @@ export const CATALOG_SORT_OPTIONS: readonly CatalogSortOption[] = [
         byRating: false,
     },
     {
+        mode: 'provider',
+        labelKey: 'WORKSPACE.SORT_PROVIDER_ORDER',
+        chipLabelKey: 'WORKSPACE.SORT_CHIP.PROVIDER',
+        byRating: false,
+    },
+    {
         mode: 'name-asc',
         labelKey: 'WORKSPACE.SORT_NAME_ASC',
         chipLabelKey: 'WORKSPACE.SORT_NAME_ASC',

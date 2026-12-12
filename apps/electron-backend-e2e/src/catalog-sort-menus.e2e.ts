@@ -41,7 +41,7 @@ const locales = ['en', 'de', 'ru', 'hu'] as const;
 type Locale = (typeof locales)[number];
 
 /**
- * Per locale, in menu order: the visible chip text of the six content sorts
+ * Per locale, in menu order: the visible chip text of the content sorts
  * and the full text screen readers get instead.
  */
 function sortChipLabels(
@@ -58,6 +58,7 @@ function sortChipLabels(
                 SORT_LABEL: string;
                 SORT_DATE_DESC: string;
                 SORT_DATE_ASC: string;
+                SORT_PROVIDER_ORDER: string;
                 SORT_NAME_ASC: string;
                 SORT_NAME_DESC: string;
                 SORT_TOP_RATED: string;
@@ -65,6 +66,7 @@ function sortChipLabels(
                 SORT_CHIP: {
                     NEWEST: string;
                     OLDEST: string;
+                    PROVIDER: string;
                     TOP_RATED: string;
                     LOWEST_RATED: string;
                 };
@@ -75,6 +77,7 @@ function sortChipLabels(
         [
             [workspace.SORT_CHIP.NEWEST, workspace.SORT_DATE_DESC],
             [workspace.SORT_CHIP.OLDEST, workspace.SORT_DATE_ASC],
+            [workspace.SORT_CHIP.PROVIDER, workspace.SORT_PROVIDER_ORDER],
             [workspace.SORT_NAME_ASC, workspace.SORT_NAME_ASC],
             [workspace.SORT_NAME_DESC, workspace.SORT_NAME_DESC],
             [workspace.SORT_CHIP.TOP_RATED, workspace.SORT_TOP_RATED],
@@ -359,7 +362,11 @@ test.describe('Electron catalog sort menus', () => {
                 menu = await openRefineMenu(page);
                 const groups = menu.getByRole('group');
                 await expect(groups).toHaveCount(1);
-                await expectRadioGroup(groups.nth(0), 5, `${locale} sort`);
+                await expectRadioGroup(
+                    groups.nth(0),
+                    chipLabels.length - 1,
+                    `${locale} sort`
+                );
                 // The thresholds row starts its label on the sort labels'
                 // edge and names the active threshold.
                 const ratingRow = menu.locator('.refine-rating-trigger');
