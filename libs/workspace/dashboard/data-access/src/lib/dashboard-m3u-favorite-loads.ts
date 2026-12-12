@@ -33,6 +33,8 @@ export function isCoalescedM3uFavoriteLoadEnabled(): boolean {
 interface PendingLoad<T> {
     readonly fingerprint: string;
     promise: Promise<T>;
+    /** Set by `clear()`: a read still waiting resolves to this instead. */
+    cleared?: { readonly value: T };
 }
 
 export class M3uFavoriteLoadCoalescer<T> {
@@ -73,6 +75,9 @@ export class M3uFavoriteLoadCoalescer<T> {
                 if (latest && latest !== entry) {
                     return latest.promise;
                 }
+                if (entry.cleared) {
+                    return entry.cleared.value;
+                }
             }
             return load();
         })().finally(() => {
@@ -83,7 +88,14 @@ export class M3uFavoriteLoadCoalescer<T> {
         return entry.promise;
     }
 
-    clear(): void {
+    /**
+     * Forgets every load. One still waiting out its delay reads nothing and
+     * resolves to `cleared`; one already reading finishes for its callers.
+     */
+    clear(cleared: T): void {
+        for (const entry of this.pending.values()) {
+            entry.cleared = { value: cleared };
+        }
         this.pending.clear();
     }
 }

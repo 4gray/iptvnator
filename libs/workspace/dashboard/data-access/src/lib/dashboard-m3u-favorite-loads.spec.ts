@@ -87,12 +87,22 @@ describe('M3uFavoriteLoadCoalescer', () => {
         ).resolves.toBe('retried');
     });
 
+    it('does not read for a waiting load that clear() dropped', async () => {
+        const load = jest.fn(async () => 'read');
+        const waiting = loads.run('list', 'a', true, load);
+        loads.clear('cleared');
+        release[0]();
+
+        await expect(waiting).resolves.toBe('cleared');
+        expect(load).not.toHaveBeenCalled();
+    });
+
     it('does not join a load that clear() dropped', async () => {
         const before = jest.fn(async () => 'before');
         const after = jest.fn(async () => 'after');
 
         const first = loads.run('list', 'a', true, before);
-        loads.clear();
+        loads.clear('cleared');
         const second = loads.run('list', 'a', false, after);
         expect(second).not.toBe(first);
         release[0]();
