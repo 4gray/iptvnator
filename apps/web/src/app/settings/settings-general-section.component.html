@@ -124,6 +124,93 @@
                 </div>
             </div>
 
+            @if (supportsCouchMode()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-mode"
+                    data-test-id="couch-mode-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="couch-mode-label">
+                            {{ 'SETTINGS.COUCH_MODE' | translate }}
+                        </h4>
+                        <p id="couch-mode-description">
+                            {{ 'SETTINGS.COUCH_MODE_DESCRIPTION' | translate }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="couchMode"
+                            aria-labelledby="couch-mode-label"
+                            aria-describedby="couch-mode-description"
+                            data-test-id="couch-mode-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-channel-offset"
+                    data-test-id="couch-channel-offset-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="couch-channel-offset-label">
+                            {{ 'SETTINGS.COUCH_CHANNEL_OFFSET' | translate }}
+                        </h4>
+                        <p id="couch-channel-offset-description">
+                            {{
+                                'SETTINGS.COUCH_CHANNEL_OFFSET_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <input
+                                matInput
+                                type="number"
+                                min="-1000"
+                                max="1000"
+                                step="1"
+                                formControlName="couchChannelOffset"
+                                aria-labelledby="couch-channel-offset-label"
+                                aria-describedby="couch-channel-offset-description"
+                                data-test-id="couch-channel-offset"
+                            />
+                        </mat-form-field>
+                    </div>
+                </div>
+
+                <div
+                    class="setting-item"
+                    data-setting-id="couch-resume"
+                    data-test-id="couch-resume-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="couch-resume-label">
+                            {{ 'SETTINGS.COUCH_RESUME' | translate }}
+                        </h4>
+                        <p id="couch-resume-description">
+                            {{
+                                'SETTINGS.COUCH_RESUME_DESCRIPTION' | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="couchResumeLastChannel"
+                            aria-labelledby="couch-resume-label"
+                            aria-describedby="couch-resume-description"
+                            data-test-id="couch-resume-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
+
             @if (supportsStartupWindowMode()) {
                 <div
                     class="setting-item"

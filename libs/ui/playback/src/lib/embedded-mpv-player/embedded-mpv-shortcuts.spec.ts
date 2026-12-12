@@ -58,6 +58,56 @@ describe('EmbeddedMpvShortcuts', () => {
         }
     );
 
+    it('takes a requested jump of any length', () => {
+        expect(requestSeek(-600)).toBe(true);
+        expect(handlers.seekBy.mock.calls).toEqual([[-600]]);
+    });
+
+    it('gives a requested jump to one player only', () => {
+        const other = new EmbeddedMpvShortcuts();
+        const otherSeek = jest.fn();
+        other.attach({ ...handlers, seekBy: otherSeek });
+
+        requestSeek(60);
+
+        expect(handlers.seekBy.mock.calls).toEqual([[60]]);
+        expect(otherSeek).not.toHaveBeenCalled();
+        other.detach();
+    });
+
+    it('ignores a requested jump while suspended, unavailable or detached', () => {
+        const region = document.createElement('div');
+        region.setAttribute('data-player-shortcuts-suspended', '');
+        const host = document.createElement('div');
+        region.appendChild(host);
+        document.body.appendChild(region);
+        const surface = handlers as unknown as {
+            hostElement?: () => HTMLElement;
+        };
+        surface.hostElement = () => host;
+        expect(requestSeek(60)).toBe(false);
+        region.remove();
+        delete surface.hostElement;
+
+        handlers.isAvailable.mockReturnValue(false);
+        expect(requestSeek(60)).toBe(false);
+
+        handlers.isAvailable.mockReturnValue(true);
+        shortcuts.detach();
+        expect(requestSeek(60)).toBe(false);
+        expect(handlers.seekBy).not.toHaveBeenCalled();
+    });
+
+    /** True when a player took the request. */
+    function requestSeek(seconds: number): boolean {
+        return !document.dispatchEvent(
+            new CustomEvent('iptvnator:seek-request', {
+                cancelable: true,
+                detail: { seconds },
+            })
+        );
+    }
+
     it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);
         expect(dispatchKey('ArrowLeft')).toBe(true);

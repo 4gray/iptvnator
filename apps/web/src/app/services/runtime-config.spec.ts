@@ -1,4 +1,8 @@
-import { resolveBackendUrl, shouldEnableServiceWorker } from './runtime-config';
+import {
+    isAndroidShellRuntime,
+    resolveBackendUrl,
+    shouldEnableServiceWorker,
+} from './runtime-config';
 
 describe('runtime config helpers', () => {
     it('uses runtime BACKEND_URL when provided', () => {
@@ -76,12 +80,20 @@ describe('runtime config helpers', () => {
     });
 
     it.each([
-        ['Android Touch layout before the page adds its classes', 'TvShell', { postMessage: jest.fn() }],
+        [
+            'Android Touch layout before the page adds its classes',
+            'TvShell',
+            { postMessage: jest.fn() },
+        ],
         ['Android Cloudflare library', 'HostedAccessApi', {}],
     ] as const)('skips browser updates on %s', (_name, key, bridge) => {
         Reflect.set(window, key, bridge);
         try {
-            expect(shouldEnableServiceWorker(true, { serviceWorker: {} } as Navigator)).toBe(false);
+            expect(
+                shouldEnableServiceWorker(true, {
+                    serviceWorker: {},
+                } as Navigator)
+            ).toBe(false);
         } finally {
             Reflect.deleteProperty(window, key);
         }
@@ -90,9 +102,22 @@ describe('runtime config helpers', () => {
     it('keeps browser updates for a hosted page without a native bridge', () => {
         Reflect.set(window, '__tvShell', { handheld: false });
         try {
-            expect(shouldEnableServiceWorker(true, { serviceWorker: {} } as Navigator)).toBe(true);
+            expect(
+                shouldEnableServiceWorker(true, {
+                    serviceWorker: {},
+                } as Navigator)
+            ).toBe(true);
         } finally {
             Reflect.deleteProperty(window, '__tvShell');
+        }
+    });
+
+    it('does not take the desktop couch mode for the TV Shell', () => {
+        document.documentElement.classList.add('tv-shell', 'couch-mode');
+        try {
+            expect(isAndroidShellRuntime()).toBe(false);
+        } finally {
+            document.documentElement.classList.remove('tv-shell', 'couch-mode');
         }
     });
 

@@ -190,6 +190,7 @@
         "epg-parser": "^0.5.0",
         "hls.js": "1.7.3",
         "iptv-playlist-parser": "github:4gray/iptv-playlist-parser#v0.15.2-iptvnator.2",
+        "koffi": "3.3.8",
         "marked": "18.1.0",
         "mpegts.js": "1.8.2",
         "ms": "2.1.3",

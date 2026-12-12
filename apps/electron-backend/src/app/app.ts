@@ -46,6 +46,8 @@ import {
     trackNativeFullScreen,
 } from './services/native-fullscreen-transitions';
 import { attachWindowBackGestures } from './services/window-back-gestures';
+import { attachCouchHomeKey } from './services/window-couch-home';
+import { attachCouchVoiceButton } from './services/window-couch-voice';
 import { resolveVisibleWindowBounds } from './services/window-bounds';
 
 const externalBrowserProtocols = new Set(['http:', 'https:']);
@@ -127,7 +129,8 @@ export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructor
             (process.env.IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY ?? '')
                 .trim()
                 .toLowerCase()
-        ) && isFrameCopyRuntimeUsable();
+        ) &&
+        isFrameCopyRuntimeUsable();
     return {
         contextIsolation: true,
         nodeIntegration: false,
@@ -143,7 +146,10 @@ export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructor
 }
 
 export async function clearElectronServiceWorkerStorage(
-    electronSession: Pick<Electron.Session, 'clearStorageData'> = session.defaultSession
+    electronSession: Pick<
+        Electron.Session,
+        'clearStorageData'
+    > = session.defaultSession
 ): Promise<void> {
     try {
         await electronSession.clearStorageData({
@@ -551,6 +557,9 @@ export default class App {
         // Mouse Back buttons and Browser Back (Windows/Linux) and the
         // trackpad swipe (macOS) run the workspace header's Back.
         attachWindowBackGestures(App.mainWindow);
+        // The couch mode keeps a remote's Home key from opening the browser.
+        attachCouchHomeKey(App.mainWindow);
+        attachCouchVoiceButton(App.mainWindow);
         // Seeds the F11 tracker's fullscreen state now, while no transition
         // can be in flight; from here on it follows the window's events.
         trackNativeFullScreen(App.mainWindow);

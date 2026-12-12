@@ -457,8 +457,8 @@ export class SettingsFormFacade {
      * re-trigger that effect for ever.
      */
     private refreshRestartPending(): void {
-        const running = this.launchValues.get();
         const saved = (this.savedSnapshot ?? {}) as Record<string, unknown>;
+        const running = this.launchValues.current(saved);
         const pending = Object.keys(SETTINGS_RESTART_CONTROLS).filter(
             (control) =>
                 control in running &&

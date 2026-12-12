@@ -1,4 +1,8 @@
 import {
+    SEEK_REQUEST_EVENT,
+    type SeekRequestEvent,
+} from '@iptvnator/shared/interfaces';
+import {
     PLAYER_SUSPENDED_ATTRIBUTE,
     watchPlayerSuspension,
 } from './controls-suspension';
@@ -83,6 +87,8 @@ export class ControlsShortcuts {
     private handlers: ControlsShortcutHandlers | null = null;
     private stopSuspensionWatch: (() => void) | null = null;
     private readonly listener = (event: KeyboardEvent) => this.handle(event);
+    private readonly seekListener = (event: Event) =>
+        this.handleSeekRequest(event as SeekRequestEvent);
 
     // The inline detail shell sees a bubbling Escape before document listeners.
     private readonly inlineEscapeListener = (event: KeyboardEvent) => {
@@ -149,6 +155,7 @@ export class ControlsShortcuts {
                 true
             );
             document.addEventListener('keydown', this.listener);
+            document.addEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
     }
 
@@ -168,6 +175,7 @@ export class ControlsShortcuts {
                 true
             );
             document.removeEventListener('keydown', this.listener);
+            document.removeEventListener(SEEK_REQUEST_EVENT, this.seekListener);
         }
         this.handlers = null;
         ControlsShortcuts.instances.delete(this);
@@ -272,6 +280,24 @@ export class ControlsShortcuts {
                 handlers.toggleMute();
                 return;
         }
+    }
+
+    /** A jump asked for without a key goes to whoever owns the arrows. */
+    private handleSeekRequest(event: SeekRequestEvent): void {
+        const handlers = this.handlers;
+        if (
+            !handlers ||
+            event.defaultPrevented ||
+            handlers
+                .hostElement?.()
+                ?.closest(PLAYER_SHORTCUTS_SUSPENDED_SELECTOR) ||
+            ControlsShortcuts.resolvePlaybackOwner() !== this ||
+            !handlers.canSeek()
+        ) {
+            return;
+        }
+        event.preventDefault();
+        handlers.seekBy(event.detail.seconds);
     }
 
     /**

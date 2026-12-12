@@ -61,6 +61,7 @@ import { SettingsStorageFailure } from '@iptvnator/services';
 import { SettingsStore } from '../../services/settings-store.service';
 import { SettingsService } from '../../services/settings.service';
 import { SettingsComponent } from '../settings.component';
+import { COUCH_SETTINGS_STUB } from './couch-settings.stub';
 
 /**
  * Shared fixtures for the settings specs.
@@ -118,6 +119,7 @@ export const DEFAULT_SETTINGS = {
     vlcPlayerArguments: '',
     vlcReuseInstance: false,
     remoteControl: false,
+    ...COUCH_SETTINGS_STUB,
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [] as string[],

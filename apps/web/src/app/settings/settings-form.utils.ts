@@ -9,6 +9,7 @@ import {
     Validators,
 } from '@angular/forms';
 import {
+    DEFAULT_COUCH_CHANNEL_OFFSET,
     AppUpdateChannel,
     CoverSize,
     DEFAULT_APP_UPDATE_CHANNEL,
@@ -118,6 +119,12 @@ export function createSettingsForm(
         vlcPlayerArguments: '',
         vlcReuseInstance: false,
         remoteControl: false,
+        couchMode: false,
+        couchChannelOffset: [
+            DEFAULT_COUCH_CHANNEL_OFFSET,
+            [Validators.min(-1000), Validators.max(1000)],
+        ],
+        couchResumeLastChannel: true,
         remoteControlPort: [
             8765,
             [
@@ -285,6 +292,11 @@ export function createSettingsFromFormValue(
         ),
         vlcReuseInstance: value.vlcReuseInstance ?? false,
         remoteControl: value.remoteControl ?? false,
+        couchMode: value.couchMode ?? false,
+        couchChannelOffset: Number(
+            value.couchChannelOffset ?? DEFAULT_COUCH_CHANNEL_OFFSET
+        ),
+        couchResumeLastChannel: value.couchResumeLastChannel ?? true,
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
         recordingFolder: value.recordingFolder ?? '',
         embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,

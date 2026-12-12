@@ -1,4 +1,5 @@
 import {
+    DEFAULT_COUCH_CHANNEL_OFFSET,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
     DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
     DEFAULT_TMDB_SETTINGS,
@@ -54,6 +55,9 @@ export const DEFAULT_SETTINGS = {
     vlcPlayerArguments: '',
     vlcReuseInstance: false,
     remoteControl: false,
+    couchMode: false,
+    couchChannelOffset: DEFAULT_COUCH_CHANNEL_OFFSET,
+    couchResumeLastChannel: true,
     remoteControlPort: 8765,
     epgEnabled: true,
     epgUrl: [],

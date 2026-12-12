@@ -29,6 +29,7 @@
                     trackBy: trackBy;
                     templateCacheSize: 0
                 "
+                [attr.data-channel-id]="item.xtream_id"
                 [name]="item.title || item.name || ''"
                 [logo]="item.stream_icon ?? item.poster_url"
                 [selected]="
