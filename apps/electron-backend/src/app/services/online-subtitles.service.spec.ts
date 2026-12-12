@@ -4,6 +4,7 @@ import type { OnlineSubtitleResult } from '@iptvnator/shared/interfaces';
 import {
     OnlineSubtitlesService,
     decodeSubtitle,
+    fetchLimitedBody,
     normalizeLanguage,
     normalizeQuery,
     rankResults,
@@ -139,5 +140,54 @@ describe('OnlineSubtitlesService', () => {
             new OnlineSubtitlesService().download('999')
         ).rejects.toThrow('Unknown subtitle');
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+});
+
+describe('fetchLimitedBody', () => {
+    const URL = 'https://dl.opensubtitles.org/x/11.gz';
+    const fetchMock = jest.fn();
+
+    beforeEach(() => {
+        fetchMock.mockReset();
+        global.fetch = fetchMock as unknown as typeof fetch;
+    });
+
+    function respondWith(body: ReadableStream<Uint8Array>): void {
+        fetchMock.mockResolvedValue(new Response(body));
+    }
+
+    it('returns the whole body when it fits', async () => {
+        respondWith(new Response('hello').body as ReadableStream<Uint8Array>);
+        await expect(fetchLimitedBody(URL, 10)).resolves.toEqual(
+            Buffer.from('hello')
+        );
+    });
+
+    it('stops reading as soon as the body passes the limit', async () => {
+        let pulls = 0;
+        respondWith(
+            new ReadableStream<Uint8Array>({
+                pull(controller) {
+                    pulls += 1;
+                    controller.enqueue(new Uint8Array(4));
+                },
+            })
+        );
+        await expect(fetchLimitedBody(URL, 10)).rejects.toThrow('too large');
+        expect(pulls).toBeLessThan(10);
+    });
+
+    it('times out a body that stalls after the headers', async () => {
+        respondWith(
+            new ReadableStream<Uint8Array>({
+                start(controller) {
+                    // One chunk, then nothing: the stream never closes.
+                    controller.enqueue(new Uint8Array(1));
+                },
+            })
+        );
+        await expect(fetchLimitedBody(URL, 10, 50)).rejects.toThrow(
+            'timed out'
+        );
     });
 });

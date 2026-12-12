@@ -90,16 +90,7 @@ export class OnlineSubtitlesService {
         if (!entry) {
             throw new Error('Unknown subtitle. Search again.');
         }
-        const response = await fetchWithTimeout(entry.url, {});
-        if (!response.ok) {
-            throw new Error(
-                `OpenSubtitles download failed (HTTP ${response.status}).`
-            );
-        }
-        const compressed = Buffer.from(await response.arrayBuffer());
-        if (compressed.length > MAX_DOWNLOAD_BYTES) {
-            throw new Error('The subtitle file is too large.');
-        }
+        const compressed = await fetchLimitedBody(entry.url);
         const raw = isGzip(compressed)
             ? gunzipSync(compressed, { maxOutputLength: MAX_DOWNLOAD_BYTES })
             : compressed;
@@ -261,6 +252,58 @@ async function fetchWithTimeout(
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
         return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/**
+ * Downloads a subtitle file. The deadline covers the whole body, not just
+ * the headers, and the size limit is enforced while reading, so a stalled or
+ * oversized response neither hangs the result buttons nor fills the main
+ * process's memory.
+ */
+export async function fetchLimitedBody(
+    url: string,
+    maxBytes = MAX_DOWNLOAD_BYTES,
+    timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<Buffer> {
+    const controller = new AbortController();
+    let timedOut = false;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        reader?.cancel().catch(() => undefined);
+    }, timeoutMs);
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) {
+            throw new Error(
+                `OpenSubtitles download failed (HTTP ${response.status}).`
+            );
+        }
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        reader = response.body?.getReader();
+        while (reader) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > maxBytes) {
+                controller.abort();
+                reader.cancel().catch(() => undefined);
+                throw new Error('The subtitle file is too large.');
+            }
+            chunks.push(value);
+        }
+        if (timedOut) {
+            // A cancelled body can end as "done" instead of rejecting.
+            throw new Error('The subtitle download timed out.');
+        }
+        return Buffer.concat(chunks);
+    } catch (error) {
+        throw timedOut ? new Error('The subtitle download timed out.') : error;
     } finally {
         clearTimeout(timer);
     }
