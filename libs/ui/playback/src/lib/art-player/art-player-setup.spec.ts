@@ -110,6 +110,16 @@ describe('ArtPlayer setup', () => {
         ).toBe('mpd');
     });
 
+    it('lets an engine learned from the response override the URL', () => {
+        const url = 'https://example.test/live/user/pass/1';
+        expect(getArtPlayerVideoType(url, 'hls')).toBe('m3u8');
+        expect(getArtPlayerVideoType(url, 'native')).not.toBe('ts');
+        expect(
+            getArtPlayerVideoType('https://example.test/a.m3u8', 'mpegts')
+        ).toBe('ts');
+        expect(getArtPlayerVideoType(url, null)).toBe('ts');
+    });
+
     it('exits fullscreen only when the shared ArtPlayer shell owns it', () => {
         const fullscreenElementDescriptor = Object.getOwnPropertyDescriptor(
             document,

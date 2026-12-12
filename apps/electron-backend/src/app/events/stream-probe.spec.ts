@@ -1,3 +1,5 @@
+import { PassThrough } from 'node:stream';
+
 const registeredHandlers = new Map<string, (...args: unknown[]) => unknown>();
 const axiosMock = Object.assign(jest.fn(), {
     isAxiosError: jest.fn(),
@@ -221,6 +223,105 @@ describe('stream probe', () => {
         expect(result).toEqual({
             status: 0,
             url: 'http://example.com/movie.mkv',
+        });
+    });
+
+    describe('STREAM_SNIFF_URL', () => {
+        function liveBody(chunks: Buffer[], end = false): PassThrough {
+            const body = new PassThrough();
+            setImmediate(() => {
+                for (const chunk of chunks) body.write(chunk);
+                if (end) body.end();
+            });
+            return body;
+        }
+
+        it('returns the first KiB of a never-ending stream and closes it', async () => {
+            const sniff = registeredHandlers.get('STREAM_SNIFF_URL');
+            const body = liveBody([Buffer.alloc(700, 0x47), Buffer.alloc(700)]);
+            axiosMock.mockImplementation((config: { url?: string }) =>
+                Promise.resolve({
+                    status: 200,
+                    headers: { 'content-type': 'video/mp2t' },
+                    data: body,
+                    config,
+                })
+            );
+
+            const result = (await sniff?.(
+                {},
+                { url: 'http://example.com/live/u/p/1', userAgent: 'Box/1' }
+            )) as { status: number; contentType?: string; head?: Uint8Array };
+
+            expect(result.status).toBe(200);
+            expect(result.contentType).toBe('video/mp2t');
+            expect(result.head).toBeInstanceOf(Uint8Array);
+            expect(result.head?.length).toBe(1024);
+            expect(result.head?.[0]).toBe(0x47);
+            expect(body.destroyed).toBe(true);
+
+            const request = axiosMock.mock.calls[0][0] as {
+                method?: string;
+                headers?: Record<string, string>;
+                responseType?: string;
+            };
+            expect(request.method).toBe('GET');
+            expect(request.responseType).toBe('stream');
+            expect(request.headers?.['User-Agent']).toBe('Box/1');
+            expect(request.headers?.['Range']).toBeUndefined();
+        });
+
+        it('returns a short body whole when the response ends', async () => {
+            const sniff = registeredHandlers.get('STREAM_SNIFF_URL');
+            axiosMock.mockImplementation((config: { url?: string }) =>
+                Promise.resolve({
+                    status: 200,
+                    headers: {
+                        'content-type': 'application/vnd.apple.mpegurl',
+                    },
+                    data: liveBody([Buffer.from('#EXTM3U\n')], true),
+                    config,
+                })
+            );
+
+            const result = (await sniff?.(
+                {},
+                { url: 'http://example.com/live/u/p/2' }
+            )) as { head?: Uint8Array; contentType?: string };
+
+            expect(Buffer.from(result.head ?? []).toString()).toBe('#EXTM3U\n');
+            expect(result.contentType).toBe('application/vnd.apple.mpegurl');
+        });
+
+        it('does not read the body of an error response', async () => {
+            const sniff = registeredHandlers.get('STREAM_SNIFF_URL');
+            const body = liveBody([Buffer.from('<html>denied</html>')], true);
+            axiosMock.mockImplementation((config: { url?: string }) =>
+                Promise.resolve({
+                    status: 403,
+                    headers: { 'content-type': 'text/html' },
+                    data: body,
+                    config,
+                })
+            );
+
+            const result = (await sniff?.(
+                {},
+                { url: 'http://example.com/live/u/p/3' }
+            )) as { status: number; head?: Uint8Array };
+
+            expect(result.status).toBe(403);
+            expect(result.head).toBeUndefined();
+            expect(body.destroyed).toBe(true);
+        });
+
+        it('returns status 0 when the request fails', async () => {
+            const sniff = registeredHandlers.get('STREAM_SNIFF_URL');
+            axiosMock.mockRejectedValueOnce(new Error('ECONNRESET'));
+
+            await expect(
+                sniff?.({}, { url: 'http://example.com/live/u/p/4' })
+            ).resolves.toEqual({ status: 0 });
         });
     });
 });

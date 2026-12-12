@@ -1,4 +1,8 @@
-import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
+import {
+    getPlaybackMediaExtensionFromUrl,
+    PlaybackSourceKind,
+    type PlaybackUrlSourceKind,
+} from '@iptvnator/playback/util';
 import type {
     Channel,
     ResolvedPortalPlayback,
@@ -73,6 +77,7 @@ export function createWebPlayerChannel(
         },
         radio: 'false',
         drm: playback.drm,
+        ...(playback.sourceKind ? { sourceKind: playback.sourceKind } : {}),
     };
 }
 
@@ -80,6 +85,8 @@ export function createVideoJsOptions(options: {
     readonly streamUrl: string;
     readonly isLive: boolean;
     readonly reloadToken: number;
+    /** Engine learned from the response; wins over the URL shape. */
+    readonly sourceKind?: PlaybackUrlSourceKind;
 }): {
     readonly isLive: boolean;
     readonly reloadToken: number;
@@ -89,14 +96,15 @@ export function createVideoJsOptions(options: {
     }[];
 } {
     const extension = getPlaybackMediaExtensionFromUrl(options.streamUrl);
-    const type =
-        extension === 'm3u' || extension === 'm3u8'
-            ? 'application/x-mpegURL'
-            : extension === 'ts' || !extension
-              ? 'video/mp2t'
-              : extension === 'mkv'
-                ? 'video/matroska'
-                : 'video/mp4';
+    const type = options.sourceKind
+        ? VIDEO_JS_SOURCE_TYPES[options.sourceKind]
+        : extension === 'm3u' || extension === 'm3u8'
+          ? 'application/x-mpegURL'
+          : extension === 'ts' || !extension
+            ? 'video/mp2t'
+            : extension === 'mkv'
+              ? 'video/matroska'
+              : 'video/mp4';
 
     return {
         isLive: options.isLive,
@@ -104,6 +112,15 @@ export function createVideoJsOptions(options: {
         sources: [{ src: options.streamUrl, type }],
     };
 }
+
+const VIDEO_JS_SOURCE_TYPES: Record<PlaybackUrlSourceKind, string> = {
+    [PlaybackSourceKind.Hls]: 'application/x-mpegURL',
+    [PlaybackSourceKind.Dash]: 'application/dash+xml',
+    [PlaybackSourceKind.MpegTs]: 'video/mp2t',
+    // The browser sniffs the real container itself; the type only has to
+    // keep VHS and mpegts.js away from it.
+    [PlaybackSourceKind.Native]: 'video/mp4',
+};
 
 function getHeaderValue(
     headers: ResolvedPortalPlayback['headers'] | undefined,

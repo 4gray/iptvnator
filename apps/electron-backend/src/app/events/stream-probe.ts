@@ -124,7 +124,115 @@ export async function runStreamProbe(
     }
 }
 
+/** Bytes read for `STREAM_SNIFF_URL`; mirrors `PLAYBACK_SNIFF_BYTES`. */
+const SNIFF_BYTES = 1024;
+const SNIFF_TIMEOUT_MS = 6000;
+
+export interface StreamSniffResponse {
+    /** HTTP status of the final hop, or 0 when none was obtained. */
+    status: number;
+    contentType?: string;
+    /** First bytes of the body (up to 1 KiB), after redirects. */
+    head?: Uint8Array;
+}
+
+/**
+ * Reads the first bytes a stream URL serves, so the renderer can pick the
+ * engine from the response instead of the URL shape (#1959, #2429). Runs
+ * only after the URL-chosen engine failed to start, never up front: it is a
+ * second connection, and a live stream never ends, so the body is cut off
+ * as soon as enough of it has arrived.
+ */
+export async function runStreamSniff(
+    payload: Omit<StreamProbePayload, 'method'>
+): Promise<StreamSniffResponse> {
+    const config: AxiosRequestConfig = {
+        method: 'GET',
+        url: payload.url,
+        headers: {
+            'User-Agent': payload.userAgent?.trim() || XTREAM_CLIENT_USER_AGENT,
+            ...(payload.referer?.trim()
+                ? { Referer: payload.referer.trim() }
+                : {}),
+            ...(payload.origin?.trim()
+                ? { Origin: payload.origin.trim() }
+                : {}),
+        },
+        timeout: SNIFF_TIMEOUT_MS,
+        responseType: 'stream',
+        validateStatus: () => true,
+    };
+    try {
+        const response = await requestWithValidatedRedirects(
+            payload.url,
+            config,
+            {
+                allowPrivateNetworkRedirects: false,
+                allowPrivateNetworks: true,
+                pinAllowedPrivateNetworkHosts: true,
+            }
+        );
+        const contentType = headerValue(response.headers, 'content-type');
+        const body = response.data as NodeJS.ReadableStream | undefined;
+        const head =
+            response.status >= 200 && response.status < 300 && body
+                ? await readHead(body, SNIFF_BYTES, SNIFF_TIMEOUT_MS)
+                : undefined;
+        (body as { destroy?: () => void } | undefined)?.destroy?.();
+        return {
+            status: response.status,
+            ...(contentType ? { contentType } : {}),
+            ...(head ? { head } : {}),
+        };
+    } catch {
+        return { status: 0 };
+    }
+}
+
+function headerValue(headers: unknown, name: string): string | undefined {
+    if (!headers || typeof headers !== 'object') return undefined;
+    const value = (headers as Record<string, unknown>)[name];
+    return typeof value === 'string' ? value : undefined;
+}
+
+function readHead(
+    body: NodeJS.ReadableStream,
+    limit: number,
+    timeoutMs: number
+): Promise<Uint8Array> {
+    return new Promise((resolve) => {
+        const chunks: Buffer[] = [];
+        let length = 0;
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            body.removeListener('data', onData);
+            body.removeListener('end', finish);
+            body.removeListener('error', finish);
+            resolve(new Uint8Array(Buffer.concat(chunks).subarray(0, limit)));
+        };
+        const onData = (chunk: Buffer | string) => {
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            chunks.push(buffer);
+            length += buffer.length;
+            if (length >= limit) finish();
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        body.on('data', onData);
+        body.once('end', finish);
+        body.once('error', finish);
+    });
+}
+
 export function registerStreamProbeHandlers(): void {
+    ipcMain.handle(
+        'STREAM_SNIFF_URL',
+        async (_event, payload: Omit<StreamProbePayload, 'method'>) =>
+            runStreamSniff(payload)
+    );
+
     ipcMain.handle(
         'STREAM_PROBE_URL',
         async (_event, payload: StreamProbePayload) => runStreamProbe(payload)

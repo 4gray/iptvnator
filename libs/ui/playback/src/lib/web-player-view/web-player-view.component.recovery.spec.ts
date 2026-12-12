@@ -1,3 +1,4 @@
+import { STREAM_HEAD_READER } from './stream-head-reader';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import {
     ComponentFixture,
@@ -100,6 +101,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
+                // These specs pin the first failure's diagnostic; engine
+                // sniffing has its own spec.
+                { provide: STREAM_HEAD_READER, useValue: null },
                 { provide: StorageMap, useValue: storage },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 {

@@ -886,6 +886,8 @@ const electronApi: ElectronBridgeApi = {
         method?: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders
     ) => ipcRenderer.invoke('STREAM_PROBE_URL', { url, method, ...headers }),
+    sniffStreamUrl: (url: string, headers?: StreamProbeHeaders) =>
+        ipcRenderer.invoke('STREAM_SNIFF_URL', { url, ...headers }),
     refreshPlaylist: (payload: PlaylistRefreshPayload) =>
         ipcRenderer.invoke('PLAYLIST:REFRESH', payload),
     cancelPlaylistRefresh: (operationId: string) =>

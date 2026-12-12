@@ -152,7 +152,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
 
         const vjsOptions = createVjsPlayerOptions(
             this.options(),
-            this.mpegTsSession.isSupportedSource(this.desiredSource?.src),
+            this.mpegTsSession.supports(this.desiredSource),
             this.sharedControls
         );
         this.player = this.createVideoJsPlayer(
@@ -182,16 +182,16 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.seriesNavigationSignal.set(this.seriesNavigation());
         }
         if (changes['options']?.previousValue && this.player) {
-            const previousOptions = changes['options']
-                .previousValue as VideoPlayerOptions;
-            const currentOptions = changes['options']
-                .currentValue as VideoPlayerOptions;
+            const { previousValue, currentValue } = changes['options'] as {
+                previousValue: VideoPlayerOptions;
+                currentValue: VideoPlayerOptions;
+            };
             if (
-                shouldChangeVjsSource(previousOptions, currentOptions, (url) =>
-                    this.mpegTsSession.isSupportedSource(url)
+                shouldChangeVjsSource(previousValue, currentValue, (source) =>
+                    this.mpegTsSession.supports(source)
                 )
             ) {
-                this.changeSource(currentOptions.sources?.[0] ?? null);
+                this.changeSource(currentValue.sources?.[0] ?? null);
             } else {
                 this.controlsBridge?.refreshInputs();
             }
@@ -322,7 +322,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.desiredSource = source;
         this.resetCoordinator.clearSourceApplied();
 
-        if (!source || this.mpegTsSession.isSupportedSource(source.src)) {
+        if (!source || this.mpegTsSession.supports(source)) {
             this.resetCoordinator.requestReset();
             return;
         }
@@ -354,7 +354,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.resetCoordinator.markSourceApplied();
             return;
         }
-        if (this.mpegTsSession.isSupportedSource(source.src)) {
+        if (this.mpegTsSession.supports(source)) {
             this.activateSource(source, video);
             return;
         }
@@ -376,7 +376,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         }
         this.controlsBridge?.setSource();
         this.legacyTracks?.bind();
-        if (this.mpegTsSession.isSupportedSource(source.src)) {
+        if (this.mpegTsSession.supports(source)) {
             debugVjsPlayer('Using mpegts.js for TS stream:', source.src);
             this.mpegTsSession.start(source.src, video);
         }

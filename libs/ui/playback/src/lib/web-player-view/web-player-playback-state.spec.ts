@@ -127,6 +127,14 @@ describe('web player playback state', () => {
         );
     });
 
+    it('carries a learned engine to the HTML5 and ArtPlayer channel', () => {
+        const base = { streamUrl: 'https://example.com/live/1', title: 'x' };
+        expect(createWebPlayerChannel(base)).not.toHaveProperty('sourceKind');
+        expect(
+            createWebPlayerChannel({ ...base, sourceKind: 'hls' }).sourceKind
+        ).toBe('hls');
+    });
+
     it('falls back to case-insensitive HTTP headers', () => {
         expect(
             createWebPlayerChannel({
@@ -172,4 +180,25 @@ describe('web player playback state', () => {
             sources: [{ src: streamUrl, type }],
         });
     });
+
+    it.each([
+        ['hls', 'application/x-mpegURL'],
+        ['dash', 'application/dash+xml'],
+        ['mpegts', 'video/mp2t'],
+        ['native', 'video/mp4'],
+    ] as const)(
+        'lets an engine learned from the response (%s) override the URL',
+        (sourceKind, type) => {
+            const streamUrl =
+                'https://example.com/live/user/pass/1?output_format=mp4';
+            expect(
+                createVideoJsOptions({
+                    streamUrl,
+                    isLive: true,
+                    reloadToken: 0,
+                    sourceKind,
+                }).sources
+            ).toEqual([{ src: streamUrl, type }]);
+        }
+    );
 });

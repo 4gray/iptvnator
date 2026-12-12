@@ -68,6 +68,7 @@ import { WebPlayerPlaybackEvents } from './web-player-playback-events';
 import { resolveWebPlayerMediaTitle } from './web-player-playback-state';
 import { createChannelPanelAvailability } from './web-player-channel-panel-state';
 import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
+import { WebPlayerSourceSniff } from './web-player-source-sniff';
 import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
@@ -237,9 +238,15 @@ export class WebPlayerViewComponent implements OnDestroy {
             (this.settingsStore.streamFormat?.() ?? 'auto') === 'auto',
         injector: inject(Injector),
     });
+    private readonly sourceSniff = new WebPlayerSourceSniff({
+        upstream: this.liveAutoFormat,
+        sessionKey: this.playbackSessionKey,
+        player: this.selectedPlayer,
+        intent: this.reloadToken,
+    });
     readonly recoveryActions: WebPlayerRecoveryActions =
         new WebPlayerRecoveryActions({
-            liveAutoFormat: this.liveAutoFormat,
+            formats: this.sourceSniff,
             currentPlayback: () => this.resolvedPlayback(),
             sessionKey: this.playbackSessionKey,
             surface: this.fullscreenSurface,
@@ -325,7 +332,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         alternativeSourceCount: () => this.alternativeSources().length,
         managedExternalPlayersAvailable: () =>
             this.runtime.supportsManagedExternalPlayers,
-        tryAutoLiveFormat: (issue) => this.liveAutoFormat.tryFallback(issue),
+        tryFormatRecovery: this.sourceSniff.recover,
         emitPlaybackFailed: (code) => this.playbackFailed.emit(code),
         emitExternalFallbackRequested: (request) =>
             this.externalFallbackRequested.emit(request),
@@ -368,7 +375,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         binding: this.activeBinding,
         selectedPlayer: this.selectedPlayer,
         isLive: this.resolvedIsLive,
-        renderable: () => !this.liveAutoFormat.pending(),
+        renderable: () => !this.sourceSniff.busy(),
         suspended: this.androidPlayback.suspended,
         handoff: this.applicationHandoff,
     });
@@ -406,7 +413,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             recovery: this.recovery,
             session: this.recoverySession,
             handoff: this.applicationHandoff,
-            pending: this.liveAutoFormat.pending,
+            pending: this.sourceSniff.busy,
             application: this.applicationState,
             player: this.selectedPlayer,
             reloadToken: this.reloadToken,

@@ -31,4 +31,13 @@ export interface ResolvedPortalPlayback {
     referer?: string;
     origin?: string;
     drm?: ChannelDrm;
+    /**
+     * Engine family learned from the stream's own first bytes after the
+     * URL-chosen engine failed to start (#1959, #2429). Overrides the URL
+     * shape in every built-in web player; never set by a source owner.
+     */
+    sourceKind?: PlaybackStreamSourceKind;
 }
+
+/** Mirrors `PlaybackUrlSourceKind` in `@iptvnator/playback/util`. */
+export type PlaybackStreamSourceKind = 'hls' | 'dash' | 'mpegts' | 'native';

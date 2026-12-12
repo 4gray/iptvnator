@@ -180,7 +180,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
                 channel.url
             ),
             autoplay: true,
-            type: getArtPlayerVideoType(channel.url),
+            type: getArtPlayerVideoType(channel.url, channel.sourceKind),
             playsInline: true,
             backdrop: true,
             mutex: true,
