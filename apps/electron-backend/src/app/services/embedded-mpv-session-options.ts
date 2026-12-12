@@ -1,4 +1,5 @@
 import { resolveEmbeddedMpvSessionOptionArguments } from '@iptvnator/shared/interfaces';
+import { embeddedMpvAutosyncOption } from './embedded-mpv-autosync-script';
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
@@ -26,9 +27,20 @@ export interface EmbeddedMpvSessionOptions {
 
 export function readEmbeddedMpvSessionOptions(): EmbeddedMpvSessionOptions {
     return {
-        extraOptions: resolveEmbeddedMpvSessionOptionArguments(
-            store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
+        extraOptions: withAutosyncScript(
+            resolveEmbeddedMpvSessionOptionArguments(
+                store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
+            )
         ),
         autoReconnect: store.get(EMBEDDED_MPV_AUTO_RECONNECT, true) !== false,
     };
+}
+
+/**
+ * Loads the subtitle auto-sync script (see `embedded-mpv-autosync.lua.ts`)
+ * ahead of the user's options; a user `scripts=` line replaces it.
+ */
+function withAutosyncScript(options: string[]): string[] {
+    const script = embeddedMpvAutosyncOption();
+    return script ? [script, ...options] : options;
 }

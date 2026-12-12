@@ -47,6 +47,7 @@ interface DownloadEntry {
     encoding: string;
     format: string;
     language: string;
+    fps: number | null;
 }
 
 export class OnlineSubtitlesService {
@@ -112,7 +113,16 @@ export class OnlineSubtitlesService {
             directory,
             `${subtitleFileStem(entry.releaseName, id)}.${entry.language}.${entry.format}`
         );
-        await writeFile(filePath, '﻿' + text, 'utf8');
+        await writeFile(filePath, '\uFEFF' + text, 'utf8');
+        // The mpv autosync script reads the frame rate the subtitle was timed
+        // for from this sidecar (see embedded-mpv-autosync.lua.ts).
+        if (entry.fps) {
+            await writeFile(
+                `${filePath}.json`,
+                JSON.stringify({ fps: entry.fps }),
+                'utf8'
+            );
+        }
         return { filePath };
     }
 
@@ -133,6 +143,7 @@ export class OnlineSubtitlesService {
             encoding: String(hit.SubEncoding ?? ''),
             format: SUBTITLE_FORMATS.has(format) ? format : 'srt',
             language: /^[a-z]{2,3}$/.test(language) ? language : 'und',
+            fps: toNumber(hit.MovieFPS),
         });
         return {
             id,
@@ -223,7 +234,7 @@ export function decodeSubtitle(buffer: Buffer, encoding: string): string {
     } catch {
         text = buffer.toString('utf8');
     }
-    return text.replace(/^﻿/, '');
+    return text.replace(/^\uFEFF/, '');
 }
 
 function toNumber(value: unknown): number | null {

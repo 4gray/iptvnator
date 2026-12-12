@@ -5,6 +5,6 @@ highlight: Subtitle search on OpenSubtitles
 ---
 
 The Embedded MPV player can now search OpenSubtitles from its subtitle
-settings: pick a language, choose a result (releases matching the playing
-video's frame rate come first), and the subtitle loads straight into the
-player.
+settings and load a result directly. When the video has a built-in text
+subtitle, a loaded subtitle is re-timed against it automatically, fixing
+offsets and frame-rate drift while the video plays.
