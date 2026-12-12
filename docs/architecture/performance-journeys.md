@@ -1518,6 +1518,19 @@ that every store reads. The rest loads on demand: the rail's profile switcher
 is a small stand-in at startup and loads with the server connection, and the
 picker, PIN prompts and the switch itself load when used.
 
+The Xtream store left the initial bundle in December 2026, 1,205,656 to
+1,129,101 bytes (-76,555) on a local production build of `master` aaf3b8ef,
+and the baseline follows that measurement. Startup imported the
+`@iptvnator/portal/xtream/data-access` barrel from `app.config.ts`, the
+activity-sync providers and the playback-position service, and the barrel
+re-exports `XtreamStore`, whose top-level `signalStore()` call esbuild cannot
+drop; the parental-lock enforcement service also injected the store. Startup
+now imports the data source providers through
+`@iptvnator/portal/xtream/data-access/data-sources`, and each `XtreamStore`
+registers itself with `ParentalLockXtreamCatalogs`, which the enforcement
+service reads instead. This is a loading-boundary change with no new
+user-facing behavior.
+
 The OS file-open listener also stays eager so startup files cannot be lost,
 but it imports the file-import adapter only after receiving a valid request.
 `PlaylistFileImportService` is shared with the lazy picker and drop zone;
