@@ -447,6 +447,14 @@ until the rules catch up.
 
 ## macOS signature and ticket validation
 
+Before signing, `afterPack` replaces the main executable's `LC_UUID` so macOS
+can distinguish IPTVnator from other Electron apps for local network access
+([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)).
+Each thin arm64 or x64 build uses Electron's original UUID as the UUIDv5
+namespace and the bundle ID and CPU type as the name. Packaging fails on an
+unsupported or malformed launcher. Compare `dwarfdump --uuid` on the packaged
+launcher and stock Electron for the same architecture. Their UUIDs must differ.
+
 Nightly and tag builds require strict code-signature verification, Gatekeeper
 assessment and a valid stapled ticket. If `stapler validate` reports
 `NSURLErrorDomain Code=-1005`, the build retries ticket validation once after
