@@ -25,78 +25,131 @@
                             [attr.aria-label]="'SETTINGS.THEME' | translate"
                             data-test-id="select-theme"
                         >
-                            @for (
-                                themeOption of themeOptions();
-                                track themeOption.value
-                            ) {
+                            @if (systemOption(); as option) {
                                 <button
                                     type="button"
-                                    class="theme-palette"
-                                    [class.theme-palette--system]="
-                                        !themeOption.presetId
-                                    "
-                                    [class.theme-palette--selected]="
-                                        form().value.theme === themeOption.value
+                                    class="theme-system"
+                                    [class.theme-system--selected]="
+                                        form().value.theme === option.value
                                     "
                                     [appRadioOption]="
-                                        form().value.theme === themeOption.value
+                                        form().value.theme === option.value
                                     "
                                     [attr.aria-label]="
-                                        themeOption.labelKey | translate
+                                        option.labelKey | translate
                                     "
-                                    [attr.data-test-id]="themeOption.value"
-                                    (click)="
-                                        selectTheme.emit(themeOption.value)
-                                    "
+                                    [attr.data-test-id]="option.value"
+                                    (click)="selectTheme.emit(option.value)"
                                 >
-                                    @if (themeOption.presetId) {
-                                        <span
-                                            class="theme-palette__preview"
-                                            [attr.data-theme-preview]="
-                                                themeOption.presetId
-                                            "
-                                            aria-hidden="true"
-                                        >
-                                            <span class="theme-palette__rail"
-                                                ><i></i><i></i><i></i
-                                            ></span>
-                                            <span class="theme-palette__page">
-                                                <span
-                                                    class="theme-palette__heading"
-                                                ></span>
-                                                <span
-                                                    class="theme-palette__line"
-                                                ></span>
-                                                <span
-                                                    class="theme-palette__tiles"
-                                                    ><i></i><i></i
-                                                ></span>
-                                            </span>
-                                        </span>
-                                    } @else {
-                                        <mat-icon aria-hidden="true"
-                                            >desktop_windows</mat-icon
-                                        >
-                                    }
-                                    <span class="theme-palette__label">{{
-                                        themeOption.labelKey | translate
-                                    }}</span>
-                                    <mat-icon
-                                        class="theme-palette__check"
-                                        aria-hidden="true"
+                                    <mat-icon aria-hidden="true"
+                                        >desktop_windows</mat-icon
                                     >
-                                        {{
-                                            form().value.theme ===
-                                            themeOption.value
+                                    <span class="theme-system__text">
+                                        <span class="theme-system__label">{{
+                                            option.labelKey | translate
+                                        }}</span>
+                                        <span class="theme-system__hint">{{
+                                            'THEMES.SYSTEM_DESCRIPTION'
+                                                | translate
+                                        }}</span>
+                                    </span>
+                                    <mat-icon
+                                        class="theme-system__check"
+                                        aria-hidden="true"
+                                        >{{
+                                            form().value.theme === option.value
                                                 ? 'check_circle'
                                                 : 'radio_button_unchecked'
-                                        }}
-                                    </mat-icon>
+                                        }}</mat-icon
+                                    >
                                 </button>
                             }
-                            <p class="theme-picker__hint">
-                                {{ 'THEMES.SYSTEM_DESCRIPTION' | translate }}
-                            </p>
+                            @for (group of themeGroups(); track group.id) {
+                                <span
+                                    class="theme-picker__group"
+                                    aria-hidden="true"
+                                    >{{ group.labelKey | translate }}</span
+                                >
+                                <div
+                                    class="theme-picker__grid"
+                                    role="group"
+                                    [attr.aria-label]="
+                                        group.labelKey | translate
+                                    "
+                                >
+                                    @for (
+                                        themeOption of group.options;
+                                        track themeOption.value
+                                    ) {
+                                        <button
+                                            type="button"
+                                            class="theme-palette"
+                                            [class.theme-palette--selected]="
+                                                form().value.theme ===
+                                                themeOption.value
+                                            "
+                                            [appRadioOption]="
+                                                form().value.theme ===
+                                                themeOption.value
+                                            "
+                                            [attr.aria-label]="
+                                                themeOption.labelKey | translate
+                                            "
+                                            [attr.title]="
+                                                themeOption.labelKey | translate
+                                            "
+                                            [attr.data-test-id]="
+                                                themeOption.value
+                                            "
+                                            (click)="
+                                                selectTheme.emit(
+                                                    themeOption.value
+                                                )
+                                            "
+                                        >
+                                            <span
+                                                class="theme-palette__preview"
+                                                [attr.data-theme-preview]="
+                                                    themeOption.presetId
+                                                "
+                                                aria-hidden="true"
+                                            >
+                                                <span
+                                                    class="theme-palette__rail"
+                                                    ><i></i><i></i><i></i
+                                                ></span>
+                                                <span
+                                                    class="theme-palette__page"
+                                                >
+                                                    <span
+                                                        class="theme-palette__heading"
+                                                    ></span>
+                                                    <span
+                                                        class="theme-palette__tiles"
+                                                        ><i></i><i></i
+                                                    ></span>
+                                                </span>
+                                                @if (
+                                                    form().value.theme ===
+                                                    themeOption.value
+                                                ) {
+                                                    <mat-icon
+                                                        class="theme-palette__check"
+                                                        >check_circle</mat-icon
+                                                    >
+                                                }
+                                            </span>
+                                            <span
+                                                class="theme-palette__label"
+                                                >{{
+                                                    themeOption.labelKey
+                                                        | translate
+                                                }}</span
+                                            >
+                                        </button>
+                                    }
+                                </div>
+                            }
                         </div>
                         <!-- Outside the theme group: nested radio groups would
                          share its options and arrow keys. -->
@@ -111,60 +164,91 @@
                                                 row.labelKey | translate
                                             }}</span
                                         >
-                                        <div
-                                            class="system-pair__options"
-                                            appRadioGroup
-                                            [attr.aria-labelledby]="
-                                                'system-pair-' + row.mode
-                                            "
-                                            [attr.data-test-id]="
-                                                'system-' + row.mode + '-theme'
-                                            "
+                                        <mat-form-field
+                                            class="settings-select system-pair__select"
+                                            appearance="outline"
+                                            subscriptSizing="dynamic"
                                         >
-                                            @for (
-                                                option of row.options;
-                                                track option.value
-                                            ) {
-                                                <button
-                                                    type="button"
-                                                    class="system-pair__option"
-                                                    [class.system-pair__option--selected]="
-                                                        form().value[
-                                                            row.control
-                                                        ] === option.value
-                                                    "
-                                                    [appRadioOption]="
-                                                        form().value[
-                                                            row.control
-                                                        ] === option.value
-                                                    "
-                                                    [attr.data-test-id]="
-                                                        'system-' +
-                                                        row.mode +
-                                                        '-' +
-                                                        option.presetId
-                                                    "
-                                                    (click)="
-                                                        selectSystemTheme.emit({
-                                                            mode: row.mode,
-                                                            theme: option.value,
-                                                        })
-                                                    "
-                                                >
-                                                    <span
-                                                        class="system-pair__swatch"
-                                                        [attr.data-theme-preview]="
+                                            <mat-select
+                                                [value]="
+                                                    form().value[row.control]
+                                                "
+                                                [attr.aria-labelledby]="
+                                                    'system-pair-' + row.mode
+                                                "
+                                                [attr.data-test-id]="
+                                                    'system-' +
+                                                    row.mode +
+                                                    '-theme'
+                                                "
+                                                (selectionChange)="
+                                                    selectSystemTheme.emit({
+                                                        mode: row.mode,
+                                                        theme: $event.value,
+                                                    })
+                                                "
+                                            >
+                                                <mat-select-trigger>
+                                                    @for (
+                                                        option of row.options;
+                                                        track option.value
+                                                    ) {
+                                                        @if (
+                                                            option.value ===
+                                                            form().value[
+                                                                row.control
+                                                            ]
+                                                        ) {
+                                                            <span
+                                                                class="system-pair__value"
+                                                            >
+                                                                <span
+                                                                    class="system-pair__swatch"
+                                                                    [attr.data-theme-preview]="
+                                                                        option.presetId
+                                                                    "
+                                                                    aria-hidden="true"
+                                                                ></span>
+                                                                {{
+                                                                    option.labelKey
+                                                                        | translate
+                                                                }}
+                                                            </span>
+                                                        }
+                                                    }
+                                                </mat-select-trigger>
+                                                @for (
+                                                    option of row.options;
+                                                    track option.value
+                                                ) {
+                                                    <mat-option
+                                                        [value]="option.value"
+                                                        [attr.data-test-id]="
+                                                            'system-' +
+                                                            row.mode +
+                                                            '-' +
                                                             option.presetId
                                                         "
-                                                        aria-hidden="true"
-                                                    ></span>
-                                                    {{
-                                                        option.labelKey
-                                                            | translate
-                                                    }}
-                                                </button>
-                                            }
-                                        </div>
+                                                    >
+                                                        <span
+                                                            class="system-pair__value"
+                                                        >
+                                                            <span
+                                                                class="system-pair__swatch"
+                                                                [attr.data-theme-preview]="
+                                                                    option.presetId
+                                                                "
+                                                                aria-hidden="true"
+                                                            ></span>
+                                                            {{
+                                                                option.labelKey
+                                                                    | translate
+                                                            }}
+                                                        </span>
+                                                    </mat-option>
+                                                }
+                                            </mat-select>
+                                        </mat-form-field>
                                     </div>
                                 }
                             </div>

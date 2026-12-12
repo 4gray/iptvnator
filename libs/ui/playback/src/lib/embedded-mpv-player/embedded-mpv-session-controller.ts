@@ -12,11 +12,13 @@ import {
     EmbeddedMpvSession,
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
+    PlayerPictureAdjustments,
     RecordingStartMetadata,
     ResolvedPortalPlayback,
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { EmbeddedMpvCommandRunner } from './embedded-mpv-command-runner';
 import { measureBounds } from './embedded-mpv-format.utils';
 import {
@@ -80,6 +82,7 @@ export class EmbeddedMpvSessionController {
 
     private readonly destroyRef = inject(DestroyRef);
     private readonly translate = inject(TranslateService);
+    private readonly picture = inject(PlayerPictureStore);
     private readonly unsubscribeSessionUpdate?: () => void;
 
     private boundsProvider: EmbeddedMpvBoundsProvider = (host) =>
@@ -257,7 +260,8 @@ export class EmbeddedMpvSessionController {
                 measureBounds(host),
                 playback.title,
                 initialVolume,
-                subtitlesOff
+                subtitlesOff,
+                untracked(() => this.picture.values())
             );
 
             if (disposed) {
@@ -366,6 +370,9 @@ export class EmbeddedMpvSessionController {
     readonly setSubtitleStyle = (
         style: EmbeddedMpvSubtitleStyle
     ): Promise<void> => this.commands.setSubtitleStyle(style);
+    readonly setPictureAdjustments = (
+        values: PlayerPictureAdjustments
+    ): Promise<void> => this.commands.setPictureAdjustments(values);
     readonly setSpeed = (speed: number): Promise<void> =>
         this.commands.setSpeed(speed);
     readonly setVideoFit = (

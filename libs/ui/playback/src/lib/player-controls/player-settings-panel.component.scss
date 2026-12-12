@@ -499,3 +499,74 @@
         animation: none;
     }
 }
+
+// "Color and brightness" entry row: a drill-in, not a choice, so it sits as
+// a tinted row with a chevron. Violet summary once any value is changed.
+.player-settings__drill {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    width: 100%;
+    min-height: 44px;
+    padding: var(--app-space-1-5) var(--app-space-2-5) var(--app-space-1-5)
+        var(--app-space-3);
+    color: var(--pc-text, #e7ecf3);
+    background: rgba(255, 255, 255, 0.05);
+    border: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--app-text-md);
+    text-align: left;
+}
+
+// The sheet lays groups out as a heading column + content grid; the drill
+// row has no heading, so it spans both columns instead of the first 84px.
+:host(.player-settings--sheet) .player-settings__drill {
+    grid-column: 1 / -1;
+}
+
+.player-settings__drill:hover {
+    background: var(--pc-hover, rgba(255, 255, 255, 0.1));
+}
+
+.player-settings__drill:focus-visible {
+    outline: 2px solid var(--pc-text, #e7ecf3);
+    outline-offset: -2px;
+}
+
+.player-settings__drill mat-icon {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    color: var(--pc-text-secondary, #9aa3b2);
+    font-size: 20px;
+}
+
+.player-settings__drill-label {
+    flex: 0 0 auto;
+}
+
+.player-settings__drill-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--pc-text-secondary, #9aa3b2);
+    font-size: var(--app-text-xs);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.player-settings__drill--modified .player-settings__drill-summary,
+.player-settings__drill--modified mat-icon:first-child {
+    color: var(--pc-accent-violet, #b599ff);
+}
+
+.player-settings__back {
+    flex: 0 0 auto;
+}
+
+.player-settings__back + .player-settings__title {
+    flex: 1 1 auto;
+}

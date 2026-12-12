@@ -337,6 +337,14 @@ barrel.
 barrel. Downloads and Xtream details import it from their lazy routes so
 startup does not fetch code that runs only on a copy action.
 
+`@iptvnator/portal/xtream/data-access/data-sources` exposes the Xtream data
+source providers to app startup (`app.config.ts`, the sync providers, playback
+positions). Startup code must not import the `@iptvnator/portal/xtream/data-access`
+barrel: it re-exports `XtreamStore`, whose `signalStore()` call cannot be
+tree-shaken, so one eager import puts the whole Xtream store on the initial
+bundle. The app-wide parental lock reaches the store through
+`ParentalLockXtreamCatalogs`, where each `XtreamStore` registers itself.
+
 `@iptvnator/services/xtream-catalog-refresh` keeps the edit-time catalog scanner
 with the lazy source editor. Do not re-export it from the eager services barrel;
 ordinary startup does not need the editor's network and recovery orchestration.

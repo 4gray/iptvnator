@@ -1,5 +1,6 @@
 @use '../../../../../libs/ui/styles/focus-ring';
 @use '../../theme-palettes' as palettes;
+@use '../../editor-themes' as editor;
 
 html {
     // Samples use the same declarations as the app, independent of its theme.
@@ -24,84 +25,142 @@ html {
     [data-theme-preview='high-contrast'] {
         @include palettes.high-contrast($preview: true);
     }
+    @each $id, $preset in editor.$presets {
+        [data-theme-preview='#{$id}'] {
+            @include editor.palette($preset, $preview: true);
+        }
+    }
 }
 
 .theme-picker {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    width: min(100%, 560px);
+    container-type: inline-size;
+
+    &__group {
+        margin-top: 8px;
+        color: var(--app-muted-color);
+        font-size: var(--app-text-xs);
+        font-weight: 500;
+    }
+
+    &__grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+    }
+}
+
+@container (max-width: 480px) {
+    .theme-picker__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+// System: one row above the presets, with what it does beside the name.
+.theme-system {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
     gap: 10px;
-    width: min(100%, 540px);
+    padding: 8px 11px;
+    border: 1px solid var(--app-line-strong);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--app-heading-color);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    app-region: no-drag;
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+    .theme-system__check {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        color: var(--app-muted-color);
+    }
+
+    &__text {
+        display: grid;
+        min-width: 0;
+    }
+    &__label {
+        font-size: var(--app-text-xs);
+        font-weight: 500;
+    }
+    &__hint {
+        color: var(--app-muted-color);
+        font-size: var(--app-text-xs);
+        line-height: 1.4;
+    }
 }
 
 .theme-palette {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 9px 5px;
+    align-content: start;
+    gap: 6px;
     min-width: 0;
-    padding: 7px;
+    padding: 5px 5px 6px;
     border: 1px solid var(--app-line-strong);
-    border-radius: 12px;
+    border-radius: 10px;
     background: transparent;
     color: var(--app-heading-color);
     font: inherit;
     cursor: pointer;
     app-region: no-drag;
 
-    &:hover {
-        background: var(--app-hover-overlay);
-    }
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: 2px);
-    }
-    &:disabled {
-        opacity: 0.4;
-        cursor: default;
-    }
-
-    &--selected {
-        border-color: var(--app-selection-text-color);
-        background: var(--app-selection-surface);
-    }
-
     &__label {
+        display: -webkit-box;
         min-width: 0;
-        overflow-wrap: anywhere;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        padding-inline: 2px;
         font-size: var(--app-text-xs);
         font-weight: 500;
+        line-height: 1.25;
         text-align: start;
-    }
-    &__check {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-        color: var(--app-muted-color);
-    }
-    &--selected &__check {
-        color: var(--app-selection-text-color);
+        overflow-wrap: anywhere;
     }
 
     &__preview {
-        grid-column: 1 / -1;
+        position: relative;
         display: flex;
-        gap: 6px;
-        height: 58px;
-        padding: 7px;
+        gap: 4px;
+        height: 40px;
+        padding: 5px;
         border-radius: 6px;
         background: var(--app-shell-bg);
         pointer-events: none;
     }
 
+    // In the preview's own palette, so it reads on that theme.
+    &__check {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+        color: var(--app-selection-color);
+    }
+
     &__rail {
         display: flex;
         flex-direction: column;
-        gap: 5px;
-        width: 9px;
-        padding-top: 3px;
+        gap: 3px;
+        width: 6px;
+        padding-top: 2px;
         background: var(--app-rail-bg);
 
         i {
-            height: 5px;
+            height: 3px;
             border-radius: 2px;
             background: var(--app-muted-color);
         }
@@ -113,33 +172,24 @@ html {
     &__page {
         flex: 1;
         min-width: 0;
-        padding: 6px;
+        padding: 4px;
         border-radius: 3px;
         background: var(--app-content-bg);
     }
-    &__heading,
-    &__line {
+    &__heading {
         display: block;
+        width: 65%;
         height: 3px;
         border-radius: 2px;
-    }
-    &__heading {
-        width: 70%;
         background: var(--app-heading-color);
-    }
-    &__line {
-        width: 90%;
-        height: 2px;
-        margin-top: 4px;
-        background: var(--app-muted-color);
     }
     &__tiles {
         display: flex;
-        gap: 4px;
-        margin-top: 6px;
+        gap: 3px;
+        margin-top: 5px;
         i {
             flex: 1;
-            height: 12px;
+            height: 11px;
             border-radius: 2px;
             background: var(--app-widget-bg);
         }
@@ -147,32 +197,29 @@ html {
             background: var(--app-selection-color);
         }
     }
+}
 
-    &--system {
-        grid-column: 1 / -1;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        gap: 10px;
-        padding: 9px 11px;
-        mat-icon:not(.theme-palette__check) {
-            width: 18px;
-            height: 18px;
-            font-size: 18px;
-        }
+// After the base tile rules: same specificity, so order keeps the selection.
+.theme-system,
+.theme-palette {
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 2px);
     }
 }
 
-.theme-picker__hint {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--app-muted-color);
-    font-size: var(--app-text-xs);
-    line-height: 1.5;
-}
-
-@container (max-width: 600px) {
-    .theme-picker {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.theme-system--selected,
+.theme-palette--selected {
+    &,
+    &:hover {
+        border-color: var(--app-selection-text-color);
+        background: var(--app-selection-surface);
     }
+}
+.theme-system--selected .theme-system__check {
+    color: var(--app-selection-text-color);
 }
 
 .accent-picker {
@@ -264,7 +311,7 @@ html {
 
     &__row {
         display: grid;
-        grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+        grid-template-columns: minmax(110px, auto) minmax(0, 240px);
         align-items: center;
         gap: 8px 12px;
     }
@@ -275,41 +322,15 @@ html {
         font-weight: 500;
     }
 
-    &__options {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-    }
-
-    &__option {
+    &__value {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 5px 10px 5px 6px;
-        border: 1px solid var(--app-line-strong);
-        border-radius: 999px;
-        background: transparent;
-        color: var(--app-heading-color);
-        font: inherit;
-        font-size: var(--app-text-xs);
-        font-weight: 500;
-        cursor: pointer;
-        app-region: no-drag;
-
-        &:hover {
-            background: var(--app-hover-overlay);
-        }
-        &:focus-visible {
-            @include focus-ring.focus-ring-declarations($offset: 2px);
-        }
-        &--selected {
-            border-color: var(--app-selection-text-color);
-            background: var(--app-selection-surface);
-        }
+        gap: 8px;
     }
 
     // The preset's page and accent, from its own preview palette.
     &__swatch {
+        flex: none;
         width: 16px;
         height: 16px;
         border-radius: 50%;

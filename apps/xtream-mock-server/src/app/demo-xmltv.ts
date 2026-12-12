@@ -1,4 +1,7 @@
-import { MARKETING_LIVE_CHANNELS } from '@iptvnator/shared/marketing-fixtures';
+import {
+    generateSyntheticEpg,
+    MARKETING_LIVE_CHANNELS,
+} from '@iptvnator/shared/marketing-fixtures';
 
 /**
  * `/demo/guide.xml`: an XMLTV guide for the marketing live channels, so the
@@ -7,13 +10,12 @@ import { MARKETING_LIVE_CHANNELS } from '@iptvnator/shared/marketing-fixtures';
  * makes the manual "Map EPG channel" flow worth showing in guide screenshots.
  */
 export function renderDemoXmltv(origin: string, now = new Date()): string {
-    const slotMs = 30 * 60 * 1000;
-    const roundedNow = now.getTime() - (now.getTime() % slotMs);
+    const nowSeconds = Math.floor(now.getTime() / 1000);
     const channels = MARKETING_LIVE_CHANNELS.map((channel) => ({
         id: `${slugify(channel.name)}.fictional`,
         name: channel.name,
         icon: `${origin}/assets/marketing/logo/${slugify(channel.name)}.svg?size=256x256`,
-        titles: channel.epgTitles,
+        templates: channel.epgProgrammes,
     }));
     const lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -31,11 +33,15 @@ export function renderDemoXmltv(origin: string, now = new Date()): string {
     }
 
     for (const channel of channels) {
-        for (let index = 0; index < 8; index += 1) {
-            const title = channel.titles[index % channel.titles.length];
-            const start = roundedNow + (index - 2) * slotMs;
+        for (const programme of generateSyntheticEpg(
+            channel.name,
+            nowSeconds - 2 * 86_400,
+            nowSeconds + 7 * 86_400,
+            channel.templates
+        )) {
+            const title = programme.title;
             lines.push(
-                `  <programme start="${formatXmltvDate(start)}" stop="${formatXmltvDate(start + slotMs)}" channel="${escapeXml(channel.id)}">`,
+                `  <programme start="${formatXmltvDate(programme.start * 1000)}" stop="${formatXmltvDate(programme.stop * 1000)}" channel="${escapeXml(channel.id)}">`,
                 `    <title>${escapeXml(title)}</title>`,
                 `    <desc>${escapeXml(`${title} on ${channel.name}, part of the fictional IPTVnator demo schedule.`)}</desc>`,
                 '  </programme>'

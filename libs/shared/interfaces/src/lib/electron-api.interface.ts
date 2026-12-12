@@ -1,4 +1,7 @@
-import type { M3uFavoriteMutation, M3uFavoriteState } from './m3u-favorite-mutation';
+import type {
+    M3uFavoriteMutation,
+    M3uFavoriteState,
+} from './m3u-favorite-mutation';
 import type { M3uHistoryState } from './m3u-history-mutation';
 import type { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
 import type {
@@ -32,6 +35,7 @@ import {
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
 } from './embedded-mpv-session.interface';
+import type { PlayerPictureAdjustments } from './picture-adjustments.util';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
@@ -389,6 +393,13 @@ export type ElectronBridgeXtreamResult =
 
 export interface ElectronBridgeXtreamCancelResult extends ElectronBridgeResult {
     cancelled: number;
+}
+
+export interface ElectronBridgeStreamSniffResult {
+    /** HTTP status of the final hop, or 0 when none was obtained. */
+    status: number;
+    contentType?: string;
+    head?: Uint8Array;
 }
 
 export interface ElectronBridgeXtreamProbeResult {
@@ -962,7 +973,9 @@ export interface ElectronBridgeApi {
         referer?: string | null,
         scopeUrl?: string | null,
         credentials?: ElectronBridgeStreamCredentials | null,
-        origin?: string | null
+        origin?: string | null,
+        /** The playback that owned `scopeUrl` ended; drop its grants. */
+        release?: boolean
     ) => Promise<boolean>;
     openInMpv: (
         url: string,
@@ -1106,6 +1119,15 @@ export interface ElectronBridgeApi {
         /** Playback headers the owning playlist requires, when it has any. */
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeXtreamProbeResult>;
+    /**
+     * First bytes and Content-Type a stream serves, read in the main process
+     * (no CORS) after redirects. Used once, after the URL-chosen web engine
+     * failed to start, to pick the engine that matches the response.
+     */
+    sniffStreamUrl?: (
+        url: string,
+        headers?: StreamProbeHeaders
+    ) => Promise<ElectronBridgeStreamSniffResult>;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
     ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
@@ -1478,7 +1500,9 @@ export interface ElectronBridgeApi {
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        /** Applied before the first frame, after the user's extra options. */
+        picture?: PlayerPictureAdjustments
     ) => Promise<EmbeddedMpvSession>;
     loadEmbeddedMpvPlayback: (
         sessionId: string,
@@ -1539,6 +1563,11 @@ export interface ElectronBridgeApi {
     setEmbeddedMpvSpeed?: (
         sessionId: string,
         speed: number
+    ) => Promise<EmbeddedMpvSession | null>;
+    /** Live video equalizer values; see `PlayerPictureAdjustments`. */
+    setEmbeddedMpvPictureAdjustments?: (
+        sessionId: string,
+        values: PlayerPictureAdjustments
     ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvVideoFit?: (
         sessionId: string,

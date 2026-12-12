@@ -342,6 +342,18 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written.at(-1)).toBe('seek-by\tseconds=-5\n');
     });
 
+    it('tells the helper to stop and resume producing frames', () => {
+        const sessionId = createSession();
+
+        adapter.setFrameVisible(sessionId, false);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=0\n');
+
+        adapter.setFrameVisible(sessionId, true);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=1\n');
+
+        expect(() => adapter.setFrameVisible('ended', false)).not.toThrow();
+    });
+
     it('sends the subtitle protocol commands over stdin', () => {
         const sessionId = createSession();
 
@@ -368,6 +380,21 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             'sub-scale\tvalue=1\n',
             'sub-color\tvalue=#FFFFFF\n',
         ]);
+    });
+
+    it('sends all picture values in one video-eq command', () => {
+        const sessionId = createSession();
+
+        adapter.setPictureAdjustments(sessionId, {
+            brightness: 12,
+            contrast: -8,
+            saturation: 0,
+            gamma: 4,
+            hue: 0,
+        });
+        expect(child.stdin.written.at(-1)).toBe(
+            'video-eq\tbrightness=12\tcontrast=-8\tsaturation=0\tgamma=4\thue=0\n'
+        );
     });
 
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {

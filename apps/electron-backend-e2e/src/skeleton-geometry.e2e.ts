@@ -227,14 +227,24 @@ test.describe('Skeleton geometry', () => {
             // the sources rail is ready first: without it, the live
             // favorites skeleton (channel cards) sits right above the
             // recently-added one (posters), both in the viewport.
+            //
+            // The hero is off too. Its live slide arrives with the favorites
+            // and is as tall as the programme on air: the mock EPG follows
+            // the wall clock, and a long title wraps the synopsis onto a
+            // second line, growing the hero past its floor at this short
+            // viewport. That moved both rails by ~45px in some hours and
+            // the layout-shift score measured the clock, not the skeletons.
             await openSettings(page);
             await openSettingsSection(page, 'dashboard');
-            await setSwitch(
-                page
-                    .getByTestId('toggle-dashboard-rail-recent-sources')
-                    .locator('[role="switch"]'),
-                false
-            );
+            for (const toggleId of [
+                'toggle-dashboard-hero',
+                'toggle-dashboard-rail-recent-sources',
+            ]) {
+                await setSwitch(
+                    page.getByTestId(toggleId).locator('[role="switch"]'),
+                    false
+                );
+            }
             await saveSettings(page);
             await goToDashboard(page);
             await expect(
@@ -323,12 +333,18 @@ test.describe('Skeleton geometry', () => {
                 skeleton.liveCard.height,
                 evidence
             );
-            // Relative to the rail above it: the hero may still grow past its
-            // floor when its slides arrive, which moves both rails alike.
+            // With nothing above them, both rails must stay exactly where
+            // their skeletons were.
             expectSameEdge(
-                'recently added skeleton stays below the live rail',
-                afterLive.addedRail.top - afterLive.liveRail.bottom,
-                skeleton.addedRail.top - skeleton.liveRail.bottom,
+                'live favorites rail top',
+                afterLive.liveRail.top,
+                skeleton.liveRail.top,
+                evidence
+            );
+            expectSameEdge(
+                'recently added skeleton stays where it was',
+                afterLive.addedRail.top,
+                skeleton.addedRail.top,
                 evidence
             );
             expectSameEdge(

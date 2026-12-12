@@ -2,6 +2,7 @@ import {
     PlaybackSourceKind,
     getPlaybackMediaExtensionFromUrl,
     resolvePlaybackUrlSourceKind,
+    type PlaybackUrlSourceKind,
 } from '@iptvnator/playback/util';
 
 /**
@@ -85,8 +86,11 @@ export function resolveArtPlayerIsLive(
  * `ArtPlayerSourceSession`, so ArtPlayer and the HTML5 player always pick the
  * same engine for a URL.
  */
-export function getArtPlayerVideoType(url: string): string {
-    switch (resolvePlaybackUrlSourceKind(url)) {
+export function getArtPlayerVideoType(
+    url: string,
+    sourceKind?: PlaybackUrlSourceKind | null
+): string {
+    switch (resolvePlaybackUrlSourceKind(url, sourceKind)) {
         case PlaybackSourceKind.Dash:
             return 'mpd';
         case PlaybackSourceKind.Hls:

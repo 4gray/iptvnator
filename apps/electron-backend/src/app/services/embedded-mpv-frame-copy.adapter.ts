@@ -5,8 +5,10 @@ import path from 'path';
 import {
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
+    type PlayerPictureAdjustments,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { PICTURE_ADJUSTMENT_KEYS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isFrameCopyPlatformSupported } from './embedded-mpv-frame-copy-platform.util';
 import {
     applyHelperEvent,
@@ -217,6 +219,13 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `size\twidth=${width}\theight=${height}`);
     }
 
+    /** A hidden window displays nothing: the helper stops producing frames. */
+    setFrameVisible(sessionId: string, visible: boolean): void {
+        // A report may trail the session it describes; that is not an error.
+        if (!this.sessions.has(sessionId)) return;
+        this.send(sessionId, `render\tvalue=${visible ? 1 : 0}`);
+    }
+
     setPaused(sessionId: string, paused: boolean): void {
         this.send(sessionId, `pause\tvalue=${paused ? 1 : 0}`);
     }
@@ -285,6 +294,21 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
 
     setVideoFit(sessionId: string, mode: string): void {
         this.send(sessionId, `video-fit\tvalue=${encodeProtocolValue(mode)}`);
+    }
+
+    setPictureAdjustments(
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): void {
+        this.send(
+            sessionId,
+            [
+                'video-eq',
+                ...PICTURE_ADJUSTMENT_KEYS.map(
+                    (key) => `${key}=${values[key]}`
+                ),
+            ].join('\t')
+        );
     }
 
     setAspect(sessionId: string, aspect: string): void {

@@ -1,4 +1,6 @@
 import {
+    generateSyntheticEpg,
+    SyntheticEpgTemplate,
     MARKETING_LIVE_CATEGORIES,
     MARKETING_LIVE_CHANNELS,
     MarketingLiveCategoryKey,
@@ -523,7 +525,7 @@ export function buildMarketingPortalFixture(): MarketingPortalFixture {
     liveStreams.forEach((stream, index) => {
         epgListingsByStreamId.set(
             stream.stream_id,
-            buildMarketingEpgListings(stream, LIVE_CHANNELS[index].epgTitles)
+            buildMarketingEpgListings(stream, LIVE_CHANNELS[index].epgProgrammes)
         );
     });
 
@@ -911,26 +913,21 @@ function buildMarketingSeriesItem(
 
 function buildMarketingEpgListings(
     stream: RawLiveStream,
-    titles: readonly string[]
+    templates: readonly SyntheticEpgTemplate[]
 ): RawEpgListing[] {
     const now = Math.floor(Date.now() / 1000);
-    const slotSeconds = 30 * 60;
-    const roundedNow = now - (now % slotSeconds);
     const channelId = stream.epg_channel_id;
-
-    return Array.from({ length: 8 }, (_, index) => {
-        const title = titles[index % titles.length];
-        const startTimestamp = roundedNow + (index - 2) * slotSeconds;
-        return buildEpgListing({
-            id: `${stream.stream_id}-${index}`,
+    return generateSyntheticEpg(stream.name, now - 2 * 86_400, now + 7 * 86_400, templates).map(
+        (programme) => buildEpgListing({
+            id: programme.id,
             epgId: channelId,
-            title,
-            description: `${title} on ${stream.name}, part of the fictional IPTVnator demo schedule.`,
-            startTimestamp,
-            stopTimestamp: startTimestamp + slotSeconds,
+            title: programme.title,
+            description: `${programme.title} on ${stream.name}, part of the fictional IPTVnator demo schedule.`,
+            startTimestamp: programme.start,
+            stopTimestamp: programme.stop,
             channelId,
-        });
-    });
+        })
+    );
 }
 
 function marketingAssetOrigin(): string {
