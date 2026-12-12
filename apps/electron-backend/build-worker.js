@@ -143,6 +143,11 @@ async function buildWorker() {
                             __dirname,
                             '../../libs/shared/interfaces/src/lib/xtream-category-visibility.ts'
                         ),
+                    '@iptvnator/shared/interfaces/xtream-catalog-timestamp':
+                        path.join(
+                            __dirname,
+                            '../../libs/shared/interfaces/src/lib/xtream-catalog-timestamp.ts'
+                        ),
                     '@iptvnator/shared/interfaces': path.join(
                         __dirname,
                         '../../libs/shared/interfaces/src/index.ts'
