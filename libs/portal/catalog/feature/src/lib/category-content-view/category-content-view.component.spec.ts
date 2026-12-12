@@ -116,6 +116,7 @@ describe('CategoryContentViewComponent', () => {
         retryContent: jest.fn(),
         contentSortMode,
         supportsRatingSort: true,
+        sortModes: undefined as readonly PortalCatalogSortMode[] | undefined,
         hideWatched: undefined as PortalCatalogHideWatched | undefined,
         supportsWatchStateFilter: false,
         watchStateFilter,
@@ -167,6 +168,7 @@ describe('CategoryContentViewComponent', () => {
         categoryItemCount.set(0);
         contentSortMode.set(null);
         catalog.supportsRatingSort = true;
+        catalog.sortModes = undefined;
         minRating.set(null);
         hasMore.set(false);
         isAppending.set(false);
@@ -595,6 +597,29 @@ describe('CategoryContentViewComponent', () => {
         expect(document.body.textContent).not.toContain(
             'WORKSPACE.SORT_TOP_RATED'
         );
+    });
+
+    it('offers only the sort orders a server-sorted provider lists', () => {
+        catalog.supportsRatingSort = false;
+        catalog.sortModes = ['date-desc', 'name-asc', 'provider'];
+        contentSortMode.set('provider');
+        categoryItemCount.set(12);
+        fixture.detectChanges();
+
+        expect(
+            fixture.componentInstance.sortOptions().map((option) => option.mode)
+        ).toEqual(['date-desc', 'provider', 'name-asc']);
+        expect(fixture.componentInstance.activeSortLabels().chipLabelKey).toBe(
+            'WORKSPACE.SORT_CHIP.PROVIDER'
+        );
+    });
+
+    it('keeps provider order out of client-sorted catalogs', () => {
+        fixture.detectChanges();
+
+        expect(
+            fixture.componentInstance.sortOptions().map((option) => option.mode)
+        ).not.toContain('provider');
     });
 
     it('preserves query params when navigating from an item to Xtream details', () => {

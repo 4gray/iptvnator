@@ -2129,11 +2129,13 @@
         "SORT_CUSTOM": "Özel sıralama",
         "SORT_DATE_DESC": "Eklenme tarihi (en yeni önce)",
         "SORT_DATE_ASC": "Eklenme tarihi (en eski önce)",
+        "SORT_PROVIDER_ORDER": "Sağlayıcı sırası",
         "SORT_NAME_ASC": "İsim A-Z",
         "SORT_NAME_DESC": "İsim Z-A",
         "SORT_TOP_RATED": "En yüksek puanlılar",
         "SORT_LOWEST_RATED": "Önce en düşük puanlılar",
         "SORT_CHIP": {
+            "PROVIDER": "Sağlayıcı",
             "NEWEST": "En yeni",
             "OLDEST": "En eski",
             "TOP_RATED": "En yüksek puan",
