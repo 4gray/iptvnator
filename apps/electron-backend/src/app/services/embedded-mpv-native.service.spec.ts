@@ -833,8 +833,22 @@ describe('EmbeddedMpvNativeService power blocker', () => {
             startSession('s1', snapshot('playing'));
             addon.getSessionSnapshot.mockReturnValue(snapshot('playing'));
 
-            handlersOf(mainWindowWebContentsOnMock).get('destroyed')?.();
+            expect(powerSaveBlockerMock.start).toHaveBeenCalled();
+
+            // Electron emits `destroyed` while the BrowserWindow still looks
+            // alive, and sending to the dead WebContents throws.
+            const watchedHandlers = handlersOf(mainWindowWebContentsOnMock);
+            mainWindowMock.webContents = {
+                ...originalWebContents,
+                isDestroyed: () => true,
+                send: jest.fn(() => {
+                    throw new Error('Object has been destroyed');
+                }),
+            } as typeof originalWebContents;
+            watchedHandlers.get('destroyed')?.();
             expect(addon.disposeSession).toHaveBeenCalledWith('s1');
+            // The display may sleep again once playback is gone.
+            expect(powerSaveBlockerMock.stop).toHaveBeenCalled();
 
             // The Dock `activate` path creates a new window and WebContents.
             const recreatedOn = jest.fn();

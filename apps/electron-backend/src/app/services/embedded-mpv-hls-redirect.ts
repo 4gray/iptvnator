@@ -15,7 +15,6 @@
  */
 
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
-import { XTREAM_CLIENT_USER_AGENT } from '@iptvnator/shared/interfaces';
 import {
     requestWithValidatedRedirects,
     type ValidatedAxiosRequestConfig,
@@ -24,6 +23,8 @@ import {
 import type { RemoteUrlPolicy } from '../events/url-safety';
 
 export const HLS_REDIRECT_TIMEOUT_MS = 4000;
+/** What libmpv sends when the playback sets no User-Agent. */
+const MPV_DEFAULT_USER_AGENT = 'libmpv';
 
 const HLS_CONTENT_TYPE = /mpegurl/i;
 const HLS_PATH = /\.m3u8?$/i;
@@ -59,7 +60,9 @@ function buildHeaders(
 ): Record<string, string> {
     const headers: Record<string, string> = { ...(playback.headers ?? {}) };
     const userAgent = playback.userAgent?.trim();
-    headers['User-Agent'] = userAgent || XTREAM_CLIENT_USER_AGENT;
+    // Ask exactly like MPV will: a server that varies by User-Agent must
+    // answer the lookup and the playback the same way.
+    headers['User-Agent'] = userAgent || MPV_DEFAULT_USER_AGENT;
     if (playback.referer?.trim()) {
         headers['Referer'] = playback.referer.trim();
     }

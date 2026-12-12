@@ -101,6 +101,16 @@ describe('resolveHlsRedirectForEmbeddedMpv', () => {
         );
     });
 
+    it('identifies like MPV when the playback sets no User-Agent', async () => {
+        const { request } = respond();
+
+        await resolveHlsRedirectForEmbeddedMpv(playback(), request);
+
+        expect(request.mock.calls[0][1].headers).toEqual({
+            'User-Agent': 'libmpv',
+        });
+    });
+
     it('keeps the original URL when nothing redirected', async () => {
         const { request } = respond({ finalUrl: ORIGINAL });
         const input = playback();

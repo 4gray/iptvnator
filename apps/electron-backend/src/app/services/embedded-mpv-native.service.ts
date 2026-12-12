@@ -1510,11 +1510,17 @@ export class EmbeddedMpvNativeService {
         // observable here.
         embeddedMpvRecordingTracker.observeSnapshot(session);
 
-        if (!App.mainWindow || App.mainWindow.isDestroyed()) {
+        // While the window closes, its WebContents is destroyed before the
+        // BrowserWindow; sending then throws and would skip the dispose
+        // bookkeeping (power blocker, polling) that follows this call.
+        const webContents = App.mainWindow?.isDestroyed()
+            ? null
+            : App.mainWindow?.webContents;
+        if (!webContents || webContents.isDestroyed?.()) {
             return;
         }
 
-        App.mainWindow.webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
+        webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
     }
 
     private getRuntimeSession(sessionId: string): EmbeddedMpvRuntimeSession {
