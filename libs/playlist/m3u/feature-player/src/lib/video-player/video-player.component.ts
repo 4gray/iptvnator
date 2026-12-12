@@ -86,6 +86,8 @@ import {
 } from 'rxjs';
 import {
     getAdjacentChannelItem,
+    getChannelZapDirection,
+    isInsideOverlaySurface,
     getChannelItemByNumber,
     isTypingInInput,
     LiveEpgPanelState,
@@ -178,29 +180,6 @@ function readStoredVolume(): number {
 
     const parsed = Number(stored);
     return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 1;
-}
-
-/**
- * PageUp/PageDown switch channels unless the key would scroll something the
- * user is focused in (the sidebar's virtual list, a menu): a focused row in a
- * scrollable list keeps the browser's native paging.
- */
-function isInsideScrollableRegion(
-    target: EventTarget | null,
-    boundary: HTMLElement
-): boolean {
-    let element = target instanceof HTMLElement ? target : null;
-    while (element && element !== boundary && element !== document.body) {
-        const { overflowY } = getComputedStyle(element);
-        if (
-            (overflowY === 'auto' || overflowY === 'scroll') &&
-            element.scrollHeight > element.clientHeight
-        ) {
-            return true;
-        }
-        element = element.parentElement;
-    }
-    return false;
 }
 
 @Component({
@@ -1058,8 +1037,8 @@ export class VideoPlayerComponent
         const remoteControl = this.remoteControlBridge;
         if (remoteControl?.onChannelChange) {
             const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
+                (data: { direction: 'up' | 'down'; steps?: number }) => {
+                    this.handleRemoteChannelChange(data.direction, data.steps);
                 }
             );
             if (typeof unsubscribe === 'function') {
@@ -1123,7 +1102,7 @@ export class VideoPlayerComponent
     /**
      * Handle remote control channel change
      */
-    handleRemoteChannelChange(direction: 'up' | 'down'): void {
+    handleRemoteChannelChange(direction: 'up' | 'down', steps = 1): void {
         this.debugLog('Remote control channel change:', direction);
 
         // Use combineLatest to get both values and take only the first emission
@@ -1158,7 +1137,8 @@ export class VideoPlayerComponent
                             zappable,
                             activeChannel.url,
                             direction,
-                            (channel) => channel.url
+                            (channel) => channel.url,
+                            steps
                         ) ??
                         (direction === 'up'
                             ? zappable[zappable.length - 1]
@@ -1425,18 +1405,6 @@ export class VideoPlayerComponent
     }
 
     /** Whether the event was raised inside a menu, dialog or CDK overlay. */
-    private isInsideOverlaySurface(event: KeyboardEvent): boolean {
-        return event
-            .composedPath()
-            .some(
-                (target) =>
-                    target instanceof Element &&
-                    target.matches(
-                        '.cdk-overlay-pane, [role="menu"], [role="dialog"]'
-                    )
-            );
-    }
-
     closeGuide(): void {
         this.guideOpen.set(false);
     }
@@ -1486,7 +1454,7 @@ export class VideoPlayerComponent
         if (this.guideOpen()) {
             // The guide owns the keyboard while open; only G toggles it off,
             // and never from a dialog or menu that owns the keystroke.
-            if (isGuideKey && !this.isInsideOverlaySurface(event)) {
+            if (isGuideKey && !isInsideOverlaySurface(event)) {
                 event.preventDefault();
                 this.closeGuide();
             }
@@ -1495,7 +1463,7 @@ export class VideoPlayerComponent
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!this.isInsideOverlaySurface(event)) {
+            if (!isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1516,16 +1484,11 @@ export class VideoPlayerComponent
         }
         // PageUp/PageDown zap through the list like a remote's channel keys —
         // the one way to change channels from the keyboard in fullscreen.
-        if (event.key === 'PageUp' || event.key === 'PageDown') {
-            if (
-                this.isInsideOverlaySurface(event) ||
-                isInsideScrollableRegion(
-                    event.target,
-                    this.hostElement.nativeElement
-                )
-            ) {
-                return;
-            }
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
             // There is nothing to zap from until a channel is playing, and
             // handleRemoteChannelChange would park the press on a pending
             // subscription that fires the moment the user picks their first
@@ -1534,9 +1497,7 @@ export class VideoPlayerComponent
                 return;
             }
             event.preventDefault();
-            this.handleRemoteChannelChange(
-                event.key === 'PageUp' ? 'up' : 'down'
-            );
+            this.handleRemoteChannelChange(zap);
             return;
         }
         // Only handle digit keys (0-9)

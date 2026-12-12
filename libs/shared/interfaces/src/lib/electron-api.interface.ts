@@ -20,6 +20,7 @@ import type {
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
 import type { ZoomLevelAction } from './zoom-level.util';
+import type { CouchChannelRequest } from './couch-channel';
 import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
@@ -886,6 +887,19 @@ export interface ElectronBridgeApi {
     onWindowBackRequested: (
         callback: (source: ElectronBridgeBackGestureSource) => void
     ) => () => void;
+    /** Tunes the live view for the couch mode's channel keys and numbers. */
+    tuneCouchChannel?: (request: CouchChannelRequest) => Promise<void>;
+    /**
+     * Tells the main process whether the couch mode runs, so it can keep the
+     * remote's Home key from Windows while the window has the focus.
+     */
+    setCouchModeActive?: (active: boolean) => Promise<void>;
+    /** The Home key the main process reserved. Returns the unsubscribe. */
+    onCouchHomePressed?: (callback: () => void) => () => void;
+    /** The remote's voice button, read by the main process on Windows. */
+    onCouchVoicePressed?: (callback: () => void) => () => void;
+    /** Starts or stops the system's voice typing. */
+    startCouchDictation?: () => Promise<void>;
     /**
      * While active, the main process intercepts window close / app quit and
      * pushes a close request to the renderer instead of closing. Used by the
@@ -1390,7 +1404,7 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeResult>;
     dbClearVodSourcePin: (matchKeys: string[]) => Promise<ElectronBridgeResult>;
     onChannelChange?: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => () => void;
     onRemoteControlCommand?: (
         callback: (data: ElectronBridgeRemoteControlCommand) => void

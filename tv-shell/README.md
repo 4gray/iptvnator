@@ -449,6 +449,9 @@ from a channel goes through its available row actions on the way to the preview.
   IPTVnator file is modified. It sends `onReady` to the native bridge once Angular has
   rendered; the shell shows the error panel with the diagnostics when that does
   not happen within 30 s or when the page reports an `Uncaught SyntaxError`.
+- The desktop app loads the same file for its opt-in
+  [couch mode](../docs/architecture/couch-mode.md), with
+  `data-layout="desktop"`: changes to focus movement affect both.
   The 30 s wait doubles once while the page is still being fetched (a cold
   start after an update), starts again when the bundle has run (Angular's
   bootstrap gets its own period), and pauses while another app is in front (the

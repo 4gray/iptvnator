@@ -1,7 +1,17 @@
-import { BrowserWindow, ipcMain } from 'electron';
+import {
+    COUCH_SET_ACTIVE,
+    COUCH_START_DICTATION,
+    COUCH_TUNE,
+} from '@iptvnator/shared/interfaces';
+import { BrowserWindow, ipcMain, WebContents } from 'electron';
 import * as http from 'http';
 import { httpServer } from '../server/http-server';
 import { store } from '../services/store.service';
+import { setCouchHomeKeyActive } from '../services/window-couch-home';
+import {
+    setCouchVoiceButtonActive,
+    startCouchDictation,
+} from '../services/window-couch-voice';
 
 interface RemoteControlCommand {
     type:
@@ -85,6 +95,17 @@ export class RemoteControlEvents {
             return this.changeChannelDown();
         });
 
+        ipcMain.handle(COUCH_TUNE, (event, request: unknown) =>
+            this.tuneForCouch(event.sender, request)
+        );
+        ipcMain.handle(COUCH_SET_ACTIVE, (event, active: unknown) => {
+            setCouchHomeKeyActive(event.sender, active === true);
+            setCouchVoiceButtonActive(event.sender, active === true);
+        });
+        ipcMain.handle(COUCH_START_DICTATION, (event) =>
+            startCouchDictation(event.sender)
+        );
+
         ipcMain.on(
             'REMOTE_CONTROL_STATUS_UPDATE',
             (_event, status: Partial<RemoteControlStatus>) => {
@@ -112,6 +133,35 @@ export class RemoteControlEvents {
                           };
             }
         );
+    }
+
+    /**
+     * The couch mode's channel keys and numbers, answered to the window that
+     * asked. Several presses become one change of that many channels, which
+     * wraps around the list like a single press.
+     */
+    private tuneForCouch(target: WebContents, request: unknown): void {
+        const { number, step } = (request ?? {}) as {
+            number?: unknown;
+            step?: unknown;
+        };
+        const select = (channel: number) =>
+            target.send('REMOTE_CONTROL_COMMAND', {
+                type: 'channel-select-number',
+                number: channel,
+            });
+        if (typeof number === 'number') {
+            if (Number.isInteger(number) && number > 0) select(number);
+            return;
+        }
+        if (typeof step !== 'number' || !Number.isInteger(step) || !step) {
+            return;
+        }
+        // As in the HTTP API, `down` is the next channel.
+        target.send('CHANNEL_CHANGE', {
+            direction: step > 0 ? 'down' : 'up',
+            ...(Math.abs(step) > 1 ? { steps: Math.abs(step) } : {}),
+        });
     }
 
     /**

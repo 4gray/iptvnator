@@ -150,6 +150,17 @@ export const WINDOW_STATE_CHANGED = 'WINDOW:STATE_CHANGED';
 // carrying an `ElectronBridgeBackGestureSource`. The renderer decides
 // whether Back runs; nothing flows the other way.
 export const WINDOW_BACK_REQUESTED = 'WINDOW:BACK_REQUESTED';
+// Renderer to main: the couch mode's channel keys and numbers, answered with
+// the remote control's channel events to the same window.
+export const COUCH_TUNE = 'COUCH:TUNE';
+// Renderer to main: whether the couch mode runs. Main to renderer: the remote's
+// Home key, which the main process reserves on Windows.
+export const COUCH_SET_ACTIVE = 'COUCH:SET_ACTIVE';
+export const COUCH_HOME_PRESSED = 'COUCH:HOME_PRESSED';
+// Main to renderer: the remote's voice button. Renderer to main: start the
+// system's voice typing.
+export const COUCH_VOICE_PRESSED = 'COUCH:VOICE_PRESSED';
+export const COUCH_START_DICTATION = 'COUCH:START_DICTATION';
 // Synchronous preload request for the persisted app zoom level (answered
 // with `event.returnValue`), and the preload's acknowledgement once it has
 // applied that level with webFrame.setZoomLevel at DOMContentLoaded

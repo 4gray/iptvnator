@@ -558,6 +558,7 @@
                         type="button"
                         class="player-controls__button"
                         [disabled]="!vm.canFullscreen()"
+                        data-player-fullscreen-toggle
                         (click)="toggleFullscreen()"
                         [attr.aria-label]="
                             (isFullscreen()

@@ -38,6 +38,64 @@ describe('ControlsShortcuts', () => {
         shortcuts.detach();
     });
 
+    it('takes a requested jump of any length', () => {
+        expect(requestSeek(-600)).toBe(true);
+        expect(handlers.seekBy.mock.calls).toEqual([[-600]]);
+    });
+
+    it('leaves a requested jump alone when the content cannot seek', () => {
+        handlers.canSeek.mockReturnValue(false);
+
+        expect(requestSeek(60)).toBe(false);
+        expect(handlers.seekBy).not.toHaveBeenCalled();
+    });
+
+    it('gives a requested jump to the owner of the arrows only', () => {
+        const companion = new ControlsShortcuts();
+        const companionSeek = jest.fn();
+        companion.attach({ ...handlers, seekBy: companionSeek });
+        shortcuts.activate();
+
+        requestSeek(60);
+
+        expect(handlers.seekBy.mock.calls).toEqual([[60]]);
+        expect(companionSeek).not.toHaveBeenCalled();
+        companion.detach();
+    });
+
+    it('ignores a requested jump while suspended, unavailable or detached', () => {
+        const region = document.createElement('div');
+        region.setAttribute('data-player-shortcuts-suspended', '');
+        const host = document.createElement('div');
+        region.appendChild(host);
+        document.body.appendChild(region);
+        const surface = handlers as unknown as {
+            hostElement?: () => HTMLElement;
+        };
+        surface.hostElement = () => host;
+        expect(requestSeek(60)).toBe(false);
+        region.remove();
+        delete surface.hostElement;
+
+        handlers.isAvailable.mockReturnValue(false);
+        expect(requestSeek(60)).toBe(false);
+
+        handlers.isAvailable.mockReturnValue(true);
+        shortcuts.detach();
+        expect(requestSeek(60)).toBe(false);
+        expect(handlers.seekBy).not.toHaveBeenCalled();
+    });
+
+    /** True when a player took the request. */
+    function requestSeek(seconds: number): boolean {
+        return !document.dispatchEvent(
+            new CustomEvent('iptvnator:seek-request', {
+                cancelable: true,
+                detail: { seconds },
+            })
+        );
+    }
+
     it('forwards playback, seek, volume, and fullscreen shortcuts', () => {
         expect(dispatchKey(' ')).toBe(true);
         expect(dispatchKey('ArrowLeft')).toBe(true);

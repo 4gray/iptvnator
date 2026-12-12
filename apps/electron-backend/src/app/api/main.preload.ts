@@ -29,6 +29,11 @@ import {
     ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
     ANNOUNCE_PLAYLIST_OPEN_LISTENER,
     OPEN_FILE,
+    COUCH_HOME_PRESSED,
+    COUCH_SET_ACTIVE,
+    COUCH_START_DICTATION,
+    COUCH_TUNE,
+    COUCH_VOICE_PRESSED,
     WINDOW_BACK_REQUESTED,
     WINDOW_GET_ZOOM_LEVEL,
     WINDOW_ZOOM_LEVEL_APPLIED,
@@ -68,6 +73,7 @@ import type {
     EmbeddedMpvSupport,
     ElectronBridgeApi,
     ElectronBridgeAppUpdateReleaseNotesRequest,
+    CouchChannelRequest,
     ElectronBridgeBackGestureSource,
     ElectronBridgeAppUpdateStatus,
     ElectronBridgeDbOperationEvent,
@@ -360,11 +366,11 @@ const electronApi: ElectronBridgeApi = {
     },
     // Remote control channel change listener
     onChannelChange: (
-        callback: (data: { direction: 'up' | 'down' }) => void
+        callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => {
         const handler = (
             _event: Electron.IpcRendererEvent,
-            data: { direction: 'up' | 'down' }
+            data: { direction: 'up' | 'down'; steps?: number }
         ) => callback(data);
         ipcRenderer.on('CHANNEL_CHANGE', handler);
         return () => ipcRenderer.off('CHANNEL_CHANGE', handler);
@@ -529,6 +535,21 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on(WINDOW_BACK_REQUESTED, handler);
         return () => ipcRenderer.off(WINDOW_BACK_REQUESTED, handler);
     },
+    tuneCouchChannel: (request: CouchChannelRequest) =>
+        ipcRenderer.invoke(COUCH_TUNE, request),
+    setCouchModeActive: (active: boolean) =>
+        ipcRenderer.invoke(COUCH_SET_ACTIVE, active),
+    onCouchHomePressed: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on(COUCH_HOME_PRESSED, handler);
+        return () => ipcRenderer.off(COUCH_HOME_PRESSED, handler);
+    },
+    onCouchVoicePressed: (callback: () => void) => {
+        const handler = () => callback();
+        ipcRenderer.on(COUCH_VOICE_PRESSED, handler);
+        return () => ipcRenderer.off(COUCH_VOICE_PRESSED, handler);
+    },
+    startCouchDictation: () => ipcRenderer.invoke(COUCH_START_DICTATION),
     setWindowCloseGuard: (active: boolean) =>
         ipcRenderer.invoke(WINDOW_SET_CLOSE_GUARD, active),
     confirmWindowClose: () => ipcRenderer.invoke(WINDOW_CONFIRM_CLOSE),
