@@ -1067,10 +1067,15 @@
                     revealPlayerControls(active);
                     var shell = active.closest('[class*="player-shell"]');
                     var bar = shell && shell.querySelector('.player-controls__bar');
-                    var self = active;
-                    requestAnimationFrame(function () {
-                        if (!(bar && navigationScope().contains(bar) && focusFirst(bar))) toggleFullscreen(self);
-                    });
+                    var self = active, waited = 0;
+                    // A slower box draws the dock a few frames later: wait for it, never leave fullscreen here.
+                    (function toDock() {
+                        bar = bar && bar.isConnected ? bar : shell && shell.querySelector('.player-controls__bar');
+                        if (document.activeElement !== self && document.activeElement !== document.body) return;
+                        if (bar && navigationScope().contains(bar) && focusFirst(bar)) return;
+                        if ((waited += 100) <= 600) setTimeout(toDock, 100);
+                        else revealPlayerControls(self);
+                    })();
                 } else toggleFullscreen(active);
                 return;
             }
