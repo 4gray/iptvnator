@@ -180,13 +180,19 @@ test.describe('Electron Catalog Sorting', () => {
         }
     });
 
-    test('offers Stalker movie watch refinement without local catalog sorting', async ({
+    test('offers Stalker portal sort orders and movie watch refinement', async ({
         dataDir,
         request,
     }) => {
         await resetMockServers(request, ['stalker']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
+        const portalSortOrders = [
+            'Date added (latest first)',
+            'Provider order',
+            'Name A-Z',
+        ];
+        const sortRows = () => page.getByRole('menuitemradio');
 
         try {
             await addStalkerPortal(page);
@@ -201,13 +207,14 @@ test.describe('Electron Catalog Sorting', () => {
                 page.getByRole('button', { name: 'Sort channels' })
             ).toHaveCount(0);
             await refine.click();
+            // Portals sort on the server: only the orders they know.
+            await expect(sortRows()).toContainText(portalSortOrders);
             const checkbox = page.getByRole('menuitemcheckbox', {
                 name: 'Hide watched',
                 exact: true,
             });
             await expect(checkbox).toBeEnabled();
             await expect(checkbox).toHaveAttribute('aria-checked', 'false');
-            await expect(page.getByRole('menuitemradio')).toHaveCount(0);
             await expect(
                 page.locator('.refine-rating-trigger, .refine-watch-trigger')
             ).toHaveCount(0);
@@ -219,9 +226,23 @@ test.describe('Electron Catalog Sorting', () => {
                 })
             ).toBeVisible();
 
+            await refine.click();
+            await sortRows().filter({ hasText: 'Name A-Z' }).click();
+            await expect(page.locator('.sort-refinement-chip')).toContainText(
+                'Name A-Z'
+            );
+
+            // Series share the order; hide watched stays a Movies refinement.
             await openWorkspaceSection(page, 'Series');
             await expectPathname(page, /\/series$/);
-            await expect(refine).toHaveCount(0);
+            await expect(refine).toBeVisible();
+            await expect(page.locator('.sort-refinement-chip')).toContainText(
+                'Name A-Z'
+            );
+            await refine.click();
+            await expect(sortRows()).toContainText(portalSortOrders);
+            await expect(checkbox).toHaveCount(0);
+            await page.keyboard.press('Escape');
 
             await openWorkspaceSection(page, 'Movies');
             await expectPathname(page, /\/vod$/);
@@ -234,7 +255,9 @@ test.describe('Electron Catalog Sorting', () => {
             ).toBeVisible();
             await refine.click();
             await expect(checkbox).toHaveAttribute('aria-checked', 'true');
-            await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+            await expect(
+                sortRows().filter({ hasText: 'Name A-Z' })
+            ).toHaveAttribute('aria-checked', 'true');
         } finally {
             await closeElectronApp(app);
         }
