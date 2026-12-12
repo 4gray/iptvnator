@@ -4,6 +4,7 @@ import { dirname, join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
     buildElectronLaunchArgs,
+    expect,
     packagedRendererIndexPath,
 } from './electron-test-fixtures';
 import { terminateElectronProcess } from './electron-process-termination';
@@ -26,7 +27,14 @@ export interface UnautomatedElectronApp {
     evaluateInMain<T>(body: string): Promise<T>;
     /** Evaluates an expression in the main window's page. */
     evaluateInPage<T>(expression: string): Promise<T>;
+    /** Everything the app has written to stderr so far. */
+    stderr(): string;
     close(): Promise<void>;
+}
+
+export interface UnautomatedLaunchOptions {
+    /** Extra environment for the app, on top of the test defaults. */
+    env?: Record<string, string>;
 }
 
 interface CdpSocket {
@@ -208,7 +216,8 @@ async function stopElectron(
 }
 
 export async function launchUnautomatedElectronApp(
-    dataDir: string
+    dataDir: string,
+    options: UnautomatedLaunchOptions = {}
 ): Promise<UnautomatedElectronApp> {
     // On macOS show/hide follow Cocoa's occlusion notifications, which can
     // arrive after isVisible() and native focus have become true. Observe
@@ -242,10 +251,15 @@ app.on('browser-window-created', (_event, window) => {
                 ELECTRON_IS_DEV: '0',
                 IPTVNATOR_E2E_DATA_DIR: dataDir,
                 NODE_ENV: 'test',
+                ...options.env,
             },
             stdio: ['ignore', 'ignore', 'pipe'],
         }
     );
+    let stderr = '';
+    child.stderr?.on('data', (chunk: Buffer) => {
+        stderr += chunk.toString();
+    });
     const exited = new Promise<void>((resolve) =>
         child.once('exit', () => resolve())
     );
@@ -265,6 +279,7 @@ app.on('browser-window-created', (_event, window) => {
                     `(async (electron) => { ${body} })(${MAIN_PROCESS_ELECTRON})`
                 ),
             evaluateInPage: (expression) => evaluate(page, expression),
+            stderr: () => stderr,
             close: async () => {
                 page.close();
                 main.close();
@@ -278,4 +293,43 @@ app.on('browser-window-created', (_event, window) => {
         );
         throw error;
     }
+}
+
+/**
+ * The app creates its window with `show: false` and shows it at
+ * `ready-to-show` or `did-finish-load`, whichever comes first; a `hide()`
+ * sent earlier would be undone by that `show()`.
+ */
+export async function waitUntilShown(
+    app: UnautomatedElectronApp
+): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                app.evaluateInMain<boolean>(
+                    'return electron.BrowserWindow.getAllWindows()[0]?.isVisible() ?? false;'
+                ),
+            { timeout: 30_000 }
+        )
+        .toBe(true);
+    if (process.platform === 'darwin') {
+        // Focus and isVisible() can precede Cocoa's first visible occlusion
+        // notification. Hiding in that gap can coalesce away the transition,
+        // leaving the renderer's initial (show:false) visibility at visible.
+        await app.evaluateInMain(`
+            electron.app.focus({ steal: true });
+            electron.BrowserWindow.getAllWindows()[0].focus();
+        `);
+        await expect
+            .poll(() =>
+                app.evaluateInMain<boolean>(
+                    'return electron.BrowserWindow.getAllWindows()[0].isFocused();'
+                )
+            )
+            .toBe(true);
+    }
+    await expect.poll(() => app.isWindowNativelyVisible()).toBe(true);
+    await expect
+        .poll(() => app.evaluateInPage<string>('document.visibilityState'))
+        .toBe('visible');
 }

@@ -768,17 +768,47 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         }
     });
 
-    it('forwards frame visibility to the frame-copy adapter when one exists', () => {
-        const holder = service as unknown as { frameCopyAdapter?: unknown };
-        expect(() => service.setFrameVisible('s-fc', false)).not.toThrow();
-
+    it('forwards frame visibility to the frame-copy adapter that owns the session', () => {
         const setFrameVisible = jest.fn();
-        holder.frameCopyAdapter = { setFrameVisible };
+        const adapter = { ...addon, setFrameVisible };
+        const holder = service as unknown as {
+            addon: unknown;
+            frameCopyAdapter?: unknown;
+        };
+        holder.addon = adapter;
+        holder.frameCopyAdapter = adapter;
         try {
-            service.setFrameVisible('s-fc', false);
-            expect(setFrameVisible).toHaveBeenCalledWith('s-fc', false);
+            service.createSession(BOUNDS);
+            service.setFrameVisible('session-1', false);
+            expect(setFrameVisible).toHaveBeenCalledWith('session-1', false);
         } finally {
             holder.frameCopyAdapter = undefined;
         }
+    });
+
+    it('pauses native-view rendering while the window is hidden', () => {
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        service.createSession(BOUNDS);
+
+        service.setFrameVisible('session-1', false);
+        service.setFrameVisible('session-1', true);
+
+        expect(setRenderVisible.mock.calls).toEqual([
+            ['session-1', false],
+            ['session-1', true],
+        ]);
+    });
+
+    it('ignores visibility reports for unknown sessions and older addons', () => {
+        const setRenderVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+
+        service.setFrameVisible('gone', false);
+        expect(setRenderVisible).not.toHaveBeenCalled();
+
+        delete (addon as { setRenderVisible?: unknown }).setRenderVisible;
+        service.createSession(BOUNDS);
+        expect(() => service.setFrameVisible('session-1', false)).not.toThrow();
     });
 });

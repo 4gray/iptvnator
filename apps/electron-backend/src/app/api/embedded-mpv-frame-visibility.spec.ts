@@ -6,6 +6,7 @@ import { ipcRenderer } from 'electron';
 import { EMBEDDED_MPV_SET_FRAME_VISIBLE } from '@iptvnator/shared/interfaces';
 import {
     EMBEDDED_MPV_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY,
+    EMBEDDED_MPV_NATIVE_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY,
     trackFrameVisibility,
     untrackFrameVisibility,
 } from './embedded-mpv-frame-visibility';
@@ -104,6 +105,46 @@ describe('embedded MPV frame visibility', () => {
             true
         );
         untrackFrameVisibility('switch');
+    });
+
+    it('governs each session by the kill switch it was tracked under', () => {
+        stored.set(
+            EMBEDDED_MPV_NATIVE_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY,
+            'off'
+        );
+        trackFrameVisibility(
+            'native',
+            EMBEDDED_MPV_NATIVE_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY
+        );
+        trackFrameVisibility('copy');
+        invoke.mockClear();
+
+        change('hidden');
+        expect(invoke.mock.calls).toEqual([
+            [EMBEDDED_MPV_SET_FRAME_VISIBLE, 'native', true],
+            [EMBEDDED_MPV_SET_FRAME_VISIBLE, 'copy', false],
+        ]);
+        untrackFrameVisibility('native');
+        untrackFrameVisibility('copy');
+    });
+
+    it('lets a frame pump re-track a session under its own kill switch', () => {
+        stored.set(
+            EMBEDDED_MPV_NATIVE_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY,
+            'off'
+        );
+        trackFrameVisibility(
+            'pumped',
+            EMBEDDED_MPV_NATIVE_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY
+        );
+        trackFrameVisibility('pumped');
+        invoke.mockClear();
+
+        change('hidden');
+        expect(invoke.mock.calls).toEqual([
+            [EMBEDDED_MPV_SET_FRAME_VISIBLE, 'pumped', false],
+        ]);
+        untrackFrameVisibility('pumped');
     });
 
     it('pauses as usual when storage cannot be read', () => {
