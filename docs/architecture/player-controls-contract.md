@@ -1929,6 +1929,11 @@ the native surface with `HIDDEN_BOUNDS`; control menus render as horizontal
 panels inside the fixed-height dock strip, so they stay interactive without
 any bounds change.
 
+On live playback the dock renders no seek bar, matching the shared dock: the
+timeline cell holds the elapsed time, the LIVE badge and the recording status.
+A disabled bar beside the mute button reads as the volume slider, which stays
+collapsed until hover.
+
 The transparent BrowserWindow / `NSWindowBelow` tunnel-and-backdrop approach is
 not the shipped architecture. The shared-controls integration does not add
 transparency changes, backdrop holes, native fullscreen IPC, native-view
