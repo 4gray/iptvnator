@@ -187,7 +187,8 @@ export function normalizeLanguage(value: unknown): string {
  */
 export function rankResults(
     results: OnlineSubtitleResult[],
-    request: Pick<OnlineSubtitleSearchRequest, 'query' | 'year' | 'fps'>
+    request: Pick<OnlineSubtitleSearchRequest, 'year' | 'fps'> &
+        Partial<Pick<OnlineSubtitleSearchRequest, 'query'>>
 ): OnlineSubtitleResult[] {
     const year = request?.year ?? null;
     const fps = request?.fps ?? null;
