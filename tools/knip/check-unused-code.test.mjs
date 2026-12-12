@@ -36,7 +36,7 @@ test('collects unused files and ratchet keys without line numbers', () => {
     ]);
 });
 
-test('fails on new findings and reports fixed ones as stale', () => {
+test('reports new findings and fixed ones still in the baseline', () => {
     const baseline = [
         'libs/a/src/util.ts exports unusedHelper',
         'libs/b/src/gone.ts exports removedLongAgo',

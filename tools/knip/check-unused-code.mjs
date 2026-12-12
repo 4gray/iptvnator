@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url';
  *   loads it by path, add it to `entry` in `knip.json` with the reason.
  * - Unused exports, exported types, enum members and duplicate exports are a
  *   ratchet: the ones that predate this guard are listed in
- *   `unused-code-baseline.json`. A new one fails; a fixed one is reported as
- *   stale until `--update` drops it. The baseline never grows: `--update`
- *   only removes entries.
+ *   `unused-code-baseline.json`. A new one fails, and so does a fixed one
+ *   still listed: run `--update` to drop it, so the export cannot come back
+ *   unnoticed later. The baseline never grows: `--update` only removes
+ *   entries.
  *
  * knip's Nx, Jest and ESLint plugins are off: the Nx plugin cannot load
  * project.json files whose targets use command arrays, so entry points are
@@ -128,9 +129,11 @@ if (isMain) {
             for (const key of added) console.error(`  ${key}`);
         }
         if (stale.length) {
-            console.log(
-                `${stale.length} baseline entries are fixed; run \`pnpm run code:unused:update\` to drop them.`
+            failed = true;
+            console.error(
+                'Fixed entries still in the baseline (run `pnpm run code:unused:update`):'
             );
+            for (const key of stale) console.error(`  ${key}`);
         }
         if (!failed) {
             console.log(
