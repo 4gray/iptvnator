@@ -137,7 +137,9 @@ describe('reconcileStaleRecordings', () => {
 
         await reconcileStaleRecordings();
 
-        expect(updateSet.mock.calls[0][0].endedAt).toBe('2026-08-15T21:58:00Z');
+        expect(updateSet.mock.calls[0][0].endedAt).toBe(
+            '2026-08-15T21:58:00Z'
+        );
     });
 
     it('leaves rows owned by another live process alone', async () => {

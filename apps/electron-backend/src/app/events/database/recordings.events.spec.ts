@@ -286,7 +286,9 @@ describe('recordings events', () => {
 
     describe('RECORDINGS_STOP', () => {
         it('stops through the embedded MPV service for an active row', async () => {
-            mockRowDb(recordingRow({ status: 'recording', endedAt: null }));
+            mockRowDb(
+                recordingRow({ status: 'recording', endedAt: null })
+            );
             await expect(
                 getHandler('RECORDINGS_STOP')(null, 42)
             ).resolves.toEqual({ success: true });
@@ -302,7 +304,9 @@ describe('recordings events', () => {
                 success: false,
             });
 
-            mockRowDb(recordingRow({ status: 'recording', sessionId: null }));
+            mockRowDb(
+                recordingRow({ status: 'recording', sessionId: null })
+            );
             await expect(
                 getHandler('RECORDINGS_STOP')(null, 42)
             ).resolves.toMatchObject({ success: false });

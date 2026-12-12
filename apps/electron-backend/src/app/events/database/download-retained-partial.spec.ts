@@ -5,9 +5,7 @@ describe('retained completed partials', () => {
     it('finalizes a retained completed partial without another HTTP request', async () => {
         jest.resetModules();
 
-        const set = jest.fn(() => ({
-            where: jest.fn().mockResolvedValue(undefined),
-        }));
+        const set = jest.fn(() => ({ where: jest.fn().mockResolvedValue(undefined) }));
         const db = {
             update: jest.fn(() => ({ set })),
         };
@@ -73,9 +71,7 @@ describe('retained completed partials', () => {
     it('finalizes a retained completed partial beside an occupied destination without touching it', async () => {
         jest.resetModules();
 
-        const set = jest.fn(() => ({
-            where: jest.fn().mockResolvedValue(undefined),
-        }));
+        const set = jest.fn(() => ({ where: jest.fn().mockResolvedValue(undefined) }));
         const db = {
             update: jest.fn(() => ({ set })),
         };
