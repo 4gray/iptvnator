@@ -553,6 +553,39 @@
         return el;
     }
 
+    var SHELL_BAR_SELECTOR = 'header,aside,[role="banner"],[role="navigation"]';
+    var CONTENT_SELECTOR = '.workspace-body,main,[role="main"]';
+
+    /** The app's top bar or side rail that holds el, if it is outside the page content. */
+    function shellBar(el) {
+        var bar = el && el.closest ? el.closest(SHELL_BAR_SELECTOR) : null;
+        if (!bar) return null;
+        var content = bar.closest(CONTENT_SELECTOR);
+        return content ? null : bar;
+    }
+
+    function contentScope(scope) {
+        var base = scope === document ? document : scope;
+        var content = base.querySelector(CONTENT_SELECTOR);
+        return content && isVisible(content) ? content : null;
+    }
+
+    /** The closest qualifying element of scope straight ahead of src (overlapping its beam). */
+    function nearestInBeam(dir, src, scope, exclude) {
+        var list = candidates(scope, exclude, true);
+        var best = null, bestMajor = Infinity, bestMinor = Infinity;
+        for (var i = 0; i < list.length; i++) {
+            var c = list[i];
+            if (exclude && (exclude.contains(c.el) || c.el.contains(exclude))) continue;
+            if (!isCandidate(src, c.rect, dir) || !beamsOverlap(dir, src, c.rect)) continue;
+            var major = majorAxisDistance(dir, src, c.rect), minor = minorAxisDistance(dir, src, c.rect);
+            if (major > bestMajor || (major === bestMajor && minor >= bestMinor)) continue;
+            if (!qualifies(c.el)) continue;
+            best = c.el; bestMajor = major; bestMinor = minor;
+        }
+        return best;
+    }
+
     function move(dir, retried) {
         var scope = navigationScope();
         var active = document.activeElement;
@@ -578,6 +611,30 @@
         // that list's selected entry, else its first, instead of whichever entry is level with the
         // source: the Live TV rail icon sits beside the 4th category.
         if (next && exclude && (dir === 'left' || dir === 'right')) next = { el: listEntry(next.el, exclude) };
+        // The header and the rail sit beside each other at the top-left corner, so Down from the
+        // header or Right from the rail reaches the other bar before content further away (the
+        // dashboard's first button is far below the header). Leaving one bar for the other
+        // prefers the page content when it has anything in that direction.
+        if (next && exclude && (dir === 'down' || dir === 'right')) {
+            var fromBar = shellBar(exclude), toBar = shellBar(next.el);
+            if (fromBar && toBar && fromBar !== toBar) {
+                var content = contentScope(scope);
+                if (content) {
+                    var inContent = findNext(dir, src, content, exclude);
+                    if (inContent) next = { el: listEntry(inContent.el, exclude) };
+                }
+            }
+        }
+        // Leaving the page content for the header or the rail: a control of the content that lies
+        // straight ahead (in the beam) wins over the bar. Up from a dashboard card reaches the
+        // button above it, not a rail icon that happens to be closer to the card's centre.
+        if (next && exclude && !shellBar(exclude) && shellBar(next.el)) {
+            var page = contentScope(scope);
+            if (page && page.contains(exclude)) {
+                var ahead = nearestInBeam(dir, src, page, exclude);
+                if (ahead) next = { el: ahead };
+            }
+        }
         // Channel list beside a preview player: keep the row's own actions reachable. When
         // Right leaves the row, prefer the picture over unrelated controls beside the list.
         // Left from that picture returns to the playing channel, not an overlay button in its
@@ -842,6 +899,17 @@
                     }
                 } else toggleFullscreen(active);
                 return;
+            }
+            var playingRow = active.closest && active.closest('.channel-list-item.active');
+            if (playingRow && !document.fullscreenElement) {
+                var picture = activeVideo();
+                if (picture && picture.isConnected && !isUnplayable(picture) && picture.getBoundingClientRect().width > 0) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    setFocus(picture);
+                    toggleFullscreen(picture);
+                    return;
+                }
             }
             if (active.tagName === 'TEXTAREA') {
                 // The first OK on a textarea reached with the D-pad opens the keyboard instead of
