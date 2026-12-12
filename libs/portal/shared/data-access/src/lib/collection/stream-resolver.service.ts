@@ -115,6 +115,10 @@ export class StreamResolverService {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly epgSources = inject(EpgSourceSettingsService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly advertisedOutputFormats = new Map<
+        string,
+        Promise<string[] | undefined>
+    >();
 
     /**
      * One clock snapshot per EPG load: the wall instant, the display offset
@@ -437,12 +441,31 @@ export class StreamResolverService {
             throw new Error('Missing Xtream credentials');
         }
 
-        const streamUrl = this.xtreamUrl.constructLiveUrl(creds, item.xtreamId);
+        // The stored row never carries the account's advertised output
+        // formats; the Live page builds from them, and a panel that serves
+        // only TS answers an m3u8 request with an error.
+        const allowedOutputFormats = await this.advertisedOutputFormatsFor(
+            item.playlistId,
+            creds
+        );
+        const liveCreds = allowedOutputFormats
+            ? { ...creds, allowedOutputFormats }
+            : creds;
+        const streamUrl = this.xtreamUrl.constructLiveUrl(
+            liveCreds,
+            item.xtreamId
+        );
 
         // Catch-up from Favorites/Recent copies this descriptor, headers
         // included, and swaps in the archive URL.
         return {
             streamUrl,
+            // Same advertised TS alternative the Live page passes, so an
+            // m3u8 that fails to load from Favorites/Recent can retry as TS.
+            liveAutoTsUrl: this.xtreamUrl.constructAutoLiveTsUrl(
+                liveCreds,
+                item.xtreamId
+            ),
             title: item.name,
             thumbnail: item.logo ?? null,
             isLive: true,
@@ -919,6 +942,48 @@ export class StreamResolverService {
             channelId,
             shortEpgWindowSize(clock.offsetMinutes, size)
         );
+    }
+
+    /**
+     * The account's advertised output formats, which only the portal's
+     * account info carries. Asked once per panel identity and bounded so
+     * playback never waits long on it; a failed lookup is retried later.
+     */
+    private advertisedOutputFormatsFor(
+        playlistId: string,
+        creds: { serverUrl: string; username: string; password: string }
+    ): Promise<string[] | undefined> {
+        const key = `${playlistId}|${creds.serverUrl}|${creds.username}`;
+        let formats = this.advertisedOutputFormats.get(key);
+        if (!formats) {
+            formats = this.fetchAdvertisedOutputFormats(creds);
+            this.advertisedOutputFormats.set(key, formats);
+            void formats.then((value) => {
+                if (!value) this.advertisedOutputFormats.delete(key);
+            });
+        }
+        return formats;
+    }
+
+    private async fetchAdvertisedOutputFormats(creds: {
+        serverUrl: string;
+        username: string;
+        password: string;
+    }): Promise<string[] | undefined> {
+        try {
+            const info = await Promise.race([
+                this.xtreamApi.getAccountInfo(creds),
+                new Promise<null>((resolve) =>
+                    setTimeout(() => resolve(null), 2500)
+                ),
+            ]);
+            const formats = info?.user_info?.allowed_output_formats
+                ?.map((format) => format.trim())
+                .filter(Boolean);
+            return formats?.length ? formats : undefined;
+        } catch {
+            return undefined;
+        }
     }
 
     private async getXtreamCredentials(playlistId: string): Promise<{

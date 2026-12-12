@@ -44,8 +44,10 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
     let xtreamUrl: {
         resolveCatchupUrl: jest.Mock;
         constructLiveUrl: jest.Mock;
+        constructAutoLiveTsUrl: jest.Mock;
     };
     let dbGetAppPlaylist: jest.Mock;
+    let getAccountInfo: jest.Mock;
     const originalElectron = window.electron;
 
     beforeEach(() => {
@@ -59,8 +61,10 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
             constructLiveUrl: jest.fn(
                 () => 'https://xtream.example.com/live/7'
             ),
+            constructAutoLiveTsUrl: jest.fn(),
         };
         dbGetAppPlaylist = jest.fn().mockResolvedValue(storedRow);
+        getAccountInfo = jest.fn().mockResolvedValue({});
         window.electron = {
             dbGetAppPlaylist,
         } as unknown as typeof window.electron;
@@ -73,6 +77,7 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
                     provide: XtreamApiService,
                     useValue: {
                         getShortEpg: jest.fn().mockResolvedValue([]),
+                        getAccountInfo,
                         getFullEpg: jest.fn(),
                     },
                 },
@@ -182,6 +187,55 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
                 userAgent: 'SyntheticPlayer/1.0',
                 referer: 'http://referrer.example.test/',
                 origin: 'http://origin.example.test',
+            })
+        );
+    });
+
+    it('builds the live URL from the advertised formats, like the Live page', async () => {
+        // A panel that serves only TS answers an m3u8 request with 405; the
+        // stored row does not carry the formats, so they come from account info.
+        getAccountInfo.mockResolvedValue({
+            user_info: { allowed_output_formats: ['ts'] },
+        });
+
+        await service.resolveLiveDetail(item);
+
+        expect(xtreamUrl.constructLiveUrl).toHaveBeenCalledWith(
+            expect.objectContaining({ allowedOutputFormats: ['ts'] }),
+            7
+        );
+    });
+
+    it('asks the account once per panel', async () => {
+        getAccountInfo.mockResolvedValue({
+            user_info: { allowed_output_formats: ['m3u8', 'ts'] },
+        });
+
+        await service.resolveLiveDetail(item);
+        await service.resolveLiveDetail(item);
+
+        expect(getAccountInfo).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers the advertised TS alternative, like the Live page', async () => {
+        // An m3u8 that will not load from Favorites/Recent must be able to
+        // retry as TS, which needs the account's advertised output formats.
+        getAccountInfo.mockResolvedValue({
+            user_info: { allowed_output_formats: ['m3u8', 'ts'] },
+        });
+        xtreamUrl.constructAutoLiveTsUrl.mockReturnValue(
+            'https://xtream.example.com/live/7.ts'
+        );
+
+        const detail = await service.resolveLiveDetail(item);
+
+        expect(xtreamUrl.constructAutoLiveTsUrl).toHaveBeenCalledWith(
+            expect.objectContaining({ allowedOutputFormats: ['m3u8', 'ts'] }),
+            7
+        );
+        expect(detail.playback).toEqual(
+            expect.objectContaining({
+                liveAutoTsUrl: 'https://xtream.example.com/live/7.ts',
             })
         );
     });

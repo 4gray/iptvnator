@@ -28,7 +28,7 @@ describe('StreamResolverService', () => {
     let playlistsService: { getPlaylistById: jest.Mock };
     let xtreamApi: { getShortEpg: jest.Mock; getFullEpg: jest.Mock };
     let epgOffsetMinutes = 0;
-    let xtreamUrl: { constructLiveUrl: jest.Mock };
+    let xtreamUrl: Record<string, jest.Mock>;
     let dataService: { sendIpcEvent: jest.Mock };
     let stalkerSession: {
         getCachedToken: jest.Mock;
@@ -52,6 +52,7 @@ describe('StreamResolverService', () => {
         };
         xtreamUrl = {
             constructLiveUrl: jest.fn(),
+            constructAutoLiveTsUrl: jest.fn(),
         };
         dataService = {
             sendIpcEvent: jest.fn(),
