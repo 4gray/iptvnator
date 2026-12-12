@@ -5,7 +5,11 @@ import Database from 'better-sqlite3';
 import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
 import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
-import { assertEpgAliasUpgradePreservesRows } from './epg-alias-upgrade-assertions';
+import {
+    assertEpgAliasUpgradePreservesRows,
+    captureEpgAliasRows,
+} from './epg-alias-upgrade-assertions';
+import { assertCatalogDateUpgrade } from './catalog-date-upgrade-assertions';
 import { assertEpgProgrammeFtsRemoved } from './epg-programme-fts-removal-assertions';
 import { verifyCurrentSchema } from './current-schema-verification';
 import { assertPlaylistPayloadMove } from './playlist-payload-move-assertions';
@@ -229,19 +233,7 @@ async function main() {
     }
     const existingEpgRows =
         process.argv[3] === 'epg-alias-preserve'
-            ? {
-                  channels: legacy
-                      .prepare('SELECT * FROM epg_channels ORDER BY id')
-                      .all(),
-                  sources: legacy
-                      .prepare(
-                          'SELECT * FROM epg_channel_sources ORDER BY channel_id, source_url'
-                      )
-                      .all(),
-                  programmes: legacy
-                      .prepare('SELECT * FROM epg_programs ORDER BY id')
-                      .all(),
-              }
+            ? captureEpgAliasRows(legacy)
             : null;
     const before = snapshot(legacy);
     const originalViolations = foreignKeyViolations(legacy);
@@ -263,24 +255,7 @@ async function main() {
 
             try {
                 verifyCurrentSchema(sqlite);
-                assert.deepEqual(
-                    sqlite
-                        .prepare(
-                            'SELECT added, catalog_added FROM content WHERE id = 1'
-                        )
-                        .get(),
-                    {
-                        added: '1700000000',
-                        catalog_added: preCatalogDate && startup > 0 ? 0 : null,
-                    }
-                );
-                if (preCatalogDate && startup === 0) {
-                    sqlite
-                        .prepare(
-                            'UPDATE content SET catalog_added = 0 WHERE id = 1'
-                        )
-                        .run();
-                }
+                assertCatalogDateUpgrade(sqlite, preCatalogDate, startup);
                 assertEpgProgrammeFtsRemoved(sqlite);
                 if (existingEpgRows) {
                     assertEpgAliasUpgradePreservesRows(sqlite, existingEpgRows);
