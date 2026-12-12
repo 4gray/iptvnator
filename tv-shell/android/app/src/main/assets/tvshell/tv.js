@@ -586,6 +586,151 @@
         return best;
     }
 
+    // ---- live TV: channel zap, category hand-off, last category -----------------
+
+    /** The playing row and its neighbours in the same list (the fullscreen panel can hold a second list). */
+    function playingRows() {
+        var active = document.querySelector('.channel-list-item.active');
+        if (!active) return null;
+        var list = active.parentElement;
+        while (list && list.querySelectorAll('.channel-list-item').length < 2) list = list.parentElement;
+        if (!list) return null;
+        var rows = list.querySelectorAll('.channel-list-item');
+        for (var i = 0; i < rows.length; i++) if (rows[i] === active) return { rows: rows, index: i };
+        return null;
+    }
+
+    /** Up/Down on a full-screen live picture: the previous/next channel of the list it was started from. */
+    function zapChannel(dir) {
+        var at = playingRows();
+        if (!at) return false;
+        var next = at.rows[at.index + (dir === 'down' ? 1 : -1)];
+        if (!next) return false;
+        var wasFull = !!document.fullscreenElement;
+        var before = activeVideo();
+        next.click();
+        try { next.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+        log('zap ' + dir);
+        // The app may swap the video element on a channel change, which drops fullscreen.
+        // Still within the key's user activation, put the new picture back in fullscreen.
+        var tries = 0;
+        (function settle() {
+            var v = activeVideo();
+            if (wasFull && !document.fullscreenElement && v && v.isConnected && v !== before) {
+                // Re-enter while the key's user activation (about 5 s) still holds.
+                log('zap: player replaced, back to fullscreen');
+                toggleFullscreen(v);
+                return;
+            }
+            if (v && document.fullscreenElement && document.fullscreenElement.contains(v) && document.activeElement !== v &&
+                (v !== before || document.activeElement === document.body)) {
+                ensureFocusable(v);
+                setFocus(v, { silent: true });
+            }
+            if (++tries < 48) setTimeout(settle, 100);
+            else if (wasFull && !document.fullscreenElement && v && v.isConnected) {
+                // A slow channel rebuilt the player after the key's activation ran out:
+                // leave focus on the picture so one OK puts it back in fullscreen.
+                if (ensureFocusable(v)) setFocus(v, { silent: true });
+                log('zap: fullscreen lost on a slow channel, OK restores it');
+            }
+        })();
+        return true;
+    }
+
+    /** OK on a live category: once its channels render, focus moves into the list. */
+    function focusChannelsAfterCategory(catItem) {
+        var label = (catItem.textContent || '').trim();
+        var first0 = document.querySelector('.channel-list-item');
+        var started = performance.now();
+        (function wait() {
+            if (performance.now() - started > 6000) return; // a cold start can still be syncing the account
+            var first = document.querySelector('.channel-list-item');
+            var ready = first && isVisible(first) && (first !== first0 || performance.now() - started > 900);
+            if (!ready || document.activeElement !== catItem) {
+                if (document.activeElement !== catItem && document.activeElement !== document.body) return; // the user moved on
+                setTimeout(wait, 120);
+                return;
+            }
+            var playing = document.querySelector('.channel-list-item.active');
+            var target = playing && isVisible(playing) ? playing : first;
+            ensureFocusable(target);
+            setFocus(target);
+            log('category ' + label.slice(0, 40) + ' -> channel list');
+        })();
+    }
+
+    var LAST_LIVE_KEY = 'tvshell.lastLiveCategory:';
+    var lastPath = location.pathname;
+    function liveRoute(path) {
+        var m = /^(.*\/live)(?:\/([^\/]+))?\/?$/.exec(path);
+        return m ? { base: m[1], category: m[2] ? decodeURIComponent(m[2]) : '' } : null;
+    }
+    function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function storageSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+    /** Live TV opens on the category last chosen, instead of All items every time. */
+    function categoryLabel(item) {
+        var label = item.querySelector('.nav-item-label') || item;
+        return (label.textContent || '').trim();
+    }
+    function onCategoryClick(event) {
+        var item = event.target && event.target.closest && event.target.closest('.category-item');
+        var route = item && liveRoute(location.pathname);
+        if (route) storageSet(LAST_LIVE_KEY + route.base, item.getAttribute('data-category-id') || '');
+    }
+    function onRouteChange() {
+        var path = location.pathname;
+        if (path === lastPath) return;
+        var prev = liveRoute(lastPath);
+        lastPath = path;
+        var now = liveRoute(path);
+        if (!now || (prev && prev.base === now.base)) return;
+        var saved = storageGet(LAST_LIVE_KEY + now.base);
+        if (!saved) return;
+        var started = performance.now();
+        var keysAtStart = keyPresses, clicks = 0, heldSince = 0;
+        (function restore() {
+            // Stop once the user takes over, the page changes, or nothing settles.
+            if (keyPresses !== keysAtStart || location.pathname !== path || performance.now() - started > 20000) return;
+            var items = document.querySelectorAll('.category-item[data-category-id]');
+            var target = null;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].getAttribute('data-category-id') === saved && isVisible(items[i])) { target = items[i]; break; }
+            }
+            if (target) {
+                var selected = /\bselected\b/.test(target.className) || target.getAttribute('aria-current') === 'true';
+                if (selected) {
+                    // A cold start can reset the selection when the account sync lands: hold it a moment.
+                    if (!heldSince) heldSince = performance.now();
+                    if (performance.now() - heldSince > 2000) return;
+                } else if (target.disabled || target.getAttribute('aria-disabled') === 'true') {
+                    heldSince = 0; // categories stay disabled while the account syncs
+                } else if (clicks < 3) {
+                    heldSince = 0;
+                    clicks++;
+                    target.click();
+                    log('live: restored category ' + categoryLabel(target));
+                }
+            }
+            setTimeout(restore, 200);
+        })();
+    }
+    function installRouteTracking() {
+        ['pushState', 'replaceState'].forEach(function (name) {
+            var original = history[name];
+            history[name] = function () {
+                var result = original.apply(this, arguments);
+                try { onRouteChange(); } catch (e) { /* ignore */ }
+                return result;
+            };
+        });
+        window.addEventListener('popstate', function () { try { onRouteChange(); } catch (e) { /* ignore */ } });
+        document.addEventListener('click', onCategoryClick, true);
+        // A cold start reopens straight on Live TV: restore there too.
+        lastPath = '';
+        onRouteChange();
+    }
+
     function move(dir, retried) {
         var scope = navigationScope();
         var active = document.activeElement;
@@ -821,7 +966,9 @@
     }
 
     // ------------------------------------------------------------ key input
+    var keyPresses = 0;
     function onKeyDown(event) {
+        if (!DIR[event.key]) keyPresses++; // arrows only move focus; OK/Back are choices
         if (event.defaultPrevented && !event.__tvshell) return;
         var dir = DIR[event.key];
         var active = document.activeElement;
@@ -849,6 +996,15 @@
             }
             heldArrow = event.key;
             lastArrowAt = now;
+            if ((dir === 'up' || dir === 'down') && document.fullscreenElement) {
+                var full = active && (active.tagName === 'VIDEO' || active === document.body || active === document.fullscreenElement);
+                var pic = full && (active.tagName === 'VIDEO' ? active : activeVideo());
+                if (pic && playingRows() && zapChannel(dir)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    return;
+                }
+            }
             if (passThroughArrow(active, dir)) {
                 revealPlayerControls(active);
                 return;
@@ -880,6 +1036,14 @@
             return;
         }
         if (event.key === 'Enter') {
+            if (document.fullscreenElement && (!active || active === document.body || active === document.fullscreenElement)) {
+                // A zap can replace the video element and drop its focus: OK still acts on the picture.
+                var shown = activeVideo();
+                if (shown && document.fullscreenElement.contains(shown)) {
+                    ensureFocusable(shown);
+                    active = shown;
+                }
+            }
             if (!active || active === document.body) {
                 if (focusFirst()) {
                     event.preventDefault();
@@ -897,8 +1061,22 @@
                         var primary = recovery.querySelector('[data-tv-recovery-primary]');
                         if (primary) setFocus(primary);
                     }
+                } else if (document.fullscreenElement && (!canSeek(active) || playingRows())) {
+                    // Up/Down zap channels here, so OK brings up the controls instead of
+                    // leaving fullscreen; Back still leaves it.
+                    revealPlayerControls(active);
+                    var shell = active.closest('[class*="player-shell"]');
+                    var bar = shell && shell.querySelector('.player-controls__bar');
+                    var self = active;
+                    requestAnimationFrame(function () {
+                        if (!(bar && navigationScope().contains(bar) && focusFirst(bar))) toggleFullscreen(self);
+                    });
                 } else toggleFullscreen(active);
                 return;
+            }
+            var catItem = active.closest && active.closest('.category-item');
+            if (catItem && liveRoute(location.pathname)) {
+                focusChannelsAfterCategory(active);
             }
             var playingRow = active.closest && active.closest('.channel-list-item.active');
             if (playingRow && !document.fullscreenElement) {
@@ -1752,6 +1930,7 @@
         installNetworkTracking();
         installClipboardHook();
         installHistoryTracking();
+        if (!touchLayout) installRouteTracking();
         if (!touchLayout) installTvNavigation();
         watchReadiness();
     }
