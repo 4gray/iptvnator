@@ -57,6 +57,7 @@ describe('StalkerCatalogFacadeService', () => {
     let stalkerStoreMock: Record<string, unknown> & {
         setSearchPhrase: jest.Mock;
         setSelectedItem: jest.Mock;
+        setContentSortMode: jest.Mock;
     };
 
     beforeEach(() => {
@@ -84,6 +85,9 @@ describe('StalkerCatalogFacadeService', () => {
             page: signal(0),
             selectedCategoryId: signal<string | null>('5'),
             searchPhrase: signal(''),
+            contentSortMode: signal<'date-desc' | 'name-asc' | 'provider'>(
+                'date-desc'
+            ),
             getSelectedCategory: signal(null),
             getPaginatedContent: signal([]),
             selectedItem: signal(null),
@@ -95,6 +99,7 @@ describe('StalkerCatalogFacadeService', () => {
             setSelectedCategory: jest.fn(),
             clearSelectedItem: jest.fn(),
             setSearchPhrase: jest.fn(),
+            setContentSortMode: jest.fn(),
             nextPage: jest.fn(),
             retryContentPage: jest.fn(),
             saveCatalogSimilarReturn: jest.fn(() => false),
@@ -326,6 +331,50 @@ describe('StalkerCatalogFacadeService', () => {
         categoryId.set(null);
 
         expect(service.selectedCategoryTitle()).toBeNull();
+    });
+
+    it('offers the portal sort orders for movies and series only', () => {
+        localStorage.removeItem('stalker-category-sort-mode');
+        const catalog = TestBed.inject(StalkerCatalogFacadeService);
+        const type = stalkerStoreMock['selectedContentType'] as ReturnType<
+            typeof signal<'vod' | 'series' | 'itv'>
+        >;
+
+        expect(catalog.sortModes).toEqual([
+            'date-desc',
+            'name-asc',
+            'provider',
+        ]);
+        expect(catalog.contentSortMode()).toBe('date-desc');
+        type.set('series');
+        expect(catalog.contentSortMode()).toBe('date-desc');
+        type.set('itv');
+        expect(catalog.contentSortMode()).toBeNull();
+    });
+
+    it('applies, remembers and restores the catalog sort order', () => {
+        localStorage.removeItem('stalker-category-sort-mode');
+        const catalog = TestBed.inject(StalkerCatalogFacadeService);
+
+        catalog.setContentSortMode('name-asc');
+        expect(stalkerStoreMock.setContentSortMode).toHaveBeenCalledWith(
+            'name-asc'
+        );
+        expect(localStorage.getItem('stalker-category-sort-mode')).toBe(
+            'name-asc'
+        );
+
+        // Orders a portal cannot apply are ignored.
+        catalog.setContentSortMode('name-desc');
+        catalog.setContentSortMode('rating-desc');
+        expect(stalkerStoreMock.setContentSortMode).toHaveBeenCalledTimes(1);
+
+        stalkerStoreMock.setContentSortMode.mockClear();
+        catalog.initialize('5');
+        expect(stalkerStoreMock.setContentSortMode).toHaveBeenCalledWith(
+            'name-asc'
+        );
+        localStorage.removeItem('stalker-category-sort-mode');
     });
 
     it('delegates category search query updates to the Stalker store', () => {
