@@ -378,6 +378,42 @@ describe('withSelection', () => {
         ]);
     });
 
+    it('treats an item without any date as the oldest', () => {
+        const items = [
+            { id: 1, title: 'Undated' },
+            { id: 2, title: 'Unparsable', added: 'N/A' },
+            { id: 3, title: 'Dated', added: '1700000000' },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual([
+            items[2],
+            items[0],
+            items[1],
+        ]);
+        expect(sortByMode(items, 'date-asc')).toEqual([
+            items[0],
+            items[1],
+            items[2],
+        ]);
+    });
+
+    it('breaks date ties by import order only for SQLite catalogs', () => {
+        const items = [
+            { id: 9, title: 'Later import', catalog_added: 5 },
+            { id: 4, title: 'Earlier import', catalog_added: 5 },
+        ];
+
+        expect(sortByMode(items, 'date-desc')).toEqual(items);
+        expect(sortByMode(items, 'date-desc', true)).toEqual([
+            items[1],
+            items[0],
+        ]);
+        expect(sortByMode(items, 'provider', true)).toEqual([
+            items[1],
+            items[0],
+        ]);
+    });
+
     it('keeps VOD category route search scoped to the selected category', () => {
         store.setSelectedContentType('vod');
         store.setSelectedCategory(10);

@@ -68,6 +68,22 @@ describe('Xtream recently-added timestamp helpers', () => {
         expect(xtreamCatalogTimestamp(item, false, now)).toBe(0);
     });
 
+    it('returns zero for a series with neither an addition nor an update date', () => {
+        expect(xtreamCatalogTimestamp({}, true, now)).toBe(0);
+    });
+
+    it('validates against the current time by default', () => {
+        expect(xtreamCatalogTimestamp({ added: '1000000000' }, false)).toBe(
+            1_000_000_000_000
+        );
+        expect(
+            xtreamCatalogTimestamp(
+                { added: String(Math.floor(Date.now() / 1000) + 172800) },
+                false
+            )
+        ).toBe(0);
+    });
+
     it('builds the query upper-bound with the same future grace window', () => {
         expect(getXtreamRecentlyAddedMaxEpochSeconds(now)).toBe('1779235200');
     });
