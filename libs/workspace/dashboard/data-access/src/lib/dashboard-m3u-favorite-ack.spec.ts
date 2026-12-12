@@ -173,8 +173,18 @@ describe('Dashboard M3U persistence acknowledgements', () => {
         resolved.mockClear();
         resolved.mockReturnValue(of(saved));
 
-        // Optimistic store update, then the write acknowledgement and the
-        // window event, all before the refresh delay has passed.
+        // Optimistic store update (a new fingerprint, so its refresh is
+        // waiting), then the write acknowledgement and the window event,
+        // all before the refresh delay has passed.
+        playlists.set([
+            {
+                ...source,
+                favorites: [
+                    ...(source.favorites ?? []),
+                    'https://media.example.test/second',
+                ],
+            },
+        ]);
         const optimistic = service.reloadGlobalFavorites();
         acknowledge();
         window.dispatchEvent(new Event('iptvnator-favorites-changed'));

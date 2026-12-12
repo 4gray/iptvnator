@@ -525,7 +525,7 @@ export class DashboardDataService {
         this.xtreamGlobalFavorites.set([]);
         this.m3uPlaylistFavoritesMap.set(new Map());
         this.m3uFavoritesCache.clear();
-        this.m3uFavoriteLoads.clear();
+        this.m3uFavoriteLoads.clear([]);
         this.m3uFavoriteRevisions.clear();
         this.playbackPositionsLoadGeneration++;
         this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
