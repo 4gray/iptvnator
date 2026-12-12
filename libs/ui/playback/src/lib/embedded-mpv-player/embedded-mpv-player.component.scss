@@ -420,8 +420,7 @@
     display: flex;
     align-items: center;
     gap: var(--app-space-2);
-    // Let the actions cell shrink below its content so the inline volume
-    // (a scroll container) clips its own slider instead of pushing the
+    // Let the actions cell shrink below its content instead of pushing the
     // fullscreen button past the overflow:hidden player edge on narrow
     // sidebar-constrained widths (viewport wider than the 720px breakpoint).
     min-width: 0;
@@ -462,9 +461,10 @@
     border-radius: 4px;
 }
 
-/* WebKit / Chromium — track shows played portion via linear-gradient. */
+/* WebKit / Chromium — track shows played portion via linear-gradient.
+   Logical sizes keep the track and thumb centred in a vertical slider too. */
 .embedded-mpv-player__slider::-webkit-slider-runnable-track {
-    height: 4px;
+    block-size: 4px;
     border-radius: 999px;
     background: linear-gradient(
         to right,
@@ -478,7 +478,7 @@
     appearance: none;
     width: 14px;
     height: 14px;
-    margin-top: -5px;
+    margin-block-start: -5px;
     border: 2px solid var(--embedded-mpv-thumb-ring);
     border-radius: 50%;
     background: var(--embedded-mpv-accent);
@@ -535,38 +535,34 @@
     box-shadow: none;
 }
 
-/* Volume expands inline next to the mute icon, inside the actions row —
-   never above the strip, so it needs no compositor workarounds. */
+/* Volume opens next to the mute icon as a short vertical slider inside the
+   strip: never above it, so it needs no compositor workarounds, and it takes
+   only its own narrow width from the row, so the timeline keeps its room. */
 .embedded-mpv-player__volume-inline {
     display: flex;
     align-items: center;
-    gap: var(--app-space-2);
-    overflow: hidden;
     animation: embedded-mpv-volume-in 160ms ease-out;
 }
 
 @keyframes embedded-mpv-volume-in {
     from {
-        max-width: 0;
         opacity: 0;
-    }
-    to {
-        max-width: 200px;
-        opacity: 1;
     }
 }
 
 .embedded-mpv-player__volume-inline .embedded-mpv-player__slider--volume {
-    width: 132px;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 24px;
+    height: 44px;
 }
 
-.embedded-mpv-player__volume-value {
-    color: var(--embedded-mpv-text-muted);
-    font-size: var(--app-text-xs);
-    font-variant-numeric: tabular-nums;
-    min-width: 34px;
-    text-align: end;
-    white-space: nowrap;
+.embedded-mpv-player__slider--volume::-webkit-slider-runnable-track {
+    background: linear-gradient(
+        to top,
+        var(--embedded-mpv-accent) var(--slider-progress),
+        var(--embedded-mpv-track) var(--slider-progress)
+    );
 }
 
 // Material-owned icons use their component tokens, including disabled state.
@@ -610,10 +606,6 @@
     .embedded-mpv-player__actions {
         justify-content: flex-end;
         min-width: 0;
-    }
-
-    .embedded-mpv-player__volume-inline .embedded-mpv-player__slider--volume {
-        width: 96px;
     }
 }
 

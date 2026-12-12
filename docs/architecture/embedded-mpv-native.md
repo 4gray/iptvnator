@@ -1139,9 +1139,10 @@ each time the active bounds-sync runs:
 - **Otherwise** → full host bounds.
 
 Control menus never influence bounds: all five (volume, audio, subtitle,
-speed, aspect) render horizontally inside the fixed-height controls strip
-below the video host. Volume expands as an inline horizontal slider next to
-the mute button; the audio/subtitle/speed/aspect menus morph the dock row
+speed, aspect) render inside the fixed-height controls strip below the video
+host. Volume opens as a short vertical slider next to the mute button, within
+the strip's height, so it takes only its own narrow width from the row and the
+timeline keeps its room; the audio/subtitle/speed/aspect menus morph the dock row
 into `app-embedded-mpv-dock-panel` — back button, panel title, and a
 horizontally scrollable chip ribbon (vertical wheel mapped to horizontal
 scroll, edge fades as continuation hints, auto-reveal and focus of the active
