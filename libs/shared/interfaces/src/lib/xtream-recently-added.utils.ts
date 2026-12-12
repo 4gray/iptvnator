@@ -58,23 +58,3 @@ export function getXtreamRecentlyAddedMaxEpochSeconds(
         Math.floor((nowMs + XTREAM_RECENTLY_ADDED_FUTURE_GRACE_MS) / 1000)
     );
 }
-
-/** Catalog recency from a provider row or a cached catalog item. */
-export function xtreamCatalogTimestamp(
-    raw: { readonly added?: unknown; readonly last_modified?: unknown },
-    series: boolean,
-    nowMs = Date.now()
-): number {
-    const candidates = series ? [raw.added, raw.last_modified] : [raw.added];
-    for (const value of candidates) {
-        let date = value;
-        if (
-            typeof value === 'string' &&
-            /^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(value)
-        )
-            date = Date.parse(value.replace(' ', 'T'));
-        const timestamp = toXtreamRecentlyAddedTimestamp(date, nowMs);
-        if (timestamp) return timestamp;
-    }
-    return 0;
-}

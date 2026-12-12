@@ -1,8 +1,8 @@
 import {
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedTimestamp,
-    xtreamCatalogTimestamp,
 } from './xtream-recently-added.utils';
+import { xtreamCatalogTimestamp } from './xtream-catalog-timestamp';
 
 describe('Xtream recently-added timestamp helpers', () => {
     const now = Date.parse('2026-05-19T00:00:00.000Z');

@@ -1,8 +1,8 @@
 import {
     normalizeContentMetadataPatch,
-    xtreamCatalogTimestamp,
     type ContentMetadataPatch,
 } from '@iptvnator/shared/interfaces';
+import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import {
     collectionSnapshotMatchesContent,
     collectionKey,

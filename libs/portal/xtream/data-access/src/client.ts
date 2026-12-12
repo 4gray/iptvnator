@@ -133,4 +133,4 @@ export class XtreamClient extends XtreamEpgNormalizer {
     }
 }
 
-export { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces';
+export { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';

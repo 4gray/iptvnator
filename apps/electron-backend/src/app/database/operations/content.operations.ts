@@ -18,9 +18,9 @@ import {
     XTREAM_DATABASE_PERFORMANCE_PHASE,
     getXtreamRecentlyAddedMaxEpochSeconds,
     toXtreamRecentlyAddedEpochSeconds,
-    xtreamCatalogTimestamp,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
+import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import type { AppDatabase } from '../database.types';
 import {
     unlockedCategoryCondition,
