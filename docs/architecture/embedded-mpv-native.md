@@ -1257,6 +1257,24 @@ set to `off` makes the preload always report visible; remove it within two
 releases. Standalone helper measurement on Apple Silicon at 3024×1700 and
 25 fps: about 106 mW of CPU power while rendering, about 14 mW while paused.
 
+The macOS native view stops drawing for the same reason. Its
+`CVDisplayLink` keeps ticking for a hidden window, so without a report it
+draws every frame into a window nobody sees. The preload tracks each session
+from `createEmbeddedMpvSession` until `disposeEmbeddedMpvSession` and reports
+it through the same `EMBEDDED_MPV_SET_FRAME_VISIBLE` channel; a frame-copy pump
+re-tracks its session on attach. `EmbeddedMpvNativeService.setFrameVisible`
+sends the report to the engine that owns the session: the frame-copy adapter,
+or the addon's optional `setRenderVisible`. While hidden, `embedded_mpv.mm`
+answers each new frame with `MPV_RENDER_PARAM_SKIP_RENDERING` and
+`report_swap` and does not flush the OpenGL context; on show it redraws the
+current frame, also while paused. Windows and Linux native addons do not
+implement it, and an addon without the method ignores the report. Kill switch:
+`localStorage` key `embedded-mpv:native-hidden-render-pause` set to `off`;
+remove it within two releases. Regression check:
+`apps/electron-backend-e2e/src/embedded-mpv-native-hidden-render.e2e.ts`
+reads the native trace (`IPTVNATOR_TRACE_EMBEDDED_MPV=1`) frame counter while
+the window is hidden.
+
 ## Packaging State
 
 Current development behavior:
