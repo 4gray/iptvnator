@@ -8,6 +8,7 @@ import { SettingsStore } from './settings-store.service';
 
 describe('PlayerPictureStore', () => {
     let extraOptions: string | undefined;
+    let storageFailure: 'load' | null;
 
     function create(): PlayerPictureStore {
         TestBed.resetTestingModule();
@@ -17,6 +18,7 @@ describe('PlayerPictureStore', () => {
                     provide: SettingsStore,
                     useValue: {
                         loadSettings: () => Promise.resolve(),
+                        storageFailure: () => storageFailure,
                         getSettings: () => ({
                             embeddedMpvExtraOptions: extraOptions,
                         }),
@@ -30,6 +32,7 @@ describe('PlayerPictureStore', () => {
     beforeEach(() => {
         localStorage.clear();
         extraOptions = undefined;
+        storageFailure = null;
     });
     afterEach(() => localStorage.clear());
 
@@ -78,6 +81,15 @@ describe('PlayerPictureStore', () => {
         await new Promise((resolve) => setTimeout(resolve));
         expect(store.values().contrast).toBe(10);
         expect(localStorage.getItem(PLAYER_PICTURE_MIGRATED_KEY)).toBe('1');
+    });
+
+    it('retries the move on a later start when the settings read failed', async () => {
+        extraOptions = 'contrast=10';
+        storageFailure = 'load';
+        const store = create();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(store.values().contrast).toBe(0);
+        expect(localStorage.getItem(PLAYER_PICTURE_MIGRATED_KEY)).toBeNull();
     });
 
     it('adopts extra-options picture lines once', () => {

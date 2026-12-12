@@ -87,6 +87,11 @@ export class PlayerPictureStore {
         } catch {
             return; // Not marked as done: the next app start tries again.
         }
+        // A failed read resolves with defaults; adopting those would mark
+        // the move done and lose the saved lines for good.
+        if (settings.storageFailure() === 'load') {
+            return;
+        }
         this.adoptExtraOptions(settings.getSettings().embeddedMpvExtraOptions);
     }
 }
