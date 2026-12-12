@@ -14,6 +14,7 @@
     "embedded-mpv-chapters.e2e.ts",
     "embedded-mpv-frame-copy-packaged.e2e.ts",
     "embedded-mpv-live-subtitles.e2e.ts",
+    "embedded-mpv-native-hidden-render.e2e.ts",
     "embedded-mpv-series-stream-drop.e2e.ts",
     "epg-import-atomicity.e2e.ts",
     "epg-xz.e2e.ts",
