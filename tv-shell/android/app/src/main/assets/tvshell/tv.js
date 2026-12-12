@@ -553,6 +553,184 @@
         return el;
     }
 
+    var SHELL_BAR_SELECTOR = 'header,aside,[role="banner"],[role="navigation"]';
+    var CONTENT_SELECTOR = '.workspace-body,main,[role="main"]';
+
+    /** The app's top bar or side rail that holds el, if it is outside the page content. */
+    function shellBar(el) {
+        var bar = el && el.closest ? el.closest(SHELL_BAR_SELECTOR) : null;
+        if (!bar) return null;
+        var content = bar.closest(CONTENT_SELECTOR);
+        return content ? null : bar;
+    }
+
+    function contentScope(scope) {
+        var base = scope === document ? document : scope;
+        var content = base.querySelector(CONTENT_SELECTOR);
+        return content && isVisible(content) ? content : null;
+    }
+
+    /** The closest qualifying element of scope straight ahead of src (overlapping its beam). */
+    function nearestInBeam(dir, src, scope, exclude) {
+        var list = candidates(scope, exclude, true);
+        var best = null, bestMajor = Infinity, bestMinor = Infinity;
+        for (var i = 0; i < list.length; i++) {
+            var c = list[i];
+            if (exclude && (exclude.contains(c.el) || c.el.contains(exclude))) continue;
+            if (!isCandidate(src, c.rect, dir) || !beamsOverlap(dir, src, c.rect)) continue;
+            var major = majorAxisDistance(dir, src, c.rect), minor = minorAxisDistance(dir, src, c.rect);
+            if (major > bestMajor || (major === bestMajor && minor >= bestMinor)) continue;
+            if (!qualifies(c.el)) continue;
+            best = c.el; bestMajor = major; bestMinor = minor;
+        }
+        return best;
+    }
+
+    // ---- live TV: channel zap, category hand-off, last category -----------------
+
+    /** The playing row and its neighbours in the same list (the fullscreen panel can hold a second list). */
+    function playingRows() {
+        var active = document.querySelector('.channel-list-item.active');
+        if (!active) return null;
+        var list = active.parentElement;
+        while (list && list.querySelectorAll('.channel-list-item').length < 2) list = list.parentElement;
+        if (!list) return null;
+        var rows = list.querySelectorAll('.channel-list-item');
+        for (var i = 0; i < rows.length; i++) if (rows[i] === active) return { rows: rows, index: i };
+        return null;
+    }
+
+    /** Up/Down on a full-screen live picture: the previous/next channel of the list it was started from. */
+    function zapChannel(dir) {
+        var at = playingRows();
+        if (!at) return false;
+        var next = at.rows[at.index + (dir === 'down' ? 1 : -1)];
+        if (!next) return false;
+        var wasFull = !!document.fullscreenElement;
+        var before = activeVideo();
+        next.click();
+        try { next.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+        log('zap ' + dir);
+        // The app may swap the video element on a channel change, which drops fullscreen.
+        // Still within the key's user activation, put the new picture back in fullscreen.
+        var tries = 0;
+        (function settle() {
+            var v = activeVideo();
+            if (wasFull && !document.fullscreenElement && v && v.isConnected && v !== before) {
+                // Re-enter while the key's user activation (about 5 s) still holds.
+                log('zap: player replaced, back to fullscreen');
+                toggleFullscreen(v);
+                return;
+            }
+            if (v && document.fullscreenElement && document.fullscreenElement.contains(v) && document.activeElement !== v &&
+                (v !== before || document.activeElement === document.body)) {
+                ensureFocusable(v);
+                setFocus(v, { silent: true });
+            }
+            if (++tries < 48) setTimeout(settle, 100);
+            else if (wasFull && !document.fullscreenElement && v && v.isConnected) {
+                // A slow channel rebuilt the player after the key's activation ran out:
+                // leave focus on the picture so one OK puts it back in fullscreen.
+                if (ensureFocusable(v)) setFocus(v, { silent: true });
+                log('zap: fullscreen lost on a slow channel, OK restores it');
+            }
+        })();
+        return true;
+    }
+
+    /** OK on a live category: once its channels render, focus moves into the list. */
+    function focusChannelsAfterCategory(catItem) {
+        var label = (catItem.textContent || '').trim();
+        var first0 = document.querySelector('.channel-list-item');
+        var started = performance.now();
+        (function wait() {
+            if (performance.now() - started > 6000) return; // a cold start can still be syncing the account
+            var first = document.querySelector('.channel-list-item');
+            var ready = first && isVisible(first) && (first !== first0 || performance.now() - started > 900);
+            if (!ready || document.activeElement !== catItem) {
+                if (document.activeElement !== catItem && document.activeElement !== document.body) return; // the user moved on
+                setTimeout(wait, 120);
+                return;
+            }
+            var playing = document.querySelector('.channel-list-item.active');
+            var target = playing && isVisible(playing) ? playing : first;
+            ensureFocusable(target);
+            setFocus(target);
+            log('category ' + label.slice(0, 40) + ' -> channel list');
+        })();
+    }
+
+    var LAST_LIVE_KEY = 'tvshell.lastLiveCategory:';
+    var lastPath = location.pathname;
+    function liveRoute(path) {
+        var m = /^(.*\/live)(?:\/([^\/]+))?\/?$/.exec(path);
+        return m ? { base: m[1], category: m[2] ? decodeURIComponent(m[2]) : '' } : null;
+    }
+    function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function storageSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+    /** Live TV opens on the category last chosen, instead of All items every time. */
+    function categoryLabel(item) {
+        var label = item.querySelector('.nav-item-label') || item;
+        return (label.textContent || '').trim();
+    }
+    function onCategoryClick(event) {
+        var item = event.target && event.target.closest && event.target.closest('.category-item');
+        var route = item && liveRoute(location.pathname);
+        if (route) storageSet(LAST_LIVE_KEY + route.base, item.getAttribute('data-category-id') || '');
+    }
+    function onRouteChange() {
+        var path = location.pathname;
+        if (path === lastPath) return;
+        var prev = liveRoute(lastPath);
+        lastPath = path;
+        var now = liveRoute(path);
+        if (!now || (prev && prev.base === now.base)) return;
+        var saved = storageGet(LAST_LIVE_KEY + now.base);
+        if (!saved) return;
+        var started = performance.now();
+        var keysAtStart = keyPresses, clicks = 0, heldSince = 0;
+        (function restore() {
+            // Stop once the user takes over, the page changes, or nothing settles.
+            if (keyPresses !== keysAtStart || location.pathname !== path || performance.now() - started > 20000) return;
+            var items = document.querySelectorAll('.category-item[data-category-id]');
+            var target = null;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].getAttribute('data-category-id') === saved && isVisible(items[i])) { target = items[i]; break; }
+            }
+            if (target) {
+                var selected = /\bselected\b/.test(target.className) || target.getAttribute('aria-current') === 'true';
+                if (selected) {
+                    // A cold start can reset the selection when the account sync lands: hold it a moment.
+                    if (!heldSince) heldSince = performance.now();
+                    if (performance.now() - heldSince > 2000) return;
+                } else if (target.disabled || target.getAttribute('aria-disabled') === 'true') {
+                    heldSince = 0; // categories stay disabled while the account syncs
+                } else if (clicks < 3) {
+                    heldSince = 0;
+                    clicks++;
+                    target.click();
+                    log('live: restored category ' + categoryLabel(target));
+                }
+            }
+            setTimeout(restore, 200);
+        })();
+    }
+    function installRouteTracking() {
+        ['pushState', 'replaceState'].forEach(function (name) {
+            var original = history[name];
+            history[name] = function () {
+                var result = original.apply(this, arguments);
+                try { onRouteChange(); } catch (e) { /* ignore */ }
+                return result;
+            };
+        });
+        window.addEventListener('popstate', function () { try { onRouteChange(); } catch (e) { /* ignore */ } });
+        document.addEventListener('click', onCategoryClick, true);
+        // A cold start reopens straight on Live TV: restore there too.
+        lastPath = '';
+        onRouteChange();
+    }
+
     function move(dir, retried) {
         var scope = navigationScope();
         var active = document.activeElement;
@@ -569,15 +747,52 @@
         // by one row, instead of a page scroll and a second look 60 ms later.
         reach[dir === 'up' ? 'top' : dir === 'down' ? 'bottom' : dir] = dir === 'up' || dir === 'down' ? window.innerHeight : window.innerWidth;
         var next;
+        // The sticky Save bar floats over the page, so it is the nearest thing below almost
+        // every control. Down skips it until nothing else is left (see the end of move), and
+        // Down on the bar itself goes nowhere: it is the end of the page.
+        var heldBar = dir === 'down' ? unsavedBar() : null;
+        if (heldBar && exclude && heldBar.contains(exclude)) {
+            reach.top = reach.right = reach.bottom = reach.left = 0;
+            return true;
+        }
+        if (heldBar) heldBar.setAttribute('inert', '');
         try {
             next = findNext(dir, src, scope, exclude);
         } finally {
             reach.top = reach.right = reach.bottom = reach.left = 0;
+            if (heldBar) heldBar.removeAttribute('inert');
         }
+        // Down from the page's last control goes to Save, not across into the settings nav.
+        var barPage = heldBar && heldBar.closest('main');
+        if (barPage && next && exclude && barPage.contains(exclude) && !barPage.contains(next.el)) next = null;
         // A sideways step into another list (rail to categories, categories to channels) lands on
         // that list's selected entry, else its first, instead of whichever entry is level with the
         // source: the Live TV rail icon sits beside the 4th category.
         if (next && exclude && (dir === 'left' || dir === 'right')) next = { el: listEntry(next.el, exclude) };
+        // The header and the rail sit beside each other at the top-left corner, so Down from the
+        // header or Right from the rail reaches the other bar before content further away (the
+        // dashboard's first button is far below the header). Leaving one bar for the other
+        // prefers the page content when it has anything in that direction.
+        if (next && exclude && (dir === 'down' || dir === 'right')) {
+            var fromBar = shellBar(exclude), toBar = shellBar(next.el);
+            if (fromBar && toBar && fromBar !== toBar) {
+                var content = contentScope(scope);
+                if (content) {
+                    var inContent = findNext(dir, src, content, exclude);
+                    if (inContent) next = { el: listEntry(inContent.el, exclude) };
+                }
+            }
+        }
+        // Leaving the page content for the header or the rail: a control of the content that lies
+        // straight ahead (in the beam) wins over the bar. Up from a dashboard card reaches the
+        // button above it, not a rail icon that happens to be closer to the card's centre.
+        if (next && exclude && !shellBar(exclude) && shellBar(next.el)) {
+            var page = contentScope(scope);
+            if (page && page.contains(exclude)) {
+                var ahead = nearestInBeam(dir, src, page, exclude);
+                if (ahead) next = { el: ahead };
+            }
+        }
         // Channel list beside a preview player: keep the row's own actions reachable. When
         // Right leaves the row, prefer the picture over unrelated controls beside the list.
         // Left from that picture returns to the playing channel, not an overlay button in its
@@ -608,8 +823,25 @@
                 if (picture && picture.isConnected && (scope === document || scope.contains(picture)) && qualifies(picture)) next = { el: picture };
             }
         }
+        // A channel row's own buttons (favourite, details) are side actions of that row: reached
+        // by Right from the row, never by arriving from elsewhere. Up/Down from a heart, or Down
+        // from the header, lands on the neighbouring channel instead of its heart.
+        if (next) {
+            var toRow = next.el.closest && next.el.closest('.channel-list-item');
+            var toMain = toRow && rowMain(toRow);
+            // Leaving the player keeps the plain geometry: the buttons beside the picture are its
+            // way back to the overlay actions (Copy stream URL, Technical details).
+            var fromPlayer = exclude && (exclude.tagName === 'VIDEO' || (exclude.closest && exclude.closest('web-player-view,[class*="player"]')));
+            if (toMain && next.el !== toMain && exclude && !fromPlayer && !toRow.contains(exclude) && qualifies(toMain)) next = { el: toMain };
+        }
+        // Right from a row action with nothing beside the list stays in the row instead of
+        // jumping to the header (the command palette sat up and to the right of the heart).
+        // The player beside the list, its error overlay included, stays reachable.
+        var fromRow = exclude && exclude.closest && exclude.closest('.channel-list-item');
+        if (dir === 'right' && fromRow && exclude !== rowMain(fromRow) && next && shellBar(next.el)) return true;
         if (next) {
             setFocus(next.el);
+            revealAboveUnsavedBar(next.el);
             return true;
         }
         if (!retried) {
@@ -625,7 +857,46 @@
                 return true;
             }
         }
+        // Settings with unsaved changes: the sticky Save bar is the end of the page. Down past
+        // the last control reaches Save changes (Left then gives Discard).
+        if (dir === 'down') {
+            var save = unsavedBarAction(scope, exclude);
+            if (save) {
+                setFocus(save);
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** The row's main button (the channel itself), else the row. */
+    function rowMain(row) {
+        return row.querySelector('.channel-content') || row;
+    }
+
+    function unsavedBar() {
+        var bar = document.querySelector('.unsaved-bar');
+        return bar && isVisible(bar) ? bar : null;
+    }
+
+    function unsavedBarAction(scope, exclude) {
+        var bar = unsavedBar();
+        if (!bar || (exclude && bar.contains(exclude)) || (scope !== document && !scope.contains(bar))) return null;
+        var buttons = bar.querySelectorAll('.unsaved-bar__actions button, button');
+        for (var i = buttons.length - 1; i >= 0; i--) {
+            if (qualifies(buttons[i])) return buttons[i];
+        }
+        return null;
+    }
+
+    /** A control scrolled to the page end can sit behind the sticky Save bar: lift it clear. */
+    function revealAboveUnsavedBar(el) {
+        var bar = unsavedBar();
+        if (!bar || bar.contains(el)) return;
+        var top = bar.getBoundingClientRect().top, r = el.getBoundingClientRect();
+        if (r.bottom <= top - 8 || r.top >= bar.getBoundingClientRect().bottom) return;
+        var scroller = scrollableAncestor(el, 'down');
+        if (scroller) scroller.scrollTop += r.bottom - top + 16;
     }
 
     function focusFirst(scope, exclude) {
@@ -764,7 +1035,9 @@
     }
 
     // ------------------------------------------------------------ key input
+    var keyPresses = 0;
     function onKeyDown(event) {
+        if (!DIR[event.key]) keyPresses++; // arrows only move focus; OK/Back are choices
         if (event.defaultPrevented && !event.__tvshell) return;
         var dir = DIR[event.key];
         var active = document.activeElement;
@@ -792,6 +1065,15 @@
             }
             heldArrow = event.key;
             lastArrowAt = now;
+            if ((dir === 'up' || dir === 'down') && document.fullscreenElement) {
+                var full = active && (active.tagName === 'VIDEO' || active === document.body || active === document.fullscreenElement);
+                var pic = full && (active.tagName === 'VIDEO' ? active : activeVideo());
+                if (pic && playingRows() && zapChannel(dir)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    return;
+                }
+            }
             if (passThroughArrow(active, dir)) {
                 revealPlayerControls(active);
                 return;
@@ -823,6 +1105,14 @@
             return;
         }
         if (event.key === 'Enter') {
+            if (document.fullscreenElement && (!active || active === document.body || active === document.fullscreenElement)) {
+                // A zap can replace the video element and drop its focus: OK still acts on the picture.
+                var shown = activeVideo();
+                if (shown && document.fullscreenElement.contains(shown)) {
+                    ensureFocusable(shown);
+                    active = shown;
+                }
+            }
             if (!active || active === document.body) {
                 if (focusFirst()) {
                     event.preventDefault();
@@ -840,8 +1130,38 @@
                         var primary = recovery.querySelector('[data-tv-recovery-primary]');
                         if (primary) setFocus(primary);
                     }
+                } else if (document.fullscreenElement && (!canSeek(active) || playingRows())) {
+                    // Up/Down zap channels here, so OK brings up the controls instead of
+                    // leaving fullscreen; Back still leaves it.
+                    revealPlayerControls(active);
+                    var shell = active.closest('[class*="player-shell"]');
+                    var bar = shell && shell.querySelector('.player-controls__bar');
+                    var self = active, waited = 0;
+                    // A slower box draws the dock a few frames later: wait for it, never leave fullscreen here.
+                    (function toDock() {
+                        bar = bar && bar.isConnected ? bar : shell && shell.querySelector('.player-controls__bar');
+                        if (document.activeElement !== self && document.activeElement !== document.body) return;
+                        if (bar && navigationScope().contains(bar) && focusFirst(bar)) return;
+                        if ((waited += 100) <= 600) setTimeout(toDock, 100);
+                        else revealPlayerControls(self);
+                    })();
                 } else toggleFullscreen(active);
                 return;
+            }
+            var catItem = active.closest && active.closest('.category-item');
+            if (catItem && liveRoute(location.pathname)) {
+                focusChannelsAfterCategory(active);
+            }
+            var playingRow = active.closest && active.closest('.channel-list-item.active');
+            if (playingRow && !document.fullscreenElement) {
+                var picture = activeVideo();
+                if (picture && picture.isConnected && !isUnplayable(picture) && picture.getBoundingClientRect().width > 0) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    setFocus(picture);
+                    toggleFullscreen(picture);
+                    return;
+                }
             }
             if (active.tagName === 'TEXTAREA') {
                 // The first OK on a textarea reached with the D-pad opens the keyboard instead of
@@ -1684,6 +2004,7 @@
         installNetworkTracking();
         installClipboardHook();
         installHistoryTracking();
+        if (!touchLayout) installRouteTracking();
         if (!touchLayout) installTvNavigation();
         watchReadiness();
     }
