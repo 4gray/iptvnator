@@ -60,16 +60,31 @@ export function timelineWindowRange(
     return { startPx: centrePx - halfPx, endPx: centrePx + halfPx };
 }
 
-/** Render items overlapping the range, in their original order. */
+/**
+ * Render items overlapping the range, in their original order, plus the item
+ * just outside each edge. A programme wider than the buffer can sit at the
+ * edge of the range while still partly visible: focusing it does not scroll,
+ * so nothing re-windows, and without its rendered neighbour Tab or Shift+Tab
+ * would leave the ribbon. The extra item lies wholly outside the range, so
+ * focusing it scrolls the ribbon by more than a re-window step.
+ */
 export function renderItemsInRange(
     items: readonly TimelineRenderItem[],
     range: TimelinePxRange
 ): TimelineRenderItem[] {
-    return items.filter(
+    const first = items.findIndex(
         (item) =>
             item.leftPx + item.widthPx >= range.startPx &&
             item.leftPx <= range.endPx
     );
+    if (first < 0) {
+        return [];
+    }
+    let last = first;
+    while (last + 1 < items.length && items[last + 1].leftPx <= range.endPx) {
+        last++;
+    }
+    return items.slice(Math.max(0, first - 1), last + 2);
 }
 
 /** Ticks or day dividers whose label can reach into the range. */
