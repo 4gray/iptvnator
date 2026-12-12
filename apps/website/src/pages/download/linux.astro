@@ -54,7 +54,7 @@ const packageNotes: Record<string, string> = {
   'linux-amd64-deb': 'Ubuntu 24.04+, Debian 12+ and derivatives. Depends on libmpv2 for the embedded MPV engine; on Ubuntu 22.04 use the AppImage.',
   'linux-x86_64-rpm': 'Fedora, openSUSE, RHEL-family distributions.',
   'linux-x64-pacman': 'Arch Linux, Manjaro and other pacman-based systems. The AUR package iptvnator-bin is an alternative.',
-  'linux-x86_64-flatpak': 'Sideloadable bundle. Needs the Flathub remote for the org.freedesktop.Platform 24.08 runtime. Embedded MPV is not available inside the sandbox.',
+  'linux-x86_64-flatpak': 'Sideloadable bundle. Needs the Flathub remote for the org.freedesktop.Platform runtime. Embedded MPV is not available inside the sandbox.',
   'linux-amd64-snap': 'Prefer the Snap Store listing; the file is provided for offline installs. Embedded MPV is not available inside the sandbox.',
   'linux-arm64-appimage': 'Raspberry Pi 4/5 and other 64-bit ARM boards running a desktop.',
   'linux-arm64-deb': 'Debian and Ubuntu on 64-bit ARM.',
@@ -160,7 +160,7 @@ const faq: FaqEntry[] = [
   },
   {
     q: 'Is IPTVnator on Flathub?',
-    a: 'Not yet. A Flatpak bundle is attached to every release and installs with "flatpak install --user" as long as the Flathub remote is configured, because the bundle needs the org.freedesktop.Platform 24.08 runtime. The Snap Store listing is official and maintained by the project.',
+    a: 'Not yet. A Flatpak bundle is attached to every release and installs with "flatpak install --user" as long as the Flathub remote is configured, because the bundle needs the org.freedesktop.Platform runtime. The Snap Store listing is official and maintained by the project.',
   },
   {
     q: 'The app exits with a chrome-sandbox error. What now?',
