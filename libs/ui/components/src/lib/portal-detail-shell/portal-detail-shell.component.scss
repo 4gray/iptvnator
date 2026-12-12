@@ -109,6 +109,13 @@
     max-width: var(--content-max-width);
     margin: 0 auto;
 
+    // Watching: the player uses the whole window width, not the 1400px
+    // reading column, so wide screens get a bigger picture instead of
+    // empty margins.
+    &--active {
+        max-width: none;
+    }
+
     &--active {
         padding: 16px 32px 0;
         animation: shell-fade-in 300ms ease 50ms both;
