@@ -58,6 +58,7 @@ import {
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -102,7 +103,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 

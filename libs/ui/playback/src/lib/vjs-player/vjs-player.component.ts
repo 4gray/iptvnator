@@ -21,6 +21,7 @@ import 'videojs-quality-selector-hls';
 import { type PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { createVideoJsPlaybackDiagnostic } from './vjs-playback-diagnostics';
 import {
+    injectWebVideoControls,
     type LegacyPlayerShortcuts,
     PlayerControlsComponent,
     type PlayerMediaTitle,
@@ -105,7 +106,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly nextEpisodeRequested = output<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     private readonly createVideoJsPlayer = injectStyledVideoJs();
     player!: VideoJsPlayer;
 

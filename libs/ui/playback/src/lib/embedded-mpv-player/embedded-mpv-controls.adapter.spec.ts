@@ -257,6 +257,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             seriesNavigation: true,
             streamStats: false,
             liveEdge: false,
+            pictureAdjust: false,
         });
 
         controller.support.set(
@@ -289,6 +290,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
             seriesNavigation: true,
             streamStats: false,
             liveEdge: false,
+            pictureAdjust: false,
         });
     });
 

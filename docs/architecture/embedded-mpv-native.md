@@ -908,6 +908,32 @@ touches the config store — it is constructed at module load, and importing it
 would drag electron-conf into every consumer of the service, its unit tests
 included.
 
+## Picture Adjustments
+
+Brightness, contrast, saturation, gamma and hue (mpv's video equalizer,
+-100..100, 0 = original) come from the app-wide `PlayerPictureStore`; the
+renderer side is described in `player-controls-contract.md`, "Picture
+adjustments".
+
+- **Session start.** `createEmbeddedMpvSession` carries the current values as
+  its fifth argument. The `EMBEDDED_MPV_CREATE_SESSION` handler normalizes
+  them and appends all five `key=value` lines after the user's extra options
+  (and before the startup `sid=no`), so the sliders win over older
+  `brightness=` lines and the first frame is already adjusted.
+- **Live changes.** `EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS` →
+  `EmbeddedMpvNativeService.setPictureAdjustments()` re-normalizes the
+  untrusted payload, then:
+  - frame-copy helper: one `video-eq` stdin command with all five keys
+    (`video-eq\tbrightness=12\tcontrast=0\t…`), set as string properties;
+  - Windows and macOS native-view addons: `setPictureAdjustments(sessionId,
+    values)` → `mpv_set_property_async` per key (`MPV_FORMAT_STRING`, mpv
+    0.37+ stores the equalizer as floats);
+  - Linux native-view: the same export, sent as JSON IPC `set` commands over
+    the session's socket.
+- **Capability.** `pictureAdjust` is always true for frame-copy and true for
+  native-view when the loaded addon exports `setPictureAdjustments`. An older
+  addon hides the controls instead of failing.
+
 ## Network Auto-Reconnect
 
 `EmbeddedMpvReconnectCoordinator`

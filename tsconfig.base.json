@@ -195,6 +195,9 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/player-picture": [
+                "libs/services/src/lib/player-picture.store.ts"
+            ],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
@@ -260,6 +263,9 @@
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
+            ],
+            "@iptvnator/shared/interfaces/picture-adjustments": [
+                "libs/shared/interfaces/src/lib/picture-adjustments.util.ts"
             ],
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"

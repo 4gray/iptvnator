@@ -5,6 +5,25 @@
         "CROP": "قص",
         "STRETCH": "تمديد"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "اللون والضو",
+        "ORIGINAL": "الأصلي",
+        "BRIGHTNESS": "الضو",
+        "CONTRAST": "التباين",
+        "SATURATION": "التشبع",
+        "GAMMA": "گاما",
+        "HUE": "درجة اللون",
+        "MORE": "كثر",
+        "LESS": "قل",
+        "COMPARE": "قارن",
+        "COMPARE_HINT": "بقا ضاغط باش تشوف التصويرة الأصلية",
+        "RESET_ALL": "رجّع كلشي",
+        "RESET_ONE": "رجّع {{name}}",
+        "SCOPE_NOTE": "كيتطبق على كاع القنوات والمشغلات وكيبقى من بعد ما تعاود تشعل.",
+        "BACK": "رجع للإعدادات",
+        "SETTINGS_DESCRIPTION": "الضو، التباين، التشبع، گاما ودرجة اللون. بدّلهم فالمشغل: الإعدادات، اللون والضو.",
+        "EXTRA_OPTIONS_HINT": "brightness وcontrast وsaturation وgamma وhue كيتحددو فالمشغل ف«اللون والضو»، وهوما اللي كيغلبو على هاد السطور."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "العرض المتعدد",
         "ADD_STREAM": "زيد بث",

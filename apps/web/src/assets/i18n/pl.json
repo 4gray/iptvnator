@@ -5,6 +5,25 @@
         "CROP": "Przytnij",
         "STRETCH": "Rozciągnij"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Kolor i jasność",
+        "ORIGINAL": "Oryginalne",
+        "BRIGHTNESS": "Jasność",
+        "CONTRAST": "Kontrast",
+        "SATURATION": "Nasycenie",
+        "GAMMA": "Gamma",
+        "HUE": "Odcień",
+        "MORE": "Więcej",
+        "LESS": "Mniej",
+        "COMPARE": "Porównaj",
+        "COMPARE_HINT": "Przytrzymaj, aby zobaczyć oryginalny obraz",
+        "RESET_ALL": "Resetuj wszystko",
+        "RESET_ONE": "Resetuj: {{name}}",
+        "SCOPE_NOTE": "Dotyczy wszystkich kanałów i odtwarzaczy, zostaje po ponownym uruchomieniu.",
+        "BACK": "Wróć do ustawień",
+        "SETTINGS_DESCRIPTION": "Jasność, kontrast, nasycenie, gamma i odcień. Zmieniasz je w odtwarzaczu: Ustawienia, Kolor i jasność.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma i hue ustawia się w odtwarzaczu w sekcji Kolor i jasność, która ma pierwszeństwo przed tymi wierszami."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Widok wielookienkowy",
         "ADD_STREAM": "Dodaj strumień",

@@ -5,6 +5,25 @@
         "CROP": "Recortar",
         "STRETCH": "Estirar"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Color y brillo",
+        "ORIGINAL": "Original",
+        "BRIGHTNESS": "Brillo",
+        "CONTRAST": "Contraste",
+        "SATURATION": "Saturación",
+        "GAMMA": "Gamma",
+        "HUE": "Tono",
+        "MORE": "Más",
+        "LESS": "Menos",
+        "COMPARE": "Comparar",
+        "COMPARE_HINT": "Mantén pulsado para ver la imagen original",
+        "RESET_ALL": "Restablecer todo",
+        "RESET_ONE": "Restablecer {{name}}",
+        "SCOPE_NOTE": "Se aplica a todos los canales y reproductores, y se conserva tras reiniciar.",
+        "BACK": "Volver a los ajustes",
+        "SETTINGS_DESCRIPTION": "Brillo, contraste, saturación, gamma y tono. Se cambian en el reproductor: Ajustes, Color y brillo.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma y hue se ajustan en el reproductor en Color y brillo, que tiene prioridad sobre estas líneas."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Vista múltiple",
         "ADD_STREAM": "Añadir emisión",

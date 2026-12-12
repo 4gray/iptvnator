@@ -5,6 +5,25 @@
         "CROP": "Recadrer",
         "STRETCH": "Étirer"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Couleur et luminosité",
+        "ORIGINAL": "D’origine",
+        "BRIGHTNESS": "Luminosité",
+        "CONTRAST": "Contraste",
+        "SATURATION": "Saturation",
+        "GAMMA": "Gamma",
+        "HUE": "Teinte",
+        "MORE": "Plus",
+        "LESS": "Moins",
+        "COMPARE": "Comparer",
+        "COMPARE_HINT": "Maintenir pour voir l’image d’origine",
+        "RESET_ALL": "Tout réinitialiser",
+        "RESET_ONE": "Réinitialiser {{name}}",
+        "SCOPE_NOTE": "S’applique à toutes les chaînes et à tous les lecteurs, et reste après un redémarrage.",
+        "BACK": "Retour aux paramètres",
+        "SETTINGS_DESCRIPTION": "Luminosité, contraste, saturation, gamma et teinte. À régler dans le lecteur : Paramètres, Couleur et luminosité.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma et hue se règlent dans le lecteur sous Couleur et luminosité, qui l’emporte sur ces lignes."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Vue multiple",
         "ADD_STREAM": "Ajouter un flux",

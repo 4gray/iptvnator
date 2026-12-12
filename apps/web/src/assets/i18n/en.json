@@ -5,6 +5,25 @@
         "CROP": "Fill (crop)",
         "STRETCH": "Stretch"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Color and brightness",
+        "ORIGINAL": "Original",
+        "BRIGHTNESS": "Brightness",
+        "CONTRAST": "Contrast",
+        "SATURATION": "Saturation",
+        "GAMMA": "Gamma",
+        "HUE": "Hue",
+        "MORE": "More",
+        "LESS": "Less",
+        "COMPARE": "Compare",
+        "COMPARE_HINT": "Hold to see the original picture",
+        "RESET_ALL": "Reset all",
+        "RESET_ONE": "Reset {{name}}",
+        "SCOPE_NOTE": "Applies to all channels and players, and is kept after a restart.",
+        "BACK": "Back to settings",
+        "SETTINGS_DESCRIPTION": "Brightness, contrast, saturation, gamma and hue. Change them in the player under Settings, Color and brightness.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma and hue are set in the player under Color and brightness, which overrides these lines."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Multiview",
         "ADD_STREAM": "Add stream",

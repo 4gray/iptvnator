@@ -267,8 +267,8 @@ interface PlayerController {
 `PlayerControlsCapabilities` contains booleans for `seek`, `volume`,
 `audioTracks`, `subtitles`, `externalSubtitles`, `subtitleDelay`,
 `subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`, `videoFit`,
-`recording`, `pictureInPicture`, `fullscreen`, `seriesNavigation`,
-`streamStats`, and `liveEdge`.
+`pictureAdjust`, `recording`, `pictureInPicture`, `fullscreen`,
+`seriesNavigation`, `streamStats`, and `liveEdge`.
 
 The default is all-false. An adapter enables only features that its engine and
 current runtime support. Capability flags primarily control whether optional UI
@@ -285,6 +285,8 @@ is rendered; state such as `canSeek`, `canPreviousEpisode`, and
 - pre-labelled audio/subtitle tracks and subtitle-enabled state;
 - pre-labelled quality levels and the ABR/auto flag;
 - playback speed and aspect-ratio selections/presets;
+- picture adjustments (`picture`: brightness, contrast, saturation, gamma,
+  hue, each -100..100, 0 = original);
 - recording state;
 - picture-in-picture active state and runtime availability;
 - previous/next episode availability.
@@ -310,6 +312,9 @@ owner.
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
 - `setAspectRatio` / `setVideoFit`
+- `setPictureAdjustments(values, commit)` — `commit: false` while a slider
+  moves (applied, not saved), `true` on release (saved); see "Picture
+  adjustments" below
 - `toggleRecording`
 - `togglePictureInPicture`
 - `jumpToLiveEdge` — skips buffered live data so playback runs close to the
@@ -1819,6 +1824,58 @@ Per-engine implementations:
   Embedded MPV native-view legacy dock, the Linux out-of-process native path
   (which exports no subtitle commands), and external MPV/VLC, which own their
   own UI.
+
+## Picture adjustments
+
+Brightness, contrast, saturation, gamma and hue (#2355). One app-wide value,
+not per channel or per playlist: it applies to every player, every multiview
+tile and survives a restart.
+
+- **Model.** `PlayerPictureAdjustments` and the clamp/normalize rules live in
+  `@iptvnator/shared/interfaces/picture-adjustments` (a separate entry
+  point, so the startup bundle does not carry them; the barrel re-exports
+  the types only), shared by
+  the renderer and the Electron main process like the subtitle style. Range
+  -100..100 per key, 0 = original, mpv's own scale.
+- **Store.** `PlayerPictureStore` (`@iptvnator/services/player-picture`, not
+  in the barrel for the same reason) is the single source
+  of truth: `set()` changes the live value only, `commit()` also writes the
+  `playerPicture` localStorage key (removed when every value is 0),
+  `reset()` clears it. Adapters read and write the store; the shared controls
+  only see `state.picture` and the command.
+- **Migration.** When the store is first created (a player or the playback
+  settings), it waits for `SettingsStore.loadSettings()` and calls
+  `adoptExtraOptions()` once (`playerPictureExtraOptionsMoved` flag):
+  `brightness=` … `hue=` lines in
+  the Embedded MPV extra options become the starting slider values, as long
+  as the store is still at its default. The lines stay in the text box, which
+  then shows a hint that the sliders override them.
+- **Settings panel.** The capability adds a drill-in row (`tonality` icon,
+  summary of changed values or "Original", chevron;
+  `player-settings-picture-open`) after the Image group. It opens
+  `app-player-picture-settings` inside the same panel with a back button in
+  the header. Five centre-zero sliders (hue behind "More" unless changed),
+  the value button resets one slider, "Compare" shows the original picture
+  while held, "Reset all". A slider move applies live, the release commits.
+  A changed picture adds the violet dot to `tune`. The sheet layout uses two
+  columns; the native-view legacy dock opens the same component in a
+  one-row `strip` mode from its own `tonality` chip.
+- **Embedded MPV.** `EmbeddedMpvControlsAdapter` advertises the capability
+  from the session support (`pictureAdjust`), syncs the store into the
+  session through `EmbeddedMpvPictureSettings` (one IPC in flight, latest
+  value wins) and `createEmbeddedMpvSession` passes the current values, so a
+  new session starts adjusted without a first unadjusted frame. See
+  `embedded-mpv-native.md` for the native side.
+- **Web players.** Only in shared-controls mode (the vendor chrome has no
+  picture UI). Hosts inject their adapter with `injectWebVideoControls()`,
+  which connects it to the store. `WebVideoPictureController` applies one
+  document-wide SVG filter (`#iptvnator-picture-adjustments`: hue rotate,
+  saturate, linear contrast/brightness, gamma exponent) through CSS
+  `filter` on the bound `<video>`, restoring the previous inline filter on
+  detach. The filter approximates mpv's equalizer; it is not bit-identical.
+- **Settings > Playback** shows a "Color and brightness" row with the
+  current values and a reset button for Embedded MPV and for web players
+  with shared controls.
 
 ## Embedded MPV rendering constraints
 

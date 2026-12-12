@@ -5,6 +5,7 @@ import {
 } from '../workers/database-worker.types';
 import {
     APP_MENU_OPEN,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     APP_UPDATE_CHECK,
     APP_UPDATE_DOWNLOAD,
@@ -123,6 +124,28 @@ describe('main preload DB IPC contract', () => {
             );
         }
     );
+
+    it('forwards picture adjustments through the typed preload IPC', async () => {
+        mockIpcRenderer.invoke.mockResolvedValueOnce(null);
+        const values = {
+            brightness: 10,
+            contrast: 0,
+            saturation: 0,
+            gamma: 0,
+            hue: 0,
+        };
+        await expect(
+            getExposedApi().setEmbeddedMpvPictureAdjustments?.(
+                'picture-session',
+                values
+            )
+        ).resolves.toBeNull();
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+            EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
+            'picture-session',
+            values
+        );
+    });
 
     it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
         // Through webFrame (temporary zoom) so the app's pushState routing

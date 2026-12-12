@@ -28,6 +28,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { sameTimelineSegments } from '../player-controls/chapter-timeline-segments';
 import { PlayerControlsComponent } from '../player-controls/player-controls.component';
+import {
+    type PictureAdjustmentChange,
+    PlayerPictureSettingsComponent,
+} from '../player-controls/player-picture-settings.component';
 import type {
     PlayerMediaTitle,
     PlayerUpNextItem,
@@ -79,6 +83,7 @@ const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
         MatProgressSpinnerModule,
         MatTooltipModule,
         PlayerControlsComponent,
+        PlayerPictureSettingsComponent,
         TranslatePipe,
     ],
     providers: [EmbeddedMpvControlsAdapter, EmbeddedMpvSessionController],
@@ -854,6 +859,17 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
     toggleFitMenu(): void {
         this.dockPanels.toggle('fit');
+    }
+    togglePictureMenu(): void {
+        this.dockPanels.toggle('picture');
+    }
+    /** Native-view picture strip: same store and commands as the panel. */
+    changePicture(change: PictureAdjustmentChange): void {
+        this.legacyInteractions.revealControls(false);
+        this.sharedControls.commands.setPictureAdjustments(
+            change.values,
+            change.commit
+        );
     }
 
     /** Native-view fit picker lives in the dock: a CDK menu would hide MPV. */

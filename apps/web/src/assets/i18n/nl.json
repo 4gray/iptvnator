@@ -5,6 +5,25 @@
         "CROP": "Bijsnijden",
         "STRETCH": "Uitrekken"
     },
+    "PLAYER_PICTURE": {
+        "TITLE": "Kleur en helderheid",
+        "ORIGINAL": "Origineel",
+        "BRIGHTNESS": "Helderheid",
+        "CONTRAST": "Contrast",
+        "SATURATION": "Verzadiging",
+        "GAMMA": "Gamma",
+        "HUE": "Tint",
+        "MORE": "Meer",
+        "LESS": "Minder",
+        "COMPARE": "Vergelijken",
+        "COMPARE_HINT": "Ingedrukt houden om het originele beeld te zien",
+        "RESET_ALL": "Alles herstellen",
+        "RESET_ONE": "{{name}} herstellen",
+        "SCOPE_NOTE": "Geldt voor alle zenders en spelers en blijft na een herstart bewaard.",
+        "BACK": "Terug naar instellingen",
+        "SETTINGS_DESCRIPTION": "Helderheid, contrast, verzadiging, gamma en tint. Wijzig ze in de speler onder Instellingen, Kleur en helderheid.",
+        "EXTRA_OPTIONS_HINT": "brightness, contrast, saturation, gamma en hue stel je in de speler in onder Kleur en helderheid, dat voorrang heeft op deze regels."
+    },
     "TWO_STREAMS": {
         "MULTIVIEW": "Meerdere vensters",
         "ADD_STREAM": "Stream toevoegen",

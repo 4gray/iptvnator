@@ -1,0 +1,21 @@
+import { effect, inject } from '@angular/core';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
+import { WebVideoControlsAdapter } from './web-video-controls.adapter';
+import { WEB_PLAYER_SHARED_CONTROLS } from './web-player-controls.flag';
+
+/**
+ * Injects the host's controls adapter and, with the shared controls on,
+ * connects it to the app-wide picture store so its `<video>` filter follows
+ * the store. The legacy vendor chrome has no picture UI, so it gets no
+ * filter either. Call from the host component's injection context.
+ */
+export function injectWebVideoControls(): WebVideoControlsAdapter {
+    const adapter = inject(WebVideoControlsAdapter);
+    if (!inject(WEB_PLAYER_SHARED_CONTROLS)) {
+        return adapter;
+    }
+    const store = inject(PlayerPictureStore);
+    adapter.setPictureSource(store);
+    effect(() => adapter.applyPicture(store.values()));
+    return adapter;
+}
