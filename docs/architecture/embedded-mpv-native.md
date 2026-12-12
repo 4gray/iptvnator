@@ -446,10 +446,13 @@ fullscreen mode. Snapshots carry `videoWidth`/`videoHeight`.
 `audio-delay` for lip-sync tuning until a calibration flow exists.
 
 Lifecycle safety: `EmbeddedMpvNativeService` watches the main window for
-`render-process-gone` and `did-navigate` (full reloads) and disposes every
-session — Angular teardown never runs on a renderer crash/hard reload, and
-without the watch helper processes (or native mpv handles) would leak until
-app shutdown. Unexpected helper exits surface as a session `error`. macOS
+`render-process-gone`, `did-navigate` (full reloads) and `destroyed` (window
+closed) and disposes every session — Angular teardown never runs on a
+renderer crash/hard reload or a closed window, and on macOS closing the last
+window does not quit the app, so `will-quit` cleanup never runs either.
+Without the watch, helper processes (or native mpv handles) would keep
+playing or leak until app shutdown. The watch follows the current
+`WebContents`, so a window recreated from the Dock gets its own listeners. Unexpected helper exits surface as a session `error`. macOS
 and Windows package validation requires the helper
 (`iptvnator_mpv_helper` / `iptvnator_mpv_helper.exe`) and
 `embedded_mpv_frame_reader.node` next to the addon whenever the addon
@@ -631,6 +634,12 @@ The feature is available in Electron through the existing experimental
 frame-copy engine gate. Synthetic Electron coverage is in
 `two-stream-mpv.e2e.ts`, `two-stream-mpv-vod.e2e.ts`, and
 `multiview-grid-mpv.e2e.ts`.
+
+## HLS Redirects
+
+The bundled libmpv/FFmpeg resolves relative URIs in an HLS playlist against the URL it was asked to open, not the URL an HTTP redirect landed on (#1688). A redirect service or panel URL that answers `302` with a master playlist containing relative variants therefore makes MPV request the variants from the wrong host and fail with 404.
+
+Before `EMBEDDED_MPV_LOAD_PLAYBACK` reaches the service, the main process (`embedded-mpv-hls-redirect.ts`) follows the redirects of a playlist-like URL once, with the playback's User-Agent, Referer, Origin and headers and the stream-probe network policy, then releases the response body unread. When the final hop answers 2xx with an HLS playlist (`mpegurl` content type or `.m3u8` path), MPV receives that final URL. Only `.m3u8`/`.m3u` and extensionless paths are probed; `.ts`, `.mp4` and other media URLs, DRM sources, errors and a lookup that exceeds one 4 s deadline for the whole redirect chain keep the original URL. A newer load for the same session drops the result of a slower lookup, so zapping never plays a stale channel. Auto-reconnect keeps the user's original playback: because the coordinator reloads synchronously, a reload uses the last resolved target and refreshes it from the original URL in the background (`EmbeddedMpvHlsRedirectMemory`), so a later attempt gets a fresh target when a signed playlist or CDN edge expired.
 
 ## Resume And Track Handling
 
@@ -1147,6 +1156,12 @@ The viewport DOM element reserves `--embedded-mpv-controls-height` (64 px;
 88 px under the narrow breakpoint) at the bottom when controls are enabled, so
 the controls strip — including the in-dock panels — is always DOM and always
 reachable for hover-to-reveal.
+
+A host layout can also reserve a start-edge strip with
+`--embedded-mpv-native-inset-start`. The live layouts set it to 52 px while
+their collapsed-sidebar handle (`.sidebar-restore`) floats over the top-left
+corner, so the handle is drawn instead of hidden under the native video
+(#1571). Frame-copy and fullscreen ignore it.
 
 For frame-copy, `boundsProvider` always returns the measured full host bounds:
 there is no `HIDDEN_BOUNDS` or reserved dock height. Dialogs

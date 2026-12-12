@@ -1,4 +1,10 @@
-import { app, dialog, powerSaveBlocker, screen } from 'electron';
+import {
+    app,
+    dialog,
+    powerSaveBlocker,
+    screen,
+    type WebContents,
+} from 'electron';
 import { spawnSync } from 'child_process';
 import {
     closeSync,
@@ -36,6 +42,7 @@ import {
 import { normalizePictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
+import { embeddedMpvHlsRedirectMemory } from './embedded-mpv-hls-redirect';
 import { embeddedMpvRecordingTracker } from './embedded-mpv-recording-tracker';
 import {
     createEmbeddedMpvReconnectState,
@@ -219,7 +226,10 @@ export class EmbeddedMpvNativeService {
                 // user's file once the reload plays.
                 session.restoreSubtitleAfterReconnect = true;
             }
-            addon.loadPlayback(sessionId, playback);
+            addon.loadPlayback(
+                sessionId,
+                embeddedMpvHlsRedirectMemory.forReload(sessionId, playback)
+            );
             // Sessions run with keep-open=yes, so EOF on a live stream leaves
             // mpv paused at the end of the old file and a plain loadfile
             // inherits that pause: the reload then buffers, reports
@@ -708,14 +718,27 @@ export class EmbeddedMpvNativeService {
         );
     }
 
-    loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void {
+    /**
+     * `sourcePlayback` is what the user picked when `playback` carries a
+     * resolved HLS redirect target (#1688); reconnects reload the source.
+     */
+    loadPlayback(
+        sessionId: string,
+        playback: ResolvedPortalPlayback,
+        sourcePlayback: ResolvedPortalPlayback = playback
+    ): void {
         this.assertEmbeddedMpvEnabled();
         const addon = this.getAddon();
         const session = this.getRuntimeSession(sessionId);
         session.title = playback.title ?? session.title;
         session.streamUrl = playback.streamUrl ?? session.streamUrl;
         session.updatedAt = new Date().toISOString();
-        this.reconnect.onUserLoad(session.reconnect, playback);
+        this.reconnect.onUserLoad(session.reconnect, sourcePlayback);
+        embeddedMpvHlsRedirectMemory.remember(
+            sessionId,
+            sourcePlayback.streamUrl,
+            playback.streamUrl
+        );
         // A user-driven replacement stops an active recording by design
         // (see "Live Stream Recording"); only an automatic reload restarts it.
         session.lastRecordingStart = null;
@@ -1113,6 +1136,7 @@ export class EmbeddedMpvNativeService {
             return null;
         }
         this.reconnect.cancel(session.reconnect);
+        embeddedMpvHlsRedirectMemory.forget(sessionId);
         session.lastRecordingStart = null;
         session.recordingRunningAtLoss = false;
         session.restartRecordingAfterReconnect = false;
@@ -1205,20 +1229,26 @@ export class EmbeddedMpvNativeService {
     /**
      * Sessions are torn down by the renderer's Angular lifecycle, which
      * never runs when the renderer crashes or hard-reloads (dev-server HMR,
-     * Cmd+R). Without this watch, native mpv handles or frame-copy helper
-     * processes leak until app shutdown.
+     * Cmd+R) or when the window is closed. On macOS closing the last window
+     * keeps the app alive, so `will-quit` cleanup never runs either. Without
+     * this watch, native mpv handles or frame-copy helper processes keep
+     * playing (or leak) until app shutdown.
+     *
+     * The watch follows the current main-window WebContents: the Dock
+     * `activate` path recreates the window, and the new WebContents needs its
+     * own listeners.
      */
-    private rendererWatchInstalled = false;
+    private watchedWebContents: WebContents | null = null;
 
     private ensureRendererLifecycleWatch(): void {
-        if (
-            this.rendererWatchInstalled ||
-            !App.mainWindow ||
-            App.mainWindow.isDestroyed()
-        ) {
+        if (!App.mainWindow || App.mainWindow.isDestroyed()) {
             return;
         }
-        this.rendererWatchInstalled = true;
+        const webContents = App.mainWindow.webContents;
+        if (this.watchedWebContents === webContents) {
+            return;
+        }
+        this.watchedWebContents = webContents;
 
         const disposeAll = (reason: string) => {
             if (this.sessions.size === 0) {
@@ -1236,15 +1266,18 @@ export class EmbeddedMpvNativeService {
             });
         };
 
-        App.mainWindow.webContents.on(
-            'render-process-gone',
-            (_event, details) => disposeAll(`process gone (${details.reason})`)
+        webContents.on('render-process-gone', (_event, details) =>
+            disposeAll(`process gone (${details.reason})`)
         );
         // Full navigations/reloads only — in-app Angular routing emits
         // did-navigate-in-page and must not kill the active session.
-        App.mainWindow.webContents.on('did-navigate', () =>
-            disposeAll('reloaded')
-        );
+        webContents.on('did-navigate', () => disposeAll('reloaded'));
+        webContents.on('destroyed', () => {
+            disposeAll('closed');
+            if (this.watchedWebContents === webContents) {
+                this.watchedWebContents = null;
+            }
+        });
     }
 
     private stopPollingIfIdle(): void {
@@ -1504,11 +1537,17 @@ export class EmbeddedMpvNativeService {
         // observable here.
         embeddedMpvRecordingTracker.observeSnapshot(session);
 
-        if (!App.mainWindow || App.mainWindow.isDestroyed()) {
+        // While the window closes, its WebContents is destroyed before the
+        // BrowserWindow; sending then throws and would skip the dispose
+        // bookkeeping (power blocker, polling) that follows this call.
+        const webContents = App.mainWindow?.isDestroyed()
+            ? null
+            : App.mainWindow?.webContents;
+        if (!webContents || webContents.isDestroyed?.()) {
             return;
         }
 
-        App.mainWindow.webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
+        webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
     }
 
     private getRuntimeSession(sessionId: string): EmbeddedMpvRuntimeSession {

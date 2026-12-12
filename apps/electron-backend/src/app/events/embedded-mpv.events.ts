@@ -39,6 +39,7 @@ import {
     EmbeddedMpvNativeService,
     embeddedMpvNativeService,
 } from '../services/embedded-mpv-native.service';
+import { resolveHlsRedirectForEmbeddedMpv } from '../services/embedded-mpv-hls-redirect';
 import { readEmbeddedMpvSessionOptions } from '../services/embedded-mpv-session-options';
 import {
     waitForLoginShellPath,
@@ -134,10 +135,24 @@ handleEmbeddedMpv(
     }
 );
 
+/** Latest load per session: a slower redirect lookup must not win a zap. */
+const latestLoadBySession = new Map<string, number>();
+let loadSequence = 0;
+
 handleEmbeddedMpv(
     EMBEDDED_MPV_LOAD_PLAYBACK,
-    (sessionId: string, playback: ResolvedPortalPlayback) =>
-        getService().loadPlayback(sessionId, playback)
+    async (sessionId: string, playback: ResolvedPortalPlayback) => {
+        const load = ++loadSequence;
+        latestLoadBySession.set(sessionId, load);
+        // libmpv resolves relative HLS URIs against the pre-redirect URL
+        // (#1688), so hand it the redirect target instead.
+        const resolved = await resolveHlsRedirectForEmbeddedMpv(playback);
+        if (latestLoadBySession.get(sessionId) !== load) {
+            return;
+        }
+        latestLoadBySession.delete(sessionId);
+        getService().loadPlayback(sessionId, resolved, playback);
+    }
 );
 
 handleEmbeddedMpv(

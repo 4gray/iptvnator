@@ -584,7 +584,8 @@ const electronApi: ElectronBridgeApi = {
             authorization?: string | null;
             cookie?: string | null;
         } | null,
-        origin?: string | null
+        origin?: string | null,
+        release?: boolean
     ) =>
         ipcRenderer.invoke(
             'set-user-agent',
@@ -592,7 +593,8 @@ const electronApi: ElectronBridgeApi = {
             referer,
             scopeUrl,
             credentials,
-            origin
+            origin,
+            ...(release === true ? [true] : [])
         ),
     openInMpv: (
         url: string,

@@ -21,7 +21,7 @@ async function ensurePlaylistExists(
     playlistType: PlaylistType = 'stalker'
 ): Promise<void> {
     const existing = await db
-        .select()
+        .select({ id: schema.playlists.id })
         .from(schema.playlists)
         .where(eq(schema.playlists.id, playlistId))
         .limit(1);

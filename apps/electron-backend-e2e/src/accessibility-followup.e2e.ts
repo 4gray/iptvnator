@@ -14,6 +14,7 @@ import {
     waitForXtreamWorkspaceReady,
     writeTemporaryM3uFile,
 } from './electron-test-fixtures';
+import { THEME_PRESETS } from '@iptvnator/shared/interfaces';
 import { startAccessibilityFixture } from './accessibility-followup.fixture';
 import { applyTheme, expectTextContrast } from './theme-contrast';
 
@@ -55,8 +56,9 @@ test('@electron @a11y Settings text meets contrast in every preset', async ({
             );
             const paletteLabels = page
                 .getByTestId('select-theme')
-                .locator('.theme-palette__label');
-            await expect(paletteLabels).toHaveCount(8);
+                .locator('.theme-system__label, .theme-palette__label');
+            // System plus one label per preset.
+            await expect(paletteLabels).toHaveCount(THEME_PRESETS.length + 1);
             for (const label of await paletteLabels.all()) {
                 await expectTextContrast(label);
             }

@@ -338,6 +338,29 @@ describe('main preload DB IPC contract', () => {
         );
     });
 
+    it('flags the release of a scoped playback', async () => {
+        const api = getExposedApi();
+
+        await api.setUserAgent(
+            undefined,
+            undefined,
+            'https://stream.example/live.m3u8',
+            undefined,
+            undefined,
+            true
+        );
+
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'set-user-agent',
+            undefined,
+            undefined,
+            'https://stream.example/live.m3u8',
+            undefined,
+            undefined,
+            true
+        );
+    });
+
     it('forwards scoped stream credentials alongside the header override', async () => {
         const api = getExposedApi();
 

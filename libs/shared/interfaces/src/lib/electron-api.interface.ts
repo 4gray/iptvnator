@@ -966,7 +966,9 @@ export interface ElectronBridgeApi {
         referer?: string | null,
         scopeUrl?: string | null,
         credentials?: ElectronBridgeStreamCredentials | null,
-        origin?: string | null
+        origin?: string | null,
+        /** The playback that owned `scopeUrl` ended; drop its grants. */
+        release?: boolean
     ) => Promise<boolean>;
     openInMpv: (
         url: string,

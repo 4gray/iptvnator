@@ -52,7 +52,6 @@ const ALLOWED_EXCEPTIONS = [
     // segmented looks.
     '.rail__action-trigger',
     '.rail__chev',
-    '.system-pair__option',
     '.theme-switcher',
     // Not buttons of the kit's button roles.
     '.mat-mdc-menu-item',

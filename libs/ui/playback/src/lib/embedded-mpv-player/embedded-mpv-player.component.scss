@@ -72,6 +72,17 @@
     background: var(--embedded-mpv-background, #000);
 }
 
+// Native-view video is an OS child window painted above all DOM, so a layout
+// control floating over the video can never show. A host layout reserves room
+// for such a control with --embedded-mpv-native-inset-start (the live layouts'
+// collapsed-sidebar handle, #1571); the native bounds follow the viewport.
+.embedded-mpv-player:not(.embedded-mpv-player--frame-copy):not(
+        .embedded-mpv-player--fullscreen
+    ):not(:fullscreen)
+    .embedded-mpv-player__viewport {
+    left: var(--embedded-mpv-native-inset-start, 0);
+}
+
 :host(.embedded-mpv-player-host--selected) {
     --embedded-mpv-audio-badge-right: 64px;
 }
