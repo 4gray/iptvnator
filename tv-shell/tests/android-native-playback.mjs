@@ -15,7 +15,7 @@ import { checkNativeControls, createNativeControlFixtures } from './native-contr
 const serial = process.argv[2];
 assert.ok(serial?.startsWith('emulator-') && process.env.ANDROID_HOME,
     'Set ANDROID_HOME and pass an emulator serial.');
-const app = 'org.tvshell.iptvnator';
+const app = 'com.fourgray.iptvnator';
 const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-tools/adb'),
     ['-s', serial, ...args], { encoding: 'utf8', timeout: 20000 });
 const dumpLayout = () => adb('exec-out', 'uiautomator', 'dump', '--compressed', '/dev/tty');
@@ -156,7 +156,7 @@ try {
         }
     });
 
-    adb('shell', 'am', 'start', '-n', `${app}/.ui.MainActivity`);
+    adb('shell', 'am', 'start', '-n', `${app}/org.tvshell.iptvnator.ui.MainActivity`);
     device = (await _android.devices({ omitDriverInstall: true })).find((item) => item.serial() === serial);
     assert.ok(device, 'Emulator was not found.');
     let page = await (await device.webView({ pkg: app })).page();
@@ -175,7 +175,7 @@ try {
         await openPlaybackSettings();
         let checkbox;
         await expect.poll(() => {
-            checkbox = dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/)?.[0];
+            checkbox = dumpLayout().match(/<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_playback"[^>]*>/)?.[0];
             return checkbox;
         }, { timeout: 30000, message: 'The native playback setting must be visible.' }).toBeDefined();
         if (checkbox.includes('checked="true"') !== enabled) {
@@ -244,7 +244,7 @@ try {
     await page.locator('[data-test-id="android-enable-built-in"]').click();
     settingsOpen = true;
     await expect.poll(topActivity).toContain('.ui.SettingsActivity');
-    await expect.poll(() => dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/)?.[0]).toContain('focused="true"');
+    await expect.poll(() => dumpLayout().match(/<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_playback"[^>]*>/)?.[0]).toContain('focused="true"');
     await back();
     settingsOpen = false;
     assert.equal(await page.evaluate(() => window.iptvnatorAndroidPlaybackEnabled), false,
@@ -319,7 +319,7 @@ try {
     if (preferredPackage) {
         await expect(external).toBeVisible();
         await openPlaybackSettings();
-        const phonePicker = () => dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/phone_player_picker"[^>]*>/)?.[0];
+        const phonePicker = () => dumpLayout().match(/<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/phone_player_picker"[^>]*>/)?.[0];
         if (phonePicker()) {
             const label = process.env.TVSHELL_TEST_PREFERRED_PLAYER_LABEL;
             assert.ok(label, 'Set TVSHELL_TEST_PREFERRED_PLAYER_LABEL to the handler label in phone settings.');
@@ -371,7 +371,7 @@ try {
     await expect.poll(() => seen.target.length).toBeGreaterThan(redirectedBefore);
     await expect.poll(audioTrack, { timeout: 10000 }).toMatch(/mutedState:[^ ]*clientVolume/);
     adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_UP');
-    const muteButton = /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_mute"[^>]*>/;
+    const muteButton = /<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_mute"[^>]*>/;
     const unmute = dumpLayout().match(muteButton)?.[0];
     assert.ok(unmute?.includes('content-desc="Unmute"'), 'Muted native playback must offer Unmute.');
     const [left, top, right, bottom] = unmute.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number);
@@ -387,7 +387,7 @@ try {
         return Boolean(top) && !top.includes(app);
     }).toBe(true);
     adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN',
-        '-c', 'android.intent.category.LAUNCHER', '-n', `${app}/.ui.MainActivity`);
+        '-c', 'android.intent.category.LAUNCHER', '-n', `${app}/org.tvshell.iptvnator.ui.MainActivity`);
     await expect.poll(topActivity).toContain('.ui.MainActivity');
     assert.equal(page.url(), channelRoute);
     await page.waitForFunction(() => window.__nativeResult !== undefined);
@@ -408,7 +408,7 @@ try {
     // Leave Overview before relaunching: its scaled task card has different touch coordinates.
     adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
     adb('shell', 'am', 'start', '-a', 'android.intent.action.MAIN',
-        '-c', 'android.intent.category.LAUNCHER', '-n', `${app}/.ui.MainActivity`);
+        '-c', 'android.intent.category.LAUNCHER', '-n', `${app}/org.tvshell.iptvnator.ui.MainActivity`);
     await expect.poll(topActivity).toContain('.ui.MainActivity');
     await page.waitForFunction(() => window.__nativeResult !== undefined);
     const recentsResult = await page.evaluate(() => window.__nativeResult);
@@ -478,7 +478,7 @@ try {
     await waitAudio();
     adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PAUSE');
     await expect.poll(audioTrack).toBe('');
-    const subtitleButton = /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_subtitles"[^>]*>/;
+    const subtitleButton = /<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_subtitles"[^>]*>/;
     const captionsState = () => {
         const button = dumpLayout().match(subtitleButton)?.[0];
         // Direct bridge launches have no focused control for a remote click.
@@ -627,7 +627,7 @@ try {
         await waitNative();
         if (failed) {
             await expect.poll(() => dumpLayout().includes('The built-in player could not play this stream')).toBe(true);
-            const errorBack = dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_back"[^>]*>/)?.[0];
+            const errorBack = dumpLayout().match(/<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/native_back"[^>]*>/)?.[0];
             assert.ok(errorBack, 'Touch Back stays visible after a playback error.');
             tapNode(errorBack);
             await expect.poll(topActivity).toContain('.ui.MainActivity');
@@ -646,7 +646,7 @@ try {
     await waitAudio();
     adb('shell', 'input', 'keyevent', 'KEYCODE_MEDIA_PAUSE');
     await expect.poll(audioTrack).toBe('');
-    const timeBar = /<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/exo_progress"[^>]*>/;
+    const timeBar = /<node [^>]*resource-id="com\.fourgray\.iptvnator:id\/exo_progress"[^>]*>/;
     await expect.poll(() => {
         const bar = dumpLayout().match(timeBar)?.[0];
         if (!bar) adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_UP');
@@ -830,7 +830,7 @@ try {
     ).toBe(true);
     adb('shell', 'am', 'force-stop', app);
     await device.close();
-    adb('shell', 'am', 'start', '-n', `${app}/.ui.MainActivity`);
+    adb('shell', 'am', 'start', '-n', `${app}/org.tvshell.iptvnator.ui.MainActivity`);
     device = (await _android.devices({ omitDriverInstall: true })).find((item) => item.serial() === serial);
     const restoredPage = await (await device.webView({ pkg: app })).page();
     await expect.poll(() => restoredPage.evaluate((id) => {

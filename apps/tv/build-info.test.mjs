@@ -5,7 +5,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tvBuildInfo, tvBuildIdentity } from './build-info.ts';
+import {
+    tvBuildInfo,
+    tvBuildIdentity,
+    tvPackageVersion,
+} from './build-info.ts';
 
 function fixture(t) {
     const root = mkdtempSync(join(tmpdir(), 'tv-build-info-'));
@@ -93,4 +97,36 @@ test('a new revision and local changes invalidate the build identity cache key',
         ),
         { ...next, modified: true }
     );
+});
+
+test('the TV package version puts the build number in place of the patch', (t) => {
+    const { root } = fixture(t);
+    const saved = process.env.TV_BUILD_NUMBER;
+    t.after(() => {
+        if (saved === undefined) delete process.env.TV_BUILD_NUMBER;
+        else process.env.TV_BUILD_NUMBER = saved;
+    });
+    delete process.env.TV_BUILD_NUMBER;
+    // No Git history: the manifest version stays.
+    assert.equal(tvPackageVersion(root, '0.30.0'), '0.30.0');
+    const git = (...args) =>
+        execFileSync(
+            'git',
+            ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args],
+            { cwd: root, stdio: 'ignore' }
+        );
+    git('init', '--quiet');
+    git('config', 'user.name', 'Synthetic builder');
+    git('config', 'user.email', 'builder@example.invalid');
+    git('add', '.');
+    git('commit', '--quiet', '-m', 'Synthetic first revision');
+    git('commit', '--quiet', '--allow-empty', '-m', 'Synthetic second revision');
+    assert.equal(tvPackageVersion(root, '0.30.0'), '0.30.2');
+    assert.equal(tvBuildInfo(root).version, '0.9.2');
+    process.env.TV_BUILD_NUMBER = '4200';
+    assert.equal(tvPackageVersion(root, '0.30.0'), '0.30.4200');
+    for (const bad of ['65536', '01', '1.2', 'x']) {
+        process.env.TV_BUILD_NUMBER = bad;
+        assert.throws(() => tvPackageVersion(root, '0.30.0'), bad);
+    }
 });

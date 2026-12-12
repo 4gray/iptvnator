@@ -181,6 +181,22 @@ jobs:
         working-directory: ${{ env.SHELL_DIR }}/android
         run: ./gradlew --no-daemon :backend:check
 
+      # versionName follows the IPTVnator release: the bare package.json version on
+      # its release tag (v0.27.0), otherwise the nightly version of the desktop
+      # channel (0.26.1-nightly.20261211.42, see tools/release/nightly-version.mjs).
+      - name: Version name
+        shell: bash
+        run: |
+          set -euo pipefail
+          RELEASE=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF" = "refs/tags/v$RELEASE" ]; then
+            NAME="$RELEASE"
+          else
+            NAME=$(node tools/release/nightly-version.mjs)
+          fi
+          echo "versionName $NAME"
+          echo "TVSHELL_VERSION_NAME=$NAME" >> "$GITHUB_ENV"
+
       - name: Build the APK
         id: apk
         shell: bash
@@ -193,27 +209,61 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          # versionCode: commit time in minutes, monotonic across forks and upstream.
+          # versionCode: commit time in minutes, monotonic across forks and upstream,
+          # and strictly increasing for Google Play.
           TVSHELL_VERSION_CODE=$(( $(git log -1 --format=%ct HEAD) / 60 ))
           export TVSHELL_VERSION_CODE
           SIGNER=debug
+          TASKS=(:app:assembleRelease)
           if [ -n "${TVSHELL_KEYSTORE_B64:-}" ]; then
             echo "$TVSHELL_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tvshell.keystore"
             export TVSHELL_KEYSTORE_PATH="$RUNNER_TEMP/tvshell.keystore"
             SIGNER=release
+            # The Android App Bundle for Google Play, signed with the same key (the
+            # Play upload key). A debug-signed bundle would be refused, so it is
+            # only built with the release key.
+            TASKS+=(:app:bundleRelease)
           fi
           # Always a release (non-debuggable) build; without the secrets it is
           # signed with the versioned debug key (see app/build.gradle).
-          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon "${TASKS[@]}"
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK"
-          VERSION=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+
+          # Google Play requires 16 KB page support for native code (Android 15+
+          # targets): every LOAD segment of the 64-bit .so files (arm64-v8a, x86_64;
+          # 32-bit ABIs never run with 16 KB pages) aligned to at least 16 KB, and the
+          # uncompressed libraries 16 KB aligned inside the APK.
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${BUILD_TOOLS}zipalign" -c -P 16 4 "$APK"
+          READELF=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf | tail -1)
+          LIBS="$RUNNER_TEMP/apk-libs"
+          rm -rf "$LIBS" && mkdir -p "$LIBS"
+          unzip -q -o "$APK" 'lib/*' -d "$LIBS"
+          BAD=0
+          while IFS= read -r so; do
+            for align in $("$READELF" -lW "$so" | awk '$1 == "LOAD" { print $NF }'); do
+              if (( align < 16384 )); then
+                echo "::error::${so#"$LIBS"/} has a LOAD segment aligned to $align, below 16 KB"
+                BAD=1
+              fi
+            done
+          done < <(find "$LIBS/lib/arm64-v8a" "$LIBS/lib/x86_64" -name '*.so' 2>/dev/null)
+          test "$BAD" = 0
+
+          VERSION="$TVSHELL_VERSION_NAME"
           OUT="iptvnator-tv-shell-${VERSION}-${HEAD_SHA::7}.apk"
           mkdir -p ../../dist
           cp "$APK" "../../dist/$OUT"
+          AAB_OUT=""
+          if [ "$SIGNER" = release ]; then
+            AAB_OUT="${OUT%.apk}.aab"
+            cp app/build/outputs/bundle/release/app-release.aab "../../dist/$AAB_OUT"
+          fi
           cp app/build/generated/media3Ffmpeg/source/ffmpeg-*.tar.xz ../../dist/
-          echo "APK $OUT: versionCode $TVSHELL_VERSION_CODE, signed with the $SIGNER key"
+          echo "APK $OUT: versionName $VERSION, versionCode $TVSHELL_VERSION_CODE, signed with the $SIGNER key"
           echo "name=$OUT" >> "$GITHUB_OUTPUT"
+          echo "aab=$AAB_OUT" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Upload the APK as a workflow artifact
@@ -223,6 +273,16 @@ jobs:
           path: |
             dist/${{ steps.apk.outputs.name }}
             dist/ffmpeg-*.tar.xz
+          if-no-files-found: error
+
+      # Upload this bundle to Google Play (Play Console > Release, or a later
+      # automated upload). Only present when the release key secrets are set.
+      - name: Upload the Play bundle as a workflow artifact
+        if: ${{ steps.apk.outputs.aab != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.aab }}
+          path: dist/${{ steps.apk.outputs.aab }}
           if-no-files-found: error
 
   release:

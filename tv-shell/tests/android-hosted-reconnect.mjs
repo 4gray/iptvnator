@@ -16,7 +16,7 @@ assert.equal(address.protocol, 'http:');
 assert.equal(address.hostname, '127.0.0.1', 'Use a synthetic loopback fixture, never a provider or production server.');
 const adb = (...args) => execFileSync(join(process.env.ANDROID_HOME, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb'),
     ['-s', serial, ...args], { encoding: 'utf8', timeout: 20000 });
-const pkg = 'org.tvshell.iptvnator';
+const pkg = 'com.fourgray.iptvnator';
 const pid = adb('shell', 'pidof', pkg).trim();
 const port = adb('forward', 'tcp:0', `localabstract:webview_devtools_remote_${pid}`).trim();
 let ws;

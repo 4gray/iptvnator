@@ -4,12 +4,13 @@ import { resolve } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
 const workspace = process.cwd();
+const buildInfo = tvBuildInfo(workspace);
 const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
     .compilerOptions.paths as Record<string, string[]>;
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(tvBuildInfo(workspace)) },
+    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
     plugins: [
         preact({ devToolsEnabled: false }),
         {
@@ -40,6 +41,16 @@ export default defineConfig({
                     readFileSync(file, 'utf8')
                         .replace(/ type="module"/g, ' defer')
                         .replace(/ crossorigin/g, '')
+                );
+                // The packaged manifest carries the build's version (major.minor.build);
+                // ares-package and the Tizen packager both read it from here.
+                const manifest = resolve(workspace, 'dist/apps/tv/appinfo.json');
+                writeFileSync(
+                    manifest,
+                    readFileSync(manifest, 'utf8').replace(
+                        /("version":\s*")[^"]*(")/,
+                        `$1${buildInfo.version}$2`
+                    )
                 );
             },
         },
