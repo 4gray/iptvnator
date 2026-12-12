@@ -172,6 +172,22 @@ the limit, regenerate the list with
 `node tools/eslint/generate-max-lines-baseline.mjs`. Never add new files to
 the baseline.
 
+Two ratchets run in the CI checks job next to the style guards:
+
+- `pnpm run code:function-size:validate` caps production functions at
+  complexity 20 and 150 lines (`tools/eslint/check-function-size.mjs`). The
+  functions that predate it are recorded per file in
+  `tools/eslint/function-size-baseline.json`; a recorded function may not
+  grow and a file may not gain an offender. After splitting one, run
+  `pnpm run code:function-size:update`, which only lowers entries. A function
+  that cannot be split takes `eslint-disable-next-line complexity -- <why>`.
+- `pnpm run code:unused:validate` runs knip (`knip.json`, entry points listed
+  explicitly because knip's Nx plugin cannot read command-array targets). An
+  unused file fails; unused exports, types and enum members that predate the
+  guard are listed in `tools/knip/unused-code-baseline.json` and only go down
+  (`pnpm run code:unused:update`). A file loaded by path rather than imported
+  goes into `entry` in `knip.json`.
+
 ## Coverage Tiers
 
 Use `tools/coverage/coverage-policy.json` as the source of truth for coverage

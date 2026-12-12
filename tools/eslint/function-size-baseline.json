@@ -1,0 +1,815 @@
+{
+    "apps/electron-backend/src/app/api/main.preload.ts": {
+        "complexity": [21]
+    },
+    "apps/electron-backend/src/app/database/operations/content-identity-lookup.ts": {
+        "complexity": [24]
+    },
+    "apps/electron-backend/src/app/database/operations/content.operations.ts": {
+        "complexity": [35]
+    },
+    "apps/electron-backend/src/app/database/operations/epg-search.operations.ts": {
+        "complexity": [22]
+    },
+    "apps/electron-backend/src/app/database/operations/favorite-restore.ts": {
+        "complexity": [45]
+    },
+    "apps/electron-backend/src/app/database/operations/testing/favorites-durable.ts": {
+        "max-lines-per-function": [346],
+        "complexity": [33]
+    },
+    "apps/electron-backend/src/app/database/operations/title-sources.operations.ts": {
+        "complexity": [27]
+    },
+    "apps/electron-backend/src/app/database/operations/xtream-catalog-state.ts": {
+        "complexity": [22]
+    },
+    "apps/electron-backend/src/app/events/database/download-recovery.ts": {
+        "max-lines-per-function": [157]
+    },
+    "apps/electron-backend/src/app/events/database/download-requests.ts": {
+        "max-lines-per-function": [218],
+        "complexity": [34]
+    },
+    "apps/electron-backend/src/app/events/database/download-transfer.ts": {
+        "max-lines-per-function": [324],
+        "complexity": [87]
+    },
+    "apps/electron-backend/src/app/events/epg-cancel-coordinator.ts": {
+        "complexity": [32]
+    },
+    "apps/electron-backend/src/app/events/epg-fetch-operation.ts": {
+        "max-lines-per-function": [339, 235],
+        "complexity": [29]
+    },
+    "apps/electron-backend/src/app/events/epg-fetch.service.ts": {
+        "max-lines-per-function": [153],
+        "complexity": [31]
+    },
+    "apps/electron-backend/src/app/events/epg-query.service.ts": {
+        "max-lines-per-function": [151],
+        "complexity": [21]
+    },
+    "apps/electron-backend/src/app/events/epg.events.ts": {
+        "max-lines-per-function": [195]
+    },
+    "apps/electron-backend/src/app/events/external-player-availability.ts": {
+        "complexity": [27]
+    },
+    "apps/electron-backend/src/app/events/mpv-ipc-command.ts": {
+        "max-lines-per-function": [207, 200],
+        "complexity": [24]
+    },
+    "apps/electron-backend/src/app/events/mpv-reusable-process.ts": {
+        "max-lines-per-function": [240],
+        "complexity": [35]
+    },
+    "apps/electron-backend/src/app/events/mpv-session.service.ts": {
+        "max-lines-per-function": [278],
+        "complexity": [44]
+    },
+    "apps/electron-backend/src/app/events/source-server-transport.ts": {
+        "complexity": [26]
+    },
+    "apps/electron-backend/src/app/events/source-sync-profile-route.ts": {
+        "complexity": [42]
+    },
+    "apps/electron-backend/src/app/events/source-sync.events.ts": {
+        "complexity": [61, 32],
+        "max-lines-per-function": [199]
+    },
+    "apps/electron-backend/src/app/events/stalker.events.ts": {
+        "max-lines-per-function": [179],
+        "complexity": [32]
+    },
+    "apps/electron-backend/src/app/events/url-safety.ts": {
+        "complexity": [27, 21]
+    },
+    "apps/electron-backend/src/app/events/vlc-guide-playlist.ts": {
+        "complexity": [21]
+    },
+    "apps/electron-backend/src/app/events/vlc-rc.ts": {
+        "complexity": [38]
+    },
+    "apps/electron-backend/src/app/events/vlc-reusable-process.ts": {
+        "max-lines-per-function": [254],
+        "complexity": [31]
+    },
+    "apps/electron-backend/src/app/events/vlc-session.service.ts": {
+        "max-lines-per-function": [572, 353, 333],
+        "complexity": [52, 33]
+    },
+    "apps/electron-backend/src/app/events/xtream.events.ts": {
+        "max-lines-per-function": [242],
+        "complexity": [48]
+    },
+    "apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime/manifest-validator.ts": {
+        "complexity": [37, 31]
+    },
+    "apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime/runtime-closure-validator.ts": {
+        "complexity": [26]
+    },
+    "apps/electron-backend/src/app/services/embedded-mpv-frame-copy-runtime/source-runtime-validator.ts": {
+        "complexity": [32]
+    },
+    "apps/electron-backend/src/app/services/embedded-mpv-native.service.ts": {
+        "complexity": [38]
+    },
+    "apps/electron-backend/src/app/services/embedded-mpv-reconnect.ts": {
+        "complexity": [24]
+    },
+    "apps/electron-backend/src/app/services/hosted-device-control.ts": {
+        "complexity": [44]
+    },
+    "apps/electron-backend/src/app/services/hosted-mode-config.ts": {
+        "complexity": [27]
+    },
+    "apps/electron-backend/src/app/services/hosted-server.service.ts": {
+        "complexity": [30]
+    },
+    "apps/electron-backend/src/app/util/validated-axios.ts": {
+        "complexity": [41]
+    },
+    "apps/electron-backend/src/app/workers/database.worker.ts": {
+        "max-lines-per-function": [884],
+        "complexity": [88]
+    },
+    "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
+        "max-lines-per-function": [179],
+        "complexity": [29, 22]
+    },
+    "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
+        "max-lines-per-function": [317]
+    },
+    "apps/electron-backend/src/app/workers/test-stubs/epg-dual-index-lock-scenario.ts": {
+        "max-lines-per-function": [254]
+    },
+    "apps/electron-backend/src/app/workers/testing/epg-import-scenario.ts": {
+        "max-lines-per-function": [313],
+        "complexity": [26]
+    },
+    "apps/electron-backend/src/app/workers/testing/epg-scenario-worker.ts": {
+        "max-lines-per-function": [155]
+    },
+    "apps/stalker-mock-server/src/app/handlers/get-ordered-list.handler.ts": {
+        "complexity": [27]
+    },
+    "apps/stalker-mock-server/src/app/routes/dispatch.ts": {
+        "complexity": [24]
+    },
+    "apps/tv-setup/src/main.ts": {
+        "max-lines-per-function": [169]
+    },
+    "apps/tv-webos-service/src/server.ts": {
+        "complexity": [25]
+    },
+    "apps/web-backend/src/app/storage/device-pairing-router.ts": {
+        "max-lines-per-function": [346]
+    },
+    "apps/web-backend/src/app/storage/profiles-router.ts": {
+        "max-lines-per-function": [250]
+    },
+    "apps/web-backend/src/app/storage/sources-router.ts": {
+        "max-lines-per-function": [164]
+    },
+    "apps/web-backend/src/app/tmdb-transfer/tmdb-transfer-router.ts": {
+        "complexity": [23]
+    },
+    "apps/web-backend/src/app/validated-http-client.ts": {
+        "complexity": [21]
+    },
+    "apps/web-backend/src/app/web-backend-app.ts": {
+        "max-lines-per-function": [306]
+    },
+    "apps/web-backend/src/main.ts": {
+        "max-lines-per-function": [220],
+        "complexity": [39]
+    },
+    "apps/web/src/app/services/activity-consent-transition.ts": {
+        "complexity": [40]
+    },
+    "apps/web/src/app/services/activity-local-only-positions.ts": {
+        "complexity": [21]
+    },
+    "apps/web/src/app/services/activity-position-adapter.ts": {
+        "complexity": [37]
+    },
+    "apps/web/src/app/services/activity-position-clear.ts": {
+        "complexity": [21]
+    },
+    "apps/web/src/app/services/android-playback-checkpoint.ts": {
+        "complexity": [28]
+    },
+    "apps/web/src/app/services/electron.service.ts": {
+        "complexity": [21]
+    },
+    "apps/web/src/app/services/favorites-backup-projection.ts": {
+        "complexity": [30]
+    },
+    "apps/web/src/app/services/favorites-reference-adapters.ts": {
+        "complexity": [31, 21]
+    },
+    "apps/web/src/app/services/favorites-xtream-adapter.ts": {
+        "max-lines-per-function": [174],
+        "complexity": [67, 26]
+    },
+    "apps/web/src/app/services/history-backup.ts": {
+        "complexity": [29]
+    },
+    "apps/web/src/app/services/history-playlist-adapter.ts": {
+        "complexity": [35]
+    },
+    "apps/web/src/app/services/history-xtream-adapter.ts": {
+        "max-lines-per-function": [181],
+        "complexity": [60, 25]
+    },
+    "apps/web/src/app/services/profiles-kids-lock.ts": {
+        "complexity": [22]
+    },
+    "apps/web/src/app/services/profiles-runtime.ts": {
+        "complexity": [26]
+    },
+    "apps/web/src/app/services/test-stubs/history-runtime-fixture.stub.ts": {
+        "max-lines-per-function": [194]
+    },
+    "apps/web/src/app/settings/android-server-inspection.ts": {
+        "complexity": [24]
+    },
+    "apps/web/src/app/settings/settings-form.facade.ts": {
+        "complexity": [24]
+    },
+    "apps/web/src/app/settings/settings-form.utils.ts": {
+        "complexity": [44]
+    },
+    "apps/web/src/app/settings/settings-hosted-server.component.ts": {
+        "complexity": [42]
+    },
+    "apps/web/src/app/settings/settings-server-section.component.ts": {
+        "complexity": [40]
+    },
+    "apps/web/src/app/settings/settings-unload-guard.service.ts": {
+        "complexity": [21]
+    },
+    "apps/xtream-mock-server/src/app/tmdb-fixtures.ts": {
+        "max-lines-per-function": [167]
+    },
+    "libs/m3u-state/src/lib/reducers/playlist.reducers.ts": {
+        "complexity": [34, 24]
+    },
+    "libs/playlist/import/feature/src/lib/add-playlist-dialog/add-playlist-dialog.component.ts": {
+        "complexity": [29]
+    },
+    "libs/playlist/import/feature/src/lib/stalker-portal-import/stalker-portal-import.component.ts": {
+        "complexity": [31]
+    },
+    "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts": {
+        "max-lines-per-function": [165],
+        "complexity": [28]
+    },
+    "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts": {
+        "max-lines-per-function": [209],
+        "complexity": [43]
+    },
+    "libs/portal/catalog/feature/src/lib/category-content-view/stalker-catalog-handoff.ts": {
+        "complexity": [30]
+    },
+    "libs/portal/catalog/feature/src/lib/category-content-view/testing/category-hide-watched.cases.ts": {
+        "max-lines-per-function": [161]
+    },
+    "libs/portal/downloads/feature/src/lib/offline-detail/download-metadata.mapper.ts": {
+        "complexity": [35]
+    },
+    "libs/portal/shared/data-access/src/lib/collection/stream-resolver.service.ts": {
+        "complexity": [37, 21]
+    },
+    "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts": {
+        "complexity": [27]
+    },
+    "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts": {
+        "complexity": [27, 23]
+    },
+    "libs/portal/shared/data-access/src/lib/multi-source/vod-source-resolver.service.ts": {
+        "complexity": [23, 22]
+    },
+    "libs/portal/shared/data-access/src/lib/second-stream-catalog.service.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/shared/data-access/src/lib/source-cleanup.service.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/shared/data-access/src/lib/source-health-probes.service.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/shared/data-access/src/lib/source-health.service.ts": {
+        "complexity": [30]
+    },
+    "libs/portal/shared/ui/src/lib/components/favorite-channel-folders/favorite-folders-view.ts": {
+        "max-lines-per-function": [364]
+    },
+    "libs/portal/shared/ui/src/lib/components/favorite-vod-lists/favorite-vod-lists-view.ts": {
+        "max-lines-per-function": [170]
+    },
+    "libs/portal/shared/ui/src/lib/components/unified-collection/unified-live-selection.ts": {
+        "max-lines-per-function": [239],
+        "complexity": [36]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-auth.api.ts": {
+        "complexity": [23]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-collection-metadata.service.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-episode-command.ts": {
+        "complexity": [24]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-favorite-playback.service.ts": {
+        "max-lines-per-function": [166],
+        "complexity": [39]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-itv-channel-loader.ts": {
+        "complexity": [24]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.service.ts": {
+        "complexity": [37]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-search-page.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-second-stream.service.ts": {
+        "complexity": [29, 24]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-series-pagination.ts": {
+        "complexity": [33]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-similar.service.ts": {
+        "complexity": [24]
+    },
+    "libs/portal/stalker/data-access/src/lib/stalker-source-health.service.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts": {
+        "max-lines-per-function": [949, 672, 414, 178],
+        "complexity": [64]
+    },
+    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
+        "max-lines-per-function": [354, 307],
+        "complexity": [23]
+    },
+    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts": {
+        "max-lines-per-function": [501, 494],
+        "complexity": [40, 29, 25]
+    },
+    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-series.feature.ts": {
+        "max-lines-per-function": [213]
+    },
+    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-snapshot-refresh.feature.ts": {
+        "max-lines-per-function": [153],
+        "complexity": [25]
+    },
+    "libs/portal/stalker/data-access/src/lib/stores/stalker-tmdb-enrichment.ts": {
+        "complexity": [45]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-catalog-detail/stalker-vod-download.ts": {
+        "complexity": [38]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-catalog-watch-filter.ts": {
+        "max-lines-per-function": [163]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts": {
+        "max-lines-per-function": [225],
+        "complexity": [23]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/testing/stalker-live-overview-cases.ts": {
+        "max-lines-per-function": [191]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-search/stalker-search-paging.controller.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-download-metadata.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-menu.service.ts": {
+        "complexity": [57]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-positions.service.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-quick-start.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-tmdb-seasons.service.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.component.ts": {
+        "max-lines-per-function": [224],
+        "complexity": [26]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-series-view/stalker-series-view.test-harness.ts": {
+        "max-lines-per-function": [242, 200]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-vod-detail-actions.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/stalker/feature/src/lib/stalker-workspace-route-session.service.ts": {
+        "complexity": [27, 21]
+    },
+    "libs/portal/xtream/data-access/src/lib/data-sources/electron-xtream-data-source.ts": {
+        "complexity": [31, 22]
+    },
+    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-collection-identity.ts": {
+        "complexity": [37]
+    },
+    "libs/portal/xtream/data-access/src/lib/data-sources/pwa-recent-write.ts": {
+        "complexity": [22]
+    },
+    "libs/portal/xtream/data-access/src/lib/services/epg-queue.service.ts": {
+        "complexity": [35]
+    },
+    "libs/portal/xtream/data-access/src/lib/services/xtream-xmltv-fallback.service.ts": {
+        "complexity": [39]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts": {
+        "max-lines-per-function": [1350, 1298, 207],
+        "complexity": [30]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts": {
+        "max-lines-per-function": [185],
+        "complexity": [25]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/features/with-playback-positions.feature.ts": {
+        "max-lines-per-function": [217, 189]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.ts": {
+        "max-lines-per-function": [165, 159]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {
+        "max-lines-per-function": [351, 200]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.ts": {
+        "complexity": [62, 35, 24]
+    },
+    "libs/portal/xtream/data-access/src/lib/stores/xtream.store.ts": {
+        "max-lines-per-function": [269]
+    },
+    "libs/portal/xtream/data-access/src/lib/with-favorites.feature.ts": {
+        "max-lines-per-function": [300, 290, 155],
+        "complexity": [31]
+    },
+    "libs/portal/xtream/data-access/src/lib/with-recent-items.ts": {
+        "max-lines-per-function": [204, 194]
+    },
+    "libs/portal/xtream/data-access/src/lib/xtream-recent-operations.ts": {
+        "complexity": [31]
+    },
+    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts": {
+        "max-lines-per-function": [269]
+    },
+    "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts": {
+        "max-lines-per-function": [246],
+        "complexity": [44, 26]
+    },
+    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-external-live-sessions.service.ts": {
+        "complexity": [48, 23]
+    },
+    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-guide-external-playback.service.ts": {
+        "complexity": [25, 25]
+    },
+    "libs/portal/xtream/feature/src/lib/live-stream-layout/xtream-live-channel-navigation.service.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/xtream/feature/src/lib/parental-lock-category.guard.ts": {
+        "complexity": [23]
+    },
+    "libs/portal/xtream/feature/src/lib/search-results/search-results.component.ts": {
+        "complexity": [26]
+    },
+    "libs/portal/xtream/feature/src/lib/serial-details/serial-details-menu.service.ts": {
+        "complexity": [54]
+    },
+    "libs/portal/xtream/feature/src/lib/tmdb-similar.util.ts": {
+        "complexity": [29]
+    },
+    "libs/portal/xtream/feature/src/lib/vod-details/vod-details-downloads.service.ts": {
+        "complexity": [36]
+    },
+    "libs/portal/xtream/feature/src/lib/vod-details/vod-details-fallback.util.ts": {
+        "complexity": [71]
+    },
+    "libs/portal/xtream/feature/src/lib/vod-details/vod-multi-source-identity.ts": {
+        "complexity": [21]
+    },
+    "libs/portal/xtream/feature/src/lib/xtream-workspace-route-session.service.ts": {
+        "complexity": [47]
+    },
+    "libs/services/src/lib/activity-sync/activity-sync-delivery.ts": {
+        "complexity": [27]
+    },
+    "libs/services/src/lib/activity-sync/activity-sync-refresh.ts": {
+        "complexity": [21]
+    },
+    "libs/services/src/lib/activity-sync/activity-sync-resolution.ts": {
+        "max-lines-per-function": [194, 153],
+        "complexity": [32]
+    },
+    "libs/services/src/lib/activity-sync/activity-sync-sessions.ts": {
+        "max-lines-per-function": [195],
+        "complexity": [43, 39]
+    },
+    "libs/services/src/lib/favorites-sync/favorites-sync-delivery.ts": {
+        "complexity": [22]
+    },
+    "libs/services/src/lib/playlist-backup-validation.ts": {
+        "complexity": [39]
+    },
+    "libs/services/src/lib/playlist-backup.service.test-helpers.ts": {
+        "max-lines-per-function": [210]
+    },
+    "libs/services/src/lib/playlist-backup.service.ts": {
+        "max-lines-per-function": [159],
+        "complexity": [41, 24, 23]
+    },
+    "libs/services/src/lib/playlist-refresh-merge.ts": {
+        "complexity": [23]
+    },
+    "libs/services/src/lib/playlists.service.ts": {
+        "complexity": [46]
+    },
+    "libs/services/src/lib/profiles/profiles-parse.ts": {
+        "complexity": [21]
+    },
+    "libs/services/src/lib/server-storage/server-migration.service.ts": {
+        "complexity": [21]
+    },
+    "libs/services/src/lib/server-storage/server-user-data-edit.ts": {
+        "complexity": [27]
+    },
+    "libs/services/src/lib/settings-store.service.ts": {
+        "max-lines-per-function": [248],
+        "complexity": [23]
+    },
+    "libs/services/src/lib/source-sync/legacy-playlist-activity.ts": {
+        "complexity": [28]
+    },
+    "libs/services/src/lib/source-sync/source-api.ts": {
+        "max-lines-per-function": [189],
+        "complexity": [76]
+    },
+    "libs/services/src/lib/source-sync/source-browser-settings.ts": {
+        "complexity": [21]
+    },
+    "libs/services/src/lib/source-sync/source-connection.ts": {
+        "complexity": [32]
+    },
+    "libs/services/src/lib/source-sync/source-materializer.ts": {
+        "complexity": [21]
+    },
+    "libs/services/src/lib/source-sync/source-request-route.ts": {
+        "complexity": [27]
+    },
+    "libs/services/src/lib/source-sync/source-sync.service.ts": {
+        "complexity": [30, 29]
+    },
+    "libs/services/src/lib/xtream-selected-catalog-refresh.service.ts": {
+        "max-lines-per-function": [315],
+        "complexity": [79]
+    },
+    "libs/services/src/lib/xtream-user-data-keys.ts": {
+        "complexity": [27]
+    },
+    "libs/shared/database/src/lib/activity-sync/activity-sqlite-server.ts": {
+        "complexity": [23]
+    },
+    "libs/shared/database/src/lib/app-playlist-codec.ts": {
+        "complexity": [35]
+    },
+    "libs/shared/database/src/lib/testing/activity-storage.ts": {
+        "max-lines-per-function": [228]
+    },
+    "libs/shared/database/src/lib/testing/connection-upgrade.ts": {
+        "max-lines-per-function": [239],
+        "complexity": [25]
+    },
+    "libs/shared/database/src/lib/testing/favorites-sync-storage.ts": {
+        "max-lines-per-function": [199]
+    },
+    "libs/shared/database/src/lib/testing/history-sync-storage.ts": {
+        "max-lines-per-function": [319]
+    },
+    "libs/shared/interfaces/src/lib/activity-sync/activity-sync.reducer.ts": {
+        "complexity": [24]
+    },
+    "libs/shared/interfaces/src/lib/favorites-sync/favorites-sync.validation.ts": {
+        "complexity": [22]
+    },
+    "libs/shared/interfaces/src/lib/history-sync/history.reducer.ts": {
+        "complexity": [25]
+    },
+    "libs/shared/interfaces/src/lib/provider-import-detection.util.ts": {
+        "complexity": [46]
+    },
+    "libs/shared/interfaces/src/lib/source-definition.util.ts": {
+        "complexity": [41]
+    },
+    "libs/shared/interfaces/src/lib/vod-details-adapters.ts": {
+        "complexity": [32, 22]
+    },
+    "libs/shared/logging/src/lib/redact-sensitive-data.ts": {
+        "max-lines-per-function": [187],
+        "complexity": [23]
+    },
+    "libs/shared/tmdb/src/lib/tmdb-certifications.ts": {
+        "complexity": [24]
+    },
+    "libs/shared/tmdb/src/lib/tmdb-metadata-client.ts": {
+        "complexity": [25]
+    },
+    "libs/shared/tmdb/src/lib/tmdb-person.ts": {
+        "complexity": [22]
+    },
+    "libs/tv/data-access/src/failure-reason.ts": {
+        "complexity": [23]
+    },
+    "libs/tv/data-access/src/favorites-sync.ts": {
+        "complexity": [23, 22]
+    },
+    "libs/tv/data-access/src/library-sources.ts": {
+        "complexity": [24]
+    },
+    "libs/tv/data-access/src/parent-series.ts": {
+        "complexity": [28]
+    },
+    "libs/tv/data-access/src/player.ts": {
+        "complexity": [26]
+    },
+    "libs/tv/data-access/src/tmdb.ts": {
+        "complexity": [33]
+    },
+    "libs/tv/data-access/src/transport.ts": {
+        "complexity": [21]
+    },
+    "libs/tv/feature/src/app.tsx": {
+        "max-lines-per-function": [277],
+        "complexity": [33]
+    },
+    "libs/tv/feature/src/detail.tsx": {
+        "max-lines-per-function": [203],
+        "complexity": [35]
+    },
+    "libs/tv/feature/src/episode-rail.tsx": {
+        "max-lines-per-function": [153]
+    },
+    "libs/tv/feature/src/forms.tsx": {
+        "max-lines-per-function": [273]
+    },
+    "libs/tv/feature/src/grid-guide-rows.tsx": {
+        "max-lines-per-function": [203]
+    },
+    "libs/tv/feature/src/grid-schedule.tsx": {
+        "max-lines-per-function": [258],
+        "complexity": [25]
+    },
+    "libs/tv/feature/src/native-player-view.tsx": {
+        "max-lines-per-function": [293],
+        "complexity": [70]
+    },
+    "libs/tv/feature/src/person-page.tsx": {
+        "max-lines-per-function": [202],
+        "complexity": [26]
+    },
+    "libs/tv/feature/src/phone-setup.tsx": {
+        "max-lines-per-function": [273]
+    },
+    "libs/tv/feature/src/programme-guide.tsx": {
+        "max-lines-per-function": [217]
+    },
+    "libs/tv/feature/src/screens.tsx": {
+        "max-lines-per-function": [166]
+    },
+    "libs/tv/feature/src/settings-navigation.ts": {
+        "complexity": [44]
+    },
+    "libs/tv/feature/src/up-next-card.tsx": {
+        "max-lines-per-function": [241],
+        "complexity": [21]
+    },
+    "libs/tv/feature/src/use-backend.ts": {
+        "max-lines-per-function": [172]
+    },
+    "libs/tv/feature/src/use-catalog.ts": {
+        "max-lines-per-function": [200],
+        "complexity": [24]
+    },
+    "libs/tv/feature/src/use-content.ts": {
+        "max-lines-per-function": [205]
+    },
+    "libs/tv/feature/src/use-favorites-sync.ts": {
+        "max-lines-per-function": [355]
+    },
+    "libs/tv/feature/src/use-grid-navigation.ts": {
+        "max-lines-per-function": [163],
+        "complexity": [21]
+    },
+    "libs/tv/feature/src/use-series-details.ts": {
+        "complexity": [22]
+    },
+    "libs/tv/feature/src/use-source-actions.ts": {
+        "max-lines-per-function": [326],
+        "complexity": [26]
+    },
+    "libs/tv/feature/src/use-tv-remote.ts": {
+        "complexity": [22]
+    },
+    "libs/tv/feature/src/use-tv.ts": {
+        "max-lines-per-function": [373],
+        "complexity": [32]
+    },
+    "libs/tv/feature/src/use-vod-sequence.ts": {
+        "max-lines-per-function": [219]
+    },
+    "libs/tv/ui/src/focus.ts": {
+        "complexity": [40]
+    },
+    "libs/tv/ui/src/hero.tsx": {
+        "complexity": [29]
+    },
+    "libs/tv/ui/src/select.tsx": {
+        "max-lines-per-function": [187]
+    },
+    "libs/tv/ui/src/virtual-collection.tsx": {
+        "max-lines-per-function": [309],
+        "complexity": [29, 24]
+    },
+    "libs/tv/util/src/detail-metadata.ts": {
+        "complexity": [25]
+    },
+    "libs/tv/util/src/series-context.ts": {
+        "complexity": [27]
+    },
+    "libs/ui/components/src/lib/portal-detail-shell/portal-detail-shell.component.ts": {
+        "complexity": [21]
+    },
+    "libs/ui/epg/src/lib/epg-guide/epg-guide-programs.service.ts": {
+        "complexity": [24]
+    },
+    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-controls.adapter.ts": {
+        "complexity": [32, 21]
+    },
+    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
+        "max-lines-per-function": [225]
+    },
+    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts": {
+        "max-lines-per-function": [157]
+    },
+    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {
+        "complexity": [24]
+    },
+    "libs/ui/playback/src/lib/playback-diagnostic-panel/playback-diagnostic-panel.component.ts": {
+        "complexity": [21]
+    },
+    "libs/ui/playback/src/lib/player-controls/controls-shortcuts.ts": {
+        "complexity": [28]
+    },
+    "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts": {
+        "complexity": [28]
+    },
+    "libs/ui/playback/src/lib/player-controls/web-video-stream-stats.ts": {
+        "complexity": [24]
+    },
+    "libs/ui/playback/src/lib/web-player-view/web-player-live-auto-format.ts": {
+        "complexity": [21]
+    },
+    "libs/workspace/dashboard/data-access/src/lib/dashboard-series-continuation.util.ts": {
+        "complexity": [32]
+    },
+    "libs/workspace/dashboard/data-access/src/lib/dashboard-series-episodes-request.ts": {
+        "complexity": [36]
+    },
+    "libs/workspace/dashboard/data-access/src/lib/dashboard-series-episodes.service.ts": {
+        "complexity": [32]
+    },
+    "libs/workspace/dashboard/data-access/src/lib/dashboard-tmdb-lookup.util.ts": {
+        "complexity": [56]
+    },
+    "libs/workspace/dashboard/data-access/src/lib/watched-history.ts": {
+        "complexity": [32, 26],
+        "max-lines-per-function": [198]
+    },
+    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-continue-watching-posters.ts": {
+        "max-lines-per-function": [238]
+    },
+    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts": {
+        "complexity": [48]
+    },
+    "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts": {
+        "complexity": [22]
+    },
+    "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-command-builders.ts": {
+        "max-lines-per-function": [173]
+    },
+    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts": {
+        "complexity": [21]
+    },
+    "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
+        "complexity": [31, 22]
+    }
+}
