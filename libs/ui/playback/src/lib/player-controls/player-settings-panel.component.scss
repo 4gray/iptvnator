@@ -520,6 +520,12 @@
     text-align: left;
 }
 
+// The sheet lays groups out as a heading column + content grid; the drill
+// row has no heading, so it spans both columns instead of the first 84px.
+:host(.player-settings--sheet) .player-settings__drill {
+    grid-column: 1 / -1;
+}
+
 .player-settings__drill:hover {
     background: var(--pc-hover, rgba(255, 255, 255, 0.1));
 }
