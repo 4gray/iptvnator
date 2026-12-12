@@ -1,4 +1,10 @@
-import { Injectable, Injector, inject, signal } from '@angular/core';
+import {
+    DestroyRef,
+    Injectable,
+    Injector,
+    inject,
+    signal,
+} from '@angular/core';
 import { type PlayerPictureAdjustments } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PICTURE_ADJUSTMENTS,
@@ -24,11 +30,13 @@ export const PLAYER_PICTURE_MIGRATED_KEY = 'playerPictureExtraOptionsMoved';
 export class PlayerPictureStore {
     private readonly current = signal<PlayerPictureAdjustments>(readStored());
     private readonly injector = inject(Injector);
+    private destroyed = false;
 
     /** Live values, including an uncommitted drag. */
     readonly values = this.current.asReadonly();
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => (this.destroyed = true));
         // The migration runs here, when a player or the playback settings
         // first need the store, so it stays out of the startup bundle.
         if (!readFlag()) {
@@ -78,6 +86,10 @@ export class PlayerPictureStore {
         // Loaded on demand so this entry point adds no static edge to the
         // startup graph (the settings store is already loaded by then).
         const { SettingsStore } = await import('./settings-store.service');
+        // The app (or a test) may have been torn down during the import.
+        if (this.destroyed) {
+            return;
+        }
         const settings = this.injector.get(SettingsStore, null);
         if (!settings) {
             return;
