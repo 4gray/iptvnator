@@ -2129,11 +2129,13 @@
         "SORT_CUSTOM": "カスタム順",
         "SORT_DATE_DESC": "追加日（新しい順）",
         "SORT_DATE_ASC": "追加日（古い順）",
+        "SORT_PROVIDER_ORDER": "プロバイダー順",
         "SORT_NAME_ASC": "名前 A-Z",
         "SORT_NAME_DESC": "名前 Z-A",
         "SORT_TOP_RATED": "評価が高い順",
         "SORT_LOWEST_RATED": "評価が低い順",
         "SORT_CHIP": {
+            "PROVIDER": "提供元",
             "NEWEST": "新しい順",
             "OLDEST": "古い順",
             "TOP_RATED": "評価が高い順",

@@ -742,8 +742,10 @@ PWA and Electron now use the [shared source library](#shared-source-library).
 Viewing activity is local by default; the separate
 [activity synchronization](#viewing-activity-synchronization) consent enables
 progress and watched marks. The existing user-state API remains compatible
-for explicit consumers. Do not re-enable automatic activity uploads by adding
-`provideServerStorage()` alongside source sync.
+for explicit consumers. The app-side provider set (`provideServerStorage()`)
+and its startup migration prompt and dialog were removed as unreachable
+code; do not bring back automatic activity uploads alongside source sync.
+The paragraphs below describe the removed bootstrap for historical context.
 
 `main.ts` probes `GET /v1/instance` before bootstrapping, and only when the
 deployment wrote a runtime `BACKEND_URL` into `window.__IPTVNATOR_CONFIG__`
