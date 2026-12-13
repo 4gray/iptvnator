@@ -363,7 +363,6 @@
     "libs/services/src/lib/xtream-deferred-catalog-restore.service.ts exports readExplicitCatalogVisibility",
     "libs/shared/database/src/lib/connection.ts exports CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV",
     "libs/shared/database/src/lib/connection.ts exports getReadOnlyDatabase",
-    "libs/shared/database/src/lib/playlist-payloads-table.ts exports EXTERNAL_PAYLOAD_PLAYLIST_TYPES",
     "libs/shared/database/src/lib/playlists-table.ts exports PLAYLISTS_REBUILD_TABLE",
     "libs/shared/database/src/lib/xtream-cache-unique-indexes.ts exports XTREAM_CACHE_UNIQUE_INDEXES",
     "libs/shared/epg/src/index.ts types EpgGuideTick",
