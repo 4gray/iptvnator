@@ -15,6 +15,10 @@ import {
     EMBEDDED_MPV_GET_FRAME_SOURCE,
     EmbeddedMpvFrameSource,
 } from '@iptvnator/shared/interfaces';
+import {
+    trackFrameVisibility,
+    untrackFrameVisibility,
+} from './embedded-mpv-frame-visibility';
 
 interface FrameReaderInfo {
     width: number;
@@ -336,6 +340,7 @@ export async function attachEmbeddedMpvFrameView(
 
     pumps.set(sessionId, state);
     state.rafHandle = requestAnimationFrame(() => pumpTick(state));
+    trackFrameVisibility(sessionId);
     return true;
 }
 
@@ -345,6 +350,7 @@ export function detachEmbeddedMpvFrameView(sessionId?: string): void {
         return;
     }
     attachEpochs.delete(sessionId);
+    untrackFrameVisibility(sessionId);
     const pump = pumps.get(sessionId);
     if (!pump) return;
     cancelAnimationFrame(pump.rafHandle);

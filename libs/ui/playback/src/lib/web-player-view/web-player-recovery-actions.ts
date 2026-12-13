@@ -14,19 +14,19 @@ import type {
     PlaybackRecoverySession,
 } from './playback-recovery-session';
 import type { WebPlayerRecoveryController } from './web-player-recovery-controller';
-import type { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
+import type { WebPlayerSourceSniff } from './web-player-source-sniff';
 import { prepareWebPlaybackEngine } from './web-player-engine-preparation';
 import { toVideoPlayer } from './web-player-recovery-policy';
 
 export class WebPlayerRecoveryActions {
     private readonly renewedPlayback =
         linkedSignal<ResolvedPortalPlayback | null>(() => {
-            this.options.liveAutoFormat.playback();
+            this.options.formats.playback();
             this.options.sessionKey();
             return null;
         });
     readonly webPlayback = computed(
-        () => this.renewedPlayback() ?? this.options.liveAutoFormat.playback()
+        () => this.renewedPlayback() ?? this.options.formats.playback()
     );
     readonly androidLinkStatus = computed(() => {
         const android = this.options.android();
@@ -39,7 +39,11 @@ export class WebPlayerRecoveryActions {
 
     constructor(
         private readonly options: {
-            liveAutoFormat: WebPlayerLiveAutoFormat;
+            /** Live Auto and engine sniffing, as one pipeline. */
+            formats: Pick<
+                WebPlayerSourceSniff,
+                'playback' | 'busy' | 'started'
+            >;
             currentPlayback: () => ResolvedPortalPlayback;
             sessionKey: Signal<string>;
             surface: HTMLElement;
@@ -62,11 +66,10 @@ export class WebPlayerRecoveryActions {
     };
 
     readonly handlePlaybackStarted = (binding: PlaybackBinding): void => {
-        const { android, recovery, ownsBinding, liveAutoFormat } = this.options;
+        const { android, recovery, ownsBinding, formats } = this.options;
         if (android().suspended()) return;
         recovery().syncSession();
-        if (ownsBinding(binding) && !liveAutoFormat.pending())
-            liveAutoFormat.started();
+        if (ownsBinding(binding) && !formats.busy()) formats.started();
     };
 
     readonly requestRecommendedPlayer = (

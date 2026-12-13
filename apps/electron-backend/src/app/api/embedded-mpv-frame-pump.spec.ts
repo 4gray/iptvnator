@@ -19,6 +19,11 @@ jest.mock(
     { virtual: true }
 );
 
+jest.mock('./embedded-mpv-frame-visibility', () => ({
+    trackFrameVisibility: jest.fn(),
+    untrackFrameVisibility: jest.fn(),
+}));
+
 import { ipcRenderer } from 'electron';
 import {
     EMBEDDED_MPV_FRAME_SOURCE_CHANGED,
@@ -29,6 +34,10 @@ import {
     copyStableLatestFrame,
     detachEmbeddedMpvFrameView,
 } from './embedded-mpv-frame-pump';
+import {
+    trackFrameVisibility,
+    untrackFrameVisibility,
+} from './embedded-mpv-frame-visibility';
 
 describe('embedded MPV frame pump', () => {
     const frame = new ArrayBuffer(16);
@@ -333,10 +342,13 @@ describe('embedded MPV frame pump', () => {
         try {
             expect(await attachEmbeddedMpvFrameView('first')).toBe(true);
             expect(await attachEmbeddedMpvFrameView('second')).toBe(true);
+            expect(trackFrameVisibility).toHaveBeenCalledWith('first');
+            expect(trackFrameVisibility).toHaveBeenCalledWith('second');
             for (const callback of [...frames.values()]) callback(0);
             expect(canvases[0].gl.drawArrays).toHaveBeenCalledTimes(1);
             expect(canvases[1].gl.drawArrays).toHaveBeenCalledTimes(1);
             detachEmbeddedMpvFrameView('second');
+            expect(untrackFrameVisibility).toHaveBeenLastCalledWith('second');
             expect(readers[1].close).toHaveBeenCalledTimes(1);
             expect(readers[0].close).not.toHaveBeenCalled();
             expect(canvases[0].gl.clear).not.toHaveBeenCalled();

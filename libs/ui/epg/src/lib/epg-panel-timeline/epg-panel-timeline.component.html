@@ -42,6 +42,7 @@
         [rowFocused]="focus()?.row === index"
         [focusedBlock]="focusedBlockFor(index)"
         [tabbable]="tabbableRow() === index"
+        [clampToStart]="true"
         [style.height.px]="rowHeightPx"
         (focusRequested)="focus.set({ row: index, block: $event })"
         (channelActivated)="activate(channel)"

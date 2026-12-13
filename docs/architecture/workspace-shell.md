@@ -67,7 +67,6 @@ Core implementation:
 10. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts`
 11. `libs/portal/shared/util/src/lib/navigation/portal-route.utils.ts`
 12. `libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts`
-13. `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 
 ## Route Contract
 

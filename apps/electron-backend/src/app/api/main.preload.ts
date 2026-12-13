@@ -64,6 +64,7 @@ import type {
     EmbeddedMpvBounds,
     EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSubtitleStyle,
+    PlayerPictureAdjustments,
     EmbeddedMpvSession,
     EmbeddedMpvSupport,
     ElectronBridgeApi,
@@ -583,7 +584,8 @@ const electronApi: ElectronBridgeApi = {
             authorization?: string | null;
             cookie?: string | null;
         } | null,
-        origin?: string | null
+        origin?: string | null,
+        release?: boolean
     ) =>
         ipcRenderer.invoke(
             'set-user-agent',
@@ -591,7 +593,8 @@ const electronApi: ElectronBridgeApi = {
             referer,
             scopeUrl,
             credentials,
-            origin
+            origin,
+            ...(release === true ? [true] : [])
         ),
     openInMpv: (
         url: string,
@@ -663,14 +666,16 @@ const electronApi: ElectronBridgeApi = {
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        picture?: PlayerPictureAdjustments
     ): Promise<EmbeddedMpvSession> =>
         ipcRenderer.invoke(
             'EMBEDDED_MPV_CREATE_SESSION',
             bounds,
             title,
             initialVolume,
-            subtitlesOff
+            subtitlesOff,
+            picture
         ),
     loadEmbeddedMpvPlayback: (
         sessionId: string,
@@ -742,6 +747,15 @@ const electronApi: ElectronBridgeApi = {
         speed: number
     ): Promise<EmbeddedMpvSession | null> =>
         ipcRenderer.invoke('EMBEDDED_MPV_SET_SPEED', sessionId, speed),
+    setEmbeddedMpvPictureAdjustments: (
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): Promise<EmbeddedMpvSession | null> =>
+        ipcRenderer.invoke(
+            'EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS',
+            sessionId,
+            values
+        ),
     setEmbeddedMpvVideoFit: (
         sessionId: string,
         mode: 'original' | 'crop' | 'stretch'
@@ -884,6 +898,8 @@ const electronApi: ElectronBridgeApi = {
         method?: 'GET' | 'HEAD',
         headers?: StreamProbeHeaders
     ) => ipcRenderer.invoke('STREAM_PROBE_URL', { url, method, ...headers }),
+    sniffStreamUrl: (url: string, headers?: StreamProbeHeaders) =>
+        ipcRenderer.invoke('STREAM_SNIFF_URL', { url, ...headers }),
     refreshPlaylist: (payload: PlaylistRefreshPayload) =>
         ipcRenderer.invoke('PLAYLIST:REFRESH', payload),
     cancelPlaylistRefresh: (operationId: string) =>

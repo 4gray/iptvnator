@@ -201,9 +201,21 @@ export function mpvArgumentsSetForceWindow(
     );
 }
 
+/**
+ * A reused instance must stay alive between `loadfile` commands, so it idles
+ * indefinitely. Every other socket-bridged launch only needs to idle until its
+ * first `loadfile`: with `once`, mpv exits when that stream ends or fails, so
+ * no windowless player is left behind and the exit handler sees the failure.
+ */
+export function mpvIdleArgument(keepAlive: boolean): string {
+    return keepAlive ? '--idle=yes' : '--idle=once';
+}
+
 export function buildFreshMpvArgs(
     socketPath: string | null,
     options: {
+        /** Reused instances idle forever; one-off launches exit at the end. */
+        keepAlive?: boolean;
         userAgent?: string;
         referer?: string;
         headerArgument?: string;
@@ -213,6 +225,7 @@ export function buildFreshMpvArgs(
     }
 ): string[] {
     const {
+        keepAlive = false,
         userAgent,
         referer,
         headerArgument,
@@ -222,7 +235,10 @@ export function buildFreshMpvArgs(
     } = options;
     return [
         ...(socketPath
-            ? [`--input-ipc-server=${socketPath}`, '--idle=yes']
+            ? [
+                  `--input-ipc-server=${socketPath}`,
+                  mpvIdleArgument(keepAlive),
+              ]
             : []),
         '--ytdl=no',
         ...(mpvArgumentsSetForceWindow(customArguments)

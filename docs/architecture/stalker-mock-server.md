@@ -296,10 +296,15 @@ generated schedule, limited by the requested `size`.
 ```
 
 `get_epg_info` returns bulk EPG keyed by channel id and filters the generated
-7-day schedule from the current UTC day start through `now + period`.
+schedule from the current UTC day start through `now + period`.
 
-EPG programs are generated as 2-hour slots across 7 days for each channel,
-starting at the current UTC day boundary.
+Generic and marketing EPG use the provider-neutral
+[synthetic schedule generator](xtream-mock-server.md#synthetic-epg-schedules).
+They cover two days back and seven days forward with varied durations,
+channel-specific start phases and fictional programmes. The marketing schedule
+matches Xtream and demo XMLTV for the same channel and UTC window. ISO strings
+and numeric timestamps describe the same whole programmes, including midnight
+crossings.
 
 ## Scenarios
 

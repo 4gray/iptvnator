@@ -767,4 +767,18 @@ describe('EmbeddedMpvNativeService reconnect', () => {
             warn.mockRestore();
         }
     });
+
+    it('forwards frame visibility to the frame-copy adapter when one exists', () => {
+        const holder = service as unknown as { frameCopyAdapter?: unknown };
+        expect(() => service.setFrameVisible('s-fc', false)).not.toThrow();
+
+        const setFrameVisible = jest.fn();
+        holder.frameCopyAdapter = { setFrameVisible };
+        try {
+            service.setFrameVisible('s-fc', false);
+            expect(setFrameVisible).toHaveBeenCalledWith('s-fc', false);
+        } finally {
+            holder.frameCopyAdapter = undefined;
+        }
+    });
 });
