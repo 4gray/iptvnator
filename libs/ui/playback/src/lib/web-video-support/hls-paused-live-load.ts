@@ -16,7 +16,7 @@ type PausableHls = Pick<Hls, 'on' | 'stopLoad' | 'startLoad'> & {
  * video is paused: about one request a second and 10–25 mW of CPU, for as
  * long as the pause lasts. A short pause keeps loading so it resumes where it
  * stopped; after `delayMs` loading stops. Play or a seek restarts it from the
- * paused position, and hls.js moves the playhead to the live edge when that
+ * paused position (a seek that leaves the video paused counts again), and hls.js moves the playhead to the live edge when that
  * position has left the playlist window. Listeners go when hls.js detaches.
  */
 export function stopHlsLoadWhileLivePaused(
@@ -34,31 +34,40 @@ export function stopHlsLoadWhileLivePaused(
         clearTimeout(timer);
         timer = undefined;
     };
-    const onPause = () => {
+    // Liveness is read when the timer fires: a pause can come before the
+    // first playlist arrives.
+    const arm = () => {
         cancel();
-        if (!hls.latestLevelDetails?.live) return;
         timer = setTimeout(() => {
             timer = undefined;
-            if (!video.paused) return;
+            if (!video.paused || !hls.latestLevelDetails?.live) return;
             hls.stopLoad();
             stopped = true;
         }, delayMs);
     };
-    const resume = () => {
-        cancel();
+    const restart = () => {
         if (!stopped) return;
         stopped = false;
         hls.startLoad(video.currentTime);
     };
+    const onPlay = () => {
+        cancel();
+        restart();
+    };
+    // A seek while paused loads around the new position, then counts again.
+    const onSeeking = () => {
+        restart();
+        if (video.paused) arm();
+    };
     const release = () => {
         cancel();
-        video.removeEventListener('pause', onPause);
-        video.removeEventListener('play', resume);
-        video.removeEventListener('seeking', resume);
+        video.removeEventListener('pause', arm);
+        video.removeEventListener('play', onPlay);
+        video.removeEventListener('seeking', onSeeking);
     };
-    video.addEventListener('pause', onPause);
-    video.addEventListener('play', resume);
-    video.addEventListener('seeking', resume);
+    video.addEventListener('pause', arm);
+    video.addEventListener('play', onPlay);
+    video.addEventListener('seeking', onSeeking);
     hls.on(Hls.Events.MEDIA_DETACHING, release);
     hls.on(Hls.Events.DESTROYING, release);
 }

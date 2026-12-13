@@ -6,10 +6,14 @@ import {
 
 const DELAY = 30_000;
 
-function setup(options: { live?: boolean; killSwitch?: string } = {}) {
+function setup(
+    options: { live?: boolean; killSwitch?: string; noPlaylist?: boolean } = {}
+) {
     const handlers = new Map<string, () => void>();
     const hls = {
-        latestLevelDetails: { live: options.live ?? true },
+        latestLevelDetails: options.noPlaylist
+            ? null
+            : ({ live: options.live ?? true } as { live: boolean } | null),
         on: jest.fn((event: string, handler: () => void) => {
             handlers.set(event, handler);
         }),
@@ -72,6 +76,28 @@ describe('stopHlsLoadWhileLivePaused', () => {
         video.dispatchEvent(new Event('seeking'));
 
         expect(hls.startLoad).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(DELAY);
+        expect(hls.stopLoad).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps counting when the user seeks early in a pause', () => {
+        const { hls, video, pause } = setup();
+        pause();
+        jest.advanceTimersByTime(DELAY / 2);
+        video.dispatchEvent(new Event('seeking'));
+        jest.advanceTimersByTime(DELAY);
+
+        expect(hls.startLoad).not.toHaveBeenCalled();
+        expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops a pause that began before the first live playlist', () => {
+        const { hls, pause } = setup({ noPlaylist: true });
+        pause();
+        hls.latestLevelDetails = { live: true };
+        jest.advanceTimersByTime(DELAY);
+
+        expect(hls.stopLoad).toHaveBeenCalledTimes(1);
     });
 
     it('leaves video on demand and the kill switch alone', () => {
