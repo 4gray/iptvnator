@@ -489,6 +489,9 @@ jobs:
             - name: Validate mpegts.js loader abort patch
               run: pnpm run deps:mpegts:test
 
+            - name: Validate side-effect-free libraries
+              run: pnpm run libs:side-effects:validate
+
             - name: Validate the font weight scale
               run: pnpm run styles:font-weights:validate
 

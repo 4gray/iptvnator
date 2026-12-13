@@ -1574,6 +1574,24 @@ dedicated entry point. The XMLTV fetch and lookup service loads on demand from
 startup imports and M3U effects. M3U imports carry the source revision across
 that load so removed XMLTV sources stay retired.
 
+### Side-effect-free libraries
+
+`libs/package.json` and the package manifests below it declare
+`"sideEffects": false`. Without it the bundler must assume that every module
+a library's `index.ts` re-exports does something when it loads, so one import
+from `@iptvnator/ui/components` kept every component of that library in the
+importing chunk. With it, a library module is bundled only where one of its
+bindings is used. On the commit that added the flag this removed 24,350 bytes
+from this counter and about 643 KB of JavaScript from the lazy shell and
+dashboard chunks, which the counter does not see but the browser fetches
+before the first card.
+
+The flag is a promise that no library module is needed for its import-time
+effect alone. `pnpm run libs:side-effects:validate` (CI) keeps it: it rejects
+a manifest under `libs/` without the flag, a bare import of a workspace
+module, and a statement that runs at import time in a runtime library source.
+Put such an effect in an exported function that the consumer calls.
+
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.

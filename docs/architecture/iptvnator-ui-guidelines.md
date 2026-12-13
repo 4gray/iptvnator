@@ -1891,7 +1891,9 @@ diameter, and Material's 100px default.
 ## Icon Names
 
 `<mat-icon>` draws its text through the ligatures of the Material Icons font
-from `material-design-icons-iconfont`, imported in `apps/web/src/styles.scss`.
+from `material-design-icons-iconfont`. `apps/web/src/styles.scss` declares the
+face and the `.material-icons` class itself; the package stylesheet is not
+imported, because its per-icon class rules (about 113 KB) are never used.
 The font renders a name it does not know as plain text, so pick names from its
 `dist/fonts/MaterialIcons-Regular.json` codepoints file: newer Material Symbols
 names such as `file_off` or `arrow_outward` are not in it.
