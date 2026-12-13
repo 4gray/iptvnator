@@ -208,3 +208,35 @@ export function buildStorageView(
     });
     return { totalBytes, rows };
 }
+
+/** Parts the page can empty in one click without losing anything that cannot come back. */
+const RECLAIMABLE_ACTIONS: ReadonlySet<StorageRowAction> = new Set([
+    'clear-image-cache',
+    'compact',
+    'clear-tmdb',
+]);
+
+/** Below this a quick clean-up is not worth offering above the list. */
+const STORAGE_RECLAIM_MIN_BYTES = 16 * 1024 * 1024;
+
+interface StorageReclaim {
+    readonly totalBytes: number;
+    /** Largest first. */
+    readonly rows: readonly StorageRow[];
+}
+
+/** The "can free" shortcuts: rebuildable caches and unused database pages. */
+export function buildStorageReclaim(view: StorageView): StorageReclaim {
+    const rows = view.rows
+        .filter(
+            (row) =>
+                row.action !== null &&
+                RECLAIMABLE_ACTIONS.has(row.action) &&
+                row.bytes >= STORAGE_RECLAIM_MIN_BYTES
+        )
+        .sort((a, b) => b.bytes - a.bytes);
+    return {
+        totalBytes: rows.reduce((sum, row) => sum + row.bytes, 0),
+        rows,
+    };
+}

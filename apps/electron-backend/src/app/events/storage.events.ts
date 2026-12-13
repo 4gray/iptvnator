@@ -1,6 +1,6 @@
 /**
  * Settings → Storage: how much disk space the app occupies and the two
- * clean-ups that have no other home (image cache, database compaction).
+ * clean-ups that have no other home (browser cache, database compaction).
  */
 
 import type {
@@ -10,10 +10,11 @@ import type {
     StorageUsage,
 } from '@iptvnator/shared/interfaces';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
-import { ipcMain, session, shell } from 'electron';
+import { ipcMain, shell } from 'electron';
 import { statfs } from 'node:fs/promises';
 import { getDatabase } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import { browserCacheBytes, clearBrowserCache } from './storage-browser-cache';
 
 async function freeDiskBytes(directory: string): Promise<number | null> {
     try {
@@ -21,14 +22,6 @@ async function freeDiskBytes(directory: string): Promise<number | null> {
         return Number(stats.bavail) * Number(stats.bsize);
     } catch {
         return null;
-    }
-}
-
-async function imageCacheBytes(): Promise<number> {
-    try {
-        return await session.defaultSession.getCacheSize();
-    } catch {
-        return 0;
     }
 }
 
@@ -41,7 +34,7 @@ ipcMain.handle('STORAGE_GET_USAGE', async (): Promise<StorageUsage> => {
             'DB_GET_STORAGE_USAGE',
             {}
         ),
-        imageCacheBytes(),
+        browserCacheBytes(),
         freeDiskBytes(dataDirectory),
     ]);
 
@@ -77,10 +70,13 @@ ipcMain.handle(
     'STORAGE_CLEAR_IMAGE_CACHE',
     async (): Promise<ElectronBridgeErrorResult> => {
         try {
-            await session.defaultSession.clearCache();
+            await clearBrowserCache();
             return { success: true };
         } catch (error) {
-            console.error('[Storage] Clearing the image cache failed:', error);
+            console.error(
+                '[Storage] Clearing the browser cache failed:',
+                error
+            );
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),

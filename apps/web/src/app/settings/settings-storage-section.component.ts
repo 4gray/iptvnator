@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     inject,
     signal,
 } from '@angular/core';
@@ -12,6 +13,7 @@ import type { StoragePartKind } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { SettingsStorageFacade } from './settings-storage.facade';
 import {
+    buildStorageReclaim,
     formatStorageBytes,
     STORAGE_CLEARABLE_MIN_BYTES,
     type StorageRow,
@@ -42,6 +44,11 @@ export class SettingsStorageSectionComponent {
     readonly clearableMinBytes = STORAGE_CLEARABLE_MIN_BYTES;
 
     private readonly expanded = signal<ReadonlySet<StoragePartKind>>(new Set());
+    /** One-click clean-ups of rebuildable data, above the list. */
+    readonly reclaim = computed(() => {
+        const view = this.facade.view();
+        return view ? buildStorageReclaim(view) : null;
+    });
     /** Part under the pointer or focus: the bar dims the others. */
     readonly highlighted = signal<StoragePartKind | null>(null);
 

@@ -2,6 +2,7 @@ import type { DownloadItem, RecordingItem } from '@iptvnator/services';
 import type { StoragePart, StorageUsage } from '@iptvnator/shared/interfaces';
 import {
     buildDownloadsPart,
+    buildStorageReclaim,
     buildStorageView,
     formatStorageBytes,
     storageSourceLabel,
@@ -153,5 +154,32 @@ describe('settings storage utils', () => {
             action: 'compact',
             actionLabelKey: 'SETTINGS.STORAGE.COMPACT',
         });
+    });
+
+    it('offers only rebuildable parts above the threshold, largest first', () => {
+        const MB = 1024 * 1024;
+        const usage: StorageUsage = {
+            measuredAt: 1,
+            databaseBytes: 0,
+            dataDirectory: '/synthetic/data',
+            freeDiskBytes: null,
+            parts: [
+                part('xtream', 900 * MB),
+                part('epg', 400 * MB),
+                part('tmdb', 20 * MB),
+                part('image-cache', 15 * MB),
+                part('db-free', 120 * MB),
+            ],
+        };
+        const reclaim = buildStorageReclaim(
+            buildStorageView(usage, part('downloads', 5000 * MB))
+        );
+
+        // Catalogs, guides and downloads cost a re-download or a file.
+        expect(reclaim.rows.map((row) => row.kind)).toEqual([
+            'db-free',
+            'tmdb',
+        ]);
+        expect(reclaim.totalBytes).toBe(140 * MB);
     });
 });

@@ -175,4 +175,38 @@ describe('SettingsStorageSectionComponent', () => {
         fixture.detectChanges();
         expect(host().querySelector('app-state-view')).not.toBeNull();
     });
+
+    it('offers the rebuildable parts as one-click shortcuts', () => {
+        const reclaim = host().querySelector(
+            '[data-test-id="storage-reclaim"]'
+        );
+        const chips = Array.from(
+            host().querySelectorAll<HTMLButtonElement>('.storage-reclaim__chip')
+        );
+
+        expect(reclaim?.textContent).toContain('SETTINGS.STORAGE.CAN_FREE');
+        // The 1 KB browser cache is not worth a shortcut.
+        expect(chips.map((chip) => chip.dataset['part'])).toEqual([
+            'db-free',
+            'tmdb',
+        ]);
+        expect(chips[0].textContent).toContain('64 MB');
+
+        chips[1].click();
+        expect(facade.runAction).toHaveBeenCalledWith(
+            expect.objectContaining({ kind: 'tmdb', action: 'clear-tmdb' })
+        );
+    });
+
+    it('locks the shortcuts and spins the running one while a clean-up runs', () => {
+        facade.busy.set('compact');
+        fixture.detectChanges();
+
+        const chips = Array.from(
+            host().querySelectorAll<HTMLButtonElement>('.storage-reclaim__chip')
+        );
+        expect(chips.every((chip) => chip.disabled)).toBe(true);
+        expect(chips[0].querySelector('mat-spinner')).not.toBeNull();
+        expect(chips[1].querySelector('mat-spinner')).toBeNull();
+    });
 });
