@@ -172,14 +172,28 @@ describe('settings storage utils', () => {
             ],
         };
         const reclaim = buildStorageReclaim(
-            buildStorageView(usage, part('downloads', 5000 * MB))
+            buildStorageView(usage, part('downloads', 5000 * MB)),
+            { ids: [], bytes: 0 }
         );
 
-        // Catalogs, guides and downloads cost a re-download or a file.
-        expect(reclaim.rows.map((row) => row.kind)).toEqual([
+        // Catalogs, guides and unwatched downloads are never offered.
+        expect(reclaim.entries.map((entry) => entry.kind)).toEqual([
             'db-free',
             'tmdb',
         ]);
         expect(reclaim.totalBytes).toBe(140 * MB);
+
+        const withWatched = buildStorageReclaim(
+            buildStorageView(usage, part('downloads', 5000 * MB)),
+            { ids: [1, 2], bytes: 3000 * MB }
+        );
+        expect(withWatched.entries[0]).toEqual({
+            kind: 'downloads',
+            labelKey: 'SETTINGS.STORAGE.WATCHED_DOWNLOADS',
+            bytes: 3000 * MB,
+            count: 2,
+            row: null,
+        });
+        expect(withWatched.totalBytes).toBe(3140 * MB);
     });
 });

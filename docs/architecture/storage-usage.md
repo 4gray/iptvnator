@@ -42,10 +42,10 @@ not walk the download folders.
    bytes of the data volume and the data directory path.
 3. `SettingsStorageFacade` merges the downloads part and builds the view
    (`settings-storage.utils.ts`). `buildStorageReclaim` picks the "Can free"
-   shortcuts above the list: browser cache, unused database space and TMDB
-   metadata, each only from 16 MB. Catalogs, guides and downloads are left
-   out because clearing them costs a re-download or a file. A shortcut runs
-   the same action as its row.
+   shortcuts above the list: browser cache, unused database space, TMDB
+   metadata and watched downloads, each only from 16 MB. Catalogs, guides and
+   unwatched downloads are left out. A part shortcut runs the same action as
+   its row.
 
 ## Clearing
 
@@ -62,6 +62,16 @@ implementation:
   parked data.
 - Browser cache: `clearCache()`, `clearCodeCaches({})` and
   `clearStorageData({ storages: ['shadercache'] })` on the default session.
+
+- Watched downloads: finished `vod` / `episode` downloads whose playback
+  position counts as watched (`isPortalPlaybackWatched`, 90 % or the watched
+  flag) in the active profile, matched by source, content id and type
+  (`settings-storage-watched.ts`). After a confirmation, each goes through
+  `downloadsDeleteWithFile` (`DOWNLOADS_DELETE_WITH_FILE`,
+  `download-file-deletion.ts`): it refuses unfinished, archive and runtime-owned
+  downloads, unlinks only a regular file (`lstat`, links are never followed),
+  treats a missing file as deleted, and removes the row only after the file is
+  gone. Removing a download anywhere else still keeps its finished file.
 
 Deleting rows does not shrink the SQLite file. After a clear, the facade
 re-measures and, when reclaimable space is at least 32 MB, runs
@@ -91,6 +101,7 @@ compaction relies on the SQLite busy timeout.
 
 - `storage-usage.operations.spec.ts` runs against a real temporary SQLite file.
 - `storage.events.spec.ts`, `storage-browser-cache.spec.ts`,
+  `download-file-deletion.spec.ts`, `settings-storage-watched.spec.ts`,
   `settings-storage.utils.spec.ts`, `settings-storage-section.component.spec.ts`,
   `settings-storage.facade.spec.ts` and the `clearCatalog` cases in
   `xtream-refresh-flow.service.spec.ts`.

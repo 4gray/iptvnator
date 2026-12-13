@@ -45,6 +45,8 @@ describe('SettingsStorageSectionComponent', () => {
         load: jest.Mock;
         revealDataDirectory: jest.Mock;
         runAction: jest.Mock;
+        runReclaim: jest.Mock;
+        watched: ReturnType<typeof signal<{ ids: number[]; bytes: number }>>;
         canClearItem: jest.Mock;
         clearItem: jest.Mock;
         isItemLocked: jest.Mock;
@@ -75,6 +77,8 @@ describe('SettingsStorageSectionComponent', () => {
             load: jest.fn().mockResolvedValue(undefined),
             revealDataDirectory: jest.fn(),
             runAction: jest.fn(),
+            runReclaim: jest.fn(),
+            watched: signal({ ids: [] as number[], bytes: 0 }),
             canClearItem: jest.fn(
                 (row: { kind: string }) => row.kind === 'xtream'
             ),
@@ -193,8 +197,11 @@ describe('SettingsStorageSectionComponent', () => {
         expect(chips[0].textContent).toContain('64 MB');
 
         chips[1].click();
-        expect(facade.runAction).toHaveBeenCalledWith(
-            expect.objectContaining({ kind: 'tmdb', action: 'clear-tmdb' })
+        expect(facade.runReclaim).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: 'tmdb',
+                row: expect.objectContaining({ action: 'clear-tmdb' }),
+            })
         );
     });
 
@@ -208,5 +215,19 @@ describe('SettingsStorageSectionComponent', () => {
         expect(chips.every((chip) => chip.disabled)).toBe(true);
         expect(chips[0].querySelector('mat-spinner')).not.toBeNull();
         expect(chips[1].querySelector('mat-spinner')).toBeNull();
+    });
+
+    it('offers watched downloads first when they are the largest', () => {
+        facade.watched.set({ ids: [1, 2], bytes: 900 * MB });
+        fixture.detectChanges();
+
+        const first = host().querySelector<HTMLButtonElement>(
+            '.storage-reclaim__chip'
+        );
+        expect(first?.dataset['part']).toBe('downloads');
+        expect(first?.textContent).toContain('900 MB');
+        facade.busy.set('watched-downloads');
+        fixture.detectChanges();
+        expect(first?.querySelector('mat-spinner')).not.toBeNull();
     });
 });

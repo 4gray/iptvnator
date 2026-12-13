@@ -7,6 +7,7 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { XtreamRefreshFlowService } from '@iptvnator/playlist/shared/ui';
 import {
     DownloadsService,
+    PlaybackPositionRuntimeBridgeService,
     RecordingsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
@@ -23,9 +24,16 @@ import {
     buildDownloadsPart,
     buildStorageView,
     formatStorageBytes,
+    type StorageReclaimEntry,
     type StorageRow,
     type StorageView,
 } from './settings-storage.utils';
+import {
+    deletableDownloads,
+    findWatchedDownloads,
+    NO_WATCHED_DOWNLOADS,
+    type WatchedDownloads,
+} from './settings-storage-watched';
 
 /** Free pages worth a rewrite of the whole file right after a clean-up. */
 export const STORAGE_AUTO_COMPACT_MIN_BYTES = 32 * 1024 * 1024;
@@ -44,6 +52,7 @@ export class SettingsStorageFacade {
     private readonly downloads = inject(DownloadsService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly notifications = inject(NotificationService);
+    private readonly positions = inject(PlaybackPositionRuntimeBridgeService);
     private readonly recordings = inject(RecordingsService);
     private readonly refreshFlow = inject(XtreamRefreshFlowService);
     private readonly router = inject(Router);
@@ -57,6 +66,8 @@ export class SettingsStorageFacade {
         selectAllPlaylistsMeta
     );
     private readonly usage = signal<StorageUsage | null>(null);
+    /** Finished downloads watched to the end, found on every measurement. */
+    readonly watched = signal<WatchedDownloads>(NO_WATCHED_DOWNLOADS);
 
     readonly state = signal<StorageLoadState>('idle');
     /** The running clean-up: a part kind, an item id, or `compact`. */
@@ -111,6 +122,54 @@ export class SettingsStorageFacade {
                 return void this.compactOnRequest();
             case 'manage-downloads':
                 return void this.router.navigate(['/workspace', 'downloads']);
+        }
+    }
+
+    /** A "can free" shortcut: its part's action, or the watched downloads. */
+    runReclaim(entry: StorageReclaimEntry): void {
+        if (entry.row) return this.runAction(entry.row);
+        const { ids, bytes } = this.watched();
+        this.dialogService.openConfirmDialog({
+            title: this.translate.instant(
+                'SETTINGS.STORAGE.DELETE_WATCHED_TITLE'
+            ),
+            subtitle: this.translate.instant(
+                'SETTINGS.STORAGE.WATCHED_DOWNLOADS',
+                { count: ids.length }
+            ),
+            message: this.translate.instant(
+                'SETTINGS.STORAGE.DELETE_WATCHED_MESSAGE',
+                { size: formatStorageBytes(bytes) }
+            ),
+            confirmLabel: this.translate.instant(
+                'SETTINGS.STORAGE.DELETE_FILES'
+            ),
+            tone: 'destructive',
+            onConfirm: () => void this.deleteWatched(ids),
+        });
+    }
+
+    private async deleteWatched(ids: readonly number[]): Promise<void> {
+        if (this.busy()) return;
+        const before = this.view()?.totalBytes ?? 0;
+        this.busy.set('watched-downloads');
+        try {
+            let failed = 0;
+            for (const id of ids) {
+                const result = await window.electron
+                    .downloadsDeleteWithFile(id)
+                    .catch(() => null);
+                if (!result?.success) failed += 1;
+            }
+            await this.measure();
+            if (failed > 0) {
+                return this.notifications.error(
+                    'SETTINGS.STORAGE.CLEAR_FAILED'
+                );
+            }
+            this.reportFreed(before);
+        } finally {
+            this.busy.set(null);
         }
     }
 
@@ -290,6 +349,29 @@ export class SettingsStorageFacade {
         }
     }
 
+    /** Asks each source with finished downloads for its watch progress. */
+    private async findWatched(): Promise<WatchedDownloads> {
+        if (!this.runtime.supportsDeletingDownloadFiles) {
+            return NO_WATCHED_DOWNLOADS;
+        }
+        const downloads = this.downloads.downloads();
+        const sources = [
+            ...new Set(deletableDownloads(downloads).map((d) => d.playlistId)),
+        ];
+        try {
+            const positions = await Promise.all(
+                sources.map((id) => this.positions.getAllPlaybackPositions(id))
+            );
+            return findWatchedDownloads(
+                downloads,
+                new Map(sources.map((id, index) => [id, positions[index]]))
+            );
+        } catch (error) {
+            console.error('[Storage] Reading watch progress failed:', error);
+            return NO_WATCHED_DOWNLOADS;
+        }
+    }
+
     private async measure(): Promise<StorageUsage | null> {
         const bridge = this.bridge;
         if (!bridge) return null;
@@ -300,6 +382,7 @@ export class SettingsStorageFacade {
                 this.recordings.loadRecordings(),
             ]);
             this.usage.set(usage);
+            this.watched.set(await this.findWatched());
             return usage;
         } catch (error) {
             console.error('[Storage] Measuring disk usage failed:', error);

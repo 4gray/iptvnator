@@ -3,6 +3,7 @@ type: feature
 area: settings
 ---
 
-The Storage section offers one-click shortcuts for space that comes back on
-its own: browser cache, unused database space and metadata. The browser cache
-now also counts and clears compiled scripts and graphics shaders.
+The Storage section offers one-click shortcuts to free space: browser cache,
+unused database space, metadata, and downloads you have watched to the end,
+which are deleted from disk after you confirm. The browser cache now also
+counts and clears compiled scripts and graphics shaders.

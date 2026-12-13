@@ -16,6 +16,7 @@ import {
     buildStorageReclaim,
     formatStorageBytes,
     STORAGE_CLEARABLE_MIN_BYTES,
+    type StorageReclaimEntry,
     type StorageRow,
 } from './settings-storage.utils';
 
@@ -47,7 +48,7 @@ export class SettingsStorageSectionComponent {
     /** One-click clean-ups of rebuildable data, above the list. */
     readonly reclaim = computed(() => {
         const view = this.facade.view();
-        return view ? buildStorageReclaim(view) : null;
+        return view ? buildStorageReclaim(view, this.facade.watched()) : null;
     });
     /** Part under the pointer or focus: the bar dims the others. */
     readonly highlighted = signal<StoragePartKind | null>(null);
@@ -75,6 +76,12 @@ export class SettingsStorageSectionComponent {
             row.action !== 'manage-downloads' &&
             row.bytes < STORAGE_CLEARABLE_MIN_BYTES
         );
+    }
+
+    isReclaimBusy(entry: StorageReclaimEntry): boolean {
+        return entry.row
+            ? this.isRowBusy(entry.row)
+            : this.facade.busy() === 'watched-downloads';
     }
 
     isRowBusy(row: StorageRow): boolean {

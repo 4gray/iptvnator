@@ -6,6 +6,7 @@ import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { XtreamRefreshFlowService } from '@iptvnator/playlist/shared/ui';
 import {
     DownloadsService,
+    PlaybackPositionRuntimeBridgeService,
     RecordingsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
@@ -60,6 +61,7 @@ describe('SettingsStorageFacade', () => {
         storageCompactDatabase: jest.Mock;
         storageClearImageCache: jest.Mock;
         storageRevealDataDirectory: jest.Mock;
+        downloadsDeleteWithFile: (id: number) => unknown;
     };
     let notifications: { success: jest.Mock; error: jest.Mock };
     let dialog: { openConfirmDialog: jest.Mock };
@@ -68,6 +70,8 @@ describe('SettingsStorageFacade', () => {
     let refreshFlow: { clearCatalog: jest.Mock };
     let router: { navigate: jest.Mock };
     let confirmed: Promise<void> | undefined;
+    let positions: { getAllPlaybackPositions: jest.Mock };
+    let deleteDownloadWithFile: jest.Mock;
     let supported: boolean;
 
     const row = (kind: StorageRow['kind']) => {
@@ -96,6 +100,7 @@ describe('SettingsStorageFacade', () => {
                 .fn()
                 .mockResolvedValue({ success: true }),
             storageRevealDataDirectory: jest.fn(),
+            downloadsDeleteWithFile: (id: number) => deleteDownloadWithFile(id),
         };
         window.electron = bridge as unknown as typeof window.electron;
         notifications = { success: jest.fn(), error: jest.fn() };
@@ -113,6 +118,17 @@ describe('SettingsStorageFacade', () => {
         tmdb = { clear: jest.fn().mockResolvedValue(3) };
         refreshFlow = { clearCatalog: jest.fn().mockResolvedValue(true) };
         router = { navigate: jest.fn() };
+        positions = {
+            getAllPlaybackPositions: jest.fn().mockResolvedValue([
+                {
+                    contentXtreamId: 77,
+                    contentType: 'vod',
+                    positionSeconds: 5300,
+                    durationSeconds: 5400,
+                },
+            ]),
+        };
+        deleteDownloadWithFile = jest.fn().mockResolvedValue({ success: true });
 
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -140,6 +156,7 @@ describe('SettingsStorageFacade', () => {
                         get supportsStorageUsage() {
                             return supported;
                         },
+                        supportsDeletingDownloadFiles: true,
                     },
                 },
                 {
@@ -152,6 +169,9 @@ describe('SettingsStorageFacade', () => {
                         downloads: signal([
                             {
                                 id: 1,
+                                playlistId: 'synthetic-a',
+                                xtreamId: 77,
+                                contentType: 'vod',
                                 title: 'Synthetic Movie',
                                 status: 'completed',
                                 filePath: '/synthetic/movie.mp4',
@@ -160,6 +180,10 @@ describe('SettingsStorageFacade', () => {
                         ]),
                         loadDownloads: jest.fn().mockResolvedValue(undefined),
                     },
+                },
+                {
+                    provide: PlaybackPositionRuntimeBridgeService,
+                    useValue: positions,
                 },
                 {
                     provide: RecordingsService,
@@ -453,5 +477,80 @@ describe('SettingsStorageFacade', () => {
             '/workspace',
             'downloads',
         ]);
+    });
+
+    it('finds downloads watched to the end and deletes them with their files', async () => {
+        bridge.storageGetUsage.mockResolvedValue(usageOf({ epg: 20 * MB }));
+        await facade.load();
+
+        expect(positions.getAllPlaybackPositions).toHaveBeenCalledWith(
+            'synthetic-a'
+        );
+        expect(facade.watched()).toEqual({ ids: [1], bytes: 5 * MB });
+
+        facade.runReclaim({
+            kind: 'downloads',
+            labelKey: 'SETTINGS.STORAGE.WATCHED_DOWNLOADS',
+            bytes: 5 * MB,
+            count: 1,
+            row: null,
+        });
+        await settle();
+
+        expect(dialog.openConfirmDialog).toHaveBeenCalledWith(
+            expect.objectContaining({ tone: 'destructive' })
+        );
+        expect(deleteDownloadWithFile).toHaveBeenCalledWith(1);
+        expect(facade.busy()).toBeNull();
+    });
+
+    it('reports a file that could not be deleted', async () => {
+        bridge.storageGetUsage.mockResolvedValue(usageOf({ epg: 20 * MB }));
+        await facade.load();
+        deleteDownloadWithFile.mockResolvedValue({
+            success: false,
+            error: 'synthetic',
+        });
+
+        facade.runReclaim({
+            kind: 'downloads',
+            labelKey: 'SETTINGS.STORAGE.WATCHED_DOWNLOADS',
+            bytes: 5 * MB,
+            count: 1,
+            row: null,
+        });
+        await settle();
+
+        expect(notifications.error).toHaveBeenCalledWith(
+            'SETTINGS.STORAGE.CLEAR_FAILED'
+        );
+    });
+
+    it('runs the part action behind a part shortcut', async () => {
+        bridge.storageGetUsage.mockResolvedValue(
+            usageOf({ 'image-cache': 40 * MB })
+        );
+        await facade.load();
+
+        facade.runReclaim({
+            kind: 'image-cache',
+            labelKey: 'x',
+            bytes: 40 * MB,
+            row: row('image-cache'),
+        });
+        await settle();
+
+        expect(bridge.storageClearImageCache).toHaveBeenCalled();
+    });
+
+    it('treats unreadable watch progress as nothing watched', async () => {
+        jest.spyOn(console, 'error').mockImplementation();
+        positions.getAllPlaybackPositions.mockRejectedValue(
+            new Error('synthetic')
+        );
+        bridge.storageGetUsage.mockResolvedValue(usageOf({ epg: 20 * MB }));
+        await facade.load();
+
+        expect(facade.watched()).toEqual({ ids: [], bytes: 0 });
     });
 });
