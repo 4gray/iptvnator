@@ -591,6 +591,78 @@ channels); nothing crosses IPC for it.
 changes through the whole-document path again; fields already saved stay in
 effect. Remove within two releases.
 
+## M3U channel search index (Electron)
+
+Global search used to parse the document of every M3U playlist whose text
+contained the term, on every search and every further page. It now reads a
+channel index next to the documents, which stay the source of truth.
+
+- `m3u_search_fts` (FTS5, trigram) holds one row per channel: name,
+  `tvg.name` and group title folded by `normalizeSearchMatchText`, and the
+  channel as search returns it (no `raw`). A playlist's rows are one
+  contiguous rowid range, recorded in `m3u_search_index` with a state
+  (`m3u-search-index-table.ts` in the shared database library).
+- `searchM3uChannels` (`m3u-search-index.operations.ts`) answers in one SQL
+  statement: channels of playlists with a ready index, plus every other
+  M3U playlist with its document when the document prefilter matches.
+  Those are scored from the document as before. Both go through
+  `scoreSearchTextMatch` and keep the first 5,000 matches in playlist
+  (name, id) and channel order, so ranking and paging are unchanged.
+- The index query can only return too much: a match needs every folded
+  token of the term inside one field, and the trigram query asks for the
+  tokens of three characters or more anywhere in the row. A term with
+  shorter tokens only uses LIKE on the same fields. Because the index is
+  folded, a term without accents now finds an accented name ("eclair" finds
+  "Éclair"), which the scorer always accepted but the document prefilter
+  (ASCII-only LIKE) did not let through. A playlist read from its document
+  still has that limit.
+- Triggers on `playlist_payloads` mark a playlist's range stale on every
+  insert, update of the document and delete, including by a release that
+  does not know the index. A document in the `playlists.payload` column is
+  never read from the index. Hidden groups come from
+  `playlist_document_meta` when present, otherwise from the copy taken at
+  build time.
+- The database worker builds in the background
+  (`workers/m3u-search-index-build.ts`, `M3uSearchIndexBuilder`): a
+  playlist document write or a search that met an unindexed playlist
+  signals it, and two seconds after the last signal it removes stale
+  ranges and indexes playlists in steps of 5,000 channels, answering
+  requests between steps. Deleting a playlist signals it too, so the
+  removed playlist's channels do not stay in the index. A playlist is `Building` from before its
+  document is read; a write in between flips it to stale and the build
+  starts over. Nothing runs at startup: after an update the first search
+  reads documents and starts the build.
+
+Measured with `journeys-search-large` (40 M3U playlists, 192,000 channels,
+next to the large Xtream catalogs; medians of five, 10-core Mac,
+2026-12-10), same build with and without the kill switch:
+
+| | Documents | Index |
+| --- | ---: | ---: |
+| `dbGlobalSearch` duration | 353 ms | 11 ms |
+| Last key to results settled (includes the 300 ms debounce) | 718 ms | 383 ms |
+
+In the worker alone, on 13 playlists with 300,000 channels (one search,
+first page; the second page costs the same):
+
+| Term | Documents | Index |
+| --- | ---: | ---: |
+| Common word | 511 ms | 16 ms |
+| Two words | 650 ms | 31 ms |
+| One channel | 241 ms | 0.8 ms |
+| No match | 176 ms | 0.1 ms |
+| Two characters | 545 ms | 48 ms |
+| Group title and a short number | 630 ms | 199 ms |
+
+Building those 300,000 channels took 1.8 s in 74 steps (median 27 ms,
+longest 85 ms: parsing the 100,000-channel document) and added 179 MB to a
+171 MB database. The last row is the remaining cost: a term whose only
+long token is in every row ("group") is scored row by row until 5,000
+match.
+
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` at Electron launch reads every
+playlist from its document and builds nothing. Remove within two releases.
+
 ## Playlist Refresh And Startup Auto-Update (Electron)
 
 Catalog reads through `PlaylistsService.getPlaylist()` join the per-playlist

@@ -1,3 +1,4 @@
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 import { eq, sql } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
@@ -257,5 +258,7 @@ export async function deletePlaylist(
         await deleteCollectedPlaylistRows(db, playlistId, collection, control);
     }
 
+    // The triggers marked the playlist's search index rows stale.
+    signalM3uSearchIndexWork();
     return { success: true };
 }

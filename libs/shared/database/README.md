@@ -219,6 +219,14 @@ the table cannot leave stale fields behind. Both are created by
 `CREATE_TABLE_STATEMENTS`; there is nothing to migrate, an existing profile
 simply has no rows.
 
+`m3u_search_index` and the FTS5 table `m3u_search_fts`
+(`m3u-search-index-table.ts`) are the channel index of global search over
+M3U playlists, derived from the documents in `playlist_payloads` by the
+Electron database worker. Triggers on `playlist_payloads` mark a
+playlist's rows stale whenever its document is written or removed. The
+tables are created empty by `CREATE_TABLE_STATEMENTS`; other runtimes never
+fill or read them.
+
 - The move copies each M3U row's `payload` into the table and sets the column
   to NULL in one transaction. It probes first, so later starts pay one read.
   Moving 71 MB of documents took about 0.5 s; the freed pages are reused, the

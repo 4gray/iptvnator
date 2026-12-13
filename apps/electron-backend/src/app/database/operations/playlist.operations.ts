@@ -1,3 +1,4 @@
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 import { reconcileCompletedFavoriteCatalog } from './favorite-catalog';
 import {
     beginHistoryRecovery,
@@ -574,5 +575,6 @@ export async function deleteAllPlaylists(
 
     deleteHistoryRecovery(db);
     deleteExplicitCategoryVisibility(db);
+    signalM3uSearchIndexWork();
     return { success: true };
 }

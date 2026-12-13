@@ -2138,6 +2138,34 @@ opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
 audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
 
+## J4 on a large library (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`
+runs `search-large`: J4's typed search and record
+(`measureSearchJourney`, `toSearchIterationRecord`) on the large-library
+profile of `launch-large`, whose 40 M3U playlists hold 192,000 channels.
+J4's own profile has four M3U channels, so it cannot see the M3U arm of
+global search. The query is `29999`: it matches one channel in each of the
+four 30,000-channel playlists and no Xtream title, so the scan cannot stop
+early at the 5,000-match limit.
+
+Before the iterations `search-large-index-seed.ts` builds the profile's
+M3U search index with the app's own builder (under Electron as Node, like
+the profile generator): the app builds it in the background two seconds
+after the first search, which an iteration never reaches. With
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` the step is skipped and the run
+measures the document scan. `evidence.searchIndex` of every iteration says
+which (`{ disabled: true }` or the built playlists and channels).
+
+The number to read is `evidence.finalQuery.durationMs`, the
+`dbGlobalSearch` call of the final term; `lastKeystrokeToSettledMs`
+contains it plus the 300 ms debounce. Both are wall-clock: the scan's work
+is parsing in the worker, which no deterministic counter of the harness
+sees (`renderer.sqlStatementsPerSearch` is the same either way). The
+journey is skipped by the default `journeys` target unless
+`IPTVNATOR_JOURNEY_SEARCH_LARGE=1`; it is not in PR CI or the ratchet.
+Results: [M3U channel search index](m3u-playlist-module.md#m3u-channel-search-index-electron).
+
 ## M3U favorite mutation baseline (opt-in)
 
 `pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites`

@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/shared/database';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 
 const { playlists } = schema;
 
@@ -80,6 +81,7 @@ export function writePlaylistRow(
             .run();
     }
     if (external) {
+        signalM3uSearchIndexWork();
         tx.insert(playlistPayloads)
             .values({ playlistId: row.id, payload: document })
             .onConflictDoUpdate({

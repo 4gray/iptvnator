@@ -993,15 +993,18 @@ Xtream search now guards against stale async responses:
 This prevents an older worker response from repainting over a newer query or a
 cleared search state.
 
-Global M3U search uses a raw JSON payload prefilter to reduce SQLite LIKE
-work. The worker parses candidate playlists and scores the channel name,
-`tvg.name` and group title. It reads candidates in batches of 5,000, ordered by
-playlist name and ID, until it exhausts the candidates or reaches the same cap on
-scored channels. Matches in stream URLs or other metadata can fill a batch
-without hiding a later result.
+Global M3U search reads a channel index (`m3u_search_fts`) that the worker
+builds in the background from the stored documents, and falls back to the
+document of any playlist whose index is not ready: a raw JSON prefilter
+(SQLite LIKE) selects those documents, the worker parses them and scores
+the channel name, `tvg.name` and group title. Either way it keeps the first
+5,000 scored channels in playlist name, ID and channel order, in one SQL
+statement per search. Contract, measurements and the
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` switch:
+[M3U channel search index](m3u-playlist-module.md#m3u-channel-search-index-electron).
 
 Restart Electron with `IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER=1` to use the
-field-wrapped SQL patterns with the same candidate paging. Remove this
+field-wrapped SQL patterns in the document prefilter. Remove this
 switch within two releases of its introduction.
 
 ### Xtream type-aware content lookup
