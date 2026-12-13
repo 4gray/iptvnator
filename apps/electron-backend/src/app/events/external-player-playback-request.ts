@@ -132,10 +132,8 @@ let launchOrder: Promise<unknown> = Promise.resolve();
  * and replace the later one. Call synchronously when the request arrives.
  */
 export function inSelectionOrder<T>(work: Promise<T>): Promise<T> {
-    const ordered = launchOrder.then(
-        () => work,
-        () => work
-    );
+    const ordered = launchOrder.then(() => work);
+    // Never rejects, so a failed request cannot block the ones after it.
     launchOrder = ordered.catch(() => undefined);
     return ordered;
 }
