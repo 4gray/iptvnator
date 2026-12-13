@@ -337,6 +337,7 @@
             "MAC_ADDRESS_ERROR": "12 onaltılık basamaktan oluşan bir MAC adresi girin, örneğin 00:1A:79:12:34:56.",
             "SERIAL_NUMBER": "Seri numarası (isteğe bağlı)",
             "SERIAL_NUMBER_HINT": "Sağlayıcıya zaten kayıtlıysa kullanın",
+            "DERIVE_SERIAL_NUMBER": "MAC adresinden seri numarası oluştur (MD5, StbEmu gibi)",
             "DEVICE_ID_1": "Cihaz kimliği 1 (isteğe bağlı)",
             "DEVICE_ID_2": "Cihaz kimliği 2 (isteğe bağlı)",
             "DEVICE_ID_HINT": "64 onaltılık karakter - sağlayıcı belirli bir cihaz kimliği gerektiriyorsa kullanın",

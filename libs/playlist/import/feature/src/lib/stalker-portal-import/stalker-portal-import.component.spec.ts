@@ -714,6 +714,63 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 'C6BA0906206A93A6CC4B6C2E94AC92EBC1A217784B692979DB373FABE0B3D2F5',
         };
 
+        it('fills the serial with the StbEmu-compatible MD5 prefix on request', async () => {
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
+
+            await component.deriveSerialNumber();
+
+            expect(component.form.controls.serialNumber.value).toBe(
+                '3BE6C85E09E11'
+            );
+        });
+
+        it('discards a serial whose MAC changed or that the user overrode meanwhile', async () => {
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
+            const changedMac = component.deriveSerialNumber();
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CD' });
+            await changedMac;
+            expect(component.form.controls.serialNumber.value).toBe('');
+
+            const overridden = component.deriveSerialNumber();
+            component.form.controls.serialNumber.setValue('MANUAL');
+            await overridden;
+            expect(component.form.controls.serialNumber.value).toBe('MANUAL');
+
+            const cleared = component.deriveSerialNumber();
+            component.clearForm();
+            await cleared;
+            expect(component.form.controls.serialNumber.value).toBe('');
+        });
+
+        it('waits for a pending serial prefill before authenticating', async () => {
+            component.form.patchValue({
+                title: 'Synthetic Portal',
+                macAddress: '00:1A:79:AA:BB:CC',
+                portalUrl: 'https://portal.example.com/stalker_portal/c',
+            });
+
+            void component.deriveSerialNumber();
+            await component.addPlaylist();
+
+            expect(portalDiscovery.discover).toHaveBeenCalledWith(
+                'https://portal.example.com/stalker_portal/c',
+                '00:1A:79:AA:BB:CC',
+                expect.objectContaining({ serialNumber: '3BE6C85E09E11' }),
+                expect.anything()
+            );
+        });
+
+        it('leaves the serial alone when the MAC is invalid', async () => {
+            component.form.patchValue({
+                macAddress: 'invalid',
+                serialNumber: 'KEEP',
+            });
+
+            await component.deriveSerialNumber();
+
+            expect(component.form.controls.serialNumber.value).toBe('KEEP');
+        });
+
         it('fills both device IDs with the StbEmu-compatible pair', async () => {
             component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
 

@@ -337,6 +337,7 @@
             "MAC_ADDRESS_ERROR": "00:1A:79:12:34:56のような、12桁の16進数からなるMACアドレスを入力してください。",
             "SERIAL_NUMBER": "シリアル番号（任意）",
             "SERIAL_NUMBER_HINT": "プロバイダーに登録済みの場合に使用",
+            "DERIVE_SERIAL_NUMBER": "MACアドレスからシリアル番号を生成（StbEmuと同じMD5）",
             "DEVICE_ID_1": "デバイスID 1（任意）",
             "DEVICE_ID_2": "デバイスID 2（任意）",
             "DEVICE_ID_HINT": "16進64文字。プロバイダーが特定のデバイスIDを要求する場合に使用",

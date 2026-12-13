@@ -337,6 +337,7 @@
             "MAC_ADDRESS_ERROR": "Adjon meg 12 hexadecimális számjegyből álló MAC-címet, például 00:1A:79:12:34:56.",
             "SERIAL_NUMBER": "Sorozatszám (nem kötelező)",
             "SERIAL_NUMBER_HINT": "Akkor használja, ha az eszköz már regisztrálva van a szolgáltatónál",
+            "DERIVE_SERIAL_NUMBER": "Sorozatszám generálása a MAC-címből (MD5, mint az StbEmu)",
             "DEVICE_ID_1": "1. eszközazonosító (nem kötelező)",
             "DEVICE_ID_2": "2. eszközazonosító (nem kötelező)",
             "DEVICE_ID_HINT": "64 hexadecimális karakter – csak akkor adja meg, ha a szolgáltató meghatározott eszközazonosítót kér",

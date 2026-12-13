@@ -178,7 +178,7 @@ also rejects a mismatch between the patched and installed version.
 Native addon builds additionally require the root `node-gyp` devDependency;
 see [runtime staging](embedded-mpv-native.md#runtime-staging) before removing it.
 
-## mpegts.js loader abort patch
+## mpegts.js patch
 
 `mpegts.js` 1.8.2 is patched in `patches/mpegts.js@1.8.2.patch`. Its
 `FetchStreamLoader.abort()` skipped `AbortController.abort()` while buffering on
@@ -195,6 +195,16 @@ file carries that whole line twice.
 Run `pnpm run deps:mpegts:test` after mpegts.js updates; CI runs it too. It
 rejects a version with no patch entry and a bundle that still carries the
 buffering guard. Retire the patch once mpegts.js aborts a buffering fetch itself.
+
+The same patch also filters HEVC NAL units in `parseH265Payload`
+(`src/demux/ts-demuxer.ts` and the bundle): units with
+`nuh_temporal_id_plus1 == 0` or `nuh_layer_id != 0` are dropped before
+remuxing. Some restreamers append a stray `09 30` (an H.264 access unit
+delimiter) to every HEVC frame; ffmpeg ignores it, but Chromium's HEVC decoder
+fails the whole stream with `MEDIA_ERR_DECODE`. `deps:mpegts:test` checks the
+bundle keeps the filter, and `mpegts-hevc-stray-nal.e2e.ts` plays a synthetic
+fixture with such units (skipped where Chromium has no HEVC decoder). Retire
+this part once mpegts.js skips invalid NAL units itself.
 
 `apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts` also checks the
 behavior in the real Electron app: a local server sends valid MPEG-TS media,

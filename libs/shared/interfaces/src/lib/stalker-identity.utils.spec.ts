@@ -1,4 +1,20 @@
-import { deriveStalkerDeviceIdsFromMac } from './stalker-identity.utils';
+import {
+    deriveStalkerDeviceIdsFromMac,
+    deriveStalkerSerialNumberFromMac,
+} from './stalker-identity.utils';
+
+describe('deriveStalkerSerialNumberFromMac', () => {
+    // Literal reference value: first 13 chars of uppercase MD5(MAC), as
+    // StbEmu-style clients send it.
+    it('derives the reference MD5 serial from any MAC spelling', async () => {
+        await expect(
+            deriveStalkerSerialNumberFromMac('00-1a-79-ab-cd-ef')
+        ).resolves.toBe('FA30BAAEA4EE0');
+        await expect(
+            deriveStalkerSerialNumberFromMac('invalid')
+        ).resolves.toBeNull();
+    });
+});
 
 describe('deriveStalkerDeviceIdsFromMac', () => {
     const originalCrypto = Object.getOwnPropertyDescriptor(
