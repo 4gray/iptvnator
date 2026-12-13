@@ -6,6 +6,7 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NgComponentOutlet } from '@angular/common';
 import { By } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -16,6 +17,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import { WorkspaceShellContextSidebarComponent } from './workspace-shell-context-sidebar.component';
+import { WorkspaceContextPanelLoader } from './workspace-context-panel-loader.service';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceFavoriteFoldersPanelComponent } from '../../../workspace-context-panel/workspace-favorite-folders-panel.component';
 
@@ -87,6 +89,13 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             imports: [WorkspaceShellContextSidebarComponent],
             providers: [
                 {
+                    provide: WorkspaceContextPanelLoader,
+                    useValue: {
+                        component: signal(MockWorkspaceContextPanelComponent),
+                        load: jest.fn(() => Promise.resolve()),
+                    },
+                },
+                {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: { close: jest.fn(), isOpen: drawerOpen },
                 },
@@ -114,9 +123,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             .overrideComponent(WorkspaceShellContextSidebarComponent, {
                 set: {
                     imports: [
+                        NgComponentOutlet,
                         MatIcon,
                         MockResizableDirective,
-                        MockWorkspaceContextPanelComponent,
                         MockWorkspaceCollectionContextPanelComponent,
                         WorkspaceFavoriteFoldersPanelComponent,
                         MockWorkspaceSettingsContextPanelComponent,

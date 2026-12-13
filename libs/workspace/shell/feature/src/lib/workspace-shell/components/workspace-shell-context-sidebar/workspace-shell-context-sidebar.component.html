@@ -48,11 +48,12 @@
                 [defaultWidth]="300"
                 storageKey="sidebar-width"
             >
-                @defer (on immediate) {
-                    <app-workspace-context-panel
-                        #contextPanel
-                        [context]="context"
-                        [section]="section"
+                @if (contextPanelComponent(); as panel) {
+                    <ng-container
+                        *ngComponentOutlet="
+                            panel;
+                            inputs: { context: context, section: section }
+                        "
                     />
                 }
             </aside>

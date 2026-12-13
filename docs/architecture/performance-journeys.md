@@ -1609,7 +1609,13 @@ playback dock). The context sidebar is the exception: its `<aside>` renders
 with the route, so the layout width is there in the first frame, and only
 the panel inside it is deferred. Deferring the whole sidebar shifted the
 sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
-open-source journey).
+open-source journey). The route context panel of the portal routes is not a
+`@defer` block either: a deferred block renders one async turn after it is
+created, which added a change-detection tick to the open-source journey.
+`WorkspaceContextPanelLoader` starts its import with the first navigation
+after startup and the sidebar renders it through `NgComponentOutlet`, so it
+is normally loaded before the portal route renders and paints in the same
+pass.
 
 Two traps undo that. A component or pipe used only inside `@defer` is loaded
 through a dynamic import of its import path: from a library barrel that pulls
