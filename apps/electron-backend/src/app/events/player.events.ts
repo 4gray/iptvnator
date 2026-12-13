@@ -18,10 +18,7 @@ import {
     resolveExternalPlayerLaunchContext as resolveLaunchContext,
 } from './external-player-launch-context';
 import { externalPlayerAvailable } from './external-player-availability';
-import {
-    adaptExternalStreamUserAgent,
-    inSelectionOrder,
-} from './external-player-playback-request';
+import { launchExternalPlayer } from './external-player-launch';
 import {
     externalPlayerSessions,
     traceExternalPlayer,
@@ -110,24 +107,24 @@ ipcMain.handle(
         launchId?: string,
         requestId?: string
     ) => {
-        const request = await inSelectionOrder(
-            waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH)).then(() =>
-                adaptExternalStreamUserAgent({
-                    url,
-                    title,
-                    thumbnail,
-                    userAgent,
-                    referer,
-                    origin,
-                    contentInfo,
-                    startTime,
-                    headers,
-                    launchId,
-                    requestId,
-                })
-            )
+        return launchExternalPlayer(
+            'mpv',
+            waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH)),
+            {
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            },
+            openMpvPlayer
         );
-        return openMpvPlayer(request);
     }
 );
 
@@ -162,24 +159,24 @@ ipcMain.handle(
         launchId?: string,
         requestId?: string
     ) => {
-        const request = await inSelectionOrder(
-            waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH)).then(() =>
-                adaptExternalStreamUserAgent({
-                    url,
-                    title,
-                    thumbnail,
-                    userAgent,
-                    referer,
-                    origin,
-                    contentInfo,
-                    startTime,
-                    headers,
-                    launchId,
-                    requestId,
-                })
-            )
+        return launchExternalPlayer(
+            'vlc',
+            waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH)),
+            {
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            },
+            openVlcPlayer
         );
-        return openVlcPlayer(request);
     }
 );
 

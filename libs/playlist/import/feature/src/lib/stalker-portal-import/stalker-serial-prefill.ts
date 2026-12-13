@@ -17,7 +17,10 @@ type SerialControls = {
  */
 export class StalkerSerialPrefill {
     private generation = 0;
-    /** The prefill in flight, if any; `null` keeps the import's timing. */
+    /**
+     * The prefill in flight, if any; `null` keeps the import's timing. It
+     * never rejects and clears itself, so a failed digest cannot block Add.
+     */
     pending: Promise<void> | null = null;
 
     run({ macAddress, serialNumber }: SerialControls): Promise<void> {
@@ -34,12 +37,18 @@ export class StalkerSerialPrefill {
                 serialNumber.setValue(serial);
             }
         });
-        this.pending = pending;
+        const tracked: Promise<void> = pending
+            .catch(() => undefined)
+            .then(() => {
+                if (this.pending === tracked) this.pending = null;
+            });
+        this.pending = tracked;
         return pending;
     }
 
     /** Makes the prefill in flight a no-op (the form was cleared). */
     invalidate(): void {
         this.generation += 1;
+        this.pending = null;
     }
 }

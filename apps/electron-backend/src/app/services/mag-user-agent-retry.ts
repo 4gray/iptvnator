@@ -106,6 +106,13 @@ async function probeStatus(
     }
 }
 
+/** Whether a launch with this UA may wait for a pre-launch probe. */
+export function mayProbeStreamUserAgent(
+    userAgent: string | undefined
+): boolean {
+    return !!userAgent && QT_EMBEDDED_USER_AGENT.test(userAgent);
+}
+
 /**
  * External players cannot be redirected mid-request, so their UA is chosen
  * before launch: an origin already known to refuse the QtEmbedded UA gets the
@@ -119,7 +126,7 @@ export async function resolveExternalStreamUserAgent(
     userAgent: string | undefined,
     headers: Record<string, string> = {}
 ): Promise<string | undefined> {
-    if (!userAgent || !QT_EMBEDDED_USER_AGENT.test(userAgent)) {
+    if (!userAgent || !mayProbeStreamUserAgent(userAgent)) {
         return userAgent;
     }
     let origin: string;
