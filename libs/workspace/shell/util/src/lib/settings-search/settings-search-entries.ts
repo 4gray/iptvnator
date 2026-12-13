@@ -181,6 +181,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['epg'],
     },
     {
+        id: 'prefer-epg-channel-logos',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.PREFER_EPG_CHANNEL_LOGOS_TITLE',
+        descriptionKey: 'SETTINGS.PREFER_EPG_CHANNEL_LOGOS_HINT',
+        keywords: ['epg', 'xmltv', 'logo', 'icon', 'channel'],
+        requires: ['epg'],
+    },
+    {
         id: 'epg-clear-data',
         fallbackId: 'epg-enabled',
         section: 'epg',

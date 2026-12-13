@@ -340,6 +340,40 @@
 
             <section class="settings-section">
                 <div class="settings-section__header">
+                    <h3>{{ 'SETTINGS.CARD_CHANNEL_LOGOS' | translate }}</h3>
+                </div>
+                <div class="settings-card">
+                    <div
+                        class="setting-item"
+                        data-setting-id="prefer-epg-channel-logos"
+                    >
+                        <div class="setting-item__meta">
+                            <h4 id="prefer-epg-channel-logos-label">
+                                {{
+                                    'SETTINGS.PREFER_EPG_CHANNEL_LOGOS_TITLE'
+                                        | translate
+                                }}
+                            </h4>
+                            <p>
+                                {{
+                                    'SETTINGS.PREFER_EPG_CHANNEL_LOGOS_HINT'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                formControlName="preferEpgChannelLogos"
+                                aria-labelledby="prefer-epg-channel-logos-label"
+                                data-test-id="toggle-prefer-epg-channel-logos"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="settings-section">
+                <div class="settings-section__header">
                     <h3>{{ 'SETTINGS.CARD_XTREAM_PLAYLISTS' | translate }}</h3>
                 </div>
                 <div class="settings-card">

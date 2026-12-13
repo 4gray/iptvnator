@@ -1,7 +1,10 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+import {
+    EpgRuntimeBridgeService,
+    injectGuideChannelLogos,
+} from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
@@ -67,6 +70,9 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly notifications = inject(NotificationService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly logos = injectGuideChannelLogos<EpgGuideChannel>(
+        (row) => row.epgKey
+    );
     private readonly translate = inject(TranslateService);
 
     private readonly inputs = signal<M3uEpgGuideInputs | null>(null);
@@ -293,9 +299,13 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         }
     }
 
+    /** `logoUrl` is the playlist's tvg-logo; guide icons arrive per window. */
+    readonly channelLogo = this.logos.logo;
+
     async loadPrograms(
         window: EpgGuideWindow
     ): Promise<Map<string, EpgProgram[]>> {
+        this.logos.request(window.channels);
         const keyed = this.keyedChannels(window.channels);
         const result = new Map<string, EpgProgram[]>();
         if (keyed.length === 0) {

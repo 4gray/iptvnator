@@ -135,7 +135,12 @@ export function createSettingsForm(
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
         collectionScope: 'switch' as CollectionScopeSetting,
-        ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
+        ...(supportsEpg
+            ? {
+                  preferUploadedEpgOverXtream: false,
+                  preferEpgChannelLogos: false,
+              }
+            : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
             ? {
@@ -166,6 +171,7 @@ export function createSettingsForm(
             'epgViewMode',
             'epgOffsetMinutes',
             'preferUploadedEpgOverXtream',
+            'preferEpgChannelLogos',
         ]) {
             const control = form.get(name);
             if (enabled) control?.enable({ emitEvent: false });
@@ -295,13 +301,16 @@ export function createSettingsFromFormValue(
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
-        collectionScope:
-            value.collectionScope === 'all' ? 'all' : 'switch',
+        collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
         preferUploadedEpgOverXtream:
             value.preferUploadedEpgOverXtream ??
             currentSettings.preferUploadedEpgOverXtream ??
+            false,
+        preferEpgChannelLogos:
+            value.preferEpgChannelLogos ??
+            currentSettings.preferEpgChannelLogos ??
             false,
         epgViewMode:
             value.epgViewMode ?? currentSettings.epgViewMode ?? 'timeline',

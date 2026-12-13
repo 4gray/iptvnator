@@ -4,10 +4,12 @@ import {
     Injectable,
     linkedSignal,
     signal,
+    untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { sortPortalChannelItems } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { injectGuideChannelLogos } from '@iptvnator/epg/data-access';
 import {
     EpgSourceSettingsService,
     injectTranslationTick,
@@ -23,6 +25,7 @@ import type {
     EpgGuideSearchHit,
     EpgGuideSearchUpdate,
     EpgGuideSource,
+    EpgGuideWindow,
 } from '@iptvnator/ui/epg';
 import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
@@ -247,7 +250,15 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     readonly activePlayingScheduleItems = this.dock.activeItems;
     readonly recoveredPrograms = this.dock.recoveredPrograms;
     readonly playbackSchedule = this.schedules.forPlayback;
-    readonly loadPrograms = this.schedules.loadWindow;
+    /** Provider logo, or the XMLTV `<icon>` per `preferEpgChannelLogos`. */
+    private readonly logos = injectGuideChannelLogos<EpgGuideChannel>(
+        (row) => this.scopedRows().get(row.id)?.epg_channel_id
+    );
+    readonly channelLogo = this.logos.logo;
+    readonly loadPrograms = (window: EpgGuideWindow) => {
+        untracked(() => this.logos.request(window.channels));
+        return this.schedules.loadWindow(window);
+    };
     readonly loadCoverage = this.schedules.loadCoverage;
     readonly programsExpireAt = this.schedules.rowExpiresAt;
     private play?: (

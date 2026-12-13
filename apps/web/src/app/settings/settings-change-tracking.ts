@@ -43,6 +43,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     epgViewMode: 'epg',
     epgOffsetMinutes: 'epg',
     preferUploadedEpgOverXtream: 'epg',
+    preferEpgChannelLogos: 'epg',
     showDashboard: 'dashboard',
     dashboardRails: 'dashboard',
     remoteControl: 'remote-control',

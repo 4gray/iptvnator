@@ -316,6 +316,13 @@ export interface Settings {
      */
     preferUploadedEpgOverXtream?: boolean;
     /**
+     * When true, a channel logo from the XMLTV guide (`<channel><icon>`)
+     * replaces the logo the playlist or provider supplies. When false
+     * (default), the guide's logo only fills channels that have none.
+     * Applies to M3U playlists and Xtream live channels.
+     */
+    preferEpgChannelLogos?: boolean;
+    /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF
      * protection globally.
