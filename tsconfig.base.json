@@ -122,6 +122,9 @@
             "@iptvnator/portal/stalker/feature": [
                 "libs/portal/stalker/feature/src/index.ts"
             ],
+            "@iptvnator/portal/stalker/data-access/store": [
+                "libs/portal/stalker/data-access/src/store.ts"
+            ],
             "@iptvnator/portal/stalker/data-access": [
                 "libs/portal/stalker/data-access/src/index.ts"
             ],
@@ -133,6 +136,9 @@
             ],
             "@iptvnator/portal/xtream/data-access/data-sources": [
                 "libs/portal/xtream/data-access/src/lib/data-sources/index.ts"
+            ],
+            "@iptvnator/portal/xtream/data-access/store": [
+                "libs/portal/xtream/data-access/src/lib/stores/index.ts"
             ],
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"

@@ -4,10 +4,8 @@ import {
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
-import {
-    XtreamPlaylistData,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
 
 const PLAYLIST_ONE: XtreamPlaylistData = {

@@ -2,14 +2,15 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 
 describe('WorkspaceShellXtreamImportService', () => {
-    it('re-words the import overlay after a runtime language switch', () => {
+    it('re-words the import overlay after a runtime language switch', async () => {
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -34,6 +35,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                 { provide: WorkspaceShellRouteStateService, useValue: {} },
             ],
         });
+        await loadProvidedPortalStores({ xtream: true });
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
             WORKSPACE: { SHELL: { XTREAM_IMPORT_TITLE: 'Importing' } },
@@ -56,12 +58,10 @@ describe('WorkspaceShellXtreamImportService', () => {
     describe('import overlay visibility', () => {
         const activeImportSessionId = signal<string | null>(null);
         const isImporting = signal(false);
-        const refreshPreparation = signal<{ playlistId: string } | null>(
-            null
-        );
+        const refreshPreparation = signal<{ playlistId: string } | null>(null);
         let service: WorkspaceShellXtreamImportService;
 
-        beforeEach(() => {
+        beforeEach(async () => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
             isImporting.set(false);
@@ -96,6 +96,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                     },
                 ],
             });
+            await loadProvidedPortalStores({ xtream: true });
             service = TestBed.inject(WorkspaceShellXtreamImportService);
         });
 

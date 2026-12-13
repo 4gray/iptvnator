@@ -5,10 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import type { SeriesQuickStartAction } from '@iptvnator/portal/shared/util';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     VideoPlayer,

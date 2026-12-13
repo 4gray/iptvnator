@@ -18,7 +18,7 @@ import {
     PortalRailSection,
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { WorkspacePortalStoresService } from '../../services/portal-stores/workspace-portal-stores.service';
 import {
     WorkspaceShellContextDrawerService,
     WorkspacePortalContext,
@@ -59,7 +59,7 @@ export class WorkspaceShellContextSidebarComponent {
     private readonly liveSidebarStateService = inject(
         LiveLayoutSidebarStateService
     );
-    private readonly xtreamStore = inject(XtreamStore);
+    private readonly portalStores = inject(WorkspacePortalStoresService);
     // Root-provided; optional keeps standalone unit tests light. Only relevant
     // when the sidebar renders as the phone drawer — the close button that
     // calls this is CSS-hidden above the phone breakpoint.
@@ -93,7 +93,7 @@ export class WorkspaceShellContextSidebarComponent {
     readonly isLiveContentBlocked = computed(
         () =>
             this.context()?.provider === 'xtreams' &&
-            this.xtreamStore.isContentBlocked()
+            (this.portalStores.xtream()?.isContentBlocked() ?? false)
     );
     // The categories rail is the outermost panel, so it folds on the first
     // collapse level already (`categories-hidden`). The live layouts render

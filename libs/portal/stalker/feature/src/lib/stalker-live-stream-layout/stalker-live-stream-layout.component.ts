@@ -104,14 +104,16 @@ import {
 } from '@iptvnator/portal/shared/ui';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
-    ACTIVE_EPG_FALLBACK_SIZE,
     firstNonBlankStalkerIdText,
     StalkerFavoriteItem,
     StalkerItvChannel,
-    StalkerStore,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
 } from '@iptvnator/portal/stalker/data-access';
+import {
+    ACTIVE_EPG_FALLBACK_SIZE,
+    StalkerStore,
+} from '@iptvnator/portal/stalker/data-access/store';
 import {
     PanelSearchWindow,
     resolvePanelSearchScroll,

@@ -17,8 +17,10 @@ import {
     WorkspaceHeaderContextService,
     WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 import {
     DownloadsService,
     RuntimeCapabilitiesService,
@@ -175,7 +177,7 @@ describe('WorkspaceShellFacade', () => {
         supportsDownloads: boolean;
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
         navigationTrigger = 'imperative';
         showDashboardSignal = signal(true);
         runtime = {
@@ -399,6 +401,7 @@ describe('WorkspaceShellFacade', () => {
                 },
             ],
         });
+        await loadProvidedPortalStores({ xtream: true, stalker: true });
 
         facade = TestBed.inject(WorkspaceShellFacade);
         searchSync = TestBed.inject(WorkspaceShellSearchSyncService);
@@ -430,7 +433,7 @@ describe('WorkspaceShellFacade', () => {
         expect(facade.hasActiveDownloads()).toBe(false);
     });
 
-    it('routes dashboard search Enter into the active Xtream playlist search', () => {
+    it('routes dashboard search Enter into the active Xtream playlist search', async () => {
         const xtreamStore = TestBed.inject(
             XtreamStore
         ) as unknown as MockXtreamStore;
@@ -439,6 +442,8 @@ describe('WorkspaceShellFacade', () => {
         router.navigate.mockClear();
 
         facade.onSearchEnter('Matrix');
+        // The term reaches the store once it has loaded.
+        await TestBed.inject(WorkspacePortalStoresService).loadXtream();
 
         expect(xtreamStore.setSearchTerm).toHaveBeenCalledWith('Matrix');
         expect(router.navigate).toHaveBeenCalledWith(

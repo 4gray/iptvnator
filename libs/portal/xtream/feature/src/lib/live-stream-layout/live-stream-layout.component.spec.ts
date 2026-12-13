@@ -19,9 +19,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgArchiveDownloadService,
     EpgArchiveCopyService,

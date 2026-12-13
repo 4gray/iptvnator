@@ -355,6 +355,16 @@ tree-shaken, so one eager import puts the whole Xtream store on the initial
 bundle. The app-wide parental lock reaches the store through
 `ParentalLockXtreamCatalogs`, where each `XtreamStore` registers itself.
 
+The Xtream and Stalker stores and their feature slices have entries of their
+own, `@iptvnator/portal/xtream/data-access/store` and
+`@iptvnator/portal/stalker/data-access/store`; the library barrels no longer
+re-export them. The dashboard and the shell import helpers and services from
+those barrels, and a module that a barrel re-exports is bundled into the
+chunks of every importer of the barrel as soon as any route uses it, even
+where the importer does not. Import the stores and the `with…` slices from
+the `store` entries. The shell reads them through `WorkspacePortalStoresService`,
+which loads a store when a route of its provider opens.
+
 `@iptvnator/services/xtream-catalog-refresh` keeps the edit-time catalog scanner
 with the lazy source editor. Do not re-export it from the eager services barrel;
 ordinary startup does not need the editor's network and recovery orchestration.

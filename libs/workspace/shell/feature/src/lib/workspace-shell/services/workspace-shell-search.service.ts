@@ -1,11 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import {
-    StalkerStore,
-    stalkerCategoryLabelText,
-} from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { stalkerCategoryLabelText } from '@iptvnator/portal/stalker/data-access';
 import {
     RuntimeCapabilitiesService,
     injectTranslationTick,
@@ -27,12 +23,16 @@ import { resolveDashboardSearchCapability } from './helpers/workspace-shell-dash
 import { clearCategoryScope } from '../../workspace-context-panel/workspace-context-panel-route.utils';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchSyncService } from './workspace-shell-search-sync.service';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 
 @Injectable()
 export class WorkspaceShellSearchService {
     private readonly router = inject(Router);
-    private readonly xtreamStore = inject(XtreamStore);
-    private readonly stalkerStore = inject(StalkerStore);
+    // `null` until a route of that provider loads it: no category is
+    // selected and no full channel list is cached then.
+    private readonly portalStores = inject(WorkspacePortalStoresService);
+    private readonly xtreamStore = this.portalStores.xtream;
+    private readonly stalkerStore = this.portalStores.stalker;
     private readonly translate = inject(TranslateService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
@@ -45,7 +45,9 @@ export class WorkspaceShellSearchService {
     private readonly canLaunchGlobalSearch = computed(
         () =>
             this.runtime.isElectron &&
-            this.routeState.playlists().some(isWorkspaceGlobalSearchablePlaylist)
+            this.routeState
+                .playlists()
+                .some(isWorkspaceGlobalSearchablePlaylist)
     );
 
     readonly searchQuery = this.searchSync.searchQuery;
@@ -129,7 +131,7 @@ export class WorkspaceShellSearchService {
         const isDegradedStalkerLive =
             context?.provider === 'stalker' &&
             appliedQuery.length > 0 &&
-            ((section === 'itv' && !this.stalkerStore.itvFullListActive()) ||
+            ((section === 'itv' && !this.stalkerStore()?.itvFullListActive()) ||
                 section === 'radio');
         const behavior = isDegradedStalkerLive
             ? 'degraded-loaded-only'
@@ -156,15 +158,12 @@ export class WorkspaceShellSearchService {
                 section,
                 translate: (key, params) => this.translateText(key, params),
                 // No selected category means the grid lists every item.
-                xtreamCategory: this.xtreamStore.selectedCategoryId()
-                    ? this.xtreamStore.getSelectedCategory()
+                xtreamCategory: this.xtreamStore()?.selectedCategoryId()
+                    ? (this.xtreamStore()?.getSelectedCategory() ?? null)
                     : { name: this.translateText('PORTALS.ALL_ITEMS') },
                 // This computed reads the language tick, so the every-item
                 // genre is translated in the current language.
-                stalkerCategoryName: stalkerCategoryLabelText(
-                    this.stalkerStore.getSelectedCategoryLabel(),
-                    (key) => this.translateText(key)
-                ),
+                stalkerCategoryName: this.stalkerCategoryName(),
             }),
             statusLabel: isDegradedStalkerLive
                 ? this.translateText(SEARCH_LOADED_ONLY_STATUS)
@@ -196,12 +195,12 @@ export class WorkspaceShellSearchService {
                 (route.section === 'vod' ||
                     route.section === 'series' ||
                     route.section === 'live') &&
-                this.xtreamStore.selectedCategoryId() !== null
+                (this.xtreamStore()?.selectedCategoryId() ?? null) !== null
             );
         }
 
         if (context.provider === 'stalker') {
-            const stalkerCat = this.stalkerStore.selectedCategoryId();
+            const stalkerCat = this.stalkerStore()?.selectedCategoryId();
             return (
                 (route.section === 'vod' ||
                     route.section === 'series' ||
@@ -223,11 +222,15 @@ export class WorkspaceShellSearchService {
             return;
         }
 
-        if (context.provider === 'xtreams') {
+        // A scope to clear means its store is loaded (see the computed).
+        const xtreamStore = this.xtreamStore();
+        const stalkerStore = this.stalkerStore();
+
+        if (context.provider === 'xtreams' && xtreamStore) {
             clearCategoryScope({
                 router: this.router,
                 provider: 'xtreams',
-                store: this.xtreamStore,
+                store: xtreamStore,
                 playlistId: context.playlistId,
                 section,
                 searchQuery: this.searchQuery(),
@@ -235,11 +238,11 @@ export class WorkspaceShellSearchService {
             return;
         }
 
-        if (context.provider === 'stalker') {
+        if (context.provider === 'stalker' && stalkerStore) {
             clearCategoryScope({
                 router: this.router,
                 provider: 'stalker',
-                store: this.stalkerStore,
+                store: stalkerStore,
                 playlistId: context.playlistId,
                 section,
                 searchQuery: this.searchQuery(),
@@ -288,7 +291,7 @@ export class WorkspaceShellSearchService {
                 return;
             }
 
-            this.xtreamStore.setSearchTerm(trimmedValue);
+            this.setXtreamSearchTerm(trimmedValue);
             this.searchSync.applySearchQuery(trimmedValue);
             void this.router.navigate(advancedRouteTarget, {
                 queryParams: trimmedValue ? { q: trimmedValue } : {},
@@ -311,7 +314,7 @@ export class WorkspaceShellSearchService {
         this.searchSync.setSearchState(query);
 
         if (effectiveContext.provider === 'xtreams') {
-            this.xtreamStore.setSearchTerm(query);
+            this.setXtreamSearchTerm(query);
             void this.router.navigate(
                 [
                     '/workspace',
@@ -339,6 +342,27 @@ export class WorkspaceShellSearchService {
                 }
             );
         }
+    }
+
+    /**
+     * Opening Xtream search from the dashboard or the palette may come before
+     * any Xtream route has loaded the store, so load it for the term.
+     */
+    private setXtreamSearchTerm(term: string): void {
+        this.portalStores
+            .loadXtream()
+            .then((store) => store.setSearchTerm(term))
+            .catch(() => undefined);
+    }
+
+    private stalkerCategoryName(): string {
+        const store = this.stalkerStore();
+        return store
+            ? stalkerCategoryLabelText(
+                  store.getSelectedCategoryLabel(),
+                  (key) => this.translateText(key)
+              )
+            : '';
     }
 
     private translateText(

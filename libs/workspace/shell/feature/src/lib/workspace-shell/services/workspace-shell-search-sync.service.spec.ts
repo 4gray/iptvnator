@@ -5,8 +5,9 @@ import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, of, Subject } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
@@ -55,7 +56,7 @@ describe('WorkspaceShellSearchSyncService', () => {
         events.next(new NavigationEnd(1, url, url));
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
         jest.useFakeTimers();
         xtreamCategoryId.set(null);
         stalkerCategoryId.set(null);
@@ -157,6 +158,7 @@ describe('WorkspaceShellSearchSyncService', () => {
                 },
             ],
         });
+        await loadProvidedPortalStores({ xtream: true, stalker: true });
 
         routeState = TestBed.inject(WorkspaceShellRouteStateService);
         service = TestBed.inject(WorkspaceShellSearchSyncService);
