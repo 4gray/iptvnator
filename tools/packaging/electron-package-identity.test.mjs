@@ -178,6 +178,20 @@ test('macOS packaging separates the launcher UUID from Electron before signing',
     const contents = join(root, productName + '.app', 'Contents');
     const executable = join(contents, 'MacOS', productName);
     fs.mkdirSync(dirname(executable), { recursive: true });
+    const helpers = ['', ' (GPU)', ' (Renderer)'].map((kind) => {
+        const name = `${productName} Helper${kind}`;
+        return join(
+            contents,
+            'Frameworks',
+            name + '.app',
+            'Contents/MacOS',
+            name
+        );
+    });
+    helpers.forEach((helper) =>
+        fs.mkdirSync(dirname(helper), { recursive: true })
+    );
+    fs.mkdirSync(join(contents, 'Frameworks', 'Electron Framework.framework'));
     const afterPack = require(
         join(currentDir, '../..', electronBuilderConfig.afterPack)
     );
@@ -185,6 +199,8 @@ test('macOS packaging separates the launcher UUID from Electron before signing',
     async function pack(cpu, id = appId, seed = 1) {
         const image = macLauncher(cpu, seed);
         fs.writeFileSync(executable, image);
+        const helperImage = macLauncher(cpu, seed + 10);
+        helpers.forEach((helper) => fs.writeFileSync(helper, helperImage));
         await afterPack({
             appOutDir: root,
             electronPlatformName: 'darwin',
@@ -201,6 +217,11 @@ test('macOS packaging separates the launcher UUID from Electron before signing',
         assert.deepEqual(result.subarray(80), image.subarray(80));
         const uuid = result.subarray(64, 80);
         assert.notDeepEqual(uuid, image.subarray(64, 80));
+        for (const helper of helpers) {
+            const helperUuid = fs.readFileSync(helper).subarray(64, 80);
+            assert.notDeepEqual(helperUuid, helperImage.subarray(64, 80));
+            assert.notDeepEqual(helperUuid, uuid);
+        }
         return uuid;
     }
 

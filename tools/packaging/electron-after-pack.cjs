@@ -228,6 +228,26 @@ async function afterPackHook(params) {
             path.join(resourceDir, '..', 'MacOS', productFilename),
             macBundleIdentifier
         );
+        // Helpers (the network service among them) share Electron's UUIDs too.
+        const frameworks = path.join(resourceDir, '..', 'Frameworks');
+        const helpers = fs
+            .readdirSync(frameworks)
+            .filter((entry) => /^.+ Helper( \(.+\))?\.app$/.test(entry));
+        if (helpers.length === 0) {
+            throw new Error(`No Electron helper apps in ${frameworks}`);
+        }
+        for (const helper of helpers) {
+            setMacExecutableUuid(
+                path.join(
+                    frameworks,
+                    helper,
+                    'Contents',
+                    'MacOS',
+                    helper.slice(0, -'.app'.length)
+                ),
+                macBundleIdentifier
+            );
+        }
     }
 
     const foreignArch =
