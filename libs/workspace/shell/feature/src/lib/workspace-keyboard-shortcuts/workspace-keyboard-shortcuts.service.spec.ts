@@ -19,6 +19,15 @@ describe('WorkspaceKeyboardShortcutsService', () => {
     let backGestures: { goBack: jest.Mock };
     let service: WorkspaceKeyboardShortcutsService;
 
+    /**
+     * The dialog component loads on first use, so `dialog.open` runs a few
+     * turns after the key press. Tests that expect no dialog wait as well.
+     */
+    async function dialogChunkLoaded(): Promise<void> {
+        await import('./workspace-keyboard-shortcuts-dialog.component');
+        await new Promise((resolve) => setTimeout(resolve));
+    }
+
     function openedDialogData(): WorkspaceKeyboardShortcutsDialogData {
         const data = dialog.open.mock.calls[0][1].data;
         if (!data) {
@@ -62,27 +71,30 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         TestBed.resetTestingModule();
     });
 
-    it('opens the shortcuts dialog when question mark is pressed', () => {
+    it('opens the shortcuts dialog when question mark is pressed', async () => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
 
+        await dialogChunkLoaded();
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });
 
-    it('opens the same dialog for Settings and the palette', () => {
-        TestBed.inject(WorkspaceKeyboardShortcutsService).openShortcutsDialog();
+    it('opens the same dialog for Settings and the palette', async () => {
+        void TestBed.inject(WorkspaceKeyboardShortcutsService).openShortcutsDialog();
 
+        await dialogChunkLoaded();
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });
 
-    it('opens the shortcuts dialog for Shift+/', () => {
+    it('opens the shortcuts dialog for Shift+/', async () => {
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: '/', shiftKey: true })
         );
 
+        await dialogChunkLoaded();
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });
 
-    it('does not open the dialog over the modal phone context drawer', () => {
+    it('does not open the dialog over the modal phone context drawer', async () => {
         TestBed.resetTestingModule();
         const gatedDialog = { open: jest.fn() };
         TestBed.configureTestingModule({
@@ -107,10 +119,11 @@ describe('WorkspaceKeyboardShortcutsService', () => {
 
         document.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
 
+        await dialogChunkLoaded();
         expect(gatedDialog.open).not.toHaveBeenCalled();
     });
 
-    it('does not open while typing in an input', () => {
+    it('does not open while typing in an input', async () => {
         const input = document.createElement('input');
         document.body.appendChild(input);
 
@@ -121,6 +134,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             })
         );
 
+        await dialogChunkLoaded();
         expect(dialog.open).not.toHaveBeenCalled();
         input.remove();
     });
@@ -276,7 +290,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             document.body.removeEventListener('keydown', dialogListener);
         });
 
-        it('ignores other arrows, modifiers and a chord another handler consumed', () => {
+        it('ignores other arrows, modifiers and a chord another handler consumed', async () => {
             setPlatform('Windows');
 
             press({ key: 'ArrowLeft' });
@@ -292,6 +306,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             document.body.dispatchEvent(consumed);
 
             expect(backGestures.goBack).not.toHaveBeenCalled();
+            await dialogChunkLoaded();
             expect(dialog.open).not.toHaveBeenCalled();
         });
     });
@@ -337,11 +352,12 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             setHtmlFullscreenElement(null);
         });
 
-        it('toggles window fullscreen through the bridge and swallows the key', () => {
+        it('toggles window fullscreen through the bridge and swallows the key', async () => {
             const event = pressF11();
 
             expect(toggleFullScreenWindow).toHaveBeenCalledTimes(1);
             expect(event.defaultPrevented).toBe(true);
+            await dialogChunkLoaded();
             expect(dialog.open).not.toHaveBeenCalled();
         });
 
@@ -411,7 +427,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             delete testWindow.electron;
         });
 
-        it('zooms in, out and resets through the bridge with Ctrl on Linux/Windows', () => {
+        it('zooms in, out and resets through the bridge with Ctrl on Linux/Windows', async () => {
             const zoomIn = press({ key: '=', ctrlKey: true });
             const zoomOut = press({ key: '-', ctrlKey: true });
             const reset = press({ key: '0', ctrlKey: true });
@@ -424,6 +440,7 @@ describe('WorkspaceKeyboardShortcutsService', () => {
             expect(zoomIn.defaultPrevented).toBe(true);
             expect(zoomOut.defaultPrevented).toBe(true);
             expect(reset.defaultPrevented).toBe(true);
+            await dialogChunkLoaded();
             expect(dialog.open).not.toHaveBeenCalled();
         });
 
@@ -493,26 +510,29 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         });
     });
 
-    it('does not open duplicate dialogs while one is active', () => {
-        service.openShortcutsDialog();
-        service.openShortcutsDialog();
+    it('does not open duplicate dialogs while one is active', async () => {
+        void service.openShortcutsDialog();
+        void service.openShortcutsDialog();
 
+        await dialogChunkLoaded();
         expect(dialog.open).toHaveBeenCalledTimes(1);
 
         afterClosed$.next();
-        service.openShortcutsDialog();
+        void service.openShortcutsDialog();
 
+        await dialogChunkLoaded();
         expect(dialog.open).toHaveBeenCalledTimes(2);
     });
 
-    it('uses userAgentData platform when resolving shortcut modifier labels', () => {
+    it('uses userAgentData platform when resolving shortcut modifier labels', async () => {
         Object.defineProperty(navigator, 'userAgentData', {
             configurable: true,
             value: { platform: 'Windows' },
         });
 
-        service.openShortcutsDialog();
+        void service.openShortcutsDialog();
 
+        await dialogChunkLoaded();
         const dialogData = openedDialogData();
         const commandPaletteShortcut = dialogData.groups
             .flatMap((group) => group.items)
@@ -524,9 +544,10 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         expect(commandPaletteShortcut?.chords[0].keys[0].label).toBe('Ctrl');
     });
 
-    it('includes Electron-only shortcuts when runtime supports Electron', () => {
-        service.openShortcutsDialog();
+    it('includes Electron-only shortcuts when runtime supports Electron', async () => {
+        void service.openShortcutsDialog();
 
+        await dialogChunkLoaded();
         const dialogData = openedDialogData();
         const itemIds = dialogData.groups.flatMap((group) =>
             group.items.map((item) => item.id)
@@ -535,11 +556,12 @@ describe('WorkspaceKeyboardShortcutsService', () => {
         expect(itemIds).toContain('open-global-search');
     });
 
-    it('uses runtime capabilities for Electron-only shortcuts', () => {
+    it('uses runtime capabilities for Electron-only shortcuts', async () => {
         runtime.isElectron = false;
 
-        service.openShortcutsDialog();
+        void service.openShortcutsDialog();
 
+        await dialogChunkLoaded();
         const dialogData = openedDialogData();
         const itemIds = dialogData.groups.flatMap((group) =>
             group.items.map((item) => item.id)
