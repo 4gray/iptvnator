@@ -19,6 +19,10 @@ import type {
     PlaylistMeta,
 } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
+import {
+    DASHBOARD_M3U_FAVORITE_LOADS_KILL_SWITCH_KEY,
+    M3U_FAVORITE_REFRESH_DELAY_MS,
+} from './dashboard-m3u-favorite-loads';
 import { DashboardSeriesEpisodesService } from './dashboard-series-episodes.service';
 
 const source: PlaylistMeta = {
@@ -45,8 +49,9 @@ const saved: M3uFavoriteChannel[] = [
     },
 ];
 
+/** Past the refresh delay of a list that is already shown. */
 async function settle() {
-    for (let i = 0; i < 40; i++) await Promise.resolve();
+    await jest.advanceTimersByTimeAsync(M3U_FAVORITE_REFRESH_DELAY_MS + 1);
 }
 
 describe('Dashboard M3U persistence acknowledgements', () => {
@@ -55,7 +60,10 @@ describe('Dashboard M3U persistence acknowledgements', () => {
     let playlists: ReturnType<typeof signal<PlaylistMeta[]>>;
     let resolved: jest.Mock;
 
+    afterEach(() => jest.useRealTimers());
+
     beforeEach(() => {
+        jest.useFakeTimers();
         playlists = signal([source]);
         resolved = jest.fn(() => of([]));
         TestBed.configureTestingModule({
@@ -139,6 +147,8 @@ describe('Dashboard M3U persistence acknowledgements', () => {
         const stale = new Subject<M3uFavoriteChannel[]>();
         resolved.mockReturnValueOnce(stale).mockReturnValue(of(saved));
         const oldRead = service.reloadGlobalFavorites();
+        // The refresh has waited out its delay and its read is in flight.
+        await settle();
         acknowledge();
         await settle();
         expect(service.globalFavoriteItems().map((item) => item.title)).toEqual(
@@ -156,6 +166,58 @@ describe('Dashboard M3U persistence acknowledgements', () => {
             ['Synthetic channel']
         );
         expect(resolved).toHaveBeenCalledTimes(3);
+    });
+
+    it('reads once for an optimistic change, its acknowledgement and the events that follow', async () => {
+        await service.reloadGlobalFavorites();
+        resolved.mockClear();
+        resolved.mockReturnValue(of(saved));
+
+        // Optimistic store update (a new fingerprint, so its refresh is
+        // waiting), then the write acknowledgement and the window event,
+        // all before the refresh delay has passed.
+        playlists.set([
+            {
+                ...source,
+                favorites: [
+                    ...(source.favorites ?? []),
+                    'https://media.example.test/second',
+                ],
+            },
+        ]);
+        const optimistic = service.reloadGlobalFavorites();
+        acknowledge();
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        expect(resolved).not.toHaveBeenCalled();
+        await settle();
+        await optimistic;
+
+        expect(resolved).toHaveBeenCalledTimes(1);
+        expect(service.globalFavoriteItems().map((item) => item.title)).toEqual(
+            ['Synthetic channel']
+        );
+    });
+
+    it('reads on every request again with the kill switch', async () => {
+        localStorage.setItem(
+            DASHBOARD_M3U_FAVORITE_LOADS_KILL_SWITCH_KEY,
+            'off'
+        );
+        try {
+            await service.reloadGlobalFavorites();
+            resolved.mockClear();
+            resolved.mockReturnValue(of(saved));
+
+            acknowledge();
+            window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+            for (let i = 0; i < 40; i++) await Promise.resolve();
+
+            expect(resolved.mock.calls.length).toBeGreaterThan(1);
+        } finally {
+            localStorage.removeItem(
+                DASHBOARD_M3U_FAVORITE_LOADS_KILL_SWITCH_KEY
+            );
+        }
     });
 
     it('keeps other sources cached when one source acknowledges a write', async () => {

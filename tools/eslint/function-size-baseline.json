@@ -245,10 +245,10 @@
     },
     "apps/electron-backend/src/app/workers/database.worker.ts": {
         "complexity": {
-            "Async function 'executeRequest'": [88]
+            "Async function 'executeRequest'": [87]
         },
         "max-lines-per-function": {
-            "Async function 'executeRequest'": [884]
+            "Async function 'executeRequest'": [880]
         }
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {

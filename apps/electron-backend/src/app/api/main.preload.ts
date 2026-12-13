@@ -928,6 +928,12 @@ const electronApi: ElectronBridgeApi = {
         process.env['IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY'] !== '1',
     dbTouchM3uHistory: (playlistId: string, item: M3uRecentlyViewedItem) =>
         ipcRenderer.invoke('DB_TOUCH_M3U_HISTORY', playlistId, item),
+    compactM3uMetadataEnabled:
+        process.env['IPTVNATOR_DISABLE_COMPACT_M3U_METADATA'] !== '1',
+    dbGetM3uDocumentMeta: (playlistId: string) =>
+        ipcRenderer.invoke('DB_GET_M3U_DOCUMENT_META', playlistId),
+    dbSaveM3uDocumentMeta: (playlist: Playlist) =>
+        ipcRenderer.invoke('DB_SAVE_M3U_DOCUMENT_META', playlist),
     dbUpsertAppPlaylist: (playlist: Playlist, _operationId?: string) =>
         ipcRenderer.invoke('DB_UPSERT_APP_PLAYLIST', playlist),
     dbMigrateAppPlaylists: (playlists: Playlist[]) =>
@@ -1238,6 +1244,13 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DB_SET_TMDB_METADATA', entry),
     dbGetTmdbCacheStats: () => ipcRenderer.invoke('DB_GET_TMDB_CACHE_STATS'),
     dbClearTmdbMetadata: () => ipcRenderer.invoke('DB_CLEAR_TMDB_METADATA'),
+    storageGetUsage: () => ipcRenderer.invoke('STORAGE_GET_USAGE'),
+    storageCompactDatabase: () =>
+        ipcRenderer.invoke('STORAGE_COMPACT_DATABASE'),
+    storageClearImageCache: () =>
+        ipcRenderer.invoke('STORAGE_CLEAR_IMAGE_CACHE'),
+    storageRevealDataDirectory: () =>
+        ipcRenderer.invoke('STORAGE_REVEAL_DATA_DIRECTORY'),
     dbMatchTitles: (titles: string[]) =>
         ipcRenderer.invoke('DB_MATCH_TITLES', titles),
     // VOD multi-source
@@ -1356,6 +1369,8 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('DOWNLOADS_REDOWNLOAD_MISSING', downloadId),
     downloadsRemove: (downloadId: number) =>
         ipcRenderer.invoke('DOWNLOADS_REMOVE', downloadId),
+    downloadsDeleteWithFile: (downloadId: number) =>
+        ipcRenderer.invoke('DOWNLOADS_DELETE_WITH_FILE', downloadId),
     downloadsGetList: (playlistId?: string) =>
         ipcRenderer.invoke('DOWNLOADS_GET_LIST', playlistId),
     downloadsGet: (downloadId: number) =>

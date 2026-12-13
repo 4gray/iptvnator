@@ -742,7 +742,7 @@ describe('content.operations', () => {
         const orderBy = jest.fn().mockReturnValue(orderedQuery);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({
-            leftJoin: () => ({ where }),
+            leftJoin: () => ({ leftJoin: () => ({ where }) }),
         });
         const select = jest.fn().mockReturnValue({ from });
         const db = {
@@ -779,7 +779,7 @@ describe('content.operations', () => {
                 const orderBy = jest.fn().mockReturnValue(orderedQuery);
                 const where = jest.fn().mockReturnValue({ orderBy });
                 const from = jest.fn().mockReturnValue({
-                    leftJoin: () => ({ where }),
+                    leftJoin: () => ({ leftJoin: () => ({ where }) }),
                 });
                 const select = jest.fn().mockReturnValue({ from });
                 const db = {
@@ -1092,7 +1092,7 @@ describe('content.operations', () => {
         const orderBy = jest.fn().mockReturnValue(orderedQuery);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({
-            leftJoin: () => ({ where }),
+            leftJoin: () => ({ leftJoin: () => ({ where }) }),
         });
         const select = jest.fn().mockReturnValue({ from });
         const db = {
@@ -1136,7 +1136,7 @@ describe('content.operations', () => {
         const orderBy = jest.fn().mockReturnValue(orderedQuery);
         const where = jest.fn().mockReturnValue({ orderBy });
         const from = jest.fn().mockReturnValue({
-            leftJoin: () => ({ where }),
+            leftJoin: () => ({ leftJoin: () => ({ where }) }),
         });
         const select = jest.fn().mockReturnValue({ from });
         const db = {

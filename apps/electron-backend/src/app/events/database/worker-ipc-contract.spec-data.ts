@@ -106,13 +106,37 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_MUTATE_M3U_FAVORITES',
-        args: [playlistId, { kind: 'add', url: 'https://streams.example.test/a', channelId: 'legacy' }],
-        payload: { playlistId, mutation: { kind: 'add', url: 'https://streams.example.test/a', channelId: 'legacy' } },
+        args: [
+            playlistId,
+            {
+                kind: 'add',
+                url: 'https://streams.example.test/a',
+                channelId: 'legacy',
+            },
+        ],
+        payload: {
+            playlistId,
+            mutation: {
+                kind: 'add',
+                url: 'https://streams.example.test/a',
+                channelId: 'legacy',
+            },
+        },
     },
     {
         operation: 'DB_TOUCH_M3U_HISTORY',
         args: [playlistId, m3uHistoryItem],
         payload: { playlistId, item: m3uHistoryItem },
+    },
+    {
+        operation: 'DB_GET_M3U_DOCUMENT_META',
+        args: [playlistId],
+        payload: { playlistId },
+    },
+    {
+        operation: 'DB_SAVE_M3U_DOCUMENT_META',
+        args: [playlist],
+        payload: { playlist },
     },
     {
         operation: 'DB_UPSERT_APP_PLAYLIST',
@@ -265,7 +289,14 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
     },
     {
         operation: 'DB_SAVE_CATEGORIES',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds, [[17, 42]]],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         payload: {
             playlistId,
             categories,

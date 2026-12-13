@@ -85,6 +85,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    CompactDatabaseResult,
+    StorageUsage,
+} from './storage-usage.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -1162,6 +1166,14 @@ export interface ElectronBridgeApi {
         playlistId: string,
         item: M3uRecentlyViewedItem
     ) => Promise<M3uHistoryState>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uMetadataEnabled?: boolean;
+    /** An M3U playlist's document without its channels; null when not covered. */
+    dbGetM3uDocumentMeta?: (playlistId: string) => Promise<Playlist | null>;
+    /** Saves a document read with `dbGetM3uDocumentMeta`; null when not covered. */
+    dbSaveM3uDocumentMeta?: (
+        playlist: Playlist
+    ) => Promise<{ success: true } | null>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
@@ -1377,6 +1389,12 @@ export interface ElectronBridgeApi {
     dbClearTmdbMetadata: () => Promise<
         ElectronBridgeResult & { deleted: number }
     >;
+    /** Settings → Storage: disk space by part, measured on demand. */
+    storageGetUsage: () => Promise<StorageUsage>;
+    /** Returns free database pages to the file system (`VACUUM`). */
+    storageCompactDatabase: () => Promise<CompactDatabaseResult>;
+    storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
+    storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
     dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
@@ -1614,6 +1632,10 @@ export interface ElectronBridgeApi {
         downloadId: number
     ) => Promise<ElectronBridgeDownloadRedownloadResult>;
     downloadsRemove: (downloadId: number) => Promise<DownloadRecoveryResult>;
+    /** Settings → Storage: a finished movie or episode and its file. */
+    downloadsDeleteWithFile: (
+        downloadId: number
+    ) => Promise<ElectronBridgeErrorResult>;
     downloadsGetList: (playlistId?: string) => Promise<ElectronDownloadItem[]>;
     downloadsGet: (downloadId: number) => Promise<ElectronDownloadItem | null>;
     downloadsUpdateMetadata: (

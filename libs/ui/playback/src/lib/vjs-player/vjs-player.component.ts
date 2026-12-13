@@ -162,7 +162,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.handlePlayerReady
         ) as unknown as VideoJsPlayer;
         this.bindPlayerEvents(true);
-        initializeVjsQualitySelector(this.player);
+        initializeVjsQualitySelector(this.player, this.sharedControls);
         if (!this.sharedControls) {
             this.legacyShortcuts = attachVjsLegacyShortcuts({
                 player: () => this.player ?? null,

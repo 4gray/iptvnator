@@ -87,6 +87,23 @@ export function reconcilePlaylistPayloadTable(
             return 'unchanged';
         }
         sqliteDb.transaction(() => {
+            // Fields saved without the channels (`playlist_document_meta`)
+            // describe the copy in the table; a document in the column is
+            // newer than they are.
+            if (
+                sqliteDb
+                    .prepare(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'playlist_document_meta'"
+                    )
+                    .get()
+            ) {
+                sqliteDb
+                    .prepare(
+                        `DELETE FROM playlist_document_meta WHERE playlist_id IN
+                         (SELECT id FROM playlists WHERE payload IS NOT NULL)`
+                    )
+                    .run();
+            }
             if (!enabled) {
                 sqliteDb
                     .prepare(

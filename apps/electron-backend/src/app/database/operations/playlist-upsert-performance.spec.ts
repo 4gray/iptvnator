@@ -21,9 +21,12 @@ function createDatabaseMock(runImplementation: () => unknown = () => ({})) {
     const onConflictDoUpdate = jest.fn(() => ({ run, then }));
     const values = jest.fn(() => ({ onConflictDoUpdate }));
     const insert = jest.fn(() => ({ values }));
+    // The whole-document write drops the playlist's `playlist_document_meta`.
+    const deleteFrom = jest.fn(() => ({ where: () => ({ run: jest.fn() }) }));
 
     const transaction = jest.fn(
-        (write: (tx: { insert: typeof insert }) => unknown) => write({ insert })
+        (write: (tx: { insert: typeof insert }) => unknown) =>
+            write({ insert, delete: deleteFrom } as never)
     );
 
     return {
