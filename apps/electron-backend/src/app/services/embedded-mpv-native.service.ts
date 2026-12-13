@@ -323,12 +323,14 @@ export class EmbeddedMpvNativeService {
     setFrameVisible(sessionId: string, visible: boolean): void {
         // A report may trail the session it describes; that is not an error.
         if (!this.sessions.has(sessionId)) return;
-        const addon = this.addon;
+        // The active engine, not the native-addon cache: frame-copy is never
+        // stored in `this.addon`.
+        const addon = this.getAddon();
         if (this.frameCopyAdapter !== null && addon === this.frameCopyAdapter) {
             this.frameCopyAdapter.setFrameVisible(sessionId, visible);
             return;
         }
-        addon?.setRenderVisible?.(sessionId, visible);
+        addon.setRenderVisible?.(sessionId, visible);
     }
 
     private getFrameCopyAdapter(): EmbeddedMpvFrameCopyAdapter {

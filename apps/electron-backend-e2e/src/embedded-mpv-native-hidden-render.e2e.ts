@@ -81,6 +81,10 @@ function renderedFrames(app: UnautomatedElectronApp): number {
     return counts.at(-1) ?? 0;
 }
 
+/** Paused frames the native view redrew because the window was shown. */
+const showRedraws = (app: UnautomatedElectronApp) =>
+    app.stderr().split('[trace] redraw-on-show').length - 1;
+
 const latestPosition = (app: UnautomatedElectronApp) =>
     app.evaluateInPage<number>(
         'globalThis.__e2eNativeHiddenSession?.positionSeconds ?? 0'
@@ -103,25 +107,26 @@ test.describe('Embedded MPV native view', { tag: '@embedded-mpv' }, () => {
             'Only the macOS native view draws on its own display link'
         );
         const media = await serveClip();
-        const app = await launchUnautomatedElectronApp(dataDir, {
-            env: {
-                IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT: '1',
-                IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY: '0',
-                IPTVNATOR_TRACE_EMBEDDED_MPV: '1',
-            },
-        });
         try {
-            await waitUntilShown(app);
-            const support = await app.evaluateInPage<{
-                supported: boolean;
-                engine?: string;
-            }>('window.electron.getEmbeddedMpvSupport()');
-            test.skip(
-                !support.supported || support.engine !== 'native',
-                `Native engine unavailable: ${JSON.stringify(support)}`
-            );
+            const app = await launchUnautomatedElectronApp(dataDir, {
+                env: {
+                    IPTVNATOR_ENABLE_EMBEDDED_MPV_EXPERIMENT: '1',
+                    IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY: '0',
+                    IPTVNATOR_TRACE_EMBEDDED_MPV: '1',
+                },
+            });
+            try {
+                await waitUntilShown(app);
+                const support = await app.evaluateInPage<{
+                    supported: boolean;
+                    engine?: string;
+                }>('window.electron.getEmbeddedMpvSupport()');
+                test.skip(
+                    !support.supported || support.engine !== 'native',
+                    `Native engine unavailable: ${JSON.stringify(support)}`
+                );
 
-            await app.evaluateInPage(`(async () => {
+                await app.evaluateInPage(`(async () => {
                 window.electron.onEmbeddedMpvSessionUpdate((session) => {
                     globalThis.__e2eNativeHiddenSession = session;
                 });
@@ -140,36 +145,64 @@ test.describe('Embedded MPV native view', { tag: '@embedded-mpv' }, () => {
                 });
             })()`);
 
-            // Visible: the view draws every new frame.
-            await expect
-                .poll(() => renderedFrames(app), { timeout: 20_000 })
-                .toBeGreaterThanOrEqual(240);
+                // Visible: the view draws every new frame.
+                await expect
+                    .poll(() => renderedFrames(app), { timeout: 20_000 })
+                    .toBeGreaterThanOrEqual(240);
 
-            await setWindowState(app, 'hide');
-            await expect
-                .poll(() => visibility(app), { timeout: 10_000 })
-                .toBe('hidden');
-            // Let a frame already in flight at the transition land.
-            await new Promise((resolve) => setTimeout(resolve, 1_000));
-            const framesWhenHidden = renderedFrames(app);
-            const positionWhenHidden = await latestPosition(app);
+                await setWindowState(app, 'hide');
+                await expect
+                    .poll(() => visibility(app), { timeout: 10_000 })
+                    .toBe('hidden');
+                // Let a frame already in flight at the transition land.
+                await new Promise((resolve) => setTimeout(resolve, 1_000));
+                const framesWhenHidden = renderedFrames(app);
+                const positionWhenHidden = await latestPosition(app);
 
-            // Hidden for 6 s: three trace lines' worth of frames if it drew.
-            await new Promise((resolve) => setTimeout(resolve, 6_000));
-            expect(renderedFrames(app)).toBe(framesWhenHidden);
-            expect(await latestPosition(app)).toBeGreaterThan(
-                positionWhenHidden + 4
-            );
+                // Hidden for 6 s: three trace lines' worth of frames if it drew.
+                await new Promise((resolve) => setTimeout(resolve, 6_000));
+                expect(renderedFrames(app)).toBe(framesWhenHidden);
+                expect(await latestPosition(app)).toBeGreaterThan(
+                    positionWhenHidden + 4
+                );
 
-            await setWindowState(app, 'show');
-            await expect
-                .poll(() => visibility(app), { timeout: 10_000 })
-                .toBe('visible');
-            await expect
-                .poll(() => renderedFrames(app), { timeout: 10_000 })
-                .toBeGreaterThan(framesWhenHidden);
+                await setWindowState(app, 'show');
+                await expect
+                    .poll(() => visibility(app), { timeout: 10_000 })
+                    .toBe('visible');
+                await expect
+                    .poll(() => renderedFrames(app), { timeout: 10_000 })
+                    .toBeGreaterThan(framesWhenHidden);
+
+                // Paused while hidden: no new frame will come, so showing the
+                // window must still draw the current one, without resuming.
+                await setWindowState(app, 'hide');
+                await expect
+                    .poll(() => visibility(app), { timeout: 10_000 })
+                    .toBe('hidden');
+                await app.evaluateInPage(
+                    'window.electron.setEmbeddedMpvPaused(globalThis.__e2eNativeHiddenSession.id, true)'
+                );
+                await new Promise((resolve) => setTimeout(resolve, 1_500));
+                const redrawsBefore = showRedraws(app);
+                const pausedPosition = await latestPosition(app);
+
+                await setWindowState(app, 'show');
+                await expect
+                    .poll(() => visibility(app), { timeout: 10_000 })
+                    .toBe('visible');
+                await expect
+                    .poll(() => showRedraws(app), { timeout: 10_000 })
+                    .toBeGreaterThan(redrawsBefore);
+                await new Promise((resolve) => setTimeout(resolve, 1_500));
+                expect(await latestPosition(app)).toBeCloseTo(
+                    pausedPosition,
+                    1
+                );
+            } finally {
+                await app.close();
+            }
         } finally {
-            await app.close();
             media.server.close();
         }
     });

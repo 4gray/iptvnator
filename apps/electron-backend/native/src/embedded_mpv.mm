@@ -614,6 +614,8 @@ void renderSoftwareFrame(const std::shared_ptr<Session>& session)
         consumeHiddenFrame(session);
         return;
     }
+    // Every software render draws the current frame, a show's redraw included.
+    session->redrawPending.store(false);
 
     const auto startedAt = std::chrono::steady_clock::now();
     int widthPixels = 0;
@@ -754,6 +756,14 @@ void renderOpenGLFrame(const std::shared_ptr<Session>& session)
         return;
     }
 
+    if (redraw && !hasNewFrame && isEmbeddedMpvTraceEnabled()) {
+        fprintf(
+            stderr,
+            "[embedded-mpv][%s][trace] redraw-on-show\n",
+            session->id.c_str()
+        );
+    }
+
     glViewport(0, 0, widthPixels, heightPixels);
     glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -823,6 +833,12 @@ void scheduleRender(const std::shared_ptr<Session>& session)
     dispatch_async(session->renderQueue, ^{
       renderSessionFrame(sessionCopy);
       sessionCopy->renderScheduled.store(false);
+      // A show that arrived while this render ran had its request dropped
+      // above; a paused session sends no new frame to retry it.
+      if (sessionCopy->redrawPending.load() &&
+          sessionCopy->renderVisible.load()) {
+          requestRender(sessionCopy);
+      }
     });
 }
 
