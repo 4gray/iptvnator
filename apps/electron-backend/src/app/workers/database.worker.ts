@@ -1,5 +1,3 @@
-import { mutateM3uFavorites } from '../database/operations/m3u-favorites.operations';
-import { touchM3uHistory } from '../database/operations/m3u-history.operations';
 import { historyLocalOperation } from '../database/operations/history-local.operations';
 import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
 import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -25,9 +23,9 @@ import type {
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
 // After `database.worker-connection`, which makes better-sqlite3 resolvable.
 import {
-    getM3uDocumentMeta,
-    saveM3uDocumentMeta,
-} from '../database/operations/m3u-document-meta.operations';
+    executeM3uDocumentOperation,
+    isM3uDocumentOperation,
+} from './database-worker-m3u-document';
 import { setM3uSearchIndexWorkListener } from '../database/operations/m3u-search-index-signal';
 import { createM3uSearchIndexBuildScheduler } from './m3u-search-index-build';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
@@ -468,6 +466,14 @@ async function executeRequest(
 
     const db = await getWorkerDatabase();
 
+    if (isM3uDocumentOperation(message.operation)) {
+        return executeM3uDocumentOperation(
+            db,
+            message.operation,
+            message.payload
+        );
+    }
+
     switch (message.operation) {
         case 'DB_HISTORY_LOCAL':
             return historyLocalOperation(
@@ -815,34 +821,6 @@ async function executeRequest(
                 db,
                 message.payload as Record<string, unknown>[]
             );
-        }
-
-        case 'DB_MUTATE_M3U_FAVORITES': {
-            const payload = message.payload as {
-                playlistId: string;
-                mutation: unknown;
-            };
-            return mutateM3uFavorites(db, payload.playlistId, payload.mutation);
-        }
-
-        case 'DB_TOUCH_M3U_HISTORY': {
-            const payload = message.payload as {
-                playlistId: string;
-                item: unknown;
-            };
-            return touchM3uHistory(db, payload.playlistId, payload.item);
-        }
-
-        case 'DB_GET_M3U_DOCUMENT_META': {
-            const payload = message.payload as { playlistId: string };
-            return getM3uDocumentMeta(db, payload.playlistId);
-        }
-
-        case 'DB_SAVE_M3U_DOCUMENT_META': {
-            const payload = message.payload as {
-                playlist: Record<string, unknown>;
-            };
-            return saveM3uDocumentMeta(db, payload.playlist);
         }
 
         case 'DB_GET_APP_PLAYLISTS':
