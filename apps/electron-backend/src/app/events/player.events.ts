@@ -18,6 +18,7 @@ import {
     resolveExternalPlayerLaunchContext as resolveLaunchContext,
 } from './external-player-launch-context';
 import { externalPlayerAvailable } from './external-player-availability';
+import { adaptExternalStreamUserAgent } from './external-player-playback-request';
 import {
     externalPlayerSessions,
     traceExternalPlayer,
@@ -107,19 +108,21 @@ ipcMain.handle(
         requestId?: string
     ) => {
         await waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH));
-        return openMpvPlayer({
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId,
-            requestId,
-        });
+        return openMpvPlayer(
+            await adaptExternalStreamUserAgent({
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            })
+        );
     }
 );
 
@@ -155,19 +158,21 @@ ipcMain.handle(
         requestId?: string
     ) => {
         await waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH));
-        return openVlcPlayer({
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId,
-            requestId,
-        });
+        return openVlcPlayer(
+            await adaptExternalStreamUserAgent({
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            })
+        );
     }
 );
 

@@ -3,6 +3,8 @@ import { handleIssue1844 } from '../handlers/issue1844.fixture.js';
 import { handleIssue1844Pagination } from '../handlers/issue1844-pagination.fixture.js';
 import { handleFlatSeriesRange } from '../handlers/flat-series-range.fixture.js';
 import { checkRequestAuthorization } from '../auth-store.js';
+import { extractMac } from '../request-mac.js';
+import { getScenario } from '../scenarios.js';
 import { handleHandshake } from '../handlers/handshake.handler.js';
 import { handleDoAuth } from '../handlers/do-auth.handler.js';
 import { handleGetEvents } from '../handlers/get-events.handler.js';
@@ -39,14 +41,17 @@ export default function dispatchPortalAction(
 ): void {
     const action = req.query['action'] as string;
 
+    const { emptyAuthFailure } = getScenario(extractMac(req));
     const authFailure = checkRequestAuthorization(
         req,
-        options.enforceAuth ?? false
+        (options.enforceAuth ?? false) || Boolean(emptyAuthFailure)
     );
     if (authFailure) {
         // The real middleware echoes this as a plain-text body with HTTP 200 —
         // never a 401/403 — because it exits before the JSON envelope is built.
-        res.status(200).type('html').send(authFailure);
+        res.status(200)
+            .type('html')
+            .send(emptyAuthFailure ? '' : authFailure);
         return;
     }
 

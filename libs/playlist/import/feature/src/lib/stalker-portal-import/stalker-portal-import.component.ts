@@ -38,6 +38,7 @@ import {
 import {
     createRandomId,
     deriveStalkerDeviceIdsFromMac,
+    deriveStalkerSerialNumberFromMac,
     hasInfomirMacOui,
     isFullStalkerPortalUrl,
     normalizeStalkerMacAddress,
@@ -337,6 +338,16 @@ export class StalkerPortalImportComponent {
         });
 
         return derived;
+    }
+
+    /** Explicit prefill only: the portal pins the first serial it sees. */
+    async deriveSerialNumber(): Promise<void> {
+        const serial = await deriveStalkerSerialNumberFromMac(
+            this.form.controls.macAddress.value
+        );
+        if (serial) {
+            this.form.controls.serialNumber.setValue(serial);
+        }
     }
 
     clearForm(): void {

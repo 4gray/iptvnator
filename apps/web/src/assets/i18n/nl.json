@@ -337,6 +337,7 @@
             "MAC_ADDRESS_ERROR": "Voer een MAC-adres met 12 hexadecimale cijfers in, bijvoorbeeld 00:1A:79:12:34:56.",
             "SERIAL_NUMBER": "Serienummer (optioneel)",
             "SERIAL_NUMBER_HINT": "Gebruiken indien al geregistreerd bij de provider",
+            "DERIVE_SERIAL_NUMBER": "Serienummer genereren uit het MAC-adres (MD5, zoals StbEmu)",
             "DEVICE_ID_1": "Apparaat-ID 1 (optioneel)",
             "DEVICE_ID_2": "Apparaat-ID 2 (optioneel)",
             "DEVICE_ID_HINT": "64 hex-tekens — gebruiken als de provider een specifieke apparaat-ID vereist",

@@ -337,6 +337,7 @@
             "MAC_ADDRESS_ERROR": "Introduce una dirección MAC con 12 dígitos hexadecimales, por ejemplo 00:1A:79:12:34:56.",
             "SERIAL_NUMBER": "Número de serie (opcional)",
             "SERIAL_NUMBER_HINT": "Úsalo si ya estás registrado con el proveedor",
+            "DERIVE_SERIAL_NUMBER": "Generar el número de serie a partir de la dirección MAC (MD5, como StbEmu)",
             "DEVICE_ID_1": "ID de dispositivo 1 (opcional)",
             "DEVICE_ID_2": "ID de dispositivo 2 (opcional)",
             "DEVICE_ID_HINT": "64 caracteres hexadecimales — úsalo si el proveedor requiere un ID de dispositivo específico",

@@ -66,7 +66,9 @@ app.use((req, _res, next) => {
             .split(';')
             .find((c) => c.trim().startsWith('mac='))
             ?.split('=')[1]
-            ?.trim() ?? (req.query['macAddress'] as string) ?? 'no-mac';
+            ?.trim() ??
+        (req.query['macAddress'] as string) ??
+        'no-mac';
     console.log(
         `[${new Date().toISOString()}] ${req.method} ${req.path} action=${action} mac=${mac}`
     );
@@ -319,6 +321,20 @@ app.get('/stream/gated/:file', (req: Request, res: Response) => {
     });
 });
 
+// `reseller-panel` scenario: the streamer refuses the browser-style MAG UA
+// with 401 (CORS headers included, like the real panel) and serves any other.
+app.get('/stream/mag-ua/video.mp4', (req: Request, res: Response) => {
+    if (/QtEmbedded/i.test(req.get('user-agent') ?? '')) {
+        console.log('[mag-ua-stream] 401 for QtEmbedded User-Agent');
+        res.status(401).type('text/html').send('');
+        return;
+    }
+    res.sendFile(GATED_STREAM_FIXTURES['video.mp4'], {
+        dotfiles: 'allow',
+        headers: { 'Content-Type': 'video/mp4' },
+    });
+});
+
 installTvMinistraMedia(app);
 
 // Health check
@@ -411,7 +427,9 @@ process.on('unhandledRejection', (reason) => {
 // When Nx (or any process manager) closes stdin, prevent auto-exit.
 // The HTTP server handle is what keeps the process alive.
 process.stdin.resume();
-process.stdin.on('end', () => { /* ignore stdin close */ });
+process.stdin.on('end', () => {
+    /* ignore stdin close */
+});
 
 server.listen(PORT, HOST, () => {
     const divider = '─'.repeat(62);
@@ -431,9 +449,13 @@ server.listen(PORT, HOST, () => {
         );
     }
     console.log('');
-    console.log('  Any other MAC generates deterministic unique data from MAC bytes.');
+    console.log(
+        '  Any other MAC generates deterministic unique data from MAC bytes.'
+    );
     console.log(`  Utilities:`);
     console.log(`    GET  http://localhost:${PORT}/health`);
-    console.log(`    POST http://localhost:${PORT}/reset    (clears favorites + cache)`);
+    console.log(
+        `    POST http://localhost:${PORT}/reset    (clears favorites + cache)`
+    );
     console.log(`${divider}\n`);
 });

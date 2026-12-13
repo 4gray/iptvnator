@@ -1472,6 +1472,33 @@ without the mac cookie and current Bearer token;
 `apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts` uses it to
 prove a built-in player's media requests really carry the credentials.
 
+### Stream servers that refuse the MAG browser User-Agent
+
+Some reseller stream servers answer HTTP 401 to the browser-style MAG UA
+(`… QtEmbedded … MAG250`) yet serve the same URL to the short STB form
+(`MAG200 stbapp ver: 2 rev: 250`), while other portals filter streams on the
+MAG UA, so neither can be the default. `mag-user-agent-retry.ts` (Electron
+main) handles both player families with one in-memory, per-origin memory of
+refusing stream origins:
+
+- **Built-in players:** the request-header override turns a 401 answering the
+  QtEmbedded UA into a 307 to the same URL; the repeat goes out with the short
+  UA. One retry per origin — a second 401 is the stream's real answer.
+- **MPV/VLC:** a launched player cannot be redirected, so `OPEN_MPV_PLAYER` /
+  `OPEN_VLC_PLAYER` call `adaptExternalStreamUserAgent()` before the player
+  session begins (no Stop can interleave). A known refusing origin gets the
+  short UA at once; otherwise one ranged probe (`Range: bytes=0-0`, 3 s
+  timeout, otherwise the player's own headers) checks for the 401 and a
+  second confirms the short UA. Only QtEmbedded UAs — portal-owned streams,
+  whose credentials may go to that host anyway — are probed; `play_token` must
+  tolerate the extra request, which holds for the panels seen so far.
+
+The memory is not persisted: it costs one retry or probe pair per origin and
+process, and a stale persisted choice could break a portal whose servers
+change. The mock `reseller-panel` scenario (MAC `00:1A:79:00:00:0C`) combines
+this with the empty-body auth failure; `stalker-playback-headers.e2e.ts` plays
+past its QtEmbedded 401.
+
 ## Live TV and Radio
 
 The Stalker live route and radio route intentionally share

@@ -1,3 +1,4 @@
+import { resolveExternalStreamUserAgent } from '../services/mag-user-agent-retry';
 import { getStalkerPlaybackContextHeaders } from '../services/stalker-playback-context.service';
 
 export interface EffectiveExternalPlaybackRequest {
@@ -81,5 +82,43 @@ export function resolveEffectiveExternalPlaybackRequest(options: {
         effectiveReferer,
         effectiveUserAgent,
         headerFields: buildHttpHeaderFields(effectiveOrigin, mergedHeaders),
+    };
+}
+
+type ExternalPlaybackRequestHeaders = {
+    url: string;
+    userAgent?: string;
+    referer?: string;
+    origin?: string;
+    headers?: Record<string, string>;
+};
+
+/**
+ * Picks the stream UA before a player session begins, so no Stop can
+ * interleave with the probe; see resolveExternalStreamUserAgent.
+ */
+export async function adaptExternalStreamUserAgent<
+    T extends ExternalPlaybackRequestHeaders,
+>(request: T): Promise<T> {
+    const { effectiveUserAgent, mergedHeaders } =
+        resolveEffectiveExternalPlaybackRequest(request);
+    const userAgent = await resolveExternalStreamUserAgent(
+        request.url,
+        effectiveUserAgent,
+        mergedHeaders
+    );
+    if (!userAgent || userAgent === effectiveUserAgent) {
+        return request;
+    }
+    // Overrides both the explicit UA and the Stalker context header.
+    const headers = Object.fromEntries(
+        Object.entries(request.headers ?? {}).filter(
+            ([name]) => name.toLowerCase() !== 'user-agent'
+        )
+    );
+    return {
+        ...request,
+        userAgent,
+        headers: { ...headers, 'User-Agent': userAgent },
     };
 }
