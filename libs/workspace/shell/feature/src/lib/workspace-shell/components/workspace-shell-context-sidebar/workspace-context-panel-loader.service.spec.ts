@@ -14,3 +14,29 @@ describe('WorkspaceContextPanelLoader', () => {
         expect(loader.component()).toBe(WorkspaceContextPanelComponent);
     });
 });
+
+describe('WorkspaceContextPanelLoader after a failed load', () => {
+    afterEach(() =>
+        jest.dontMock(
+            '../../../workspace-context-panel/workspace-context-panel.component'
+        )
+    );
+
+    it('resolves without a panel and tries again on the next call', async () => {
+        jest.resetModules();
+        jest.doMock(
+            '../../../workspace-context-panel/workspace-context-panel.component',
+            () => {
+                throw new Error('chunk failed');
+            }
+        );
+        const { WorkspaceContextPanelLoader: Loader } =
+            await import('./workspace-context-panel-loader.service');
+        const loader = new Loader();
+
+        const first = loader.load();
+        await expect(first).resolves.toBeUndefined();
+        expect(loader.component()).toBeNull();
+        expect(loader.load()).not.toBe(first);
+    });
+});

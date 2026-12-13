@@ -224,6 +224,28 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(pane()).toBeNull();
     });
 
+    it('keeps a loading open when the press lands on its own trigger', async () => {
+        service.open(origin);
+        origin.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).not.toBeNull();
+        expect(origin.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('does not attach to a trigger that left the page while loading', async () => {
+        service.open(origin);
+        origin.remove();
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).toBeNull();
+        expect(origin.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('restores the rail from the footer and closes', async () => {
         await open();
 
