@@ -144,16 +144,13 @@ function hiddenGroupsOf(row: SearchRow): Set<string> {
     }
 }
 
-export function searchM3uChannels(
+/** One statement for both parts: documents of unindexed playlists, then index rows. */
+function iterateSearchRows(
     db: AppDatabase,
     searchTerm: string,
-    excludeHidden: boolean,
-    limit: number
-): ScoredM3uGlobalSearchResult[] {
-    const searchText = normalizeSearchMatchText(searchTerm);
-    if (!searchText || limit <= 0) {
-        return [];
-    }
+    searchText: string,
+    useIndex: boolean
+): IterableIterator<SearchRow> {
     const sqlite = (db as unknown as { $client: BetterSqlite3.Database })
         .$client;
     const document = 'COALESCE(pl.payload, pp.payload)';
@@ -165,7 +162,6 @@ export function searchM3uChannels(
     // aggregate's ORDER BY fixes the array, `json_each` reads it front to
     // back and CROSS JOIN keeps it the outer loop. A subquery with ORDER BY
     // in its place is flattened by SQLite and loses the order.
-    const useIndex = isM3uSearchIndexEnabled();
     const documents = `SELECT 1 AS kind, pl.id, pl.name, NULL AS position,
                 CASE WHEN ${prefilter.text} THEN ${document} END AS data,
                 NULL AS hidden,
@@ -204,12 +200,40 @@ export function searchM3uChannels(
     const params = useIndex
         ? [...prefilter.params, ...index.params]
         : prefilter.params;
+    return statement.iterate(...params) as IterableIterator<SearchRow>;
+}
 
+interface RowPosition {
+    ord: number;
+    position: number;
+}
+
+function isBefore(row: RowPosition, previous: RowPosition | null): boolean {
+    return (
+        previous !== null &&
+        (row.ord < previous.ord ||
+            (row.ord === previous.ord && row.position < previous.position))
+    );
+}
+
+interface CollectedMatches {
+    playlists: PlaylistMatches[];
+    indexedInOrder: boolean;
+    unindexed: boolean;
+}
+
+/** Groups the rows by playlist; stops at `limit` index matches read in order. */
+function collectSearchRows(
+    rows: IterableIterator<SearchRow>,
+    searchTerm: string,
+    excludeHidden: boolean,
+    limit: number
+): CollectedMatches {
     const playlists = new Map<string, PlaylistMatches>();
     const hidden = new Map<string, Set<string>>();
     let indexedMatches = 0;
     let indexedInOrder = true;
-    let previous: { ord: number; position: number } | null = null;
+    let previous: RowPosition | null = null;
     let unindexed = false;
     const groupOf = (row: SearchRow): PlaylistMatches => {
         let group = playlists.get(row.id);
@@ -220,9 +244,16 @@ export function searchM3uChannels(
         return group;
     };
 
-    for (const row of statement.iterate(
-        ...params
-    ) as IterableIterator<SearchRow>) {
+    const isHidden = (row: SearchRow, channel: Channel): boolean => {
+        let groups = hidden.get(row.id);
+        if (!groups) {
+            groups = hiddenGroupsOf(row);
+            hidden.set(row.id, groups);
+        }
+        return groups.has(channel.group.title);
+    };
+
+    for (const row of rows) {
         if (row.kind === 1) {
             unindexed = true;
             if (row.data !== null) {
@@ -236,31 +267,18 @@ export function searchM3uChannels(
             continue;
         }
         const position = row.position ?? 0;
-        if (
-            previous !== null &&
-            (row.ord < previous.ord ||
-                (row.ord === previous.ord && position < previous.position))
-        ) {
+        const current = { ord: row.ord, position };
+        if (isBefore(current, previous)) {
             indexedInOrder = false;
         }
-        previous = { ord: row.ord, position };
+        previous = current;
         const score = scoreIndexedRow(row, searchTerm);
         if (score === null) {
             continue;
         }
         const channel = JSON.parse(row.data ?? 'null') as Channel | null;
-        if (!channel) {
+        if (!channel || (excludeHidden && isHidden(row, channel))) {
             continue;
-        }
-        if (excludeHidden) {
-            let groups = hidden.get(row.id);
-            if (!groups) {
-                groups = hiddenGroupsOf(row);
-                hidden.set(row.id, groups);
-            }
-            if (groups.has(channel.group.title)) {
-                continue;
-            }
         }
         groupOf(row).matches.push([
             position,
@@ -273,12 +291,32 @@ export function searchM3uChannels(
             break;
         }
     }
+    return { playlists: [...playlists.values()], indexedInOrder, unindexed };
+}
+
+export function searchM3uChannels(
+    db: AppDatabase,
+    searchTerm: string,
+    excludeHidden: boolean,
+    limit: number
+): ScoredM3uGlobalSearchResult[] {
+    const searchText = normalizeSearchMatchText(searchTerm);
+    if (!searchText || limit <= 0) {
+        return [];
+    }
+    const useIndex = isM3uSearchIndexEnabled();
+    const { playlists, indexedInOrder, unindexed } = collectSearchRows(
+        iterateSearchRows(db, searchTerm, searchText, useIndex),
+        searchTerm,
+        excludeHidden,
+        limit
+    );
     if (unindexed && useIndex) {
         signalM3uSearchIndexWork();
     }
 
     const results: ScoredM3uGlobalSearchResult[] = [];
-    const ordered = [...playlists.values()].sort(
+    const ordered = playlists.sort(
         (first, second) =>
             compareText(first.name, second.name) ||
             compareText(first.id, second.id)
