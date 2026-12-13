@@ -1,7 +1,11 @@
-import type { SourceServerRequest } from '@iptvnator/shared/interfaces';
-import { parsePersonalScope } from '@iptvnator/shared/interfaces/profiles';
+import { parsePersonalScope } from './profiles/profile-scope';
+import type { SourceServerRequest } from './source-sync.interface';
 
-/** `?cursor=` and a validated `?scope=`; a Default-profile request sends neither extra. */
+/**
+ * `?cursor=` and a validated `?scope=`; a Default-profile request sends
+ * neither extra. A scope that is present but not `shared` or a profile id
+ * throws instead of reaching the server, in Electron and in the PWA alike.
+ */
 function scopeSuffix(request: SourceServerRequest, cursor?: string): string {
     const query = [
         ...(cursor ? [`cursor=${encodeURIComponent(cursor)}`] : []),
@@ -14,6 +18,7 @@ function scopeSuffix(request: SourceServerRequest, cursor?: string): string {
     return query ? `?${query}` : '';
 }
 
+/** Path and method of a source-server request, shared by Electron and the PWA. */
 export function sourceRequestRoute(request: SourceServerRequest): {
     path: string;
     method: string;
@@ -65,6 +70,20 @@ export function sourceRequestRoute(request: SourceServerRequest): {
             return { path: '/v1/activity/read', method: 'POST' };
         case 'activity-apply':
             return { path: '/v1/activity/operations', method: 'POST' };
+        case 'profiles-list':
+            return { path: '/v1/profiles', method: 'GET' };
+        case 'profiles-set-enabled':
+            return { path: '/v1/profiles', method: 'PATCH' };
+        case 'profiles-order':
+            return { path: '/v1/profiles/order', method: 'PUT' };
+        case 'profile-create':
+            return { path: '/v1/profiles', method: 'POST' };
+        case 'profile-update':
+            return { path: `/v1/profiles/${id}`, method: 'PATCH' };
+        case 'profile-delete':
+            return { path: `/v1/profiles/${id}`, method: 'DELETE' };
+        case 'profile-unlock':
+            return { path: `/v1/profiles/${id}/unlock`, method: 'POST' };
         default:
             throw new Error('Invalid source operation');
     }

@@ -320,7 +320,6 @@
     "libs/services/src/lib/server-storage/server-user-data-adopt.ts exports adoptEdits",
     "libs/services/src/lib/server-storage/server-user-data-cache.ts exports SERVER_CACHE_PREFIX",
     "libs/services/src/lib/settings-opt-out.util.ts exports DEFAULT_ON_SETTINGS",
-    "libs/services/src/lib/source-sync/source-api.ts exports sourceRequestRoute",
     "libs/services/src/lib/tmdb/index.ts exports normalizeTitle",
     "libs/services/src/lib/tmdb/index.ts types ProviderIdVerdict",
     "libs/services/src/lib/tmdb/index.ts types SearchTitleVariant",
