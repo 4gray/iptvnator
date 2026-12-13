@@ -17,7 +17,7 @@ faq:
     - q: When is a home server still useful?
       a: For Stalker on Samsung, to add sources from your phone instead of typing with the remote, and to share one source library with your other devices.
     - q: I used a home server before. How do I switch?
-      a: Open the home server settings on the TV and choose Stop using home server. Your sources then connect from the TV directly.
+      a: Open Settings → Connection on the TV and choose Stop using home server. Your sources then connect from the TV directly.
 ---
 
 import Alert from '../../components/blog/Alert.astro';
@@ -47,33 +47,37 @@ The TV apps are experimental and installed in Developer Mode. See
 
 ## 1. Open the app the first time
 
-On first launch with no sources, the app looks for a home server on your network for a moment.
-If it finds none, that is fine: go on to **Sources**.
+On first launch with no sources, the app opens **Sources** and looks for a home server on your
+network for a moment. When it says **No backend found**, that is fine: you can continue without
+one.
 
 ![First launch of the TV app with no sources](/iptvnator/blog/guides/screenshots/guide-tv-first-launch.webp)
 
 ## 2. Add an Xtream account
 
 <StepRail
-  title="Sources → Add a source"
+  title="Sources → Xtream"
   steps={[
-    'Choose Xtream Codes.',
-    'Enter the provider URL, user name and password with the remote.',
-    'Leave the home server address empty.',
+    'Choose XTREAM.',
+    'Leave the IPTVnator backend URL under Home server empty. The form says Not using a home server.',
+    'Enter a name, the provider URL, user name and password with the remote.',
     'Choose Save and connect.',
   ]}
 />
 
-![Add a source form for Xtream with the home server address empty](/iptvnator/blog/guides/screenshots/guide-tv-add-xtream.webp)
+![Home server section of the form with the backend URL left empty](/iptvnator/blog/guides/screenshots/guide-tv-add-xtream-no-server.webp)
+
+![Xtream form filled in, with Save and connect](/iptvnator/blog/guides/screenshots/guide-tv-add-xtream.webp)
 
 ## 3. Or add an M3U playlist
 
-Choose **M3U** and enter the **Playlist URL**. Same rule: no home server address.
+Choose **M3U**, give it a name and enter the **Playlist URL**. Same rule: no backend URL.
 
 ![Add a source form for an M3U playlist URL](/iptvnator/blog/guides/screenshots/guide-tv-add-m3u.webp)
 
-On Samsung, choosing **Stalker** without a home server shows a note that the portal needs one,
-and the form won't save it.
+On Samsung, choosing **STALKER** without a home server shows a note that the portal needs one,
+and the form won't save it until you enter a backend URL. On LG the built-in service handles
+Stalker portals, so this note doesn't appear.
 
 ![Stalker form on a TV without a home server](/iptvnator/blog/guides/screenshots/guide-tv-stalker-needs-server.webp)
 
@@ -93,15 +97,16 @@ shows when a list was last updated, and **Update now** refreshes it on the spot.
 
 ## Switching from a home server
 
-If you set the TV up with a home server before, open the home server settings and choose
+If you set the TV up with a home server before, open **Settings → Connection** and choose
 **Stop using home server**. The TV forgets the address and connects to your sources directly.
 
-![Home server settings on the TV](/iptvnator/blog/guides/screenshots/guide-tv-settings.webp)
+![Settings → Connection on a TV without a home server](/iptvnator/blog/guides/screenshots/guide-tv-settings.webp)
 
 ## When a home server still helps
 
 - **Stalker portals on Samsung.**
-- **Adding sources from your phone** with a QR code instead of typing with the remote.
+- **Adding sources from your phone** with a QR code instead of typing with the remote. Without a
+  server, **Add from phone** stays greyed out.
 - **One library for all devices**, shared with the desktop app and browsers.
 
 ## Related

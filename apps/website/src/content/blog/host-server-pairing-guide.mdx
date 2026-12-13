@@ -3,7 +3,7 @@ title: Share Your Library from Your Computer - Pair Phones, Browsers and TVs
 description: Turn the IPTVnator desktop app into a server for your home. Start it, share it on your network, pair a phone or browser with a QR code, approve an Android TV from your phone, and reach it from outside with HTTPS or Cloudflare Tunnel.
 pubDate: 2026-12-13
 author: 4gray
-heroImage: /iptvnator/blog/guides/screenshots/guide-server-pair-qr.webp
+heroImage: /iptvnator/blog/guides/screenshots/guide-server-approve.webp
 tags:
     - guide
     - security
@@ -38,7 +38,8 @@ library itself**: every paired device sees the same sources, and household
 <StepRail
   title="Settings → Connectivity → Host a server"
   steps={[
-    'Choose Home network as the mode.',
+    'Under Server mode, choose Home network.',
+    'Pick the network address other devices should use, or This computer only to try it out first.',
     'Press Start server.',
   ]}
 />
@@ -50,14 +51,14 @@ stops it.
 
 ## 2. Share it on your home network
 
-If the server only runs for this computer, press **Share on home network**, pick the network
-address and choose **Restart and share**. Devices connected for a moment reconnect by themselves.
+If you started it for **This computer only**, open **Share on home network**, pick the network
+address and choose **Restart and share**. Devices connected at that moment reconnect by themselves.
 
 ![Server running for this computer only, with Share on home network](/iptvnator/blog/guides/screenshots/guide-server-running-local.webp)
 
-The panel now shows the address other devices use, and a QR code that opens it in a browser.
+The panel now shows the address other devices use. **Copy address** puts it on the clipboard.
 
-![Server on the home network with its address and QR code](/iptvnator/blog/guides/screenshots/guide-server-home-network.webp)
+![Server on the home network with its address and Copy address](/iptvnator/blog/guides/screenshots/guide-server-home-network.webp)
 
 ## 3. Pair a phone or a browser
 
@@ -96,10 +97,14 @@ To approve TVs from the sofa, give a paired phone the right to do it: open **Pai
 the computer and turn on **Allow this device to approve pairing** for that phone. Its IPTVnator
 app then has **Scan TV QR**.
 
-No IPTVnator on the phone? Set a **Phone approval password** under **Approve TVs from your phone**.
-Any QR reader then opens an approval page where you enter that password.
+No IPTVnator on the phone? When the server runs with **Custom HTTPS**, set a
+**Phone approval password** under **Approve TVs from your phone**. Any QR reader then opens an
+approval page: sign in with that password, compare the code with the TV and approve. Over plain
+home-network HTTP this page refuses and points you to the app or the computer.
 
 ![Approve TVs from your phone with the phone approval password](/iptvnator/blog/guides/screenshots/guide-server-phone-approval.webp)
+
+![TV approval page on a phone with the code and Codes match, approve TV](/iptvnator/blog/guides/screenshots/guide-server-tv-approval-phone.webp)
 
 ## 5. Manage paired devices
 
@@ -110,14 +115,19 @@ that device has to pair again to come back.
 
 ## 6. Away from home: HTTPS or Cloudflare Tunnel
 
-The home network mode works only inside your network. To reach the library from outside, open
-**Remote access**:
+Home network works only inside your network. To reach the library from outside, stop the server
+and pick another **Server mode**:
 
-- **Custom HTTPS** if you already run a reverse proxy or have a certificate for your own domain.
+- **Custom HTTPS** if you have a certificate for your own domain, or a reverse proxy in front.
+  Enter the public HTTPS address and the certificate chain and private key files.
 - **Cloudflare Tunnel** if you'd rather not open any port at home. Create a tunnel and an Access
-  policy in Cloudflare, enter the public address, and IPTVnator can run the connector for you.
+  application in Cloudflare, then enter the public HTTPS address, the Access team name and the
+  application audience. Tick **Run the bundled Cloudflare connector** to let IPTVnator start the
+  connector, or leave it off and run your own.
 
-![Remote access options: Custom HTTPS and Cloudflare](/iptvnator/blog/guides/screenshots/guide-server-remote-access.webp)
+![Custom HTTPS mode with the public address, certificate and key](/iptvnator/blog/guides/screenshots/guide-server-custom-https.webp)
+
+![Cloudflare Tunnel mode with the public address and Access fields](/iptvnator/blog/guides/screenshots/guide-server-cloudflare.webp)
 
 <Alert type="warning" title="Protect the public address first">
 Put a sign-in in front of the public address (for Cloudflare, an Access policy with
