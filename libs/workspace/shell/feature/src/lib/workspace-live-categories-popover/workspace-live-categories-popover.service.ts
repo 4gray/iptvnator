@@ -57,6 +57,8 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
     private pendingOrigin: HTMLElement | null = null;
     private panelComponent: Type<WorkspaceLiveCategoriesPopoverPanel> | null =
         null;
+    /** Removes the Escape / outside-press listeners of a pending open. */
+    private stopPendingDismiss: (() => void) | null = null;
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.close());
@@ -102,17 +104,20 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
 
         // The panel (and the category lists it renders) loads on first use
         // instead of with the shell. The overlay opens once it has loaded:
-        // its backdrop and Escape only work on an attached overlay, so an
-        // empty pane would not close. A close, a navigation or a press on
-        // another trigger meanwhile drops this open.
+        // its backdrop and Escape only work on an attached overlay, so until
+        // then Escape and a press outside the trigger are caught here. They,
+        // a close, a navigation or a press on another trigger drop this open.
         this.pendingOrigin = origin;
         origin.setAttribute('aria-expanded', 'true');
+        this.listenForPendingDismiss(origin);
         import('./workspace-live-categories-popover.component').then(
             ({ WorkspaceLiveCategoriesPopoverComponent }) => {
                 this.panelComponent = WorkspaceLiveCategoriesPopoverComponent;
                 if (this.pendingOrigin !== origin) {
                     return;
                 }
+                this.stopPendingDismiss?.();
+                this.stopPendingDismiss = null;
                 this.pendingOrigin = null;
                 if (origin.isConnected && !origin.closest('[inert]')) {
                     this.attach(
@@ -125,8 +130,7 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
             },
             () => {
                 if (this.pendingOrigin === origin) {
-                    this.pendingOrigin = null;
-                    origin.setAttribute('aria-expanded', 'false');
+                    this.close();
                 }
             }
         );
@@ -183,6 +187,27 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
         origin.setAttribute('aria-expanded', 'true');
     }
 
+    private listenForPendingDismiss(origin: HTMLElement): void {
+        const doc = origin.ownerDocument;
+        const onKeydown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                this.close();
+            }
+        };
+        const onPointerdown = (event: PointerEvent) => {
+            if (!origin.contains(event.target as Node | null)) {
+                this.close();
+            }
+        };
+        doc.addEventListener('keydown', onKeydown, true);
+        doc.addEventListener('pointerdown', onPointerdown, true);
+        this.stopPendingDismiss = () => {
+            doc.removeEventListener('keydown', onKeydown, true);
+            doc.removeEventListener('pointerdown', onPointerdown, true);
+        };
+    }
+
     showCategoriesPanel(): void {
         this.close();
         this.sidebarState.showCategories('portal');
@@ -194,6 +219,8 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
     }
 
     close(): void {
+        this.stopPendingDismiss?.();
+        this.stopPendingDismiss = null;
         const pending = this.pendingOrigin;
         this.pendingOrigin = null;
         pending?.setAttribute('aria-expanded', 'false');

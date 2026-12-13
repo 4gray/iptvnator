@@ -195,6 +195,35 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(origin.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it.each([
+        [
+            'Escape',
+            () =>
+                document.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Escape',
+                        bubbles: true,
+                    })
+                ),
+        ],
+        [
+            'a press outside',
+            () =>
+                document.body.dispatchEvent(
+                    new Event('pointerdown', { bubbles: true })
+                ),
+        ],
+    ])('drops an open that is still loading on %s', async (_name, dismiss) => {
+        service.open(origin);
+        dismiss();
+        expect(origin.getAttribute('aria-expanded')).toBe('false');
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).toBeNull();
+    });
+
     it('restores the rail from the footer and closes', async () => {
         await open();
 
