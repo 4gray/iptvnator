@@ -122,3 +122,20 @@ export async function adaptExternalStreamUserAgent<
         headers: { ...headers, 'User-Agent': userAgent },
     };
 }
+
+let launchOrder: Promise<unknown> = Promise.resolve();
+
+/**
+ * Probes run concurrently, but players must start in the order the user chose
+ * channels: the launch queues only see a request once it is handed over, so a
+ * slow probe for an earlier channel would otherwise make it the newest launch
+ * and replace the later one. Call synchronously when the request arrives.
+ */
+export function inSelectionOrder<T>(work: Promise<T>): Promise<T> {
+    const ordered = launchOrder.then(
+        () => work,
+        () => work
+    );
+    launchOrder = ordered.catch(() => undefined);
+    return ordered;
+}

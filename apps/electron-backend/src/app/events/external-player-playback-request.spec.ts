@@ -8,7 +8,10 @@ jest.mock('../services/stalker-playback-context.service', () => ({
     getStalkerPlaybackContextHeaders: () => undefined,
 }));
 
-import { adaptExternalStreamUserAgent } from './external-player-playback-request';
+import {
+    adaptExternalStreamUserAgent,
+    inSelectionOrder,
+} from './external-player-playback-request';
 
 describe('adaptExternalStreamUserAgent', () => {
     const QT_UA = 'Mozilla/5.0 (QtEmbedded; U; Linux; C) MAG250';
@@ -57,6 +60,36 @@ describe('adaptExternalStreamUserAgent', () => {
 
         await expect(adaptExternalStreamUserAgent(request)).resolves.toBe(
             request
+        );
+    });
+});
+
+describe('inSelectionOrder', () => {
+    it('hands requests over in selection order whatever order probes finish in', async () => {
+        const launched: string[] = [];
+        let finishFirst!: (value: string) => void;
+        const slowFirst = new Promise<string>((resolve) => {
+            finishFirst = resolve;
+        });
+        const launch = async (work: Promise<string>) =>
+            launched.push(await inSelectionOrder(work));
+
+        const first = launch(slowFirst);
+        const second = launch(Promise.resolve('second'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(launched).toEqual([]);
+
+        finishFirst('first');
+        await Promise.all([first, second]);
+        expect(launched).toEqual(['first', 'second']);
+    });
+
+    it('does not let a failed request block the next one', async () => {
+        await expect(
+            inSelectionOrder(Promise.reject(new Error('synthetic')))
+        ).rejects.toThrow('synthetic');
+        await expect(inSelectionOrder(Promise.resolve('next'))).resolves.toBe(
+            'next'
         );
     });
 });

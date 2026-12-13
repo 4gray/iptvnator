@@ -724,6 +724,42 @@ describe('StalkerPortalImportComponent identity handling', () => {
             );
         });
 
+        it('discards a serial whose MAC changed or that the user overrode meanwhile', async () => {
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CC' });
+            const changedMac = component.deriveSerialNumber();
+            component.form.patchValue({ macAddress: '00:1A:79:AA:BB:CD' });
+            await changedMac;
+            expect(component.form.controls.serialNumber.value).toBe('');
+
+            const overridden = component.deriveSerialNumber();
+            component.form.controls.serialNumber.setValue('MANUAL');
+            await overridden;
+            expect(component.form.controls.serialNumber.value).toBe('MANUAL');
+
+            const cleared = component.deriveSerialNumber();
+            component.clearForm();
+            await cleared;
+            expect(component.form.controls.serialNumber.value).toBe('');
+        });
+
+        it('waits for a pending serial prefill before authenticating', async () => {
+            component.form.patchValue({
+                title: 'Synthetic Portal',
+                macAddress: '00:1A:79:AA:BB:CC',
+                portalUrl: 'https://portal.example.com/stalker_portal/c',
+            });
+
+            void component.deriveSerialNumber();
+            await component.addPlaylist();
+
+            expect(portalDiscovery.discover).toHaveBeenCalledWith(
+                'https://portal.example.com/stalker_portal/c',
+                '00:1A:79:AA:BB:CC',
+                expect.objectContaining({ serialNumber: '3BE6C85E09E11' }),
+                expect.anything()
+            );
+        });
+
         it('leaves the serial alone when the MAC is invalid', async () => {
             component.form.patchValue({
                 macAddress: 'invalid',
