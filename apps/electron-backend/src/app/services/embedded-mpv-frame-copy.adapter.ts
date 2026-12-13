@@ -5,8 +5,10 @@ import path from 'path';
 import {
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
+    type PlayerPictureAdjustments,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { PICTURE_ADJUSTMENT_KEYS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isFrameCopyPlatformSupported } from './embedded-mpv-frame-copy-platform.util';
 import {
     applyHelperEvent,
@@ -292,6 +294,21 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
 
     setVideoFit(sessionId: string, mode: string): void {
         this.send(sessionId, `video-fit\tvalue=${encodeProtocolValue(mode)}`);
+    }
+
+    setPictureAdjustments(
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): void {
+        this.send(
+            sessionId,
+            [
+                'video-eq',
+                ...PICTURE_ADJUSTMENT_KEYS.map(
+                    (key) => `${key}=${values[key]}`
+                ),
+            ].join('\t')
+        );
     }
 
     setAspect(sessionId: string, aspect: string): void {

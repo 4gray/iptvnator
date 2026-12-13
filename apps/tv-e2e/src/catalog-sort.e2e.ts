@@ -42,6 +42,9 @@ test('movie and series sorting defaults to recent, survives append/detail/relaun
         'data-value',
         'recent'
     );
+    await expect(page.getByLabel('Sort by')).toHaveText(
+        'Date added (latest first)'
+    );
     await expect(title(page)).toHaveText('Title 124');
     await expect(page.locator('.poster-card').first()).toBeVisible();
     await page.locator('main').evaluate((e) => {
@@ -73,6 +76,7 @@ test('movie and series sorting defaults to recent, survives append/detail/relaun
         page.getByText('Uses update dates when added dates are unavailable.')
     ).toBeVisible();
     await chooseTv(page, 'Sort by', 'provider');
+    await expect(page.getByLabel('Sort by')).toHaveText('Provider order');
     await expect(title(page)).toHaveText('Title 000');
     await page.reload();
     await expect(page.locator('.loading')).toBeHidden();

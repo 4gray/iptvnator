@@ -14,7 +14,16 @@ const mockEmbeddedMpvService = {
     setPaused: jest.fn(),
     setFrameVisible: jest.fn(),
     setVideoFit: jest.fn(),
+    setPictureAdjustments: jest.fn(),
+    loadPlayback: jest.fn(),
 };
+const mockResolveHlsRedirect = jest.fn(
+    async (playback: { streamUrl: string }) => playback
+);
+jest.mock('../services/embedded-mpv-hls-redirect', () => ({
+    resolveHlsRedirectForEmbeddedMpv: (playback: { streamUrl: string }) =>
+        mockResolveHlsRedirect(playback),
+}));
 const mockSessionOptions = {
     extraOptions: ['network-timeout=10', 'hwdec=no', 'sid=auto'],
     autoReconnect: false,
@@ -38,9 +47,11 @@ jest.mock('../startup/login-shell-path', () => ({
 import { ipcMain } from 'electron';
 import {
     EMBEDDED_MPV_CREATE_SESSION,
+    EMBEDDED_MPV_LOAD_PLAYBACK,
     EMBEDDED_MPV_PREPARE,
     EMBEDDED_MPV_SET_FRAME_VISIBLE,
     EMBEDDED_MPV_SET_PAUSED,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     EMBEDDED_MPV_SUPPORT,
 } from '@iptvnator/shared/interfaces';
@@ -69,6 +80,62 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
         mockEmbeddedMpvService.createSession.mockReset();
         mockEmbeddedMpvService.getSupport.mockReset();
         mockEmbeddedMpvService.setPaused.mockReset();
+    });
+
+    it('loads the redirect-resolved playback into the session', async () => {
+        mockEmbeddedMpvService.loadPlayback.mockReset();
+        mockResolveHlsRedirect.mockImplementationOnce(async (playback) => ({
+            ...playback,
+            streamUrl: 'https://cdn.example.net/master.m3u8',
+        }));
+        const handler = getIpcMainHandler(EMBEDDED_MPV_LOAD_PLAYBACK);
+
+        await handler({}, 'load-session', {
+            streamUrl: 'https://redirect.example.com/channel',
+            title: 'Channel',
+        });
+
+        expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledWith(
+            'load-session',
+            {
+                streamUrl: 'https://cdn.example.net/master.m3u8',
+                title: 'Channel',
+            },
+            {
+                streamUrl: 'https://redirect.example.com/channel',
+                title: 'Channel',
+            }
+        );
+    });
+
+    it('drops a slow redirect lookup once a newer load was requested', async () => {
+        mockEmbeddedMpvService.loadPlayback.mockReset();
+        let finishSlow: () => void = () => undefined;
+        mockResolveHlsRedirect.mockImplementationOnce(
+            (playback) =>
+                new Promise((resolve) => {
+                    finishSlow = () => resolve(playback);
+                })
+        );
+        const handler = getIpcMainHandler(EMBEDDED_MPV_LOAD_PLAYBACK);
+
+        const slow = handler({}, 'zap-session', {
+            streamUrl: 'https://example.com/a',
+            title: 'A',
+        });
+        await handler({}, 'zap-session', {
+            streamUrl: 'https://example.com/b',
+            title: 'B',
+        });
+        finishSlow();
+        await slow;
+
+        expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledTimes(1);
+        expect(mockEmbeddedMpvService.loadPlayback).toHaveBeenCalledWith(
+            'zap-session',
+            { streamUrl: 'https://example.com/b', title: 'B' },
+            { streamUrl: 'https://example.com/b', title: 'B' }
+        );
     });
 
     it('registers fit IPC and forwards the selected mode and session identity', async () => {
@@ -283,6 +350,46 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
             );
         }
     );
+
+    it('appends the picture values after the user extra options', async () => {
+        const bounds = { x: 0, y: 0, width: 640, height: 360 };
+        const handler = getIpcMainHandler(EMBEDDED_MPV_CREATE_SESSION);
+
+        await handler({}, bounds, 'Title', 0.5, false, {
+            brightness: 12,
+            contrast: 500,
+        });
+
+        expect(mockEmbeddedMpvService.createSession).toHaveBeenCalledWith(
+            bounds,
+            'Title',
+            0.5,
+            {
+                ...mockSessionOptions,
+                extraOptions: [
+                    'network-timeout=10',
+                    'hwdec=no',
+                    'sid=auto',
+                    'brightness=12',
+                    'contrast=100',
+                    'saturation=0',
+                    'gamma=0',
+                    'hue=0',
+                ],
+            }
+        );
+    });
+
+    it('forwards picture adjustments to the native service', async () => {
+        const handler = getIpcMainHandler(EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS);
+        const values = { brightness: 5 };
+
+        await handler({}, 'session-1', values);
+
+        expect(
+            mockEmbeddedMpvService.setPictureAdjustments
+        ).toHaveBeenCalledWith('session-1', values);
+    });
 
     it('forwards arguments to the native service and returns its result', async () => {
         const session = { id: 'session-1', status: 'paused' };

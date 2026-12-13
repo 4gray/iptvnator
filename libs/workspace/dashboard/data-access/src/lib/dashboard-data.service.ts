@@ -77,6 +77,7 @@ import {
     type DashboardContentKind,
 } from './dashboard-navigation.util';
 import { createDashboardContinueWatching } from './dashboard-continue-watching';
+import { M3uFavoriteLoadCoalescer } from './dashboard-m3u-favorite-loads';
 import {
     emptyDashboardPlaybackPositionMaps,
     loadDashboardPlaybackPositions,
@@ -140,6 +141,9 @@ export class DashboardDataService {
         { fingerprint: string; items: DashboardFavoriteItem[] }
     >();
     private readonly m3uFavoriteRevisions = new Map<string, number>();
+    private readonly m3uFavoriteLoads = new M3uFavoriteLoadCoalescer<
+        DashboardFavoriteItem[]
+    >();
 
     private readonly m3uGlobalFavorites = computed<DashboardFavoriteItem[]>(
         () => {
@@ -521,6 +525,7 @@ export class DashboardDataService {
         this.xtreamGlobalFavorites.set([]);
         this.m3uPlaylistFavoritesMap.set(new Map());
         this.m3uFavoritesCache.clear();
+        this.m3uFavoriteLoads.clear([]);
         this.m3uFavoriteRevisions.clear();
         this.playbackPositionsLoadGeneration++;
         this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
@@ -1139,6 +1144,18 @@ export class DashboardDataService {
             return cached.items;
         }
 
+        return this.m3uFavoriteLoads.run(
+            playlistMeta._id,
+            fingerprint,
+            cached !== undefined,
+            () => this.readM3uPlaylistFavorites(playlistMeta, fingerprint)
+        );
+    }
+
+    private async readM3uPlaylistFavorites(
+        playlistMeta: PlaylistMeta,
+        fingerprint: string
+    ): Promise<DashboardFavoriteItem[]> {
         const fastPathItems =
             await this.loadM3uPlaylistFavoritesFromResolvedChannels(
                 playlistMeta,

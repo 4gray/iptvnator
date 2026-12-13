@@ -5,7 +5,7 @@ import { ASPECT_PRESETS, SPEED_PRESETS } from './embedded-mpv-format.utils';
 import type { EmbeddedMpvMenuState } from './embedded-mpv-ui-state';
 
 export type EmbeddedMpvDockPanelKind =
-    'audio' | 'subtitle' | 'speed' | 'aspect' | 'fit';
+    'audio' | 'subtitle' | 'speed' | 'aspect' | 'fit' | 'picture';
 
 const VIDEO_FIT_MODES: readonly VideoFitMode[] = [
     'original',
@@ -121,6 +121,9 @@ export class EmbeddedMpvDockPanelState {
                 return;
             case 'fit':
                 this.deps.selectVideoFit(chipId as VideoFitMode);
+                return;
+            case 'picture':
+                // Sliders, not chips: the picture strip renders on its own.
                 return;
         }
     }

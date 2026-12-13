@@ -22,7 +22,7 @@ export function readStandaloneSources(Database: typeof BetterSqlite3) {
             (
                 sqlite
                     .prepare(
-                        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('playlists', 'playlist_payloads')"
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('playlists', 'playlist_payloads', 'playlist_document_meta')"
                     )
                     .all() as { name: string }[]
             ).map(({ name }) => name)
@@ -30,13 +30,23 @@ export function readStandaloneSources(Database: typeof BetterSqlite3) {
         if (!tables.has('playlists')) return [];
         // An M3U document is in `playlist_payloads` once the desktop app has
         // moved it; profiles of older releases have no such table.
-        const query = tables.has('playlist_payloads')
-            ? `SELECT playlists.*, moved.payload AS moved_payload
-               FROM playlists LEFT JOIN playlist_payloads AS moved
-                 ON moved.playlist_id = playlists.id`
-            : 'SELECT * FROM playlists';
+        // `playlist_document_meta` supersedes the document's fields except
+        // its channels; profiles of older releases have neither table.
+        const query = `SELECT playlists.*, ${
+            tables.has('playlist_payloads') ? 'moved.payload' : 'NULL'
+        } AS moved_payload, ${
+            tables.has('playlist_document_meta') ? 'fields.meta' : 'NULL'
+        } AS document_meta FROM playlists${
+            tables.has('playlist_payloads')
+                ? ' LEFT JOIN playlist_payloads AS moved ON moved.playlist_id = playlists.id'
+                : ''
+        }${
+            tables.has('playlist_document_meta')
+                ? ' LEFT JOIN playlist_document_meta AS fields ON fields.playlist_id = playlists.id'
+                : ''
+        }`;
         return (sqlite.prepare(query).all() as Record<string, unknown>[]).map(
-            ({ moved_payload: moved, ...row }) =>
+            ({ moved_payload: moved, document_meta: meta, ...row }) =>
                 parseAppPlaylist(
                     Object.fromEntries(
                         Object.entries({
@@ -48,7 +58,11 @@ export function readStandaloneSources(Database: typeof BetterSqlite3) {
                             ),
                             value,
                         ])
-                    ) as PlaylistRow
+                    ) as PlaylistRow,
+                    // A document in the row is newer than the saved fields.
+                    typeof meta === 'string' && row['payload'] == null
+                        ? meta
+                        : null
                 )
         );
     } finally {

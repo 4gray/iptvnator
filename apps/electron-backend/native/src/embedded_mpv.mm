@@ -2594,6 +2594,35 @@ Napi::Value SetVideoFit(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
+// Picture adjustments (mpv video equalizer); see the Windows/Linux addon.
+// The render API applies them in the libmpv renderer like `vo=gpu` does.
+Napi::Value SetPictureAdjustments(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsObject()) {
+        throw Napi::TypeError::New(env, "Expected session id and picture adjustments.");
+    }
+    const auto session = getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const Napi::Object values = info[1].As<Napi::Object>();
+    static const char* const kKeys[] = {"brightness", "contrast", "saturation", "gamma", "hue"};
+    for (const char* key : kKeys) {
+        const Napi::Value raw = values.Get(key);
+        if (!raw.IsNumber()) continue;
+        const double number = raw.As<Napi::Number>().DoubleValue();
+        if (!std::isfinite(number)) continue;
+        const std::string value = std::to_string(
+            static_cast<int>(std::lround(std::clamp(number, -100.0, 100.0))));
+        const char* valueText = value.c_str();
+        const int result = mpv_set_property_async(
+            session->handle, nextAsyncRequestId(), key, MPV_FORMAT_STRING,
+            const_cast<char**>(&valueText));
+        if (result < 0) {
+            throw Napi::Error::New(env, mpv_error_string(result));
+        }
+    }
+    return env.Undefined();
+}
+
 Napi::Value SetAspect(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
@@ -3047,6 +3076,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));
     exports.Set("setVideoFit", Napi::Function::New(env, SetVideoFit));
+    exports.Set("setPictureAdjustments", Napi::Function::New(env, SetPictureAdjustments));
     exports.Set("startRecording", Napi::Function::New(env, StartRecording));
     exports.Set("stopRecording", Napi::Function::New(env, StopRecording));
     exports.Set(

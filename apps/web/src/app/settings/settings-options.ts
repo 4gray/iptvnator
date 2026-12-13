@@ -181,6 +181,8 @@ export interface SettingsSectionVisibility {
     supportsAndroidSettings?: boolean;
     /** The connected server supports profiles (on or off). */
     supportsProfiles?: boolean;
+    /** The desktop bridge measures disk usage. */
+    supportsStorageUsage?: boolean;
 }
 
 export function buildSettingsSectionNavItems({
@@ -189,6 +191,7 @@ export function buildSettingsSectionNavItems({
     supportsServerStorage,
     supportsAndroidSettings = false,
     supportsProfiles = false,
+    supportsStorageUsage = false,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
@@ -196,6 +199,7 @@ export function buildSettingsSectionNavItems({
         'server-storage': supportsServerStorage,
         'android-settings': supportsAndroidSettings,
         profiles: supportsProfiles,
+        'storage-usage': supportsStorageUsage,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

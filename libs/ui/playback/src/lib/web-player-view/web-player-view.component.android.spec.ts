@@ -1,3 +1,4 @@
+import { STREAM_HEAD_READER } from './stream-head-reader';
 import { fileURLToPath } from 'node:url';
 import { AndroidPlayerMenuComponent } from './android-player-menu.component';
 
@@ -75,6 +76,9 @@ describe('Android TV playback handoff and recovery', () => {
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
+                // These specs pin the first failure's diagnostic; engine
+                // sniffing has its own spec.
+                { provide: STREAM_HEAD_READER, useValue: null },
                 {
                     provide: PLAYBACK_ACTIVITY_EVENTS,
                     useValue: { begin: beginActivity, active: () => true },

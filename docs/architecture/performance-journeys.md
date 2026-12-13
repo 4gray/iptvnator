@@ -891,6 +891,27 @@ The pre-fix build read 34 bridge calls and 20-23 ticks (zone.js) before the
 first card. No baseline is added by this measurement: values come from the
 runner, and the journey has to show stable runner numbers first.
 
+Re-measured on 2026-12-10 (`master` at `869f29435`, the same Mac, load
+average 2-7, five measured iterations), after #2454, #2476 and #2477:
+
+| P50 / P90, ms               | 2026-10-15    | 2026-12-10 |
+| --------------------------- | ------------- | ---------- |
+| `loadToFirstDbResponseMs`   | 107 / 131     | 38 / 41    |
+| `playlistMetasMs`           | 12 / 32       | 5 / 6      |
+| `spawnToFirstCardMs`        | 914 / 1,060   | 536 / 546  |
+| `playbackPositionsSpanMs`   | 478 / 1,210   | 14 / 16    |
+| `firstCardToRailsSettledMs` | 1,398 / 1,550 | 161 / 166  |
+| `spawnToRailsSettledMs`     | 2,369 / 2,580 | 703 / 706  |
+
+The queue of full payload reads is gone: the M3U favorites come from 14
+`dbGetAppPlaylistFavoriteChannels` calls (140 to 240 ms after the load),
+`dbGetAppPlaylist` is called 23 times, of which the nine that overlap them
+end by 275 ms, seven more take 1-3 ms each by 305 ms, and seven run one
+every 200 ms afterwards at 1-2 ms each (small rows, not M3U documents).
+`dbGetAllGlobalFavorites` ends 260 ms after the load instead of 1.0 s. The
+candidate thread named above is closed on this profile; its largest M3U
+document is 13 MB, so it says nothing about sources of 100,000 channels.
+
 ### CI cost
 
 The journey runs weekly in `performance-ratchet.yml` (the composite action's
@@ -1517,6 +1538,19 @@ a kids profile before the first catalog read, and the active personal scope
 that every store reads. The rest loads on demand: the rail's profile switcher
 is a small stand-in at startup and loads with the server connection, and the
 picker, PIN prompts and the switch itself load when used.
+
+The Xtream store left the initial bundle in December 2026, 1,205,656 to
+1,129,101 bytes (-76,555) on a local production build of `master` aaf3b8ef,
+and the baseline follows that measurement. Startup imported the
+`@iptvnator/portal/xtream/data-access` barrel from `app.config.ts`, the
+activity-sync providers and the playback-position service, and the barrel
+re-exports `XtreamStore`, whose top-level `signalStore()` call esbuild cannot
+drop; the parental-lock enforcement service also injected the store. Startup
+now imports the data source providers through
+`@iptvnator/portal/xtream/data-access/data-sources`, and each `XtreamStore`
+registers itself with `ParentalLockXtreamCatalogs`, which the enforcement
+service reads instead. This is a loading-boundary change with no new
+user-facing behavior.
 
 The OS file-open listener also stays eager so startup files cannot be lost,
 but it imports the file-import adapter only after receiving a valid request.

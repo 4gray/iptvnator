@@ -26,6 +26,8 @@ export const DB_WORKER_OPERATIONS = [
     'DB_UPSERT_APP_PLAYLIST',
     'DB_MUTATE_M3U_FAVORITES',
     'DB_TOUCH_M3U_HISTORY',
+    'DB_GET_M3U_DOCUMENT_META',
+    'DB_SAVE_M3U_DOCUMENT_META',
     'DB_UPSERT_APP_PLAYLISTS',
     'DB_MIGRATE_APP_PLAYLISTS',
     'DB_GET_APP_PLAYLISTS',
@@ -73,6 +75,8 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_TMDB_METADATA',
     'DB_GET_TMDB_CACHE_STATS',
     'DB_CLEAR_TMDB_METADATA',
+    'DB_GET_STORAGE_USAGE',
+    'DB_COMPACT_DATABASE',
     'DB_MATCH_TITLES',
     'DB_FIND_TITLE_SOURCES',
     'DB_GET_VOD_SOURCE_PIN',
@@ -224,7 +228,12 @@ export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
 /**
  * Operations with no renderer channel of their own: main dispatches them from
  * another IPC handler (`GET_CURRENT_PROGRAMS_BATCH` resolves manual channel
- * mappings first), so the preload bridge does not expose them.
+ * mappings first, the `STORAGE_*` handlers add what lives outside the database),
+ * so the preload bridge does not expose them.
  */
 export const MAIN_DISPATCHED_DB_WORKER_OPERATIONS: readonly DbWorkerOperation[] =
-    ['DB_GET_CURRENT_EPG_PROGRAMS'];
+    [
+        'DB_GET_CURRENT_EPG_PROGRAMS',
+        'DB_GET_STORAGE_USAGE',
+        'DB_COMPACT_DATABASE',
+    ];

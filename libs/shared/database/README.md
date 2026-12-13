@@ -102,6 +102,10 @@ its worker. Disconnecting returns to the retained standalone database.
 
 ## Upgrade Compatibility And Migrations
 
+Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
+in milliseconds. Existing rows keep `content.added` for date ordering until the
+next catalog refresh. Newly imported undated rows store zero in `catalog_added`.
+
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.
 The additive migration leaves existing rows with NULL and reads them in
@@ -204,6 +208,16 @@ table for every runtime. `reconcilePlaylistPayloadTable()` is not part of
 `runMigrations()`: the Electron main process calls it after `initDatabase()`,
 and the self-hosted server never does, so its documents stay in
 `playlists.payload`, as do Xtream and Stalker documents everywhere.
+
+`playlist_document_meta` holds an M3U document's fields without its
+channels, written by settings, favorites and history changes
+(`playlist-document-meta-table.ts`). Where a row exists it supersedes the
+fields of the document in `playlist_payloads`; `parseAppPlaylist` takes it
+as its second argument. Triggers on `playlist_payloads` delete the row
+whenever the document itself is written, so a release that does not know
+the table cannot leave stale fields behind. Both are created by
+`CREATE_TABLE_STATEMENTS`; there is nothing to migrate, an existing profile
+simply has no rows.
 
 - The move copies each M3U row's `payload` into the table and sets the column
   to NULL in one transaction. It probes first, so later starts pay one read.

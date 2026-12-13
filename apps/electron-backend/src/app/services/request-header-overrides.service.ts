@@ -1,4 +1,9 @@
 import { session } from 'electron';
+import {
+    applyPlaybackCorsHeaders,
+    forgetPlaybackCorsRequest,
+    notePlaybackCorsRequest,
+} from './playback-cors-scope.service';
 
 export type StreamCredentialHeaders = {
     authorization?: string | null;
@@ -128,6 +133,8 @@ function handleBeforeSendHeaders(
     details: Electron.OnBeforeSendHeadersListenerDetails,
     callback: (beforeSendResponse: Electron.BeforeSendResponse) => void
 ): void {
+    // Read the browser's own Origin before any override below rewrites it.
+    notePlaybackCorsRequest(details, details.requestHeaders);
     const requestHeaders = { ...details.requestHeaders };
     applyYoutubeEmbedRefererShim(details.url, requestHeaders);
     const overrides = [activeHeaderOverride, activeScopedHeaderOverride].filter(
@@ -183,9 +190,25 @@ function ensureHeaderOverrideListener(): void {
         return;
     }
 
-    session.defaultSession.webRequest.onBeforeSendHeaders(
+    const { webRequest } = session.defaultSession;
+    webRequest.onBeforeSendHeaders(
         headerOverrideUrlFilter,
         handleBeforeSendHeaders
+    );
+    // Electron keeps one listener per webRequest event, so these are the
+    // only registrations; they serve the playback CORS scope (#622).
+    webRequest.onHeadersReceived(
+        headerOverrideUrlFilter,
+        (details, callback) => {
+            const responseHeaders = applyPlaybackCorsHeaders(details);
+            callback(responseHeaders ? { responseHeaders } : {});
+        }
+    );
+    webRequest.onCompleted(headerOverrideUrlFilter, (details) =>
+        forgetPlaybackCorsRequest(details.id)
+    );
+    webRequest.onErrorOccurred(headerOverrideUrlFilter, (details) =>
+        forgetPlaybackCorsRequest(details.id)
     );
     listenerRegistered = true;
 }

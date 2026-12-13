@@ -1,5 +1,3 @@
-import { mutateM3uFavorites } from '../database/operations/m3u-favorites.operations';
-import { touchM3uHistory } from '../database/operations/m3u-history.operations';
 import { historyLocalOperation } from '../database/operations/history-local.operations';
 import type { HistoryLocalRequest } from '@iptvnator/shared/interfaces/history-sync';
 import type { FavoriteLocalRequest } from '@iptvnator/shared/interfaces/favorites-sync';
@@ -23,6 +21,11 @@ import type {
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
+// After `database.worker-connection`, which makes better-sqlite3 resolvable.
+import {
+    executeM3uDocumentOperation,
+    isM3uDocumentOperation,
+} from './database-worker-m3u-document';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import { parentPort, workerData } from 'worker_threads';
 import type {
@@ -137,6 +140,11 @@ import {
     getTmdbMetadata,
     setTmdbMetadata,
 } from '../database/operations/tmdb.operations';
+import {
+    compactDatabase,
+    getDatabaseStorageUsage,
+} from '../database/operations/storage-usage.operations';
+import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import {
     clearVodSourcePin,
     getVodSourcePin,
@@ -449,6 +457,34 @@ function releasePreRegisteredOperation(
     }
 }
 
+/** Disk usage and compaction work on the whole file, not on tables. */
+const STORAGE_OPERATIONS: Partial<
+    Record<
+        DbWorkerRequestMessage['operation'],
+        (
+            sqlite: ReturnType<typeof getWorkerSqlite>,
+            filePath: string
+        ) => unknown
+    >
+> = {
+    DB_GET_STORAGE_USAGE: getDatabaseStorageUsage,
+    DB_COMPACT_DATABASE: compactDatabase,
+};
+
+async function executeWorkerRequest(
+    message: DbWorkerRequestMessage,
+    preRegisteredState?: ActiveOperationState,
+    performanceCapture: WorkerPerformanceCapture | null = null
+) {
+    const storageOperation = STORAGE_OPERATIONS[message.operation];
+    // The EPG search worker falls through to the wrong-worker guard.
+    if (storageOperation && isEpgSearchWorker !== true) {
+        await getWorkerDatabase();
+        return storageOperation(getWorkerSqlite(), getIptvnatorDatabasePath());
+    }
+    return executeRequest(message, preRegisteredState, performanceCapture);
+}
+
 async function executeRequest(
     message: DbWorkerRequestMessage,
     preRegisteredState?: ActiveOperationState,
@@ -460,6 +496,14 @@ async function executeRequest(
     }
 
     const db = await getWorkerDatabase();
+
+    if (isM3uDocumentOperation(message.operation)) {
+        return executeM3uDocumentOperation(
+            db,
+            message.operation,
+            message.payload
+        );
+    }
 
     switch (message.operation) {
         case 'DB_HISTORY_LOCAL':
@@ -808,19 +852,6 @@ async function executeRequest(
                 db,
                 message.payload as Record<string, unknown>[]
             );
-        }
-
-        case 'DB_MUTATE_M3U_FAVORITES': {
-            const payload = message.payload as { playlistId: string; mutation: unknown };
-            return mutateM3uFavorites(db, payload.playlistId, payload.mutation);
-        }
-
-        case 'DB_TOUCH_M3U_HISTORY': {
-            const payload = message.payload as {
-                playlistId: string;
-                item: unknown;
-            };
-            return touchM3uHistory(db, payload.playlistId, payload.item);
         }
 
         case 'DB_GET_APP_PLAYLISTS':
@@ -1495,7 +1526,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    executeRequest(
+                    executeWorkerRequest(
                         message,
                         preRegisteredOperation?.state,
                         performanceCapture

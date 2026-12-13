@@ -132,8 +132,9 @@ const playable = !!f && (await page.evaluate(() => {
 }));
 check(playable, 'the playable mock channel is not in error: ' + f);
 if (playable) {
-    // video.js updates its hidden seek bar every 30 ms while a stream plays: the TV layer drops that
-    // one component and keeps the rest of the (hidden) bar and its plugins.
+    // video.js updates its hidden seek bar every 30 ms while a stream plays. Under shared controls the
+    // app creates no control bar at all; with that off (kill switch) the TV layer drops the seek bar
+    // and keeps the rest of the hidden bar and its plugins.
     const vjs = await page.evaluate(() => {
         const p = document.querySelector('.video-js') && document.querySelector('.video-js').player;
         const bar = p && p.getChild('ControlBar');
@@ -142,8 +143,8 @@ if (playable) {
             progress: !!(bar && bar.getChild('ProgressControl')), progressEl: !!document.querySelector('.vjs-progress-control'),
         } : null;
     });
-    check(!!vjs && !vjs.controls && vjs.bar && vjs.children > 0 && !vjs.progress && !vjs.progressEl,
-        'the hidden video.js seek bar is dropped, the rest of the bar stays: ' + JSON.stringify(vjs));
+    check(!!vjs && !vjs.controls && (!vjs.bar || vjs.children > 0) && !vjs.progress && !vjs.progressEl,
+        'the hidden video.js seek bar is gone, any remaining bar keeps its other controls: ' + JSON.stringify(vjs));
     await key('Enter', 1, 600);
     const fs = await page.evaluate(() => {
         const el = document.fullscreenElement;
