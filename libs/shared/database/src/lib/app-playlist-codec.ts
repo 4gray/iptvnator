@@ -208,9 +208,7 @@ export function parseAppPlaylist(
         null
     );
     const stored = payload && typeof payload === 'object' ? payload : {};
-    const base = documentMeta
-        ? mergeDocumentMeta(stored, parseJsonValue(documentMeta, null))
-        : stored;
+    const base = mergeDocumentMeta(stored, parseJsonValue(documentMeta, null));
     const favorites = parseJsonValue<unknown[]>(row.favorites, []);
     const recentlyViewed = parseJsonValue<unknown[]>(row.recentlyViewed, []);
     const epgUrls = getStringArrayValue(
