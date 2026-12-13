@@ -1591,6 +1591,11 @@ effect alone. `pnpm run libs:side-effects:validate` (CI) keeps it: it rejects
 a manifest under `libs/` without the flag, a bare import of a workspace
 module, and a statement that runs at import time in a runtime library source.
 Put such an effect in an exported function that the consumer calls.
+The check is syntactic and does not look into initializers: a top-level
+`const registration = register()` or a static class field passes it, and the
+bundler drops that module with its registration when none of its exports is
+used. A declaration whose initializer changes shared state needs the same
+exported function.
 
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
