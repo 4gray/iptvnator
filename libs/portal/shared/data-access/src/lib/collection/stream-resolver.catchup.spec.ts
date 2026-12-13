@@ -240,6 +240,51 @@ describe('StreamResolverService catch-up (issue #1562)', () => {
         );
     });
 
+    it('plays without the formats when the account does not answer in 2.5 s, and asks again next time', async () => {
+        jest.useFakeTimers();
+        try {
+            getAccountInfo.mockReturnValueOnce(new Promise(() => undefined));
+
+            const first = service.resolveLiveDetail(item);
+            await jest.advanceTimersByTimeAsync(2500);
+            await first;
+
+            expect(xtreamUrl.constructLiveUrl).toHaveBeenLastCalledWith(
+                expect.not.objectContaining({
+                    allowedOutputFormats: expect.anything(),
+                }),
+                7
+            );
+
+            await service.resolveLiveDetail(item);
+
+            expect(getAccountInfo).toHaveBeenCalledTimes(2);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('plays without the formats when the account lookup fails, quietly, and asks again next time', async () => {
+        getAccountInfo.mockRejectedValueOnce(new Error('account down'));
+
+        await service.resolveLiveDetail(item);
+
+        expect(getAccountInfo).toHaveBeenCalledWith(
+            expect.objectContaining({ username: 'user' }),
+            { suppressErrorLog: true }
+        );
+        expect(xtreamUrl.constructLiveUrl).toHaveBeenLastCalledWith(
+            expect.not.objectContaining({
+                allowedOutputFormats: expect.anything(),
+            }),
+            7
+        );
+
+        await service.resolveLiveDetail(item);
+
+        expect(getAccountInfo).toHaveBeenCalledTimes(2);
+    });
+
     it('reads the same timezone from the IndexedDB row in the PWA', async () => {
         window.electron = undefined as unknown as typeof window.electron;
         playlistsService.getPlaylistById.mockReturnValue(

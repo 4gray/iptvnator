@@ -972,7 +972,9 @@ export class StreamResolverService {
     }): Promise<string[] | undefined> {
         try {
             const info = await Promise.race([
-                this.xtreamApi.getAccountInfo(creds),
+                this.xtreamApi.getAccountInfo(creds, {
+                    suppressErrorLog: true,
+                }),
                 new Promise<null>((resolve) =>
                     setTimeout(() => resolve(null), 2500)
                 ),
