@@ -57,7 +57,7 @@ export interface StorageUsage {
     readonly parts: readonly StoragePart[];
 }
 
-export type CompactDatabaseStatus =
+type CompactDatabaseStatus =
     | 'compacted'
     /** Another writer (an import, an EPG refresh) held the database. */
     | 'busy'

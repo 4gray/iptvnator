@@ -7,7 +7,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 
 /** What a part's own button does; `null` parts are only reported. */
-export type StorageRowAction =
+type StorageRowAction =
     | 'clear-epg'
     | 'clear-tmdb'
     | 'clear-image-cache'
