@@ -135,8 +135,9 @@ and pick another **Server mode**:
   Enter the public HTTPS address and the certificate chain and private key files.
 - **Cloudflare Tunnel** if you'd rather not open any port at home. Create a tunnel and an Access
   application in Cloudflare, then enter the public HTTPS address, the Access team name and the
-  application audience. Tick **Run the bundled Cloudflare connector** to let IPTVnator start the
-  connector, or leave it off and run your own.
+  application audience. Tick **Run the bundled Cloudflare connector** and paste the
+  **Cloudflare tunnel token** from your tunnel in the Cloudflare dashboard to let IPTVnator start
+  the connector, or leave it off and run your own.
 
 ![Custom HTTPS mode with the public address, certificate and key](/iptvnator/blog/guides/screenshots/guide-server-custom-https.webp)
 
@@ -144,8 +145,9 @@ and pick another **Server mode**:
 
 <Alert type="warning" title="Protect the public address first">
 Put a sign-in in front of the public address (for Cloudflare, an Access policy with
-**Protect with Access**) before you share it. Each setup form in the app walks you through the
-fields and checks the route before devices can pair.
+**Protect with Access**) before you share it. Cloudflare mode checks the public route before
+devices can pair. Custom HTTPS does not: open the public address yourself and make sure visitors
+must sign in.
 </Alert>
 
 ## Related
