@@ -23,7 +23,11 @@ type CacheSession = Pick<
  */
 const CLEARABLE_CACHE_DIRECTORIES = ['Code Cache', 'GPUCache'] as const;
 
-/** Bytes of regular files below a folder; links are not followed. */
+/**
+ * Bytes of regular files below a folder; links are not followed. One file
+ * at a time: `Code Cache` holds thousands of small files, and this runs in
+ * the main process.
+ */
 async function directoryBytes(path: string): Promise<number> {
     let entries;
     try {
@@ -31,19 +35,19 @@ async function directoryBytes(path: string): Promise<number> {
     } catch {
         return 0;
     }
-    const sizes = await Promise.all(
-        entries.map(async (entry) => {
-            const child = join(path, entry.name);
-            if (entry.isDirectory()) return directoryBytes(child);
-            if (!entry.isFile()) return 0;
-            try {
-                return (await lstat(child)).size;
-            } catch {
-                return 0;
-            }
-        })
-    );
-    return sizes.reduce((sum, size) => sum + size, 0);
+    let total = 0;
+    for (const entry of entries) {
+        const child = join(path, entry.name);
+        if (entry.isDirectory()) {
+            total += await directoryBytes(child);
+        } else if (entry.isFile()) {
+            total += await lstat(child).then(
+                (stats) => stats.size,
+                () => 0
+            );
+        }
+    }
+    return total;
 }
 
 export async function browserCacheBytes(
