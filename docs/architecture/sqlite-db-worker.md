@@ -1371,7 +1371,11 @@ When adding another heavy SQLite operation:
 
 1. Put SQL-heavy logic in `apps/electron-backend/src/app/database/operations/`.
 2. Add the channel name to `database-worker.types.ts`.
-3. Handle it in `database.worker.ts`.
+3. Add one handler entry to `WORKER_OPERATIONS` in `database.worker.ts`.
+   `executeRequest` only looks the operation up there (own keys only), so
+   there is no switch to extend. Whole-file storage work goes to
+   `STORAGE_OPERATIONS`, M3U document work to
+   `database-worker-m3u-document.ts`.
 4. Proxy the IPC handler through `DatabaseWorkerClient`.
 5. If the renderer needs progress, emit a request-scoped `DbOperationEvent`.
 6. Reuse existing preload/service APIs where possible instead of creating a new

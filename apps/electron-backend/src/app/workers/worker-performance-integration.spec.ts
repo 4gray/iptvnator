@@ -69,8 +69,8 @@ describe('worker performance integration order', () => {
     it('passes the request capture into the single-playlist upsert boundary', () => {
         const source = readWorkerSource('database.worker.ts');
         const upsertCase = source.slice(
-            source.indexOf("case 'DB_UPSERT_APP_PLAYLIST':"),
-            source.indexOf("case 'DB_UPSERT_APP_PLAYLISTS':")
+            source.indexOf('\n    DB_UPSERT_APP_PLAYLIST: '),
+            source.indexOf('\n    DB_UPSERT_APP_PLAYLISTS: ')
         );
 
         expect(upsertCase).toContain('captureWorkerPerformancePhase');
@@ -81,8 +81,8 @@ describe('worker performance integration order', () => {
     it('passes async read and sync deserialize capture into the single-playlist GET boundary', () => {
         const source = readWorkerSource('database.worker.ts');
         const getCase = source.slice(
-            source.indexOf("case 'DB_GET_APP_PLAYLIST':"),
-            source.indexOf("case 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS':")
+            source.indexOf('\n    DB_GET_APP_PLAYLIST: '),
+            source.indexOf('\n    DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS: ')
         );
 
         expect(getCase).toContain('captureWorkerPerformancePhaseAsync');

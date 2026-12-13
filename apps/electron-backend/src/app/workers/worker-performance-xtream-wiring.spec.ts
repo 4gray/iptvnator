@@ -3,8 +3,8 @@ import { join } from 'node:path';
 
 function readCase(source: string, operation: string, nextOperation: string) {
     return source.slice(
-        source.indexOf(`case '${operation}':`),
-        source.indexOf(`case '${nextOperation}':`)
+        source.indexOf(`\n    ${operation}: `),
+        source.indexOf(`\n    ${nextOperation}: `)
     );
 }
 
@@ -17,7 +17,7 @@ describe('Xtream database performance phase wiring', () => {
         'utf8'
     );
     const executeRequestSource = source.slice(
-        source.indexOf('async function executeRequest')
+        source.indexOf('const WORKER_OPERATIONS')
     );
 
     it.each([

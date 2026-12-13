@@ -487,6 +487,878 @@ async function executeWorkerRequest(
     return executeRequest(message, preRegisteredState, performanceCapture);
 }
 
+interface WorkerOperationContext {
+    db: Awaited<ReturnType<typeof getWorkerDatabase>>;
+    message: DbWorkerRequestMessage;
+    preRegisteredState?: ActiveOperationState;
+    performanceCapture: WorkerPerformanceCapture | null;
+}
+
+type WorkerOperationHandler = (context: WorkerOperationContext) => unknown;
+
+/**
+ * One handler per database operation. `executeRequest` only looks the
+ * operation up, so adding an operation is one entry here.
+ */
+const WORKER_OPERATIONS: Partial<
+    Record<DbWorkerRequestMessage['operation'], WorkerOperationHandler>
+> = {
+    DB_HISTORY_LOCAL: ({ message }) =>
+        historyLocalOperation(
+            getWorkerSqlite(),
+            message.payload as HistoryLocalRequest
+        ),
+    DB_FAVORITES_LOCAL: ({ message }) =>
+        favoriteLocalOperation(
+            getWorkerSqlite(),
+            message.payload as FavoriteLocalRequest
+        ),
+    DB_ACTIVITY_LOCAL: ({ message }) =>
+        activityLocalOperation(
+            getWorkerSqlite(),
+            message.payload as ActivityLocalRequest
+        ),
+    DB_HAS_CATEGORIES: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+        };
+        return hasCategories(db, payload.playlistId, payload.type);
+    },
+    DB_GET_CATEGORIES: ({ db, message, performanceCapture }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+        return getCategories(
+            db,
+            payload.playlistId,
+            payload.type,
+            capturePhase
+        );
+    },
+    DB_SAVE_CATEGORIES: ({ db, message, performanceCapture }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            categories: Array<{
+                category_name: string;
+                category_id: string | number;
+            }>;
+            type: 'live' | 'movies' | 'series';
+            hiddenCategoryXtreamIds?: number[];
+            lockedCategoryXtreamIds?: number[];
+            retainedCategoryIds?: [number, number][];
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+        return saveCategories(
+            db,
+            payload.playlistId,
+            payload.categories,
+            payload.type,
+            payload.hiddenCategoryXtreamIds,
+            payload.lockedCategoryXtreamIds,
+            capturePhase,
+            payload.retainedCategoryIds
+        );
+    },
+    DB_GET_ALL_CATEGORIES: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+        };
+        return getAllCategories(db, payload.playlistId, payload.type);
+    },
+    DB_UPDATE_CATEGORY_VISIBILITY: ({ db, message }) => {
+        const payload = message.payload as {
+            categoryIds: number[];
+            hidden: boolean;
+            explicit?: boolean;
+        };
+        return updateCategoryVisibility(
+            db,
+            payload.categoryIds,
+            payload.hidden,
+            payload.explicit === true
+        );
+    },
+    DB_SET_CATEGORY_LOCKS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movies' | 'series';
+            lockedXtreamIds: number[];
+        };
+        return setCategoryLocks(
+            db,
+            payload.playlistId,
+            payload.type,
+            payload.lockedXtreamIds
+        );
+    },
+    DB_HAS_CONTENT: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movie' | 'series';
+        };
+        return hasContent(db, payload.playlistId, payload.type);
+    },
+    DB_GET_CONTENT: ({ db, message, performanceCapture }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movie' | 'series';
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+        return getContent(db, payload.playlistId, payload.type, capturePhase);
+    },
+    DB_GET_GLOBAL_RECENTLY_ADDED: ({ db, message }) => {
+        const payload = message.payload as {
+            kind?: 'all' | 'vod' | 'series';
+            limit?: number;
+            playlistType?:
+                'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
+        };
+        return getGlobalRecentlyAdded(
+            db,
+            payload.kind,
+            payload.limit,
+            payload.playlistType
+        );
+    },
+    DB_SAVE_CONTENT: ({
+        db,
+        message,
+        performanceCapture,
+        preRegisteredState,
+    }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            streams: Array<Record<string, unknown>>;
+            type: 'live' | 'movie' | 'series';
+            operationId?: string;
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+
+        return executeTrackedOperation(
+            {
+                requestId: message.requestId,
+                operation: DB_OPERATION_NAMES.SAVE_CONTENT,
+                operationId: payload.operationId,
+                playlistId: payload.playlistId,
+            },
+            async (controller) => {
+                controller.emitStarted({
+                    phase: DB_OPERATION_PHASES.PREPARING_CONTENT,
+                    current: 0,
+                    total: payload.streams.length,
+                });
+
+                const result = await saveContent(
+                    db,
+                    payload.playlistId,
+                    payload.streams,
+                    payload.type,
+                    controller.control,
+                    capturePhase
+                );
+
+                if (result.count > 0) {
+                    optimizeWorkerDatabase?.();
+                }
+
+                controller.emitCompleted({
+                    phase: DB_OPERATION_PHASES.SAVING_CONTENT,
+                    current: result.count,
+                    total: result.count,
+                });
+
+                return result;
+            },
+            preRegisteredState
+        );
+    },
+    DB_CLEAR_XTREAM_IMPORT_CACHE: ({ db, message, performanceCapture }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            type: 'live' | 'movie' | 'series';
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+
+        return clearXtreamImportCache(
+            db,
+            payload.playlistId,
+            payload.type,
+            capturePhase
+        );
+    },
+    DB_GET_CONTENT_BY_XTREAM_ID: ({ db, message }) => {
+        const payload = message.payload as {
+            xtreamId: number;
+            playlistId: string;
+            contentType?: 'live' | 'movie' | 'series';
+            identity?: ContentMetadataPatch;
+            categoryId?: number;
+            excludeLocked?: boolean;
+            fallbackToUniqueCategory?: boolean;
+        };
+        return getContentByXtreamId(
+            db,
+            payload.xtreamId,
+            payload.playlistId,
+            payload.contentType,
+            payload.identity,
+            payload.categoryId,
+            payload.excludeLocked === true,
+            payload.fallbackToUniqueCategory === true
+        );
+    },
+    DB_SET_CONTENT_METADATA_IF_MISSING: ({ db, message }) => {
+        const payload = message.payload as {
+            contentId: number;
+            patch?: ContentMetadataPatch;
+        };
+        return setContentMetadataIfMissing(
+            db,
+            payload.contentId,
+            payload.patch
+        );
+    },
+    DB_SEARCH_EPG_PROGRAMS: ({ message }) =>
+        searchEpgPrograms(
+            getWorkerSqlite(),
+            message.payload as EpgSearchRequest
+        ),
+    DB_GET_CURRENT_EPG_PROGRAMS: ({ db, message }) =>
+        getCurrentEpgPrograms(db, message.payload as EpgCurrentProgramsRequest),
+    DB_SEARCH_CONTENT: ({ db, message, performanceCapture }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            searchTerm: string;
+            types: string[];
+            excludeHidden?: boolean;
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+        return searchContent(
+            db,
+            payload.playlistId,
+            payload.searchTerm,
+            payload.types,
+            payload.excludeHidden,
+            capturePhase
+        );
+    },
+    DB_GLOBAL_SEARCH: ({ db, message }) => {
+        const payload = message.payload as {
+            searchTerm: string;
+            types: string[];
+            excludeHidden?: boolean;
+            sources?: Array<'xtream' | 'm3u'>;
+            options?: {
+                limit?: number;
+                offset?: number;
+            };
+        };
+        return globalSearch(
+            db,
+            payload.searchTerm,
+            payload.types,
+            payload.excludeHidden,
+            payload.sources,
+            payload.options
+        );
+    },
+    DB_CREATE_PLAYLIST: ({ db, message }) =>
+        createPlaylist(
+            db,
+            message.payload as {
+                id: string;
+                name: string;
+                serverUrl?: string;
+                username?: string;
+                password?: string;
+                macAddress?: string;
+                url?: string;
+                type: string;
+            }
+        ),
+    DB_UPSERT_APP_PLAYLIST: ({ db, message, performanceCapture }) => {
+        const capturePhase: AppPlaylistUpsertPhaseCapture | undefined =
+            performanceCapture
+                ? {
+                      captureAsync: (phase, execute, metadata) =>
+                          captureWorkerPerformancePhaseAsync(
+                              performanceCapture,
+                              phase,
+                              execute,
+                              metadata
+                          ),
+                      captureSync: (phase, execute, metadata) =>
+                          captureWorkerPerformancePhase(
+                              performanceCapture,
+                              phase,
+                              execute,
+                              metadata
+                          ),
+                  }
+                : undefined;
+        return upsertAppPlaylist(
+            db,
+            message.payload as Record<string, unknown>,
+            capturePhase
+        );
+    },
+    DB_MIGRATE_APP_PLAYLISTS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlists: Record<string, unknown>[];
+            key?: string;
+        };
+        return migrateAppPlaylists(db, payload.playlists, payload.key);
+    },
+    DB_UPSERT_APP_PLAYLISTS: ({ db, message }) =>
+        upsertAppPlaylists(db, message.payload as Record<string, unknown>[]),
+    DB_GET_APP_PLAYLISTS: ({ db }) => getAppPlaylists(db),
+    DB_GET_STANDALONE_SOURCES: () => readStandaloneSources(Database),
+    DB_GET_APP_PLAYLIST_METAS: ({ db }) => getAppPlaylistMetas(db),
+    DB_GET_APP_PLAYLIST: ({ db, message, performanceCapture }) => {
+        const payload = message.payload as { playlistId: string };
+        const capturePhase: AppPlaylistGetPhaseCapture | undefined =
+            performanceCapture
+                ? {
+                      captureAsync: (phase, execute, metadata) =>
+                          captureWorkerPerformancePhaseAsync(
+                              performanceCapture,
+                              phase,
+                              execute,
+                              metadata
+                          ),
+                      captureSync: (phase, execute, metadata) =>
+                          captureWorkerPerformancePhase(
+                              performanceCapture,
+                              phase,
+                              execute,
+                              metadata
+                          ),
+                  }
+                : undefined;
+        return getAppPlaylist(db, payload.playlistId, capturePhase);
+    },
+    DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getAppPlaylistFavoriteChannels(db, payload.playlistId);
+    },
+    DB_GET_PLAYLIST: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getPlaylist(db, payload.playlistId);
+    },
+    DB_SET_PLAYLIST_SERVER_TIMEZONE: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            connection: {
+                serverUrl: string;
+                username: string;
+                password: string;
+            };
+            serverTimezone: string;
+        };
+        return setPlaylistServerTimezone(
+            db,
+            payload.playlistId,
+            payload.connection,
+            payload.serverTimezone
+        );
+    },
+    DB_UPDATE_PLAYLIST: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            updates: {
+                name?: string;
+                username?: string;
+                password?: string;
+                serverUrl?: string;
+                lastUpdated?: string;
+                autoRefresh?: boolean;
+                updateDate?: number;
+            };
+            condition?: XtreamStartupRefreshCondition;
+        };
+        return updatePlaylist(
+            db,
+            payload.playlistId,
+            payload.updates,
+            payload.condition
+        );
+    },
+    DB_DELETE_PLAYLIST: ({
+        db,
+        message,
+        performanceCapture,
+        preRegisteredState,
+    }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            operationId?: string;
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+
+        return executeTrackedOperation(
+            {
+                requestId: message.requestId,
+                operation: DB_OPERATION_NAMES.DELETE_PLAYLIST,
+                operationId: payload.operationId,
+                playlistId: payload.playlistId,
+            },
+            async (controller) => {
+                controller.emitStarted({
+                    phase: DB_OPERATION_PHASES.DELETING_CONTENT,
+                    current: 0,
+                });
+
+                const result = await deletePlaylist(
+                    db,
+                    payload.playlistId,
+                    controller.control,
+                    capturePhase
+                );
+
+                controller.emitCompleted({
+                    phase: DB_OPERATION_PHASES.DELETING_PLAYLIST,
+                    current: 1,
+                    total: 1,
+                });
+
+                return result;
+            },
+            preRegisteredState
+        );
+    },
+    DB_GET_APP_STATE: ({ db, message }) => {
+        const payload = message.payload as { key: string };
+        return getAppState(db, payload.key);
+    },
+    DB_CHECK_XTREAM_CATALOG_CONNECTION: ({ db, message }) => {
+        const payload = message.payload as {
+            condition: XtreamCatalogStateCondition;
+        };
+        return checkXtreamCatalogConnection(db, payload.condition);
+    },
+    DB_SET_APP_STATE: ({ db, message }) => {
+        const payload = message.payload as {
+            key: string;
+            value: string;
+            condition?: XtreamCatalogStateCondition;
+        };
+        return setAppState(db, payload.key, payload.value, payload.condition);
+    },
+    DB_GET_TMDB_METADATA: ({ db, message }) => {
+        const payload = message.payload as {
+            mediaType: 'movie' | 'tv';
+            lookupKey: string;
+            language: string;
+        };
+        return getTmdbMetadata(
+            db,
+            payload.mediaType,
+            payload.lookupKey,
+            payload.language
+        );
+    },
+    DB_SET_TMDB_METADATA: ({ db, message }) => {
+        const payload = message.payload as {
+            entry: Parameters<typeof setTmdbMetadata>[1];
+        };
+        return setTmdbMetadata(db, payload.entry);
+    },
+    DB_GET_TMDB_CACHE_STATS: ({ db }) => getTmdbCacheStats(db),
+    DB_CLEAR_TMDB_METADATA: ({ db }) => clearTmdbMetadata(db),
+    DB_MATCH_TITLES: ({ db, message }) => {
+        const payload = message.payload as { titles: string[] };
+        return matchTitles(db, payload.titles);
+    },
+    DB_FIND_TITLE_SOURCES: ({ db, message }) => {
+        const payload = message.payload as {
+            request: FindTitleSourcesRequest;
+        };
+        return findTitleSources(db, payload.request);
+    },
+    DB_GET_VOD_SOURCE_PIN: ({ db, message }) => {
+        const payload = message.payload as { matchKeys: string[] };
+        return getVodSourcePin(db, payload.matchKeys);
+    },
+    DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return clearVodSourcePinsForPlaylist(db, payload.playlistId);
+    },
+    DB_LIST_VOD_SOURCE_PINS: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return listVodSourcePinsForPlaylist(db, payload.playlistId);
+    },
+    DB_SET_VOD_SOURCE_PIN: ({ db, message }) => {
+        const payload = message.payload as {
+            pin: VodSourcePin;
+            retireKeys?: string[];
+            aliasKeys?: string[];
+        };
+        return setVodSourcePin(
+            db,
+            payload.pin,
+            payload.retireKeys ?? [],
+            payload.aliasKeys ?? []
+        );
+    },
+    DB_REPLACE_VOD_SOURCE_PINS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            pins: VodSourcePin[];
+        };
+        return replaceVodSourcePinsForPlaylist(
+            db,
+            payload.playlistId,
+            payload.pins ?? []
+        );
+    },
+    DB_CLEAR_VOD_SOURCE_PIN: ({ db, message }) => {
+        const payload = message.payload as { matchKeys: string[] };
+        return clearVodSourcePin(db, payload.matchKeys);
+    },
+    DB_DELETE_ALL_PLAYLISTS: ({ db, message }) => {
+        const payload = message.payload as { operationId?: string };
+
+        return executeTrackedOperation(
+            {
+                requestId: message.requestId,
+                operation: DB_OPERATION_NAMES.DELETE_ALL_PLAYLISTS,
+                operationId: payload.operationId,
+                cancellable: false,
+            },
+            async (controller) => {
+                controller.emitStarted({
+                    phase: DB_OPERATION_PHASES.DELETING_FAVORITES,
+                    current: 0,
+                    total: 6,
+                });
+
+                const result = await deleteAllPlaylists(db, controller.control);
+
+                controller.emitCompleted({
+                    phase: DB_OPERATION_PHASES.DELETING_PLAYLISTS,
+                    current: 6,
+                    total: 6,
+                });
+
+                return result;
+            }
+        );
+    },
+    DB_DELETE_XTREAM_CONTENT: ({
+        db,
+        message,
+        performanceCapture,
+        preRegisteredState,
+    }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            operationId?: string;
+            contentTypes?: XtreamContentType[];
+            startupCondition?: XtreamStartupRefreshCondition;
+        };
+        const capturePhase =
+            createWorkerPerformancePhaseAdapter(performanceCapture);
+
+        return executeTrackedOperation(
+            {
+                requestId: message.requestId,
+                operation: DB_OPERATION_NAMES.DELETE_XTREAM_CONTENT,
+                operationId: payload.operationId,
+                playlistId: payload.playlistId,
+            },
+            async (controller) => {
+                controller.emitStarted({
+                    phase: DB_OPERATION_PHASES.COLLECTING_USER_DATA,
+                    current: 0,
+                });
+
+                const result = await deleteXtreamContent(
+                    db,
+                    payload.playlistId,
+                    controller.control,
+                    capturePhase,
+                    payload.contentTypes,
+                    payload.startupCondition
+                );
+
+                controller.emitCompleted({
+                    phase: DB_OPERATION_PHASES.DELETING_CATEGORIES,
+                });
+
+                return result;
+            },
+            preRegisteredState
+        );
+    },
+    DB_RESTORE_XTREAM_USER_DATA: ({ db, message, preRegisteredState }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            favorites: XtreamBackupFavoriteItem[];
+            recentlyViewed: XtreamBackupRecentlyViewedItem[];
+            operationId?: string;
+        };
+
+        return executeTrackedOperation(
+            {
+                requestId: message.requestId,
+                operation: DB_OPERATION_NAMES.RESTORE_XTREAM_USER_DATA,
+                operationId: payload.operationId,
+                playlistId: payload.playlistId,
+            },
+            async (controller) => {
+                const totalItems =
+                    payload.favorites.length + payload.recentlyViewed.length;
+                controller.emitStarted({
+                    phase: DB_OPERATION_PHASES.RESTORING_FAVORITES,
+                    current: 0,
+                    total: totalItems,
+                });
+
+                const result = await restoreXtreamUserData(
+                    db,
+                    payload.playlistId,
+                    payload.favorites,
+                    payload.recentlyViewed,
+                    controller.control
+                );
+
+                controller.emitCompleted({
+                    phase: DB_OPERATION_PHASES.RESTORING_RECENTLY_VIEWED,
+                    current: totalItems,
+                    total: totalItems,
+                });
+
+                return result;
+            },
+            preRegisteredState
+        );
+    },
+    DB_RESTORE_XTREAM_FAVORITES: ({ db, message }) => {
+        const { playlistId, favorites, restoreId } = message.payload as {
+            playlistId: string;
+            favorites: XtreamBackupFavoriteItem[];
+            restoreId?: string;
+        };
+        return restoreXtreamFavorites(
+            db,
+            playlistId,
+            favorites,
+            undefined,
+            restoreId
+        );
+    },
+    DB_ADD_FAVORITE: ({ db, message }) => {
+        const payload = message.payload as {
+            contentId: number;
+            playlistId: string;
+            backdropUrl?: string;
+        };
+        return addFavorite(db, payload.contentId, payload.playlistId, {
+            backdropUrl: payload.backdropUrl,
+        });
+    },
+    DB_REMOVE_FAVORITE: ({ db, message }) => {
+        const payload = message.payload as {
+            contentId: XtreamFavoriteRemovalRef;
+            playlistId: string;
+        };
+        return removeFavorite(db, payload.contentId, payload.playlistId);
+    },
+    DB_IS_FAVORITE: ({ db, message }) => {
+        const payload = message.payload as {
+            contentId: number;
+            playlistId: string;
+        };
+        return isFavorite(db, payload.contentId, payload.playlistId);
+    },
+    DB_GET_FAVORITES_FOR_BACKUP: ({ db, message }) => {
+        const { playlistId } = message.payload as { playlistId: string };
+        return getFavoritesForBackup(db, playlistId);
+    },
+    DB_GET_FAVORITES: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getFavorites(db, payload.playlistId);
+    },
+    DB_GET_GLOBAL_FAVORITES: ({ db }) => getGlobalFavorites(db),
+    DB_GET_ALL_GLOBAL_FAVORITES: ({ db }) => getAllGlobalFavorites(db),
+    DB_REORDER_GLOBAL_FAVORITES: ({ db, message }) => {
+        const payload = message.payload as {
+            updates: ElectronBridgeFavoriteReorderUpdate[];
+        };
+        return reorderGlobalFavorites(db, payload.updates);
+    },
+    DB_GET_RECENTLY_VIEWED: ({ db }) => getRecentlyViewed(db),
+    DB_CLEAR_RECENTLY_VIEWED: ({ db }) => clearRecentlyViewed(db),
+    DB_GET_RECENT_ITEMS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            all?: boolean;
+        };
+        return getRecentItems(db, payload.playlistId, payload.all === true);
+    },
+    DB_ADD_RECENT_ITEM: ({ db, message }) => {
+        const payload = message.payload as {
+            contentId: number | ElectronBridgeXtreamDeferredLiveHistory;
+            playlistId: string;
+            backdropUrl?: string;
+            viewedAt?: string;
+        };
+        if (typeof payload.contentId !== 'number')
+            return deferLiveHistory(db, payload.playlistId, payload.contentId);
+        return addRecentItem(db, payload.contentId, payload.playlistId, {
+            backdropUrl: payload.backdropUrl,
+            viewedAt: payload.viewedAt,
+        });
+    },
+    DB_CLEAR_PLAYLIST_RECENT_ITEMS: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return clearPlaylistRecentItems(db, payload.playlistId);
+    },
+    DB_REMOVE_RECENT_ITEM: ({ db, message }) => {
+        const payload = message.payload as {
+            contentId: number;
+            playlistId: string;
+        };
+        return removeRecentItem(db, payload.contentId, payload.playlistId);
+    },
+    DB_REMOVE_RECENT_ITEMS_BATCH: ({ db, message }) => {
+        const payload = message.payload as {
+            items: ElectronBridgeRecentItemsBatchItem[];
+        };
+        return removeRecentItemsBatch(db, payload.items);
+    },
+    DB_SAVE_PLAYBACK_POSITION: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            data: {
+                contentXtreamId: number;
+                contentType: 'vod' | 'episode';
+                seriesXtreamId?: number;
+                seasonNumber?: number;
+                episodeNumber?: number;
+                positionSeconds: number;
+                durationSeconds?: number;
+                playlistType?:
+                    'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
+            };
+        };
+        return savePlaybackPosition(db, payload.playlistId, payload.data);
+    },
+    DB_GET_PLAYBACK_POSITION: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            contentXtreamId: number;
+            contentType: 'vod' | 'episode';
+        };
+        return getPlaybackPosition(
+            db,
+            payload.playlistId,
+            payload.contentXtreamId,
+            payload.contentType
+        );
+    },
+    DB_GET_SERIES_PLAYBACK_POSITIONS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            seriesXtreamId: number;
+        };
+        return getSeriesPlaybackPositions(
+            db,
+            payload.playlistId,
+            payload.seriesXtreamId
+        );
+    },
+    DB_GET_RECENT_PLAYBACK_POSITIONS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            limit?: number;
+        };
+        return getRecentPlaybackPositions(
+            db,
+            payload.playlistId,
+            payload.limit
+        );
+    },
+    DB_GET_ALL_PLAYBACK_POSITIONS: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return getAllPlaybackPositions(db, payload.playlistId);
+    },
+    DB_REPLACE_ALL_PLAYBACK_POSITIONS: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            items: Parameters<typeof replaceAllPlaybackPositions>[2];
+        };
+        return replaceAllPlaybackPositions(
+            db,
+            payload.playlistId,
+            payload.items
+        );
+    },
+    DB_CLEAR_ALL_PLAYBACK_POSITIONS: ({ db, message }) => {
+        const payload = message.payload as { playlistId: string };
+        return clearAllPlaybackPositions(db, payload.playlistId);
+    },
+    DB_CLEAR_PLAYBACK_POSITION: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            contentXtreamId: number;
+            contentType: 'vod' | 'episode';
+        };
+        return clearPlaybackPosition(
+            db,
+            payload.playlistId,
+            payload.contentXtreamId,
+            payload.contentType
+        );
+    },
+    DB_SAVE_PLAYBACK_POSITIONS_BATCH: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            items: {
+                contentXtreamId: number;
+                contentType: 'vod' | 'episode';
+                seriesXtreamId?: number;
+                seasonNumber?: number;
+                episodeNumber?: number;
+                positionSeconds: number;
+                durationSeconds?: number;
+                playlistType?:
+                    'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
+            }[];
+        };
+        return savePlaybackPositionsBatch(
+            db,
+            payload.playlistId,
+            payload.items
+        );
+    },
+    DB_CLEAR_PLAYBACK_POSITIONS_BATCH: ({ db, message }) => {
+        const payload = message.payload as {
+            playlistId: string;
+            items: {
+                contentXtreamId: number;
+                contentType: 'vod' | 'episode';
+            }[];
+        };
+        return clearPlaybackPositionsBatch(
+            db,
+            payload.playlistId,
+            payload.items
+        );
+    },
+};
+
 async function executeRequest(
     message: DbWorkerRequestMessage,
     preRegisteredState?: ActiveOperationState,
@@ -507,962 +1379,19 @@ async function executeRequest(
         );
     }
 
-    switch (message.operation) {
-        case 'DB_HISTORY_LOCAL':
-            return historyLocalOperation(
-                getWorkerSqlite(),
-                message.payload as HistoryLocalRequest
-            );
-        case 'DB_FAVORITES_LOCAL':
-            return favoriteLocalOperation(
-                getWorkerSqlite(),
-                message.payload as FavoriteLocalRequest
-            );
-        case 'DB_ACTIVITY_LOCAL':
-            return activityLocalOperation(
-                getWorkerSqlite(),
-                message.payload as ActivityLocalRequest
-            );
-
-        case 'DB_HAS_CATEGORIES': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movies' | 'series';
-            };
-            return hasCategories(db, payload.playlistId, payload.type);
-        }
-
-        case 'DB_GET_CATEGORIES': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movies' | 'series';
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-            return getCategories(
-                db,
-                payload.playlistId,
-                payload.type,
-                capturePhase
-            );
-        }
-
-        case 'DB_SAVE_CATEGORIES': {
-            const payload = message.payload as {
-                playlistId: string;
-                categories: Array<{
-                    category_name: string;
-                    category_id: string | number;
-                }>;
-                type: 'live' | 'movies' | 'series';
-                hiddenCategoryXtreamIds?: number[];
-                lockedCategoryXtreamIds?: number[];
-                retainedCategoryIds?: [number, number][];
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-            return saveCategories(
-                db,
-                payload.playlistId,
-                payload.categories,
-                payload.type,
-                payload.hiddenCategoryXtreamIds,
-                payload.lockedCategoryXtreamIds,
-                capturePhase,
-                payload.retainedCategoryIds
-            );
-        }
-
-        case 'DB_GET_ALL_CATEGORIES': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movies' | 'series';
-            };
-            return getAllCategories(db, payload.playlistId, payload.type);
-        }
-
-        case 'DB_UPDATE_CATEGORY_VISIBILITY': {
-            const payload = message.payload as {
-                categoryIds: number[];
-                hidden: boolean;
-                explicit?: boolean;
-            };
-            return updateCategoryVisibility(
-                db,
-                payload.categoryIds,
-                payload.hidden,
-                payload.explicit === true
-            );
-        }
-
-        case 'DB_SET_CATEGORY_LOCKS': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movies' | 'series';
-                lockedXtreamIds: number[];
-            };
-            return setCategoryLocks(
-                db,
-                payload.playlistId,
-                payload.type,
-                payload.lockedXtreamIds
-            );
-        }
-
-        case 'DB_HAS_CONTENT': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movie' | 'series';
-            };
-            return hasContent(db, payload.playlistId, payload.type);
-        }
-
-        case 'DB_GET_CONTENT': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movie' | 'series';
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-            return getContent(
-                db,
-                payload.playlistId,
-                payload.type,
-                capturePhase
-            );
-        }
-
-        case 'DB_GET_GLOBAL_RECENTLY_ADDED': {
-            const payload = message.payload as {
-                kind?: 'all' | 'vod' | 'series';
-                limit?: number;
-                playlistType?:
-                    'xtream' | 'stalker' | 'm3u-file' | 'm3u-text' | 'm3u-url';
-            };
-            return getGlobalRecentlyAdded(
-                db,
-                payload.kind,
-                payload.limit,
-                payload.playlistType
-            );
-        }
-
-        case 'DB_SAVE_CONTENT': {
-            const payload = message.payload as {
-                playlistId: string;
-                streams: Array<Record<string, unknown>>;
-                type: 'live' | 'movie' | 'series';
-                operationId?: string;
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-
-            return executeTrackedOperation(
-                {
-                    requestId: message.requestId,
-                    operation: DB_OPERATION_NAMES.SAVE_CONTENT,
-                    operationId: payload.operationId,
-                    playlistId: payload.playlistId,
-                },
-                async (controller) => {
-                    controller.emitStarted({
-                        phase: DB_OPERATION_PHASES.PREPARING_CONTENT,
-                        current: 0,
-                        total: payload.streams.length,
-                    });
-
-                    const result = await saveContent(
-                        db,
-                        payload.playlistId,
-                        payload.streams,
-                        payload.type,
-                        controller.control,
-                        capturePhase
-                    );
-
-                    if (result.count > 0) {
-                        optimizeWorkerDatabase?.();
-                    }
-
-                    controller.emitCompleted({
-                        phase: DB_OPERATION_PHASES.SAVING_CONTENT,
-                        current: result.count,
-                        total: result.count,
-                    });
-
-                    return result;
-                },
-                preRegisteredState
-            );
-        }
-
-        case 'DB_CLEAR_XTREAM_IMPORT_CACHE': {
-            const payload = message.payload as {
-                playlistId: string;
-                type: 'live' | 'movie' | 'series';
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-
-            return clearXtreamImportCache(
-                db,
-                payload.playlistId,
-                payload.type,
-                capturePhase
-            );
-        }
-
-        case 'DB_GET_CONTENT_BY_XTREAM_ID': {
-            const payload = message.payload as {
-                xtreamId: number;
-                playlistId: string;
-                contentType?: 'live' | 'movie' | 'series';
-                identity?: ContentMetadataPatch;
-                categoryId?: number;
-                excludeLocked?: boolean;
-                fallbackToUniqueCategory?: boolean;
-            };
-            return getContentByXtreamId(
-                db,
-                payload.xtreamId,
-                payload.playlistId,
-                payload.contentType,
-                payload.identity,
-                payload.categoryId,
-                payload.excludeLocked === true,
-                payload.fallbackToUniqueCategory === true
-            );
-        }
-
-        case 'DB_SET_CONTENT_METADATA_IF_MISSING': {
-            const payload = message.payload as {
-                contentId: number;
-                patch?: ContentMetadataPatch;
-            };
-            return setContentMetadataIfMissing(
-                db,
-                payload.contentId,
-                payload.patch
-            );
-        }
-
-        case 'DB_SEARCH_EPG_PROGRAMS':
-            return searchEpgPrograms(
-                getWorkerSqlite(),
-                message.payload as EpgSearchRequest
-            );
-
-        case 'DB_GET_CURRENT_EPG_PROGRAMS':
-            return getCurrentEpgPrograms(
-                db,
-                message.payload as EpgCurrentProgramsRequest
-            );
-
-        case 'DB_SEARCH_CONTENT': {
-            const payload = message.payload as {
-                playlistId: string;
-                searchTerm: string;
-                types: string[];
-                excludeHidden?: boolean;
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-            return searchContent(
-                db,
-                payload.playlistId,
-                payload.searchTerm,
-                payload.types,
-                payload.excludeHidden,
-                capturePhase
-            );
-        }
-
-        case 'DB_GLOBAL_SEARCH': {
-            const payload = message.payload as {
-                searchTerm: string;
-                types: string[];
-                excludeHidden?: boolean;
-                sources?: Array<'xtream' | 'm3u'>;
-                options?: {
-                    limit?: number;
-                    offset?: number;
-                };
-            };
-            return globalSearch(
-                db,
-                payload.searchTerm,
-                payload.types,
-                payload.excludeHidden,
-                payload.sources,
-                payload.options
-            );
-        }
-
-        case 'DB_CREATE_PLAYLIST': {
-            return createPlaylist(
-                db,
-                message.payload as {
-                    id: string;
-                    name: string;
-                    serverUrl?: string;
-                    username?: string;
-                    password?: string;
-                    macAddress?: string;
-                    url?: string;
-                    type: string;
-                }
-            );
-        }
-
-        case 'DB_UPSERT_APP_PLAYLIST': {
-            const capturePhase: AppPlaylistUpsertPhaseCapture | undefined =
-                performanceCapture
-                    ? {
-                          captureAsync: (phase, execute, metadata) =>
-                              captureWorkerPerformancePhaseAsync(
-                                  performanceCapture,
-                                  phase,
-                                  execute,
-                                  metadata
-                              ),
-                          captureSync: (phase, execute, metadata) =>
-                              captureWorkerPerformancePhase(
-                                  performanceCapture,
-                                  phase,
-                                  execute,
-                                  metadata
-                              ),
-                      }
-                    : undefined;
-            return upsertAppPlaylist(
-                db,
-                message.payload as Record<string, unknown>,
-                capturePhase
-            );
-        }
-
-        case 'DB_MIGRATE_APP_PLAYLISTS': {
-            const payload = message.payload as {
-                playlists: Record<string, unknown>[];
-                key?: string;
-            };
-            return migrateAppPlaylists(db, payload.playlists, payload.key);
-        }
-
-        case 'DB_UPSERT_APP_PLAYLISTS': {
-            return upsertAppPlaylists(
-                db,
-                message.payload as Record<string, unknown>[]
-            );
-        }
-
-        case 'DB_GET_APP_PLAYLISTS':
-            return getAppPlaylists(db);
-
-        case 'DB_GET_STANDALONE_SOURCES':
-            return readStandaloneSources(Database);
-
-        case 'DB_GET_APP_PLAYLIST_METAS':
-            return getAppPlaylistMetas(db);
-
-        case 'DB_GET_APP_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
-            const capturePhase: AppPlaylistGetPhaseCapture | undefined =
-                performanceCapture
-                    ? {
-                          captureAsync: (phase, execute, metadata) =>
-                              captureWorkerPerformancePhaseAsync(
-                                  performanceCapture,
-                                  phase,
-                                  execute,
-                                  metadata
-                              ),
-                          captureSync: (phase, execute, metadata) =>
-                              captureWorkerPerformancePhase(
-                                  performanceCapture,
-                                  phase,
-                                  execute,
-                                  metadata
-                              ),
-                      }
-                    : undefined;
-            return getAppPlaylist(db, payload.playlistId, capturePhase);
-        }
-
-        case 'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS': {
-            const payload = message.payload as { playlistId: string };
-            return getAppPlaylistFavoriteChannels(db, payload.playlistId);
-        }
-
-        case 'DB_GET_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
-            return getPlaylist(db, payload.playlistId);
-        }
-
-        case 'DB_SET_PLAYLIST_SERVER_TIMEZONE': {
-            const payload = message.payload as {
-                playlistId: string;
-                connection: {
-                    serverUrl: string;
-                    username: string;
-                    password: string;
-                };
-                serverTimezone: string;
-            };
-            return setPlaylistServerTimezone(
-                db,
-                payload.playlistId,
-                payload.connection,
-                payload.serverTimezone
-            );
-        }
-
-        case 'DB_UPDATE_PLAYLIST': {
-            const payload = message.payload as {
-                playlistId: string;
-                updates: {
-                    name?: string;
-                    username?: string;
-                    password?: string;
-                    serverUrl?: string;
-                    lastUpdated?: string;
-                    autoRefresh?: boolean;
-                    updateDate?: number;
-                };
-                condition?: XtreamStartupRefreshCondition;
-            };
-            return updatePlaylist(
-                db,
-                payload.playlistId,
-                payload.updates,
-                payload.condition
-            );
-        }
-
-        case 'DB_DELETE_PLAYLIST': {
-            const payload = message.payload as {
-                playlistId: string;
-                operationId?: string;
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-
-            return executeTrackedOperation(
-                {
-                    requestId: message.requestId,
-                    operation: DB_OPERATION_NAMES.DELETE_PLAYLIST,
-                    operationId: payload.operationId,
-                    playlistId: payload.playlistId,
-                },
-                async (controller) => {
-                    controller.emitStarted({
-                        phase: DB_OPERATION_PHASES.DELETING_CONTENT,
-                        current: 0,
-                    });
-
-                    const result = await deletePlaylist(
-                        db,
-                        payload.playlistId,
-                        controller.control,
-                        capturePhase
-                    );
-
-                    controller.emitCompleted({
-                        phase: DB_OPERATION_PHASES.DELETING_PLAYLIST,
-                        current: 1,
-                        total: 1,
-                    });
-
-                    return result;
-                },
-                preRegisteredState
-            );
-        }
-
-        case 'DB_GET_APP_STATE': {
-            const payload = message.payload as { key: string };
-            return getAppState(db, payload.key);
-        }
-
-        case 'DB_CHECK_XTREAM_CATALOG_CONNECTION': {
-            const payload = message.payload as {
-                condition: XtreamCatalogStateCondition;
-            };
-            return checkXtreamCatalogConnection(db, payload.condition);
-        }
-
-        case 'DB_SET_APP_STATE': {
-            const payload = message.payload as {
-                key: string;
-                value: string;
-                condition?: XtreamCatalogStateCondition;
-            };
-            return setAppState(
-                db,
-                payload.key,
-                payload.value,
-                payload.condition
-            );
-        }
-
-        case 'DB_GET_TMDB_METADATA': {
-            const payload = message.payload as {
-                mediaType: 'movie' | 'tv';
-                lookupKey: string;
-                language: string;
-            };
-            return getTmdbMetadata(
-                db,
-                payload.mediaType,
-                payload.lookupKey,
-                payload.language
-            );
-        }
-
-        case 'DB_SET_TMDB_METADATA': {
-            const payload = message.payload as {
-                entry: Parameters<typeof setTmdbMetadata>[1];
-            };
-            return setTmdbMetadata(db, payload.entry);
-        }
-
-        case 'DB_GET_TMDB_CACHE_STATS':
-            return getTmdbCacheStats(db);
-
-        case 'DB_CLEAR_TMDB_METADATA':
-            return clearTmdbMetadata(db);
-
-        case 'DB_MATCH_TITLES': {
-            const payload = message.payload as { titles: string[] };
-            return matchTitles(db, payload.titles);
-        }
-
-        case 'DB_FIND_TITLE_SOURCES': {
-            const payload = message.payload as {
-                request: FindTitleSourcesRequest;
-            };
-            return findTitleSources(db, payload.request);
-        }
-
-        case 'DB_GET_VOD_SOURCE_PIN': {
-            const payload = message.payload as { matchKeys: string[] };
-            return getVodSourcePin(db, payload.matchKeys);
-        }
-
-        case 'DB_CLEAR_VOD_SOURCE_PINS_FOR_PLAYLIST': {
-            const payload = message.payload as { playlistId: string };
-            return clearVodSourcePinsForPlaylist(db, payload.playlistId);
-        }
-
-        case 'DB_LIST_VOD_SOURCE_PINS': {
-            const payload = message.payload as { playlistId: string };
-            return listVodSourcePinsForPlaylist(db, payload.playlistId);
-        }
-
-        case 'DB_SET_VOD_SOURCE_PIN': {
-            const payload = message.payload as {
-                pin: VodSourcePin;
-                retireKeys?: string[];
-                aliasKeys?: string[];
-            };
-            return setVodSourcePin(
-                db,
-                payload.pin,
-                payload.retireKeys ?? [],
-                payload.aliasKeys ?? []
-            );
-        }
-
-        case 'DB_REPLACE_VOD_SOURCE_PINS': {
-            const payload = message.payload as {
-                playlistId: string;
-                pins: VodSourcePin[];
-            };
-            return replaceVodSourcePinsForPlaylist(
-                db,
-                payload.playlistId,
-                payload.pins ?? []
-            );
-        }
-
-        case 'DB_CLEAR_VOD_SOURCE_PIN': {
-            const payload = message.payload as { matchKeys: string[] };
-            return clearVodSourcePin(db, payload.matchKeys);
-        }
-
-        case 'DB_DELETE_ALL_PLAYLISTS': {
-            const payload = message.payload as { operationId?: string };
-
-            return executeTrackedOperation(
-                {
-                    requestId: message.requestId,
-                    operation: DB_OPERATION_NAMES.DELETE_ALL_PLAYLISTS,
-                    operationId: payload.operationId,
-                    cancellable: false,
-                },
-                async (controller) => {
-                    controller.emitStarted({
-                        phase: DB_OPERATION_PHASES.DELETING_FAVORITES,
-                        current: 0,
-                        total: 6,
-                    });
-
-                    const result = await deleteAllPlaylists(
-                        db,
-                        controller.control
-                    );
-
-                    controller.emitCompleted({
-                        phase: DB_OPERATION_PHASES.DELETING_PLAYLISTS,
-                        current: 6,
-                        total: 6,
-                    });
-
-                    return result;
-                }
-            );
-        }
-
-        case 'DB_DELETE_XTREAM_CONTENT': {
-            const payload = message.payload as {
-                playlistId: string;
-                operationId?: string;
-                contentTypes?: XtreamContentType[];
-                startupCondition?: XtreamStartupRefreshCondition;
-            };
-            const capturePhase =
-                createWorkerPerformancePhaseAdapter(performanceCapture);
-
-            return executeTrackedOperation(
-                {
-                    requestId: message.requestId,
-                    operation: DB_OPERATION_NAMES.DELETE_XTREAM_CONTENT,
-                    operationId: payload.operationId,
-                    playlistId: payload.playlistId,
-                },
-                async (controller) => {
-                    controller.emitStarted({
-                        phase: DB_OPERATION_PHASES.COLLECTING_USER_DATA,
-                        current: 0,
-                    });
-
-                    const result = await deleteXtreamContent(
-                        db,
-                        payload.playlistId,
-                        controller.control,
-                        capturePhase,
-                        payload.contentTypes,
-                        payload.startupCondition
-                    );
-
-                    controller.emitCompleted({
-                        phase: DB_OPERATION_PHASES.DELETING_CATEGORIES,
-                    });
-
-                    return result;
-                },
-                preRegisteredState
-            );
-        }
-
-        case 'DB_RESTORE_XTREAM_USER_DATA': {
-            const payload = message.payload as {
-                playlistId: string;
-                favorites: XtreamBackupFavoriteItem[];
-                recentlyViewed: XtreamBackupRecentlyViewedItem[];
-                operationId?: string;
-            };
-
-            return executeTrackedOperation(
-                {
-                    requestId: message.requestId,
-                    operation: DB_OPERATION_NAMES.RESTORE_XTREAM_USER_DATA,
-                    operationId: payload.operationId,
-                    playlistId: payload.playlistId,
-                },
-                async (controller) => {
-                    const totalItems =
-                        payload.favorites.length +
-                        payload.recentlyViewed.length;
-                    controller.emitStarted({
-                        phase: DB_OPERATION_PHASES.RESTORING_FAVORITES,
-                        current: 0,
-                        total: totalItems,
-                    });
-
-                    const result = await restoreXtreamUserData(
-                        db,
-                        payload.playlistId,
-                        payload.favorites,
-                        payload.recentlyViewed,
-                        controller.control
-                    );
-
-                    controller.emitCompleted({
-                        phase: DB_OPERATION_PHASES.RESTORING_RECENTLY_VIEWED,
-                        current: totalItems,
-                        total: totalItems,
-                    });
-
-                    return result;
-                },
-                preRegisteredState
-            );
-        }
-
-        case 'DB_RESTORE_XTREAM_FAVORITES': {
-            const { playlistId, favorites, restoreId } = message.payload as {
-                playlistId: string;
-                favorites: XtreamBackupFavoriteItem[];
-                restoreId?: string;
-            };
-            return restoreXtreamFavorites(
-                db,
-                playlistId,
-                favorites,
-                undefined,
-                restoreId
-            );
-        }
-        case 'DB_ADD_FAVORITE': {
-            const payload = message.payload as {
-                contentId: number;
-                playlistId: string;
-                backdropUrl?: string;
-            };
-            return addFavorite(db, payload.contentId, payload.playlistId, {
-                backdropUrl: payload.backdropUrl,
-            });
-        }
-
-        case 'DB_REMOVE_FAVORITE': {
-            const payload = message.payload as {
-                contentId: XtreamFavoriteRemovalRef;
-                playlistId: string;
-            };
-            return removeFavorite(db, payload.contentId, payload.playlistId);
-        }
-
-        case 'DB_IS_FAVORITE': {
-            const payload = message.payload as {
-                contentId: number;
-                playlistId: string;
-            };
-            return isFavorite(db, payload.contentId, payload.playlistId);
-        }
-
-        case 'DB_GET_FAVORITES_FOR_BACKUP': {
-            const { playlistId } = message.payload as { playlistId: string };
-            return getFavoritesForBackup(db, playlistId);
-        }
-        case 'DB_GET_FAVORITES': {
-            const payload = message.payload as { playlistId: string };
-            return getFavorites(db, payload.playlistId);
-        }
-
-        case 'DB_GET_GLOBAL_FAVORITES':
-            return getGlobalFavorites(db);
-
-        case 'DB_GET_ALL_GLOBAL_FAVORITES':
-            return getAllGlobalFavorites(db);
-
-        case 'DB_REORDER_GLOBAL_FAVORITES': {
-            const payload = message.payload as {
-                updates: ElectronBridgeFavoriteReorderUpdate[];
-            };
-            return reorderGlobalFavorites(db, payload.updates);
-        }
-
-        case 'DB_GET_RECENTLY_VIEWED':
-            return getRecentlyViewed(db);
-
-        case 'DB_CLEAR_RECENTLY_VIEWED':
-            return clearRecentlyViewed(db);
-
-        case 'DB_GET_RECENT_ITEMS': {
-            const payload = message.payload as {
-                playlistId: string;
-                all?: boolean;
-            };
-            return getRecentItems(db, payload.playlistId, payload.all === true);
-        }
-
-        case 'DB_ADD_RECENT_ITEM': {
-            const payload = message.payload as {
-                contentId: number | ElectronBridgeXtreamDeferredLiveHistory;
-                playlistId: string;
-                backdropUrl?: string;
-                viewedAt?: string;
-            };
-            if (typeof payload.contentId !== 'number')
-                return deferLiveHistory(
-                    db,
-                    payload.playlistId,
-                    payload.contentId
-                );
-            return addRecentItem(db, payload.contentId, payload.playlistId, {
-                backdropUrl: payload.backdropUrl,
-                viewedAt: payload.viewedAt,
-            });
-        }
-
-        case 'DB_CLEAR_PLAYLIST_RECENT_ITEMS': {
-            const payload = message.payload as { playlistId: string };
-            return clearPlaylistRecentItems(db, payload.playlistId);
-        }
-
-        case 'DB_REMOVE_RECENT_ITEM': {
-            const payload = message.payload as {
-                contentId: number;
-                playlistId: string;
-            };
-            return removeRecentItem(db, payload.contentId, payload.playlistId);
-        }
-
-        case 'DB_REMOVE_RECENT_ITEMS_BATCH': {
-            const payload = message.payload as {
-                items: ElectronBridgeRecentItemsBatchItem[];
-            };
-            return removeRecentItemsBatch(db, payload.items);
-        }
-
-        case 'DB_SAVE_PLAYBACK_POSITION': {
-            const payload = message.payload as {
-                playlistId: string;
-                data: {
-                    contentXtreamId: number;
-                    contentType: 'vod' | 'episode';
-                    seriesXtreamId?: number;
-                    seasonNumber?: number;
-                    episodeNumber?: number;
-                    positionSeconds: number;
-                    durationSeconds?: number;
-                    playlistType?:
-                        | 'xtream'
-                        | 'stalker'
-                        | 'm3u-file'
-                        | 'm3u-text'
-                        | 'm3u-url';
-                };
-            };
-            return savePlaybackPosition(db, payload.playlistId, payload.data);
-        }
-
-        case 'DB_GET_PLAYBACK_POSITION': {
-            const payload = message.payload as {
-                playlistId: string;
-                contentXtreamId: number;
-                contentType: 'vod' | 'episode';
-            };
-            return getPlaybackPosition(
-                db,
-                payload.playlistId,
-                payload.contentXtreamId,
-                payload.contentType
-            );
-        }
-
-        case 'DB_GET_SERIES_PLAYBACK_POSITIONS': {
-            const payload = message.payload as {
-                playlistId: string;
-                seriesXtreamId: number;
-            };
-            return getSeriesPlaybackPositions(
-                db,
-                payload.playlistId,
-                payload.seriesXtreamId
-            );
-        }
-
-        case 'DB_GET_RECENT_PLAYBACK_POSITIONS': {
-            const payload = message.payload as {
-                playlistId: string;
-                limit?: number;
-            };
-            return getRecentPlaybackPositions(
-                db,
-                payload.playlistId,
-                payload.limit
-            );
-        }
-
-        case 'DB_GET_ALL_PLAYBACK_POSITIONS': {
-            const payload = message.payload as { playlistId: string };
-            return getAllPlaybackPositions(db, payload.playlistId);
-        }
-
-        case 'DB_REPLACE_ALL_PLAYBACK_POSITIONS': {
-            const payload = message.payload as {
-                playlistId: string;
-                items: Parameters<typeof replaceAllPlaybackPositions>[2];
-            };
-            return replaceAllPlaybackPositions(
-                db,
-                payload.playlistId,
-                payload.items
-            );
-        }
-
-        case 'DB_CLEAR_ALL_PLAYBACK_POSITIONS': {
-            const payload = message.payload as { playlistId: string };
-            return clearAllPlaybackPositions(db, payload.playlistId);
-        }
-
-        case 'DB_CLEAR_PLAYBACK_POSITION': {
-            const payload = message.payload as {
-                playlistId: string;
-                contentXtreamId: number;
-                contentType: 'vod' | 'episode';
-            };
-            return clearPlaybackPosition(
-                db,
-                payload.playlistId,
-                payload.contentXtreamId,
-                payload.contentType
-            );
-        }
-
-        case 'DB_SAVE_PLAYBACK_POSITIONS_BATCH': {
-            const payload = message.payload as {
-                playlistId: string;
-                items: {
-                    contentXtreamId: number;
-                    contentType: 'vod' | 'episode';
-                    seriesXtreamId?: number;
-                    seasonNumber?: number;
-                    episodeNumber?: number;
-                    positionSeconds: number;
-                    durationSeconds?: number;
-                    playlistType?:
-                        | 'xtream'
-                        | 'stalker'
-                        | 'm3u-file'
-                        | 'm3u-text'
-                        | 'm3u-url';
-                }[];
-            };
-            return savePlaybackPositionsBatch(
-                db,
-                payload.playlistId,
-                payload.items
-            );
-        }
-
-        case 'DB_CLEAR_PLAYBACK_POSITIONS_BATCH': {
-            const payload = message.payload as {
-                playlistId: string;
-                items: {
-                    contentXtreamId: number;
-                    contentType: 'vod' | 'episode';
-                }[];
-            };
-            return clearPlaybackPositionsBatch(
-                db,
-                payload.playlistId,
-                payload.items
-            );
-        }
-    }
+    // Own keys only, so an operation named like an Object method stays unknown.
+    const handler = Object.prototype.hasOwnProperty.call(
+        WORKER_OPERATIONS,
+        message.operation
+    )
+        ? WORKER_OPERATIONS[message.operation]
+        : undefined;
+    return handler?.({
+        db,
+        message,
+        preRegisteredState,
+        performanceCapture,
+    });
 }
 
 const m3uSearchIndexBuild = createM3uSearchIndexBuildScheduler({
