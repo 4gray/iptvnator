@@ -79,9 +79,9 @@
 
     strong {
         color: var(--app-heading-color);
-        font-size: 30px;
+        font-size: var(--app-text-2xl);
         font-weight: 700;
-        letter-spacing: -0.4px;
+        letter-spacing: -0.2px;
         line-height: 1.1;
         font-variant-numeric: tabular-nums;
     }
@@ -231,6 +231,7 @@
 
 .storage-part__size,
 .storage-item__size {
+    font-size: var(--app-text-sm);
     flex-shrink: 0;
     color: var(--app-heading-color);
     font-variant-numeric: tabular-nums;
@@ -238,6 +239,7 @@
 }
 
 .storage-part__size {
+    font-size: var(--app-text-md);
     font-weight: 600;
 }
 
@@ -271,6 +273,8 @@
 
 .storage-item__name {
     min-width: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -278,16 +282,29 @@
 
 .storage-item__count {
     color: var(--settings-muted);
-    font-size: var(--app-text-sm);
+    font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
 
 .storage-measuring {
     display: flex;
+    font-size: var(--app-text-sm);
     align-items: center;
     gap: var(--app-space-3);
     padding: var(--app-space-5);
     color: var(--settings-muted);
+}
+
+// A busy button shows its spinner beside the label, on one line. The
+// label span belongs to Material's template, so the spinner is set inline.
+.mat-mdc-button-base .mat-mdc-progress-spinner {
+    display: inline-block;
+    margin-inline-end: var(--app-space-1-5);
+    vertical-align: -3px;
+}
+
+.mat-mdc-button-base {
+    white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
