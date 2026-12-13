@@ -93,6 +93,7 @@ export function prepareFreshMpvPlayback(
             userAgent: startupOptions['user-agent'],
             referer: startupOptions.referrer,
             headerArgument: startupOptions['http-header-fields'],
+            playerPath,
         },
     };
 }

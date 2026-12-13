@@ -1379,6 +1379,26 @@ The arguments apply only when IPTVnator spawns a new external player process. If
 MPV or VLC instance reuse is active and an existing process is reused, subsequent
 streams are loaded through MPV IPC or VLC RC commands and new process arguments
 are not re-applied until a fresh process starts.
+
+A fresh MPV process also gets `--hwdec=auto-safe` (`external-mpv-hwdec.ts`),
+because mpv's own default `hwdec=no` decodes in software: 100–330 mW more CPU
+per HD stream on Apple Silicon. The user's choice wins, since the command line
+would override the config file. IPTVnator adds nothing when:
+
+- the custom arguments carry `--hwdec`, `--hwdec=…` or `--no-hwdec`;
+- the `mpv.conf` mpv will read has a `hwdec`, `hwdec=…` or `no-hwdec` line.
+  That is the one in the `--config-dir=…` directory when the arguments give
+  one. Otherwise it is any of mpv's config locations: `MPV_HOME`,
+  `XDG_CONFIG_HOME/mpv` or `~/.config/mpv`, `~/.mpv`, `/etc/mpv`; on Windows,
+  `portable_config` beside `mpv.exe` and `%APPDATA%\mpv`;
+- the config cannot be read: under Flatpak, where mpv runs with the host's
+  config, or on Windows when a bare `mpv` is not found on `PATH`.
+
+`--no-config` reads no `mpv.conf`, so the default applies. Any `hwdec` line
+counts, a profile's included; `include`d files and configs under mpv's install
+prefix are not read. Kill switch: `IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC=1` keeps
+mpv's default; remove it by 2027-03.
+
 If a private VLC RC command would exceed the `oldrc` input buffer, IPTVnator
 skips the queue commands and waits for the old process to exit before launching
 the full input in a new process.
