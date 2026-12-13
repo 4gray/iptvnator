@@ -4,12 +4,10 @@ import {
     Injectable,
     linkedSignal,
     signal,
-    untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { sortPortalChannelItems } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
-import { injectGuideChannelLogos } from '@iptvnator/epg/data-access';
 import {
     EpgSourceSettingsService,
     injectTranslationTick,
@@ -25,12 +23,13 @@ import type {
     EpgGuideSearchHit,
     EpgGuideSearchUpdate,
     EpgGuideSource,
-    EpgGuideWindow,
 } from '@iptvnator/ui/epg';
 import { injectXtreamGuideFavorites } from './xtream-guide-favorites';
 import { createXtreamGuideCatchUp } from './xtream-live-archive-actions';
 import { createXtreamGuideNowPlaying } from './xtream-guide-now-playing';
 import {
+    channelEpgKey,
+    channelName,
     injectXtreamGuideSchedules,
     scheduleKey,
     isNewGuideSearchMatch,
@@ -46,14 +45,6 @@ import {
 const ALL = 'all';
 const FAVORITES = 'favorites';
 const SEARCH_LIMIT = 20;
-
-function channelName(item: XtreamLiveChannelItem): string {
-    return item.title || item.name || '';
-}
-
-function channelEpgKey(item: XtreamLiveChannelItem): string {
-    return `${categoryKey(item.category_id)}:${scheduleKey(item)}`;
-}
 
 @Injectable()
 export class XtreamEpgGuideSourceService implements EpgGuideSource {
@@ -250,15 +241,8 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
     readonly activePlayingScheduleItems = this.dock.activeItems;
     readonly recoveredPrograms = this.dock.recoveredPrograms;
     readonly playbackSchedule = this.schedules.forPlayback;
-    /** Provider logo, or the XMLTV `<icon>` per `preferEpgChannelLogos`. */
-    private readonly logos = injectGuideChannelLogos<EpgGuideChannel>(
-        (row) => this.scopedRows().get(row.id)?.epg_channel_id
-    );
-    readonly channelLogo = this.logos.logo;
-    readonly loadPrograms = (window: EpgGuideWindow) => {
-        untracked(() => this.logos.request(window.channels));
-        return this.schedules.loadWindow(window);
-    };
+    readonly channelLogo = this.schedules.channelLogo;
+    readonly loadPrograms = this.schedules.loadWindow;
     readonly loadCoverage = this.schedules.loadCoverage;
     readonly programsExpireAt = this.schedules.rowExpiresAt;
     private play?: (

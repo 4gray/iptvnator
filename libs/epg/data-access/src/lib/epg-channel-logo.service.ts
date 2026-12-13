@@ -252,7 +252,14 @@ export function injectGuideChannelLogos<T extends { logoUrl: string | null }>(
     const logos = inject(EpgChannelLogoService);
     const settings = inject(SettingsStore);
     const preferEpg = () => settings.preferEpgChannelLogos?.() ?? false;
+    const request = (rows: readonly T[]): void =>
+        logos.requestFor(
+            rows.map((row) => ({ logo: row.logoUrl, epgId: epgIdOf(row) })),
+            untracked(preferEpg),
+            untracked(sourceUrls)
+        );
     return {
+        request,
         logo: (row: T): string | null =>
             logos.logoFor(
                 row.logoUrl,
@@ -260,11 +267,5 @@ export function injectGuideChannelLogos<T extends { logoUrl: string | null }>(
                 preferEpg(),
                 sourceUrls()
             ) || null,
-        request: (rows: readonly T[]): void =>
-            logos.requestFor(
-                rows.map((row) => ({ logo: row.logoUrl, epgId: epgIdOf(row) })),
-                untracked(preferEpg),
-                untracked(sourceUrls)
-            ),
     };
 }
