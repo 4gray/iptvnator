@@ -102,6 +102,10 @@ its worker. Disconnecting returns to the retained standalone database.
 
 ## Upgrade Compatibility And Migrations
 
+Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
+in milliseconds. Existing rows keep `content.added` for date ordering until the
+next catalog refresh. Newly imported undated rows store zero in `catalog_added`.
+
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.
 The additive migration leaves existing rows with NULL and reads them in

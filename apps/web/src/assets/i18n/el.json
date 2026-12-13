@@ -2129,11 +2129,13 @@
         "SORT_CUSTOM": "Προσαρμοσμένη σειρά",
         "SORT_DATE_DESC": "Ημερομηνία προσθήκης (πρώτα τα νεότερα)",
         "SORT_DATE_ASC": "Ημερομηνία προσθήκης (πρώτα τα παλαιότερα)",
+        "SORT_PROVIDER_ORDER": "Σειρά παρόχου",
         "SORT_NAME_ASC": "Όνομα A-Z",
         "SORT_NAME_DESC": "Όνομα Z-A",
         "SORT_TOP_RATED": "Κορυφαία βαθμολογία",
         "SORT_LOWEST_RATED": "Χαμηλότερη βαθμολογία πρώτα",
         "SORT_CHIP": {
+            "PROVIDER": "Πάροχος",
             "NEWEST": "Νεότερα",
             "OLDEST": "Παλαιότερα",
             "TOP_RATED": "Κορυφαία βαθμολογία",
