@@ -21,7 +21,8 @@
             {
                 "runtime": "node --version"
             },
-            "{workspaceRoot}/package.json"
+            "{workspaceRoot}/package.json",
+            "{workspaceRoot}/libs/package.json"
         ]
     },
     "targetDefaults": {
