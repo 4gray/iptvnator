@@ -274,7 +274,7 @@ describe('content.operations', () => {
         expect(run).toHaveBeenCalled();
     });
 
-    it('does not persist far-future provider timestamps as valid recently-added dates', async () => {
+    it('stores separate movie catalog dates while preserving recently-added ranking', async () => {
         const dateNowSpy = jest
             .spyOn(Date, 'now')
             .mockReturnValue(Date.parse('2026-05-19T00:00:00.000Z'));
@@ -328,6 +328,7 @@ describe('content.operations', () => {
                     },
                     {
                         added: '1779062400',
+                        last_modified: '1779148800',
                         category_id: '201',
                         name: 'Fresh Movie',
                         stream_id: '101',
@@ -346,14 +347,17 @@ describe('content.operations', () => {
                 expect.objectContaining({
                     title: 'Future Movie',
                     added: '',
+                    catalogAdded: 0,
                 }),
                 expect.objectContaining({
                     title: 'Fresh Movie',
                     added: '1779062400',
+                    catalogAdded: 1779062400000,
                 }),
                 expect.objectContaining({
                     title: 'Modified Movie',
                     added: '1778976000',
+                    catalogAdded: 0,
                 }),
             ]);
         } finally {
