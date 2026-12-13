@@ -121,6 +121,12 @@ export interface NativeEmbeddedMpvAddon {
     loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void;
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void;
     setPaused(sessionId: string, paused: boolean): void;
+    /**
+     * Whether anything displays the session's view. Hidden sessions keep
+     * playing but draw nothing. Optional: only the macOS addon renders through
+     * a display link, and older binaries lack it.
+     */
+    setRenderVisible?(sessionId: string, visible: boolean): void;
     seek(sessionId: string, seconds: number): void;
     /**
      * Relative seek executed by mpv (`seek <delta> relative+exact`). Optional
@@ -318,8 +324,18 @@ export class EmbeddedMpvNativeService {
         return this.frameCopyAdapter?.getFrameSource(sessionId) ?? null;
     }
 
+    /** Pauses drawing while the window is hidden, for either engine. */
     setFrameVisible(sessionId: string, visible: boolean): void {
-        this.frameCopyAdapter?.setFrameVisible(sessionId, visible);
+        // A report may trail the session it describes; that is not an error.
+        if (!this.sessions.has(sessionId)) return;
+        // The active engine, not the native-addon cache: frame-copy is never
+        // stored in `this.addon`.
+        const addon = this.getAddon();
+        if (this.frameCopyAdapter !== null && addon === this.frameCopyAdapter) {
+            this.frameCopyAdapter.setFrameVisible(sessionId, visible);
+            return;
+        }
+        addon.setRenderVisible?.(sessionId, visible);
     }
 
     private getFrameCopyAdapter(): EmbeddedMpvFrameCopyAdapter {
