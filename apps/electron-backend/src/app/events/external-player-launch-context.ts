@@ -253,7 +253,10 @@ export function buildFreshMpvArgs(
         ...(headerArgument ? [`--http-header-fields=${headerArgument}`] : []),
         ...(title ? [`--force-media-title=${title}`] : []),
         ...(startTime ? [`--start=${startTime}`] : []),
-        ...externalMpvHwdecArguments(customArguments, { playerPath }),
+        ...externalMpvHwdecArguments(customArguments, {
+            playerPath,
+            isFlatpak: isRunningInFlatpak(),
+        }),
     ];
 }
 
