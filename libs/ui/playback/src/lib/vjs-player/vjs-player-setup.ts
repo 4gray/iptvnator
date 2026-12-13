@@ -17,7 +17,7 @@ export const VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY =
  * requests an animation frame per update) for as long as a live stream plays,
  * paused or hidden included. The shared controls read none of it.
  */
-export function omitsVjsOwnControls(sharedControls: boolean): boolean {
+function omitsVjsOwnControls(sharedControls: boolean): boolean {
     if (!sharedControls) return false;
     try {
         return (
