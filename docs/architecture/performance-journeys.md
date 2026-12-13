@@ -891,6 +891,27 @@ The pre-fix build read 34 bridge calls and 20-23 ticks (zone.js) before the
 first card. No baseline is added by this measurement: values come from the
 runner, and the journey has to show stable runner numbers first.
 
+Re-measured on 2026-12-10 (`master` at `869f29435`, the same Mac, load
+average 2-7, five measured iterations), after #2454, #2476 and #2477:
+
+| P50 / P90, ms               | 2026-10-15    | 2026-12-10 |
+| --------------------------- | ------------- | ---------- |
+| `loadToFirstDbResponseMs`   | 107 / 131     | 38 / 41    |
+| `playlistMetasMs`           | 12 / 32       | 5 / 6      |
+| `spawnToFirstCardMs`        | 914 / 1,060   | 536 / 546  |
+| `playbackPositionsSpanMs`   | 478 / 1,210   | 14 / 16    |
+| `firstCardToRailsSettledMs` | 1,398 / 1,550 | 161 / 166  |
+| `spawnToRailsSettledMs`     | 2,369 / 2,580 | 703 / 706  |
+
+The queue of full payload reads is gone: the M3U favorites come from 14
+`dbGetAppPlaylistFavoriteChannels` calls (140 to 240 ms after the load),
+`dbGetAppPlaylist` is called 23 times, of which the nine that overlap them
+end by 275 ms, seven more take 1-3 ms each by 305 ms, and seven run one
+every 200 ms afterwards at 1-2 ms each (small rows, not M3U documents).
+`dbGetAllGlobalFavorites` ends 260 ms after the load instead of 1.0 s. The
+candidate thread named above is closed on this profile; its largest M3U
+document is 13 MB, so it says nothing about sources of 100,000 channels.
+
 ### CI cost
 
 The journey runs weekly in `performance-ratchet.yml` (the composite action's

@@ -507,10 +507,37 @@ adding one favorite; "row" is the same build with the kill switch):
 | 50,000 | 89.1 -> 33.0 ms | 168.6 -> 104.4 ms | 25.0 MB -> 4 KB |
 | 100,000 | 188.5 -> 70.0 ms | 377.1 -> 224.7 ms | 50.0 MB -> 4 KB |
 
-What remains scales with the playlist because every mutation is followed by
-`DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`, which parses the whole document in
-the worker; the write waits behind such a read. That read is the next
-bottleneck, not the write.
+What remained scaled with the playlist because the dashboard's favorites
+rail (`DashboardDataService`, alive once the dashboard has been opened)
+answered every mutation with three `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`
+reads, each parsing the whole document in the worker, the first of them
+queued ahead of the write. `M3uFavoriteLoadCoalescer`
+(`dashboard-m3u-favorite-loads.ts`) now shares one read between requests
+with the same fingerprint and delays a refresh of a list that is already
+shown by 150 ms, so the write goes first:
+
+| Channels | Write handler | Click to acknowledgement | Database calls per mutation |
+| --- | --- | --- | --- |
+| 1,000 | 2.2 -> 1.4 ms | 7.9 -> 7.0 ms | 8 -> 4 |
+| 10,000 | 8.0 -> 1.3 ms | 13.7 -> 7.2 ms | 8 -> 4 |
+| 50,000 | 33.0 -> 1.3 ms | 39.3 -> 7.8 ms | 8 -> 4 |
+| 100,000 | 70.0 -> 1.2 ms | 76.3 -> 8.1 ms | 8 -> 4 |
+
+The one remaining read still parses the document (about 70 ms for 100,000
+channels, in the worker, after the acknowledgement), and because of the
+delay it ends about 150 ms later than before for small playlists
+(`clickToDatabaseWorkEndMs` 13 -> 161 ms at 1,000 channels, 225 -> 231 ms
+at 100,000). `localStorage['dashboard:m3u-favorite-loads'] = 'off'` restores
+a read per request. Remove within two releases.
+
+Finding the favorite channels in the document text instead of parsing it
+was tried and dropped: one pass over the `"id":` and `"url":` keys of
+`playlist.items` with a fallback to the parse took 61 ms against 77 ms at
+100,000 channels and was slower than the parse at 10,000 (7.8 against
+6.4 ms). The larger cost left in this area is every other M3U metadata
+change (hidden groups, history removal, favorites edited outside the
+channel list, playlist settings): `PlaylistsService` still reads the whole
+document into the renderer and writes it back.
 
 `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
 documents in the row and skips the move; documents already moved stay
