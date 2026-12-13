@@ -74,6 +74,15 @@ live stream, paused included. Kill switch: `localStorage` key
 When the host token resolves to false, Video.js keeps its existing skin and
 legacy series navigation.
 
+HTML5 and ArtPlayer stop hls.js loading 30 s into a pause of a live stream
+(`stopHlsLoadWhileLivePaused`, `web-video-support/hls-paused-live-load.ts`).
+hls.js otherwise refreshes the playlist and fetches segments for as long as the
+pause lasts. A shorter pause keeps loading, so it resumes where it stopped.
+Play or a seek restarts loading from the paused position; once that position
+has left the playlist window, hls.js moves the playhead to the live edge.
+Video on demand is not affected. Kill switch: `localStorage` key
+`iptvnator.hlsPausedLiveStopLoad` set to `off`; remove it by 2027-03.
+
 ArtPlayer is the fourth consumer. Its source session owns HLS, MPEG-TS, native
 source selection, and delayed `customType` callbacks, while the neutral
 web-video source bridge exposes HLS/Shaka/native tracks, caption preference, and

@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import mpegts from 'mpegts.js';
+import { stopHlsLoadWhileLivePaused } from '../web-video-support/hls-paused-live-load';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
@@ -295,6 +296,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                     this.handleHlsError(url, data);
                 });
                 hls.attachMedia(this.videoPlayer.nativeElement);
+                stopHlsLoadWhileLivePaused(hls, this.videoPlayer.nativeElement);
                 this.bindControlsSource({ kind: 'hls', hls });
                 hls.loadSource(url);
                 this.handlePlayOperation();
