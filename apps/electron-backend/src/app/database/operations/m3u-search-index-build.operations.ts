@@ -21,7 +21,7 @@ import {
  * `Stale` through the triggers, the next batch sees that and gives up, and
  * the range is removed and built again.
  */
-export const M3U_SEARCH_INDEX_BATCH_SIZE = 5_000;
+const M3U_SEARCH_INDEX_BATCH_SIZE = 5_000;
 
 export type M3uSearchIndexStep = 'pending' | 'idle';
 

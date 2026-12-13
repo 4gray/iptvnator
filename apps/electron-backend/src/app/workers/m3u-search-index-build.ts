@@ -14,7 +14,7 @@ import { isM3uSearchIndexEnabled } from '../database/operations/m3u-search-index
  * time and lets the worker answer its requests in between; search reads
  * unindexed playlists from their documents meanwhile.
  */
-export const M3U_SEARCH_INDEX_BUILD_DELAY_MS = 2_000;
+const M3U_SEARCH_INDEX_BUILD_DELAY_MS = 2_000;
 
 export interface M3uSearchIndexBuildDeps {
     readonly getSqlite: () => Promise<BetterSqlite3.Database>;

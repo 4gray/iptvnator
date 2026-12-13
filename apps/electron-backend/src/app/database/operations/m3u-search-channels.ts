@@ -59,7 +59,7 @@ export function parseM3uPlaylistPayload(
     }
 }
 
-export function normalizeM3uChannel(value: unknown): Channel | null {
+function normalizeM3uChannel(value: unknown): Channel | null {
     if (!value || typeof value !== 'object') {
         return null;
     }
@@ -111,7 +111,7 @@ export function getM3uPayloadChannels(
         .filter((item): item is Channel => item !== null);
 }
 
-export function scoreM3uChannel(
+function scoreM3uChannel(
     channel: Channel,
     searchTerm: string
 ): number | null {

@@ -74,6 +74,6 @@ export function buildM3uPayloadSearchSql(
     return { text: words.length > 0 ? words.join(' AND ') : '1', params };
 }
 
-export function isM3uBroadPrefilterEnabled(): boolean {
+function isM3uBroadPrefilterEnabled(): boolean {
     return process.env['IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER'] !== '1';
 }
