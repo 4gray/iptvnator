@@ -68,6 +68,8 @@ export function stopHlsLoadWhileLivePaused(
     video.addEventListener('pause', arm);
     video.addEventListener('play', onPlay);
     video.addEventListener('seeking', onSeeking);
+    // Blocked autoplay rejects play() without a pause event: count from attach.
+    if (video.paused) arm();
     hls.on(Hls.Events.MEDIA_DETACHING, release);
     hls.on(Hls.Events.DESTROYING, release);
 }

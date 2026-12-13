@@ -7,7 +7,12 @@ import {
 const DELAY = 30_000;
 
 function setup(
-    options: { live?: boolean; killSwitch?: string; noPlaylist?: boolean } = {}
+    options: {
+        live?: boolean;
+        killSwitch?: string;
+        noPlaylist?: boolean;
+        startPaused?: boolean;
+    } = {}
 ) {
     const handlers = new Map<string, () => void>();
     const hls = {
@@ -21,7 +26,7 @@ function setup(
         startLoad: jest.fn(),
     };
     const video = document.createElement('video');
-    let paused = false;
+    let paused = options.startPaused ?? false;
     Object.defineProperty(video, 'paused', { get: () => paused });
     const storage = { getItem: jest.fn(() => options.killSwitch ?? null) };
     stopHlsLoadWhileLivePaused(
@@ -98,6 +103,21 @@ describe('stopHlsLoadWhileLivePaused', () => {
         jest.advanceTimersByTime(DELAY);
 
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops a video that stays paused from attach without a pause event', () => {
+        const { hls } = setup({ startPaused: true });
+        jest.advanceTimersByTime(DELAY);
+
+        expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not stop when autoplay starts right after attach', () => {
+        const { hls, play } = setup({ startPaused: true });
+        play();
+        jest.advanceTimersByTime(DELAY);
+
+        expect(hls.stopLoad).not.toHaveBeenCalled();
     });
 
     it('leaves video on demand and the kill switch alone', () => {
