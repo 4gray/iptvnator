@@ -65,8 +65,14 @@ binds the adapter to the current Video.js Tech `<video>` and rebinds after
 `playerreset`, while focused collaborators expose Video.js audio/text tracks
 and manage raw MPEG-TS playback. A transparent layer routes shared surface
 gestures around the Tech, whose touch handler cancels the tap's native click
-even when vendor controls are disabled. When the host token resolves to false,
-Video.js keeps its existing skin and legacy series navigation.
+even when vendor controls are disabled. Under shared controls Video.js is
+created without its own `controlBar` and `liveTracker` children, and the
+`qualitySelectorHls` control-bar button is not installed; quality levels still
+come from `qualityLevels()`. Both children otherwise run a 30 ms interval for a
+live stream, paused included. Kill switch: `localStorage` key
+`video-js:shared-controls-lean` set to `off`; remove it within two releases.
+When the host token resolves to false, Video.js keeps its existing skin and
+legacy series navigation.
 
 ArtPlayer is the fourth consumer. Its source session owns HLS, MPEG-TS, native
 source selection, and delayed `customType` callbacks, while the neutral
