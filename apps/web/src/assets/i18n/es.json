@@ -810,7 +810,7 @@
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "El vídeo se dibuja en el lienzo de la aplicación, de modo que los menús y diálogos quedan encima.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Se aplica tras reiniciar la aplicación.",
         "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: renderizar a la resolución de pantalla",
-        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Los detalles finos se ven más nítidos en ventanas grandes, pero consume más energía. Si está desactivado, el vídeo sin subtítulos se renderiza a su propia resolución y se escala a la ventana.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Los detalles finos se ven más nítidos en ventanas grandes, pero consume más energía. Si está desactivado, el vídeo sin subtítulos se renderiza a su propia resolución y se escala a la ventana. Se aplica al iniciar el siguiente vídeo.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "Opciones adicionales de MPV integrado",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Opciones avanzadas de libmpv para el reproductor integrado, un par key=value por línea (sin -- al inicio). Se aplican en todos los motores después de las opciones integradas y surten efecto al iniciarse la siguiente sesión de MPV integrado.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Ejemplo: hwdec=auto-safe. Las opciones de las que depende el propio reproductor integrado (wid, vo, input-ipc-server, …) se rechazan.",

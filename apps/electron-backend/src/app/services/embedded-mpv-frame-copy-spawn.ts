@@ -38,7 +38,7 @@ export interface FrameCopyHelperSpawnPlan {
  * (`1`/`0`) overrides it for diagnostics and measurements. See "Frame-Copy
  * Engine" in docs/architecture/embedded-mpv-native.md.
  */
-export function isFrameCopyVideoSizeRenderingEnabled(
+function isFrameCopyVideoSizeRenderingEnabled(
     setting: boolean,
     environment: NodeJS.ProcessEnv
 ): boolean {

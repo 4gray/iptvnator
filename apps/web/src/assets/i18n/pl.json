@@ -810,7 +810,7 @@
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "Wideo jest rysowane na kanwie aplikacji, dzięki czemu menu i okna dialogowe wyświetlają się nad nim.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Zacznie działać po ponownym uruchomieniu aplikacji.",
         "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: renderowanie w rozdzielczości ekranu",
-        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Drobne szczegóły są ostrzejsze w dużych oknach, ale zużycie energii jest wyższe. Gdy wyłączone, wideo bez napisów jest renderowane we własnej rozdzielczości i skalowane do okna.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Drobne szczegóły są ostrzejsze w dużych oknach, ale zużycie energii jest wyższe. Gdy wyłączone, wideo bez napisów jest renderowane we własnej rozdzielczości i skalowane do okna. Działa od uruchomienia następnego wideo.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "Dodatkowe opcje wbudowanego MPV",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Zaawansowane opcje libmpv dla wbudowanego odtwarzacza, jedna para key=value w każdym wierszu (bez początkowego --). Są stosowane w każdym silniku po opcjach wbudowanych i zaczynają działać przy uruchomieniu następnej sesji wbudowanego MPV.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Przykład: hwdec=auto-safe. Opcje, od których zależy samo osadzenie (wid, vo, input-ipc-server, …), są odrzucane.",
