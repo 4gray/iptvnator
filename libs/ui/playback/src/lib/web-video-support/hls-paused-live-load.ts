@@ -5,7 +5,7 @@ import Hls from 'hls.js';
 export const HLS_PAUSED_LIVE_STOP_LOAD_KILL_SWITCH_KEY =
     'iptvnator.hlsPausedLiveStopLoad';
 
-export const PAUSED_LIVE_STOP_LOAD_DELAY_MS = 30_000;
+const PAUSED_LIVE_STOP_LOAD_DELAY_MS = 30_000;
 
 type PausableHls = Pick<Hls, 'on' | 'stopLoad' | 'startLoad'> & {
     readonly latestLevelDetails: { live: boolean } | null;
