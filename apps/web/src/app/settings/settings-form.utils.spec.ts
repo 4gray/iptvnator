@@ -235,6 +235,25 @@ describe('settings form utils — embedded MPV session options', () => {
 
         expect(settings.embeddedMpvAutoReconnect).toBe(true);
     });
+
+    it('carries the screen-resolution opt-out and treats a missing value as off', () => {
+        const form = createSettingsForm(formBuilder, true);
+        expect(form.getRawValue().embeddedMpvScreenResolution).toBe(false);
+
+        form.patchValue({ embeddedMpvScreenResolution: true });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .embeddedMpvScreenResolution
+        ).toBe(true);
+
+        form.patchValue({
+            embeddedMpvScreenResolution: null as unknown as boolean,
+        });
+        expect(
+            createSettingsFromFormValue(form, {} as Settings)
+                .embeddedMpvScreenResolution
+        ).toBe(false);
+    });
 });
 
 describe('settings form utils — EPG source control', () => {
