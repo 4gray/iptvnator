@@ -50,6 +50,26 @@ export class WorkspaceShellSearchService {
                 .some(isWorkspaceGlobalSearchablePlaylist)
     );
 
+    /**
+     * Stalker live search is "loaded only" (limited to fetched pages) unless
+     * the full ITV channel list is cached. ITV with the full list active
+     * covers everything; radio always pages, so it stays degraded.
+     */
+    private isStalkerLiveSearchPaged(section: string | null): boolean {
+        return (
+            (section === 'itv' && !this.stalkerStore()?.itvFullListActive()) ||
+            section === 'radio'
+        );
+    }
+
+    /** No selected category means the grid lists every item. */
+    private xtreamScopeCategory() {
+        const store = this.xtreamStore();
+        return store?.selectedCategoryId()
+            ? store.getSelectedCategory()
+            : { name: this.translateText('PORTALS.ALL_ITEMS') };
+    }
+
     readonly searchQuery = this.searchSync.searchQuery;
     readonly appliedSearchQuery = this.searchSync.appliedSearchQuery;
     readonly searchCapability = computed<WorkspaceSearchCapability>(() => {
@@ -125,14 +145,10 @@ export class WorkspaceShellSearchService {
             };
         }
 
-        // Stalker live search is "loaded only" (limited to fetched pages)
-        // unless the full ITV channel list is cached. ITV with the full list
-        // active covers everything; radio always pages, so it stays degraded.
         const isDegradedStalkerLive =
             context?.provider === 'stalker' &&
             appliedQuery.length > 0 &&
-            ((section === 'itv' && !this.stalkerStore()?.itvFullListActive()) ||
-                section === 'radio');
+            this.isStalkerLiveSearchPaged(section);
         const behavior = isDegradedStalkerLive
             ? 'degraded-loaded-only'
             : route.searchMode;
@@ -157,10 +173,7 @@ export class WorkspaceShellSearchService {
                 context,
                 section,
                 translate: (key, params) => this.translateText(key, params),
-                // No selected category means the grid lists every item.
-                xtreamCategory: this.xtreamStore()?.selectedCategoryId()
-                    ? (this.xtreamStore()?.getSelectedCategory() ?? null)
-                    : { name: this.translateText('PORTALS.ALL_ITEMS') },
+                xtreamCategory: this.xtreamScopeCategory(),
                 // This computed reads the language tick, so the every-item
                 // genre is translated in the current language.
                 stalkerCategoryName: this.stalkerCategoryName(),
