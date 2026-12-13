@@ -810,6 +810,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "埋め込みMPV：フレームコピーエンジン（実験的）",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "映像をアプリのキャンバスに描画するため、メニューやダイアログをその上に表示できます。",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "アプリの再起動後に有効になります。",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: 画面解像度でレンダリング",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "大きなウィンドウで細部がより鮮明になりますが、消費電力が増えます。オフの場合、字幕のない動画は元の解像度でレンダリングされ、ウィンドウに合わせて拡大されます。次の動画の再生開始時に適用されます。",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "埋め込みMPVの追加オプション",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "埋め込みプレーヤー向けの高度な libmpv オプションです。1 行に 1 つの key=value ペアを入力します（先頭の -- は不要）。すべてのエンジンで組み込みオプションの後に適用され、次に埋め込みMPVのセッションを開始したときに有効になります。",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "例: hwdec=auto-safe。埋め込み自体が依存するオプション（wid、vo、input-ipc-server など）は拒否されます。",

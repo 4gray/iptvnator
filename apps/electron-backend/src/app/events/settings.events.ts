@@ -3,12 +3,14 @@ import {
     normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeStartupWindowMode,
+    type Settings,
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_SCREEN_RESOLUTION,
     MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE,
     PARENTAL_LOCK_ENABLED,
@@ -29,6 +31,31 @@ export default class SettingsEvents {
             store.get(PORTAL_CONNECTIVITY_GUARD, true) !== false
         );
         return ipcMain;
+    }
+}
+
+function mirrorEmbeddedMpvSettings(arg: Partial<Settings>): void {
+    // Applied on the next app start (window sandbox is fixed at creation).
+    if (arg.embeddedMpvFrameCopy !== undefined) {
+        store.set(EMBEDDED_MPV_FRAME_COPY, !!arg.embeddedMpvFrameCopy);
+    }
+    if (arg.embeddedMpvExtraOptions !== undefined) {
+        store.set(
+            EMBEDDED_MPV_EXTRA_OPTIONS,
+            normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
+        );
+    }
+    if (arg.embeddedMpvScreenResolution !== undefined) {
+        store.set(
+            EMBEDDED_MPV_SCREEN_RESOLUTION,
+            arg.embeddedMpvScreenResolution === true
+        );
+    }
+    if (arg.embeddedMpvAutoReconnect !== undefined) {
+        store.set(
+            EMBEDDED_MPV_AUTO_RECONNECT,
+            arg.embeddedMpvAutoReconnect !== false
+        );
     }
 }
 
@@ -79,22 +106,7 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         store.set(MPV_REUSE_INSTANCE, arg.mpvReuseInstance);
     }
 
-    // Applied on the next app start (window sandbox is fixed at creation).
-    if (arg.embeddedMpvFrameCopy !== undefined) {
-        store.set(EMBEDDED_MPV_FRAME_COPY, !!arg.embeddedMpvFrameCopy);
-    }
-    if (arg.embeddedMpvExtraOptions !== undefined) {
-        store.set(
-            EMBEDDED_MPV_EXTRA_OPTIONS,
-            normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
-        );
-    }
-    if (arg.embeddedMpvAutoReconnect !== undefined) {
-        store.set(
-            EMBEDDED_MPV_AUTO_RECONNECT,
-            arg.embeddedMpvAutoReconnect !== false
-        );
-    }
+    mirrorEmbeddedMpvSettings(arg);
 
     // Read by initMainWindow before any renderer exists, so it applies on
     // the next launch. Normalized here so a junk value never reaches the

@@ -810,6 +810,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "內嵌 MPV：幀複製引擎（實驗性）",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "影片會繪製到應用程式畫布上，選單和對話框可顯示在其上方。",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "重新啟動應用程式後生效。",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV：以螢幕解析度算繪",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "在大視窗中細節更清晰，但耗電更多。關閉時，無字幕的影片以其本身解析度算繪，再縮放至視窗大小。在下一部影片開始播放時生效。",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "內嵌 MPV 額外選項",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "內嵌播放器的進階 libmpv 選項，每行一組 key=value（開頭不加 --）。這些選項會在所有引擎中於內建選項之後套用，並在下一次內嵌 MPV 工作階段啟動時生效。",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "範例：hwdec=auto-safe。內嵌本身所依賴的選項（wid、vo、input-ipc-server 等）會被拒絕。",

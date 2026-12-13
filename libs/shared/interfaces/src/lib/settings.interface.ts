@@ -269,6 +269,14 @@ export interface Settings {
      */
     embeddedMpvExtraOptions?: string;
     /**
+     * Frame-copy engine: always render at the viewport's (screen) size.
+     * Off by default: while no subtitle track is selected, the helper
+     * renders at the video's own size and the canvas scales it up, which
+     * saves most of the copy and upload energy on large windows. Mirrored
+     * into the main-process config; applies to the next session.
+     */
+    embeddedMpvScreenResolution?: boolean;
+    /**
      * Reload a dropped embedded MPV stream automatically (mpv error, or EOF
      * on a live stream) with capped backoff. Default on; only a stream that
      * already played is retried, so a dead URL stays on the manual Retry.

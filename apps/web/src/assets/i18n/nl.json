@@ -810,6 +810,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "Embedded MPV: frame-copy-engine (experimenteel)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "De video wordt op het app-canvas getekend zodat menu's en dialoogvensters erboven verschijnen.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Wordt van kracht na het herstarten van de app.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: renderen op schermresolutie",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Fijne details zijn scherper in grote vensters, maar het energieverbruik is hoger. Uitgeschakeld wordt video zonder ondertitels op de eigen resolutie gerenderd en naar het venster geschaald. Geldt vanaf de volgende video.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "Extra opties voor Embedded MPV",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Geavanceerde libmpv-opties voor de ingebedde speler, één key=value-paar per regel (zonder -- ervoor). Ze worden bij elke engine toegepast na de ingebouwde opties en worden van kracht wanneer de volgende Embedded MPV-sessie start.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Voorbeeld: hwdec=auto-safe. Opties waarvan de ingebedde speler zelf afhankelijk is (wid, vo, input-ipc-server, …) worden geweigerd.",

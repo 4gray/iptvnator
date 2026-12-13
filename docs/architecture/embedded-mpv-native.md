@@ -442,6 +442,40 @@ generation when it changes — letterbox bars are never baked into frames,
 frames stay as small as possible, and the canvas letterboxes with a
 transparent canvas over a black video viewport in both windowed and
 fullscreen mode. Snapshots carry `videoWidth`/`videoHeight`.
+
+Video-size rendering (default): while no subtitle track is selected, the
+helper caps the aspect-fit at the video's own `dwidth`/`dheight`, so a 1080p
+stream in a 3024x1700 viewport travels through the ring, the frame reader
+and the texture upload as 1920x1080 instead of 3022x1700, and the canvas
+(`object-fit: contain`, sized to the frame by the pump) is scaled up by the
+Chromium compositor with bilinear filtering instead of mpv's scaler.
+Subtitles are rasterised by mpv into the frame, so a selected subtitle track
+(`sid` other than `no`) renders at viewport size; the size follows `sid`
+changes through the usual resize generation, which keeps the old frame on
+screen until the new ring has one. Crop/Stretch keep the viewport shape and
+shrink it by `min(1, max(dwidth/viewportWidth, dheight/viewportHeight))`, so
+neither axis drops below the video's pixel count. Viewports already smaller
+than the video (multiview tiles, small windows) and videos larger than the
+viewport render exactly as before. Cost: fine detail is upscaled bilinearly,
+without mpv's `scale`/sigmoid upscaling, so 1px structures in low-resolution
+video are slightly softer.
+
+Switch and kill switch: `Settings.embeddedMpvScreenResolution` ("Embedded
+MPV: render at screen resolution", Settings > Playback, shown only while
+frame-copy runs) restores viewport-size rendering for every frame. It is
+mirrored into the main-process store (`EMBEDDED_MPV_SCREEN_RESOLUTION`),
+read by `readEmbeddedMpvSessionOptions()` and applies to the next session;
+the service passes it to the frame-copy adapter only, which spawns the
+helper with `--render-at-video-size` unless the setting is on.
+`IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE=1`/`0` overrides the setting
+for diagnostics and measurements. Measured on Apple Silicon at a 3024x1700
+viewport (CPU-side energy of main, renderer, GPU process and helper,
+synthetic H.264 at 25 fps, no subtitles, medians of three 40 s runs):
+720p 240 -> 60 mW, 1080p 235 -> 92 mW, 2160p 264 -> 265 mW; with a
+subtitle track selected 1080p stays at screen size (250 vs 249 mW). Whole-
+system battery telemetry was too coarse to resolve the difference. The sizing
+rule is tested against the real `computeRenderSizeLocked` source in
+`embedded-mpv-video-fit-native.spec.ts`.
 `IPTVNATOR_EMBEDDED_MPV_AUDIO_DELAY=<seconds>` passes through to mpv's
 `audio-delay` for lip-sync tuning until a calibration flow exists.
 

@@ -810,6 +810,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "Embedded MPV : moteur frame-copy (expérimental)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "La vidéo est rendue sur le canevas de l'application, les menus et boîtes de dialogue s'affichent donc au-dessus.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Prend effet après le redémarrage de l'application.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV : rendu à la résolution de l’écran",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Les détails fins sont plus nets dans les grandes fenêtres, mais la consommation d’énergie augmente. Désactivé, une vidéo sans sous-titres est rendue à sa propre résolution puis mise à l’échelle de la fenêtre. S’applique au prochain démarrage d’une vidéo.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "Options MPV intégré supplémentaires",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Options libmpv avancées pour le lecteur intégré, une paire key=value par ligne (sans -- au début). Elles s'appliquent sur tous les moteurs après les options intégrées et prennent effet au démarrage de la prochaine session MPV intégrée.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Exemple : hwdec=auto-safe. Les options dont dépend l'intégration (wid, vo, input-ipc-server, …) sont refusées.",

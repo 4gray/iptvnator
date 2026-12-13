@@ -573,7 +573,11 @@ describe('EmbeddedMpvNativeService power blocker', () => {
                 service as unknown as { frameCopyAdapter: MockAddon }
             ).frameCopyAdapter = frameCopyAddon;
 
-            service.createSession(BOUNDS, '', 1);
+            service.createSession(BOUNDS, '', 1, {
+                extraOptions: [],
+                autoReconnect: true,
+                renderAtVideoSize: true,
+            });
 
             expect(mainWindowGetNativeWindowHandleMock).not.toHaveBeenCalled();
             expect(frameCopyAddon.createSession).toHaveBeenCalledWith(
@@ -581,7 +585,8 @@ describe('EmbeddedMpvNativeService power blocker', () => {
                 BOUNDS,
                 '',
                 1,
-                []
+                [],
+                true
             );
 
             // Dispose while the frame-copy env is still set so teardown
@@ -676,7 +681,8 @@ describe('EmbeddedMpvNativeService power blocker', () => {
                 BOUNDS,
                 '',
                 1,
-                []
+                [],
+                false
             );
             expect(frameCopyAddon.setBounds).toHaveBeenCalledWith(
                 's-fc-bounds',

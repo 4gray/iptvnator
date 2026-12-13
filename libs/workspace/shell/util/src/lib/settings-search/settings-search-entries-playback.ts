@@ -81,6 +81,23 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'video-player',
         },
         {
+            id: 'embedded-mpv-screen-resolution',
+            section: 'playback',
+            labelKey: 'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION',
+            descriptionKey:
+                'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION',
+            keywords: [
+                'mpv',
+                'resolution',
+                'sharp',
+                'blurry',
+                'power',
+                'battery',
+            ],
+            requires: ['embedded-mpv-frame-copy'],
+            fallbackId: 'video-player',
+        },
+        {
             id: 'embedded-mpv-auto-reconnect',
             section: 'playback',
             labelKey: 'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT',

@@ -668,6 +668,25 @@ describe('SettingsPlaybackSectionComponent', () => {
         expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
     });
 
+    it('offers the screen-resolution rendering toggle only under the frame-copy engine', () => {
+        const form = createForm(VideoPlayer.EmbeddedMpv);
+        form.addControl('embeddedMpvExtraOptions', new FormControl(''));
+        form.addControl('embeddedMpvAutoReconnect', new FormControl(true));
+        form.addControl('embeddedMpvScreenResolution', new FormControl(false));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        expect(
+            queryByTestId('embedded-mpv-screen-resolution-setting')
+        ).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(
+            queryByTestId('embedded-mpv-screen-resolution-setting')
+        ).not.toBeNull();
+    });
+
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {
         // The vendor chrome fullscreens the engine's own element, outside
         // which the panel cannot render, so the toggle would do nothing.
