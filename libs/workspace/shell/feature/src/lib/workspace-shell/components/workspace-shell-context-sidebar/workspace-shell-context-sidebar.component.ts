@@ -9,9 +9,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router } from '@angular/router';
-import { filter, take } from 'rxjs';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
@@ -125,19 +122,8 @@ export class WorkspaceShellContextSidebarComponent {
     });
 
     constructor() {
-        // The route context panel loads on demand (see the loader). Starting
-        // with the first navigation after startup keeps it off the first
-        // screen and usually has it here before the portal route renders;
-        // a route that opens with the panel (a deep link) loads it directly.
-        inject(Router)
-            .events.pipe(
-                filter(
-                    (event) => event instanceof NavigationStart && event.id > 1
-                ),
-                take(1),
-                takeUntilDestroyed()
-            )
-            .subscribe(() => void this.contextPanelLoader.load());
+        // The portal routes load the context panel with their own chunk
+        // (see the web app routes); this covers any other way in.
         effect(() => {
             if (this.variant() === 'category') {
                 void this.contextPanelLoader.load();

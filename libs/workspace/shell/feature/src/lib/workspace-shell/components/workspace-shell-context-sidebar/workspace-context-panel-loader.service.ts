@@ -12,9 +12,9 @@ export interface WorkspaceContextPanelLike {
  *
  * Not a `@defer` block: a deferred block renders one async turn after it is
  * created, which costs an extra change-detection tick on every first source
- * open. The sidebar starts this load when the first navigation after startup
- * begins, so by the time the portal route renders, the component is usually
- * here and renders in the same pass as the rest of the page.
+ * open. The Xtream and Stalker routes await this load next to their own
+ * chunk, so the panel is here when the portal route renders and paints in
+ * the same pass as the rest of the page.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceContextPanelLoader {

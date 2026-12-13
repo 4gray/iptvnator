@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { inject, Injector } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 import {
     ParentalLockService,
@@ -15,6 +15,19 @@ import {
     profilePickerRouteGuard,
 } from './profiles/profile-picker.guard';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
+
+// Portal routes open with the category panel in the shell sidebar. Its code
+// loads with the route's own chunk, so the route renders with the panel in
+// the same pass instead of one change detection later.
+function withContextPanel<T>(routes: Promise<T>): Promise<T> {
+    const injector = inject(Injector);
+    const panel =
+        import('@iptvnator/workspace/shell/feature/context-panel-loader').then(
+            ({ WorkspaceContextPanelLoader }) =>
+                injector.get(WorkspaceContextPanelLoader).load()
+        );
+    return Promise.all([routes, panel]).then(([loaded]) => loaded);
+}
 
 // The workspace activates only once settings AND the parental lock state
 // (PIN, lock store) are known: before that the lock reads as off and a
@@ -179,15 +192,19 @@ export const routes: Routes = [
             {
                 path: '',
                 loadChildren: () =>
-                    import('@iptvnator/portal/xtream/feature').then((m) =>
-                        m.createXtreamRoutes()
+                    withContextPanel(
+                        import('@iptvnator/portal/xtream/feature').then((m) =>
+                            m.createXtreamRoutes()
+                        )
                     ),
             },
             {
                 path: '',
                 loadChildren: () =>
-                    import('@iptvnator/portal/stalker/feature').then((m) =>
-                        m.createStalkerRoutes()
+                    withContextPanel(
+                        import('@iptvnator/portal/stalker/feature').then((m) =>
+                            m.createStalkerRoutes()
+                        )
                     ),
             },
             {
