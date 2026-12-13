@@ -138,6 +138,11 @@ import {
     setTmdbMetadata,
 } from '../database/operations/tmdb.operations';
 import {
+    compactDatabase,
+    getDatabaseStorageUsage,
+} from '../database/operations/storage-usage.operations';
+import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
+import {
     clearVodSourcePin,
     getVodSourcePin,
     clearVodSourcePinsForPlaylist,
@@ -447,6 +452,34 @@ function releasePreRegisteredOperation(
     ) {
         activeOperations.delete(operation.operationId);
     }
+}
+
+/** Disk usage and compaction work on the whole file, not on tables. */
+const STORAGE_OPERATIONS: Partial<
+    Record<
+        DbWorkerRequestMessage['operation'],
+        (
+            sqlite: ReturnType<typeof getWorkerSqlite>,
+            filePath: string
+        ) => unknown
+    >
+> = {
+    DB_GET_STORAGE_USAGE: getDatabaseStorageUsage,
+    DB_COMPACT_DATABASE: compactDatabase,
+};
+
+async function executeWorkerRequest(
+    message: DbWorkerRequestMessage,
+    preRegisteredState?: ActiveOperationState,
+    performanceCapture: WorkerPerformanceCapture | null = null
+) {
+    const storageOperation = STORAGE_OPERATIONS[message.operation];
+    // The EPG search worker falls through to the wrong-worker guard.
+    if (storageOperation && isEpgSearchWorker !== true) {
+        await getWorkerDatabase();
+        return storageOperation(getWorkerSqlite(), getIptvnatorDatabasePath());
+    }
+    return executeRequest(message, preRegisteredState, performanceCapture);
 }
 
 async function executeRequest(
@@ -1495,7 +1528,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    executeRequest(
+                    executeWorkerRequest(
                         message,
                         preRegisteredOperation?.state,
                         performanceCapture

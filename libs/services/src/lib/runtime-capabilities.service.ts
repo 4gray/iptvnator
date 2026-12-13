@@ -333,6 +333,16 @@ export class RuntimeCapabilitiesService {
         ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
+    /** Settings → Storage: the desktop measures and cleans its own files. */
+    get supportsStorageUsage(): boolean {
+        return [
+            'storageGetUsage',
+            'storageCompactDatabase',
+            'storageClearImageCache',
+            'storageRevealDataDirectory',
+        ].every((methodName) => this.hasElectronMethod(methodName));
+    }
+
     // Deliberately separate from supportsDownloads: that allowlist is
     // all-or-nothing, and folding the recordings bridge into it would make
     // older Electron builds lose the entire download manager.

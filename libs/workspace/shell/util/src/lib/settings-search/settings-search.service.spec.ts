@@ -38,6 +38,7 @@ interface RuntimeStub {
     supportsManagedExternalPlayers: boolean;
     supportsExternalPlayerPathSettings: boolean;
     supportsEmbeddedMpv: boolean;
+    supportsStorageUsage: boolean;
 }
 
 function setup(
@@ -66,6 +67,7 @@ function setup(
                     supportsManagedExternalPlayers: false,
                     supportsExternalPlayerPathSettings: false,
                     supportsEmbeddedMpv: false,
+                    supportsStorageUsage: false,
                     ...runtime,
                 },
             },
@@ -98,6 +100,7 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsPortalConnectivityGuard: true,
     supportsManagedExternalPlayers: true,
     supportsExternalPlayerPathSettings: true,
+    supportsStorageUsage: true,
 };
 
 describe('SettingsSearchService', () => {
@@ -219,6 +222,7 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('embedded-mpv-frame-copy');
         // Connecting a server is available before any connection exists.
         expect(entries).toContain('source-server');
+        expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available.
         expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 9);
     });
