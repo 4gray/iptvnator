@@ -130,6 +130,7 @@ export function createSettingsForm(
         recordingFolder: '',
         embeddedMpvFrameCopy: false,
         embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
+        embeddedMpvScreenResolution: false,
         embeddedMpvAutoReconnect: true,
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
@@ -291,12 +292,12 @@ export function createSettingsFromFormValue(
         embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
             value.embeddedMpvExtraOptions
         ),
+        embeddedMpvScreenResolution: value.embeddedMpvScreenResolution === true,
         embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
-        collectionScope:
-            value.collectionScope === 'all' ? 'all' : 'switch',
+        collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
         preferUploadedEpgOverXtream:

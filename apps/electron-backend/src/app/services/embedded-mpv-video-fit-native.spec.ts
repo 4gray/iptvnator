@@ -40,7 +40,10 @@ function runSizingProgram(body: string): void {
                 int viewportWidth = 2560, viewportHeight = 1080;
                 bool viewportVideoFit = false;
                 bool renderAtVideoSize = false;
-                struct { int64_t videoWidth = 1600, videoHeight = 900; } snapshot;
+                struct {
+                    int64_t videoWidth = 1600, videoHeight = 900;
+                    int64_t selectedSubtitleTrackId = -1;
+                } snapshot;
             } g_state;
             ${source.slice(start, end)}
             using Size = std::pair<int, int>;
@@ -77,7 +80,7 @@ function runSizingProgram(body: string): void {
 );
 
 (hasCompiler ? it : it.skip)(
-    'caps the render size at the video size when video-size rendering is on',
+    'caps the render size at the video size while no subtitle track is selected',
     () => {
         runSizingProgram(`
             g_state.renderAtVideoSize = true;
@@ -98,8 +101,14 @@ function runSizingProgram(body: string): void {
             g_state.viewportWidth = 3024; g_state.viewportHeight = 1700;
             g_state.snapshot.videoWidth = 0; g_state.snapshot.videoHeight = 0;
             assert((computeRenderSizeLocked() == Size{3024,1700}));
-            // Turning the switch off restores viewport-size aspect-fit.
+            // A selected subtitle track renders at viewport size again so
+            // subtitles rasterised into the frame stay sharp.
             g_state.snapshot.videoWidth = 1920; g_state.snapshot.videoHeight = 1080;
+            g_state.snapshot.selectedSubtitleTrackId = 2;
+            assert((computeRenderSizeLocked() == Size{3022,1700}));
+            g_state.snapshot.selectedSubtitleTrackId = -1;
+            assert((computeRenderSizeLocked() == Size{1920,1080}));
+            // Turning the switch off restores viewport-size aspect-fit.
             g_state.renderAtVideoSize = false;
             assert((computeRenderSizeLocked() == Size{3022,1700}));
         `);
@@ -114,6 +123,9 @@ function runSizingProgram(body: string): void {
             g_state.viewportVideoFit = true;
             // 1600x900 video in 2560x1080: the height axis needs 900 rows.
             assert((computeRenderSizeLocked() == Size{2132,900}));
+            g_state.snapshot.selectedSubtitleTrackId = 1;
+            assert((computeRenderSizeLocked() == Size{2560,1080}));
+            g_state.snapshot.selectedSubtitleTrackId = -1;
             // A viewport smaller than the video is never enlarged.
             g_state.viewportWidth = 1280; g_state.viewportHeight = 540;
             assert((computeRenderSizeLocked() == Size{1280,540}));

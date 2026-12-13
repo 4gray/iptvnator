@@ -91,7 +91,8 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         bounds: EmbeddedMpvBounds,
         _title?: string,
         initialVolume?: number,
-        extraOptions?: string[]
+        extraOptions?: string[],
+        renderAtVideoSize?: boolean
     ): string {
         const helperPath = this.options.resolveHelperPath();
         if (!helperPath) {
@@ -107,6 +108,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             helperLaunchFileSystem: this.options.helperLaunchFileSystem,
             helperPath,
             initialVolume,
+            renderAtVideoSize: renderAtVideoSize === true,
             resolveRuntimeMode: this.options.resolveRuntimeMode,
             scale: this.options.getScaleFactor(),
             sessionId,

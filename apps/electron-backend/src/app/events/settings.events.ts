@@ -9,6 +9,7 @@ import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_SCREEN_RESOLUTION,
     MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE,
     PARENTAL_LOCK_ENABLED,
@@ -87,6 +88,12 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         store.set(
             EMBEDDED_MPV_EXTRA_OPTIONS,
             normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
+        );
+    }
+    if (arg.embeddedMpvScreenResolution !== undefined) {
+        store.set(
+            EMBEDDED_MPV_SCREEN_RESOLUTION,
+            arg.embeddedMpvScreenResolution === true
         );
     }
     if (arg.embeddedMpvAutoReconnect !== undefined) {

@@ -111,7 +111,12 @@ export interface NativeEmbeddedMpvAddon {
         title?: string,
         initialVolume?: number,
         /** `key=value` libmpv options applied after the engine's built-ins. */
-        extraOptions?: string[]
+        extraOptions?: string[],
+        /**
+         * Frame-copy only: render at the video's own size while no
+         * subtitles are shown. The native-view addon ignores it.
+         */
+        renderAtVideoSize?: boolean
     ): string;
     loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void;
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void;
@@ -666,7 +671,11 @@ export class EmbeddedMpvNativeService {
                     : this.scaleBoundsForNativeView(bounds),
                 title,
                 initialVolume,
-                addonOptions
+                addonOptions,
+                // Frame-copy only; the native addon keeps its signature.
+                ...(usesFrameCopyAddon
+                    ? [options?.renderAtVideoSize === true]
+                    : [])
             );
         } catch (error) {
             removeSessionOptionsFile(optionsFile);

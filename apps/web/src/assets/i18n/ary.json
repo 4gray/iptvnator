@@ -809,6 +809,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "MPV المدمج: محرك نسخ الإطارات (تجريبي)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "الفيديو كيترسم على لوحة التطبيق باش القوائم والحوارات يبانو فوقو.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "غادي يخدم من بعد ما تعاود تشغل التطبيق.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: العرض بدقة الشاشة",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "التفاصيل كتبان واضحة كثر فالنوافذ الكبار، ولكن كيستهلك طاقة كثر. ملي كيكون مطفي، الفيديو بلا ترجمة كيتعرض بالدقة ديالو وكيتكبر على قد النافذة.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "خيارات زايدة لـ MPV المدمج",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "خيارات libmpv متقدمة للمشغل المدمج، زوج key=value واحد فكل سطر (بلا -- فالبداية). كيتطبقو فكل محرك من بعد الخيارات المدمجة، وكيبداو يخدمو ملي تبدا جلسة MPV المدمج الجاية.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "مثال: hwdec=auto-safe. الخيارات اللي كيعتمد عليها التضمين بنفسو (wid، vo، input-ipc-server، …) كيتّرفضو.",

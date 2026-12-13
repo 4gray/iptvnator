@@ -17,6 +17,8 @@ export interface FrameCopyHelperSpawnRequest {
     helperLaunchFileSystem?: LinuxFrameCopyHelperLaunchFileSystem;
     helperPath: string;
     initialVolume?: number;
+    /** The session's setting (`!Settings.embeddedMpvScreenResolution`). */
+    renderAtVideoSize?: boolean;
     resolveRuntimeMode: () => EmbeddedMpvFrameCopyRuntimeMode | null;
     scale: number;
     sessionId: string;
@@ -31,14 +33,19 @@ export interface FrameCopyHelperSpawnPlan {
 }
 
 /**
- * `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE=1` switches the helper from
- * viewport-size rendering to video-size rendering. Experimental energy
- * prototype; see "Frame-Copy Engine" in docs/architecture/embedded-mpv-native.md.
+ * Whether the helper renders at the video's own size while no subtitles are
+ * shown. The setting decides; `IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE`
+ * (`1`/`0`) overrides it for diagnostics and measurements. See "Frame-Copy
+ * Engine" in docs/architecture/embedded-mpv-native.md.
  */
 export function isFrameCopyVideoSizeRenderingEnabled(
+    setting: boolean,
     environment: NodeJS.ProcessEnv
 ): boolean {
-    return environment.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE === '1';
+    const override = environment.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+    if (override === '1') return true;
+    if (override === '0') return false;
+    return setting;
 }
 
 export function resolveFrameCopyHelperSpawn(
@@ -50,6 +57,7 @@ export function resolveFrameCopyHelperSpawn(
         helperLaunchFileSystem,
         helperPath,
         initialVolume,
+        renderAtVideoSize,
         resolveRuntimeMode,
         scale,
         sessionId,
@@ -75,9 +83,12 @@ export function resolveFrameCopyHelperSpawn(
         // Session options follow as the first stdin line (see
         // buildMpvOptionsPreamble), never as arguments `ps` could read.
         '--mpv-options-stdin',
-        // Experimental, off by default: render at the video's own size
-        // (capped at the viewport) and let the canvas scale it up.
-        ...(isFrameCopyVideoSizeRenderingEnabled(process.env)
+        // Render at the video's own size (capped at the viewport) while no
+        // subtitles are shown and let the canvas scale it up.
+        ...(isFrameCopyVideoSizeRenderingEnabled(
+            renderAtVideoSize === true,
+            process.env
+        )
             ? ['--render-at-video-size']
             : []),
     ];

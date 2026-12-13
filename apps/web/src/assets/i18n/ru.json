@@ -809,6 +809,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "Embedded MPV: движок frame-copy (экспериментально)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "Видео рисуется на канвасе приложения, поэтому меню и диалоги отображаются поверх него.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Вступит в силу после перезапуска приложения.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: рендеринг в разрешении экрана",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Мелкие детали чётче на больших окнах, но расход энергии выше. Если выключено, видео без субтитров рендерится в собственном разрешении и масштабируется под окно.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "Дополнительные параметры встроенного MPV",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Расширенные параметры libmpv для встроенного плеера, по одной паре key=value на строку (без -- в начале). Они применяются на любом движке после встроенных параметров и вступают в силу при следующем запуске воспроизведения во встроенном MPV.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Пример: hwdec=auto-safe. Параметры, от которых зависит сам встроенный плеер (wid, vo, input-ipc-server, …), отклоняются.",
