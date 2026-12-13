@@ -1604,8 +1604,12 @@ the browser fetches them before the first dashboard card. Code that only a
 click, a key or a later route needs stays out of them: dialogs open through
 a local function that imports the component (`openPlaylistInfoDialog()`, the
 shortcuts dialog), and shell regions that are empty on the dashboard sit in
-`@defer` blocks (the context sidebar, the source switcher list, the import
-overlay, the external playback dock).
+`@defer` blocks (the source switcher list, the import overlay, the external
+playback dock). The context sidebar is the exception: its `<aside>` renders
+with the route, so the layout width is there in the first frame, and only
+the panel inside it is deferred. Deferring the whole sidebar shifted the
+sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
+open-source journey).
 
 Two traps undo that. A component or pipe used only inside `@defer` is loaded
 through a dynamic import of its import path: from a library barrel that pulls
@@ -1613,7 +1617,7 @@ the whole library into one chunk, from a package such as `@ngx-translate/core`
 it keeps the whole package in the initial files. Import such a component
 through a file-level entry (`@iptvnator/ui/components/external-playback-dock`)
 and use such a pipe outside the block. And `prefetch on idle` fires before the
-first card, so the sidebar prefetches `on timer(3s)` instead.
+first card, so it does not keep anything off the first screen.
 
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
