@@ -1,4 +1,9 @@
 @let drawerOpen = facade.showContextPanel() && contextDrawer.isOpen();
+<!-- Translated here, outside the deferred sidebar block: a pipe used only
+     inside `@defer` is loaded through a dynamic import of its whole package,
+     which costs more startup bytes than the pipe itself. -->
+@let drawerLabel =
+    drawerOpen ? (facade.contextDrawerLabelKeys().tooltip | translate) : null;
 
 <div
     class="workspace-shell"
@@ -7,8 +12,12 @@
     [appTrafficLightsClearance]="facade.isMacOS"
 >
     <app-playlist-drop-overlay [state]="dropZone.overlayState()" />
+    <!-- Only shown while an Xtream import runs, so its code (progress
+         panel, progress bar) loads when the first import starts. -->
     @if (facade.showXtreamImportOverlay()) {
-        <app-workspace-shell-import-overlay />
+        @defer (on immediate) {
+            <app-workspace-shell-import-overlay />
+        }
     }
 
     <!-- While the drawer is open it is modal: `inert` removes the rail,
@@ -76,43 +85,49 @@
         [appLayoutSlide]="facade.showContextPanel()"
         layoutSlideTargets=".workspace-content-frame"
     >
-        @if (facade.contextPanel() !== 'none') {
-            <!-- Phone-only (CSS-hidden above 640px): tapping the scrim is
-                 one of the two ways to close the drawer, so it renders
-                 whenever the drawer is open. -->
-            @if (drawerOpen) {
-                <div
-                    class="context-drawer-backdrop"
-                    data-test-id="context-drawer-backdrop"
-                    aria-hidden="true"
-                    (click)="contextDrawer.close()"
-                ></div>
+        <!-- The dashboard and Sources have no context panel, so the sidebar
+             code stays out of the first screen. It is fetched three seconds
+             after the shell appears (`on idle` fires before the first
+             dashboard card and competes with it) and rendered as soon as a
+             route asks for a panel. -->
+        @defer (
+            when facade.contextPanel() !== 'none';
+            prefetch on timer(3s)
+        ) {
+            @if (facade.contextPanel() !== 'none') {
+                <!-- Phone-only (CSS-hidden above 640px): tapping the scrim is
+                     one of the two ways to close the drawer, so it renders
+                     whenever the drawer is open. -->
+                @if (drawerOpen) {
+                    <div
+                        class="context-drawer-backdrop"
+                        data-test-id="context-drawer-backdrop"
+                        aria-hidden="true"
+                        (click)="contextDrawer.close()"
+                    ></div>
+                }
+                <!-- The trap only ever activates through the phone toggle: on
+                     desktop isOpen stays false, and the service closes the
+                     drawer when the viewport leaves the phone breakpoint, so
+                     the in-flow desktop sidebar can never hold the trap. -->
+                <!-- Dialog semantics only while open: assistive technology must
+                     hear that a named modal surface opened; the desktop sidebar
+                     is an always-visible complementary landmark, not a dialog. -->
+                <app-workspace-shell-context-sidebar
+                    [hidden]="!facade.showContextPanel()"
+                    [attr.inert]="facade.showContextPanel() ? null : ''"
+                    [class.drawer-open]="drawerOpen"
+                    [cdkTrapFocus]="drawerOpen"
+                    [cdkTrapFocusAutoCapture]="drawerOpen"
+                    [attr.role]="drawerOpen ? 'dialog' : null"
+                    [attr.aria-modal]="drawerOpen ? 'true' : null"
+                    [attr.aria-label]="drawerLabel"
+                    [variant]="facade.contextPanel()"
+                    [context]="facade.currentContext()"
+                    [section]="facade.currentSection()"
+                    [hasPlaylists]="!facade.hasNoPlaylists()"
+                />
             }
-            <!-- The trap only ever activates through the phone toggle: on
-                 desktop isOpen stays false, and the service closes the
-                 drawer when the viewport leaves the phone breakpoint, so
-                 the in-flow desktop sidebar can never hold the trap. -->
-            <!-- Dialog semantics only while open: assistive technology must
-                 hear that a named modal surface opened; the desktop sidebar
-                 is an always-visible complementary landmark, not a dialog. -->
-            <app-workspace-shell-context-sidebar
-                [hidden]="!facade.showContextPanel()"
-                [attr.inert]="facade.showContextPanel() ? null : ''"
-                [class.drawer-open]="drawerOpen"
-                [cdkTrapFocus]="drawerOpen"
-                [cdkTrapFocusAutoCapture]="drawerOpen"
-                [attr.role]="drawerOpen ? 'dialog' : null"
-                [attr.aria-modal]="drawerOpen ? 'true' : null"
-                [attr.aria-label]="
-                    drawerOpen
-                        ? (facade.contextDrawerLabelKeys().tooltip | translate)
-                        : null
-                "
-                [variant]="facade.contextPanel()"
-                [context]="facade.currentContext()"
-                [section]="facade.currentSection()"
-                [hasPlaylists]="!facade.hasNoPlaylists()"
-            />
         }
 
         <!-- The frame carries the content surface's rounded corner and
@@ -136,19 +151,23 @@
         </div>
     </div>
 
+    <!-- The dock only exists while an external player (MPV, VLC) session
+         is tracked, so it loads with the first such session. -->
     @if (facade.showExternalPlaybackBar()) {
         @if (facade.externalPlaybackSession(); as session) {
-            <footer
-                class="workspace-now-playing"
-                [attr.inert]="drawerOpen ? '' : null"
-            >
-                <app-external-playback-dock
-                    [session]="session"
-                    (closeClicked)="facade.closeActiveExternalSession()"
-                    (dismissClicked)="facade.dismissActiveExternalSession()"
-                    (artworkClicked)="facade.openActiveExternalSessionTarget()"
-                />
-            </footer>
+            @defer (on immediate) {
+                <footer
+                    class="workspace-now-playing"
+                    [attr.inert]="drawerOpen ? '' : null"
+                >
+                    <app-external-playback-dock
+                        [session]="session"
+                        (closeClicked)="facade.closeActiveExternalSession()"
+                        (dismissClicked)="facade.dismissActiveExternalSession()"
+                        (artworkClicked)="facade.openActiveExternalSessionTarget()"
+                    />
+                </footer>
+            }
         }
     }
 </div>

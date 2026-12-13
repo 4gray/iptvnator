@@ -44,6 +44,12 @@ describe('PlaylistSwitcherComponent', () => {
             '[data-test-id="playlist-switcher-trigger"]'
         ) as HTMLButtonElement;
     const panel = () => document.querySelector('app-playlist-switcher-panel');
+    /** The panel is a deferred block: it renders once its chunk resolved. */
+    const panelLoaded = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    };
 
     beforeEach(() => {
         active = signal<PlaylistMeta | null>(URL_NAMED);
@@ -101,9 +107,9 @@ describe('PlaylistSwitcherComponent', () => {
         );
     });
 
-    it('opens the popover in an overlay and closes it on Escape, back on the trigger', () => {
+    it('opens the popover in an overlay and closes it on Escape, back on the trigger', async () => {
         trigger().click();
-        fixture.detectChanges();
+        await panelLoaded();
         expect(panel()).not.toBeNull();
         expect(trigger().getAttribute('aria-expanded')).toBe('true');
         expect(trigger().classList).toContain('is-open');
@@ -140,11 +146,11 @@ describe('PlaylistSwitcherComponent', () => {
         }
     });
 
-    it('opens on a ⌘P / Ctrl+P request while it is on screen', () => {
+    it('opens on a ⌘P / Ctrl+P request while it is on screen', async () => {
         const switcherOpen = TestBed.inject(PlaylistSwitcherOpenService);
         expect(switcherOpen.available).toBe(true);
         switcherOpen.request();
-        fixture.detectChanges();
+        await panelLoaded();
         expect(panel()).not.toBeNull();
 
         fixture.destroy();

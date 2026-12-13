@@ -20,7 +20,6 @@ import {
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import { WorkspaceLiveCategoriesPopoverComponent } from './workspace-live-categories-popover.component';
 
 /**
  * Shell-side implementation of `LIVE_CATEGORIES_POPOVER`. Provided on the
@@ -116,14 +115,26 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
         this.overlayRef = overlayRef;
         this.origin = origin;
 
-        const componentRef = overlayRef.attach(
-            new ComponentPortal(
-                WorkspaceLiveCategoriesPopoverComponent,
-                null,
-                this.injector
-            )
+        // The panel (and the category lists it renders) loads on first use
+        // instead of with the shell. A live layout is on screen by then, so
+        // its code is normally in memory already. The pane, backdrop and
+        // Escape work at once; the content attaches unless the popover was
+        // closed or moved while the chunk loaded.
+        void import('./workspace-live-categories-popover.component').then(
+            ({ WorkspaceLiveCategoriesPopoverComponent }) => {
+                if (this.overlayRef !== overlayRef) {
+                    return;
+                }
+                const componentRef = overlayRef.attach(
+                    new ComponentPortal(
+                        WorkspaceLiveCategoriesPopoverComponent,
+                        null,
+                        this.injector
+                    )
+                );
+                componentRef.instance.closed.subscribe(() => this.close());
+            }
         );
-        componentRef.instance.closed.subscribe(() => this.close());
         overlayRef.backdropClick().subscribe(() => this.close());
         overlayRef.keydownEvents().subscribe((event) => {
             if (event.key === 'Escape' && !event.defaultPrevented) {

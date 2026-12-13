@@ -4,8 +4,7 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
-    PlaylistInfoComponent,
-    playlistInfoDialogConfig,
+    openPlaylistInfoDialog,
     PlaylistRefreshActionService,
 } from '@iptvnator/playlist/shared/ui';
 import {
@@ -186,10 +185,7 @@ export class WorkspaceShellHeaderService {
             return;
         }
 
-        this.dialog.open(
-            PlaylistInfoComponent,
-            playlistInfoDialogConfig(playlist)
-        );
+        void openPlaylistInfoDialog(this.dialog, playlist);
     }
 
     openAccountInfo(): void {

@@ -1597,6 +1597,24 @@ bundler drops that module with its registration when none of its exports is
 used. A declaration whose initializer changes shared state needs the same
 exported function.
 
+### Click-only code off the first screen
+
+The renderer counter does not see the lazy shell and dashboard chunks, but
+the browser fetches them before the first dashboard card. Code that only a
+click, a key or a later route needs stays out of them: dialogs open through
+a local function that imports the component (`openPlaylistInfoDialog()`, the
+shortcuts dialog), and shell regions that are empty on the dashboard sit in
+`@defer` blocks (the context sidebar, the source switcher list, the import
+overlay, the external playback dock).
+
+Two traps undo that. A component or pipe used only inside `@defer` is loaded
+through a dynamic import of its import path: from a library barrel that pulls
+the whole library into one chunk, from a package such as `@ngx-translate/core`
+it keeps the whole package in the initial files. Import such a component
+through a file-level entry (`@iptvnator/ui/components/external-playback-dock`)
+and use such a pipe outside the block. And `prefetch on idle` fires before the
+first card, so the sidebar prefetches `on timer(3s)` instead.
+
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.

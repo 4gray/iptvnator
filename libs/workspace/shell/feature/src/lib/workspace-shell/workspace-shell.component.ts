@@ -15,7 +15,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
-import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
+import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
 import {
