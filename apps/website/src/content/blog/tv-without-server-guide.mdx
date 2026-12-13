@@ -8,7 +8,7 @@ tags:
     - guide
     - xtream-codes
     - m3u
-draft: true
+draft: false
 faq:
     - q: Which sources work without a server?
       a: On LG, Xtream Codes accounts, Stalker portals and M3U playlists. On Samsung, Xtream Codes accounts and M3U playlists; Stalker portals still need a home server, because the Samsung web runtime cannot send the cookie and User-Agent those portals expect.
@@ -39,11 +39,25 @@ app, add a source with the remote, and watch.
 On LG a small service built into the app does the provider requests. On Samsung the app makes
 them itself.
 
-<Alert type="info" title="Experimental TV apps">
-The TV apps are experimental and installed in Developer Mode. See
-[Install IPTVnator on LG webOS](/iptvnator/blog/lg-webos-install-guide/) or the
+## Install the app
+
+The TV apps are experimental and are installed in **Developer Mode**.
+
+**LG webOS.** [Download the 0.26 IPK](https://github.com/4gray/iptvnator/releases/download/v0.26.0/iptvnator-tv-webos-0.26.0.ipk).
+Turn on Developer Mode and pair the TV with LG's webOS CLI as described in
+[Install IPTVnator on LG webOS](/iptvnator/blog/lg-webos-install-guide/#enable-developer-mode-and-pair-the-tv),
+then run from the download folder:
+
+```sh
+ares-install --device living-room-tv iptvnator-tv-webos-0.26.0.ipk
+```
+
+You can skip the backend part of that older guide: since 0.26 the app works without one. If the
+0.25 IPK is already on the TV, this one replaces it.
+
+**Samsung Tizen.** A Samsung package has to be signed with a certificate made for your own TV, so
+there is no ready-made download. Build and install it from source with the
 [Samsung TV instructions](https://github.com/4gray/iptvnator/blob/master/apps/tv/tizen/README.md).
-</Alert>
 
 ## 1. Open the app the first time
 
@@ -113,7 +127,7 @@ If you set the TV up with a home server before, open **Settings → Connection**
 
 <LinkCards
   links={[
-    { label: 'Install IPTVnator on LG webOS', href: '/iptvnator/blog/lg-webos-install-guide/', hint: 'Developer Mode, pairing and the install command.', icon: 'docs' },
+    { label: 'Install IPTVnator on LG webOS', href: '/iptvnator/blog/lg-webos-install-guide/', hint: 'Developer Mode and pairing the TV with the webOS CLI.', icon: 'docs' },
     { label: 'Share your library from your computer', href: '/iptvnator/blog/host-server-pairing-guide/', hint: 'A home server on the desktop app, with QR pairing.', icon: 'docs' },
     { label: 'What is new in 0.26', href: '/iptvnator/blog/v0-26-release-notes/', hint: 'TV apps without a home server and the rest of the release.', icon: 'docs' },
   ]}
