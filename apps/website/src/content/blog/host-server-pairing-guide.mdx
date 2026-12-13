@@ -49,7 +49,20 @@ library itself**: every paired device sees the same sources, and household
 The server runs while IPTVnator is open, even when the window is minimized. Quitting the app
 stops it.
 
-## 2. Share it on your home network
+## 2. Move your playlists onto it
+
+The server starts with an empty library of its own. Point this computer at it and copy your
+sources over:
+
+<StepRail
+  title="Settings → Connectivity → Connection on this device"
+  steps={[
+    'Press Connect to the server on this computer. The app reloads; your original local library is kept.',
+    'Press Import local sources and confirm. Sources that already exist on the server are not duplicated.',
+  ]}
+/>
+
+## 3. Share it on your home network
 
 If you started it for **This computer only**, open **Share on home network**, pick the network
 address and choose **Restart and share**. Devices connected at that moment reconnect by themselves.
@@ -60,7 +73,7 @@ The panel now shows the address other devices use. **Copy address** puts it on t
 
 ![Server on the home network with its address and Copy address](/iptvnator/blog/guides/screenshots/guide-server-home-network.webp)
 
-## 3. Pair a phone or a browser
+## 4. Pair a phone or a browser
 
 Every device pairs once. Press **Pair a device** on the computer to show a pairing QR code.
 
@@ -81,7 +94,7 @@ Back on the computer, a pairing request appears with the same code. Compare the 
 
 A pairing code expires after a short while. If it does, press **Pair a device** again.
 
-## 4. Pair an Android TV
+## 5. Pair an Android TV
 
 A TV has no camera, so it shows the QR code and something else approves it.
 
@@ -106,14 +119,14 @@ home-network HTTP this page refuses and points you to the app or the computer.
 
 ![TV approval page on a phone with the code and Codes match, approve TV](/iptvnator/blog/guides/screenshots/guide-server-tv-approval-phone.webp)
 
-## 5. Manage paired devices
+## 6. Manage paired devices
 
 **Paired devices** lists every phone, browser and TV with access. **Revoke access** removes one;
 that device has to pair again to come back.
 
 ![Paired devices with Revoke access and Allow this device to approve pairing](/iptvnator/blog/guides/screenshots/guide-server-paired-devices.webp)
 
-## 6. Away from home: HTTPS or Cloudflare Tunnel
+## 7. Away from home: HTTPS or Cloudflare Tunnel
 
 Home network works only inside your network. To reach the library from outside, stop the server
 and pick another **Server mode**:
@@ -139,7 +152,7 @@ fields and checks the route before devices can pair.
 
 <LinkCards
   links={[
-    { label: 'Run the server in Docker instead', href: '/iptvnator/blog/self-hosted-server-storage-guide/', hint: 'For a NAS or home server that is always on.', icon: 'docs' },
+    { label: 'Run the server in Docker instead', href: '/iptvnator/download/docker/', hint: 'For a NAS or home server that is always on.', icon: 'docs' },
     { label: 'Profiles for the whole household', href: '/iptvnator/blog/profiles-guide/', hint: 'Profiles need a server, and this is one.', icon: 'docs' },
     { label: 'Download IPTVnator', href: '/iptvnator/download/', hint: 'The desktop app for Windows, macOS and Linux.', icon: 'download' },
   ]}
