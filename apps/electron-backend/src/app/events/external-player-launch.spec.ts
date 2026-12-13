@@ -68,6 +68,20 @@ describe('launchExternalPlayer', () => {
         expect(open).not.toHaveBeenCalled();
     });
 
+    it('still answers with the begun session if it cannot be marked closed', async () => {
+        const pending = launch(QT_UA);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await mockSessions.closeSession(playing.id);
+        jest.spyOn(mockSessions, 'markClosed').mockReturnValueOnce(null);
+        finishProbe('SHORT');
+
+        await expect(pending).resolves.toMatchObject({
+            title: 'Channel B',
+            status: 'launching',
+        });
+        expect(open).not.toHaveBeenCalled();
+    });
+
     it('opens the probed request when nothing was stopped', async () => {
         const pending = launch(QT_UA);
         await new Promise((resolve) => setTimeout(resolve, 0));
