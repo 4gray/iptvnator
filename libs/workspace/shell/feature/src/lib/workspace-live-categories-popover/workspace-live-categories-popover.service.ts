@@ -6,6 +6,7 @@ import {
     inject,
     Injectable,
     Injector,
+    Type,
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -20,6 +21,11 @@ import {
     LiveLayoutSidebarStateService,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
+
+/** What the service needs of the lazily loaded panel component. */
+interface WorkspaceLiveCategoriesPopoverPanel {
+    readonly closed: { subscribe(next: () => void): unknown };
+}
 
 /**
  * Shell-side implementation of `LIVE_CATEGORIES_POPOVER`. Provided on the
@@ -47,6 +53,10 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
     private readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
     private overlayRef: OverlayRef | null = null;
     private origin: HTMLElement | null = null;
+    /** The trigger whose open waits for the panel's code. */
+    private pendingOrigin: HTMLElement | null = null;
+    private panelComponent: Type<WorkspaceLiveCategoriesPopoverPanel> | null =
+        null;
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.close());
@@ -76,12 +86,56 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
     }
 
     open(origin: HTMLElement): void {
-        if (this.overlayRef && this.origin === origin) {
+        if (
+            (this.overlayRef || this.pendingOrigin) &&
+            (this.origin === origin || this.pendingOrigin === origin)
+        ) {
             this.close();
             return;
         }
         this.close();
 
+        if (this.panelComponent) {
+            this.attach(origin, this.panelComponent);
+            return;
+        }
+
+        // The panel (and the category lists it renders) loads on first use
+        // instead of with the shell. The overlay opens once it has loaded:
+        // its backdrop and Escape only work on an attached overlay, so an
+        // empty pane would not close. A close, a navigation or a press on
+        // another trigger meanwhile drops this open.
+        this.pendingOrigin = origin;
+        origin.setAttribute('aria-expanded', 'true');
+        import('./workspace-live-categories-popover.component').then(
+            ({ WorkspaceLiveCategoriesPopoverComponent }) => {
+                this.panelComponent = WorkspaceLiveCategoriesPopoverComponent;
+                if (this.pendingOrigin !== origin) {
+                    return;
+                }
+                this.pendingOrigin = null;
+                if (origin.isConnected && !origin.closest('[inert]')) {
+                    this.attach(
+                        origin,
+                        WorkspaceLiveCategoriesPopoverComponent
+                    );
+                } else {
+                    origin.setAttribute('aria-expanded', 'false');
+                }
+            },
+            () => {
+                if (this.pendingOrigin === origin) {
+                    this.pendingOrigin = null;
+                    origin.setAttribute('aria-expanded', 'false');
+                }
+            }
+        );
+    }
+
+    private attach(
+        origin: HTMLElement,
+        panel: Type<WorkspaceLiveCategoriesPopoverPanel>
+    ): void {
         const overlayRef = this.overlay.create({
             hasBackdrop: true,
             backdropClass: 'cdk-overlay-transparent-backdrop',
@@ -115,26 +169,10 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
         this.overlayRef = overlayRef;
         this.origin = origin;
 
-        // The panel (and the category lists it renders) loads on first use
-        // instead of with the shell. A live layout is on screen by then, so
-        // its code is normally in memory already. The pane, backdrop and
-        // Escape work at once; the content attaches unless the popover was
-        // closed or moved while the chunk loaded.
-        void import('./workspace-live-categories-popover.component').then(
-            ({ WorkspaceLiveCategoriesPopoverComponent }) => {
-                if (this.overlayRef !== overlayRef) {
-                    return;
-                }
-                const componentRef = overlayRef.attach(
-                    new ComponentPortal(
-                        WorkspaceLiveCategoriesPopoverComponent,
-                        null,
-                        this.injector
-                    )
-                );
-                componentRef.instance.closed.subscribe(() => this.close());
-            }
+        const componentRef = overlayRef.attach(
+            new ComponentPortal(panel, null, this.injector)
         );
+        componentRef.instance.closed.subscribe(() => this.close());
         overlayRef.backdropClick().subscribe(() => this.close());
         overlayRef.keydownEvents().subscribe((event) => {
             if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -156,6 +194,9 @@ export class WorkspaceLiveCategoriesPopoverService implements LiveCategoriesPopo
     }
 
     close(): void {
+        const pending = this.pendingOrigin;
+        this.pendingOrigin = null;
+        pending?.setAttribute('aria-expanded', 'false');
         const overlayRef = this.overlayRef;
         const origin = this.origin;
         this.overlayRef = null;

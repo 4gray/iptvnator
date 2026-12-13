@@ -183,6 +183,18 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
         expect(origin.getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('drops an open that is still loading when its trigger is pressed again', async () => {
+        service.open(origin);
+        expect(origin.getAttribute('aria-expanded')).toBe('true');
+        service.open(origin);
+        await import('./workspace-live-categories-popover.component');
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.inject(ApplicationRef).tick();
+
+        expect(pane()).toBeNull();
+        expect(origin.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('restores the rail from the footer and closes', async () => {
         await open();
 
