@@ -24,6 +24,7 @@ describe('ControlsMenuSelection', () => {
             toggleRecording: jest.fn(),
             togglePictureInPicture: jest.fn(),
             jumpToLiveEdge: jest.fn(),
+            setPictureAdjustments: jest.fn(),
         };
         revealSticky = jest.fn();
         selection = new ControlsMenuSelection({

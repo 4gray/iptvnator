@@ -228,7 +228,7 @@ export async function upsertAppPlaylists(
 
 export async function getAppPlaylists(db: AppDatabase) {
     const rows = await selectPlaylistRows(db);
-    return rows.map((row) => parseAppPlaylist(row));
+    return rows.map((row) => parseAppPlaylist(row, row.documentMeta));
 }
 
 export async function getAppPlaylistMetas(db: AppDatabase) {
@@ -308,7 +308,8 @@ export async function getAppPlaylist(
               (value) => ({ itemCount: value.length })
           )
         : await read();
-    const deserialize = () => (rows[0] ? parseAppPlaylist(rows[0]) : null);
+    const deserialize = () =>
+        rows[0] ? parseAppPlaylist(rows[0], rows[0].documentMeta) : null;
 
     return capturePhase
         ? capturePhase.captureSync(

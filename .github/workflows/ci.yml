@@ -467,6 +467,16 @@ jobs:
             - name: Validate Nx dependency version policy
               run: pnpm run deps:nx:validate
 
+            # No unused files; unused exports only go down
+            # (tools/knip/check-unused-code.mjs, knip.json).
+            - name: Validate unused code
+              run: pnpm run code:unused:validate
+
+            # Functions over complexity 20 or 150 lines only shrink
+            # (tools/eslint/check-function-size.mjs).
+            - name: Validate function size
+              run: pnpm run code:function-size:validate
+
             - name: Validate Vite dev-server transform filter patch
               run: pnpm run deps:vite:test
 

@@ -870,6 +870,17 @@ void handleCommand(const Command& command) {
             g_state.viewportVideoFit = mode != "original";
             applyRenderSizeLocked();
         }
+    } else if (command.name == "video-eq") {
+        /* Picture adjustments (video equalizer). Each value is an integer in
+         * mpv's -100..100 range; a missing key is left unchanged. Strings go
+         * through mpv's option parser, which accepts the value whether the
+         * linked mpv declares the property as int or float. */
+        for (const char* key : {"brightness", "contrast", "saturation", "gamma", "hue"}) {
+            const std::string raw = command.get(key);
+            if (raw.empty()) continue;
+            const int value = (int)std::clamp(command.getDouble(key, 0), -100.0, 100.0);
+            setPropertyString(key, std::to_string(value));
+        }
     } else if (command.name == "aspect") {
         setPropertyString("video-aspect-override", command.get("value", "no"));
     } else if (command.name == "record") {

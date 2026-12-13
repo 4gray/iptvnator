@@ -89,6 +89,7 @@ Keep SQL-heavy logic here so the worker entry remains a thin dispatcher:
 11. `apps/electron-backend/src/app/database/operations/epg-mapping.operations.ts`
 12. `apps/electron-backend/src/app/database/operations/title-sources.operations.ts`
 13. `apps/electron-backend/src/app/database/operations/vod-source-pin.operations.ts`
+14. `apps/electron-backend/src/app/database/operations/storage-usage.operations.ts`
 
 Focused helpers in the same directory keep the operation modules and dispatcher
 small:
@@ -806,6 +807,14 @@ need a document select it through `selectPlaylistRows` /
 `writePlaylistRow`. A write to another `playlists` column of an M3U row no
 longer rewrites the document.
 
+`DB_GET_M3U_DOCUMENT_META(playlistId)` and `DB_SAVE_M3U_DOCUMENT_META(playlist)`
+read and save an M3U playlist's document without `playlist.items`, so a
+settings, favorites or history change neither sends the channels across
+IPC nor writes them again. The saved fields live in `playlist_document_meta`
+and supersede the stored document's fields on every read; both operations
+return `null` for a playlist they do not cover. Contract and measurements:
+[M3U document fields without the channels](m3u-playlist-module.md#m3u-document-fields-without-the-channels-electron).
+
 `DB_MUTATE_M3U_FAVORITES(playlistId, mutation)` is the compact standalone
 M3U write path. Explicit add/remove URL + optional legacy channel ID, or a
 requested order, is applied to the latest `playlists.favorites` in one
@@ -904,6 +913,18 @@ Missing support fails restore with the pending snapshot retained; it does not
 switch ordinary Xtream storage or backup export away from SQLite. Deferred
 catalog import can still seed newly imported categories from pending visibility
 state before that restore pass runs.
+
+### Storage usage and compaction
+
+1. `DB_GET_STORAGE_USAGE`
+2. `DB_COMPACT_DATABASE`
+
+Both are main-dispatched: the renderer calls `STORAGE_GET_USAGE` and
+`STORAGE_COMPACT_DATABASE`, and `events/storage.events.ts` forwards them to the
+worker. Measurement reads `dbstat` in aggregate mode and never writes.
+Compaction runs `VACUUM` and a truncating WAL checkpoint on the writer
+connection, so it queues behind other worker operations like any write. See
+[Storage usage](storage-usage.md).
 
 ## SQLite Concurrency Rules
 

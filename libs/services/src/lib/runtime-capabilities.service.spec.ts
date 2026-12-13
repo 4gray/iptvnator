@@ -20,6 +20,20 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsPortalConnectivityGuard).toBe(false);
     });
 
+    it('offers storage usage only with the whole storage bridge', () => {
+        const service = new RuntimeCapabilitiesService();
+        testWindow.electron = {
+            storageGetUsage: jest.fn(),
+            storageCompactDatabase: jest.fn(),
+            storageClearImageCache: jest.fn(),
+        };
+        expect(service.supportsStorageUsage).toBe(false);
+        testWindow.electron['storageRevealDataDirectory'] = jest.fn();
+        expect(service.supportsStorageUsage).toBe(true);
+        testWindow.electron = undefined;
+        expect(service.supportsStorageUsage).toBe(false);
+    });
+
     it('offers the parental lock worker filter only with both bridge methods', () => {
         const service = new RuntimeCapabilitiesService();
         testWindow.electron = { setParentalLockState: jest.fn() };

@@ -19,6 +19,7 @@ const Store = signalStore(
         selectedContentType: 'vod' as StalkerContentType,
         selectedCategoryId: null as string | null,
         searchPhrase: '',
+        contentSortMode: 'date-desc' as 'date-desc' | 'name-asc' | 'provider',
         page: 0,
     }),
     withMethods((store) => ({

@@ -842,7 +842,9 @@ remain local when the meaning is explicit.
   scroll the ribbon to it first. Keyboard access must keep working: focusing
   a block scrolls it into view, which renders its neighbours before the next
   Tab (`epg-timeline-interaction.e2e.ts` walks past the rendered range both
-  ways).
+  ways). The window also renders one programme past each edge: a long
+  programme partly on screen at the edge does not scroll when focused, and
+  its neighbour must already be in the DOM.
 
 ### Collapsible Live Sidebar
 

@@ -28,6 +28,7 @@ import {
     type StartDownloadRequest,
 } from './download-requests';
 import { redownloadMissingRequest } from './download-redownload';
+import { deleteDownloadWithFileRequest } from './download-file-deletion';
 import { resetStaleDownloads } from './download-recovery';
 import {
     broadcastDownloadUpdate,
@@ -181,6 +182,15 @@ ipcMain.handle('DOWNLOADS_REMOVE', async (_event, downloadId: number) => {
     if (result.success) scheduleDownloadArtworkReconcile();
     return result;
 });
+
+ipcMain.handle(
+    'DOWNLOADS_DELETE_WITH_FILE',
+    async (_event, downloadId: number) => {
+        const result = await deleteDownloadWithFileRequest(downloadId);
+        if (result.success) scheduleDownloadArtworkReconcile();
+        return result;
+    }
+);
 
 /** Adds `offlineArtwork` (remote URL → cached local URL) to a list item. */
 async function withOfflineArtwork<T extends DownloadArtworkRow>(

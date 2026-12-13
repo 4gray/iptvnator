@@ -538,6 +538,21 @@ describe('Embedded MPV native source recording invariants', () => {
         );
     });
 
+    it('asks Linux out-of-process MPV for safe GPU decoding before session options', () => {
+        const hwdec = widCommonSource.indexOf(
+            'arguments.push_back("--hwdec=auto-safe");'
+        );
+        const sessionOptions = widCommonSource.indexOf(
+            'for (const auto& option : session->extraOptions)'
+        );
+        expect(hwdec).toBeGreaterThan(
+            widCommonSource.indexOf(
+                'std::vector<std::string> buildLinuxMpvArguments('
+            )
+        );
+        expect(sessionOptions).toBeGreaterThan(hwdec);
+    });
+
     it('drives Linux out-of-process MPV state and controls over JSON IPC', () => {
         expect(widCommonSource).toContain('mpvIpcSocketPath');
         expect(widCommonSource).toContain(

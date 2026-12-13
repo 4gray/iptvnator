@@ -47,6 +47,8 @@ export type PlaylistDocumentStore = Pick<
             ElectronBridgeApi,
             | 'dbMutateM3uFavorites'
             | 'dbTouchM3uHistory'
+            | 'dbGetM3uDocumentMeta'
+            | 'dbSaveM3uDocumentMeta'
             | 'dbGetAppPlaylistFavoriteChannels'
             | 'dbGetAppPlaylistMetas'
             | 'dbMigrateAppPlaylists'
@@ -130,6 +132,14 @@ export class PlaylistStorageBackend {
     compactM3uHistoryStore(): PlaylistDocumentStore | null {
         return this.kind() === 'electron' &&
             this.runtime.supportsM3uHistoryMutations
+            ? this.localDocumentStore()
+            : null;
+    }
+
+    /** Reads and saves an M3U document without its channels. */
+    compactM3uDocumentStore(): PlaylistDocumentStore | null {
+        return this.kind() === 'electron' &&
+            this.runtime.supportsM3uDocumentMeta
             ? this.localDocumentStore()
             : null;
     }

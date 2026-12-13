@@ -11,6 +11,10 @@ export * from './lib/download-metadata.interface';
 export * from './lib/embedded-mpv-session.interface';
 export * from './lib/embedded-mpv-support-watch.util';
 export * from './lib/subtitle-style.util';
+export type {
+    PlayerPictureAdjustmentKey,
+    PlayerPictureAdjustments,
+} from './lib/picture-adjustments.util';
 export * from './lib/zoom-level.util';
 export * from './lib/up-next-timing.util';
 export * from './lib/autoplay-streak.util';
@@ -82,6 +86,7 @@ export * from './lib/season-marker.util';
 export * from './lib/search-text-fold.util';
 export * from './lib/stalker-account-info-dialog-data.interface';
 export * from './lib/title-normalization.util';
+export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';
 export * from './lib/vod-source.interface';
 export * from './lib/vod-source-language.util';

@@ -507,14 +507,89 @@ adding one favorite; "row" is the same build with the kill switch):
 | 50,000 | 89.1 -> 33.0 ms | 168.6 -> 104.4 ms | 25.0 MB -> 4 KB |
 | 100,000 | 188.5 -> 70.0 ms | 377.1 -> 224.7 ms | 50.0 MB -> 4 KB |
 
-What remains scales with the playlist because every mutation is followed by
-`DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`, which parses the whole document in
-the worker; the write waits behind such a read. That read is the next
-bottleneck, not the write.
+What remained scaled with the playlist because the dashboard's favorites
+rail (`DashboardDataService`, alive once the dashboard has been opened)
+answered every mutation with three `DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS`
+reads, each parsing the whole document in the worker, the first of them
+queued ahead of the write. `M3uFavoriteLoadCoalescer`
+(`dashboard-m3u-favorite-loads.ts`) now shares one read between requests
+with the same fingerprint and delays a refresh of a list that is already
+shown by 150 ms, so the write goes first:
+
+| Channels | Write handler | Click to acknowledgement | Database calls per mutation |
+| --- | --- | --- | --- |
+| 1,000 | 2.2 -> 1.4 ms | 7.9 -> 7.0 ms | 8 -> 4 |
+| 10,000 | 8.0 -> 1.3 ms | 13.7 -> 7.2 ms | 8 -> 4 |
+| 50,000 | 33.0 -> 1.3 ms | 39.3 -> 7.8 ms | 8 -> 4 |
+| 100,000 | 70.0 -> 1.2 ms | 76.3 -> 8.1 ms | 8 -> 4 |
+
+The one remaining read still parses the document (about 70 ms for 100,000
+channels, in the worker, after the acknowledgement), and because of the
+delay it ends about 150 ms later than before for small playlists
+(`clickToDatabaseWorkEndMs` 13 -> 161 ms at 1,000 channels, 225 -> 231 ms
+at 100,000). `localStorage['dashboard:m3u-favorite-loads'] = 'off'` restores
+a read per request. Remove within two releases.
+
+Finding the favorite channels in the document text instead of parsing it
+was tried and dropped: one pass over the `"id":` and `"url":` keys of
+`playlist.items` with a fallback to the parse took 61 ms against 77 ms at
+100,000 channels and was slower than the parse at 10,000 (7.8 against
+6.4 ms). The larger cost left in this area is every other M3U metadata
+change (hidden groups, history removal, favorites edited outside the
+channel list, playlist settings): `PlaylistsService` read the whole
+document into the renderer and wrote it back (next section).
 
 `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` at Electron launch keeps new
 documents in the row and skips the move; documents already moved stay
 readable. Remove within two releases.
+
+## M3U document fields without the channels (Electron)
+
+A settings, favorites or history change of an M3U playlist used to read the
+whole document into the renderer, change one field and write all of it
+back. `PlaylistsService.openForMetaWrite` now asks the worker for the
+document without `playlist.items` (`DB_GET_M3U_DOCUMENT_META`), applies the
+same renderer logic as before (`mergePlaylistMeta`, `mutateFavoritePlaylist`,
+`mutatePlaylistHistory`) and saves the result with
+`DB_SAVE_M3U_DOCUMENT_META`, which updates the row's columns and the
+playlist's row in `playlist_document_meta`
+(`playlist-document-meta-table.ts`). It is used by `updatePlaylistMeta`,
+`transformPlaylistFavorites` and the history remove/clear/add fallback.
+
+- A `playlist_document_meta` row supersedes every field of the document in
+  `playlist_payloads` except the channels; `parseAppPlaylist(row, meta)`
+  merges them, and `selectPlaylistRows` and the standalone source reader
+  pass the row to it. Column-backed fields keep their existing precedence.
+- A write of the document itself (import, refresh, restore, a previous
+  release) makes it current again: triggers on `playlist_payloads` delete
+  the fields row, and a document found in the `playlists.payload` column is
+  read without it and clears it at the next startup move.
+- Both operations answer `null` for anything they do not cover (another
+  source type, a missing playlist, a document still in the row); the
+  service then uses the whole-document path, as it does on the self-hosted
+  server, in the PWA and while a favorites or history sync projection is
+  the authority (those resolve entries against the channels).
+- A playlist read this way has no `playlist.items`. `save` from
+  `openForMetaWrite` is the only way to persist it;
+  `persistPlaylistMutation` throws on a document whose `playlist` has no
+  channel list, so it cannot overwrite the stored channels.
+
+One change, read plus write in the worker with a structured clone in each
+direction (a local harness, 2026-12-10, Electron as Node, 10-core Mac):
+
+| Channels | Whole document | Without channels | Crossing IPC, each way | WAL growth |
+| --- | --- | --- | --- | --- |
+| 1,000 | 4.2 ms | 0.39 ms | 0.5 MB -> 460 B | 0.6 MB -> 58 KB |
+| 10,000 | 42.7 ms | 0.44 ms | 5.3 MB -> 462 B | 5.7 MB -> 58 KB |
+| 100,000 | 445.6 ms | 0.39 ms | 53.8 MB -> 463 B | 57.7 MB -> 58 KB |
+
+The first such change after a whole-document write parses the stored
+document once in the worker to derive the fields (69 ms for 100,000
+channels); nothing crosses IPC for it.
+
+`IPTVNATOR_DISABLE_COMPACT_M3U_METADATA=1` at Electron launch sends these
+changes through the whole-document path again; fields already saved stay in
+effect. Remove within two releases.
 
 ## Playlist Refresh And Startup Auto-Update (Electron)
 

@@ -50,6 +50,7 @@ describe('PlaylistsService', () => {
         documentStore: () => (hasSqliteBridge() ? testWindow.electron : null),
         // These tests cover the full read/transform/persist path.
         compactM3uHistoryStore: () => null,
+        compactM3uDocumentStore: () => null,
     };
 
     function createService(overrides: Record<string, unknown> = {}) {

@@ -16,6 +16,9 @@ describe('M3U global search on SQLite', () => {
         sqlite.exec(
             'CREATE TABLE playlist_payloads (playlist_id TEXT PRIMARY KEY, payload TEXT NOT NULL)'
         );
+        sqlite.exec(
+            'CREATE TABLE playlist_document_meta (playlist_id TEXT PRIMARY KEY, meta TEXT NOT NULL)'
+        );
         db = drizzle(sqlite, { schema });
         const env = { ...process.env };
         delete env['IPTVNATOR_DISABLE_M3U_BROAD_PREFILTER'];

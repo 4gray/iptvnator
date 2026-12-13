@@ -2,9 +2,7 @@ import type {
     AppPlaylistGetPerformancePhase,
     PerformancePhaseMetadata,
 } from '@iptvnator/shared/interfaces';
-import {
-    APP_PLAYLIST_GET_PERFORMANCE_PHASE,
-} from '@iptvnator/shared/interfaces';
+import { APP_PLAYLIST_GET_PERFORMANCE_PHASE } from '@iptvnator/shared/interfaces';
 
 import type { AppDatabase } from '../database.types';
 import { getAppPlaylist } from './playlist.operations';
@@ -25,7 +23,7 @@ type TestGetPhaseCapture = {
 function createDatabaseMock(rows: unknown[]) {
     const limit = jest.fn().mockResolvedValue(rows);
     const where = jest.fn(() => ({ limit }));
-    const leftJoin = jest.fn(() => ({ where }));
+    const leftJoin: jest.Mock = jest.fn(() => ({ where, leftJoin }));
     const from = jest.fn(() => ({ leftJoin }));
     const select = jest.fn(() => ({ from }));
 
@@ -57,9 +55,7 @@ describe('app playlist GET performance boundaries', () => {
     it('keeps the default read and parse path unchanged', async () => {
         const { db, limit, select } = createDatabaseMock([playlistRow]);
 
-        await expect(
-            getAppPlaylist(db, 'synthetic-playlist')
-        ).resolves.toEqual(
+        await expect(getAppPlaylist(db, 'synthetic-playlist')).resolves.toEqual(
             expect.objectContaining({
                 _id: 'synthetic-playlist',
                 playlist: {

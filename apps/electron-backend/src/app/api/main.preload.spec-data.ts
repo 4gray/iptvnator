@@ -132,15 +132,33 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbMutateM3uFavorites',
-        args: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        args: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
         channel: 'DB_MUTATE_M3U_FAVORITES',
-        forwardedArgs: [playlistId, { kind: 'remove', url: 'https://streams.example.test/a' }],
+        forwardedArgs: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
     },
     {
         method: 'dbTouchM3uHistory',
         args: [playlistId, m3uHistoryItem],
         channel: 'DB_TOUCH_M3U_HISTORY',
         forwardedArgs: [playlistId, m3uHistoryItem],
+    },
+    {
+        method: 'dbGetM3uDocumentMeta',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_DOCUMENT_META',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbSaveM3uDocumentMeta',
+        args: [playlist],
+        channel: 'DB_SAVE_M3U_DOCUMENT_META',
+        forwardedArgs: [playlist],
     },
     {
         method: 'dbUpsertAppPlaylist',
@@ -280,7 +298,14 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSaveCategories',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds, [[17, 42]]],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         channel: 'DB_SAVE_CATEGORIES',
         forwardedArgs: [
             playlistId,

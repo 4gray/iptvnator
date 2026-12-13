@@ -83,6 +83,15 @@
         position: relative;
     }
 
+    // Embedded MPV's native-view video is an OS child window that paints above
+    // every DOM element, so the floating handle below would be clickable but
+    // invisible over it (#1571). While the handle is shown, ask the player to
+    // keep this start-edge strip free of native video. Frame-copy and the web
+    // players are DOM and ignore the variable.
+    .content-container:has(> .sidebar-restore) {
+        --embedded-mpv-native-inset-start: 52px;
+    }
+
     // ─── Floating restore handle (visible when sidebar is collapsed) ─────────
     // Anchored top-left of .content-container so it sits in roughly the same
     // spot as the hide toggle that lived at the sidebar header's top-right.

@@ -1,5 +1,6 @@
 import {
     createVjsPlayerOptions,
+    VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
     exitOwnedVjsFullscreen,
     hasVjsMpegTsModeChanged,
     hasVjsPlaybackInputChanged,
@@ -72,6 +73,47 @@ describe('Video.js player setup', () => {
         );
     });
 
+    describe('Video.js own controls under shared controls', () => {
+        afterEach(() => localStorage.clear());
+
+        it('omits the hidden control bar and live tracker', () => {
+            expect(createVjsPlayerOptions({}, false, true)).toEqual(
+                expect.objectContaining({
+                    controlBar: false,
+                    liveTracker: false,
+                })
+            );
+            expect(createVjsPlayerOptions({}, false, false)).not.toHaveProperty(
+                'controlBar'
+            );
+        });
+
+        it('keeps them when the kill switch is off', () => {
+            localStorage.setItem(
+                VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
+                'off'
+            );
+            const options = createVjsPlayerOptions({}, false, true);
+            expect(options).not.toHaveProperty('controlBar');
+            expect(options).not.toHaveProperty('liveTracker');
+        });
+
+        it('skips the control-bar quality button', () => {
+            const qualitySelectorHls = jest.fn();
+            const player = { qualitySelectorHls } as unknown as VideoJsPlayer;
+
+            initializeVjsQualitySelector(player, true);
+            expect(qualitySelectorHls).not.toHaveBeenCalled();
+
+            localStorage.setItem(
+                VJS_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
+                'off'
+            );
+            initializeVjsQualitySelector(player, true);
+            expect(qualitySelectorHls).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('detects source identity and explicit reload changes', () => {
         const source = {
             src: 'https://example.test/movie.mp4',
@@ -118,6 +160,29 @@ describe('Video.js player setup', () => {
         ).toBe(false);
     });
 
+    it('changes source when only the learned source type changes', () => {
+        expect(
+            shouldChangeVjsSource(
+                {
+                    isLive: true,
+                    sources: [
+                        { src: 'https://example.test/1', type: 'video/mp2t' },
+                    ],
+                },
+                {
+                    isLive: true,
+                    sources: [
+                        {
+                            src: 'https://example.test/1',
+                            type: 'application/x-mpegURL',
+                        },
+                    ],
+                },
+                () => false
+            )
+        ).toBe(true);
+    });
+
     it('combines source identity and raw MPEG-TS live-mode changes', () => {
         const isMpegTsSource = jest.fn(() => true);
 
@@ -134,9 +199,9 @@ describe('Video.js player setup', () => {
                 isMpegTsSource
             )
         ).toBe(true);
-        expect(isMpegTsSource).toHaveBeenCalledWith(
-            'https://example.test/live.ts'
-        );
+        expect(isMpegTsSource).toHaveBeenCalledWith({
+            src: 'https://example.test/live.ts',
+        });
     });
 
     it('contains a failure from the optional quality selector', () => {

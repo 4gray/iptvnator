@@ -9,6 +9,10 @@ import {
 } from './playlists-table';
 import { PLAYLIST_PAYLOADS_TABLE_SQL } from './playlist-payloads-table';
 import {
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+} from './playlist-document-meta-table';
+import {
     ensureDurableFavorites,
     favoritesTableSql,
     FAVORITES_RECEIPT_CLEANUP_TRIGGER,
@@ -155,6 +159,8 @@ const RECORDINGS_INDEX_STATEMENTS = [
 const CREATE_TABLE_STATEMENTS = [
     playlistsTableSql('playlists'),
     PLAYLIST_PAYLOADS_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    ...PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -178,6 +184,7 @@ const CREATE_TABLE_STATEMENTS = [
       title TEXT NOT NULL,
       rating TEXT,
       added TEXT,
+      catalog_added INTEGER,
       poster_url TEXT,
       backdrop_url TEXT,
       tmdb_id INTEGER,
@@ -373,6 +380,7 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE content ADD COLUMN tmdb_id INTEGER`,
     `ALTER TABLE content ADD COLUMN release_year INTEGER`,
     `ALTER TABLE content ADD COLUMN original_title TEXT`,
+    `ALTER TABLE content ADD COLUMN catalog_added INTEGER`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup
     `ALTER TABLE epg_programs ADD COLUMN source_url TEXT`,
     // Preserve writer order independently of wall-clock precision or changes.
@@ -1024,13 +1032,18 @@ function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
                 // programme write.
                 for (const { type, name } of leftovers) {
                     if (type === 'trigger')
-                        sqliteDb.prepare(`DROP TRIGGER IF EXISTS ${name}`).run();
+                        sqliteDb
+                            .prepare(`DROP TRIGGER IF EXISTS ${name}`)
+                            .run();
                 }
                 sqliteDb.prepare('DROP TABLE IF EXISTS epg_programs_fts').run();
             })
             .immediate();
     } catch (error) {
-        console.warn('[DB] Dropping the unused EPG programme index failed:', error);
+        console.warn(
+            '[DB] Dropping the unused EPG programme index failed:',
+            error
+        );
     }
 }
 

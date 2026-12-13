@@ -46,6 +46,8 @@ function fixture(compact = true) {
         persistPlaylistMutation: persist,
         ensureElectronPlaylistMigrations: migrated,
         storageBackend: {
+            kind: () => 'electron',
+            compactM3uDocumentStore: () => null,
             compactM3uHistoryStore: () =>
                 compact ? { dbTouchM3uHistory: native } : null,
         },
@@ -61,7 +63,9 @@ afterEach(() => {
 it('sends only the item and returns history without a full playlist read', async () => {
     const f = fixture();
     expect(
-        await firstValueFrom(f.service.addM3uRecentlyViewed('synthetic', item()))
+        await firstValueFrom(
+            f.service.addM3uRecentlyViewed('synthetic', item())
+        )
     ).toEqual({ _id: 'synthetic', recentlyViewed: [item(), stored] });
     expect(f.native).toHaveBeenCalledWith('synthetic', item());
     expect(f.get).not.toHaveBeenCalled();
