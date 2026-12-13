@@ -295,6 +295,62 @@
     color: var(--settings-muted);
 }
 
+// "Can free" shortcuts: tinted with their part's colour, no outline.
+.storage-reclaim {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+}
+
+.storage-reclaim__label {
+    flex-basis: 100%;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+}
+
+.storage-reclaim__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    min-height: 32px;
+    padding: 0 var(--app-space-3);
+    border: 0;
+    border-radius: var(--app-radius-full);
+    background: color-mix(in srgb, var(--storage-color) 16%, transparent);
+    color: var(--app-heading-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    &:not(:disabled):hover {
+        background: color-mix(in srgb, var(--storage-color) 26%, transparent);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-focus-ring);
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    .storage-swatch {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+    }
+}
+
+.storage-reclaim__size {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
 // A busy button shows its spinner beside the label, on one line. The
 // label span belongs to Material's template, so the spinner is set inline.
 .mat-mdc-button-base .mat-mdc-progress-spinner {
@@ -309,7 +365,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     .storage-bar__segment,
-    .storage-part__chevron {
+    .storage-part__chevron,
+    .storage-reclaim__chip {
         transition: none;
     }
 }

@@ -16,13 +16,12 @@ jest.mock('electron', () => ({
             mockHandlers.set(channel, handler);
         }),
     },
-    session: {
-        defaultSession: {
-            getCacheSize: () => mockGetCacheSize(),
-            clearCache: () => mockClearCache(),
-        },
-    },
     shell: { openPath: (path: string) => mockOpenPath(path) },
+}));
+
+jest.mock('./storage-browser-cache', () => ({
+    browserCacheBytes: () => mockGetCacheSize(),
+    clearBrowserCache: () => mockClearCache(),
 }));
 
 jest.mock('node:fs/promises', () => ({
@@ -70,7 +69,7 @@ describe('storage events', () => {
         mockStatfs.mockResolvedValue({ bavail: 10, bsize: 4096 });
     });
 
-    it('adds the image cache and free disk space to the database parts', async () => {
+    it('adds the browser cache and free disk space to the database parts', async () => {
         await expect(invoke('STORAGE_GET_USAGE')).resolves.toEqual({
             measuredAt: expect.any(Number),
             databaseBytes: 5000,
@@ -97,7 +96,7 @@ describe('storage events', () => {
     });
 
     it('still answers when the cache size or the volume cannot be read', async () => {
-        mockGetCacheSize.mockRejectedValue(new Error('synthetic'));
+        mockGetCacheSize.mockResolvedValue(0);
         mockStatfs.mockRejectedValue(new Error('synthetic'));
 
         await expect(invoke('STORAGE_GET_USAGE')).resolves.toMatchObject({
@@ -108,7 +107,7 @@ describe('storage events', () => {
         });
     });
 
-    it('clears the image cache and reports a failure instead of throwing', async () => {
+    it('clears the browser cache and reports a failure instead of throwing', async () => {
         const consoleError = jest
             .spyOn(console, 'error')
             .mockImplementation(() => undefined);

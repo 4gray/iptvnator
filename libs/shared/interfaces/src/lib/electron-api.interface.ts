@@ -1624,6 +1624,10 @@ export interface ElectronBridgeApi {
         downloadId: number
     ) => Promise<ElectronBridgeDownloadRedownloadResult>;
     downloadsRemove: (downloadId: number) => Promise<DownloadRecoveryResult>;
+    /** Settings → Storage: a finished movie or episode and its file. */
+    downloadsDeleteWithFile: (
+        downloadId: number
+    ) => Promise<ElectronBridgeErrorResult>;
     downloadsGetList: (playlistId?: string) => Promise<ElectronDownloadItem[]>;
     downloadsGet: (downloadId: number) => Promise<ElectronDownloadItem | null>;
     downloadsUpdateMetadata: (

@@ -71,6 +71,55 @@
                     }
                 </div>
 
+                @if (reclaim(); as reclaim) {
+                    @if (reclaim.entries.length > 0) {
+                        <div
+                            class="storage-reclaim"
+                            data-test-id="storage-reclaim"
+                        >
+                            <span class="storage-reclaim__label">{{
+                                'SETTINGS.STORAGE.CAN_FREE'
+                                    | translate
+                                        : {
+                                              size: formatBytes(
+                                                  reclaim.totalBytes
+                                              ),
+                                          }
+                            }}</span>
+                            @for (entry of reclaim.entries; track entry.kind) {
+                                <button
+                                    type="button"
+                                    class="storage-reclaim__chip"
+                                    [attr.data-part]="entry.kind"
+                                    [disabled]="facade.busy() !== null"
+                                    [attr.aria-busy]="isReclaimBusy(entry)"
+                                    (click)="facade.runReclaim(entry)"
+                                    [attr.data-test-id]="
+                                        'storage-reclaim-' + entry.kind
+                                    "
+                                >
+                                    @if (isReclaimBusy(entry)) {
+                                        <mat-spinner diameter="16" />
+                                    } @else {
+                                        <span
+                                            class="storage-swatch"
+                                            aria-hidden="true"
+                                        ></span>
+                                    }
+                                    <span>{{
+                                        entry.labelKey
+                                            | translate
+                                                : { count: entry.count ?? 0 }
+                                    }}</span>
+                                    <span class="storage-reclaim__size">{{
+                                        formatBytes(entry.bytes)
+                                    }}</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                }
+
                 <p class="storage-summary__path">
                     {{ facade.dataDirectory() }}
                 </p>

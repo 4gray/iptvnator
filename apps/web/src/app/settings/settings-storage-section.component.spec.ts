@@ -45,6 +45,8 @@ describe('SettingsStorageSectionComponent', () => {
         load: jest.Mock;
         revealDataDirectory: jest.Mock;
         runAction: jest.Mock;
+        runReclaim: jest.Mock;
+        watched: ReturnType<typeof signal<{ ids: number[]; bytes: number }>>;
         canClearItem: jest.Mock;
         clearItem: jest.Mock;
         isItemLocked: jest.Mock;
@@ -75,6 +77,8 @@ describe('SettingsStorageSectionComponent', () => {
             load: jest.fn().mockResolvedValue(undefined),
             revealDataDirectory: jest.fn(),
             runAction: jest.fn(),
+            runReclaim: jest.fn(),
+            watched: signal({ ids: [] as number[], bytes: 0 }),
             canClearItem: jest.fn(
                 (row: { kind: string }) => row.kind === 'xtream'
             ),
@@ -174,5 +178,56 @@ describe('SettingsStorageSectionComponent', () => {
         facade.state.set('error');
         fixture.detectChanges();
         expect(host().querySelector('app-state-view')).not.toBeNull();
+    });
+
+    it('offers the rebuildable parts as one-click shortcuts', () => {
+        const reclaim = host().querySelector(
+            '[data-test-id="storage-reclaim"]'
+        );
+        const chips = Array.from(
+            host().querySelectorAll<HTMLButtonElement>('.storage-reclaim__chip')
+        );
+
+        expect(reclaim?.textContent).toContain('SETTINGS.STORAGE.CAN_FREE');
+        // The 1 KB browser cache is not worth a shortcut.
+        expect(chips.map((chip) => chip.dataset['part'])).toEqual([
+            'db-free',
+            'tmdb',
+        ]);
+        expect(chips[0].textContent).toContain('64 MB');
+
+        chips[1].click();
+        expect(facade.runReclaim).toHaveBeenCalledWith(
+            expect.objectContaining({
+                kind: 'tmdb',
+                row: expect.objectContaining({ action: 'clear-tmdb' }),
+            })
+        );
+    });
+
+    it('locks the shortcuts and spins the running one while a clean-up runs', () => {
+        facade.busy.set('compact');
+        fixture.detectChanges();
+
+        const chips = Array.from(
+            host().querySelectorAll<HTMLButtonElement>('.storage-reclaim__chip')
+        );
+        expect(chips.every((chip) => chip.disabled)).toBe(true);
+        expect(chips[0].querySelector('mat-spinner')).not.toBeNull();
+        expect(chips[1].querySelector('mat-spinner')).toBeNull();
+    });
+
+    it('offers watched downloads first when they are the largest', () => {
+        facade.watched.set({ ids: [1, 2], bytes: 900 * MB });
+        fixture.detectChanges();
+
+        const first = host().querySelector<HTMLButtonElement>(
+            '.storage-reclaim__chip'
+        );
+        expect(first?.dataset['part']).toBe('downloads');
+        expect(first?.textContent).toContain('900 MB');
+        facade.busy.set('watched-downloads');
+        fixture.detectChanges();
+        expect(first?.querySelector('mat-spinner')).not.toBeNull();
     });
 });

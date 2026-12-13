@@ -208,3 +208,64 @@ export function buildStorageView(
     });
     return { totalBytes, rows };
 }
+
+/** Parts the page can empty in one click without losing anything that cannot come back. */
+const RECLAIMABLE_ACTIONS: ReadonlySet<StorageRowAction> = new Set([
+    'clear-image-cache',
+    'compact',
+    'clear-tmdb',
+]);
+
+/** Below this a quick clean-up is not worth offering above the list. */
+const STORAGE_RECLAIM_MIN_BYTES = 16 * 1024 * 1024;
+
+/** One "can free" shortcut: a part's own action, or the watched downloads. */
+export interface StorageReclaimEntry {
+    readonly kind: StoragePartKind;
+    readonly labelKey: string;
+    readonly bytes: number;
+    /** Files behind a watched-downloads entry. */
+    readonly count?: number;
+    /** The part whose action runs; `null` for the watched downloads. */
+    readonly row: StorageRow | null;
+}
+
+interface StorageReclaim {
+    readonly totalBytes: number;
+    /** Largest first. */
+    readonly entries: readonly StorageReclaimEntry[];
+}
+
+/**
+ * The "can free" shortcuts: rebuildable caches, unused database pages and
+ * downloads already watched to the end.
+ */
+export function buildStorageReclaim(
+    view: StorageView,
+    watched: { readonly ids: readonly number[]; readonly bytes: number }
+): StorageReclaim {
+    const entries: StorageReclaimEntry[] = view.rows
+        .filter(
+            (row) => row.action !== null && RECLAIMABLE_ACTIONS.has(row.action)
+        )
+        .map((row) => ({
+            kind: row.kind,
+            labelKey: row.labelKey,
+            bytes: row.bytes,
+            row,
+        }));
+    entries.push({
+        kind: 'downloads',
+        labelKey: 'SETTINGS.STORAGE.WATCHED_DOWNLOADS',
+        bytes: watched.bytes,
+        count: watched.ids.length,
+        row: null,
+    });
+    const offered = entries
+        .filter((entry) => entry.bytes >= STORAGE_RECLAIM_MIN_BYTES)
+        .sort((a, b) => b.bytes - a.bytes);
+    return {
+        totalBytes: offered.reduce((sum, entry) => sum + entry.bytes, 0),
+        entries: offered,
+    };
+}

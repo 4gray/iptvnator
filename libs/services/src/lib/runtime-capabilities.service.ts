@@ -343,6 +343,11 @@ export class RuntimeCapabilitiesService {
         ].every((methodName) => this.hasElectronMethod(methodName));
     }
 
+    /** Settings → Storage may delete finished download files. */
+    get supportsDeletingDownloadFiles(): boolean {
+        return this.hasElectronMethod('downloadsDeleteWithFile');
+    }
+
     // Deliberately separate from supportsDownloads: that allowlist is
     // all-or-nothing, and folding the recordings bridge into it would make
     // older Electron builds lose the entire download manager.

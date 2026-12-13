@@ -16,8 +16,14 @@ only: the section is hidden unless the preload bridge exposes all four
 | `tmdb`        | `tmdb_metadata`                                        | clear                                    |
 | `personal`    | favorites, history, positions, profiles, app state     | none, by design                          |
 | `db-free`     | freelist pages plus the WAL file                       | "Compact"                                |
-| `image-cache` | Chromium HTTP cache of the default session             | clear                                    |
+| `image-cache` | browser cache: HTTP cache, `Code Cache`, `GPUCache`    | clear                                    |
 | `downloads`   | sizes of available download and recording files        | link to the Downloads page               |
+
+The `image-cache` part is labelled "Browser cache". The HTTP cache size comes
+from `session.getCacheSize()`; the compiled-script and GPU shader folders are
+walked on disk under `session.storagePath` (`storage-browser-cache.ts`). Only
+folders the session can clear are counted, so the number drops to near zero
+after a clear.
 
 Per-account and per-source numbers are estimates (`estimated: true`): `dbstat`
 gives exact bytes per table, and the table total is shared out by row count.
@@ -32,10 +38,14 @@ not walk the download folders.
 1. The renderer calls `storageGetUsage()` when the section opens and after
    every action. Nothing is measured on app start.
 2. `events/storage.events.ts` asks the DB worker for `DB_GET_STORAGE_USAGE`
-   (`storage-usage.operations.ts`), then adds the image cache size, the free
+   (`storage-usage.operations.ts`), then adds the browser cache size, the free
    bytes of the data volume and the data directory path.
 3. `SettingsStorageFacade` merges the downloads part and builds the view
-   (`settings-storage.utils.ts`).
+   (`settings-storage.utils.ts`). `buildStorageReclaim` picks the "Can free"
+   shortcuts above the list: browser cache, unused database space, TMDB
+   metadata and watched downloads, each only from 16 MB. Catalogs, guides and
+   unwatched downloads are left out. A part shortcut runs the same action as
+   its row.
 
 ## Clearing
 
@@ -50,7 +60,18 @@ implementation:
   navigate. The new update date makes an account that is already open in the
   session bootstrap again, so opening it imports the catalog and restores the
   parked data.
-- Image cache: `session.defaultSession.clearCache()`.
+- Browser cache: `clearCache()`, `clearCodeCaches({})` and
+  `clearStorageData({ storages: ['shadercache'] })` on the default session.
+
+- Watched downloads: finished `vod` / `episode` downloads whose playback
+  position counts as watched (`isPortalPlaybackWatched`, 90 % or the watched
+  flag) in the active profile, matched by source, content id and type
+  (`settings-storage-watched.ts`). After a confirmation, each goes through
+  `downloadsDeleteWithFile` (`DOWNLOADS_DELETE_WITH_FILE`,
+  `download-file-deletion.ts`): it refuses unfinished, archive and runtime-owned
+  downloads, unlinks only a regular file (`lstat`, links are never followed),
+  treats a missing file as deleted, and removes the row only after the file is
+  gone. Removing a download anywhere else still keeps its finished file.
 
 Deleting rows does not shrink the SQLite file. After a clear, the facade
 re-measures and, when reclaimable space is at least 32 MB, runs
@@ -79,7 +100,9 @@ compaction relies on the SQLite busy timeout.
 ## Validation
 
 - `storage-usage.operations.spec.ts` runs against a real temporary SQLite file.
-- `storage.events.spec.ts`, `settings-storage.utils.spec.ts`,
+- `storage.events.spec.ts`, `storage-browser-cache.spec.ts`,
+  `download-file-deletion.spec.ts`, `settings-storage-watched.spec.ts`,
+  `settings-storage.utils.spec.ts`, `settings-storage-section.component.spec.ts`,
   `settings-storage.facade.spec.ts` and the `clearCatalog` cases in
   `xtream-refresh-flow.service.spec.ts`.
 - The worker and preload contract specs cover the new operations and bridge
