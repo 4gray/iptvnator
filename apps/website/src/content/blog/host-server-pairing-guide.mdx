@@ -1,0 +1,161 @@
+---
+title: Share Your Library from Your Computer - Pair Phones, Browsers and TVs
+description: Turn the IPTVnator desktop app into a server for your home. Start it, share it on your network, pair a phone or browser with a QR code, approve an Android TV from your phone, and reach it from outside with HTTPS or Cloudflare Tunnel.
+pubDate: 2026-12-13
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-server-approve.webp
+tags:
+    - guide
+    - security
+draft: false
+faq:
+    - q: Does the server keep running when I close the window?
+      a: It runs while IPTVnator is open, even minimized. Quitting the app stops the server, so use a computer that stays on, or the Docker server on a NAS.
+    - q: Why do I have to pair every device?
+      a: On the home network every phone, browser and TV pairs once with a QR code and a confirmation code. This keeps people on the same Wi-Fi, like guests, out of your library. Each device gets its own key, and you can revoke it at any time.
+    - q: The confirmation codes don't match. What now?
+      a: Don't approve. Close the request and start again with a fresh QR code from Pair a device. A code that doesn't match means the request did not come from the device in your hand.
+    - q: Do I need HTTPS?
+      a: Not at home. HTTPS or Cloudflare Tunnel is only for reaching the library from outside your home network.
+    - q: Is this the same as the Docker server?
+      a: It is the same library and API, run by the desktop app instead of a container. If you already run IPTVnator in Docker, keep using it and connect devices to that.
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+Your playlists live on the computer, but you want them on the phone, in a browser on the
+laptop and on the Android TV in the living room. Since 0.26 the desktop app can **host the
+library itself**: every paired device sees the same sources, and household
+[profiles](/iptvnator/blog/profiles-guide/) work across all of them.
+
+<ContentDisclaimer />
+
+## 1. Start the server
+
+<StepRail
+  title="Settings → Connectivity → Host a server"
+  steps={[
+    'Under Server mode, choose Home network.',
+    'Pick the network address other devices should use, or This computer only to try it out first.',
+    'Press Start server.',
+  ]}
+/>
+
+![Host a server with the Home network mode chosen](/iptvnator/blog/guides/screenshots/guide-server-host.webp)
+
+The server runs while IPTVnator is open, even when the window is minimized. Quitting the app
+stops it.
+
+## 2. Move your playlists onto it
+
+The server starts with an empty library of its own. Point this computer at it and copy your
+sources over:
+
+<StepRail
+  title="Settings → Connectivity → Connection on this device"
+  steps={[
+    'Press Connect to the server on this computer. The app reloads; your original local library is kept.',
+    'Press Import local sources and confirm. Sources that already exist on the server are not duplicated.',
+  ]}
+/>
+
+## 3. Share it on your home network
+
+If you started it for **This computer only**, open **Share on home network**, pick the network
+address and choose **Restart and share**. Devices connected at that moment reconnect by themselves.
+
+![Server running for this computer only, with Share on home network](/iptvnator/blog/guides/screenshots/guide-server-running-local.webp)
+
+The panel now shows the address other devices use. **Copy address** puts it on the clipboard.
+
+![Server on the home network with its address and Copy address](/iptvnator/blog/guides/screenshots/guide-server-home-network.webp)
+
+## 4. Pair a phone or a browser
+
+Every device pairs once. Press **Pair a device** on the computer to show a pairing QR code.
+
+![Pair a device panel with the QR code](/iptvnator/blog/guides/screenshots/guide-server-pair-qr.webp)
+
+- **Android:** open **Settings → Connectivity → Scan QR code** in IPTVnator and scan it.
+- **Browser:** scan the code with the phone camera, or use **Copy pairing link** and open it on
+  the other computer. Choose **Pair this browser**.
+
+The device then shows a short **confirmation code**.
+
+![Pairing page in a browser with Pair this browser and the confirmation code](/iptvnator/blog/guides/screenshots/guide-server-browser-pair.webp)
+
+Back on the computer, a pairing request appears with the same code. Compare the two and press
+**Codes match, approve** only if they are identical.
+
+![Pairing request on the computer with Codes match, approve](/iptvnator/blog/guides/screenshots/guide-server-approve.webp)
+
+A pairing code expires after a short while. If it does, press **Pair a device** again.
+
+## 5. Pair an Android TV
+
+A TV has no camera, so it shows the QR code and something else approves it.
+
+<StepRail
+  title="On the TV"
+  steps={[
+    'In IPTVnator on the TV, start pairing with the server from Settings. The TV shows a QR code.',
+    'Approve the request on the computer, or scan the TV code with a phone that may approve pairing (below).',
+  ]}
+/>
+
+To approve TVs from the sofa, give a paired phone the right to do it: open **Paired devices** on
+the computer and turn on **Allow this device to approve pairing** for that phone. Its IPTVnator
+app then has **Scan TV QR**.
+
+No IPTVnator on the phone? When the server runs with **Custom HTTPS**, set a
+**Phone approval password** under **Approve TVs from your phone**. Any QR reader then opens an
+approval page: sign in with that password, compare the code with the TV and approve. Over plain
+home-network HTTP this page refuses and points you to the app or the computer.
+
+![Approve TVs from your phone with the phone approval password](/iptvnator/blog/guides/screenshots/guide-server-phone-approval.webp)
+
+![TV approval page on a phone with the code and Codes match, approve TV](/iptvnator/blog/guides/screenshots/guide-server-tv-approval-phone.webp)
+
+## 6. Manage paired devices
+
+**Paired devices** lists every phone, browser and TV with access. **Revoke access** removes one;
+that device has to pair again to come back.
+
+![Paired devices with Revoke access and Allow this device to approve pairing](/iptvnator/blog/guides/screenshots/guide-server-paired-devices.webp)
+
+## 7. Away from home: HTTPS or Cloudflare Tunnel
+
+Home network works only inside your network. To reach the library from outside, stop the server
+and pick another **Server mode**:
+
+- **Custom HTTPS** if you have a certificate for your own domain, or a reverse proxy in front.
+  Enter the public HTTPS address and the certificate chain and private key files.
+- **Cloudflare Tunnel** if you'd rather not open any port at home. Create a tunnel and an Access
+  application in Cloudflare, then enter the public HTTPS address, the Access team name and the
+  application audience. Tick **Run the bundled Cloudflare connector** and paste the
+  **Cloudflare tunnel token** from your tunnel in the Cloudflare dashboard to let IPTVnator start
+  the connector, or leave it off and run your own.
+
+![Custom HTTPS mode with the public address, certificate and key](/iptvnator/blog/guides/screenshots/guide-server-custom-https.webp)
+
+![Cloudflare Tunnel mode with the public address and Access fields](/iptvnator/blog/guides/screenshots/guide-server-cloudflare.webp)
+
+<Alert type="warning" title="Protect the public address first">
+Put a sign-in in front of the public address (for Cloudflare, an Access policy with
+**Protect with Access**) before you share it. Cloudflare mode checks the public route before
+devices can pair. Custom HTTPS does not: open the public address yourself and make sure visitors
+must sign in.
+</Alert>
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Run the server in Docker instead', href: '/iptvnator/download/docker/', hint: 'For a NAS or home server that is always on.', icon: 'docs' },
+    { label: 'Profiles for the whole household', href: '/iptvnator/blog/profiles-guide/', hint: 'Profiles need a server, and this is one.', icon: 'docs' },
+    { label: 'Download IPTVnator', href: '/iptvnator/download/', hint: 'The desktop app for Windows, macOS and Linux.', icon: 'download' },
+  ]}
+/>
