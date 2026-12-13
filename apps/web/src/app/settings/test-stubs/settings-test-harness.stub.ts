@@ -42,13 +42,8 @@ import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import {
     ELECTRON_BRIDGE_APP_UPDATE_STATUSES,
     ElectronBridgeAppUpdateStatus,
-    Language,
     PlaylistMeta,
-    StartupBehavior,
-    StreamFormat,
-    Theme,
     type TmdbSettings,
-    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
 import { provideMockStore } from '@ngrx/store/testing';
@@ -73,69 +68,11 @@ import { SettingsComponent } from '../settings.component';
  * production source.
  */
 
-export const DEFAULT_DASHBOARD_RAILS = {
-    hero: true,
-    continueWatching: true,
-    liveFavorites: true,
-    recentlyWatchedLive: true,
-    favoriteMoviesAndSeries: true,
-    recentSources: true,
-    xtreamRecentlyAdded: true,
-    tmdbTrending: true,
-    tmdbRecommendations: true,
-};
-
-export const DEFAULT_SETTINGS = {
-    player: VideoPlayer.VideoJs,
-    webPlayerSharedControls: true,
-    playerAmbientMode: false,
-    detailTrailerBackdrop: false,
-    playerUpNextRail: true,
-    seriesAutoplay: true,
-    playerUpNextCard: true,
-    fullscreenChannelPanel: true,
-    vodAutoFailover: false,
-    m3uVodDetails: true,
-    ageRatingCountry: 'auto',
-    streamFormat: StreamFormat.AutoStreamFormat,
-    openStreamOnDoubleClick: false,
-    language: Language.ENGLISH,
-    showCaptions: false,
-    showDashboard: true,
-    startupBehavior: StartupBehavior.FirstView,
-    startupWindowMode: 'normal',
-    updateChannel: 'stable',
-    showExternalPlaybackBar: true,
-    stripCountryPrefix: false,
-    theme: Theme.SystemTheme,
-    themeAccent: null,
-    systemLightTheme: Theme.LightTheme,
-    systemDarkTheme: Theme.DarkTheme,
-    mpvPlayerPath: '',
-    mpvPlayerArguments: '',
-    mpvReuseInstance: false,
-    vlcPlayerPath: '',
-    vlcPlayerArguments: '',
-    vlcReuseInstance: false,
-    remoteControl: false,
-    remoteControlPort: 8765,
-    epgEnabled: true,
-    epgUrl: [] as string[],
-    recordingFolder: '',
-    embeddedMpvFrameCopy: false,
-    embeddedMpvExtraOptions: '',
-    embeddedMpvAutoReconnect: true,
-    portalConnectivityGuard: true,
-    coverSize: 'medium',
-    showCoverTitles: true,
-    collectionScope: 'switch',
-    dashboardRails: DEFAULT_DASHBOARD_RAILS,
-    preferUploadedEpgOverXtream: false,
-    preferEpgChannelLogos: false,
-    epgViewMode: 'timeline',
-    epgOffsetMinutes: 0,
-    tmdb: { enabled: false, apiKey: '' },
-};
+import {
+    DEFAULT_DASHBOARD_RAILS,
+    DEFAULT_SETTINGS,
+} from './settings-test-defaults.stub';
+export { DEFAULT_DASHBOARD_RAILS, DEFAULT_SETTINGS };
 
 export const DEFAULT_APP_UPDATE_STATUS: ElectronBridgeAppUpdateStatus = {
     currentVersion: '0.22.0',

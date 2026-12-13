@@ -244,6 +244,26 @@ export function reconcileEpgFormArray(
     return formArray.getRawValue();
 }
 
+/** Desktop-only EPG toggles: absent controls keep the saved value. */
+function epgPreferenceFlags(
+    value: {
+        preferUploadedEpgOverXtream?: boolean | null;
+        preferEpgChannelLogos?: boolean | null;
+    },
+    current: Settings
+): Pick<Settings, 'preferUploadedEpgOverXtream' | 'preferEpgChannelLogos'> {
+    return {
+        preferUploadedEpgOverXtream:
+            value.preferUploadedEpgOverXtream ??
+            current.preferUploadedEpgOverXtream ??
+            false,
+        preferEpgChannelLogos:
+            value.preferEpgChannelLogos ??
+            current.preferEpgChannelLogos ??
+            false,
+    };
+}
+
 export function createSettingsFromFormValue(
     settingsForm: SettingsForm,
     currentSettings: Settings
@@ -304,14 +324,7 @@ export function createSettingsFromFormValue(
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
-        preferUploadedEpgOverXtream:
-            value.preferUploadedEpgOverXtream ??
-            currentSettings.preferUploadedEpgOverXtream ??
-            false,
-        preferEpgChannelLogos:
-            value.preferEpgChannelLogos ??
-            currentSettings.preferEpgChannelLogos ??
-            false,
+        ...epgPreferenceFlags(value, currentSettings),
         epgViewMode:
             value.epgViewMode ?? currentSettings.epgViewMode ?? 'timeline',
         epgOffsetMinutes: normalizeEpgOffsetMinutes(

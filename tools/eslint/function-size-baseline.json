@@ -436,7 +436,7 @@
     },
     "apps/web/src/app/settings/settings-form.utils.ts": {
         "complexity": {
-            "Function 'createSettingsFromFormValue'": [44]
+            "Function 'createSettingsFromFormValue'": [42]
         }
     },
     "apps/web/src/app/settings/settings-hosted-server.component.ts": {
