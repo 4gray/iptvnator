@@ -80,6 +80,9 @@
             }
         ],
         "category": "public.app-category.video",
+        "extendInfo": {
+            "NSLocalNetworkUsageDescription": "IPTVnator connects to servers and media sources on your local network."
+        },
         "forceCodeSigning": true,
         "gatekeeperAssess": false,
         "hardenedRuntime": true,
