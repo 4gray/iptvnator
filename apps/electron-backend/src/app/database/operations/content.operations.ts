@@ -551,7 +551,10 @@ function buildScoredM3uGlobalSearchResults(
             continue;
         }
 
-        const hiddenGroups = new Set(asStringArray(payload.hiddenGroupTitles));
+        const fields = parseM3uPlaylistPayload(row.documentMeta ?? null);
+        const hiddenGroups = new Set(
+            asStringArray((fields ?? payload).hiddenGroupTitles)
+        );
         for (const channel of getM3uPayloadChannels(payload)) {
             if (excludeHidden && hiddenGroups.has(channel.group.title)) {
                 continue;

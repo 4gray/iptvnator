@@ -4,6 +4,7 @@
  * need are projected into columns. The Electron database worker and the
  * self-hosted web backend both use this module, so both write the same rows.
  */
+import { mergeDocumentMeta } from './playlist-document-meta-table';
 import * as schema from './schema';
 
 export const PLAYLIST_TYPES = {
@@ -194,14 +195,20 @@ export function getPlaylistItemCount(
     }
 }
 
+/**
+ * @param documentMeta the playlist's `playlist_document_meta` row, when it
+ *   has one: it supersedes the stored document's fields except the channels.
+ */
 export function parseAppPlaylist(
-    row: schema.Playlist
+    row: schema.Playlist,
+    documentMeta?: string | null
 ): Record<string, unknown> {
     const payload = parseJsonValue<Record<string, unknown> | null>(
         row.payload,
         null
     );
-    const base = payload && typeof payload === 'object' ? payload : {};
+    const stored = payload && typeof payload === 'object' ? payload : {};
+    const base = mergeDocumentMeta(stored, parseJsonValue(documentMeta, null));
     const favorites = parseJsonValue<unknown[]>(row.favorites, []);
     const recentlyViewed = parseJsonValue<unknown[]>(row.recentlyViewed, []);
     const epgUrls = getStringArrayValue(

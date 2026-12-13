@@ -1166,6 +1166,14 @@ export interface ElectronBridgeApi {
         playlistId: string,
         item: M3uRecentlyViewedItem
     ) => Promise<M3uHistoryState>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uMetadataEnabled?: boolean;
+    /** An M3U playlist's document without its channels; null when not covered. */
+    dbGetM3uDocumentMeta?: (playlistId: string) => Promise<Playlist | null>;
+    /** Saves a document read with `dbGetM3uDocumentMeta`; null when not covered. */
+    dbSaveM3uDocumentMeta?: (
+        playlist: Playlist
+    ) => Promise<{ success: true } | null>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**

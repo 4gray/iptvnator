@@ -24,8 +24,10 @@ const playbackPositionStorageMethods = [
 @Injectable({ providedIn: 'root' })
 export class RuntimeCapabilitiesService {
     get supportsHostedServer(): boolean {
-        return this.hasElectronMethod('hostedServerControl') &&
-            this.hasElectronMethod('hostedServerAccessCode');
+        return (
+            this.hasElectronMethod('hostedServerControl') &&
+            this.hasElectronMethod('hostedServerAccessCode')
+        );
     }
 
     get supportsHistoryStorage(): boolean {
@@ -224,6 +226,15 @@ export class RuntimeCapabilitiesService {
             this.supportsSqlite &&
             this.electronBridge?.['compactM3uFavoritesEnabled'] === true &&
             this.hasElectronMethod('dbMutateM3uFavorites')
+        );
+    }
+
+    get supportsM3uDocumentMeta(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uMetadataEnabled'] === true &&
+            this.hasElectronMethod('dbGetM3uDocumentMeta') &&
+            this.hasElectronMethod('dbSaveM3uDocumentMeta')
         );
     }
 

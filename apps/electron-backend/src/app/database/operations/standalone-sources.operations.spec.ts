@@ -89,6 +89,46 @@ describe('read-only import from an original SQLite profile', () => {
         expect(readFileSync(filename)).toEqual(original);
     });
 
+    it('applies fields saved without the channels over the stored document', () => {
+        mkdirSync(join(directory, 'databases'));
+        const sqlite = new Database(filename);
+        sqlite.exec(
+            'CREATE TABLE playlists (id TEXT PRIMARY KEY, name TEXT, type TEXT, favorites TEXT, payload TEXT)'
+        );
+        sqlite.exec(
+            'CREATE TABLE playlist_payloads (playlist_id TEXT PRIMARY KEY, payload TEXT NOT NULL)'
+        );
+        sqlite.exec(
+            'CREATE TABLE playlist_document_meta (playlist_id TEXT PRIMARY KEY, meta TEXT NOT NULL)'
+        );
+        sqlite
+            .prepare(
+                "INSERT INTO playlists VALUES ('edited', 'Original text', 'm3u-text', '[]', NULL)"
+            )
+            .run();
+        sqlite.prepare('INSERT INTO playlist_payloads VALUES (?, ?)').run(
+            'edited',
+            JSON.stringify({
+                title: 'Original text',
+                playlist: { items: [{ name: 'Synthetic channel' }] },
+            })
+        );
+        sqlite
+            .prepare('INSERT INTO playlist_document_meta VALUES (?, ?)')
+            .run(
+                'edited',
+                JSON.stringify({ title: 'Renamed text', playlist: {} })
+            );
+        sqlite.close();
+
+        expect(readStandaloneSources(Database)).toEqual([
+            expect.objectContaining({
+                title: 'Renamed text',
+                playlist: { items: [{ name: 'Synthetic channel' }] },
+            }),
+        ]);
+    });
+
     it('reads an M3U document the desktop app moved out of the playlists row', () => {
         mkdirSync(join(directory, 'databases'));
         const sqlite = new Database(filename);
