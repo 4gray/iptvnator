@@ -131,17 +131,13 @@ export async function requestSourceServer(
         if (
             response.status === 401 &&
             authorization['Authorization'] &&
-            isServerAccessChallenge(
-                response.status,
-                response.headers.get('www-authenticate')
-            )
+            isServerAccessChallenge(response.status, response.headers.get('www-authenticate'))
         ) {
             const key = pairedBrowserTokenKey(connection);
             // A late refusal must keep a newer pairing completed in another tab.
             if (
                 key &&
-                authorization['Authorization'] ===
-                    `Bearer ${localStorage.getItem(key)}`
+                authorization['Authorization'] === `Bearer ${localStorage.getItem(key)}`
             )
                 localStorage.removeItem(key);
         }
@@ -165,10 +161,8 @@ export async function requestSourceServer(
                       // A parsing failure is not permission to create an offline namespace.
                       if (
                           request.operation === 'favorites-context' &&
-                          (response.status !== 200 ||
-                              error instanceof SyntaxError)
-                      )
-                          return undefined;
+                          (response.status !== 200 || error instanceof SyntaxError)
+                      ) return undefined;
                       // A proxy's HTML or empty 403 is a refusal, not downtime.
                       if (
                           response.status === 403 &&

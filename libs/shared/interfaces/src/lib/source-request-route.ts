@@ -18,73 +18,62 @@ function scopeSuffix(request: SourceServerRequest, cursor?: string): string {
     return query ? `?${query}` : '';
 }
 
+type Operation = SourceServerRequest['operation'];
+type Route = { path: string; method: string };
+type RouteOf = (id: string, request: SourceServerRequest) => Route;
+
+const fixed =
+    (path: string, method: string): RouteOf =>
+    () => ({ path, method });
+const byId =
+    (method: string, prefix: string, suffix = ''): RouteOf =>
+    (id) => ({ path: `${prefix}/${id}${suffix}`, method });
+const scopedList =
+    (prefix: string): RouteOf =>
+    (id, request) => ({
+        path: `${prefix}/${id}/items${scopeSuffix(request, request.cursor)}`,
+        method: 'GET',
+    });
+
+const ROUTES: Record<Operation, RouteOf> = {
+    'tmdb-transfer': fixed('/v1/tmdb-transfer', 'POST'),
+    instance: fixed('/v1/instance', 'GET'),
+    list: fixed('/v1/sources', 'GET'),
+    get: byId('GET', '/v1/sources'),
+    create: byId('PUT', '/v1/sources'),
+    update: byId('PATCH', '/v1/sources'),
+    delete: byId('DELETE', '/v1/sources'),
+    clear: fixed('/v1/sources', 'DELETE'),
+    'history-read': (id, request) => ({
+        path: `/v1/history/sources/${id}${scopeSuffix(request)}`,
+        method: 'GET',
+    }),
+    'history-apply': fixed('/v1/history/operations', 'POST'),
+    'favorites-context': byId('GET', '/v1/favorites/sources'),
+    'favorites-list': scopedList('/v1/favorites/sources'),
+    'favorites-read': fixed('/v1/favorites/read', 'POST'),
+    'favorites-apply': fixed('/v1/favorites/operations', 'POST'),
+    'activity-context': byId('GET', '/v1/activity/sources'),
+    'activity-list': scopedList('/v1/activity/sources'),
+    'activity-read': fixed('/v1/activity/read', 'POST'),
+    'activity-apply': fixed('/v1/activity/operations', 'POST'),
+    'profiles-list': fixed('/v1/profiles', 'GET'),
+    'profiles-set-enabled': fixed('/v1/profiles', 'PATCH'),
+    'profiles-order': fixed('/v1/profiles/order', 'PUT'),
+    'profile-create': fixed('/v1/profiles', 'POST'),
+    'profile-update': byId('PATCH', '/v1/profiles'),
+    'profile-delete': byId('DELETE', '/v1/profiles'),
+    'profile-unlock': byId('POST', '/v1/profiles', '/unlock'),
+};
+
 /** Path and method of a source-server request, shared by Electron and the PWA. */
-export function sourceRequestRoute(request: SourceServerRequest): {
-    path: string;
-    method: string;
-} {
-    const id = encodeURIComponent(request.id ?? '');
-    switch (request.operation) {
-        case 'tmdb-transfer':
-            return { path: '/v1/tmdb-transfer', method: 'POST' };
-        case 'instance':
-            return { path: '/v1/instance', method: 'GET' };
-        case 'list':
-            return { path: '/v1/sources', method: 'GET' };
-        case 'get':
-            return { path: `/v1/sources/${id}`, method: 'GET' };
-        case 'create':
-            return { path: `/v1/sources/${id}`, method: 'PUT' };
-        case 'update':
-            return { path: `/v1/sources/${id}`, method: 'PATCH' };
-        case 'delete':
-            return { path: `/v1/sources/${id}`, method: 'DELETE' };
-        case 'clear':
-            return { path: '/v1/sources', method: 'DELETE' };
-        case 'history-read':
-            return {
-                path: `/v1/history/sources/${id}${scopeSuffix(request)}`,
-                method: 'GET',
-            };
-        case 'history-apply':
-            return { path: '/v1/history/operations', method: 'POST' };
-        case 'favorites-context':
-            return { path: `/v1/favorites/sources/${id}`, method: 'GET' };
-        case 'favorites-list':
-            return {
-                path: `/v1/favorites/sources/${id}/items${scopeSuffix(request, request.cursor)}`,
-                method: 'GET',
-            };
-        case 'favorites-read':
-            return { path: '/v1/favorites/read', method: 'POST' };
-        case 'favorites-apply':
-            return { path: '/v1/favorites/operations', method: 'POST' };
-        case 'activity-context':
-            return { path: `/v1/activity/sources/${id}`, method: 'GET' };
-        case 'activity-list':
-            return {
-                path: `/v1/activity/sources/${id}/items${scopeSuffix(request, request.cursor)}`,
-                method: 'GET',
-            };
-        case 'activity-read':
-            return { path: '/v1/activity/read', method: 'POST' };
-        case 'activity-apply':
-            return { path: '/v1/activity/operations', method: 'POST' };
-        case 'profiles-list':
-            return { path: '/v1/profiles', method: 'GET' };
-        case 'profiles-set-enabled':
-            return { path: '/v1/profiles', method: 'PATCH' };
-        case 'profiles-order':
-            return { path: '/v1/profiles/order', method: 'PUT' };
-        case 'profile-create':
-            return { path: '/v1/profiles', method: 'POST' };
-        case 'profile-update':
-            return { path: `/v1/profiles/${id}`, method: 'PATCH' };
-        case 'profile-delete':
-            return { path: `/v1/profiles/${id}`, method: 'DELETE' };
-        case 'profile-unlock':
-            return { path: `/v1/profiles/${id}/unlock`, method: 'POST' };
-        default:
-            throw new Error('Invalid source operation');
+export function sourceRequestRoute(request: SourceServerRequest): Route {
+    // Own keys only, so an operation named like an Object method is refused.
+    if (!Object.prototype.hasOwnProperty.call(ROUTES, request.operation)) {
+        throw new Error('Invalid source operation');
     }
+    return ROUTES[request.operation](
+        encodeURIComponent(request.id ?? ''),
+        request
+    );
 }

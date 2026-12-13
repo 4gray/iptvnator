@@ -66,19 +66,48 @@ describe('sourceRequestRoute', () => {
         ).toBe(`/v1/activity/sources/s/items?scope=${encoded}`);
     });
 
-    it('routes profile operations with an encoded id', () => {
-        expect(sourceRequestRoute({ operation: 'profiles-list' })).toEqual({
-            path: '/v1/profiles',
-            method: 'GET',
-        });
-        expect(
-            sourceRequestRoute({ operation: 'profile-unlock', id: 'a/b' })
-        ).toEqual({ path: '/v1/profiles/a%2Fb/unlock', method: 'POST' });
-    });
-
     it('throws on an unknown operation', () => {
         expect(() =>
             sourceRequestRoute({ operation: 'nope' as never })
+        ).toThrow('Invalid source operation');
+    });
+
+    it.each([
+        ['tmdb-transfer', '/v1/tmdb-transfer', 'POST'],
+        ['instance', '/v1/instance', 'GET'],
+        ['list', '/v1/sources', 'GET'],
+        ['get', '/v1/sources/a%2Fb', 'GET'],
+        ['create', '/v1/sources/a%2Fb', 'PUT'],
+        ['update', '/v1/sources/a%2Fb', 'PATCH'],
+        ['delete', '/v1/sources/a%2Fb', 'DELETE'],
+        ['clear', '/v1/sources', 'DELETE'],
+        ['history-read', '/v1/history/sources/a%2Fb', 'GET'],
+        ['history-apply', '/v1/history/operations', 'POST'],
+        ['favorites-context', '/v1/favorites/sources/a%2Fb', 'GET'],
+        ['favorites-list', '/v1/favorites/sources/a%2Fb/items', 'GET'],
+        ['favorites-read', '/v1/favorites/read', 'POST'],
+        ['favorites-apply', '/v1/favorites/operations', 'POST'],
+        ['activity-context', '/v1/activity/sources/a%2Fb', 'GET'],
+        ['activity-list', '/v1/activity/sources/a%2Fb/items', 'GET'],
+        ['activity-read', '/v1/activity/read', 'POST'],
+        ['activity-apply', '/v1/activity/operations', 'POST'],
+        ['profiles-list', '/v1/profiles', 'GET'],
+        ['profiles-set-enabled', '/v1/profiles', 'PATCH'],
+        ['profiles-order', '/v1/profiles/order', 'PUT'],
+        ['profile-create', '/v1/profiles', 'POST'],
+        ['profile-update', '/v1/profiles/a%2Fb', 'PATCH'],
+        ['profile-delete', '/v1/profiles/a%2Fb', 'DELETE'],
+        ['profile-unlock', '/v1/profiles/a%2Fb/unlock', 'POST'],
+    ] as const)('routes %s', (operation, path, method) => {
+        expect(sourceRequestRoute({ operation, id: 'a/b' })).toEqual({
+            path,
+            method,
+        });
+    });
+
+    it('refuses an operation named like an Object method', () => {
+        expect(() =>
+            sourceRequestRoute({ operation: 'toString' as never })
         ).toThrow('Invalid source operation');
     });
 });
