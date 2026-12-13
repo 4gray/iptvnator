@@ -600,6 +600,8 @@
         return null;
     }
 
+    var zapCount = 0;
+
     /** Up/Down on a full-screen live picture: the previous/next channel of the list it was started from. */
     function zapChannel(dir) {
         var at = playingRows();
@@ -613,19 +615,23 @@
         log('zap ' + dir);
         // The app may swap the video element on a channel change, which drops fullscreen.
         // Still within the key's user activation, put the new picture back in fullscreen.
-        var tries = 0;
+        var zap = ++zapCount, keysAtZap = keyPresses, tries = 0;
         (function settle() {
-            var v = activeVideo();
+            // The user took over: another zap, Back or OK, or focus moved to another control.
+            if (zap !== zapCount || keyPresses !== keysAtZap) return;
+            var v = activeVideo(), now = document.activeElement;
+            if (now && now !== document.body && now !== before && now !== v && now !== document.fullscreenElement) return;
             if (wasFull && !document.fullscreenElement && v && v.isConnected && v !== before) {
                 // Re-enter while the key's user activation (about 5 s) still holds.
                 log('zap: player replaced, back to fullscreen');
                 toggleFullscreen(v);
                 return;
             }
-            if (v && document.fullscreenElement && document.fullscreenElement.contains(v) && document.activeElement !== v &&
-                (v !== before || document.activeElement === document.body)) {
+            if (v && document.fullscreenElement && document.fullscreenElement.contains(v) && now !== v &&
+                (v !== before || now === document.body)) {
                 ensureFocusable(v);
                 setFocus(v, { silent: true });
+                return; // focus is back on the picture: nothing left to settle
             }
             if (++tries < 48) setTimeout(settle, 100);
             else if (wasFull && !document.fullscreenElement && v && v.isConnected) {
@@ -653,7 +659,7 @@
                 return;
             }
             var playing = document.querySelector('.channel-list-item.active');
-            var target = playing && isVisible(playing) ? playing : first;
+            var target = rowMain(playing && isVisible(playing) ? playing : first);
             ensureFocusable(target);
             setFocus(target);
             log('category ' + label.slice(0, 40) + ' -> channel list');
@@ -695,7 +701,7 @@
             var items = document.querySelectorAll('.category-item[data-category-id]');
             var target = null;
             for (var i = 0; i < items.length; i++) {
-                if (items[i].getAttribute('data-category-id') === saved && isVisible(items[i])) { target = items[i]; break; }
+                if (items[i].getAttribute('data-category-id') === saved && items[i].getClientRects().length) { target = items[i]; break; }
             }
             if (target) {
                 var selected = /\bselected\b/.test(target.className) || target.getAttribute('aria-current') === 'true';
@@ -1153,7 +1159,7 @@
                 focusChannelsAfterCategory(active);
             }
             var playingRow = active.closest && active.closest('.channel-list-item.active');
-            if (playingRow && !document.fullscreenElement) {
+            if (playingRow && active === rowMain(playingRow) && !document.fullscreenElement) {
                 var picture = activeVideo();
                 if (picture && picture.isConnected && !isUnplayable(picture) && picture.getBoundingClientRect().width > 0) {
                     event.preventDefault();
@@ -2023,11 +2029,17 @@
             heldArrow = null;
         });
         // Initial focus once Angular has rendered something.
-        var attempts = 0;
+        // Angular can draw the header before the rail: wait until the page stops growing,
+        // or the header's first button wins over the rail's current link.
+        var attempts = 0, lastCount = -1;
         var timer = setInterval(function () {
             attempts += 1;
             var active = document.activeElement;
-            if ((active && active !== document.body) || focusFirst() || attempts > 60) clearInterval(timer);
+            if (active && active !== document.body) return clearInterval(timer);
+            var count = candidates(navigationScope(), null).length;
+            var settled = count > 0 && count === lastCount;
+            lastCount = count;
+            if ((settled && focusFirst()) || attempts > 60) clearInterval(timer);
         }, 250);
     }
 
