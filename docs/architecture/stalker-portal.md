@@ -353,8 +353,9 @@ share of users are on working reseller panels, and only probing can tell the
 two apart, so there is deliberately **no eager one-shot migration**. Instead
 `StalkerPortalRepairService` re-probes a portal only after a request
 actually failed with a shape that a wrong endpoint/mode produces (the
-plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`),
-HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
+plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`), the
+empty 200 body some reseller panels give a token-less request (simple-mode rows
+only), HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
 gate), and terminal handshake/profile errors — never timeouts or other
 network failures), at most once per SOURCE CONFIGURATION (endpoint + mode + MAC +
 identity fingerprint + credentials) per playlist per session — an edited configuration
@@ -2196,7 +2197,9 @@ Covered scenarios include:
 `StalkerSourceHealthService` checks simple portals with `get_main_info` through
 `executeStalkerRequest`, without the optional repair dependency. Full portals
 reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
-checks never launch endpoint discovery or force renewal of a warm session.
+checks never launch endpoint discovery or force renewal of a warm session, but
+they check the mode a completed repair proved (`applyOverride`): a stale
+inventory row must not keep a repaired source "Not responding".
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
