@@ -11,10 +11,16 @@ export function assertCatalogDateUpgrade(
     preCatalogDate: boolean,
     startup: number
 ): void {
+    // Copied: under Jest the native row can carry another realm's
+    // Object.prototype, which strict deepEqual rejects.
     assert.deepEqual(
-        sqlite
-            .prepare('SELECT added, catalog_added FROM content WHERE id = 1')
-            .get(),
+        {
+            ...(sqlite
+                .prepare(
+                    'SELECT added, catalog_added FROM content WHERE id = 1'
+                )
+                .get() as object),
+        },
         {
             added: '1700000000',
             catalog_added: preCatalogDate && startup > 0 ? 0 : null,
