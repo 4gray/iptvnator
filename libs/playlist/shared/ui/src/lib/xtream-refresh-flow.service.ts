@@ -163,6 +163,94 @@ export class XtreamRefreshFlowService {
         return this.runRefresh(item, reporter, false);
     }
 
+    /**
+     * Parks favorites, history and playback state durably before the catalog
+     * is deleted, so the import that follows restores them.
+     */
+    private async parkUserData(item: PlaylistMeta): Promise<void> {
+        // Migrate an older parked favorite list before replacing its state.
+        // A durable receipt prevents replay after an explicit user removal.
+        const pending = this.pendingRestoreService.getOrThrow(item._id);
+        if (pending) {
+            await this.databaseService.restoreXtreamFavoriteSnapshots(
+                item._id,
+                pending.favorites,
+                pending.favoritesRestoreId
+            );
+        }
+
+        const recovery = await import('./xtream-refresh-recovery');
+        const deferred = this.injector.get(
+            recovery.XtreamDeferredCatalogRestoreService
+        );
+        if (pending && !pending.preservePlaybackPositions) {
+            // An unfinished explicit archive keeps its authoritative state.
+            await recovery.clearCatalogHistoryRecovery(
+                this.databaseService,
+                item._id
+            );
+        } else {
+            let state: XtreamPendingRestoreState;
+            let archivedHistory: XtreamBackupRecentlyViewedItem[];
+            if (pending) {
+                const legacy =
+                    await recovery.prepareLegacyCatalogHistoryRecovery(
+                        this.databaseService,
+                        deferred,
+                        item._id,
+                        pending
+                    );
+                const catalogSnapshot =
+                    pending.catalogSnapshot ??
+                    (legacy
+                        ? {
+                              key: legacy.key,
+                              generation: legacy.generation,
+                          }
+                        : undefined);
+                state = {
+                    ...pending,
+                    recentlyViewed: [],
+                    hiddenCategories: (
+                        await recovery.readCatalogRecoveryVisibility(
+                            this.databaseService,
+                            item._id,
+                            pending.hiddenCategories
+                        )
+                    ).hiddenCategories,
+                    ...(catalogSnapshot ? { catalogSnapshot } : {}),
+                };
+                const archive = deferred.getSnapshot(item._id);
+                const ownsArchive =
+                    pending.catalogSnapshot?.key === archive.key &&
+                    pending.catalogSnapshot.generation === archive.generation;
+                archivedHistory = ownsArchive
+                    ? archive.state.recentlyViewed
+                    : [];
+            } else {
+                const captured =
+                    await recovery.captureCatalogCacheRecoveryState(
+                        this.databaseService,
+                        deferred,
+                        item._id,
+                        normalizeXtreamContentTypes(item.xtreamContentTypes)
+                    );
+                state = captured.state;
+                archivedHistory = captured.archivedHistory;
+            }
+            if (!this.pendingRestoreService.set(item._id, state))
+                throw new Error(
+                    `Parking pending restore state for "${item._id}" failed.`
+                );
+            await recovery.beginCatalogHistoryRecovery(
+                this.databaseService,
+                item._id,
+                XTREAM_CONTENT_TYPES,
+                archivedHistory
+            );
+        }
+    }
+
     private async runRefresh(
         item: PlaylistMeta,
         reporter: XtreamRefreshProgressReporter,
@@ -208,88 +296,7 @@ export class XtreamRefreshFlowService {
             }
             await reporter.waitForVisibleProgress?.();
 
-            // Migrate an older parked favorite list before replacing its state.
-            // A durable receipt prevents replay after an explicit user removal.
-            const pending = this.pendingRestoreService.getOrThrow(item._id);
-            if (pending) {
-                await this.databaseService.restoreXtreamFavoriteSnapshots(
-                    item._id,
-                    pending.favorites,
-                    pending.favoritesRestoreId
-                );
-            }
-
-            const recovery = await import('./xtream-refresh-recovery');
-            const deferred = this.injector.get(
-                recovery.XtreamDeferredCatalogRestoreService
-            );
-            if (pending && !pending.preservePlaybackPositions) {
-                // An unfinished explicit archive keeps its authoritative state.
-                await recovery.clearCatalogHistoryRecovery(
-                    this.databaseService,
-                    item._id
-                );
-            } else {
-                let state: XtreamPendingRestoreState;
-                let archivedHistory: XtreamBackupRecentlyViewedItem[];
-                if (pending) {
-                    const legacy =
-                        await recovery.prepareLegacyCatalogHistoryRecovery(
-                            this.databaseService,
-                            deferred,
-                            item._id,
-                            pending
-                        );
-                    const catalogSnapshot =
-                        pending.catalogSnapshot ??
-                        (legacy
-                            ? {
-                                  key: legacy.key,
-                                  generation: legacy.generation,
-                              }
-                            : undefined);
-                    state = {
-                        ...pending,
-                        recentlyViewed: [],
-                        hiddenCategories: (
-                            await recovery.readCatalogRecoveryVisibility(
-                                this.databaseService,
-                                item._id,
-                                pending.hiddenCategories
-                            )
-                        ).hiddenCategories,
-                        ...(catalogSnapshot ? { catalogSnapshot } : {}),
-                    };
-                    const archive = deferred.getSnapshot(item._id);
-                    const ownsArchive =
-                        pending.catalogSnapshot?.key === archive.key &&
-                        pending.catalogSnapshot.generation ===
-                            archive.generation;
-                    archivedHistory = ownsArchive
-                        ? archive.state.recentlyViewed
-                        : [];
-                } else {
-                    const captured =
-                        await recovery.captureCatalogCacheRecoveryState(
-                            this.databaseService,
-                            deferred,
-                            item._id,
-                            normalizeXtreamContentTypes(item.xtreamContentTypes)
-                        );
-                    state = captured.state;
-                    archivedHistory = captured.archivedHistory;
-                }
-                if (!this.pendingRestoreService.set(item._id, state))
-                    throw new Error(
-                        `Parking pending restore state for "${item._id}" failed.`
-                    );
-                await recovery.beginCatalogHistoryRecovery(
-                    this.databaseService,
-                    item._id,
-                    XTREAM_CONTENT_TYPES,
-                    archivedHistory
-                );
-            }
+            await this.parkUserData(item);
 
             // Recovery is durable before deletion. Current positions remain in
             // their own store; the cache policy never rewinds them on retry.

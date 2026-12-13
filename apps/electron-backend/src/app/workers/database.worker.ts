@@ -454,6 +454,34 @@ function releasePreRegisteredOperation(
     }
 }
 
+/** Disk usage and compaction work on the whole file, not on tables. */
+const STORAGE_OPERATIONS: Partial<
+    Record<
+        DbWorkerRequestMessage['operation'],
+        (
+            sqlite: ReturnType<typeof getWorkerSqlite>,
+            filePath: string
+        ) => unknown
+    >
+> = {
+    DB_GET_STORAGE_USAGE: getDatabaseStorageUsage,
+    DB_COMPACT_DATABASE: compactDatabase,
+};
+
+async function executeWorkerRequest(
+    message: DbWorkerRequestMessage,
+    preRegisteredState?: ActiveOperationState,
+    performanceCapture: WorkerPerformanceCapture | null = null
+) {
+    const storageOperation = STORAGE_OPERATIONS[message.operation];
+    // The EPG search worker falls through to the wrong-worker guard.
+    if (storageOperation && isEpgSearchWorker !== true) {
+        await getWorkerDatabase();
+        return storageOperation(getWorkerSqlite(), getIptvnatorDatabasePath());
+    }
+    return executeRequest(message, preRegisteredState, performanceCapture);
+}
+
 async function executeRequest(
     message: DbWorkerRequestMessage,
     preRegisteredState?: ActiveOperationState,
@@ -1001,18 +1029,6 @@ async function executeRequest(
         case 'DB_GET_TMDB_CACHE_STATS':
             return getTmdbCacheStats(db);
 
-        case 'DB_GET_STORAGE_USAGE':
-            return getDatabaseStorageUsage(
-                getWorkerSqlite(),
-                getIptvnatorDatabasePath()
-            );
-
-        case 'DB_COMPACT_DATABASE':
-            return compactDatabase(
-                getWorkerSqlite(),
-                getIptvnatorDatabasePath()
-            );
-
         case 'DB_CLEAR_TMDB_METADATA':
             return clearTmdbMetadata(db);
 
@@ -1512,7 +1528,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    executeRequest(
+                    executeWorkerRequest(
                         message,
                         preRegisteredOperation?.state,
                         performanceCapture
