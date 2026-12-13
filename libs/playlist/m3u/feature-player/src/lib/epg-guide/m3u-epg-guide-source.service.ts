@@ -12,9 +12,11 @@ import {
 } from '@iptvnator/m3u-state';
 import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     applyChannelNameStrip,
     getM3uArchiveDays,
+    normalizeEpgUrls,
     isM3uCatchupPlaybackSupported,
     resolveM3uCatchupUrl,
 } from '@iptvnator/shared/m3u-utils';
@@ -70,8 +72,11 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly notifications = inject(NotificationService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly playlist = inject(PlaylistContextFacade).activePlaylist;
+    /** Same source scope as the channel list's icon lookup. */
     private readonly logos = injectGuideChannelLogos<EpgGuideChannel>(
-        (row) => row.epgKey
+        (row) => row.epgKey,
+        () => normalizeEpgUrls(this.playlist()?.epgUrls ?? [])
     );
     private readonly translate = inject(TranslateService);
 

@@ -102,11 +102,10 @@ describe('EpgChannelLogoService', () => {
         await flush();
 
         expect(getChannelMetadataForChannels).toHaveBeenCalledTimes(1);
-        expect(getChannelMetadataForChannels).toHaveBeenCalledWith([
-            'a',
-            'b',
-            'c',
-        ]);
+        expect(getChannelMetadataForChannels).toHaveBeenCalledWith(
+            ['a', 'b', 'c'],
+            undefined
+        );
         expect(service.iconFor('b')).toBe('b.png');
     });
 
@@ -132,11 +131,17 @@ describe('EpgChannelLogoService', () => {
         ];
         service.requestFor(rows, false);
         await flush();
-        expect(getChannelMetadataForChannels).toHaveBeenLastCalledWith(['b']);
+        expect(getChannelMetadataForChannels).toHaveBeenLastCalledWith(
+            ['b'],
+            undefined
+        );
 
         service.requestFor(rows, true);
         await flush();
-        expect(getChannelMetadataForChannels).toHaveBeenLastCalledWith(['a']);
+        expect(getChannelMetadataForChannels).toHaveBeenLastCalledWith(
+            ['a'],
+            undefined
+        );
         expect(service.logoFor('own.png', 'a', true)).toBe('a.png');
         expect(service.logoFor('own.png', 'a', false)).toBe('own.png');
     });
@@ -168,6 +173,36 @@ describe('EpgChannelLogoService', () => {
         await flush();
 
         expect(getChannelMetadataForChannels).toHaveBeenCalledTimes(3);
+    });
+
+    it('keeps playlist-scoped answers apart from global ones', async () => {
+        const service = create();
+        service.request(['a'], ['http://epg.example.test/local.xml']);
+        await flush();
+
+        expect(getChannelMetadataForChannels).toHaveBeenCalledWith(['a'], {
+            sourceUrls: ['http://epg.example.test/local.xml'],
+        });
+        expect(
+            service.iconFor('a', ['http://epg.example.test/local.xml'])
+        ).toBe('a.png');
+        expect(service.iconFor('a')).toBe('');
+    });
+
+    it('fetches the rows asked for last again after an import completes', async () => {
+        const service = create();
+        service.request(['a', 'b']);
+        await flush();
+
+        progress?.({ status: 'complete' } as EpgImportProgress);
+        await flush();
+
+        expect(getChannelMetadataForChannels).toHaveBeenCalledTimes(2);
+        expect(getChannelMetadataForChannels).toHaveBeenLastCalledWith(
+            ['a', 'b'],
+            undefined
+        );
+        expect(service.iconFor('a')).toBe('a.png');
     });
 
     it('does nothing while the guide is turned off', async () => {

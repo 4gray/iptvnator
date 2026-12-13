@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgChannelLogoService,
     EpgRuntimeBridgeService,
@@ -86,6 +87,10 @@ describe('M3uEpgGuideSourceService', () => {
         TestBed.configureTestingModule({
             providers: [
                 M3uEpgGuideSourceService,
+                {
+                    provide: PlaylistContextFacade,
+                    useValue: { activePlaylist: signal(null) },
+                },
                 {
                     provide: EpgChannelLogoService,
                     useValue: {
