@@ -800,6 +800,22 @@ describe('EmbeddedMpvNativeService reconnect', () => {
         ]);
     });
 
+    it('sends a native session to the native view even when a frame-copy adapter exists', () => {
+        const setRenderVisible = jest.fn();
+        const setFrameVisible = jest.fn();
+        Object.assign(addon, { setRenderVisible });
+        const holder = service as unknown as { frameCopyAdapter?: unknown };
+        holder.frameCopyAdapter = { setFrameVisible };
+        try {
+            service.createSession(BOUNDS);
+            service.setFrameVisible('session-1', false);
+            expect(setRenderVisible).toHaveBeenCalledWith('session-1', false);
+            expect(setFrameVisible).not.toHaveBeenCalled();
+        } finally {
+            holder.frameCopyAdapter = undefined;
+        }
+    });
+
     it('ignores visibility reports for unknown sessions and older addons', () => {
         const setRenderVisible = jest.fn();
         Object.assign(addon, { setRenderVisible });

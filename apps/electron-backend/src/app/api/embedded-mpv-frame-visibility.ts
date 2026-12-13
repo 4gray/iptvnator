@@ -30,10 +30,7 @@ function pauseEnabled(killSwitchKey: string): boolean {
     }
 }
 
-function report(sessionId: string): void {
-    const killSwitchKey =
-        sessions.get(sessionId) ??
-        EMBEDDED_MPV_HIDDEN_RENDER_PAUSE_KILL_SWITCH_KEY;
+function report(sessionId: string, killSwitchKey: string): void {
     const visible =
         !pauseEnabled(killSwitchKey) || document.visibilityState !== 'hidden';
     // The session may end between the event and the call; nothing to recover.
@@ -54,10 +51,10 @@ export function trackFrameVisibility(
     if (!listening) {
         listening = true;
         document.addEventListener('visibilitychange', () => {
-            for (const id of sessions.keys()) report(id);
+            for (const [id, key] of sessions) report(id, key);
         });
     }
-    report(sessionId);
+    report(sessionId, killSwitchKey);
 }
 
 export function untrackFrameVisibility(sessionId: string): void {
