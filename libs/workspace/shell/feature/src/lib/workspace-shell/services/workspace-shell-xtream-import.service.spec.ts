@@ -56,6 +56,7 @@ describe('WorkspaceShellXtreamImportService', () => {
     });
 
     describe('import overlay visibility', () => {
+        let preloadStore = true;
         const activeImportSessionId = signal<string | null>(null);
         const isImporting = signal(false);
         const refreshPreparation = signal<{ playlistId: string } | null>(null);
@@ -96,7 +97,9 @@ describe('WorkspaceShellXtreamImportService', () => {
                     },
                 ],
             });
-            await loadProvidedPortalStores({ xtream: true });
+            if (preloadStore) {
+                await loadProvidedPortalStores({ xtream: true });
+            }
             service = TestBed.inject(WorkspaceShellXtreamImportService);
         });
 
@@ -110,6 +113,28 @@ describe('WorkspaceShellXtreamImportService', () => {
             jest.advanceTimersByTime(ms);
             TestBed.tick();
         }
+
+        describe('before the Xtream store has loaded', () => {
+            beforeAll(() => {
+                preloadStore = false;
+            });
+            afterAll(() => {
+                preloadStore = true;
+            });
+
+            it('shows nothing, then follows the store once it loads', async () => {
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+                advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+                expect(service.showXtreamImportOverlay()).toBe(false);
+                expect(service.isSourceBusy('portal-1')).toBe(false);
+
+                await loadProvidedPortalStores({ xtream: true });
+                advance(0);
+
+                expect(service.showXtreamImportOverlay()).toBe(true);
+            });
+        });
 
         it('never shows the overlay for a saved-catalog load that finishes quickly', () => {
             // A warm open: the session starts and only reads SQLite
