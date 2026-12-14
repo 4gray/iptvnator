@@ -25,8 +25,8 @@ export async function deliverFavorites(
     const generation = this.generation();
     const refused = new Set<string>();
     let failure: { error: unknown } | undefined;
-    const intents = await this.store.pending();
-    for (const intent of intents) {
+    let delivered = false;
+    for (const intent of await this.store.pending()) {
         this.current(generation);
         if (
             refused.has(intent.address.scope) ||
@@ -103,8 +103,9 @@ export async function deliverFavorites(
                 conflict: undefined,
             };
         });
+        delivered = true;
     }
-    // An empty queue (every idle poll) has nothing new to show.
-    if (intents.length) this.options.changed();
+    // Only a receipt moves a record; skipped or parked intents show nothing new.
+    if (delivered) this.options.changed();
     if (failure) throw failure.error;
 }

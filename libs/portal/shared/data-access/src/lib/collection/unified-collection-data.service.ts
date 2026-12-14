@@ -161,8 +161,13 @@ export class UnifiedCollectionDataService {
         // A background refresh (sync or another window changed the data) of
         // the rows already on screen swaps them in place: no skeleton, no
         // progress bar, no dimming.
+        const loaded = this.request();
         const background =
-            options.background === true && this.request() !== null;
+            options.background === true &&
+            loaded !== null &&
+            loaded.scope === params.scope &&
+            loaded.playlistId === params.playlistId &&
+            loaded.portalType === params.portalType;
         if (background) {
             // Keep the current rows and chrome untouched while it runs.
         } else if (this.allItems().length === 0) {

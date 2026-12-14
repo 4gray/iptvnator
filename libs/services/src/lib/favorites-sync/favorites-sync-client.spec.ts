@@ -190,6 +190,19 @@ describe('favorites polling', () => {
         await f.client.refresh('source');
         expect(f.options.changed).toHaveBeenCalledTimes(1);
     });
+    it('stays silent while the only queued intents are parked', async () => {
+        const f = fixture();
+        f.online(false);
+        await f.client.set('source', ref, true).catch(() => undefined);
+        expect(await f.local.pending()).toHaveLength(1);
+        f.online(true);
+        f.consent('consent-2');
+        f.options.changed.mockClear();
+        await f.client.flush();
+        await f.client.flush();
+        expect(f.options.changed).not.toHaveBeenCalled();
+        expect(await f.local.pending()).toHaveLength(1);
+    });
     it('still invalidates a second window whose shared store another window already updated', async () => {
         const f = fixture();
         const key = favoriteAddressKey(address);

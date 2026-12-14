@@ -99,6 +99,22 @@ describe('favorite channel assignments in unified collections', () => {
         }
     });
 
+    it('treats a background load for another scope as a normal reload', async () => {
+        favoritesData.getFavorites.mockRejectedValueOnce(
+            new Error('Synthetic sync read failure')
+        );
+        await service.load(
+            {
+                mode: 'favorites',
+                scope: 'playlist',
+                playlistId: 'synthetic-source',
+            },
+            { background: true }
+        );
+        // The rows on screen belonged to the "all" scope: not kept as stale.
+        expect(service.allItems()).toEqual([]);
+    });
+
     it('keeps a favorite filed if removal fails and removes the row after a successful retry', async () => {
         const removalError = new Error('Synthetic provider failure');
         favoritesData.removeFavorite.mockRejectedValueOnce(removalError);
