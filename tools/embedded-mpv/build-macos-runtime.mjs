@@ -153,6 +153,9 @@ const mpvMesonFlags = [
     '-Dmacos-cocoa-cb=disabled',
     '-Dswift-build=disabled',
     '-Dplain-gl=enabled',
+    // mpv defaults to b_lundef=false, which links unresolved symbols as
+    // flat-namespace lookups that resolve to NULL at run time (#2487).
+    '-Db_lundef=true',
 ];
 
 function log(message) {
@@ -543,6 +546,41 @@ function validateRuntimeLinks() {
     }
 }
 
+// A dylib linked with -undefined dynamic_lookup resolves a missing symbol to
+// NULL at load time and crashes on first call (#2487). Every symbol the runtime
+// needs must come from a linked library.
+function validateRuntimeSymbols() {
+    if (!commandExists('nm')) {
+        log('Skipping symbol validation because nm is unavailable.');
+        return;
+    }
+
+    const errors = [];
+    for (const dylibPath of listDylibs(path.join(prefix, 'lib'))) {
+        const result = spawnSync('nm', ['-m', '-u', dylibPath], {
+            encoding: 'utf8',
+            stdio: 'pipe',
+        });
+        if (result.status !== 0) {
+            errors.push(`Unable to inspect ${dylibPath}: ${result.stderr}`);
+            continue;
+        }
+        for (const line of result.stdout.split(/\r?\n/)) {
+            if (line.includes('dynamically looked up')) {
+                errors.push(`${dylibPath}: unresolved ${line.trim()}`);
+            }
+        }
+    }
+
+    if (errors.length > 0) {
+        throw new Error(
+            ['Embedded MPV runtime symbol validation failed.', ...errors].join(
+                '\n'
+            )
+        );
+    }
+}
+
 function sourceMetadata(packageId) {
     const sourcePackage = packageById.get(packageId);
     return {
@@ -642,6 +680,7 @@ try {
     }
     buildRuntime();
     validateRuntimeLinks();
+    validateRuntimeSymbols();
     writeManifest();
     log(`Built LGPL-compatible runtime prefix at ${prefix}`);
 } catch (error) {

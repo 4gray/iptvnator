@@ -63,25 +63,48 @@ function withFixture(sourceText, run) {
     }
 }
 
-test('pins every mpv patch by SHA-256 and upstream commit', () => {
+test('pins every mpv patch by SHA-256 and upstream commit or issue', () => {
     const mpvPatches = MACOS_SOURCE_PATCHES.filter(
         (patch) => patch.packageId === 'mpv'
     );
-    assert.equal(mpvPatches.length, 2);
+    assert.equal(mpvPatches.length, 3);
     for (const patch of mpvPatches) {
         const patchPath = path.join(workspaceRoot, patch.path);
         assert.equal(fs.existsSync(patchPath), true, patch.path);
         const bytes = fs.readFileSync(patchPath);
         assert.equal(sha256(bytes), patch.sha256, patch.path);
+        const firstLine = bytes.toString('utf8').split('\n')[0];
+        if (patch.upstreamCommit === null) {
+            assert.match(
+                patch.issue,
+                /^https:\/\/github\.com\/4gray\/iptvnator\/issues\/\d+$/
+            );
+            assert.equal(firstLine, 'From: IPTVnator maintainers');
+            continue;
+        }
         assert.match(patch.upstreamCommit, /^[0-9a-f]{40}$/);
         assert.equal(
-            bytes.toString('utf8').split('\n')[0],
+            firstLine,
             `From ${patch.upstreamCommit} Mon Sep 17 00:00:00 2001`
         );
     }
 });
 
-test('limits every mpv patch to ao_coreaudio.c', () => {
+test('limits each mpv patch to the files it is meant to touch', () => {
+    const expectedFiles = new Map([
+        [
+            '0001-ao_coreaudio-cleanup-ao-on-init-failure.patch',
+            ['audio/out/ao_coreaudio.c'],
+        ],
+        [
+            '0002-ao_coreaudio-register-hotplug-after-successful-audiounit-init.patch',
+            ['audio/out/ao_coreaudio.c'],
+        ],
+        [
+            '0003-meson-build-utils-mac-for-apple-audio-outputs.patch',
+            ['meson.build'],
+        ],
+    ]);
     for (const patch of MACOS_SOURCE_PATCHES) {
         const text = fs.readFileSync(
             path.join(workspaceRoot, patch.path),
@@ -90,10 +113,30 @@ test('limits every mpv patch to ao_coreaudio.c', () => {
         const diffLines = text
             .split('\n')
             .filter((line) => line.startsWith('diff --git '));
-        assert.deepEqual(diffLines, [
-            'diff --git a/audio/out/ao_coreaudio.c b/audio/out/ao_coreaudio.c',
-        ]);
+        const files = expectedFiles.get(path.basename(patch.path));
+        assert.ok(files, `${patch.path} has no expected file list`);
+        assert.deepEqual(
+            diffLines,
+            files.map((file) => `diff --git a/${file} b/${file}`)
+        );
     }
+});
+
+test('builds utils-mac.c for the Apple audio outputs without cocoa', () => {
+    const text = fs.readFileSync(
+        path.join(
+            workspaceRoot,
+            'tools/embedded-mpv/patches/mpv/0003-meson-build-utils-mac-for-apple-audio-outputs.patch'
+        ),
+        'utf8'
+    );
+    assert.match(text, /^-\s+'osdep\/utils-mac\.c',$/m);
+    assert.match(
+        text,
+        /^\+if features\['cocoa'\] or features\['audiounit'\] or features\['coreaudio'\] or features\['avfoundation'\]$/m
+    );
+    assert.match(text, /^\+    sources \+= files\('osdep\/utils-mac\.c'\)$/m);
+    assert.match(text, /^\+avfoundation = .*'Foundation'/m);
 });
 
 test('applies a patch and returns its record', () => {
@@ -277,6 +320,19 @@ test('applies mpv patches between download and build', () => {
     assert.ok(downloadIndex >= 0, 'downloadSources() runs in main block');
     assert.ok(patchIndex > downloadIndex, 'patches follow the download');
     assert.ok(buildIndex > patchIndex, 'the build follows the patches');
+});
+
+test('refuses unresolved symbols in the macOS runtime', () => {
+    assert.match(macosBuilderSource, /'-Db_lundef=true',/);
+    const mainBlock = macosBuilderSource.slice(
+        macosBuilderSource.lastIndexOf('try {')
+    );
+    const buildIndex = mainBlock.indexOf('buildRuntime();');
+    const symbolsIndex = mainBlock.indexOf('validateRuntimeSymbols();');
+    const manifestIndex = mainBlock.indexOf('writeManifest();');
+    assert.ok(symbolsIndex > buildIndex, 'symbols are checked after the build');
+    assert.ok(manifestIndex > symbolsIndex, 'the manifest follows the check');
+    assert.match(macosBuilderSource, /dynamically looked up/);
 });
 
 test('records applied patches in the mpv manifest block', () => {

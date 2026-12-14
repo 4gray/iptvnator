@@ -1453,9 +1453,12 @@ The macOS builder applies upstream fixes that a pinned release does not yet
 contain. `tools/embedded-mpv/macos-source-patches.mjs` lists them, and the
 files live in `tools/embedded-mpv/patches/<package>/`.
 
-- Only commits merged upstream qualify, stored byte for byte as upstream
-  publishes them (`<commit>.patch?full_index=1`). Each entry pins the file's
-  SHA-256, the upstream commit and the upstream pull request.
+- Upstream entries are commits merged upstream, stored byte for byte as
+  upstream publishes them (`<commit>.patch?full_index=1`). Each pins the
+  file's SHA-256, the upstream commit and the upstream pull request.
+- A local entry has `upstreamCommit: null`, starts with
+  `From: IPTVnator maintainers`, and names the IPTVnator issue it fixes. Use
+  one only when upstream has no fix yet, and drop it once upstream ships one.
 - The build fails closed. It stops when a patch file changed, is already in
   the source, does not apply, or does not verify after applying.
 - The runtime manifest lists every applied patch in `mpv.localPatches`.
@@ -1467,6 +1470,16 @@ Current entries: mpv `af067b5ea8` and `c5d391adba` from mpv#18383. On macOS
 27 the CoreAudio output fails to start for planar and mono formats, and mpv
 0.41.0 then leaves its device-change listener registered on a freed object.
 The next audio device change, such as AirPods connecting, crashes the app.
+
+Local entry `0003`: mpv's meson builds `osdep/utils-mac.c` only with cocoa,
+but `ao_avfoundation` and `ao_coreaudio_utils` call its `cfstr_get_cstr()` and
+`cfstr_from_cstr()`. With `-Dcocoa=disabled` and mpv's default
+`b_lundef=false`, libmpv linked them as flat-namespace lookups that resolve to
+NULL, so the AVFoundation output crashed the app the first time macOS flushed
+its renderer, for example when a screen recorder with audio starts (#2487).
+The patch builds the file for every Apple audio output and links Foundation
+for `ao_avfoundation`. The builder also passes `-Db_lundef=true` and fails if
+`nm -m -u` reports any `dynamically looked up` symbol in the runtime dylibs.
 
 After building an LGPL-compatible prefix for a platform/architecture:
 
