@@ -50,6 +50,21 @@ describe('ArtPlayer setup', () => {
         });
     });
 
+    it('drops the loading icon when storage is blocked', () => {
+        const getItem = jest
+            .spyOn(Storage.prototype, 'getItem')
+            .mockImplementation(() => {
+                throw new Error('blocked');
+            });
+        try {
+            expect(buildArtPlayerChrome(true)).toHaveProperty('icons', {
+                loading: '',
+            });
+        } finally {
+            getItem.mockRestore();
+        }
+    });
+
     it('keeps the animated loading icon when the kill switch is off', () => {
         localStorage.setItem(ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY, 'off');
         try {
