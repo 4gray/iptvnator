@@ -26,9 +26,7 @@
             "@iptvnator/services/history-sync": [
                 "libs/services/src/history-sync.ts"
             ],
-            "@iptvnator/services/profiles": [
-                "libs/services/src/profiles.ts"
-            ],
+            "@iptvnator/services/profiles": ["libs/services/src/profiles.ts"],
             "@iptvnator/services/profiles/active-scope": [
                 "libs/services/src/lib/profiles/active-scope.ts"
             ],
@@ -290,6 +288,9 @@
             ],
             "@iptvnator/shared/interfaces/picture-adjustments": [
                 "libs/shared/interfaces/src/lib/picture-adjustments.util.ts"
+            ],
+            "@iptvnator/shared/interfaces/source-request-route": [
+                "libs/shared/interfaces/src/lib/source-request-route.ts"
             ],
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"

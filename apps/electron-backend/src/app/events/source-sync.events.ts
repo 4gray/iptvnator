@@ -41,7 +41,7 @@ import {
     parseRetryAfter,
     profileRequestTarget,
 } from './source-sync-profile-route';
-import { sourceRequestRoute as route } from './source-sync-request-route';
+import { sourceRequestRoute as route } from '@iptvnator/shared/interfaces/source-request-route';
 
 export async function sourceServerRequest(
     apiUrl: string,

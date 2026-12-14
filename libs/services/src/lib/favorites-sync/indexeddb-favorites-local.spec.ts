@@ -18,7 +18,7 @@ describe('favorites outbox in real browser IndexedDB', () => {
             import { build } from 'esbuild';
             import { chromium } from '@playwright/test';
             import { runtimeCoveragePlugin, writeRuntimeCoverage } from '@iptvnator/shared/testing/runtime-coverage';
-            const options = { platform: 'browser', plugins: [runtimeCoveragePlugin(/indexeddb-favorites-local[.]ts$/)] };
+            const options = { platform: 'browser', plugins: [runtimeCoveragePlugin(/indexeddb-(favorites-local|sync-record-store)[.]ts$/)] };
             const result = await build({ stdin: { contents: "export { IndexedDbFavoriteLocalStore } from './libs/services/src/lib/favorites-sync/indexeddb-favorites-local'; export { FavoritesSyncClient } from './libs/services/src/lib/favorites-sync/favorites-sync-client'; export { m3uFavoriteReference } from './libs/shared/interfaces/src/lib/favorites-sync/favorites-sync.reducer'; export { createRandomId } from './libs/shared/interfaces/src/lib/random-id.util';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'favoritesTest', tsconfig: 'tsconfig.base.json', ...options });
             const bundle = result.outputFiles[0].text;
             const browser = await chromium.launch({ headless: true });

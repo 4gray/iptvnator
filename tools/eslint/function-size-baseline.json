@@ -243,14 +243,6 @@
             "Async function 'requestWithValidatedRedirects'": [41]
         }
     },
-    "apps/electron-backend/src/app/workers/database.worker.ts": {
-        "complexity": {
-            "Async function 'executeRequest'": [87]
-        },
-        "max-lines-per-function": {
-            "Async function 'executeRequest'": [880]
-        }
-    },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
         "complexity": {
             "Arrow function": [29, 22]
@@ -1027,11 +1019,6 @@
     "libs/services/src/lib/source-sync/source-materializer.ts": {
         "complexity": {
             "Async function 'materializeSource'": [21]
-        }
-    },
-    "libs/services/src/lib/source-sync/source-request-route.ts": {
-        "complexity": {
-            "Function 'sourceRequestRoute'": [27]
         }
     },
     "libs/services/src/lib/source-sync/source-sync.service.ts": {
