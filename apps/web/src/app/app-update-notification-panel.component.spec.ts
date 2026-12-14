@@ -15,7 +15,10 @@ import {
     ElectronBridgeAppUpdateStatus,
 } from '@iptvnator/shared/interfaces';
 import { AppUpdateNotificationCardComponent } from './app-update-notification-card.component';
-import { AppUpdateNotificationPanelComponent } from './app-update-notification-panel.component';
+import {
+    AppUpdateNotificationPanelComponent,
+    DISMISSED_APP_UPDATE_VERSION_KEY,
+} from './app-update-notification-panel.component';
 import { AppUpdateReleaseNotesDialogComponent } from './settings/app-update-release-notes-dialog.component';
 
 const availableStatus: ElectronBridgeAppUpdateStatus = {
@@ -71,6 +74,7 @@ describe('AppUpdateNotificationPanelComponent', () => {
 
     afterEach(() => {
         window.electron = originalElectron;
+        localStorage.removeItem(DISMISSED_APP_UPDATE_VERSION_KEY);
     });
 
     /**
@@ -125,6 +129,35 @@ describe('AppUpdateNotificationPanelComponent', () => {
                 '[data-test-id="app-update-notification"]'
             )
         ).toBeNull();
+    });
+
+    it('keeps a closed release hidden after a restart until a newer one is out', async () => {
+        await showUpdate(availableStatus);
+        (
+            fixture.nativeElement.querySelector(
+                '.app-update-notification__header button'
+            ) as HTMLButtonElement
+        ).click();
+        fixture.destroy();
+
+        fixture = TestBed.createComponent(AppUpdateNotificationPanelComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await showUpdate(availableStatus);
+
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="app-update-notification"]'
+            )
+        ).toBeNull();
+
+        await showUpdate({ ...availableStatus, latestVersion: '0.24.0' });
+
+        expect(
+            fixture.nativeElement.querySelector(
+                '[data-test-id="app-update-notification"]'
+            )
+        ).not.toBeNull();
     });
 
     it('opens release notes without dismissing the notification', async () => {

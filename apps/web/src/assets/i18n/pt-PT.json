@@ -806,6 +806,8 @@
         "APP_UPDATE_CHANNEL_PENDING_HINT": "Este resultado é do canal {{current}}. Guarda para mudar para {{next}} e verificar novamente.",
         "APP_UPDATE_CHANNEL_RETAINED_HINT": "Esta atualização foi encontrada no canal {{current}}. O canal {{next}} ainda não foi verificado.",
         "APP_UPDATE_CHANNEL_NIGHTLY_WARNING": "As versões de desenvolvimento são cópias experimentais de master sem validação. Podem falhar e as alterações à base de dados são permanentes. Ao voltar ao canal Estável, esta versão mantém-se até existir uma versão estável mais recente. Cria primeiro uma cópia de segurança das fontes.",
+        "APP_UPDATE_CHECK_ON_STARTUP": "Procurar atualizações ao iniciar",
+        "APP_UPDATE_CHECK_ON_STARTUP_DESCRIPTION": "Procurar uma nova versão sempre que o IPTVnator inicia. Se desligado, verifique manualmente aqui. Aplica-se no próximo arranque.",
         "APP_UPDATE_NIGHTLY_ON_STABLE_HINT": "Estás a utilizar uma versão de desenvolvimento (Nightly). O canal Estável disponibilizará a próxima versão estável que for mais recente do que esta.",
         "EMBEDDED_MPV_FRAME_COPY": "MPV integrado: motor de cópia de fotogramas (experimental)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "Apresenta o vídeo na área de desenho da aplicação para que menus e caixas de diálogo fiquem por cima.",

@@ -143,6 +143,7 @@ function createService(
         cancelPreparedQuit?: () => void;
         channel?: AppUpdateChannel;
         appVersion?: string;
+        checkOnStartup?: () => boolean;
     } = {}
 ) {
     const updater = new FakeUpdater();
@@ -154,6 +155,7 @@ function createService(
         },
         appVersion: overrides.appVersion,
         channel: overrides.channel,
+        checkOnStartup: overrides.checkOnStartup,
         getMainWindow: () => win,
         cancelPreparedQuit: overrides.cancelPreparedQuit,
         platform: overrides.platform ?? 'darwin',
@@ -459,6 +461,21 @@ describe('AppUpdateService', () => {
 
         expect(updater.autoDownload).toBe(false);
         expect(updater.downloadUpdate).not.toHaveBeenCalled();
+        expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the startup check when it is turned off but still checks on request', async () => {
+        const { service, updater } = createService({
+            checkOnStartup: () => false,
+        });
+
+        const status = await service.checkForUpdatesOnStartup();
+
+        expect(updater.checkForUpdates).not.toHaveBeenCalled();
+        expect(status.status).toBe(ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Idle);
+
+        await service.checkForUpdates();
+
         expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
     });
 
