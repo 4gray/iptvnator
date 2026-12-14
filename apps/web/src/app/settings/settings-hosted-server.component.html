@@ -23,8 +23,8 @@
                         testId="hosted-server-status"
                     />
                 </div>
-                @if (status().state === 'running') {
-                    <div class="setting-item__control">
+                <div class="setting-item__control inline-actions">
+                    @if (status().state === 'running') {
                         <button
                             mat-button
                             type="button"
@@ -35,19 +35,32 @@
                         >
                             {{ 'HOSTED_SERVER.STOP' | translate }}
                         </button>
-                    </div>
-                } @else if (status().state === 'error' && status().autoStart) {
-                    <div class="setting-item__control">
+                    } @else {
+                        @if (status().state === 'error' && status().autoStart) {
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="stop()"
+                                [disabled]="busy()"
+                            >
+                                {{
+                                    'HOSTED_SERVER.DISABLE_AUTOSTART'
+                                        | translate
+                                }}
+                            </button>
+                        }
                         <button
-                            mat-button
+                            mat-flat-button
                             type="button"
-                            (click)="stop()"
-                            [disabled]="busy()"
+                            class="settings-primary-button"
+                            [disabled]="!canSubmit()"
+                            (click)="start()"
+                            data-test-id="hosted-server-start"
                         >
-                            {{ 'HOSTED_SERVER.DISABLE_AUTOSTART' | translate }}
+                            {{ 'HOSTED_SERVER.START' | translate }}
                         </button>
-                    </div>
-                }
+                    }
+                </div>
             </div>
             @if (errorLabel(); as message) {
                 <div class="setting-item__sub setting-item__meta">
@@ -457,20 +470,6 @@
                         </div>
                     </div>
                 }
-                <div class="setting-item">
-                    <div class="setting-item__control inline-actions">
-                        <button
-                            mat-flat-button
-                            type="button"
-                            class="settings-primary-button"
-                            [disabled]="!canSubmit()"
-                            (click)="start()"
-                            data-test-id="hosted-server-start"
-                        >
-                            {{ 'HOSTED_SERVER.START' | translate }}
-                        </button>
-                    </div>
-                </div>
             }
             @if (feedback()) {
                 <div class="setting-item__sub setting-item__meta">

@@ -88,6 +88,7 @@ import {
 import { SettingsLeaveConfirmation } from './settings-unsaved-changes.guard';
 import { SettingsUnloadGuardService } from './settings-unload-guard.service';
 import { waitForSettingsUiFeedbackFrame } from './settings-ui-feedback';
+import { settingsErrorState } from './settings-error-state';
 import { SettingsBackupFacade } from './settings-backup.facade';
 import { SettingsPlaylistResetFacade } from './settings-playlist-reset.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
@@ -142,6 +143,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsSearchFacade,
         SettingsSnackbarService,
         SettingsUnloadGuardService,
+        settingsErrorState,
     ],
 })
 export class SettingsComponent
@@ -306,7 +308,6 @@ export class SettingsComponent
                 );
             }
         });
-
 
         // Section pages share one scroll container (`main.workspace-content`);
         // without this, opening a long section, scrolling, and switching to a

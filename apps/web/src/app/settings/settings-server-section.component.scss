@@ -35,11 +35,36 @@
     min-width: 0;
 
     // Reads as a row title (`setting-item__meta h4`), not body text.
+    // The browser's triangle marker matches nothing else in Settings; a
+    // chevron drawn from the text colour turns down when the panel opens.
     > summary {
+        display: flex;
+        align-items: center;
+        gap: var(--app-space-2);
+        list-style: none;
         color: var(--app-heading-color);
         font-size: var(--app-text-md);
         font-weight: 500;
         cursor: pointer;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::before {
+            content: '';
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            margin-inline: 2px;
+            border-inline-end: 2px solid currentColor;
+            border-block-end: 2px solid currentColor;
+            transform: rotate(-45deg);
+        }
+    }
+
+    &[open] > summary::before {
+        transform: rotate(45deg);
     }
 
     > * + * {
@@ -69,6 +94,15 @@
 .setting-item__meta > h4,
 .setting-item__meta > p {
     overflow-wrap: anywhere;
+}
+
+// Notes with no control beside them (restart hints, pairing steps, errors)
+// take the whole row; the shared 56ch measure leaves half the card empty.
+.setting-item--full-control > .setting-item__meta > p,
+.setting-item__sub > p,
+.server-disclosure > .setting-item__meta > p,
+.setting-item__meta:only-child > p {
+    max-width: none;
 }
 
 // A sync section whose runtime never loads (no consent yet) renders no rows;
