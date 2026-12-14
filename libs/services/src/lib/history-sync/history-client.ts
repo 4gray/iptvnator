@@ -127,6 +127,9 @@ export class HistorySyncClient {
                 this.personalScope
         )
             throw new Error('History response scope mismatch');
+        const known = this.contexts.get(sourceId);
+        // A poll that finds the same scope and state changes nothing on screen.
+        let changed = JSON.stringify(known) !== JSON.stringify(scope);
         this.contexts.set(sourceId, scope);
         this.rememberContexts();
         await this.store.mutate(scope, (current) => {
@@ -134,11 +137,15 @@ export class HistorySyncClient {
             if (this.options.consent() !== generation)
                 throw new Error('History consent changed');
             const record = current ?? emptyHistoryRecord();
-            return body.state.revision >= record.base.revision
-                ? { ...record, base: body.state }
-                : record;
+            if (body.state.revision < record.base.revision) return record;
+            if (
+                !current ||
+                JSON.stringify(body.state) !== JSON.stringify(record.base)
+            )
+                changed = true;
+            return { ...record, base: body.state };
         });
-        this.options.changed();
+        if (changed) this.options.changed();
         return scope;
     }
     async scope(sourceId: string): Promise<HistoryScope> {

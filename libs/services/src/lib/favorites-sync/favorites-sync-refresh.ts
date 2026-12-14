@@ -21,9 +21,12 @@ export async function refreshFavorites(
     deliver: boolean
 ): Promise<void> {
     const generation = client.generation();
+    const known = JSON.stringify(client.contexts.get(sourceId));
     const source = await client.context(sourceId, generation);
     let cursor: string | undefined;
     const seen = new Set<string>();
+    // A poll that finds the same source and server state stays silent.
+    let changed = JSON.stringify(source) !== known;
     do {
         const page = (await client.request(
             {
@@ -62,18 +65,23 @@ export async function refreshFavorites(
                     throw new FavoriteSupersededError();
                 if (current && current.base.revision > entry.state.revision)
                     return current;
-                if (current?.pending.length)
-                    return {
-                        ...current,
-                        base: entry.state,
-                        ...(current.conflict ? { conflict: entry.state } : {}),
-                    };
-                return {
-                    ...current,
-                    state: entry.state,
-                    base: entry.state,
-                    pending: [],
-                };
+                const next = current?.pending.length
+                    ? {
+                          ...current,
+                          base: entry.state,
+                          ...(current.conflict
+                              ? { conflict: entry.state }
+                              : {}),
+                      }
+                    : {
+                          ...current,
+                          state: entry.state,
+                          base: entry.state,
+                          pending: [],
+                      };
+                if (JSON.stringify(next) !== JSON.stringify(current))
+                    changed = true;
+                return next;
             });
         }
         cursor = page.cursor;
@@ -82,5 +90,5 @@ export async function refreshFavorites(
         if (cursor) seen.add(cursor);
     } while (cursor);
     if (deliver) await client.flush();
-    client.options.changed();
+    if (changed) client.options.changed();
 }

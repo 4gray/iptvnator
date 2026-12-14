@@ -167,6 +167,30 @@ beforeAll(() =>
         value: webcrypto,
     })
 );
+describe('favorites polling', () => {
+    it('announces a change only when a polled entry or the source moved', async () => {
+        const f = fixture();
+        const key = favoriteAddressKey(address);
+        f.states.set(key, { revision: 1, member: true });
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalled();
+        expect((await f.local.read(address))?.state).toEqual({
+            revision: 1,
+            member: true,
+        });
+
+        // Idle polls: the server returns what the store already mirrors.
+        f.options.changed.mockClear();
+        await f.client.refresh('source');
+        await f.client.refresh('source', false);
+        await f.client.flush();
+        expect(f.options.changed).not.toHaveBeenCalled();
+
+        f.states.set(key, { revision: 2, member: false });
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalledTimes(1);
+    });
+});
 describe('favorites delivery and consent boundaries', () => {
     it.each([
         { ...source, sourceId: 'synthetic-other' },

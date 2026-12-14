@@ -1,4 +1,5 @@
 import { observeSyncRefresh } from './observe-sync-refresh';
+import { syncChangeFlag } from './sync-change-flag';
 import {
     projectHistoryBackup,
     createHistoryBackupRestorer,
@@ -71,6 +72,7 @@ export class HistorySyncRuntime {
     private xtream?: HistoryXtreamAdapter;
     private refreshing?: Promise<void>;
     private changing?: Promise<void>;
+    private readonly changes = syncChangeFlag('iptvnator-history-changed');
     readonly enabled = signal(historyEnabled());
     readonly busy = signal(false);
     readonly state = signal('disabled');
@@ -126,12 +128,10 @@ export class HistorySyncRuntime {
                         ? readHistoryConsent()!.generation
                         : null,
                 request: requestSourceServer,
-                changed: () =>
-                    window.dispatchEvent(
-                        new Event('iptvnator-history-changed')
-                    ),
+                changed: () => this.changes.announce(),
             }
         );
+        this.changes.mark();
         const catalogs = new FavoritesM3uCatalog(
             (id) => firstValueFrom(this.playlists.getPlaylistById(id)),
             (id) => this.client?.contexts.get(id)?.sourceIncarnation
@@ -289,7 +289,7 @@ export class HistorySyncRuntime {
                     : 'disabled'
             );
             this.error.set(false);
-            await this.publish();
+            if (this.changes.take()) await this.publish();
         } catch {
             // A refresh of the profile just left says nothing about this one.
             if (historyEnabled() && activePersonalScope() === scope) {

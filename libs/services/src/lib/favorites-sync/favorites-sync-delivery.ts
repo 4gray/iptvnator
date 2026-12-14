@@ -25,7 +25,8 @@ export async function deliverFavorites(
     const generation = this.generation();
     const refused = new Set<string>();
     let failure: { error: unknown } | undefined;
-    for (const intent of await this.store.pending()) {
+    const intents = await this.store.pending();
+    for (const intent of intents) {
         this.current(generation);
         if (
             refused.has(intent.address.scope) ||
@@ -103,6 +104,7 @@ export async function deliverFavorites(
             };
         });
     }
-    this.options.changed();
+    // An empty queue (every idle poll) has nothing new to show.
+    if (intents.length) this.options.changed();
     if (failure) throw failure.error;
 }
