@@ -1,30 +1,27 @@
 @if (status().state !== 'unavailable') {
     <section class="settings-section" aria-labelledby="hosted-server-title">
-        <div class="settings-section__header">
-            <h3 id="hosted-server-title">
-                {{ 'HOSTED_SERVER.TITLE' | translate }}
-            </h3>
-            <div class="settings-section__actions">
+        <div class="settings-card">
+            <div class="settings-card__head">
+                <h3 id="hosted-server-title">
+                    {{ 'HOSTED_SERVER.TITLE' | translate }}
+                </h3>
+                <app-settings-sync-status
+                    [state]="status().state"
+                    [stateKey]="statusLabel()"
+                    testId="hosted-server-status"
+                />
                 <a
-                    mat-button
+                    mat-icon-button
+                    class="settings-card__help"
                     [href]="guides.desktop"
                     target="_blank"
                     rel="noopener noreferrer"
-                    >{{ 'HOSTED_SERVER.SETUP_GUIDE' | translate }}</a
+                    [title]="'HOSTED_SERVER.SETUP_GUIDE' | translate"
+                    [attr.aria-label]="'HOSTED_SERVER.SETUP_GUIDE' | translate"
+                    ><mat-icon aria-hidden="true">help_outline</mat-icon></a
                 >
-            </div>
-        </div>
-        <div class="settings-card">
-            <div class="setting-item">
-                <div class="setting-item__meta">
-                    <app-settings-sync-status
-                        [state]="status().state"
-                        [stateKey]="statusLabel()"
-                        testId="hosted-server-status"
-                    />
-                </div>
-                @if (status().state === 'running') {
-                    <div class="setting-item__control">
+                <div class="inline-actions">
+                    @if (status().state === 'running') {
                         <button
                             mat-button
                             type="button"
@@ -35,19 +32,32 @@
                         >
                             {{ 'HOSTED_SERVER.STOP' | translate }}
                         </button>
-                    </div>
-                } @else if (status().state === 'error' && status().autoStart) {
-                    <div class="setting-item__control">
+                    } @else {
+                        @if (status().state === 'error' && status().autoStart) {
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="stop()"
+                                [disabled]="busy()"
+                            >
+                                {{
+                                    'HOSTED_SERVER.DISABLE_AUTOSTART'
+                                        | translate
+                                }}
+                            </button>
+                        }
                         <button
-                            mat-button
+                            mat-flat-button
                             type="button"
-                            (click)="stop()"
-                            [disabled]="busy()"
+                            class="settings-primary-button"
+                            [disabled]="!canSubmit()"
+                            (click)="start()"
+                            data-test-id="hosted-server-start"
                         >
-                            {{ 'HOSTED_SERVER.DISABLE_AUTOSTART' | translate }}
+                            {{ 'HOSTED_SERVER.START' | translate }}
                         </button>
-                    </div>
-                }
+                    }
+                </div>
             </div>
             @if (errorLabel(); as message) {
                 <div class="setting-item__sub setting-item__meta">
@@ -209,25 +219,7 @@
                                 </button>
                             }
                         </div>
-                    </div>
-                </div>
-                @if (mode() === 'lan' || mode() === 'https') {
-                    <div class="setting-item">
-                        <div class="setting-item__meta">
-                            <h4 id="hosted-network-address-label">
-                                {{
-                                    'HOSTED_SERVER.NETWORK_ADDRESS' | translate
-                                }}
-                            </h4>
-                            @if (mode() === 'lan') {
-                                <p>
-                                    {{
-                                        'HOSTED_SERVER.LAN_WARNING' | translate
-                                    }}
-                                </p>
-                            }
-                        </div>
-                        <div class="setting-item__control">
+                        @if (mode() === 'lan' || mode() === 'https') {
                             <mat-form-field
                                 class="settings-select"
                                 appearance="outline"
@@ -239,7 +231,10 @@
                                         address.set($event.value)
                                     "
                                     [disabled]="busy()"
-                                    aria-labelledby="hosted-network-address-label"
+                                    [attr.aria-label]="
+                                        'HOSTED_SERVER.NETWORK_ADDRESS'
+                                            | translate
+                                    "
                                     data-test-id="hosted-network-address"
                                 >
                                     <mat-option value="">{{
@@ -256,7 +251,12 @@
                                     }
                                 </mat-select>
                             </mat-form-field>
-                        </div>
+                        }
+                    </div>
+                </div>
+                @if (mode() === 'lan') {
+                    <div class="setting-item__sub setting-item__meta">
+                        <p>{{ 'HOSTED_SERVER.LAN_WARNING' | translate }}</p>
                     </div>
                 }
                 @if (mode() !== 'lan') {
@@ -457,39 +457,25 @@
                         </div>
                     </div>
                 }
-                <div class="setting-item">
-                    <div class="setting-item__control inline-actions">
-                        <button
-                            mat-flat-button
-                            type="button"
-                            class="settings-primary-button"
-                            [disabled]="!canSubmit()"
-                            (click)="start()"
-                            data-test-id="hosted-server-start"
-                        >
-                            {{ 'HOSTED_SERVER.START' | translate }}
-                        </button>
-                    </div>
-                </div>
             }
             @if (feedback()) {
                 <div class="setting-item__sub setting-item__meta">
                     <p role="status">{{ feedback() | translate }}</p>
                 </div>
             }
+            @if (status().state === 'running') {
+                <app-settings-hosted-devices
+                    [lanAvailable]="canPair()"
+                    [pairingUnavailableReason]="pairingUnavailableReason()"
+                    [deviceEndpoint]="endpoint()"
+                    [cloudflare]="status().mode === 'cloudflare'"
+                    [httpsOrigin]="
+                        status().mode === 'cloudflare'
+                            ? undefined
+                            : status().httpsOrigin
+                    "
+                />
+            }
         </div>
     </section>
-    @if (status().state === 'running') {
-        <app-settings-hosted-devices
-            [lanAvailable]="canPair()"
-            [pairingUnavailableReason]="pairingUnavailableReason()"
-            [deviceEndpoint]="endpoint()"
-            [cloudflare]="status().mode === 'cloudflare'"
-            [httpsOrigin]="
-                status().mode === 'cloudflare'
-                    ? undefined
-                    : status().httpsOrigin
-            "
-        />
-    }
 }

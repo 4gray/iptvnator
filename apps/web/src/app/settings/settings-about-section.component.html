@@ -343,6 +343,37 @@
                             </div>
                         </div>
                     }
+                    <div
+                        class="setting-item"
+                        data-setting-id="app-update-check-on-startup"
+                        data-test-id="app-update-check-on-startup"
+                        [formGroup]="form()!"
+                    >
+                        <div class="setting-item__meta">
+                            <h4>
+                                {{
+                                    'SETTINGS.APP_UPDATE_CHECK_ON_STARTUP'
+                                        | translate
+                                }}
+                            </h4>
+                            <p>
+                                {{
+                                    'SETTINGS.APP_UPDATE_CHECK_ON_STARTUP_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                [aria-label]="
+                                    'SETTINGS.APP_UPDATE_CHECK_ON_STARTUP'
+                                        | translate
+                                "
+                                formControlName="checkForUpdatesOnStartup"
+                                data-test-id="app-update-check-on-startup-toggle"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
                 }
             }
         </div>

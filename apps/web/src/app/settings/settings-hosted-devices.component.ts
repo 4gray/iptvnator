@@ -114,7 +114,10 @@ export class SettingsHostedDevicesComponent {
                     this.invite.set(null);
                     this.inviteExpired.set(true);
                 }
-                if ((this.expanded() || (this.cloudflare() && this.invite())) && !this.busy())
+                if (
+                    (this.expanded() || (this.cloudflare() && this.invite())) &&
+                    !this.busy()
+                )
                     void this.readDevices();
             });
     }
@@ -269,17 +272,25 @@ export class SettingsHostedDevicesComponent {
             const invite = this.invite();
             const fragment = invite ? new URL(invite.url).hash : '';
             const inviteId = this.cloudflare()
-                ? new URLSearchParams(fragment.slice(1)).get('invite') ?? undefined
+                ? (new URLSearchParams(fragment.slice(1)).get('invite') ??
+                  undefined)
                 : undefined;
-            const snapshot = await this.request({ action: 'list', ...(inviteId ? { inviteId } : {}) });
+            const snapshot = await this.request({
+                action: 'list',
+                ...(inviteId ? { inviteId } : {}),
+            });
             if (this.destroyRef.destroyed) return;
             if (
-                invite && this.invite() === invite &&
+                invite &&
+                this.invite() === invite &&
                 ((inviteId && snapshot.inviteActive === false) ||
-                    snapshot.pending.some(({ inviteId }) => fragment === `#${inviteId}`))
+                    snapshot.pending.some(
+                        ({ inviteId }) => fragment === `#${inviteId}`
+                    ))
             ) {
                 this.invite.set(null);
-                if (this.message() === 'HOSTED_SERVER.PAIR_LINK_COPIED') this.message.set('');
+                if (this.message() === 'HOSTED_SERVER.PAIR_LINK_COPIED')
+                    this.message.set('');
             }
             this.list.set(snapshot);
             this.listFailed.set(false);

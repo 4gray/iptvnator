@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS = {
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     updateChannel: 'stable',
+    checkForUpdatesOnStartup: true,
     showExternalPlaybackBar: true,
     stripCountryPrefix: false,
     theme: Theme.SystemTheme,

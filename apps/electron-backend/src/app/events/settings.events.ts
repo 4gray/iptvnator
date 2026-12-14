@@ -23,7 +23,10 @@ import {
 import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { applyParentalLockState } from './parental-lock.events';
-import { persistAppUpdateChannel } from '../services/app-update-channel';
+import {
+    persistAppUpdateChannel,
+    persistAppUpdateCheckOnStartup,
+} from '../services/app-update-channel';
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
@@ -126,6 +129,11 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
     // exists; a change re-points the running updater immediately.
     if (arg.updateChannel !== undefined) {
         persistAppUpdateChannel(arg.updateChannel);
+    }
+
+    // Read on the next launch, before the renderer exists.
+    if (arg.checkForUpdatesOnStartup !== undefined) {
+        persistAppUpdateCheckOnStartup(arg.checkForUpdatesOnStartup);
     }
 
     // Handle remote control settings

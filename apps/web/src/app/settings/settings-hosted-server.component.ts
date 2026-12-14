@@ -15,6 +15,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { timer } from 'rxjs';
 import {
@@ -84,6 +85,7 @@ class HostedServerDrafts {
         MatButtonModule,
         MatCheckboxModule,
         MatFormFieldModule,
+        MatIconModule,
         MatInputModule,
         MatSelectModule,
         RadioGroupDirective,
@@ -123,7 +125,8 @@ export class SettingsHostedServerComponent {
     readonly errorLabel = computed(() => {
         const statusError = this.status().error;
         return (
-            this.error() || (statusError ? SERVER_ERROR_LABELS[statusError] : '')
+            this.error() ||
+            (statusError ? SERVER_ERROR_LABELS[statusError] : '')
         );
     });
     readonly feedback = signal('');
@@ -148,7 +151,11 @@ export class SettingsHostedServerComponent {
         const status = this.status();
         const mode = status.mode;
         return ACCESS_MODE_LABELS[
-            mode && mode !== 'proxy' ? mode : status.httpsOrigin ? 'https' : 'lan'
+            mode && mode !== 'proxy'
+                ? mode
+                : status.httpsOrigin
+                  ? 'https'
+                  : 'lan'
         ];
     });
     readonly canPair = computed(
@@ -317,9 +324,12 @@ export class SettingsHostedServerComponent {
             if (!this.initialized) {
                 this.initialized = true;
                 const savedMode = status.configuration?.mode;
-                const supportedMode = savedMode === 'proxy'
-                    ? status.savedConfigurations?.https ? 'https' : 'lan'
-                    : savedMode ?? 'lan';
+                const supportedMode =
+                    savedMode === 'proxy'
+                        ? status.savedConfigurations?.https
+                            ? 'https'
+                            : 'lan'
+                        : (savedMode ?? 'lan');
                 this.showMode(this.drafts.mode ?? supportedMode, status);
             }
         } catch {
@@ -346,19 +356,24 @@ export class SettingsHostedServerComponent {
     }
 
     private showMode(mode: Mode, status: HostedServerStatus): void {
-        const config = status.configuration?.mode === mode
-            ? status.configuration
-            : status.savedConfigurations?.[mode];
+        const config =
+            status.configuration?.mode === mode
+                ? status.configuration
+                : status.savedConfigurations?.[mode];
         const draft = this.drafts.values.get(mode);
         const tls = config && config.mode !== 'lan' ? config : undefined;
         const tunnel = config?.mode === 'cloudflare' ? config : undefined;
         this.mode.set(mode);
-        const defaultAddress = mode === 'lan'
-            ? status.lanAddress ?? status.availableAddresses?.[0] ?? ''
-            : '';
-        this.address.set(draft?.address ?? (config && 'address' in config
-            ? config.address
-            : defaultAddress));
+        const defaultAddress =
+            mode === 'lan'
+                ? (status.lanAddress ?? status.availableAddresses?.[0] ?? '')
+                : '';
+        this.address.set(
+            draft?.address ??
+                (config && 'address' in config
+                    ? config.address
+                    : defaultAddress)
+        );
         this.origin.set(draft?.origin ?? tls?.origin ?? '');
         this.certificate.set(draft?.certificate ?? tls?.certificatePath ?? '');
         this.key.set(draft?.key ?? tls?.keyPath ?? '');

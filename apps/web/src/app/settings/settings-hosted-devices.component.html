@@ -1,14 +1,15 @@
-<section class="settings-section" aria-labelledby="hosted-devices-title">
-    <div class="settings-section__header">
-        <h3 id="hosted-devices-title">
-            {{ 'HOSTED_SERVER.PAIRED_DEVICES' | translate }}
-        </h3>
-        <div class="settings-section__actions">
+<div class="hosted-devices" role="group" aria-labelledby="hosted-devices-title">
+    <div class="setting-item hosted-devices__head">
+        <div class="setting-item__meta">
+            <h4 id="hosted-devices-title">
+                {{ 'HOSTED_SERVER.PAIRED_DEVICES' | translate }}
+            </h4>
+        </div>
+        <div class="setting-item__control inline-actions">
             @if (lanAvailable() || pairingUnavailableReason()) {
                 <button
                     mat-flat-button
                     type="button"
-                    class="settings-primary-button"
                     [disabled]="busy() || !lanAvailable()"
                     [attr.aria-describedby]="
                         pairingUnavailableReason()
@@ -51,7 +52,7 @@
         expanded() ||
         message() ||
         httpsOrigin();
-    <div class="settings-card" [hidden]="!hasCardContent">
+    <div class="hosted-devices__body" [hidden]="!hasCardContent">
         @if (pairingUnavailableReason(); as reason) {
             <div class="setting-item">
                 <div class="setting-item__meta">
@@ -82,7 +83,7 @@
                             data-test-id="hosted-device-pair-qr"
                             elementType="svg"
                             [qrdata]="pairing.url"
-                            [width]="216"
+                            [width]="168"
                             [margin]="4"
                             [attr.aria-label]="
                                 'HOSTED_SERVER.PAIR_QR_LABEL' | translate
@@ -412,4 +413,4 @@
             </div>
         }
     </div>
-</section>
+</div>

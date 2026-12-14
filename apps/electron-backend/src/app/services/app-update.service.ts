@@ -90,6 +90,8 @@ export interface AppUpdateServiceOptions {
     releaseFetcher?: ReleaseFetcher;
     /** Persisted update channel at startup; `setChannel` follows later saves. */
     channel?: AppUpdateChannel;
+    /** Read at launch: `false` skips the startup check (manual checks still run). */
+    checkOnStartup?: () => boolean;
     /**
      * Runs right before `quitAndInstall()`. Lets the unsaved-settings close
      * guard stand down for the updater-driven window close, which on macOS
@@ -298,7 +300,7 @@ export class AppUpdateService {
     }
 
     async checkForUpdatesOnStartup(): Promise<ElectronBridgeAppUpdateStatus> {
-        if (!this.isPackaged) {
+        if (!this.isPackaged || this.options.checkOnStartup?.() === false) {
             return this.getStatus();
         }
 

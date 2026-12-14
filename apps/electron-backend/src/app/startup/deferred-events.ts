@@ -42,6 +42,7 @@ import { registerConnectivityGuardHandlers } from '../events/connectivity-guard.
 import { AppUpdateService } from '../services/app-update.service';
 import {
     onAppUpdateChannelChange,
+    readStoredAppUpdateCheckOnStartup,
     readStoredAppUpdateChannel,
 } from '../services/app-update-channel';
 import {
@@ -74,6 +75,7 @@ export function bootstrapDeferredEvents(
         app,
         appVersion: context.appVersion,
         channel: readStoredAppUpdateChannel(),
+        checkOnStartup: readStoredAppUpdateCheckOnStartup,
         getMainWindow: () => App.mainWindow,
         updater: () => autoUpdater,
         // quitAndInstall() closes the windows before 'before-quit' fires
