@@ -160,6 +160,21 @@ describe('AppUpdateNotificationPanelComponent', () => {
         ).not.toBeNull();
     });
 
+    it('still closes the card for this session when storage is unavailable', async () => {
+        const setItem = jest
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(() => {
+                throw new Error('quota');
+            });
+        await showUpdate(availableStatus);
+
+        fixture.componentInstance.dismiss();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.isVisible()).toBe(false);
+        setItem.mockRestore();
+    });
+
     it('opens release notes without dismissing the notification', async () => {
         await showUpdate(availableStatus);
 
