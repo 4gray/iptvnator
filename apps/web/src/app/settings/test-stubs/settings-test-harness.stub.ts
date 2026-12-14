@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS = {
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     updateChannel: 'stable',
+    checkForUpdatesOnStartup: true,
     showExternalPlaybackBar: true,
     stripCountryPrefix: false,
     theme: Theme.SystemTheme,
@@ -268,10 +269,7 @@ export class MockSettingsStore {
 
     // Helper method for tests to modify settings
     _setSettings(newSettings: Partial<MockSettings>) {
-        this._settings.set({
-            ...this._settings(),
-            ...newSettings,
-        });
+        this._settings.set({ ...this._settings(), ...newSettings });
     }
 }
 

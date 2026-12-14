@@ -52,6 +52,13 @@ export const PARENTAL_LOCK_ENABLED = 'PARENTAL_LOCK_ENABLED';
 export const APP_UPDATE_CHANNEL = 'APP_UPDATE_CHANNEL';
 
 /**
+ * Whether the startup update check runs. Mirrored from
+ * `Settings.checkForUpdatesOnStartup` for the same reason as the channel;
+ * absent means on. Read and written only through `app-update-channel.ts`.
+ */
+export const APP_UPDATE_CHECK_ON_STARTUP = 'APP_UPDATE_CHECK_ON_STARTUP';
+
+/**
  * Local XMLTV files the EPG importer may read: every path the native picker
  * returned plus every hand-typed path the user allowed in the main-process
  * confirmation (`epg-local-source-authorizer.ts`). Owned by main, never by
@@ -111,6 +118,7 @@ export type StoreType = {
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [PARENTAL_LOCK_ENABLED]: boolean;
     [APP_UPDATE_CHANNEL]: AppUpdateChannel;
+    [APP_UPDATE_CHECK_ON_STARTUP]: boolean;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];
 };
 

@@ -1,3 +1,4 @@
+import { ABOUT_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-about';
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
 import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
@@ -362,50 +363,5 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.REMOVE_ALL_DESCRIPTION',
         keywords: ['reset', 'delete', 'remove', 'wipe', 'playlists'],
     },
-    {
-        id: 'version',
-        section: 'about',
-        labelKey: 'SETTINGS.VERSION',
-        descriptionKey: 'SETTINGS.VERSION_DESCRIPTION',
-        keywords: ['version', 'build', 'commit'],
-    },
-    {
-        id: 'app-update',
-        section: 'about',
-        labelKey: 'SETTINGS.APP_UPDATE_TITLE',
-        descriptionKey: 'SETTINGS.APP_UPDATE_DESCRIPTION',
-        keywords: ['update', 'upgrade', 'release', 'download', 'install'],
-        requires: ['desktop'],
-        fallbackId: 'version',
-    },
-    {
-        id: 'app-update-channel',
-        section: 'about',
-        labelKey: 'SETTINGS.APP_UPDATE_CHANNEL',
-        descriptionKey: 'SETTINGS.APP_UPDATE_CHANNEL_DESCRIPTION',
-        keywords: ['update', 'nightly', 'stable', 'channel', 'prerelease'],
-        requires: ['desktop'],
-        fallbackId: 'version',
-    },
-    {
-        id: 'tmdb-credits',
-        section: 'about',
-        labelKey: 'SETTINGS.TMDB_CREDITS',
-        descriptionKey: 'SETTINGS.TMDB_ATTRIBUTION',
-        keywords: ['tmdb', 'credits', 'attribution'],
-    },
-    {
-        id: 'community',
-        section: 'about',
-        labelKey: 'SETTINGS.COMMUNITY',
-        descriptionKey: 'SETTINGS.COMMUNITY_DESCRIPTION',
-        keywords: ['github', 'telegram', 'help', 'feedback', 'bug'],
-    },
-    {
-        id: 'support',
-        section: 'about',
-        labelKey: 'SETTINGS.SUPPORT_TITLE',
-        descriptionKey: 'SETTINGS.SUPPORT_DESCRIPTION',
-        keywords: ['donate', 'sponsor', 'support'],
-    },
+    ...ABOUT_SETTINGS_SEARCH_ENTRIES,
 ];

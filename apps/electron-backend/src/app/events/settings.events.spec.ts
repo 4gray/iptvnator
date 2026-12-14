@@ -54,6 +54,7 @@ jest.mock('electron', () => ({
 
 jest.mock('../services/store.service', () => ({
     APP_UPDATE_CHANNEL: STORE_KEYS.APP_UPDATE_CHANNEL,
+    APP_UPDATE_CHECK_ON_STARTUP: 'APP_UPDATE_CHECK_ON_STARTUP',
     EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
@@ -302,6 +303,26 @@ describe('SETTINGS_UPDATE', () => {
             [STORE_KEYS.APP_UPDATE_CHANNEL, 'stable'],
         ]);
         expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('mirrors the startup update check and reads only an explicit false as off', async () => {
+        const channelModule = await import('../services/app-update-channel');
+
+        settingsUpdateHandler({}, { checkForUpdatesOnStartup: false });
+        settingsUpdateHandler(
+            {},
+            { checkForUpdatesOnStartup: 'no' as unknown as boolean }
+        );
+
+        expect(mockStoreSet.mock.calls).toEqual([
+            ['APP_UPDATE_CHECK_ON_STARTUP', false],
+            ['APP_UPDATE_CHECK_ON_STARTUP', true],
+        ]);
+
+        mockStoreGet.mockReturnValueOnce(false);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(false);
+        mockStoreGet.mockReturnValueOnce(undefined);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(true);
     });
 
     it('reconciles an enabled remote-control update with the stored port', () => {

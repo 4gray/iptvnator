@@ -216,6 +216,13 @@ export interface Settings {
      * stable release exists.
      */
     updateChannel?: AppUpdateChannel;
+    /**
+     * Desktop: look for a new release once at launch. Electron only; a
+     * missing value means `true`. Mirrored into the main-process config on
+     * Save because the startup check runs before any renderer exists. The
+     * manual check in Settings → About keeps working when this is off.
+     */
+    checkForUpdatesOnStartup?: boolean;
     /** Show the desktop footer bar for external playback status */
     showExternalPlaybackBar?: boolean;
     /** Strip country/group prefixes like "US | " or "UK - " from channel names */
