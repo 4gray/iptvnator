@@ -27,12 +27,8 @@ export function toStalkerPlaylistIdentityFields(
         ...(identity.serialNumber
             ? { stalkerSerialNumber: identity.serialNumber }
             : {}),
-        ...(identity.deviceId1
-            ? { stalkerDeviceId1: identity.deviceId1 }
-            : {}),
-        ...(identity.deviceId2
-            ? { stalkerDeviceId2: identity.deviceId2 }
-            : {}),
+        ...(identity.deviceId1 ? { stalkerDeviceId1: identity.deviceId1 } : {}),
+        ...(identity.deviceId2 ? { stalkerDeviceId2: identity.deviceId2 } : {}),
         ...(identity.signature1
             ? { stalkerSignature1: identity.signature1 }
             : {}),
@@ -80,4 +76,21 @@ export function toStalkerImportFeedback(error: unknown): StalkerImportFeedback {
             ? { portalText: portalError.portalText }
             : {}),
     };
+}
+
+/** The portal's host, or '' when the address does not parse yet. */
+export function stalkerDefaultTitle(url: string | null): string {
+    try {
+        return new URL((url ?? '').trim()).hostname;
+    } catch {
+        return '';
+    }
+}
+
+/** The typed title, else the portal's host, else the address as typed. */
+export function stalkerPlaylistTitle(
+    title: string | null,
+    portalUrl: string
+): string {
+    return title?.trim() || stalkerDefaultTitle(portalUrl) || portalUrl;
 }

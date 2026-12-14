@@ -221,18 +221,32 @@ app-dialog-shell {
     }
 }
 
-// Phone: one full-width action per row, in DOM order.
+// Phone: the actions stay one row, so the footer does not eat a third of
+// the screen. The filled actions share the width, ghost actions keep their
+// own; a row that still does not fit wraps in DOM order. A dismiss that the
+// header close and swipe already cover can opt out with
+// `.app-dialog__dismiss`.
 @include bp.width-below(phone-sm) {
     .app-dialog__footer {
-        flex-direction: column;
-        align-items: stretch;
+        flex-flow: row wrap;
+        align-items: center;
 
         .app-dialog__footer-spacer {
             display: none;
         }
 
         .mat-mdc-button-base {
-            width: 100%;
+            flex: 0 0 auto;
+        }
+
+        .mat-mdc-unelevated-button,
+        .mat-mdc-raised-button,
+        .app-dialog__secondary {
+            flex: 1 1 auto;
+        }
+
+        .app-dialog__dismiss {
+            display: none;
         }
     }
 }

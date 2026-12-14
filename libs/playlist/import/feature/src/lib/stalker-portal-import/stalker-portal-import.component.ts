@@ -9,7 +9,7 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
     FormControl,
     FormGroup,
@@ -24,6 +24,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Store } from '@ngrx/store';
+import { map } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
@@ -47,6 +48,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 import {
+    stalkerDefaultTitle,
+    stalkerPlaylistTitle,
     type StalkerImportFeedback,
     toStalkerImportFeedback,
     toStalkerPlaylistIdentityFields,
@@ -91,7 +94,7 @@ export class StalkerPortalImportComponent {
 
     readonly form = new FormGroup({
         _id: new FormControl(createRandomId()),
-        title: new FormControl('', [Validators.required]),
+        title: new FormControl(''), // Optional: empty saves the portal host.
         macAddress: new FormControl('', [
             Validators.required,
             validateStalkerMacAddressControl,
@@ -119,8 +122,16 @@ export class StalkerPortalImportComponent {
 
     readonly isLoading = signal(false);
 
+    /** The title a source gets when the field is left empty. */
+    readonly defaultTitle = toSignal(
+        this.form.controls.portalUrl.valueChanges.pipe(
+            map(stalkerDefaultTitle)
+        ),
+        { initialValue: '' }
+    );
+
     /**
-     * Why the last import was refused, shown under the portal URL the same
+     * Why the last import was refused, shown under the MAC address the same
      * way the Xtream form shows its connection test. Outcomes that close the
      * dialog (added, added without validation) use a snackbar instead,
      * because an inline message would vanish with the form.
@@ -546,6 +557,7 @@ export class StalkerPortalImportComponent {
 
             const playlist: Playlist = {
                 ...playlistFormValue,
+                title: stalkerPlaylistTitle(formValue.title, originalUrl),
                 // Canonical form, so the stored MAC is the one that was
                 // validated against the portal a moment ago.
                 macAddress,

@@ -54,9 +54,18 @@
                     >
                         <mat-icon>content_copy</mat-icon>
                     </button>
-                    <button mat-flat-button type="button" (click)="onClose()">
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="player-shell__close"
+                        [attr.aria-label]="'PORTALS.CLOSE_PLAYER' | translate"
+                        [matTooltip]="'PORTALS.CLOSE_PLAYER' | translate"
+                        (click)="onClose()"
+                    >
                         <mat-icon>close</mat-icon>
-                        {{ 'PORTALS.CLOSE_PLAYER' | translate }}
+                        <span class="player-shell__close-label">{{
+                            'PORTALS.CLOSE_PLAYER' | translate
+                        }}</span>
                     </button>
                 </div>
             </div>

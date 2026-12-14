@@ -133,7 +133,12 @@
             </button>
         </div>
         <div appDialogFooter>
-            <button mat-button type="button" (click)="closeDialog()">
+            <button
+                mat-button
+                type="button"
+                class="app-dialog__dismiss"
+                (click)="closeDialog()"
+            >
                 {{ 'CANCEL' | translate }}
             </button>
             @switch (playlistType()) {

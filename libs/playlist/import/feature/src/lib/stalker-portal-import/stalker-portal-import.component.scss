@@ -24,3 +24,27 @@ form {
     font-size: var(--app-text-xs);
     line-height: 1.45;
 }
+
+// The portal's refusal: tinted like an error, with an icon, under the
+// identity it was produced for, so it never reads as a field hint.
+.stalker-feedback {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: var(--app-space-2);
+    margin: var(--app-space-1) 0 var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-3);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--app-status-danger) 12%, transparent);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.stalker-feedback__icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    line-height: 18px;
+    color: var(--app-status-danger);
+}

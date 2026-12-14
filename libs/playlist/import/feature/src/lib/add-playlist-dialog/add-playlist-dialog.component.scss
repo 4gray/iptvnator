@@ -73,16 +73,40 @@
     color: var(--apd-body);
 }
 
+// Phones: the six methods become one row of chips that scrolls sideways,
+// so the choice takes one line instead of a third of the screen.
 @include bp.width-below(phone) {
     .apd-method-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
+        display: flex;
+        gap: var(--app-space-1-5);
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+        // Room for the focus ring, which the scroller would clip.
+        padding: 2px;
+        margin-inline: -2px;
 
-@media (max-width: 360px) {
-    // Give longer translated names the full button width on small screens.
-    .apd-method__icon {
-        display: none;
+        &::-webkit-scrollbar {
+            display: none;
+        }
+    }
+
+    .apd-method {
+        flex: none;
+        min-height: 44px;
+        padding: 0 var(--app-space-3);
+        border-radius: 10px;
+        scroll-snap-align: start;
+    }
+
+    .apd-method__title {
+        white-space: nowrap;
+        overflow-wrap: normal;
+    }
+
+    .apd-method-help {
+        margin-bottom: var(--app-space-3);
     }
 }
 

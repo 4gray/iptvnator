@@ -1329,7 +1329,7 @@ describe('StalkerPortalImportComponent form', () => {
         expect(toggle.getAttribute('aria-pressed')).toBe('false');
     });
 
-    it('shows a refusal inline under the portal URL and scrolls it into view', async () => {
+    it('shows a refusal inline under the portal identity and scrolls it into view', async () => {
         const scrollIntoView = jest.fn();
         Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
             configurable: true,
@@ -1358,7 +1358,9 @@ describe('StalkerPortalImportComponent form', () => {
         );
         expect(status.getAttribute('aria-live')).toBe('polite');
         expect(
-            status.previousElementSibling?.querySelector('#portalUrl')
+            status
+                .closest('.stalker-feedback')
+                ?.previousElementSibling?.querySelector('#macAddress')
         ).not.toBeNull();
         expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });

@@ -1,4 +1,5 @@
 @use '../../../../styles/app-controls' as controls;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
     display: block;
@@ -164,16 +165,44 @@
         padding: 14px;
     }
 
-    .player-shell__title-row {
-        grid-template-columns: minmax(0, 1fr);
-        align-items: stretch;
+    .player-shell__actions {
+        flex-wrap: nowrap;
+        gap: var(--app-space-1);
     }
 
-    .player-shell__actions {
-        justify-content: flex-start;
+    // Close shrinks to an icon beside the title instead of taking a row.
+    .player-shell__actions > .mat-mdc-unelevated-button.player-shell__close {
+        width: 40px;
+        min-width: 40px;
+        padding: 0;
+
+        .mat-icon {
+            margin: 0;
+        }
+    }
+
+    .player-shell__close-label {
+        display: none;
     }
 
     .player-shell__viewport {
         min-height: 220px;
+    }
+}
+
+// Phones: the card's frame, fill and padding come off so the picture gets
+// the screen's width. A narrow pane on a desktop window keeps its card.
+@include bp.width-below(phone) {
+    .player-shell {
+        gap: var(--app-space-3);
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .player-shell__viewport {
+        min-height: 0;
+        border-radius: 10px;
     }
 }

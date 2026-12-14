@@ -1,10 +1,4 @@
 <form [formGroup]="form">
-    <mat-form-field class="w-full">
-        <mat-label for="title">{{
-            'HOME.XTREAM_PLAYLIST.TITLE' | translate
-        }}</mat-label>
-        <input matInput type="text" id="title" formControlName="title" />
-    </mat-form-field>
     <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label for="portalUrl">{{
             'HOME.STALKER_PORTAL.SERVER_URL' | translate
@@ -20,17 +14,6 @@
             'HOME.STALKER_PORTAL.URL_VALIDATION_ERROR' | translate
         }}</mat-error>
     </mat-form-field>
-    @if (feedback(); as message) {
-        <p #feedbackMessage role="status" aria-live="polite">
-            {{ message.key | translate }}
-            @if (message.portalText) {
-                {{
-                    'HOME.STALKER_PORTAL.PORTAL_MESSAGE'
-                        | translate: { message: message.portalText }
-                }}
-            }
-        </p>
-    }
     <mat-form-field class="w-full" subscriptSizing="dynamic">
         <mat-label for="macAddress">{{
             'HOME.STALKER_PORTAL.MAC_ADDRESS' | translate
@@ -54,6 +37,35 @@
         <mat-error>{{
             'HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR' | translate
         }}</mat-error>
+    </mat-form-field>
+    @if (feedback(); as message) {
+        <p class="stalker-feedback">
+            <mat-icon class="stalker-feedback__icon" aria-hidden="true"
+                >error</mat-icon
+            >
+            <span #feedbackMessage role="status" aria-live="polite">
+                {{ message.key | translate }}
+                @if (message.portalText) {
+                    {{
+                        'HOME.STALKER_PORTAL.PORTAL_MESSAGE'
+                            | translate: { message: message.portalText }
+                    }}
+                }
+            </span>
+        </p>
+    }
+    <!-- The label stays up so the default title shows as the placeholder. -->
+    <mat-form-field class="w-full" floatLabel="always">
+        <mat-label for="title">{{
+            'HOME.XTREAM_PLAYLIST.TITLE' | translate
+        }}</mat-label>
+        <input
+            matInput
+            type="text"
+            id="title"
+            formControlName="title"
+            [placeholder]="defaultTitle()"
+        />
     </mat-form-field>
     <details
         class="app-dialog-disclosure"

@@ -117,11 +117,21 @@ for (const language of ['en', 'ru']) {
                 }
                 await expect(copy).toHaveCSS('width', '40px');
                 await expect(shell).toHaveCSS('background-image', 'none');
+                const narrow = width < 640;
+                // A phone drops the card so the picture gets the width, and
+                // Close shrinks to an icon beside the title.
+                if (narrow) {
+                    await expect(close).toHaveCSS('width', '40px');
+                }
                 // Match the shared widget and heading palette in m3-theme.scss.
                 // Fixed expectations catch a panel stuck in the opposite theme.
                 await expect(shell).toHaveCSS(
                     'background-color',
-                    dark ? 'rgb(30, 35, 48)' : 'rgb(255, 255, 255)'
+                    narrow
+                        ? 'rgba(0, 0, 0, 0)'
+                        : dark
+                          ? 'rgb(30, 35, 48)'
+                          : 'rgb(255, 255, 255)'
                 );
                 await expect(heading).toHaveCSS(
                     'color',
