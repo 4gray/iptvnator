@@ -12,7 +12,7 @@ import {
     ContentRailShellComponent,
 } from '@iptvnator/portal/shared/ui';
 import { toXtreamRecentlyAddedTimestamp } from '@iptvnator/shared/interfaces';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
 
 interface RecentlyAddedItem {

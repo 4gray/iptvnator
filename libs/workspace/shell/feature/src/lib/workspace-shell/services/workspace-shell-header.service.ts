@@ -13,7 +13,6 @@ import {
     WorkspaceHeaderAction,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     isStalkerAccountPlaylist,
     isXtreamAccountPlaylist,
@@ -25,11 +24,12 @@ import {
 } from '@iptvnator/workspace/shell/util';
 import { WorkspaceHeaderSidebarToggle } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 
 @Injectable()
 export class WorkspaceShellHeaderService {
     private readonly router = inject(Router);
-    private readonly xtreamStore = inject(XtreamStore);
+    private readonly portalStores = inject(WorkspacePortalStoresService);
     private readonly workspaceActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly translate = inject(TranslateService);
     private readonly dialog = inject(MatDialog);
@@ -206,15 +206,18 @@ export class WorkspaceShellHeaderService {
         if (isXtreamAccountPlaylist(playlist)) {
             const isActivePlaylist =
                 this.routeState.activePlaylist()?._id === playlist._id;
+            // The active Xtream playlist's route has loaded the store.
+            const xtreamStore = isActivePlaylist
+                ? this.portalStores.xtream()
+                : null;
             const data: WorkspaceAccountInfoData = {
                 // Stream counts describe the loaded portal session, so they
                 // only apply when the dialog targets the active playlist.
-                ...(isActivePlaylist
+                ...(xtreamStore
                     ? {
-                          vodStreamsCount: this.xtreamStore.vodStreams().length,
-                          liveStreamsCount:
-                              this.xtreamStore.liveStreams().length,
-                          seriesCount: this.xtreamStore.serialStreams().length,
+                          vodStreamsCount: xtreamStore.vodStreams().length,
+                          liveStreamsCount: xtreamStore.liveStreams().length,
+                          seriesCount: xtreamStore.serialStreams().length,
                       }
                     : {}),
                 playlist: {

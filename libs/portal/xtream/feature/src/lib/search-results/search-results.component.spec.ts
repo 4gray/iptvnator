@@ -4,11 +4,11 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { DatabaseService } from '@iptvnator/services';
 import { SearchResultsComponent } from './search-results.component';
+import { XtreamContentItem } from '@iptvnator/portal/xtream/data-access';
 import {
     SearchFilters,
-    XtreamContentItem,
     XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+} from '@iptvnator/portal/xtream/data-access/store';
 import { GlobalSearchResult } from '@iptvnator/shared/interfaces';
 
 jest.mock('@iptvnator/portal/shared/ui', () => ({

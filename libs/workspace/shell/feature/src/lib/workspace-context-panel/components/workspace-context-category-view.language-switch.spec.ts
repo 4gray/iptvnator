@@ -5,8 +5,8 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     StalkerItvCacheService,
     StalkerSessionService,
-    withStalkerContent,
 } from '@iptvnator/portal/stalker/data-access';
+import { withStalkerContent } from '@iptvnator/portal/stalker/data-access/store';
 import { DataService, ParentalLockService } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { WorkspaceContextCategoryViewComponent } from './workspace-context-category-view.component';

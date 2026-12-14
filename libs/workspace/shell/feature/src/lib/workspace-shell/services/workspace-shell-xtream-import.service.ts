@@ -1,7 +1,6 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
 import {
     RuntimeCapabilitiesService,
     injectTranslationTick,
@@ -22,10 +21,12 @@ import {
     formatLocalizedNumber,
 } from './helpers/workspace-shell-import-labels';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 
 @Injectable()
 export class WorkspaceShellXtreamImportService {
-    private readonly xtreamStore = inject(XtreamStore);
+    // `null` until an Xtream route loads the store: then nothing imports.
+    private readonly xtreamStore = inject(WorkspacePortalStoresService).xtream;
     private readonly playlistRefreshAction = inject(
         PlaylistRefreshActionService
     );
@@ -38,8 +39,8 @@ export class WorkspaceShellXtreamImportService {
     isSourceBusy(playlistId: string): boolean {
         return (
             this.refreshPreparation()?.playlistId === playlistId ||
-            (this.xtreamStore.isImporting() &&
-                this.xtreamStore.playlistId() === playlistId)
+            (!!this.xtreamStore()?.isImporting() &&
+                this.xtreamStore()?.playlistId() === playlistId)
         );
     }
 
@@ -52,8 +53,12 @@ export class WorkspaceShellXtreamImportService {
         params?: Record<string, string | number>
     ): string => this.translate.instant(key, params);
 
-    readonly xtreamImportCount = this.xtreamStore.getImportCount;
-    readonly xtreamItemsToImport = this.xtreamStore.itemsToImport;
+    readonly xtreamImportCount = computed(
+        () => this.xtreamStore()?.getImportCount() ?? 0
+    );
+    readonly xtreamItemsToImport = computed(
+        () => this.xtreamStore()?.itemsToImport() ?? 0
+    );
     readonly refreshPreparation = this.playlistRefreshAction.refreshPreparation;
     readonly activeRefreshPreparation = computed(
         () => this.refreshPreparation() ?? null
@@ -62,22 +67,26 @@ export class WorkspaceShellXtreamImportService {
         const preparation = this.activeRefreshPreparation();
         return preparation
             ? (preparation.current ?? 0)
-            : this.xtreamStore.activeImportCurrentCount();
+            : (this.xtreamStore()?.activeImportCurrentCount() ?? 0);
     });
     readonly xtreamActiveItemsToImport = computed(() => {
         const preparation = this.activeRefreshPreparation();
         return preparation
             ? (preparation.total ?? 0)
-            : this.xtreamStore.activeImportTotalCount();
+            : (this.xtreamStore()?.activeImportTotalCount() ?? 0);
     });
-    readonly xtreamImportPhase = this.xtreamStore.currentImportPhase;
-    readonly isCancellingXtreamImport = this.xtreamStore.isCancellingImport;
+    readonly xtreamImportPhase = computed(
+        () => this.xtreamStore()?.currentImportPhase() ?? null
+    );
+    readonly isCancellingXtreamImport = computed(
+        () => this.xtreamStore()?.isCancellingImport() ?? false
+    );
 
     readonly canCancelXtreamImport = computed(
         () =>
             this.isElectron &&
-            Boolean(this.xtreamStore.activeImportSessionId()) &&
-            !this.xtreamStore.isCancellingImport()
+            Boolean(this.xtreamStore()?.activeImportSessionId()) &&
+            !this.isCancellingXtreamImport()
     );
     /** Whether the current route is waiting on an import or refresh. */
     private readonly isOverlayWanted = computed(() => {
@@ -116,7 +125,7 @@ export class WorkspaceShellXtreamImportService {
      * a refresh.
      */
     private readonly isOverlayImmediate = computed(() => {
-        if (this.xtreamStore.isImporting()) {
+        if (this.xtreamStore()?.isImporting()) {
             return true;
         }
         if (this.routeState.currentRoute().kind === 'dashboard') {
@@ -148,7 +157,7 @@ export class WorkspaceShellXtreamImportService {
     readonly xtreamImportTypeLabel = computed(() => {
         this.languageTick();
         return buildXtreamImportTypeLabel(
-            this.xtreamStore.activeImportContentType(),
+            this.xtreamStore()?.activeImportContentType() ?? null,
             this.translateText
         );
     });
@@ -186,9 +195,7 @@ export class WorkspaceShellXtreamImportService {
             return 'local';
         }
 
-        return buildXtreamImportPhaseTone(
-            this.xtreamStore.currentImportPhase()
-        );
+        return buildXtreamImportPhaseTone(this.xtreamImportPhase());
     });
 
     readonly xtreamImportSourceLabel = computed(() => {
@@ -211,7 +218,7 @@ export class WorkspaceShellXtreamImportService {
         }
 
         return buildXtreamImportPhaseLabel(
-            this.xtreamStore.currentImportPhase(),
+            this.xtreamImportPhase(),
             this.translateText
         );
     });
@@ -225,7 +232,7 @@ export class WorkspaceShellXtreamImportService {
         }
 
         return buildXtreamImportDetailLabel(
-            this.xtreamStore.currentImportPhase(),
+            this.xtreamImportPhase(),
             this.xtreamImportPhaseTone(),
             this.translateText
         );
@@ -249,8 +256,8 @@ export class WorkspaceShellXtreamImportService {
 
     readonly isImportRunning = computed(
         () =>
-            !this.xtreamStore.contentInitBlockReason() &&
-            Boolean(this.xtreamStore.activeImportSessionId())
+            !this.xtreamStore()?.contentInitBlockReason() &&
+            Boolean(this.xtreamStore()?.activeImportSessionId())
     );
     readonly isRefreshPreparationRunning = computed(() =>
         Boolean(this.activeRefreshPreparation())
@@ -261,6 +268,6 @@ export class WorkspaceShellXtreamImportService {
     }
 
     cancelXtreamImport(): void {
-        void this.xtreamStore.cancelImport();
+        void this.xtreamStore()?.cancelImport();
     }
 }

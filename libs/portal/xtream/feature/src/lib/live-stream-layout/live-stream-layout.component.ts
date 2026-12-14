@@ -60,11 +60,13 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
-    findCurrentEpgItem,
     XTREAM_DATA_SOURCE,
     XtreamUrlService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    findCurrentEpgItem,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access/store';
 import {
     EPG_GUIDE_SOURCE,
     EpgGuideComponent,

@@ -38,8 +38,8 @@ import {
 import {
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     buildUpNextRailItems,
     type PlaybackFallbackRequest,

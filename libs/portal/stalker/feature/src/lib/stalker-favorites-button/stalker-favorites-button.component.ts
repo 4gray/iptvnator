@@ -22,7 +22,7 @@ import {
     DetailIconButtonComponent,
     favoriteIcon,
 } from '@iptvnator/ui/components';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     matchesFavoriteById,
     normalizeStalkerSeriesFlag,

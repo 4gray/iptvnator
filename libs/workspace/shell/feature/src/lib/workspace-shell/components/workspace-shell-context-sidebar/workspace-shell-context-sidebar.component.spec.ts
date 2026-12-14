@@ -15,9 +15,10 @@ import {
     LiveLayoutSidebarStateService,
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { WorkspaceShellContextSidebarComponent } from './workspace-shell-context-sidebar.component';
 import { WorkspaceContextPanelLoader } from './workspace-context-panel-loader.service';
+import { loadProvidedPortalStores } from '../../services/portal-stores/portal-stores.testing';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceFavoriteFoldersPanelComponent } from '../../../workspace-context-panel/workspace-favorite-folders-panel.component';
 
@@ -141,6 +142,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         );
         liveSidebarService = TestBed.inject(LiveLayoutSidebarStateService);
         liveSidebarService.setState('portal', 'expanded');
+        await loadProvidedPortalStores({ xtream: true });
     });
 
     it('closes the phone drawer from its always-available close button', () => {

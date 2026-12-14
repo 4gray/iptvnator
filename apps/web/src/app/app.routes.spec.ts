@@ -13,6 +13,11 @@ class MockContextPanelLoader {
     );
 }
 
+class MockPortalStores {
+    readonly preloadXtream = jest.fn(() => Promise.resolve());
+    readonly preloadStalker = jest.fn(() => Promise.resolve());
+}
+
 describe('app routes', () => {
     let workspaceRoute: import('@angular/router').Route | undefined;
     let workspaceChildren: Array<{
@@ -68,6 +73,10 @@ describe('app routes', () => {
         jest.unstable_mockModule(
             '@iptvnator/workspace/shell/feature/context-panel-loader',
             () => ({ WorkspaceContextPanelLoader: MockContextPanelLoader })
+        );
+        jest.unstable_mockModule(
+            '@iptvnator/workspace/shell/feature/portal-stores',
+            () => ({ WorkspacePortalStoresService: MockPortalStores })
         );
 
         const appRoutes = await import('./app.routes');
@@ -297,10 +306,10 @@ describe('app routes', () => {
         ['Xtream', 'xtreams/:id'],
         ['Stalker', 'stalker/:id'],
     ])(
-        'resolves the %s routes only once the context panel has loaded',
+        'resolves the %s routes only once the context panel and the store have loaded',
         async (_name, path) => {
             TestBed.configureTestingModule({
-                providers: [MockContextPanelLoader],
+                providers: [MockContextPanelLoader, MockPortalStores],
             });
             const loader = TestBed.inject(MockContextPanelLoader);
             const route = workspaceChildren.find(
@@ -323,6 +332,17 @@ describe('app routes', () => {
             await new Promise((resolve) => setTimeout(resolve));
 
             expect(loader.load).toHaveBeenCalledTimes(1);
+            const stores = TestBed.inject(MockPortalStores);
+            expect(
+                path.startsWith('x')
+                    ? stores.preloadXtream
+                    : stores.preloadStalker
+            ).toHaveBeenCalledTimes(1);
+            expect(
+                path.startsWith('x')
+                    ? stores.preloadStalker
+                    : stores.preloadXtream
+            ).not.toHaveBeenCalled();
             expect(settled).toBe(false);
             MockContextPanelLoader.release();
             await expect(loaded).resolves.toEqual([{ path }]);
