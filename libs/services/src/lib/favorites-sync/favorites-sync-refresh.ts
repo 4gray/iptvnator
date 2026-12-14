@@ -21,12 +21,14 @@ export async function refreshFavorites(
     deliver: boolean
 ): Promise<void> {
     const generation = client.generation();
-    const known = JSON.stringify(client.contexts.get(sourceId));
     const source = await client.context(sourceId, generation);
     let cursor: string | undefined;
     const seen = new Set<string>();
-    // A poll that finds the same source and server state stays silent.
-    let changed = JSON.stringify(source) !== known;
+    // A poll that returns what this renderer already saw stays silent.
+    // Compared per client, not against the store: another window sharing
+    // it may have mirrored the change first.
+    const polled: unknown[] = [source];
+    let changed = false;
     do {
         const page = (await client.request(
             {
@@ -39,6 +41,7 @@ export async function refreshFavorites(
         )) as FavoriteList;
         if (!Array.isArray(page.entries))
             throw new Error('Invalid favorite list');
+        polled.push(page.entries);
         for (const entry of page.entries) {
             const remote = parseFavoriteAddress(entry.address);
             const address = {
@@ -89,6 +92,9 @@ export async function refreshFavorites(
             throw new Error('Invalid favorite cursor');
         if (cursor) seen.add(cursor);
     } while (cursor);
+    const fingerprint = JSON.stringify(polled);
+    if (client.observed.get(sourceId) !== fingerprint) changed = true;
+    client.observed.set(sourceId, fingerprint);
     if (deliver) await client.flush();
     if (changed) client.options.changed();
 }

@@ -190,6 +190,25 @@ describe('favorites polling', () => {
         await f.client.refresh('source');
         expect(f.options.changed).toHaveBeenCalledTimes(1);
     });
+    it('still invalidates a second window whose shared store another window already updated', async () => {
+        const f = fixture();
+        const key = favoriteAddressKey(address);
+        f.states.set(key, { revision: 1, member: true });
+        const second = new FavoritesSyncClient(f.local, {
+            ...f.options,
+            changed: jest.fn(),
+        });
+        await f.client.refresh('source');
+        await second.refresh('source');
+        (second.options.changed as jest.Mock).mockClear();
+
+        f.states.set(key, { revision: 2, member: false });
+        await f.client.refresh('source');
+        await second.refresh('source');
+        expect(second.options.changed).toHaveBeenCalledTimes(1);
+        await second.refresh('source');
+        expect(second.options.changed).toHaveBeenCalledTimes(1);
+    });
 });
 describe('favorites delivery and consent boundaries', () => {
     it.each([
