@@ -274,6 +274,14 @@ export interface PlaybackDiagnostic {
     readonly nativeErrorCode?: number;
     readonly nativeErrorMessage?: string;
     readonly httpStatus?: number;
+    /**
+     * A read of the stream after this failure was answered with 503 and an
+     * RFC 9209 `Proxy-Status` field reporting `connection_limit_reached`:
+     * every stream the provider allows was in use at that moment. That is
+     * what a retry would meet, not proof of why the first attempt failed.
+     * Never set from the status alone.
+     */
+    readonly connectionLimitReached?: true;
     readonly nativeErrorType?: string;
     readonly vhs?: VhsPlaybackEvidence;
     readonly hls?: HlsPlaybackEvidence;

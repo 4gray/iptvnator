@@ -1254,6 +1254,10 @@
         "LICENSE_RESPONSE_REJECTED": "Il modulo DRM ha rifiutato la risposta della licenza. Contatta il fornitore per verificarla.",
         "LICENSE_SERVER_MISSING": "Nessun server di licenze è configurato per questo flusso protetto. Richiedi al fornitore le impostazioni di riproduzione.",
         "SEGMENT_ACCESS_DENIED": "Il server ha negato l’accesso ai segmenti multimediali. Verifica i diritti di riproduzione con il fornitore.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Tutti i flussi sono in uso",
+            "DESCRIPTION": "Interrompi un altro flusso o riprova più tardi."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Copia diagnostica",
         "REPORT_COPIED": "Diagnostica copiata",
         "COPY_FAILED": "Copia non riuscita. Riprova.",

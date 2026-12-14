@@ -24,6 +24,7 @@ import type {
 import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
 import type { WebPlayerApplicationToken } from './web-player-application-state';
 import { createWebPlayerRecommendations } from './web-player-recovery-policy';
+import { isGenericStartupFailure } from './web-player-source-sniff';
 
 export interface WebPlayerRecoveryControllerDeps {
     readonly recoverySession: PlaybackRecoverySession;
@@ -45,11 +46,12 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly managedExternalPlayersAvailable: () => boolean;
     /**
      * Live Auto HLS -> TS (`true`), then a restart with the engine the bytes
-     * name (`'deferred'`: `reportOriginal` runs if no restart follows).
+     * name (`'deferred'`: `reportOriginal` runs if no restart follows, with
+     * the connection limit the stream read met, if it met one).
      */
     readonly tryFormatRecovery?: (
         issue: PlaybackDiagnostic,
-        reportOriginal: () => void
+        reportOriginal: (limit?: PlaybackDiagnostic) => void
     ) => boolean | 'deferred';
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
     readonly emitExternalFallbackRequested: (
@@ -215,9 +217,22 @@ export class WebPlayerRecoveryController {
             this.clearDiagnostic();
             return;
         }
-        const format = this.deps.tryFormatRecovery?.(issue, () =>
-            this.handlePlaybackIssue(issue, binding)
-        );
+        // No other format recovers a confirmed connection limit, and the
+        // engine repeating its generic startup error must not replace it.
+        // Later evidence of its own (a decode failure, an HTTP status) does;
+        // a retry, a switch or a start clears it first.
+        const atLimit = issue.connectionLimitReached;
+        if (
+            this.visiblePlaybackDiagnostic()?.connectionLimitReached &&
+            isGenericStartupFailure(issue)
+        ) {
+            return;
+        }
+        const format =
+            !atLimit &&
+            this.deps.tryFormatRecovery?.(issue, (limit = issue) =>
+                this.handlePlaybackIssue(limit, binding)
+            );
         if (format === 'deferred') {
             return;
         }

@@ -10,7 +10,12 @@
         @if (android) {
             <header class="web-player-diagnostic__android-header">
                 <mat-icon aria-hidden="true">warning</mat-icon>
-                <h2>{{ getDiagnosticTitleKey(issue) | translate }}</h2>
+                <h2>
+                    {{
+                        diagnosticCauseTitleKey() ??
+                            getDiagnosticTitleKey(issue) | translate
+                    }}
+                </h2>
             </header>
         } @else {
             <div class="web-player-diagnostic__badge">

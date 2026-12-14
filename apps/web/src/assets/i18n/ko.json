@@ -1254,6 +1254,10 @@
         "LICENSE_RESPONSE_REJECTED": "DRM 모듈이 라이선스 응답을 거부했습니다. 라이선스 확인을 위해 제공업체에 문의하세요.",
         "LICENSE_SERVER_MISSING": "이 보호된 스트림에 라이선스 서버가 설정되지 않았습니다. 제공업체에 재생 설정을 요청하세요.",
         "SEGMENT_ACCESS_DENIED": "서버가 미디어 세그먼트 접근을 거부했습니다. 제공업체에 재생 권한을 확인하세요.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "모든 스트림이 사용 중입니다",
+            "DESCRIPTION": "다른 스트림을 중지하거나 나중에 다시 시도하세요."
+        },
         "ACTION_COPY_DIAGNOSTIC": "진단 정보 복사",
         "REPORT_COPIED": "진단 정보가 복사되었습니다",
         "COPY_FAILED": "복사하지 못했습니다. 다시 시도하세요.",

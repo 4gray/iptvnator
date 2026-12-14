@@ -36,6 +36,7 @@ import {
     getDiagnosticDescriptionKey,
     getDiagnosticDetails,
     getDiagnosticMeta,
+    getDiagnosticCauseTitleKey,
     getDiagnosticTitleKey,
 } from './playback-diagnostic-view.util';
 import {
@@ -220,7 +221,12 @@ export class PlaybackDiagnosticPanelComponent {
     readonly hasExternalPlayerRecommendation = computed(() =>
         this.recommendations().some(isExternalPlayerRecommendation)
     );
+    readonly diagnosticCauseTitleKey = computed(() =>
+        getDiagnosticCauseTitleKey(this.diagnostic())
+    );
     readonly diagnosticHeadlineKey = computed(() => {
+        const cause = this.diagnosticCauseTitleKey();
+        if (cause) return cause;
         if (this.hasExternalPlayerRecommendation()) {
             return 'PLAYBACK_DIAGNOSTICS.NATIVE_FALLBACK_TITLE';
         }

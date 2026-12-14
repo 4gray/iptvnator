@@ -31,6 +31,8 @@ const TS: StreamHead = {
     })(),
 };
 
+const REFUSED: StreamHead = { connectionLimitReached: true };
+
 const failure: PlaybackDiagnostic = {
     code: PlaybackDiagnosticCode.UnsupportedContainer,
     source: PlaybackDiagnosticSource.MpegTs,
@@ -224,6 +226,68 @@ describe('WebPlayerSourceSniff', () => {
         await render();
         expect(controller.pending()).toBe(false);
         expect(controller.sourceKind()).toBeNull();
+    });
+
+    it('reports a refused stream as a connection limit and reads again on a retry', async () => {
+        answer = REFUSED;
+        expect(controller.tryRecover(failure, report)).toBe('deferred');
+        await render();
+        expect(report).toHaveBeenLastCalledWith({
+            ...failure,
+            code: PlaybackDiagnosticCode.NetworkError,
+            httpStatus: 503,
+            connectionLimitReached: true,
+        });
+        expect(controller.sourceKind()).toBeNull();
+        // The engine repeating its error for this attempt reads nothing.
+        expect(controller.tryRecover(failure)).toBe(false);
+        expect(readHead).toHaveBeenCalledTimes(1);
+
+        // A retry reads again and reports what is true then: a stream is
+        // free, and the bytes confirm the first engine.
+        intent.update((value) => value + 1);
+        answer = TS;
+        expect(controller.tryRecover(failure, report)).toBe('deferred');
+        await render();
+        expect(report).toHaveBeenLastCalledWith();
+        // That read counted, so the session's one read is used up.
+        intent.update((value) => value + 1);
+        expect(controller.tryRecover(failure)).toBe(false);
+        expect(readHead).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not blame a connection limit for a decode failure', async () => {
+        answer = REFUSED;
+        const decode = {
+            ...failure,
+            code: PlaybackDiagnosticCode.MediaDecodeError,
+        };
+        expect(controller.tryRecover(decode, report)).toBe('deferred');
+        await render();
+        expect(report).toHaveBeenLastCalledWith();
+        intent.update((value) => value + 1);
+        expect(controller.tryRecover(decode)).toBe(false);
+    });
+
+    it.each([
+        ['a refusal', REFUSED],
+        ['another engine', HLS],
+    ])('ignores %s that arrives after playback started', async (_, late) => {
+        let resolve!: (value: StreamHead | null) => void;
+        readHead.mockImplementationOnce(
+            () => new Promise((done) => (resolve = done))
+        );
+        expect(controller.tryRecover(failure, report)).toBe('deferred');
+        await render();
+
+        controller.started();
+        expect(controller.pending()).toBe(false);
+        resolve(late);
+        await render();
+
+        expect(report).not.toHaveBeenCalled();
+        expect(controller.sourceKind()).toBeNull();
+        expect(controller.playback()).toBe(playback());
     });
 
     it('tries only once per session, even after the learned engine fails', async () => {

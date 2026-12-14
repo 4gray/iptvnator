@@ -41,6 +41,19 @@ const SNIFFABLE_CODES: ReadonlySet<string> = new Set([
     PlaybackDiagnosticCode.MediaDecodeError,
 ]);
 
+/**
+ * A startup failure that names no cause itself. A confirmed connection limit
+ * can stand in for one, and for an engine repeating it; a decode failure or an
+ * HTTP status is evidence of its own.
+ */
+export function isGenericStartupFailure(issue: PlaybackDiagnostic): boolean {
+    return (
+        issue.httpStatus === undefined &&
+        (issue.code === PlaybackDiagnosticCode.UnsupportedContainer ||
+            issue.code === PlaybackDiagnosticCode.UnknownPlaybackError)
+    );
+}
+
 const WEB_PLAYERS: ReadonlySet<VideoPlayer> = new Set([
     VideoPlayer.Html5Player,
     VideoPlayer.VideoJs,
@@ -69,12 +82,22 @@ interface SniffState {
  * `output_format` is never trusted on its own: a Redirect channel declares
  * `mp4` and serves MPEG-TS.
  *
+ * The same read can be refused because every connection the provider allows
+ * is in use (`StreamHead.connectionLimitReached`). It comes after the failure,
+ * so it shows what is available then, not why the first attempt failed; the
+ * failure is reported as that limit because a retry would meet it. A decode
+ * failure is exempt: that engine was receiving the stream, so its own
+ * connection may be the one still counted. A refused read learned nothing
+ * about the format, so the next retry or player reads again.
+ *
  * It wraps the Xtream live Auto stage, which gets the first say on every
  * failure, so the web player view sees a single format pipeline.
  */
 export class WebPlayerSourceSniff {
     private abort?: AbortController;
     private destroyed = false;
+    /** The retry or player intent whose read found the stream refused. */
+    private refusedIntent?: symbol;
     private readonly readHead: StreamHeadReader | null;
     private readonly injector: Injector;
     private readonly origin = linkedSignal({
@@ -148,22 +171,29 @@ export class WebPlayerSourceSniff {
     /** `tryRecover` bound for the recovery controller. */
     readonly recover = (
         issue: PlaybackDiagnostic,
-        reportOriginal: () => void
+        reportOriginal: (limit?: PlaybackDiagnostic) => void
     ) => this.tryRecover(issue, reportOriginal);
 
     started(): void {
         this.deps.upstream.started();
-        this.state.update((state) => ({ ...state, started: true }));
+        // A read still pending has nothing left to explain or restart.
+        this.abort?.abort();
+        this.state.update((state) => ({
+            ...state,
+            started: true,
+            pending: false,
+        }));
     }
 
     /**
      * `true`: the live Auto stage took over. `'deferred'`: the stream is being
      * read; either playback restarts with another engine or
-     * `reportOriginal` is called to show this failure after all.
+     * `reportOriginal` is called to show this failure after all, or the
+     * connection limit the read met instead.
      */
     tryRecover(
         issue: PlaybackDiagnostic,
-        reportOriginal: () => void = () => undefined
+        reportOriginal: (limit?: PlaybackDiagnostic) => void = () => undefined
     ): boolean | 'deferred' {
         if (this.deps.upstream.tryFallback(issue)) return true;
         const source = this.deps.upstream.playback();
@@ -174,7 +204,7 @@ export class WebPlayerSourceSniff {
         if (
             !readHead ||
             this.destroyed ||
-            state.attempted ||
+            this.spent(state) ||
             state.started ||
             !this.deps.sessionKey() ||
             !source?.streamUrl ||
@@ -191,6 +221,7 @@ export class WebPlayerSourceSniff {
             state.sourceKind
         );
         this.state.set({ ...state, attempted: true, pending: true });
+        this.refusedIntent = undefined;
         const origin = this.origin();
         const key = this.deps.sessionKey();
         const intent = this.intent();
@@ -222,9 +253,31 @@ export class WebPlayerSourceSniff {
                     pending: false,
                     sourceKind: restart ? learned : value.sourceKind,
                 }));
-                if (!restart) reportOriginal();
+                if (restart) return;
+                if (
+                    !response?.connectionLimitReached ||
+                    !isGenericStartupFailure(issue)
+                ) {
+                    return reportOriginal();
+                }
+                this.refusedIntent = intent;
+                reportOriginal({
+                    ...issue,
+                    code: PlaybackDiagnosticCode.NetworkError,
+                    httpStatus: 503,
+                    connectionLimitReached: true,
+                });
             });
         return 'deferred';
+    }
+
+    /** The session's one read is used up; a refused one only until a retry. */
+    private spent(state: SniffState): boolean {
+        return (
+            state.attempted &&
+            (this.refusedIntent === undefined ||
+                this.refusedIntent === this.intent())
+        );
     }
 
     destroy(): void {

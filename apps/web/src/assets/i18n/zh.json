@@ -1254,6 +1254,10 @@
         "LICENSE_RESPONSE_REJECTED": "DRM 模块拒绝了许可证响应。请联系提供商检查许可证。",
         "LICENSE_SERVER_MISSING": "此受保护的流未配置许可证服务器。请向提供商索取所需的播放配置。",
         "SEGMENT_ACCESS_DENIED": "服务器拒绝访问媒体分段。请向提供商确认播放权限。",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "所有流均在使用中",
+            "DESCRIPTION": "请停止其他流或稍后重试。"
+        },
         "ACTION_COPY_DIAGNOSTIC": "复制诊断信息",
         "REPORT_COPIED": "诊断信息已复制",
         "COPY_FAILED": "复制失败。请重试。",

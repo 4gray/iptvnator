@@ -231,6 +231,118 @@ describe('WebPlayerViewComponent engine sniff integration', () => {
         expect(sniffReader).toHaveBeenCalledTimes(1);
     });
 
+    const LIMIT = 'PLAYBACK_DIAGNOSTICS.CONNECTION_LIMIT_REACHED';
+    const banner = () => query('playback-diagnostic-banner')?.textContent;
+
+    function failEpisodeStart(
+        evidence: Partial<PlaybackDiagnostic> = {}
+    ): void {
+        vjs().playbackIssue.emit({
+            ...mediaIssue('videojs'),
+            code: PlaybackDiagnosticCode.UnknownPlaybackError,
+            source: PlaybackDiagnosticSource.Native,
+            sourceUrl: 'https://example.com/series/user/pass/7.mp4',
+            container: 'mp4',
+            mimeType: 'video/mp4',
+            ...evidence,
+        });
+        fixture.detectChanges();
+    }
+
+    /** An episode fails to start, and the stream read meets the limit. */
+    async function refuseEpisode(
+        whileReading: () => void = () => undefined
+    ): Promise<void> {
+        setPlayback({
+            streamUrl: 'https://example.com/series/user/pass/7.mp4',
+        });
+        await render();
+        failEpisodeStart();
+        expect(banner()).toBeUndefined();
+        whileReading();
+        answer({ connectionLimitReached: true });
+        await render();
+        await render();
+    }
+
+    it('names a confirmed connection limit until the next attempt', async () => {
+        const failures: PlaybackDiagnosticCode[] = [];
+        fixture.componentInstance.playbackFailed.subscribe((code) =>
+            failures.push(code)
+        );
+        await refuseEpisode();
+        expect(banner()).toContain(`${LIMIT}.TITLE`);
+        expect(banner()).toContain(`${LIMIT}.DESCRIPTION`);
+        expect(banner()).not.toContain('FAILURE_TITLE');
+
+        // The engine repeats its own startup error for the same attempt.
+        failEpisodeStart();
+        failEpisodeStart();
+        expect(banner()).toContain(`${LIMIT}.TITLE`);
+        expect(sniffReader).toHaveBeenCalledTimes(1);
+        expect(failures).toEqual([PlaybackDiagnosticCode.NetworkError]);
+
+        // A retry starts over: it reads again and shows what is true then.
+        query('playback-retry')?.click();
+        await render();
+        expect(banner()).toBeUndefined();
+        failEpisodeStart();
+        expect(sniffReader).toHaveBeenCalledTimes(2);
+        answer(null);
+        await render();
+        await render();
+        expect(banner()).toContain('PLAYBACK_DIAGNOSTICS.INLINE_FAILURE_TITLE');
+        expect(banner()).not.toContain(LIMIT);
+    });
+
+    it.each([
+        ['a decode failure', PlaybackDiagnosticCode.MediaDecodeError, {}],
+        [
+            'an HTTP status',
+            PlaybackDiagnosticCode.NetworkError,
+            { httpStatus: 404 },
+        ],
+    ])(
+        'replaces a confirmed connection limit when the engine then reports %s',
+        async (_, code, evidence) => {
+            const failures: PlaybackDiagnosticCode[] = [];
+            fixture.componentInstance.playbackFailed.subscribe((failed) =>
+                failures.push(failed)
+            );
+            await refuseEpisode();
+
+            // The engine reloaded by itself and met something else.
+            failEpisodeStart({ code, ...evidence });
+
+            expect(banner()).toBeDefined();
+            expect(banner()).not.toContain(LIMIT);
+            expect(failures).toEqual([
+                PlaybackDiagnosticCode.NetworkError,
+                code,
+            ]);
+            expect(sniffReader).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('drops a connection limit confirmed after playback started', async () => {
+        // The engine reconnected by itself while the stream was being read.
+        await refuseEpisode(() => {
+            vjs().playbackIssue.emit(null);
+            vjs().playbackStarted.emit();
+        });
+        expect(banner()).toBeUndefined();
+        expect(vjs()).toBeDefined();
+    });
+
+    it('clears a confirmed connection limit once playback starts', async () => {
+        await refuseEpisode();
+        expect(banner()).toContain(`${LIMIT}.TITLE`);
+
+        vjs().playbackIssue.emit(null);
+        await render();
+        expect(banner()).toBeUndefined();
+    });
+
     async function render(): Promise<void> {
         fixture.detectChanges();
         await fixture.whenStable();
