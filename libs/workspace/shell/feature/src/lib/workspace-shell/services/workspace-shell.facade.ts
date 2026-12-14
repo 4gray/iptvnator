@@ -19,7 +19,6 @@ import {
     ParentalLockService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    injectTranslationTick,
 } from '@iptvnator/services';
 import {
     CommandBuilderActions,
@@ -58,7 +57,6 @@ export class WorkspaceShellFacade {
     // Resolved on use: the shortcuts service is the shell's sibling provider.
     private readonly injector = inject(Injector);
 
-    private readonly languageTick = injectTranslationTick();
     // Root-provided; optional keeps standalone unit tests light. While the phone context drawer is modal, opening the command
     // palette over it would stack two competing focus-trapped surfaces.
     private readonly contextDrawer = inject(
@@ -81,7 +79,7 @@ export class WorkspaceShellFacade {
         const key = event.key.toLowerCase();
         if (key === 'k') {
             event.preventDefault();
-            this.openCommandPalette();
+            void this.openCommandPalette();
         } else if (
             key === 'p' &&
             !event.shiftKey &&
@@ -110,14 +108,6 @@ export class WorkspaceShellFacade {
     readonly backTarget = this.backNavigation.target;
     readonly currentContext = this.routeState.currentContext;
     readonly currentSection = this.routeState.currentSection;
-    readonly commandPaletteCommands = computed<WorkspaceResolvedCommandItem[]>(
-        () => {
-            this.languageTick();
-            return this.commandPalette.buildPaletteCommands(
-                this.makeCommandBuilderContext()
-            );
-        }
-    );
     readonly workspaceLinks = this.routeState.workspaceLinks;
     readonly isDashboardRoute = this.routeState.isDashboardRoute;
     readonly isSourcesRoute = this.routeState.isSourcesRoute;
@@ -231,10 +221,21 @@ export class WorkspaceShellFacade {
         this.header.openAddPlaylistDialog();
     }
 
-    openCommandPalette(): void {
-        this.commandPalette.openCommandPalette(
-            this.makeCommandBuilderContext(),
-            this.searchQuery()
+    openCommandPalette(): Promise<void> {
+        return this.commandPalette.openCommandPalette(() =>
+            this.contextDrawer?.isOpen()
+                ? null
+                : {
+                      ctx: this.makeCommandBuilderContext(),
+                      query: this.searchQuery(),
+                  }
+        );
+    }
+
+    /** The commands the palette would show now. */
+    loadCommandPaletteCommands(): Promise<WorkspaceResolvedCommandItem[]> {
+        return this.commandPalette.buildPaletteCommands(
+            this.makeCommandBuilderContext()
         );
     }
 
