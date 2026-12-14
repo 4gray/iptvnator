@@ -13,6 +13,9 @@ import type {
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 
 handleWorkerRequest(
     'DB_HAS_CONTENT',
@@ -61,7 +64,7 @@ ipcMain.handle(
                 operationId,
             });
         } catch (error) {
-            console.error('Error handling DB_SAVE_CONTENT:', error);
+            logger.error('Error handling DB_SAVE_CONTENT:', error);
             throw error;
         }
     }

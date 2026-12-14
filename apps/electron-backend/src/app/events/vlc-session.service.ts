@@ -53,6 +53,9 @@ import {
     VlcReusableProcess,
     VlcReuseAttemptState,
 } from './vlc-reusable-process';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('VLC');
 
 export interface OpenVlcPlayerRequest {
     url: string;
@@ -316,7 +319,7 @@ export async function openVlcPlayer({
                 rcPort = await getFreePort();
                 traceExternalPlayer('using vlc rc port', { rcPort });
             } catch (e) {
-                console.error('Failed to get free port for VLC:', e);
+                logger.error('Failed to get free port for VLC:', e);
             }
         }
 
@@ -617,13 +620,13 @@ export async function openVlcPlayer({
                     proc.stderr.on('data', (data) => {
                         const output = data.toString().trim();
                         if (output) {
-                            console.error('[VLC stderr]:', output);
+                            logger.error('stderr:', output);
                         }
                     });
                 }
 
                 proc.on('error', (err) => {
-                    console.error('Failed to start VLC player:', err);
+                    logger.error('Failed to start VLC player:', err);
                     if (
                         !closeRequested &&
                         externalPlayerProcessTeardownGate.isTeardownPending(
@@ -734,9 +737,7 @@ export async function openVlcPlayer({
                     }
 
                     if (code && !stopping) {
-                        console.error(
-                            `[VLC ERROR] VLC exited with error code ${code}`
-                        );
+                        logger.error(`VLC exited with error code ${code}`);
                         sendPlayerErrorNotification(
                             'VLC',
                             `VLC player closed unexpectedly (exit code: ${code})`,
@@ -772,7 +773,7 @@ export async function openVlcPlayer({
             ) ?? session
         );
     } catch (error) {
-        console.error('Error opening VLC player:', error);
+        logger.error('Error opening VLC player:', error);
         const restoredSession =
             reuseState.teardownUnconfirmed &&
             !reuseState.contentMutated &&

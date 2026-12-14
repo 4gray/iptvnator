@@ -5,6 +5,9 @@ import type {
     DbOperationEvent,
     DbWorkerOperation,
 } from '../../workers/database-worker.types';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 
 /**
  * Block until the main process has created and migrated the schema.
@@ -53,7 +56,7 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
                 buildPayload(...args)
             );
         } catch (error) {
-            console.error(`Error handling ${channel}:`, error);
+            logger.error(`Error handling ${channel}:`, error);
             throw error;
         }
     });

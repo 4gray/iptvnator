@@ -1,4 +1,7 @@
 import { traceStartupPhase } from '../services/debug-trace';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Startup');
 
 /**
  * Update process.env.PATH from the user's interactive login shell so that
@@ -117,7 +120,7 @@ export function scheduleDeferredFixPath(
                 traceStartupPhase('fix-path:done');
             })
             .catch((error) => {
-                console.warn('Login shell PATH lookup failed:', error);
+                logger.warn('Login shell PATH lookup failed:', error);
             })
             .finally(() => settleLoginShellPath());
     });

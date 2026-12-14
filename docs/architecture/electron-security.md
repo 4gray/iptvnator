@@ -347,9 +347,12 @@ certificates when the host-scoped UI path is not available.
 Settings, portal requests/responses, IPC trace payloads, and remote-request
 errors can contain provider credentials. Code at those boundaries must pass
 structured values through `redactSensitiveData` from
-`@iptvnator/shared/logging`, or through the portal `createLogger`/portal-debug
-helpers that apply it. Do not send a raw settings object, request params,
-response, or `Error` directly to `console.*`.
+`@iptvnator/shared/logging`, or log through `createLogger(scope)` from the same
+library (re-exported by portal shared util) and the portal-debug helpers, which
+apply it to every argument. Do not send a raw settings object, request params,
+response, or `Error` directly to `console.*`; `no-console` enforces this for
+production code (see the console ratchet in
+[validation map](validation-map.md)).
 
 The redactor preserves non-sensitive diagnostic fields while replacing
 credential fields case-insensitively, including usernames, passwords, tokens,

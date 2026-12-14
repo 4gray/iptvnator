@@ -49,8 +49,9 @@ import type {
     ActiveOperationState,
     OperationController,
 } from './database-worker-operation-context';
+import { createLogger } from '@iptvnator/shared/logging';
 
-const loggerLabel = '[DB Worker]';
+const logger = createLogger('DB Worker');
 // Seeded by the main process so a (re)started worker is locked before its
 // first read; DB_SET_PARENTAL_LOCK_STATE updates it afterwards.
 setParentalLockActive(
@@ -451,11 +452,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             ),
         });
     } else {
-        console.error(
-            loggerLabel,
-            `Error handling ${message.operation}:`,
-            execution.error
-        );
+        logger.error(`Error handling ${message.operation}:`, execution.error);
         postMessage({
             type: 'response',
             requestId: message.requestId,

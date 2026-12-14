@@ -503,6 +503,7 @@ describe('playlist IPC events', () => {
             'utf-8'
         );
         expect(consoleWarnSpy).toHaveBeenCalledWith(
+            '[Playlists]',
             'Skipping playlist "Missing source": no URL or file path found'
         );
     });
