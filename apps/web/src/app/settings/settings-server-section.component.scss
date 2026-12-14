@@ -23,7 +23,8 @@
     flex-wrap: wrap;
     gap: var(--app-space-2) var(--app-space-3);
     min-height: 60px;
-    padding: 10px 12px 10px 16px;
+    padding: var(--app-space-2-5) var(--app-space-3) var(--app-space-2-5)
+        var(--app-space-4);
 
     h3 {
         margin: 0;
@@ -130,7 +131,7 @@
             flex-shrink: 0;
             width: 6px;
             height: 6px;
-            margin-inline: 2px;
+            margin-inline: var(--app-space-0-5);
             border-inline-end: 2px solid currentColor;
             border-block-end: 2px solid currentColor;
             transform: rotate(-45deg);
