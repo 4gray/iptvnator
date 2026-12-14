@@ -112,6 +112,16 @@ describe('stopHlsLoadWhileLivePaused', () => {
         expect(hls.stopLoad).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps checking while the first playlist is late', () => {
+        const { hls } = setup({ startPaused: true, noPlaylist: true });
+        jest.advanceTimersByTime(DELAY * 2);
+        expect(hls.stopLoad).not.toHaveBeenCalled();
+
+        hls.latestLevelDetails = { live: true };
+        jest.advanceTimersByTime(DELAY);
+        expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+    });
+
     it('does not stop when autoplay starts right after attach', () => {
         const { hls, play } = setup({ startPaused: true });
         play();

@@ -40,7 +40,10 @@ export function stopHlsLoadWhileLivePaused(
         cancel();
         timer = setTimeout(() => {
             timer = undefined;
-            if (!video.paused || !hls.latestLevelDetails?.live) return;
+            if (!video.paused) return;
+            // No playlist yet (slow start, retries): check again later.
+            if (!hls.latestLevelDetails) return arm();
+            if (!hls.latestLevelDetails.live) return;
             hls.stopLoad();
             stopped = true;
         }, delayMs);
