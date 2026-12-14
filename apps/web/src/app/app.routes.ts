@@ -16,17 +16,32 @@ import {
 } from './profiles/profile-picker.guard';
 import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
 
-// Portal routes open with the category panel in the shell sidebar. Its code
-// loads with the route's own chunk, so the route renders with the panel in
-// the same pass instead of one change detection later.
-function withContextPanel<T>(routes: Promise<T>): Promise<T> {
+// Portal routes open with the category panel in the shell sidebar and read
+// their store through the shell. Both load with the route's own chunk, so
+// the route renders with them in the same pass instead of one change
+// detection later. A failed load leaves it to the shell's own fallback.
+function withPortalShell<T>(
+    routes: Promise<T>,
+    provider: 'xtreams' | 'stalker'
+): Promise<T> {
     const injector = inject(Injector);
     const panel =
         import('@iptvnator/workspace/shell/feature/context-panel-loader').then(
             ({ WorkspaceContextPanelLoader }) =>
                 injector.get(WorkspaceContextPanelLoader).load()
         );
-    return Promise.all([routes, panel]).then(([loaded]) => loaded);
+    const store =
+        import('@iptvnator/workspace/shell/feature/portal-stores').then(
+            async ({ WorkspacePortalStoresService }): Promise<void> => {
+                const stores = injector.get(WorkspacePortalStoresService);
+                await (provider === 'xtreams'
+                    ? stores.loadXtream()
+                    : stores.loadStalker());
+            }
+        );
+    return Promise.all([routes, panel, store.catch(() => undefined)]).then(
+        ([loaded]) => loaded
+    );
 }
 
 // The workspace activates only once settings AND the parental lock state
@@ -192,19 +207,21 @@ export const routes: Routes = [
             {
                 path: '',
                 loadChildren: () =>
-                    withContextPanel(
+                    withPortalShell(
                         import('@iptvnator/portal/xtream/feature').then((m) =>
                             m.createXtreamRoutes()
-                        )
+                        ),
+                        'xtreams'
                     ),
             },
             {
                 path: '',
                 loadChildren: () =>
-                    withContextPanel(
+                    withPortalShell(
                         import('@iptvnator/portal/stalker/feature').then((m) =>
                             m.createStalkerRoutes()
-                        )
+                        ),
+                        'stalker'
                     ),
             },
             {

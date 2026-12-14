@@ -149,6 +149,9 @@
             "@iptvnator/workspace/shell/feature/context-panel-loader": [
                 "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-context-panel-loader.service.ts"
             ],
+            "@iptvnator/workspace/shell/feature/portal-stores": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/services/portal-stores/workspace-portal-stores.service.ts"
+            ],
             "@iptvnator/workspace/shell/feature/sources": [
                 "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
             ],
