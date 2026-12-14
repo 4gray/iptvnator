@@ -813,6 +813,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "MPV integrado: motor de cópia de fotogramas (experimental)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "Apresenta o vídeo na área de desenho da aplicação para que menus e caixas de diálogo fiquem por cima.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Entra em vigor após reiniciar a aplicação.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: renderizar na resolução do ecrã",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "Os detalhes finos ficam mais nítidos em janelas grandes, mas o consumo de energia é maior. Desativado, o vídeo sem legendas é renderizado na própria resolução e ampliado para a janela. Aplica-se ao iniciar o próximo vídeo.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "Opções adicionais do MPV integrado",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Opções avançadas do libmpv para o leitor integrado, um par key=value por linha (sem -- no início). São aplicadas em todos os motores após as opções internas e entram em vigor quando a próxima sessão do MPV integrado for iniciada.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Exemplo: hwdec=auto-safe. Opções das quais o próprio leitor integrado depende (wid, vo, input-ipc-server, …) são recusadas.",

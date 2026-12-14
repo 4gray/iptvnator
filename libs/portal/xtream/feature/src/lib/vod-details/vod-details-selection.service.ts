@@ -3,10 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { isProviderOnlyDetailState } from '@iptvnator/portal/shared/util';
-import {
-    resolveXtreamVodPlaybackSource,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     getXtreamVodInfo,
     XtreamCategory,

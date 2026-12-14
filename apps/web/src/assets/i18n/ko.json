@@ -813,6 +813,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "내장 MPV: 프레임 복사 엔진(실험적)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "비디오를 앱 캔버스에 렌더링하여 메뉴와 대화 상자가 그 위에 표시됩니다.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "앱을 다시 시작한 후 적용됩니다.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: 화면 해상도로 렌더링",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "큰 창에서 세부 묘사가 더 선명하지만 전력 소모가 늘어납니다. 끄면 자막이 없는 영상은 원래 해상도로 렌더링된 뒤 창 크기에 맞게 확대됩니다. 다음 동영상을 시작할 때 적용됩니다.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "내장 MPV 추가 옵션",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "내장 플레이어용 고급 libmpv 옵션입니다. 한 줄에 key=value 쌍 하나씩 입력하세요(앞의 -- 없이). 모든 엔진에서 기본 제공 옵션 다음에 적용되며, 다음 내장 MPV 세션이 시작될 때 반영됩니다.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "예: hwdec=auto-safe. 내장 기능 자체가 의존하는 옵션(wid, vo, input-ipc-server 등)은 거부됩니다.",

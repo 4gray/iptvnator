@@ -9,14 +9,16 @@ import {
 import { TranslateService } from '@ngx-translate/core';
 import {
     buildStalkerSelectedVodItem,
-    isStalkerCatalogSortMode,
     isStalkerSeriesFlag,
-    STALKER_CATALOG_SORT_MODES,
     StalkerLinkFlagSource,
-    StalkerStore,
     StalkerVodSource,
     stalkerCategoryLabelText,
 } from '@iptvnator/portal/stalker/data-access';
+import {
+    isStalkerCatalogSortMode,
+    STALKER_CATALOG_SORT_MODES,
+    StalkerStore,
+} from '@iptvnator/portal/stalker/data-access/store';
 import { injectTranslationTick } from '@iptvnator/services';
 import {
     PortalCatalogItemProgress,

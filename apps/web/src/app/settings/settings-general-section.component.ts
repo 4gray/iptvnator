@@ -90,7 +90,7 @@ export class SettingsGeneralSectionComponent {
      */
     protected async openKeyboardShortcuts(): Promise<void> {
         const service = await this.loadShortcutsService();
-        this.injector.get(service, null)?.openShortcutsDialog();
+        void this.injector.get(service, null)?.openShortcutsDialog();
     }
 
     /** Replaced in specs: ESM Jest cannot mock a dynamic import. */

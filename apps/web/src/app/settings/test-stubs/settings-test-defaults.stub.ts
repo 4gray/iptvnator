@@ -58,6 +58,7 @@ export const DEFAULT_SETTINGS = {
     recordingFolder: '',
     embeddedMpvFrameCopy: false,
     embeddedMpvExtraOptions: '',
+    embeddedMpvScreenResolution: false,
     embeddedMpvAutoReconnect: true,
     portalConnectivityGuard: true,
     coverSize: 'medium',

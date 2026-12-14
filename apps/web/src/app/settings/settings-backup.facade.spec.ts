@@ -5,7 +5,7 @@ import {
     selectIsEpgAvailable,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { PlaylistBackupService } from '@iptvnator/services/playlist-backup';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';

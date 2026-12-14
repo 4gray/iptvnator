@@ -12,7 +12,7 @@ import {
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
     StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+} from '@iptvnator/portal/stalker/data-access/store';
 import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { AudioPlayerComponent } from '@iptvnator/ui/playback';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';

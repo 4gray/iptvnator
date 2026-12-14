@@ -16,10 +16,8 @@ import {
     createLogger,
     createPendingPlaybackStart,
 } from '@iptvnator/portal/shared/util';
-import {
-    resolveXtreamVodPlaybackSource,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { resolveXtreamVodPlaybackSource } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import {
     ExternalPlayerName,

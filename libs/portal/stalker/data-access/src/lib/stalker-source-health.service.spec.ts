@@ -3,10 +3,12 @@ import { DataService } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerSourceHealthService } from './stalker-source-health.service';
 import { StalkerSessionService } from './stalker-session.service';
+import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 
 describe('Stalker source health', () => {
     let request: jest.Mock;
     let ensureToken: jest.Mock;
+    let applyOverride: jest.Mock;
     let service: StalkerSourceHealthService;
     const simple = {
         _id: 'a',
@@ -20,11 +22,16 @@ describe('Stalker source health', () => {
     beforeEach(() => {
         request = jest.fn();
         ensureToken = jest.fn().mockResolvedValue({ token: 'existing' });
+        applyOverride = jest.fn((playlist: PlaylistMeta) => playlist);
         TestBed.configureTestingModule({
             providers: [
                 StalkerSourceHealthService,
                 { provide: DataService, useValue: { sendIpcEvent: request } },
                 { provide: StalkerSessionService, useValue: { ensureToken } },
+                {
+                    provide: StalkerPortalRepairService,
+                    useValue: { applyOverride },
+                },
             ],
         });
         service = TestBed.inject(StalkerSourceHealthService);
@@ -38,6 +45,23 @@ describe('Stalker source health', () => {
                 params: expect.objectContaining({ action: 'get_main_info' }),
                 probe: expect.any(Object),
                 silent: true,
+            })
+        );
+    });
+    it('checks the token mode a catalog repair proved for a stale token-free row', async () => {
+        applyOverride.mockImplementation((playlist: PlaylistMeta) => ({
+            ...playlist,
+            isFullStalkerPortal: true,
+        }));
+        request.mockResolvedValue({ js: { id: '1' } });
+        expect((await service.check(simple, context())).state).toBe('active');
+        expect(ensureToken).toHaveBeenCalledWith(
+            expect.objectContaining({ isFullStalkerPortal: true })
+        );
+        expect(request).toHaveBeenCalledWith(
+            'STALKER_REQUEST',
+            expect.objectContaining({
+                params: expect.objectContaining({ action: 'get_profile' }),
             })
         );
     });

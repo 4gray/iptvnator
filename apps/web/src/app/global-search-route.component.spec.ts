@@ -4,7 +4,7 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { of } from 'rxjs';
 import { OPEN_STALKER_ITEM_STATE_KEY } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { ParentalLockService } from '@iptvnator/services';
 import { GlobalSearchRouteComponent } from './global-search-route.component';
 import { StalkerGlobalSearchService } from './stalker-global-search.service';

@@ -41,6 +41,7 @@ import {
 } from '../services/embedded-mpv-native.service';
 import { resolveHlsRedirectForEmbeddedMpv } from '../services/embedded-mpv-hls-redirect';
 import { readEmbeddedMpvSessionOptions } from '../services/embedded-mpv-session-options';
+import { adaptExternalStreamUserAgent } from './external-player-playback-request';
 import {
     waitForLoginShellPath,
     whenLoginShellPathSettled,
@@ -135,6 +136,23 @@ handleEmbeddedMpv(
     }
 );
 
+async function adaptEmbeddedStreamUserAgent(
+    playback: ResolvedPortalPlayback
+): Promise<ResolvedPortalPlayback> {
+    if (!playback.streamUrl || playback.drm) {
+        return playback;
+    }
+    const request = { ...playback, url: playback.streamUrl };
+    const adapted = await adaptExternalStreamUserAgent(request);
+    return adapted === request
+        ? playback
+        : {
+              ...playback,
+              userAgent: adapted.userAgent,
+              headers: adapted.headers,
+          };
+}
+
 /** Latest load per session: a slower redirect lookup must not win a zap. */
 const latestLoadBySession = new Map<string, number>();
 let loadSequence = 0;
@@ -144,14 +162,17 @@ handleEmbeddedMpv(
     async (sessionId: string, playback: ResolvedPortalPlayback) => {
         const load = ++loadSequence;
         latestLoadBySession.set(sessionId, load);
+        // Some reseller stream servers answer 401 to the QtEmbedded MAG UA;
+        // reconnects reload the adapted playback, so they keep the short UA.
+        const source = await adaptEmbeddedStreamUserAgent(playback);
         // libmpv resolves relative HLS URIs against the pre-redirect URL
         // (#1688), so hand it the redirect target instead.
-        const resolved = await resolveHlsRedirectForEmbeddedMpv(playback);
+        const resolved = await resolveHlsRedirectForEmbeddedMpv(source);
         if (latestLoadBySession.get(sessionId) !== load) {
             return;
         }
         latestLoadBySession.delete(sessionId);
-        getService().loadPlayback(sessionId, resolved, playback);
+        getService().loadPlayback(sessionId, resolved, source);
     }
 );
 

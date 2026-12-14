@@ -813,6 +813,8 @@
         "EMBEDDED_MPV_FRAME_COPY": "Beágyazott MPV: képkocka-másolásos megjelenítés (kísérleti)",
         "EMBEDDED_MPV_FRAME_COPY_DESCRIPTION": "A videó az alkalmazás rajzfelületén jelenik meg, így a menük és a párbeszédpanelek a kép fölé kerülhetnek.",
         "EMBEDDED_MPV_FRAME_COPY_RESTART": "Az alkalmazás újraindítása után lép érvénybe.",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION": "Embedded MPV: renderelés képernyőfelbontásban",
+        "EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION": "A finom részletek élesebbek nagy ablakokban, de nagyobb az energiafogyasztás. Kikapcsolva a felirat nélküli videó saját felbontásában renderelődik, és az ablakhoz méreteződik. A következő videó indításakor lép életbe.",
         "EMBEDDED_MPV_EXTRA_OPTIONS": "További beágyazott MPV-beállítások",
         "EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION": "Haladó libmpv-beállítások a beágyazott lejátszóhoz. Soronként egy key=value párt adjon meg, bevezető -- nélkül. Az itt megadott opciók minden megjelenítőmotorra vonatkoznak. A program a beépített beállítások után alkalmazza őket. A módosítások a beágyazott MPV következő munkamenetének indításakor lépnek érvénybe.",
         "EMBEDDED_MPV_EXTRA_OPTIONS_HINT": "Példa: hwdec=auto-safe. A beágyazás működéséhez szükséges beállításokat (wid, vo, input-ipc-server, …) az alkalmazás elutasítja.",

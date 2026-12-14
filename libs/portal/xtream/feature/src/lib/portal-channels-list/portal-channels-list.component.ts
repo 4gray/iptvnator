@@ -65,7 +65,7 @@ import {
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
 import { FavoritesService } from '@iptvnator/portal/xtream/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgPreferencesService,
     EpgSourceSettingsService,

@@ -10,8 +10,8 @@ import {
     FavoriteItem,
     XtreamFullEpgService,
     XtreamPlaylistData,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgSourceSettingsService,
     ParentalLockService,

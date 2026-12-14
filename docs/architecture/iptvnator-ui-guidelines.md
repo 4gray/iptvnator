@@ -1598,7 +1598,7 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   never depends on the entry point: `EpgProgrammeDialogService` opens the
   programme dialog at the `md` preset from the timeline, list, guide and
   channel rows, with a panel class that names its pane.
-  Playlist editors use `playlistInfoDialogConfig()` from every entry point:
+  Playlist editors use `openPlaylistInfoDialog()` from every entry point:
   its `md` preset supplies both width and the explicit viewport height cap that
   the short-window surface scroller needs. EPG rows keep their action buttons in
   one horizontal group below the full-width field on phones; field columns have

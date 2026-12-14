@@ -34,8 +34,8 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,

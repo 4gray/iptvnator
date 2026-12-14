@@ -17,7 +17,7 @@ import {
     buildStalkerStateItem,
     queryParamSignal,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { ParentalLockService } from '@iptvnator/services';
 import {
     GLOBAL_SEARCH_MIN_LENGTH,
