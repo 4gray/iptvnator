@@ -208,6 +208,25 @@
     }
 }
 
+// A live channel with a frame captured while it was watched: the frame is
+// a real 16:9 picture, so it fills the stage like a title's backdrop.
+.hero__backdrop--live.hero__backdrop--frame {
+    .hero__backdrop-image {
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+        filter: none;
+        opacity: 1;
+        transform: scale(1.04);
+    }
+
+    &.hero__backdrop--active .hero__backdrop-image {
+        transform: scale(1);
+    }
+}
+
 // Text never sits on less than 88% of the page colour: the side gradient
 // holds that up to the slide's right edge and only then opens onto the art.
 // Fixed stops at 30% / 60% left the end of a full-width slide on ~45%.

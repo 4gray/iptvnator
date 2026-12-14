@@ -906,8 +906,10 @@ describe('Recent rail availability projection', () => {
                 WorkspaceDashboardRailsComponent.prototype
             ) as {
                 data: object;
+                channelFrame: () => null;
                 toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
             };
+            component.channelFrame = () => null;
             component.data = {
                 getPlaybackPositionForItem: () => null,
                 getRecentItemLink: () => null,

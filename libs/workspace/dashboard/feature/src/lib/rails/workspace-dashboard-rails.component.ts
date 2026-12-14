@@ -64,6 +64,7 @@ import type {
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
 import { DashboardHeroComponent } from './dashboard-hero.component';
+import { injectDashboardChannelFrames } from './dashboard-channel-frames';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
 import { DashboardLiveEpgClock } from './dashboard-live-epg-clock';
@@ -127,6 +128,7 @@ export class WorkspaceDashboardRailsComponent {
     private readonly notifications = inject(NotificationService);
     private readonly store = inject(Store);
     private readonly translate = inject(TranslateService);
+    private readonly channelFrame = injectDashboardChannelFrames();
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
     private readonly runtime = inject(RuntimeCapabilitiesService);
@@ -499,6 +501,7 @@ export class WorkspaceDashboardRailsComponent {
             catalogStatus: item.catalogStatus,
             title: item.title,
             imageUrl: item.poster_url,
+            frameUrl: this.channelFrame(item)?.url,
             icon: this.typeIcon(item.type),
             contentType: item.type,
             epgLookupKey: item.epg_lookup_key,
@@ -563,6 +566,7 @@ export class WorkspaceDashboardRailsComponent {
                     : undefined,
             title: item.title,
             imageUrl: item.poster_url,
+            frameUrl: this.channelFrame(item)?.url,
             icon: this.typeIcon(item.type),
             contentType: item.type,
             epgLookupKey: item.epg_lookup_key,

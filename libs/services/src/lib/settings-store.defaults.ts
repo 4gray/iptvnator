@@ -67,6 +67,7 @@ export const DEFAULT_SETTINGS = {
     portalConnectivityGuard: true,
     coverSize: 'medium',
     showCoverTitles: true,
+    channelFrameCovers: true,
     collectionScope: 'switch',
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,

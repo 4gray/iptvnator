@@ -102,6 +102,7 @@ export const DEFAULT_SETTINGS = {
     language: Language.ENGLISH,
     showCaptions: false,
     showDashboard: true,
+    channelFrameCovers: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
     updateChannel: 'stable',

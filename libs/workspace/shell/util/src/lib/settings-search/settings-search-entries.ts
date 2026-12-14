@@ -198,6 +198,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['dashboard', 'home', 'start page'],
     },
     {
+        id: 'channel-frame-covers',
+        section: 'dashboard',
+        labelKey: 'SETTINGS.CHANNEL_FRAME_COVERS',
+        descriptionKey: 'SETTINGS.CHANNEL_FRAME_COVERS_DESCRIPTION',
+        keywords: [...DASHBOARD_KEYWORDS, 'screenshot', 'frame', 'thumbnail'],
+    },
+    {
         id: 'dashboard-hero',
         section: 'dashboard',
         labelKey: 'SETTINGS.DASHBOARD_HERO',

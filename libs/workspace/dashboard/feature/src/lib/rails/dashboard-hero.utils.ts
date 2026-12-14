@@ -43,6 +43,11 @@ export interface DashboardHeroSlide extends DashboardHeroArtwork {
     readonly progress: number | null;
     /** Title-derived hue (0-359): the live glow and the no-artwork gradient */
     readonly accentHue: number;
+    /**
+     * Live channel shown with a frame captured while it was watched: the
+     * frame is the backdrop and this says when it was taken.
+     */
+    readonly frameLabel: string | null;
     readonly primaryAction: DashboardHeroAction;
     readonly secondaryAction: DashboardHeroAction | null;
 }

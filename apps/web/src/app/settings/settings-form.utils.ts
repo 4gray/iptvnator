@@ -87,6 +87,7 @@ export function createSettingsForm(
         language: Language.ENGLISH,
         showCaptions: false,
         showDashboard: true,
+        channelFrameCovers: true,
         dashboardRails: formBuilder.group({
             hero: DEFAULT_DASHBOARD_RAILS_SETTINGS.hero,
             continueWatching: DEFAULT_DASHBOARD_RAILS_SETTINGS.continueWatching,
@@ -266,6 +267,7 @@ export function createSettingsFromFormValue(
         language: value.language ?? Language.ENGLISH,
         showCaptions: value.showCaptions ?? false,
         showDashboard: value.showDashboard ?? true,
+        channelFrameCovers: value.channelFrameCovers !== false,
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),

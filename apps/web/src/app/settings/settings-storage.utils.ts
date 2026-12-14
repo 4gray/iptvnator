@@ -11,6 +11,7 @@ type StorageRowAction =
     | 'clear-epg'
     | 'clear-tmdb'
     | 'clear-image-cache'
+    | 'clear-channel-frames'
     | 'compact'
     | 'manage-downloads';
 
@@ -95,6 +96,13 @@ const PARTS: readonly PartDefinition[] = [
         actionLabelKey: 'SETTINGS.STORAGE.CLEAR',
     },
     {
+        kind: 'channel-frames',
+        labelKey: 'SETTINGS.STORAGE.PART_CHANNEL_FRAMES',
+        descriptionKey: 'SETTINGS.STORAGE.DESC_CHANNEL_FRAMES',
+        action: 'clear-channel-frames',
+        actionLabelKey: 'SETTINGS.STORAGE.CLEAR',
+    },
+    {
         kind: 'db-free',
         labelKey: 'SETTINGS.STORAGE.PART_DB_FREE',
         descriptionKey: 'SETTINGS.STORAGE.DESC_DB_FREE',
@@ -176,13 +184,26 @@ export function buildDownloadsPart(
     };
 }
 
+/** Cover frames live in the renderer's IndexedDB, not in the database. */
+export function buildChannelFramesPart(usage: {
+    readonly count: number;
+    readonly bytes: number;
+}): StoragePart {
+    return {
+        kind: 'channel-frames',
+        bytes: usage.bytes,
+        estimated: false,
+        items: [],
+    };
+}
+
 /** The page's rows in a fixed order, so the bar does not reshuffle after a clean-up. */
 export function buildStorageView(
     usage: StorageUsage,
-    downloads: StoragePart
+    ...rendererParts: StoragePart[]
 ): StorageView {
     const parts = new Map<StoragePartKind, StoragePart>(
-        [...usage.parts, downloads].map((part) => [part.kind, part])
+        [...usage.parts, ...rendererParts].map((part) => [part.kind, part])
     );
     const totalBytes = [...parts.values()].reduce(
         (sum, part) => sum + part.bytes,

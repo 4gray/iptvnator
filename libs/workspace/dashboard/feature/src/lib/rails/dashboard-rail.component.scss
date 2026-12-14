@@ -324,11 +324,7 @@
     line-height: 1;
     padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 4px;
-    background: color-mix(
-        in srgb,
-        var(--app-selection-color) 14%,
-        transparent
-    );
+    background: color-mix(in srgb, var(--app-selection-color) 14%, transparent);
     color: var(--app-selection-color);
     letter-spacing: 0.02em;
     white-space: nowrap;
@@ -514,6 +510,35 @@
     }
 }
 
+// A frame captured while the channel was watched fills the card's right
+// side and fades into the card surface under the logo and the name.
+.rail__card--framed {
+    position: relative;
+    overflow: hidden;
+}
+
+.rail__channel-frame {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 62%;
+    background-position: center;
+    background-size: cover;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 70%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 70%);
+    opacity: 0.85;
+    transition: opacity 0.2s ease;
+
+    .rail__card--framed:hover & {
+        opacity: 1;
+    }
+}
+
+.rail__card--framed .rail__channel-row,
+.rail__card--framed .rail__channel-progress-row {
+    position: relative;
+}
+
 .rail__channel-link {
     @include geometry.channel-stack;
     color: inherit;
@@ -623,11 +648,7 @@
     flex: 1;
     height: 3px;
     border-radius: 2px;
-    background: color-mix(
-        in srgb,
-        var(--app-on-surface) 12%,
-        transparent
-    );
+    background: color-mix(in srgb, var(--app-on-surface) 12%, transparent);
     overflow: hidden;
 
     i {
@@ -646,11 +667,7 @@
     &--idle i {
         // No EPG data yet — keep the bar neutral so it doesn't look like
         // "0% watched".
-        background: color-mix(
-            in srgb,
-            var(--app-on-surface) 18%,
-            transparent
-        );
+        background: color-mix(in srgb, var(--app-on-surface) 18%, transparent);
     }
 }
 

@@ -14,6 +14,8 @@ export type StoragePartKind =
     | 'personal'
     | 'downloads'
     | 'image-cache'
+    /** Dashboard covers captured from watched channels (renderer storage). */
+    | 'channel-frames'
     | 'db-free';
 
 /** One source, guide source or file inside a part. */

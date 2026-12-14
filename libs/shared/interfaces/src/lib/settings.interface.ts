@@ -304,6 +304,13 @@ export interface Settings {
      */
     showCoverTitles?: boolean;
     /**
+     * Dashboard covers from watched live channels: once a day the built-in
+     * web players keep one good frame of a channel being watched (small
+     * WebP, local only, never synced or backed up) and the dashboard shows
+     * it instead of the bare logo. A missing value means `true`.
+     */
+    channelFrameCovers?: boolean;
+    /**
      * Favorites, Recently viewed and Watched: a "This source / All sources"
      * switch in their header while a source is open (default), or always
      * every source. A link that names a scope, such as "See all", wins.

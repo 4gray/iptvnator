@@ -23,6 +23,27 @@
                     ></mat-slide-toggle>
                 </div>
             </div>
+
+            <div class="setting-item" data-setting-id="channel-frame-covers">
+                <div class="setting-item__meta">
+                    <h4 id="channel-frame-covers-label">
+                        {{ 'SETTINGS.CHANNEL_FRAME_COVERS' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.CHANNEL_FRAME_COVERS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="channelFrameCovers"
+                        aria-labelledby="channel-frame-covers-label"
+                        data-test-id="toggle-channel-frame-covers"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -79,7 +100,9 @@
             >
                 <div class="setting-item__meta">
                     <h4 id="dashboard-rail-live-favorites-label">
-                        {{ 'SETTINGS.DASHBOARD_RAIL_LIVE_FAVORITES' | translate }}
+                        {{
+                            'SETTINGS.DASHBOARD_RAIL_LIVE_FAVORITES' | translate
+                        }}
                     </h4>
                     <p>
                         {{
@@ -97,7 +120,10 @@
                 </div>
             </div>
 
-            <div class="setting-item" data-setting-id="dashboard-rail-recent-live">
+            <div
+                class="setting-item"
+                data-setting-id="dashboard-rail-recent-live"
+            >
                 <div class="setting-item__meta">
                     <h4 id="dashboard-rail-recent-live-label">
                         {{ 'SETTINGS.DASHBOARD_RAIL_RECENT_LIVE' | translate }}
@@ -118,7 +144,10 @@
                 </div>
             </div>
 
-            <div class="setting-item" data-setting-id="dashboard-rail-favorite-vod">
+            <div
+                class="setting-item"
+                data-setting-id="dashboard-rail-favorite-vod"
+            >
                 <div class="setting-item__meta">
                     <h4 id="dashboard-rail-favorite-vod-label">
                         {{ 'SETTINGS.DASHBOARD_RAIL_FAVORITE_VOD' | translate }}
@@ -160,7 +189,10 @@
                 </div>
             </div>
 
-            <div class="setting-item" data-setting-id="dashboard-rail-xtream-added">
+            <div
+                class="setting-item"
+                data-setting-id="dashboard-rail-xtream-added"
+            >
                 <div class="setting-item__meta">
                     <h4 id="dashboard-rail-xtream-added-label">
                         {{ 'SETTINGS.DASHBOARD_RAIL_XTREAM_ADDED' | translate }}
@@ -187,7 +219,9 @@
             >
                 <div class="setting-item__meta">
                     <h4 id="dashboard-rail-tmdb-trending-label">
-                        {{ 'SETTINGS.DASHBOARD_RAIL_TMDB_TRENDING' | translate }}
+                        {{
+                            'SETTINGS.DASHBOARD_RAIL_TMDB_TRENDING' | translate
+                        }}
                     </h4>
                     <p>
                         {{

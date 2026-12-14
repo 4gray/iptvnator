@@ -65,6 +65,7 @@
                     <div
                         #cardEl
                         class="rail__card rail__card--channel"
+                        [class.rail__card--framed]="!!card.frameUrl"
                         role="listitem"
                         [attr.data-card-id]="card.id"
                         [attr.title]="cardTitle(card)"
@@ -81,6 +82,16 @@
                             [queryParams]="card.queryParams ?? null"
                             [state]="card.state"
                         >
+                            @if (card.frameUrl) {
+                                <span
+                                    class="rail__channel-frame"
+                                    aria-hidden="true"
+                                    data-test-id="rail-channel-frame"
+                                    [style.background-image]="
+                                        'url(' + card.frameUrl + ')'
+                                    "
+                                ></span>
+                            }
                             <div class="rail__channel-row">
                                 <div
                                     class="rail__channel-logo"

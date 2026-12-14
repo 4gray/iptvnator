@@ -15,6 +15,7 @@
     --storage-personal: #d6ae2a;
     --storage-downloads: #ef6578;
     --storage-image-cache: #8a93a3;
+    --storage-channel-frames: #e07ac0;
     --storage-db-free: color-mix(
         in srgb,
         var(--settings-muted) 45%,
@@ -52,6 +53,10 @@
 
 [data-part='image-cache'] {
     --storage-color: var(--storage-image-cache);
+}
+
+[data-part='channel-frames'] {
+    --storage-color: var(--storage-channel-frames);
 }
 
 [data-part='db-free'] {

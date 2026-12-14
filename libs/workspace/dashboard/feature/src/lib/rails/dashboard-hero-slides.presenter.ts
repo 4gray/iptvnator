@@ -31,10 +31,12 @@ import {
 } from './dashboard-hero.utils';
 import {
     dashboardHeroItemKey,
+    dashboardHeroReasonLabelKey,
     pickDashboardHeroSources,
     type DashboardHeroSource,
 } from './dashboard-hero-slides.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
+import { injectDashboardChannelFrames } from './dashboard-channel-frames';
 import type { DashboardLiveEpgDetails } from './dashboard-live-epg.utils';
 import { selectDashboardSavedArtwork } from './dashboard-saved-artwork';
 import {
@@ -80,6 +82,7 @@ export class DashboardHeroSlidesPresenter {
     private readonly heroTmdb = inject(DashboardHeroTmdbService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
+    private readonly channelFrame = injectDashboardChannelFrames();
 
     private readonly failedImages = signal<Record<string, true>>({});
     private readonly tmdbExtras = signal<
@@ -284,8 +287,17 @@ export class DashboardHeroSlidesPresenter {
             position,
             (key, params) => this.translate.instant(key, params)
         );
+        const frame = isLive ? this.channelFrame(item) : null;
         return {
             ...artwork,
+            ...(frame
+                ? {
+                      backdropUrl: frame.url,
+                      backdropSource: 'backdrop' as const,
+                      hasBackdrop: true,
+                  }
+                : {}),
+            frameLabel: frame?.capturedLabel ?? null,
             id: `${source.kind}:${dashboardHeroItemKey(item)}`,
             kind: source.kind,
             contentType: item.type,
@@ -298,7 +310,7 @@ export class DashboardHeroSlidesPresenter {
                     ? splitSeasonSuffix(item.title).title
                     : item.title,
             typeLabelKey: TYPE_LABEL_KEYS[watchKind],
-            reasonLabelKey: this.reasonLabelKey(source),
+            reasonLabelKey: dashboardHeroReasonLabelKey(source),
             episodeBadge,
             rating: extras?.rating ?? null,
             genres: extras?.genres ?? [],
@@ -323,23 +335,6 @@ export class DashboardHeroSlidesPresenter {
             accentHue: dashboardHeroHue(item.title),
             ...this.actionsFor(source, position),
         };
-    }
-
-    private reasonLabelKey(source: DashboardHeroSource): string {
-        switch (source.kind) {
-            case 'continue':
-                return 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING';
-            case 'live':
-                return source.origin === 'favorite'
-                    ? 'WORKSPACE.DASHBOARD.HERO_FAVORITE_CHANNEL'
-                    : 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
-            case 'favorite':
-                return 'WORKSPACE.DASHBOARD.HERO_FAVORITE';
-            case 'added':
-                return 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED';
-            case 'recent':
-                return 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
-        }
     }
 
     /**

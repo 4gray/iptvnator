@@ -41,6 +41,8 @@ export interface DashboardRailCard {
     subtitle?: string;
     catalogStatus?: XtreamFavoriteCatalogStatus;
     imageUrl?: string;
+    /** Live channel: a frame captured while it was watched. */
+    frameUrl?: string;
     icon: string;
     contentType?: 'live' | 'movie' | 'series';
     link: string[];

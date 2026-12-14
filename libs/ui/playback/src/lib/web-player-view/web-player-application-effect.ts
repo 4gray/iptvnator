@@ -1,10 +1,13 @@
 import {
     effect,
+    ElementRef,
+    inject,
     untracked,
     type Signal,
     type WritableSignal,
 } from '@angular/core';
 import type { Channel, VideoPlayer } from '@iptvnator/shared/interfaces';
+import { startChannelFrameCapture } from '../channel-frame-capture/channel-frame-capture';
 import type { VideoPlayerOptions } from '../vjs-player/vjs-player.types';
 import type { PlaybackRecoverySession } from './playback-recovery-session';
 import type { WebPlayerApplicationHandoffCoordinator } from './web-player-application-handoff';
@@ -24,6 +27,12 @@ export function bindWebPlayerApplication(options: {
 }): void {
     const { recovery, session, handoff, channel, vjsOptions, application } =
         options;
+    // Runs in the player view's constructor: its host element holds every
+    // engine's <video>, so the dashboard cover capture watches it from here.
+    startChannelFrameCapture({
+        host: inject(ElementRef<HTMLElement>).nativeElement,
+        playback: application.playback,
+    });
     effect(() => {
         // Session sync can clear a temporary override before we track intent.
         recovery.syncSession();
