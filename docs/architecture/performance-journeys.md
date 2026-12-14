@@ -1574,6 +1574,62 @@ dedicated entry point. The XMLTV fetch and lookup service loads on demand from
 startup imports and M3U effects. M3U imports carry the source revision across
 that load so removed XMLTV sources stay retired.
 
+### Side-effect-free libraries
+
+`libs/package.json` and the package manifests below it declare
+`"sideEffects": false`. Without it the bundler must assume that every module
+a library's `index.ts` re-exports does something when it loads, so one import
+from `@iptvnator/ui/components` kept every component of that library in the
+importing chunk. With it, a library module is bundled only where one of its
+bindings is used. On the commit that added the flag this removed 24,350 bytes
+from this counter and about 643 KB of JavaScript from the lazy shell and
+dashboard chunks, which the counter does not see but the browser fetches
+before the first card.
+
+The flag is a promise that no library module is needed for its import-time
+effect alone. `pnpm run libs:side-effects:validate` (CI) keeps it: it rejects
+a manifest under `libs/` without the flag, a bare import of a workspace
+module, and a statement that runs at import time in a runtime library source.
+Put such an effect in an exported function that the consumer calls.
+The check is syntactic and does not look into initializers: a top-level
+`const registration = register()` or a static class field passes it, and the
+bundler drops that module with its registration when none of its exports is
+used. A declaration whose initializer changes shared state needs the same
+exported function.
+
+### Click-only code off the first screen
+
+The renderer counter does not see the lazy shell and dashboard chunks, but
+the browser fetches them before the first dashboard card. Code that only a
+click, a key or a later route needs stays out of them: dialogs open through
+a local function that imports the component (`openPlaylistInfoDialog()`, the
+shortcuts dialog), and shell regions that are empty on the dashboard sit in
+`@defer` blocks (the source switcher list, the import overlay, the external
+playback dock). The context sidebar is the exception: its `<aside>` renders
+with the route, so the layout width is there in the first frame, and only
+the panel inside it is deferred. Deferring the whole sidebar shifted the
+sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
+open-source journey). The route context panel of the portal routes is not a
+`@defer` block either: a deferred block renders one async turn after it is
+created, which added a change-detection tick to the open-source journey.
+The Xtream and Stalker routes await `WorkspaceContextPanelLoader` and the
+chunk of their store (`WorkspacePortalStoresService.preloadXtream()` /
+`preloadStalker()`) next to their own chunk (`withPortalShell()` in the web
+app routes), and the sidebar renders the panel through `NgComponentOutlet`,
+so both are there before the portal route renders and it paints in one pass.
+The store is created only during that pass: creating it while the route was
+still resolving set a signal the shell reads and cost one more tick, and
+loading it after the route context resolved cost the same tick and about
+80 ms to the first page.
+
+Two traps undo that. A component or pipe used only inside `@defer` is loaded
+through a dynamic import of its import path: from a library barrel that pulls
+the whole library into one chunk, from a package such as `@ngx-translate/core`
+it keeps the whole package in the initial files. Import such a component
+through a file-level entry (`@iptvnator/ui/components/external-playback-dock`)
+and use such a pipe outside the block. And `prefetch on idle` fires before the
+first card, so it does not keep anything off the first screen.
+
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.

@@ -23,8 +23,8 @@ import {
 import {
     StalkerPortalRepairService,
     StalkerSessionService,
-    StalkerStore,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
     DataService,

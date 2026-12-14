@@ -6,16 +6,19 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NgComponentOutlet } from '@angular/common';
 import { By } from '@angular/platform-browser';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import {
     LiveLayoutSidebarStateService,
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { WorkspaceShellContextSidebarComponent } from './workspace-shell-context-sidebar.component';
+import { WorkspaceContextPanelLoader } from './workspace-context-panel-loader.service';
+import { loadProvidedPortalStores } from '../../services/portal-stores/portal-stores.testing';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceFavoriteFoldersPanelComponent } from '../../../workspace-context-panel/workspace-favorite-folders-panel.component';
 
@@ -72,6 +75,12 @@ describe('WorkspaceShellContextSidebarComponent', () => {
     const drawerOpen = signal(false);
     const xtreamBlocked = signal(false);
 
+    /** The panels inside the sidebar are deferred; let them render. */
+    async function panelLoaded(): Promise<void> {
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
     beforeEach(async () => {
         localStorage.removeItem('live-sidebar-state:portal');
         drawerOpen.set(false);
@@ -80,6 +89,13 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         await TestBed.configureTestingModule({
             imports: [WorkspaceShellContextSidebarComponent],
             providers: [
+                {
+                    provide: WorkspaceContextPanelLoader,
+                    useValue: {
+                        component: signal(MockWorkspaceContextPanelComponent),
+                        load: jest.fn(() => Promise.resolve()),
+                    },
+                },
                 {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: { close: jest.fn(), isOpen: drawerOpen },
@@ -96,9 +112,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
                         instant: (key: string) => key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: NEVER,
+                        onTranslationChange: NEVER,
+                        onDefaultLangChange: NEVER,
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -108,9 +124,9 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             .overrideComponent(WorkspaceShellContextSidebarComponent, {
                 set: {
                     imports: [
+                        NgComponentOutlet,
                         MatIcon,
                         MockResizableDirective,
-                        MockWorkspaceContextPanelComponent,
                         MockWorkspaceCollectionContextPanelComponent,
                         WorkspaceFavoriteFoldersPanelComponent,
                         MockWorkspaceSettingsContextPanelComponent,
@@ -126,6 +142,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         );
         liveSidebarService = TestBed.inject(LiveLayoutSidebarStateService);
         liveSidebarService.setState('portal', 'expanded');
+        await loadProvidedPortalStores({ xtream: true });
     });
 
     it('closes the phone drawer from its always-available close button', () => {
@@ -146,9 +163,10 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(drawer.close).toHaveBeenCalledTimes(1);
     });
 
-    it('renders the settings panel for the settings variant', () => {
+    it('renders the settings panel for the settings variant', async () => {
         fixture.componentRef.setInput('variant', 'settings');
         fixture.detectChanges();
+        await panelLoaded();
 
         expect(
             fixture.nativeElement.querySelector(
@@ -157,7 +175,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         ).not.toBeNull();
     });
 
-    it('renders the route context panel for category routes', () => {
+    it('renders the route context panel for category routes', async () => {
         fixture.componentRef.setInput('variant', 'category');
         fixture.componentRef.setInput('context', {
             provider: 'xtreams',
@@ -165,15 +183,17 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         });
         fixture.componentRef.setInput('section', 'vod');
         fixture.detectChanges();
+        await panelLoaded();
 
         expect(
             fixture.nativeElement.querySelector('app-workspace-context-panel')
         ).not.toBeNull();
     });
 
-    it('renders the shared collection panel for collection routes', () => {
+    it('renders the shared collection panel for collection routes', async () => {
         fixture.componentRef.setInput('variant', 'collection');
         fixture.detectChanges();
+        await panelLoaded();
 
         expect(
             fixture.nativeElement.querySelector(
@@ -182,7 +202,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         ).not.toBeNull();
     });
 
-    it('renders folder counts and valid drag targets and closes the drawer on selection', () => {
+    it('renders folder counts and valid drag targets and closes the drawer on selection', async () => {
         const onSelect = jest.fn();
         const onCreate = jest.fn();
         TestBed.inject(WorkspaceFavoriteFoldersPanel).set({
@@ -202,6 +222,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         });
         fixture.componentRef.setInput('variant', 'favorite-folders');
         fixture.detectChanges();
+        await panelLoaded();
 
         const article = fixture.nativeElement as HTMLElement;
         const selected = article.querySelector('[aria-pressed="true"]');
@@ -253,6 +274,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         });
         fixture.componentRef.setInput('variant', 'favorite-folders');
         fixture.detectChanges();
+        await panelLoaded();
 
         const article = fixture.nativeElement as HTMLElement;
         const named = article.querySelector<HTMLButtonElement>(
@@ -396,6 +418,7 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         it('hands focus to the panel whenever the rail actually unfolds, including from player-only on the live root', async () => {
             liveSidebarService.setState('portal', 'expanded');
             setupLiveCategory('live');
+            await panelLoaded();
             const panel = fixture.debugElement.query(
                 By.directive(MockWorkspaceContextPanelComponent)
             ).componentInstance as MockWorkspaceContextPanelComponent;

@@ -8,6 +8,7 @@ import {
     input,
     viewChild,
 } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResizableDirective } from '@iptvnator/ui/components';
@@ -17,17 +18,20 @@ import {
     PortalRailSection,
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { WorkspacePortalStoresService } from '../../services/portal-stores/workspace-portal-stores.service';
 import {
     WorkspaceShellContextDrawerService,
     WorkspacePortalContext,
     WorkspaceShellContextPanel,
 } from '@iptvnator/workspace/shell/util';
 import { WorkspaceCollectionContextPanelComponent } from '../../../workspace-context-panel/workspace-collection-context-panel.component';
-import { WorkspaceContextPanelComponent } from '../../../workspace-context-panel/workspace-context-panel.component';
 import { WorkspaceFavoriteFoldersPanelComponent } from '../../../workspace-context-panel/workspace-favorite-folders-panel.component';
 import { WorkspaceSettingsContextPanelComponent } from '../../../workspace-context-panel/workspace-settings-context-panel.component';
 import { WorkspaceSourcesFiltersPanelComponent } from '../../../workspace-sources-filters-panel/workspace-sources-filters-panel.component';
+import {
+    WorkspaceContextPanelLike,
+    WorkspaceContextPanelLoader,
+} from './workspace-context-panel-loader.service';
 
 const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set([
     'live',
@@ -41,8 +45,8 @@ const LIVE_SECTIONS: ReadonlySet<PortalRailSection> = new Set([
         MatIcon,
         ResizableDirective,
         TranslatePipe,
+        NgComponentOutlet,
         WorkspaceCollectionContextPanelComponent,
-        WorkspaceContextPanelComponent,
         WorkspaceFavoriteFoldersPanelComponent,
         WorkspaceSettingsContextPanelComponent,
         WorkspaceSourcesFiltersPanelComponent,
@@ -55,7 +59,7 @@ export class WorkspaceShellContextSidebarComponent {
     private readonly liveSidebarStateService = inject(
         LiveLayoutSidebarStateService
     );
-    private readonly xtreamStore = inject(XtreamStore);
+    private readonly portalStores = inject(WorkspacePortalStoresService);
     // Root-provided; optional keeps standalone unit tests light. Only relevant
     // when the sidebar renders as the phone drawer — the close button that
     // calls this is CSS-hidden above the phone breakpoint.
@@ -66,6 +70,8 @@ export class WorkspaceShellContextSidebarComponent {
         }
     );
     readonly favoriteFolders = inject(WorkspaceFavoriteFoldersPanel).state;
+    private readonly contextPanelLoader = inject(WorkspaceContextPanelLoader);
+    readonly contextPanelComponent = this.contextPanelLoader.component;
 
     readonly variant = input.required<WorkspaceShellContextPanel>();
     readonly context = input<WorkspacePortalContext | null>(null);
@@ -87,7 +93,7 @@ export class WorkspaceShellContextSidebarComponent {
     readonly isLiveContentBlocked = computed(
         () =>
             this.context()?.provider === 'xtreams' &&
-            this.xtreamStore.isContentBlocked()
+            (this.portalStores.xtream()?.isContentBlocked() ?? false)
     );
     // The categories rail is the outermost panel, so it folds on the first
     // collapse level already (`categories-hidden`). The live layouts render
@@ -110,17 +116,20 @@ export class WorkspaceShellContextSidebarComponent {
         () => this.isContextPanelCollapsed() && !this.contextDrawer?.isOpen()
     );
 
-    // By template ref, not class token, so a spec's stand-in panel is found
-    // the same way the real one is.
-    private readonly contextPanel =
-        viewChild<Pick<WorkspaceContextPanelComponent, 'focusTarget'>>(
-            'contextPanel'
-        );
+    private readonly contextPanelOutlet = viewChild(NgComponentOutlet);
     private readonly routePanel = viewChild('routePanel', {
         read: ElementRef<HTMLElement>,
     });
 
     constructor() {
+        // The portal routes load the context panel with their own chunk
+        // (see the web app routes); this covers any other way in.
+        effect(() => {
+            if (this.variant() === 'category') {
+                void this.contextPanelLoader.load();
+            }
+        });
+
         // Unfolding the rail removes the control the user activated (the
         // layout's show-categories button or the floating restore handle),
         // so focus drops to <body>; the rail picks it up once rendered. This
@@ -140,8 +149,10 @@ export class WorkspaceShellContextSidebarComponent {
             if (unfolded && this.variant() === 'category') {
                 queueMicrotask(() =>
                     focusIfFocusLost(
-                        this.contextPanel()?.focusTarget() ??
-                            this.routePanel()?.nativeElement
+                        (
+                            this.contextPanelOutlet()?.componentInstance as
+                                WorkspaceContextPanelLike | undefined
+                        )?.focusTarget() ?? this.routePanel()?.nativeElement
                     )
                 );
             }

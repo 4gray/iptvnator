@@ -9,8 +9,8 @@ import {
     FavoriteItem,
     XtreamFullEpgService,
     XtreamPlaylistData,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgSourceSettingsService,
     ParentalLockService,
@@ -432,18 +432,13 @@ describe('XtreamEpgGuideSourceService', () => {
     });
 
     it('does not return a previous channel schedule after switching channels mid-request', async () => {
-        const finishByStream = new Map<
-            number,
-            (items: EpgItem[]) => void
-        >();
-        load.mockImplementation(
-            async (...args) => {
-                const streamId = args[1] as number;
-                return new Promise((resolve) =>
-                    finishByStream.set(streamId, resolve)
-                );
-            }
-        );
+        const finishByStream = new Map<number, (items: EpgItem[]) => void>();
+        load.mockImplementation(async (...args) => {
+            const streamId = args[1] as number;
+            return new Promise((resolve) =>
+                finishByStream.set(streamId, resolve)
+            );
+        });
         const previousSignal = new AbortController();
         const previous = service.playbackSchedule(one, previousSignal.signal);
         expect(finishByStream.has(one.xtream_id)).toBe(true);

@@ -2,6 +2,7 @@ import { resolveEmbeddedMpvSessionOptionArguments } from '@iptvnator/shared/inte
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
+    EMBEDDED_MPV_SCREEN_RESOLUTION,
     store,
 } from './store.service';
 
@@ -22,6 +23,11 @@ export interface EmbeddedMpvSessionOptions {
     extraOptions: string[];
     /** Reload a dropped stream automatically (see `embedded-mpv-reconnect.ts`). */
     autoReconnect: boolean;
+    /**
+     * Frame-copy only: render at the video's own size while no subtitles
+     * are shown (see "Frame-Copy Engine" in embedded-mpv-native.md).
+     */
+    renderAtVideoSize?: boolean;
 }
 
 export function readEmbeddedMpvSessionOptions(): EmbeddedMpvSessionOptions {
@@ -30,5 +36,7 @@ export function readEmbeddedMpvSessionOptions(): EmbeddedMpvSessionOptions {
             store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
         ),
         autoReconnect: store.get(EMBEDDED_MPV_AUTO_RECONNECT, true) !== false,
+        renderAtVideoSize:
+            store.get(EMBEDDED_MPV_SCREEN_RESOLUTION, false) !== true,
     };
 }

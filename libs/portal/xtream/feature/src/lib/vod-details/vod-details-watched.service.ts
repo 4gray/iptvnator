@@ -6,7 +6,7 @@ import {
     createLogger,
     createVodWatchedToggle,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     XtreamVodDetails,
     getXtreamVodInfo,

@@ -1,5 +1,5 @@
 import { computed, effect, signal, untracked } from '@angular/core';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { createStalkerCatalogPositions } from './stalker-catalog-positions';
 
 export const STALKER_HIDDEN_PAGE_BUDGET = 3;

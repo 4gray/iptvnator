@@ -14,8 +14,38 @@
 @tailwind components;
 @tailwind utilities;
 
-// ─── Third-party ─────────────────────────────────────────────────────────────
-@import 'material-design-icons-iconfont/dist/material-design-icons.css';
+// ─── Icon font ───────────────────────────────────────────────────────────────
+// `<mat-icon>` draws its text through the font's ligatures and only needs the
+// face and the `.material-icons` class Material puts on the element. The
+// package stylesheet also ships one `.material-icons.<name>:before` rule per
+// icon (2,194 rules, about 113 KB of render-blocking CSS) that nothing here
+// uses, so it is not imported. `pnpm run styles:icon-ligatures:check` reads
+// the codepoints of this same package.
+@font-face {
+    font-family: 'Material Icons';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('material-design-icons-iconfont/dist/fonts/MaterialIcons-Regular.woff2')
+        format('woff2');
+}
+
+.material-icons {
+    font-family: 'Material Icons';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    display: inline-block;
+    line-height: 1;
+    text-transform: none;
+    letter-spacing: normal;
+    word-wrap: normal;
+    white-space: nowrap;
+    direction: inherit;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'liga';
+}
 
 // ─── Bundled Fonts ────────────────────────────────────────────────────────────
 // Inter Variable is the one UI face for Latin, Cyrillic and Greek, so a name

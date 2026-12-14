@@ -9,7 +9,7 @@ tags:
 draft: false
 faq:
     - q: I don't have a Profiles section in Settings. Why?
-      a: Profiles are stored on an IPTVnator server. Connect the app to one in Settings → Server first; without a server the section stays hidden.
+      a: Profiles are stored on an IPTVnator server. Connect the app to one in Settings → Connectivity first; without a server the section stays hidden.
     - q: What is shared between profiles?
       a: Playlists, sources and settings are shared by everyone. Favorites, recently watched and playback progress are kept per profile, as long as their sync with the server is on for that device.
     - q: Is the PIN secure?
@@ -33,9 +33,9 @@ have **their own profile** with their own favorites, history and progress.
 
 <Alert type="info" title="You need an IPTVnator server">
 Profiles live on an IPTVnator server, so every device connected to it sees the same people.
-If you don't use one yet, start with
-[Share IPTVnator sources between desktop and browsers](/iptvnator/blog/self-hosted-server-storage-guide/)
-and connect the app in **Settings → Server**.
+If you don't use one yet, start one in the desktop app, see
+[Share your library from your computer](/iptvnator/blog/host-server-pairing-guide/), or run
+[IPTVnator in Docker](/iptvnator/download/docker/) on a NAS.
 </Alert>
 
 ## 1. Turn profiles on
@@ -119,7 +119,7 @@ A kids profile has no profile PIN of its own; the parental PIN does that job.
 
 <LinkCards
   links={[
-    { label: 'Share sources between desktop and browsers', href: '/iptvnator/blog/self-hosted-server-storage-guide/', hint: 'Run an IPTVnator server and connect your devices to it.', icon: 'docs' },
+    { label: 'Share your library from your computer', href: '/iptvnator/blog/host-server-pairing-guide/', hint: 'Run an IPTVnator server and pair your devices with it.', icon: 'docs' },
     { label: 'What is new in 0.26', href: '/iptvnator/blog/v0-26-release-notes/', hint: 'Profiles, multiview, lists and the rest of the release.', icon: 'docs' },
     { label: 'Download IPTVnator', href: '/iptvnator/download/', hint: 'The desktop app for Windows, macOS and Linux.', icon: 'download' },
   ]}

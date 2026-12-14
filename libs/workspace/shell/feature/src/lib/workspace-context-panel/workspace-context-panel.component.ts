@@ -20,17 +20,15 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-    StalkerStore,
-    asStalkerPortalError,
-} from '@iptvnator/portal/stalker/data-access';
+import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
     PortalCategorySortMode,
     PortalCategorySortStateService,
     sortPortalCategoryItems,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ParentalLockService,
     RuntimeCapabilitiesService,

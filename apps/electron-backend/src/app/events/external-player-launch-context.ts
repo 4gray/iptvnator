@@ -9,6 +9,7 @@ import {
     defaultExternalPlayerPaths,
     VLC_CASKROOM_PATH,
 } from './external-player-default-paths';
+import { externalMpvHwdecArguments } from './external-mpv-hwdec';
 
 export type PathExists = (path: string) => boolean;
 export type ReadDirectory = (path: string) => string[];
@@ -222,6 +223,8 @@ export function buildFreshMpvArgs(
         title: string;
         startTime?: number;
         customArguments?: ExternalPlayerArgumentsInput;
+        /** Locates a Windows `portable_config` for the hwdec default. */
+        playerPath?: string;
     }
 ): string[] {
     const {
@@ -232,6 +235,7 @@ export function buildFreshMpvArgs(
         title,
         startTime,
         customArguments,
+        playerPath,
     } = options;
     return [
         ...(socketPath
@@ -249,6 +253,10 @@ export function buildFreshMpvArgs(
         ...(headerArgument ? [`--http-header-fields=${headerArgument}`] : []),
         ...(title ? [`--force-media-title=${title}`] : []),
         ...(startTime ? [`--start=${startTime}`] : []),
+        ...externalMpvHwdecArguments(customArguments, {
+            playerPath,
+            isFlatpak: isRunningInFlatpak(),
+        }),
     ];
 }
 

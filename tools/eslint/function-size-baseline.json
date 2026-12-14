@@ -1445,11 +1445,6 @@
             "Function 'getGlobalCommandDefinitions'": [173]
         }
     },
-    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts": {
-        "complexity": {
-            "Arrow function": [21]
-        }
-    },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
             "Function 'parseWorkspaceShellRoute'": [31],

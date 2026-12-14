@@ -23,8 +23,8 @@ import { PortalRailSection } from '@iptvnator/portal/shared/util';
 import {
     XtreamCachedContentScope,
     PortalStatusType,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import {

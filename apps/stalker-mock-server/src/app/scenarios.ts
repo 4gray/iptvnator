@@ -39,6 +39,18 @@ export interface ScenarioConfig {
      * honouring the flags must play those without calling `create_link`.
      */
     staticChannelCmd?: true;
+    /**
+     * Reseller panel seen in the wild: `/portal.php` enforces the Bearer
+     * token but answers a token-less request with HTTP 200 and an EMPTY body
+     * instead of "Authorization failed.".
+     */
+    emptyAuthFailure?: true;
+    /**
+     * `create_link` returns this server's own `/stream/mag-ua/video.mp4`,
+     * which answers 401 to the browser-style MAG User-Agent (`QtEmbedded`)
+     * and serves any other — proves the player's short-UA retry.
+     */
+    rejectsQtEmbeddedStreamUa?: true;
 }
 
 /**
@@ -190,6 +202,21 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         isSeriesFraction: 0,
         embeddedSeriesFraction: 0,
         staticChannelCmd: true,
+    },
+    '00:1a:79:00:00:0c': {
+        name: 'reseller-panel',
+        description:
+            'Empty body for token-less requests; streams 401 the ' +
+            'QtEmbedded MAG User-Agent',
+        seed: 1212,
+        categoryCount: { itv: 2, radio: 0, vod: 1, series: 1 },
+        itemsPerCategory: 5,
+        seasonsPerSeries: 1,
+        episodesPerSeason: 3,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        emptyAuthFailure: true,
+        rejectsQtEmbeddedStreamUa: true,
     },
 };
 

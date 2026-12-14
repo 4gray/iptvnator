@@ -13,10 +13,8 @@ import { provideRouter, RouterOutlet } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { DataService } from '@iptvnator/services';
-import {
-    XtreamContentInitBlockReason,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamContentInitBlockReason } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCachedOfflineNoticeComponent } from './xtream-cached-offline-notice.component';
 import { XtreamContentGateComponent } from './xtream-content-gate.component';
 

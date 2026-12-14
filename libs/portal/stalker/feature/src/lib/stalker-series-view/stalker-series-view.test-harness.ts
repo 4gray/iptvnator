@@ -11,10 +11,10 @@ import {
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
 import {
-    StalkerStore,
     StalkerEpisodeResolver,
     StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
 import { SettingsStore, TmdbEnrichmentService } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';

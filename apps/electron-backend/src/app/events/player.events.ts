@@ -18,6 +18,7 @@ import {
     resolveExternalPlayerLaunchContext as resolveLaunchContext,
 } from './external-player-launch-context';
 import { externalPlayerAvailable } from './external-player-availability';
+import { launchExternalPlayer } from './external-player-launch';
 import {
     externalPlayerSessions,
     traceExternalPlayer,
@@ -106,20 +107,24 @@ ipcMain.handle(
         launchId?: string,
         requestId?: string
     ) => {
-        await waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH));
-        return openMpvPlayer({
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId,
-            requestId,
-        });
+        return launchExternalPlayer(
+            'mpv',
+            waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH)),
+            {
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            },
+            openMpvPlayer
+        );
     }
 );
 
@@ -154,20 +159,24 @@ ipcMain.handle(
         launchId?: string,
         requestId?: string
     ) => {
-        await waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH));
-        return openVlcPlayer({
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId,
-            requestId,
-        });
+        return launchExternalPlayer(
+            'vlc',
+            waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH)),
+            {
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            },
+            openVlcPlayer
+        );
     }
 );
 

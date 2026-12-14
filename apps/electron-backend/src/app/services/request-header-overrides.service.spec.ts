@@ -4,13 +4,14 @@ type HeaderListener = (
 ) => void;
 
 const mockOnBeforeSendHeaders = jest.fn();
+const mockOnHeadersReceived = jest.fn();
 
 jest.mock('electron', () => ({
     session: {
         defaultSession: {
             webRequest: {
                 onBeforeSendHeaders: mockOnBeforeSendHeaders,
-                onHeadersReceived: jest.fn(),
+                onHeadersReceived: mockOnHeadersReceived,
                 onCompleted: jest.fn(),
                 onErrorOccurred: jest.fn(),
             },
@@ -54,10 +55,79 @@ function runHeaderListener(
     return response.requestHeaders as Record<string, string>;
 }
 
+function receiveHeaders(
+    statusCode: number,
+    url: string,
+    id = 1
+): Electron.HeadersReceivedResponse {
+    let response: Electron.HeadersReceivedResponse | undefined;
+    mockOnHeadersReceived.mock.calls[0][1](
+        {
+            id,
+            method: 'GET',
+            statusCode,
+            url,
+            responseHeaders: { 'Access-Control-Allow-Origin': ['*'] },
+        },
+        (next: Electron.HeadersReceivedResponse) => (response = next)
+    );
+    return response ?? {};
+}
+
+describe('MAG User-Agent stream retry', () => {
+    const QT_UA =
+        'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250';
+    const stream = 'http://portal.example/live/1.ts?play_token=abc';
+
+    beforeEach(() => {
+        jest.resetModules();
+        mockOnBeforeSendHeaders.mockClear();
+        mockOnHeadersReceived.mockClear();
+    });
+
+    it('redirects a 401 once and repeats with the short STB User-Agent', async () => {
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
+        configureRequestHeaderOverride(QT_UA, undefined, stream);
+        const listener = mockOnBeforeSendHeaders.mock.calls[0][1];
+
+        expect(runHeaderListener(listener, stream)['User-Agent']).toBe(QT_UA);
+        expect(receiveHeaders(401, stream)).toEqual({
+            statusLine: 'HTTP/1.1 307 Temporary Redirect',
+            responseHeaders: {
+                'Access-Control-Allow-Origin': ['*'],
+                Location: [stream],
+            },
+        });
+
+        expect(runHeaderListener(listener, stream)['User-Agent']).toBe(
+            'MAG200 stbapp ver: 2 rev: 250'
+        );
+        // The short UA's own 401 is the stream's real answer: no loop.
+        expect(receiveHeaders(401, stream)).toEqual({});
+    });
+
+    it('leaves successful MAG streams and other User-Agents alone', async () => {
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
+        configureRequestHeaderOverride(QT_UA, undefined, stream);
+        const listener = mockOnBeforeSendHeaders.mock.calls[0][1];
+        runHeaderListener(listener, stream);
+        expect(receiveHeaders(200, stream)).toEqual({});
+        expect(runHeaderListener(listener, stream)['User-Agent']).toBe(QT_UA);
+        expect(receiveHeaders(200, stream)).toEqual({});
+
+        configureRequestHeaderOverride('VLC/3.0', undefined, stream);
+        runHeaderListener(listener, stream);
+        expect(receiveHeaders(401, stream)).toEqual({});
+    });
+});
+
 describe('request header overrides', () => {
     beforeEach(() => {
         jest.resetModules();
         mockOnBeforeSendHeaders.mockClear();
+        mockOnHeadersReceived.mockClear();
     });
 
     it.each([undefined, 'https://referer.example/watch'])(
@@ -314,9 +384,8 @@ describe('request header overrides', () => {
     });
 
     it('injects the YouTube embed Referer when none is present', async () => {
-        const { registerStaticHeaderShims } = await import(
-            './request-header-overrides.service'
-        );
+        const { registerStaticHeaderShims } =
+            await import('./request-header-overrides.service');
 
         registerStaticHeaderShims();
         expect(mockOnBeforeSendHeaders).toHaveBeenCalledTimes(1);
@@ -331,9 +400,8 @@ describe('request header overrides', () => {
     });
 
     it('keeps an existing Referer on YouTube embed requests', async () => {
-        const { registerStaticHeaderShims } = await import(
-            './request-header-overrides.service'
-        );
+        const { registerStaticHeaderShims } =
+            await import('./request-header-overrides.service');
 
         registerStaticHeaderShims();
         const listener = mockOnBeforeSendHeaders.mock.calls[0][1];
@@ -348,9 +416,8 @@ describe('request header overrides', () => {
     });
 
     it('does not inject the Referer for non-embed YouTube paths', async () => {
-        const { registerStaticHeaderShims } = await import(
-            './request-header-overrides.service'
-        );
+        const { registerStaticHeaderShims } =
+            await import('./request-header-overrides.service');
 
         registerStaticHeaderShims();
         const listener = mockOnBeforeSendHeaders.mock.calls[0][1];
@@ -363,9 +430,8 @@ describe('request header overrides', () => {
     });
 
     it('does not inject the embed Referer for non-YouTube hosts', async () => {
-        const { registerStaticHeaderShims } = await import(
-            './request-header-overrides.service'
-        );
+        const { registerStaticHeaderShims } =
+            await import('./request-header-overrides.service');
 
         registerStaticHeaderShims();
         const listener = mockOnBeforeSendHeaders.mock.calls[0][1];
@@ -428,9 +494,8 @@ describe('request header override credentials', () => {
     });
 
     it('attaches cookie and authorization to requests on the stream origin', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             'MAG250',
@@ -449,9 +514,8 @@ describe('request header override credentials', () => {
     });
 
     it('does not attach credentials to the referer origin', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         // The UA/Referer scope includes the referer origin (port 80), but
         // the credentials belong to the stream origin (:8080) only.
@@ -474,9 +538,8 @@ describe('request header override credentials', () => {
     });
 
     it('never attaches credentials to a third-party host', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             'MAG250',
@@ -496,9 +559,8 @@ describe('request header override credentials', () => {
     });
 
     it('ignores credentials passed without a scope URL', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             'PlaylistAgent/1.0',
@@ -516,9 +578,8 @@ describe('request header override credentials', () => {
     });
 
     it('drops credentials when the next stream replaces the scoped override', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             'MAG250',
@@ -540,9 +601,8 @@ describe('request header override credentials', () => {
     });
 
     it('clears the credentialed override when playback ends', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             'MAG250',
@@ -562,9 +622,8 @@ describe('request header override credentials', () => {
     });
 
     it('keeps a credentials-only override active without UA or referer', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             undefined,
@@ -581,9 +640,8 @@ describe('request header override credentials', () => {
     });
 
     it('replaces existing credential headers case-insensitively', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride(
             'MAG250',
@@ -605,9 +663,8 @@ describe('request header override credentials', () => {
     });
 
     it('rejects credential values containing control characters', async () => {
-        const { configureRequestHeaderOverride } = await import(
-            './request-header-overrides.service'
-        );
+        const { configureRequestHeaderOverride } =
+            await import('./request-header-overrides.service');
 
         configureRequestHeaderOverride('MAG250', undefined, STREAM_URL, {
             authorization: 'Bearer TOKEN\r\nX-Injected: 1',

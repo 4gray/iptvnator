@@ -454,6 +454,38 @@
                         </div>
                     </div>
 
+                    @if (frameCopyActive()) {
+                        <div
+                            class="setting-item"
+                            data-setting-id="embedded-mpv-screen-resolution"
+                            data-test-id="embedded-mpv-screen-resolution-setting"
+                        >
+                            <div class="setting-item__meta">
+                                <h4 id="embedded-mpv-screen-resolution-label">
+                                    {{
+                                        'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION'
+                                            | translate
+                                    }}
+                                </h4>
+                                <p>
+                                    {{
+                                        'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION'
+                                            | translate
+                                    }}
+                                </p>
+                            </div>
+                            <div
+                                class="setting-item__control setting-item__toggle"
+                            >
+                                <mat-slide-toggle
+                                    formControlName="embeddedMpvScreenResolution"
+                                    aria-labelledby="embedded-mpv-screen-resolution-label"
+                                    data-test-id="embedded-mpv-screen-resolution-toggle"
+                                ></mat-slide-toggle>
+                            </div>
+                        </div>
+                    }
+
                     <div
                         class="setting-item"
                         data-setting-id="embedded-mpv-auto-reconnect"

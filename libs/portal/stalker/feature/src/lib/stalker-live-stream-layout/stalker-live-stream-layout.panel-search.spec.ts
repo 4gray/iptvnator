@@ -9,10 +9,8 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import {
-    type StalkerCategoryLabel,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { type StalkerCategoryLabel } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     PlaylistsService,
     RuntimeCapabilitiesService,
