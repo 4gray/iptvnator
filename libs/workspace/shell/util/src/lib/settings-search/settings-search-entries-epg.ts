@@ -1,0 +1,67 @@
+import { SettingsSearchEntry } from './settings-search.types';
+
+/** EPG section rows, in page order. */
+export const EPG_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
+    {
+        id: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.EPG_ENABLED',
+        descriptionKey: 'SETTINGS.EPG_ENABLED_DESCRIPTION',
+        keywords: ['epg', 'tv guide', 'disable', 'enable', 'programme'],
+        requires: ['epg-display'],
+    },
+    {
+        id: 'epg-view-mode',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.EPG_VIEW_MODE',
+        descriptionKey: 'SETTINGS.EPG_VIEW_MODE_DESCRIPTION',
+        keywords: ['epg', 'tv guide', 'timeline', 'grid', 'programme'],
+        requires: ['epg-display'],
+    },
+    {
+        id: 'epg-offset',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.EPG_OFFSET_TITLE',
+        descriptionKey: 'SETTINGS.EPG_OFFSET_HINT',
+        keywords: ['epg', 'timezone', 'time shift', 'offset', 'hours'],
+        requires: ['epg-display'],
+    },
+    {
+        id: 'epg-sources',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.EPG_SOURCE_LIST_TITLE',
+        descriptionKey: 'SETTINGS.EPG_SOURCE_FORMATS_HINT',
+        keywords: ['epg', 'xmltv', 'tv guide', 'url', 'refresh', 'add'],
+        requires: ['epg'],
+    },
+    {
+        id: 'prefer-uploaded-epg',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.PREFER_UPLOADED_EPG_TITLE',
+        descriptionKey: 'SETTINGS.PREFER_UPLOADED_EPG_HINT',
+        keywords: ['epg', 'xmltv', 'priority', 'provider'],
+        requires: ['epg'],
+    },
+    {
+        id: 'prefer-epg-channel-logos',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.PREFER_EPG_CHANNEL_LOGOS_TITLE',
+        descriptionKey: 'SETTINGS.PREFER_EPG_CHANNEL_LOGOS_HINT',
+        keywords: ['epg', 'xmltv', 'logo', 'icon', 'channel'],
+        requires: ['epg'],
+    },
+    {
+        id: 'epg-clear-data',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.CLEAR_EPG_DATA',
+        descriptionKey: 'SETTINGS.CLEAR_EPG_DATA_DESCRIPTION',
+        keywords: ['epg', 'clear', 'delete', 'programme', 'cache', 'reset'],
+        requires: ['epg'],
+    },
+];

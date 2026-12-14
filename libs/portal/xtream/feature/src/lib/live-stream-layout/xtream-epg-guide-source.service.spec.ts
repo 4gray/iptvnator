@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
 import {
     FavoritesService,
     XtreamApiService,
@@ -156,6 +157,13 @@ describe('XtreamEpgGuideSourceService', () => {
             imports: [TranslateModule.forRoot()],
             providers: [
                 XtreamEpgGuideSourceService,
+                {
+                    provide: EpgChannelLogoService,
+                    useValue: {
+                        logoFor: (own: string | null) => own ?? '',
+                        requestFor: jest.fn(),
+                    },
+                },
                 {
                     provide: XtreamStore,
                     useValue: {

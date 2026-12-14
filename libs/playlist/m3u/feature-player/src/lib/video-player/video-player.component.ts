@@ -54,7 +54,7 @@ import {
     restoreEpgGuideDockCollapsed,
     shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
-import { EpgService } from '@iptvnator/epg/data-access';
+import { EpgService, pickChannelLogo } from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
@@ -534,8 +534,12 @@ export class VideoPlayerComponent
         ),
         { initialValue: '' }
     );
-    readonly timelineChannelLogo = computed(
-        () => this.activeChannel()?.tvg?.logo?.trim() || this.epgChannelLogo()
+    readonly timelineChannelLogo = computed(() =>
+        pickChannelLogo(
+            this.activeChannel()?.tvg?.logo,
+            this.epgChannelLogo(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        )
     );
     private readonly epgNowMs = signal(Date.now());
     readonly playbackChannel = computed<Channel | null>(() => {

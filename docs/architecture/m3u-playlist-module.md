@@ -1127,6 +1127,17 @@ Logo resolution is runtime-only and follows this rule:
 2. matched XMLTV `<channel><icon src="...">`
 3. generic `live_tv` fallback in the list item component
 
+With the EPG setting `preferEpgChannelLogos` on, 1 and 2 swap
+(`pickChannelLogo` in `@iptvnator/epg/data-access`), and the container asks
+for icons of every channel instead of only those without `tvg-logo`. The
+player timeline logo and the EPG guide dialog follow the same rule. The guide
+and Xtream live lists read icons through `EpgChannelLogoService`: it is
+handed the ids of the rows on screen, batches the unanswered ones into one
+metadata read per microtask, and caches answers (empty included) until the
+EPG sources change or an import completes. Guide rows read the late logo
+through the optional `EpgGuideSource.channelLogo`, so `channels()` keeps its
+identity and loaded programmes stay valid.
+
 EPG lookup keys use the same precedence in both program and icon paths:
 
 1. `tvg-id`

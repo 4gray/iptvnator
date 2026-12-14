@@ -137,7 +137,12 @@ export function createSettingsForm(
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
         collectionScope: 'switch' as CollectionScopeSetting,
-        ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
+        ...(supportsEpg
+            ? {
+                  preferUploadedEpgOverXtream: false,
+                  preferEpgChannelLogos: false,
+              }
+            : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
             ? {
@@ -168,6 +173,7 @@ export function createSettingsForm(
             'epgViewMode',
             'epgOffsetMinutes',
             'preferUploadedEpgOverXtream',
+            'preferEpgChannelLogos',
         ]) {
             const control = form.get(name);
             if (enabled) control?.enable({ emitEvent: false });
@@ -240,6 +246,26 @@ export function reconcileEpgFormArray(
     return formArray.getRawValue();
 }
 
+/** Desktop-only EPG toggles: absent controls keep the saved value. */
+function epgPreferenceFlags(
+    value: {
+        preferUploadedEpgOverXtream?: boolean | null;
+        preferEpgChannelLogos?: boolean | null;
+    },
+    current: Settings
+): Pick<Settings, 'preferUploadedEpgOverXtream' | 'preferEpgChannelLogos'> {
+    return {
+        preferUploadedEpgOverXtream:
+            value.preferUploadedEpgOverXtream ??
+            current.preferUploadedEpgOverXtream ??
+            false,
+        preferEpgChannelLogos:
+            value.preferEpgChannelLogos ??
+            current.preferEpgChannelLogos ??
+            false,
+    };
+}
+
 export function createSettingsFromFormValue(
     settingsForm: SettingsForm,
     currentSettings: Settings
@@ -302,10 +328,7 @@ export function createSettingsFromFormValue(
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
-        preferUploadedEpgOverXtream:
-            value.preferUploadedEpgOverXtream ??
-            currentSettings.preferUploadedEpgOverXtream ??
-            false,
+        ...epgPreferenceFlags(value, currentSettings),
         epgViewMode:
             value.epgViewMode ?? currentSettings.epgViewMode ?? 'timeline',
         epgOffsetMinutes: normalizeEpgOffsetMinutes(

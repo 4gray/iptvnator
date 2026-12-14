@@ -1,4 +1,5 @@
-import { inject, Injector, type Signal } from '@angular/core';
+import { inject, Injector, type Signal, untracked } from '@angular/core';
+import { injectGuideChannelLogos } from '@iptvnator/epg/data-access';
 import {
     XtreamApiService,
     XtreamFullEpgService,
@@ -10,10 +11,25 @@ import {
     type EpgItem,
     type EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import type { EpgGuideSearchHit, EpgGuideWindow } from '@iptvnator/ui/epg';
+import type {
+    EpgGuideChannel,
+    EpgGuideSearchHit,
+    EpgGuideWindow,
+} from '@iptvnator/ui/epg';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
-import type { XtreamLiveChannelItem } from './xtream-live-channel-navigation.service';
+import {
+    xtreamCategoryKey,
+    type XtreamLiveChannelItem,
+} from './xtream-live-channel-navigation.service';
 import { XtreamGuideScheduleCache } from './xtream-guide-schedule-cache';
+
+export function channelName(item: XtreamLiveChannelItem): string {
+    return item.title || item.name || '';
+}
+
+export function channelEpgKey(item: XtreamLiveChannelItem): string {
+    return `${xtreamCategoryKey(item.category_id)}:${scheduleKey(item)}`;
+}
 
 export type XtreamGuideSchedule = { items: EpgItem[]; programs: EpgProgram[] };
 type ScheduleRevision = {
@@ -136,11 +152,17 @@ export function injectXtreamGuideSchedules(
 
     const expiresAt = (item: XtreamLiveChannelItem | undefined) =>
         item ? cache.expiresAt(scheduleKey(item)) : 0;
+    // Guide icons (XMLTV `<icon>`) by the provider's epg_channel_id.
+    const logos = injectGuideChannelLogos<EpgGuideChannel>(
+        (row) => scopedRows().get(row.id)?.epg_channel_id
+    );
     return {
         reader,
+        channelLogo: logos.logo,
         async loadWindow(
             window: EpgGuideWindow
         ): Promise<Map<string, EpgProgram[]>> {
+            untracked(() => logos.request(window.channels));
             const { read } = reader(window.signal);
             const rows = scopedRows();
             const results = await Promise.all(
