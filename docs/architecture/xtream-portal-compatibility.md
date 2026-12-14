@@ -80,7 +80,9 @@ publishes the results together. A failed session waits for every sibling
 category request to settle before releasing its busy hold and cleaning up.
 
 Content initialization runs one sequential import sequence for enabled live,
-VOD and series types, in that order. Each type persists completion before
+VOD and series types, in that order, except that the route session passes the
+section on screen (`initializeContent(firstType)`) and that type goes first, so
+its first page does not wait for the others. Each type persists completion before
 publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
