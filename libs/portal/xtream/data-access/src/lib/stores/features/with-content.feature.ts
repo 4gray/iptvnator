@@ -907,7 +907,8 @@ export function withContent() {
             };
 
             const executeContentInitialization = async (
-                ignoreBlockedState = false
+                ignoreBlockedState = false,
+                firstType?: ContentType
             ): Promise<void> => {
                 const ctx = getCredentialsFromStore();
                 if (!ctx) return;
@@ -1048,6 +1049,7 @@ export function withContent() {
                         sessionId: importSessionId,
                         signal: importController.signal,
                         completedTypes,
+                        firstType,
                     });
                     throwIfImportCancelled(importSessionId);
 
@@ -1156,7 +1158,8 @@ export function withContent() {
             };
 
             const runContentInitialization = async (
-                ignoreBlockedState = false
+                ignoreBlockedState = false,
+                firstType?: ContentType
             ): Promise<void> => {
                 if (activeInitializationPromise) {
                     return activeInitializationPromise;
@@ -1168,7 +1171,8 @@ export function withContent() {
                     ? sourceActivity.begin([playlistId])
                     : undefined;
                 const initializationPromise = executeContentInitialization(
-                    ignoreBlockedState
+                    ignoreBlockedState,
+                    firstType
                 ).finally(() => {
                     release?.();
                     if (activeInitializationPromise === initializationPromise) {
@@ -1278,6 +1282,7 @@ export function withContent() {
                     sessionId?: string;
                     signal?: AbortSignal;
                     completedTypes?: Set<ContentType>;
+                    firstType?: ContentType;
                 }): Promise<void> {
                     const ctx = getCredentialsFromStore();
                     if (!ctx) return;
@@ -1305,8 +1310,16 @@ export function withContent() {
                         }));
                     };
 
+                    // The open section publishes first: its first page waits
+                    // only for its own type, not for the ones before it.
+                    const orderedTypes = [...importTypes].sort(
+                        (a, b) =>
+                            Number(b === options?.firstType) -
+                            Number(a === options?.firstType)
+                    );
+
                     try {
-                        for (const type of importTypes) {
+                        for (const type of orderedTypes) {
                             throwIfImportCancelled(options?.importSessionId);
                             if (!isEnabled(type)) continue;
                             setActiveImportProgress(type);
@@ -1381,7 +1394,6 @@ export function withContent() {
                                                     reloadAfterInitialization
                                                         ? []
                                                         : (content as XtreamSerieItem[]),
-                                                isLoadingContent: false,
                                             });
                                     }
                                 },
@@ -1400,10 +1412,13 @@ export function withContent() {
                 },
 
                 /**
-                 * Initialize content (fetch categories and content)
+                 * Initialize content (fetch categories and content).
+                 * `firstType` is the section on screen; it is read first.
                  */
-                async initializeContent(): Promise<void> {
-                    await runContentInitialization();
+                async initializeContent(
+                    firstType?: ContentType
+                ): Promise<void> {
+                    await runContentInitialization(false, firstType);
                 },
 
                 reconcilePendingRestoreBlock(): boolean {

@@ -2194,6 +2194,46 @@ opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
 audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
 
+## J2 on a large library (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-open-source-large`
+runs `open-source-large`: J2's click, probe and record
+(`measureOpenSourceJourney`, `toOpenSourceIterationRecord`) on the
+large-library profile of `launch-large`, whose first Xtream portal holds
+20,000 saved items (4,000 live, 12,000 movies, 4,000 series). J2's own
+profile holds a few hundred, so it cannot see what reading the saved
+catalog costs.
+
+The profile's portals refuse every connection, which would open the
+cached-offline view and hydrate only the open section. Before the
+iterations `open-source-large-seed.ts` (under Electron as Node, like the
+profile generator) points the first portal's `serverUrl` at the mock
+request ledger, so the account check answers "active" and the click takes
+the path of a working account: one `get_account_info` request, then the
+saved catalog from SQLite.
+
+The numbers to read are `clickToFirstPageMs` and
+`renderer.ipcCallsToFirstPage`. The journey is skipped by the default
+`journeys` target unless `IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE=1`; it is not
+in PR CI or the ratchet.
+
+Local measurement, 2026-12-15 (same Mac, one warm-up and five measured
+iterations per build, load average 4 to 7), `master ca2847e1e` against the
+branch that reads the open section's type first:
+
+| Journey             | Metric                         | `master`      | Open section first |
+| ------------------- | ------------------------------ | ------------- | ------------------ |
+| `open-source-large` | `clickToFirstPageMs` P50 / P90 | 450.1 / 457.1 | 405.7 / 412.9      |
+| `open-source-large` | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
+| `open-source`       | `clickToFirstPageMs` P50 / P90 | 82.7 / 88.7   | 76.3 / 76.8        |
+| `open-source`       | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
+
+What the click still waits on, from the bridge timeline of one large
+iteration: about 60 ms until the account check and the three category
+reads are back, then the movie read (`dbGetContent`, 12,000 rows) for
+about 310 ms. The first page shows 50 cards, so that read is the next
+bottleneck (a paged first read, stage 3c of the roadmap).
+
 ## J4 on a large library (opt-in)
 
 `pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`
