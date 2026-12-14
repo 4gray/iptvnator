@@ -13,6 +13,10 @@ const modulePath = path.join(currentDir, 'macos-source-patches.mjs');
 const { MACOS_SOURCE_PATCHES, applySourcePatches } = await import(
     pathToFileURL(modulePath)
 );
+const { assertNoUnresolvedRuntimeSymbols, findUnresolvedRuntimeSymbols } =
+    await import(
+        pathToFileURL(path.join(currentDir, 'macos-runtime-symbols.mjs'))
+    );
 
 const ORIGINAL = 'one\ntwo\n';
 const PATCHED = 'one\nTWO\n';
@@ -332,7 +336,63 @@ test('refuses unresolved symbols in the macOS runtime', () => {
     const manifestIndex = mainBlock.indexOf('writeManifest();');
     assert.ok(symbolsIndex > buildIndex, 'symbols are checked after the build');
     assert.ok(manifestIndex > symbolsIndex, 'the manifest follows the check');
-    assert.match(macosBuilderSource, /dynamically looked up/);
+    assert.match(
+        macosBuilderSource,
+        /assertNoUnresolvedRuntimeSymbols\(listDylibs\(/
+    );
+});
+
+const NM_CLEAN = [
+    '                 (undefined) external _av_frame_alloc (from libavutil)',
+    '                 (undefined) external _objc_msgSend (from libobjc)',
+    '',
+].join('\n');
+const NM_FLAT = [
+    '                 (undefined) external _av_frame_alloc (from libavutil)',
+    '                 (undefined) external _cfstr_get_cstr (dynamically looked up)',
+    '',
+].join('\n');
+
+test('accepts runtime dylibs whose symbols all come from linked libraries', () => {
+    const runNm = () => ({ status: 0, stdout: NM_CLEAN, stderr: '' });
+    assert.deepEqual(
+        findUnresolvedRuntimeSymbols(['/p/libmpv.2.dylib'], { runNm }),
+        []
+    );
+    assert.doesNotThrow(() =>
+        assertNoUnresolvedRuntimeSymbols(['/p/libmpv.2.dylib'], { runNm })
+    );
+});
+
+test('rejects a dynamically looked up symbol in a runtime dylib', () => {
+    const runNm = (dylibPath) => ({
+        status: 0,
+        stdout: dylibPath.endsWith('libmpv.2.dylib') ? NM_FLAT : NM_CLEAN,
+        stderr: '',
+    });
+    assert.deepEqual(
+        findUnresolvedRuntimeSymbols(
+            ['/p/libavutil.60.dylib', '/p/libmpv.2.dylib'],
+            { runNm }
+        ),
+        [
+            '/p/libmpv.2.dylib: unresolved (undefined) external _cfstr_get_cstr (dynamically looked up)',
+        ]
+    );
+    assert.throws(
+        () =>
+            assertNoUnresolvedRuntimeSymbols(['/p/libmpv.2.dylib'], { runNm }),
+        /symbol validation failed[\s\S]*_cfstr_get_cstr/
+    );
+});
+
+test('fails when nm cannot inspect a runtime dylib', () => {
+    const runNm = () => ({ status: 1, stdout: '', stderr: 'bad file' });
+    assert.throws(
+        () =>
+            assertNoUnresolvedRuntimeSymbols(['/p/libmpv.2.dylib'], { runNm }),
+        /Unable to inspect \/p\/libmpv\.2\.dylib: bad file/
+    );
 });
 
 test('records applied patches in the mpv manifest block', () => {

@@ -675,6 +675,7 @@ jobs:
                       'tools/embedded-mpv/build-macos-runtime.mjs',
                       'tools/embedded-mpv/download-pinned-source.mjs',
                       'tools/embedded-mpv/macos-source-patches.mjs',
+                      'tools/embedded-mpv/macos-runtime-symbols.mjs',
                       'tools/embedded-mpv/patches/mpv/0001-ao_coreaudio-cleanup-ao-on-init-failure.patch',
                       'tools/embedded-mpv/patches/mpv/0002-ao_coreaudio-register-hotplug-after-successful-audiounit-init.patch',
                       'tools/embedded-mpv/patches/mpv/0003-meson-build-utils-mac-for-apple-audio-outputs.patch',

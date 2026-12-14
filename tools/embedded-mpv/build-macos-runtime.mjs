@@ -5,6 +5,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import { downloadPinnedSource } from './download-pinned-source.mjs';
 import { applySourcePatches } from './macos-source-patches.mjs';
+import { assertNoUnresolvedRuntimeSymbols } from './macos-runtime-symbols.mjs';
 
 const rawArgs = process.argv.slice(2);
 const args = rawArgs[0] === '--' ? rawArgs.slice(1) : rawArgs;
@@ -546,39 +547,12 @@ function validateRuntimeLinks() {
     }
 }
 
-// A dylib linked with -undefined dynamic_lookup resolves a missing symbol to
-// NULL at load time and crashes on first call (#2487). Every symbol the runtime
-// needs must come from a linked library.
 function validateRuntimeSymbols() {
     if (!commandExists('nm')) {
         log('Skipping symbol validation because nm is unavailable.');
         return;
     }
-
-    const errors = [];
-    for (const dylibPath of listDylibs(path.join(prefix, 'lib'))) {
-        const result = spawnSync('nm', ['-m', '-u', dylibPath], {
-            encoding: 'utf8',
-            stdio: 'pipe',
-        });
-        if (result.status !== 0) {
-            errors.push(`Unable to inspect ${dylibPath}: ${result.stderr}`);
-            continue;
-        }
-        for (const line of result.stdout.split(/\r?\n/)) {
-            if (line.includes('dynamically looked up')) {
-                errors.push(`${dylibPath}: unresolved ${line.trim()}`);
-            }
-        }
-    }
-
-    if (errors.length > 0) {
-        throw new Error(
-            ['Embedded MPV runtime symbol validation failed.', ...errors].join(
-                '\n'
-            )
-        );
-    }
+    assertNoUnresolvedRuntimeSymbols(listDylibs(path.join(prefix, 'lib')));
 }
 
 function sourceMetadata(packageId) {
