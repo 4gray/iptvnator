@@ -1,14 +1,26 @@
-import { DVR_ERROR_CODES, type DvrErrorCode } from '@iptvnator/shared/interfaces';
-import type { Readable, Writable } from 'node:stream';
+import {
+    DVR_ERROR_CODES,
+    type ChannelDrm,
+    type DvrErrorCode,
+} from '@iptvnator/shared/interfaces';
+import type { Writable } from 'node:stream';
 import { DvrError, redactDvrErrorMessage } from './dvr-channel-key';
+import {
+    extractSingleClearKeyHex,
+    runFfmpegCapture,
+} from './dvr-ffmpeg-capture';
+import { resolveFfmpegExecutable } from './dvr-ffmpeg-locator';
 import type {
     DvrOutputExtension,
     ReservedDvrOutput,
 } from './dvr-file-reservation';
 import { runHlsCaptureLoop } from './dvr-hls-capture';
 import {
+    assertSupportedStreamUrl,
     fetchDvrBinary,
     fetchDvrText,
+    isDashUrl,
+    isFfmpegStreamScheme,
     openDvrStreamRequest,
     sleepAbortable,
 } from './dvr-stream-http';
@@ -25,6 +37,8 @@ export interface DvrStreamCaptureOptions {
     streamUrl: string;
     fallbackStreamUrl?: string;
     headers?: Record<string, string>;
+    ffmpegPath?: string;
+    drm?: ChannelDrm;
     signal: AbortSignal;
     reserveOutput: (ext: DvrOutputExtension) => Promise<ReservedDvrOutput>;
     onBytes?: (totalBytes: number) => void;
@@ -57,28 +71,81 @@ function isHlsHint(url: string, contentType: string): boolean {
     return false;
 }
 
+function stripLeadingBom(text: string): string {
+    return text.replace(/^\uFEFF/, '');
+}
+
 function isDashResponse(contentType: string, firstChunk?: Buffer): boolean {
     if (contentType.toLowerCase().includes('dash+xml')) return true;
     if (!firstChunk) return false;
-    return firstChunk.subarray(0, 256).toString('utf8').trimStart().startsWith('<MPD');
+    return stripLeadingBom(firstChunk.subarray(0, 256).toString('utf8'))
+        .trimStart()
+        .startsWith('<MPD');
 }
 
-async function readStreamText(stream: Readable): Promise<string> {
+function hasDashDrmProtection(mpdText: string, drm?: ChannelDrm): boolean {
+    if (!/<ContentProtection\b/i.test(mpdText)) return false;
+    return extractSingleClearKeyHex(drm) === null;
+}
+
+function toBuffer(value: unknown): Buffer {
+    if (Buffer.isBuffer(value)) return value;
+    if (typeof value === 'string') return Buffer.from(value, 'utf8');
+    if (ArrayBuffer.isView(value)) {
+        return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+    }
+    return Buffer.from(value as ArrayBuffer);
+}
+
+function looksLikeMpegTs(buf: Buffer): boolean {
+    if (buf.length === 0) return false;
+    const head = stripLeadingBom(buf.subarray(0, 64).toString('utf8')).trimStart();
+    if (head.startsWith('<') || head.startsWith('#') || head.startsWith('{')) {
+        return false;
+    }
+    if (buf[0] === 0x47) return true;
+    return (
+        buf.length >= 188 * 2 &&
+        alignTsSyncBuffer(Buffer.alloc(0), buf).aligned.length > 0
+    );
+}
+
+async function readInitialProbeBuffer(
+    iterator: AsyncIterator<unknown>
+): Promise<Buffer | null> {
     const chunks: Buffer[] = [];
     let total = 0;
-    for await (const raw of stream) {
-        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+    while (total < 64) {
+        const next = await iterator.next();
+        if (next.done || !next.value) break;
+        const buf = toBuffer(next.value);
+        if (buf.length === 0) continue;
+        chunks.push(buf);
+        total += buf.length;
+    }
+    return chunks.length > 0 ? Buffer.concat(chunks) : null;
+}
+
+async function drainTextFromProbe(
+    firstBuf: Buffer,
+    iterator: AsyncIterator<unknown>
+): Promise<string> {
+    const chunks: Buffer[] = [firstBuf];
+    let total = firstBuf.length;
+    for (;;) {
+        const nxt = await iterator.next();
+        if (nxt.done) break;
+        const buf = toBuffer(nxt.value);
         total += buf.length;
         if (total > MAX_PLAYLIST_BYTES) {
-            stream.destroy();
             throw new DvrError(
                 DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
-                'Playlist exceeds maximum supported size'
+                'Manifest exceeds maximum supported size'
             );
         }
         chunks.push(buf);
     }
-    return Buffer.concat(chunks).toString('utf8');
+    return stripLeadingBom(Buffer.concat(chunks).toString('utf8'));
 }
 
 async function writeChunk(stream: Writable, chunk: Buffer): Promise<void> {
@@ -153,6 +220,34 @@ export async function captureDvrStream(
         };
     };
 
+    if (options.drm && !options.drm.supported) {
+        return await finalizeOutcome(
+            'failed',
+            new DvrError(
+                DVR_ERROR_CODES.DRM_NOT_SUPPORTED,
+                `DRM (${options.drm.licenseType}) is not supported for DVR recording`
+            )
+        );
+    }
+
+    const runFfmpegFallback = async (targetUrl: string) => {
+        const executablePath = await resolveFfmpegExecutable({
+            customPath: options.ffmpegPath,
+        });
+        return await runFfmpegCapture({
+            executablePath,
+            streamUrl: targetUrl,
+            headers,
+            drm: options.drm,
+            signal: options.signal,
+            inactivityTimeoutMs: inactivityMs,
+            reserveOutput: ensureReserved,
+            appendBytes,
+            getBytesWritten: () => bytesWritten,
+            finalizeOutcome,
+        });
+    };
+
     const initialController = new AbortController();
     const onParentAbort = () => initialController.abort();
     options.signal.addEventListener('abort', onParentAbort, { once: true });
@@ -167,6 +262,12 @@ export async function captureDvrStream(
     };
 
     try {
+        assertSupportedStreamUrl(options.streamUrl);
+        if (isFfmpegStreamScheme(options.streamUrl)) {
+            cleanupInitialAttempt();
+            return await runFfmpegFallback(options.streamUrl);
+        }
+
         armInitialInactivity();
         let activeUrl = options.streamUrl;
         let response = await openDvrStreamRequest(
@@ -183,6 +284,11 @@ export async function captureDvrStream(
         ) {
             response.data?.destroy?.();
             activeUrl = options.fallbackStreamUrl;
+            if (isFfmpegStreamScheme(activeUrl)) {
+                cleanupInitialAttempt();
+                assertSupportedStreamUrl(activeUrl);
+                return await runFfmpegFallback(activeUrl);
+            }
             armInitialInactivity();
             response = await openDvrStreamRequest(
                 activeUrl,
@@ -202,95 +308,85 @@ export async function captureDvrStream(
         }
 
         const contentType = String(response.headers?.['content-type'] ?? '');
-        if (isDashResponse(contentType)) {
+        const initialPlaylistUrl = response.finalUrl;
+        const iterator = response.data[Symbol.asyncIterator]();
+        const firstBuf = await readInitialProbeBuffer(iterator);
+        if (!firstBuf) {
+            cleanupInitialAttempt();
+            return await finalizeOutcome(
+                options.signal.aborted ? 'completed' : 'failed',
+                options.signal.aborted
+                    ? undefined
+                    : new DvrError(
+                          DVR_ERROR_CODES.STREAM_UNREACHABLE,
+                          'Stream ended with no data'
+                      )
+            );
+        }
+
+        const probeText = stripLeadingBom(
+            firstBuf.subarray(0, 256).toString('utf8')
+        ).trimStart();
+
+        if (isDashResponse(contentType, firstBuf) || isDashUrl(response.finalUrl)) {
+            cleanupInitialAttempt();
+            const mpdText = await drainTextFromProbe(firstBuf, iterator).finally(
+                () => response.data?.destroy?.()
+            );
+            if (hasDashDrmProtection(mpdText, options.drm)) {
+                throw new DvrError(
+                    DVR_ERROR_CODES.DRM_NOT_SUPPORTED,
+                    'DRM-protected DASH stream is not supported'
+                );
+            }
+            return await runFfmpegFallback(response.finalUrl);
+        }
+
+        if (probeText.startsWith('#EXTM3U')) {
+            cleanupInitialAttempt();
+            const initialPlaylistText = await drainTextFromProbe(firstBuf, iterator);
+            return await runHlsCaptureLoop({
+                initialPlaylistText,
+                initialPlaylistUrl,
+                headers,
+                signal: options.signal,
+                delays,
+                maxAttempts,
+                minPollMs,
+                maxPollMs,
+                fetchText: fetchDvrText,
+                fetchBinary: fetchDvrBinary,
+                sleepAbortable,
+                reserveOutput: ensureReserved,
+                appendBytes,
+                getBytesWritten: () => bytesWritten,
+                finalizeOutcome,
+            });
+        }
+
+        if (isHlsHint(response.finalUrl, contentType) && !looksLikeMpegTs(firstBuf)) {
             response.data?.destroy?.();
             cleanupInitialAttempt();
             throw new DvrError(
                 DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
-                'DASH streams are not supported'
+                'Stream is not a valid M3U8 playlist'
             );
         }
 
-        let initialPlaylistText: string | null = null;
-        const initialPlaylistUrl = response.finalUrl;
-
-        if (isHlsHint(response.finalUrl, contentType)) {
-            cleanupInitialAttempt();
-            initialPlaylistText = await readStreamText(response.data);
-        } else {
-            const iterator = response.data[Symbol.asyncIterator]();
-            const first = await iterator.next();
-            if (first.done || !first.value) {
-                cleanupInitialAttempt();
-                return await finalizeOutcome(
-                    options.signal.aborted ? 'completed' : 'failed',
-                    options.signal.aborted
-                        ? undefined
-                        : new DvrError(
-                              DVR_ERROR_CODES.STREAM_UNREACHABLE,
-                              'Stream ended with no data'
-                          )
-                );
-            }
-            const buf = Buffer.isBuffer(first.value)
-                ? first.value
-                : Buffer.from(first.value);
-            if (isDashResponse(contentType, buf)) {
-                response.data.destroy();
-                cleanupInitialAttempt();
-                throw new DvrError(
-                    DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
-                    'DASH streams are not supported'
-                );
-            }
-            if (buf.subarray(0, 64).toString('utf8').trimStart().startsWith('#EXTM3U')) {
-                cleanupInitialAttempt();
-                const rest: Buffer[] = [buf];
-                for (;;) {
-                    const nxt = await iterator.next();
-                    if (nxt.done) break;
-                    rest.push(
-                        Buffer.isBuffer(nxt.value)
-                            ? nxt.value
-                            : Buffer.from(nxt.value)
-                    );
-                }
-                initialPlaylistText = Buffer.concat(rest).toString('utf8');
-            } else {
-                return await runTsCaptureLoop({
-                    activeUrl,
-                    signal: options.signal,
-                    inactivityMs,
-                    delays,
-                    maxAttempts,
-                    initialIterator: iterator,
-                    initialFirstChunk: buf,
-                    initialAttemptCleanup: cleanupInitialAttempt,
-                    initialArmInactivity: armInitialInactivity,
-                    openStreamRequest: (u, sig) =>
-                        openDvrStreamRequest(u, headers, inactivityMs, sig),
-                    sleepAbortable,
-                    ensureReservedTs: () => ensureReserved('ts'),
-                    appendBytes,
-                    getBytesWritten: () => bytesWritten,
-                    finalizeOutcome,
-                });
-            }
-        }
-
-        return await runHlsCaptureLoop({
-            initialPlaylistText,
-            initialPlaylistUrl,
-            headers,
+        return await runTsCaptureLoop({
+            activeUrl: response.finalUrl,
             signal: options.signal,
+            inactivityMs,
             delays,
             maxAttempts,
-            minPollMs,
-            maxPollMs,
-            fetchText: fetchDvrText,
-            fetchBinary: fetchDvrBinary,
+            initialIterator: iterator,
+            initialFirstChunk: firstBuf,
+            initialAttemptCleanup: cleanupInitialAttempt,
+            initialArmInactivity: armInitialInactivity,
+            openStreamRequest: (u, sig) =>
+                openDvrStreamRequest(u, headers, inactivityMs, sig),
             sleepAbortable,
-            reserveOutput: ensureReserved,
+            ensureReservedTs: () => ensureReserved('ts'),
             appendBytes,
             getBytesWritten: () => bytesWritten,
             finalizeOutcome,

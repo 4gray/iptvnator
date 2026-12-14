@@ -119,6 +119,20 @@ describe('dvr-hls-parser', () => {
                 code: DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
             })
         );
+
+        const fairPlayMedia = [
+            '#EXTM3U',
+            '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://drm.example.test/key",KEYFORMAT="com.apple.streamingkeydelivery"',
+            '#EXTINF:4,',
+            'seg1.ts',
+        ].join('\n');
+        expect(() =>
+            parseHlsPlaylist(fairPlayMedia, 'https://stream.example.test/a.m3u8')
+        ).toThrow(
+            expect.objectContaining({
+                code: DVR_ERROR_CODES.DRM_NOT_SUPPORTED,
+            })
+        );
     });
 
     it('parses quoted attributes with embedded commas and encodes 16-byte sequence IVs', () => {

@@ -164,10 +164,20 @@ export function parseMasterPlaylist(
     return { kind: 'master', variants };
 }
 
+const KNOWN_DRM_KEYFORMAT_RE =
+    /(?:com\.apple\.streamingkeydelivery|com\.widevine|com\.microsoft\.playready|edef8ba9-79d6-4ace-a3c8-27dcd51d21ed|9a04f079-9840-4286-ab92-e65be0885f95)/i;
+
 function parseKeyDirective(line: string, baseUrl: string): HlsKeyInfo | null {
     const attrs = parseHlsAttributes(line.slice('#EXT-X-KEY:'.length));
     const method = (attrs['METHOD'] ?? '').trim().toUpperCase();
     if (method === 'NONE') return null;
+    const keyFormat = `${attrs['KEYFORMAT'] ?? ''} ${attrs['URI'] ?? ''}`;
+    if (KNOWN_DRM_KEYFORMAT_RE.test(keyFormat)) {
+        throw new DvrError(
+            DVR_ERROR_CODES.DRM_NOT_SUPPORTED,
+            'DRM-protected HLS stream is not supported'
+        );
+    }
     if (method === 'AES-128') {
         if (!attrs['URI']) {
             throw new DvrError(

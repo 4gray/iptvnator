@@ -38,6 +38,7 @@ import {
     SOURCE_SYNC_RESUME,
     RECORDINGS_START_DVR,
     RECORDINGS_SCHEDULE_DVR,
+    DVR_SELECT_FFMPEG_PATH,
     DVR_CLOSE_CONFIRM_REQUESTED,
     DVR_CLOSE_CONFIRM_RESPONSE,
 } from '@iptvnator/shared/interfaces/ipc-commands';
@@ -1385,6 +1386,7 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke(RECORDINGS_START_DVR, payload),
     recordingsScheduleDvr: (payload: DvrScheduleRecordingPayload) =>
         ipcRenderer.invoke(RECORDINGS_SCHEDULE_DVR, payload),
+    dvrSelectFfmpegPath: () => ipcRenderer.invoke(DVR_SELECT_FFMPEG_PATH),
     onDvrCloseConfirmRequested: (
         callback: (request: DvrCloseConfirmRequest) => void
     ) => {

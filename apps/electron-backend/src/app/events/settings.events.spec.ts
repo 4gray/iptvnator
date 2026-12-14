@@ -26,6 +26,7 @@ const STORE_KEYS = {
     EMBEDDED_MPV_AUTO_RECONNECT: 'EMBEDDED_MPV_AUTO_RECONNECT',
     EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
     EMBEDDED_MPV_FRAME_COPY: 'EMBEDDED_MPV_FRAME_COPY',
+    FFMPEG_PATH: 'FFMPEG_PATH',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
     STARTUP_WINDOW_MODE: 'STARTUP_WINDOW_MODE',
@@ -56,6 +57,7 @@ jest.mock('../services/store.service', () => ({
     EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+    FFMPEG_PATH: STORE_KEYS.FFMPEG_PATH,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
@@ -404,5 +406,19 @@ describe('SETTINGS_UPDATE', () => {
         expect(output).not.toContain(cookieSecret);
         expect(output).toContain('language');
         expect(output).toContain('de');
+    });
+
+    it('persists trimmed ffmpegPath under FFMPEG_PATH', () => {
+        settingsUpdateHandler(
+            {},
+            {
+                ffmpegPath: '  C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe  ',
+            }
+        );
+
+        expect(mockStoreSet).toHaveBeenCalledWith(
+            STORE_KEYS.FFMPEG_PATH,
+            'C:\\Tools\\ffmpeg\\bin\\ffmpeg.exe'
+        );
     });
 });

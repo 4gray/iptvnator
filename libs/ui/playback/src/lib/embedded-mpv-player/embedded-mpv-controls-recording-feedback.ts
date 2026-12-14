@@ -40,3 +40,15 @@ export function resolveRecordingFeedback(
         ? feedback.text
         : translate.instant(feedback.key, feedback.params);
 }
+
+export function isRecordingFeedbackError(
+    feedback: RecordingFeedback | null
+): boolean {
+    if (!feedback) {
+        return false;
+    }
+    return (
+        feedback.kind === RECORDING_FEEDBACK.RAW ||
+        feedback.key !== RECORDING_TRANSLATION.SAVED_TO
+    );
+}

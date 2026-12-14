@@ -250,6 +250,8 @@ export interface Settings {
     downloadFolder?: string;
     /** Custom live recording folder path (uses system Downloads folder if not set) */
     recordingFolder?: string;
+    /** Custom FFmpeg executable path for fallback DVR recording (DASH / RTSP / RTMP) */
+    ffmpegPath?: string;
     /**
      * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
      * Applied on the next app start — the engine relaxes the window sandbox

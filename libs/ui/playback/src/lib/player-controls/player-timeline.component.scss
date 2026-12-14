@@ -198,6 +198,14 @@
     color: var(--pc-danger);
 }
 
+.player-controls__recording-status--error {
+    color: var(--pc-danger);
+}
+
+.player-controls__recording-status--error mat-icon {
+    color: var(--pc-danger);
+}
+
 .player-controls__live-badge {
     display: inline-flex;
     align-items: center;

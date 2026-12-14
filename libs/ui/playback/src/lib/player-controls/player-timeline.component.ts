@@ -48,6 +48,7 @@ export class PlayerTimelineComponent {
     readonly remaining = input<string | null>(null);
     readonly recordingStatus = input<string | null>(null);
     readonly recording = input(false);
+    readonly recordingError = input(false);
     readonly scrubInput = output<Event>();
     readonly scrubCommit = output<Event>();
 

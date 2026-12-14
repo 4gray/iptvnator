@@ -90,6 +90,7 @@ function createForm(player: VideoPlayer): FormGroup {
         vlcPlayerArguments: new FormControl(''),
         vlcReuseInstance: new FormControl(false),
         recordingFolder: new FormControl(''),
+        ffmpegPath: new FormControl(''),
         vodAutoFailover: new FormControl(false),
     });
 }

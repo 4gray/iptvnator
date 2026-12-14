@@ -11,6 +11,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import * as dvrFfmpegCapture from './dvr-ffmpeg-capture';
+import * as dvrFfmpegLocator from './dvr-ffmpeg-locator';
 import {
     reserveRecordingFile,
     type DvrOutputExtension,
@@ -280,14 +283,66 @@ describe('dvr-stream-capture', () => {
         await expect(readFile(result.filePath!)).resolves.toEqual(pkt);
     });
 
-    it('rejects non-HTTP, DASH .mpd, and credentialed URLs without reserving output files', async () => {
+    it('decompresses gzipped .m3u8 playlists and falls back to TS when an .m3u8 URL streams MPEG-TS', async () => {
+        const pkt = makeTsPacket(0x5c);
+
+        handler = (req, res) => {
+            if (req.url === '/gzipped.m3u8') {
+                const playlist = Buffer.from(
+                    [
+                        '#EXTM3U',
+                        '#EXT-X-TARGETDURATION:1',
+                        '#EXTINF:1.0,',
+                        '/seg.ts',
+                        '#EXT-X-ENDLIST',
+                    ].join('\n'),
+                    'utf8'
+                );
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+                res.setHeader('Content-Encoding', 'gzip');
+                res.end(gzipSync(playlist));
+                return;
+            }
+            if (req.url === '/seg.ts' || req.url === '/proxy.m3u8') {
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+                res.end(pkt);
+                return;
+            }
+            res.statusCode = 404;
+            res.end();
+        };
+
+        const gzipRes = await captureDvrStream({
+            streamUrl: `${baseUrl}/gzipped.m3u8`,
+            signal: new AbortController().signal,
+            reserveOutput: reserveInTemp,
+            minPollIntervalMs: 10,
+        });
+        expect(gzipRes.status).toBe('completed');
+        await expect(readFile(gzipRes.filePath!)).resolves.toEqual(pkt);
+
+        const tsDisguisedController = new AbortController();
+        const disguisedRes = await captureDvrStream({
+            streamUrl: `${baseUrl}/proxy.m3u8`,
+            signal: tsDisguisedController.signal,
+            reserveOutput: reserveInTemp,
+            reconnectDelaysMs: [10],
+            maxReconnectAttempts: 0,
+        });
+        expect(disguisedRes.status).toBe('interrupted');
+        await expect(readFile(disguisedRes.filePath!)).resolves.toEqual(pkt);
+    });
+
+    it('rejects unsupported protocols and credentialed HTTP URLs without reserving output files', async () => {
         const reserveSpy = jest.fn(reserveInTemp);
         const controller = new AbortController();
 
         for (const badUrl of [
-            'rtsp://stream.example.test/live',
-            `${baseUrl}/manifest.mpd`,
-            `http://user:secret@127.0.0.1:9999/live.ts`,
+            'ftp://stream.example.test/live',
+            'file:///tmp/video.ts',
+            'http://user:secret@127.0.0.1:9999/live.ts',
         ]) {
             const res = await captureDvrStream({
                 streamUrl: badUrl,
@@ -302,5 +357,90 @@ describe('dvr-stream-capture', () => {
         }
         expect(reserveSpy).not.toHaveBeenCalled();
         expect(existsSync(tempDir)).toBe(true);
+    });
+
+    it('rejects DRM-protected playback and DRM DASH manifests with DVR_DRM_NOT_SUPPORTED', async () => {
+        const reserveSpy = jest.fn(reserveInTemp);
+        handler = (_req, res) => {
+            res.setHeader('Content-Type', 'application/dash+xml');
+            res.end(
+                '<MPD><Period><AdaptationSet><ContentProtection schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/></AdaptationSet></Period></MPD>'
+            );
+        };
+
+        const payloadDrm = await captureDvrStream({
+            streamUrl: `${baseUrl}/live.mpd`,
+            drm: { licenseType: 'com.widevine.alpha', supported: false },
+            signal: new AbortController().signal,
+            reserveOutput: reserveSpy,
+        });
+        expect(payloadDrm.status).toBe('failed');
+        expect(payloadDrm.errorCode).toBe(DVR_ERROR_CODES.DRM_NOT_SUPPORTED);
+
+        const mpdDrm = await captureDvrStream({
+            streamUrl: `${baseUrl}/live.mpd`,
+            signal: new AbortController().signal,
+            reserveOutput: reserveSpy,
+        });
+        expect(mpdDrm.status).toBe('failed');
+        expect(mpdDrm.errorCode).toBe(DVR_ERROR_CODES.DRM_NOT_SUPPORTED);
+        expect(reserveSpy).not.toHaveBeenCalled();
+    });
+
+    it('dispatches unencrypted DASH .mpd and RTSP/RTMP streams through ffmpeg fallback and reports missing ffmpeg clearly', async () => {
+        handler = (_req, res) => {
+            res.setHeader('Content-Type', 'application/dash+xml');
+            res.end('<MPD type="dynamic"></MPD>');
+        };
+
+        const missingRes = await captureDvrStream({
+            streamUrl: `${baseUrl}/clear.mpd`,
+            ffmpegPath: join(tempDir, 'nonexistent-ffmpeg.exe'),
+            signal: new AbortController().signal,
+            reserveOutput: reserveInTemp,
+        });
+        expect(missingRes.status).toBe('failed');
+        expect(missingRes.errorCode).toBe(DVR_ERROR_CODES.FFMPEG_REQUIRED);
+
+        const locatorSpy = jest
+            .spyOn(dvrFfmpegLocator, 'resolveFfmpegExecutable')
+            .mockResolvedValue('/mock/ffmpeg');
+        const captureSpy = jest
+            .spyOn(dvrFfmpegCapture, 'runFfmpegCapture')
+            .mockResolvedValue({
+                status: 'completed',
+                filePath: join(tempDir, 'dash.ts'),
+                bytesWritten: 188,
+            });
+        try {
+            const dashOk = await captureDvrStream({
+                streamUrl: `${baseUrl}/clear.mpd`,
+                signal: new AbortController().signal,
+                reserveOutput: reserveInTemp,
+            });
+            expect(dashOk.status).toBe('completed');
+            expect(captureSpy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    executablePath: '/mock/ffmpeg',
+                    streamUrl: `${baseUrl}/clear.mpd`,
+                })
+            );
+
+            const rtspOk = await captureDvrStream({
+                streamUrl: 'rtsp://stream.example.test/live',
+                signal: new AbortController().signal,
+                reserveOutput: reserveInTemp,
+            });
+            expect(rtspOk.status).toBe('completed');
+            expect(captureSpy).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    executablePath: '/mock/ffmpeg',
+                    streamUrl: 'rtsp://stream.example.test/live',
+                })
+            );
+        } finally {
+            locatorSpy.mockRestore();
+            captureSpy.mockRestore();
+        }
     });
 });

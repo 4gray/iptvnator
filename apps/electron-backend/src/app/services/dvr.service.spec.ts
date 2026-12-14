@@ -284,4 +284,53 @@ describe('DvrService', () => {
         expect(res.errorCode).toBe(DVR_ERROR_CODES.INVALID_RECORDING_FOLDER);
         expect(mockCaptureDvrStream).not.toHaveBeenCalled();
     });
+
+    it('rejects unsupported DRM streams upfront without capturing or inserting a row', async () => {
+        const res = await service.startManualRecording({
+            streamUrl: 'https://cdn.example.test/ch1.mpd',
+            title: 'DRM Channel',
+            directory: tempDir,
+            drm: {
+                licenseType: 'com.widevine.alpha',
+                supported: false,
+            },
+        });
+
+        expect(res.success).toBe(false);
+        expect(res.errorCode).toBe(DVR_ERROR_CODES.DRM_NOT_SUPPORTED);
+        expect(mockCaptureDvrStream).not.toHaveBeenCalled();
+        expect(insertedRows).toHaveLength(0);
+    });
+
+    it('forwards ffmpegPath and supported ClearKey drm into captureDvrStream', async () => {
+        mockCaptureDvrStream.mockResolvedValue({
+            status: 'failed',
+            filePath: null,
+            bytesWritten: 0,
+            errorCode: DVR_ERROR_CODES.FFMPEG_REQUIRED,
+            errorMessage: DVR_ERROR_CODES.FFMPEG_REQUIRED,
+        });
+
+        const clearKeyDrm = {
+            licenseType: 'clearkey',
+            supported: true,
+            clearKeys: { kid1: '00112233445566778899aabbccddeeff' },
+        };
+        const res = await service.startManualRecording({
+            streamUrl: 'https://cdn.example.test/ch1.mpd',
+            title: 'ClearKey DASH',
+            directory: tempDir,
+            ffmpegPath: 'C:\\ffmpeg\\bin\\ffmpeg.exe',
+            drm: clearKeyDrm,
+        });
+
+        expect(mockCaptureDvrStream).toHaveBeenCalledWith(
+            expect.objectContaining({
+                ffmpegPath: 'C:\\ffmpeg\\bin\\ffmpeg.exe',
+                drm: clearKeyDrm,
+            })
+        );
+        expect(res.success).toBe(false);
+        expect(res.errorCode).toBe(DVR_ERROR_CODES.FFMPEG_REQUIRED);
+    });
 });

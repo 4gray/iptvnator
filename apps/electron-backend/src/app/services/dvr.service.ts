@@ -88,6 +88,20 @@ export class DvrService {
             return { success: false, errorCode: code, error: redactDvrErrorMessage(error, code) };
         }
 
+        if (payload.drm && !payload.drm.supported) {
+            return {
+                success: false,
+                errorCode: DVR_ERROR_CODES.DRM_NOT_SUPPORTED,
+                error: redactDvrErrorMessage(
+                    new DvrError(
+                        DVR_ERROR_CODES.DRM_NOT_SUPPORTED,
+                        `DRM (${payload.drm.licenseType}) is not supported for DVR recording`
+                    ),
+                    DVR_ERROR_CODES.DRM_NOT_SUPPORTED
+                ),
+            };
+        }
+
         let validatedDir: string;
         try {
             validatedDir = await resolveRecordingDirectory(payload.directory);
@@ -142,6 +156,8 @@ export class DvrService {
                 streamUrl: payload.streamUrl,
                 fallbackStreamUrl: payload.fallbackStreamUrl,
                 headers: runtimeHeaders,
+                ffmpegPath: payload.ffmpegPath,
+                drm: payload.drm,
                 signal: abortController.signal,
                 reserveOutput: async (ext) => {
                     const reserved = await reserveRecordingFile({

@@ -14,6 +14,7 @@ export const MPV_PLAYER_PATH = 'MPV_PLAYER_PATH';
 export const MPV_PLAYER_ARGUMENTS = 'MPV_PLAYER_ARGUMENTS';
 export const VLC_PLAYER_PATH = 'VLC_PLAYER_PATH';
 export const VLC_PLAYER_ARGUMENTS = 'VLC_PLAYER_ARGUMENTS';
+export const FFMPEG_PATH = 'FFMPEG_PATH';
 export const MPV_REUSE_INSTANCE = 'MPV_REUSE_INSTANCE';
 export const VLC_REUSE_INSTANCE = 'VLC_REUSE_INSTANCE';
 
@@ -95,6 +96,7 @@ export type StoreType = {
     [MPV_PLAYER_ARGUMENTS]: string;
     [VLC_PLAYER_PATH]: string;
     [VLC_PLAYER_ARGUMENTS]: string;
+    [FFMPEG_PATH]: string;
     [MPV_REUSE_INSTANCE]: boolean;
     [VLC_REUSE_INSTANCE]: boolean;
     [EMBEDDED_MPV_FRAME_COPY]: boolean;

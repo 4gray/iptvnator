@@ -47,6 +47,10 @@ async function configureDvrSettings(
     await folderInput.scrollIntoViewIfNeeded();
     await folderInput.fill(recordingsDir);
 
+    const ffmpegInput = page.locator('#ffmpegPath');
+    await ffmpegInput.scrollIntoViewIfNeeded();
+    await expect(ffmpegInput).toBeVisible();
+
     const saveButton = page.getByTestId('save-settings');
     if (await saveButton.isVisible()) {
         await saveSettings(page);

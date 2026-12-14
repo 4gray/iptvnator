@@ -1,15 +1,16 @@
 import {
     DVR_ERROR_CODES,
+    DVR_SELECT_FFMPEG_PATH,
     RECORDINGS_SCHEDULE_DVR,
     RECORDINGS_START_DVR,
     type DvrScheduleRecordingPayload,
     type DvrStartRecordingPayload,
     type ElectronRecordingItem,
 } from '@iptvnator/shared/interfaces';
-import { ipcMain } from 'electron';
+import { dialog, ipcMain } from 'electron';
 import { stat } from 'node:fs/promises';
 import type * as schema from '../../database/schema';
-import { redactDvrErrorMessage } from '../../services/dvr-channel-key';
+import { DvrError, redactDvrErrorMessage } from '../../services/dvr-channel-key';
 import { dvrSchedulerService } from '../../services/dvr-scheduler.service';
 import { dvrService } from '../../services/dvr.service';
 import { getDownloadFileAvailabilityWithTimeoutAsync } from './download-file-availability';
@@ -125,12 +126,30 @@ ipcMain.handle(
             console.error('[Recordings] Error starting DVR:', safeError);
             return {
                 success: false,
-                errorCode: DVR_ERROR_CODES.STREAM_UNREACHABLE,
+                errorCode:
+                    error instanceof DvrError
+                        ? error.code
+                        : DVR_ERROR_CODES.STREAM_UNREACHABLE,
                 error: safeError,
             };
         }
     }
 );
+
+ipcMain.handle(DVR_SELECT_FFMPEG_PATH, async () => {
+    const filters =
+        process.platform === 'win32'
+            ? [
+                  { name: 'FFmpeg', extensions: ['exe'] },
+                  { name: 'All Files', extensions: ['*'] },
+              ]
+            : undefined;
+    const { canceled, filePaths } = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        ...(filters ? { filters } : {}),
+    });
+    return canceled || filePaths.length === 0 ? null : filePaths[0];
+});
 
 ipcMain.handle(
     RECORDINGS_SCHEDULE_DVR,

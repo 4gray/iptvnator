@@ -316,12 +316,17 @@
                             [class.embedded-mpv-player__recording-status--active]="
                                 isRecording()
                             "
+                            [class.embedded-mpv-player__recording-status--error]="
+                                !isRecording() && recordingMessageError()
+                            "
                             [attr.aria-live]="isRecording() ? 'off' : 'polite'"
                         >
                             <mat-icon>{{
                                 isRecording()
                                     ? 'fiber_manual_record'
-                                    : 'check_circle'
+                                    : recordingMessageError()
+                                      ? 'error_outline'
+                                      : 'check_circle'
                             }}</mat-icon>
                             <span>{{ recordingStatus }}</span>
                         </div>

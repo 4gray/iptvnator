@@ -1609,6 +1609,7 @@ export interface ElectronBridgeApi {
     recordingsScheduleDvr?: (
         payload: DvrScheduleRecordingPayload
     ) => Promise<DvrScheduleRecordingResult>;
+    dvrSelectFfmpegPath?: () => Promise<string | null>;
     onDvrCloseConfirmRequested?: (
         callback: (request: DvrCloseConfirmRequest) => void
     ) => () => void;

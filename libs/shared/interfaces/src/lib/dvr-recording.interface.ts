@@ -1,3 +1,4 @@
+import type { ChannelDrm } from './channel-drm.interface';
 import type { RecordingStartMetadata } from './recording-metadata.interface';
 
 export const DVR_RECORDER_KINDS = [
@@ -11,6 +12,8 @@ export type DvrRecorderKind = (typeof DVR_RECORDER_KINDS)[number];
 export const DVR_ERROR_CODES = {
     INVALID_RECORDING_FOLDER: 'DVR_INVALID_RECORDING_FOLDER',
     UNSUPPORTED_STREAM_FORMAT: 'DVR_UNSUPPORTED_STREAM_FORMAT',
+    FFMPEG_REQUIRED: 'DVR_FFMPEG_REQUIRED',
+    DRM_NOT_SUPPORTED: 'DVR_DRM_NOT_SUPPORTED',
     MISSED_SCHEDULE: 'DVR_MISSED_SCHEDULE',
     PLAYLIST_NOT_FOUND: 'DVR_PLAYLIST_NOT_FOUND',
     STREAM_UNREACHABLE: 'DVR_STREAM_UNREACHABLE',
@@ -59,6 +62,8 @@ export interface DvrStartRecordingPayload {
     referer?: string;
     origin?: string;
     directory?: string;
+    ffmpegPath?: string;
+    drm?: ChannelDrm;
     title: string;
     metadata?: RecordingStartMetadata;
     sourceItemKey?: string;

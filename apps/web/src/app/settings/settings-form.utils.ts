@@ -127,6 +127,7 @@ export function createSettingsForm(
             ],
         ],
         recordingFolder: '',
+        ffmpegPath: '',
         embeddedMpvFrameCopy: false,
         embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
         embeddedMpvAutoReconnect: true,
@@ -285,6 +286,7 @@ export function createSettingsFromFormValue(
         remoteControl: value.remoteControl ?? false,
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
         recordingFolder: value.recordingFolder ?? '',
+        ffmpegPath: normalizeExternalPlayerPath(value.ffmpegPath),
         embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,
         embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
             value.embeddedMpvExtraOptions

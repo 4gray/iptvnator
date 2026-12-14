@@ -122,6 +122,7 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [] as string[],
     recordingFolder: '',
+    ffmpegPath: '',
     embeddedMpvFrameCopy: false,
     embeddedMpvExtraOptions: '',
     embeddedMpvAutoReconnect: true,

@@ -148,6 +148,7 @@
             [remaining]="remainingTimeText()"
             [recordingStatus]="vm.recordingStatusText()"
             [recording]="vm.isRecording()"
+            [recordingError]="vm.recordingError()"
             (scrubInput)="onTimelineInput($event)"
             (scrubCommit)="onTimelineCommit($event)"
         />

@@ -722,6 +722,7 @@ describe('WebVideoControlsAdapter DVR recording', () => {
         expect(adapter.state().recording.message).toBe(
             'Saved to /recordings/News One.ts'
         );
+        expect(adapter.state().recording.error).toBe(false);
 
         // If user switches channels before stop resolves, recordingStopped is NOT emitted.
         emitRecordingStopped.mockClear();
@@ -760,9 +761,11 @@ describe('WebVideoControlsAdapter DVR recording', () => {
         expect(adapter.state().recording.message).toBe(
             'The configured recording folder is invalid or not writable.'
         );
+        expect(adapter.state().recording.error).toBe(true);
 
         jest.advanceTimersByTime(5000);
         expect(adapter.state().recording.message).toBeNull();
+        expect(adapter.state().recording.error).toBe(false);
 
         startDvrRecording.mockResolvedValueOnce({
             success: false,
@@ -773,6 +776,35 @@ describe('WebVideoControlsAdapter DVR recording', () => {
         expect(adapter.state().recording.message).toBe(
             'Recording failed to start.'
         );
+        expect(adapter.state().recording.error).toBe(true);
         expect(adapter.state().recording.message).not.toContain('secret.example');
+    });
+
+    it('forwards playback.drm into startDvrRecording payload when present', async () => {
+        adapter = createAdapter(true);
+        playbackSignal.set({
+            ...LIVE_CHANNEL_A,
+            drm: {
+                licenseType: 'clearkey',
+                supported: true,
+                clearKeys: { kid1: '00112233445566778899aabbccddeeff' },
+            },
+        });
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        adapter.commands.toggleRecording();
+        await Promise.resolve();
+
+        expect(startDvrRecording).toHaveBeenCalledWith(
+            expect.objectContaining({
+                drm: {
+                    licenseType: 'clearkey',
+                    supported: true,
+                    clearKeys: { kid1: '00112233445566778899aabbccddeeff' },
+                },
+            })
+        );
     });
 });

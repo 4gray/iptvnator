@@ -33,7 +33,10 @@ import {
     readStoredVolume,
     subtitleTrackLabel,
 } from './embedded-mpv-format.utils';
-import { resolveRecordingFeedback } from './embedded-mpv-controls-recording-feedback';
+import {
+    isRecordingFeedbackError,
+    resolveRecordingFeedback,
+} from './embedded-mpv-controls-recording-feedback';
 import { EmbeddedMpvControlsRecording } from './embedded-mpv-controls-recording';
 import { mapEmbeddedMpvControlsStatus } from './embedded-mpv-controls-status';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
@@ -226,6 +229,9 @@ export class EmbeddedMpvControlsAdapter implements PlayerController {
                 message: resolveRecordingFeedback(
                     this.recordingControls.feedback(),
                     this.translate
+                ),
+                error: isRecordingFeedbackError(
+                    this.recordingControls.feedback()
                 ),
                 transitionKey: this.recordingTransitionKey(),
             },

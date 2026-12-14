@@ -78,6 +78,13 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
         }
         return recording.message;
     });
+    const recordingError = computed(
+        () =>
+            capabilities().recording &&
+            !state().recording.active &&
+            state().recording.error === true &&
+            Boolean(state().recording.message)
+    );
 
     const volumeIconName = computed(() => volumeIcon(volume()));
     const canFullscreen = computed(
@@ -115,6 +122,7 @@ export function createControlsViewModel(deps: ControlsViewModelDeps) {
         canRecord,
         isRecording,
         recordingStatusText,
+        recordingError,
         volumeIcon: volumeIconName,
         canFullscreen,
         controlsAreVisible,

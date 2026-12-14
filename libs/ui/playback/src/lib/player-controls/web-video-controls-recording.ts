@@ -26,6 +26,7 @@ const SENSITIVE_ERROR_PATTERN =
 interface ScopedFeedback {
     readonly ownerKey: string;
     readonly message: string;
+    readonly error: boolean;
 }
 
 function resolveChannelIdentity(
@@ -136,15 +137,23 @@ export class WebVideoControlsRecording {
         }
         const active = this.activeRecording();
         const fb = this.feedback();
-        const message = fb && fb.ownerKey === ownerKey ? fb.message : null;
+        const scoped = fb && fb.ownerKey === ownerKey ? fb : null;
+        const message = scoped?.message ?? null;
         if (!active) {
-            return { active: false, elapsedSeconds: 0, message, transitionKey: ownerKey };
+            return {
+                active: false,
+                elapsedSeconds: 0,
+                message,
+                error: scoped?.error === true,
+                transitionKey: ownerKey,
+            };
         }
         this.tick();
         return {
             active: true,
             elapsedSeconds: computeElapsedSeconds(active.startedAt),
             message,
+            error: false,
             transitionKey: ownerKey,
         };
     }
@@ -203,10 +212,10 @@ export class WebVideoControlsRecording {
                 const res = await this.recordingsService.stopRecording(active.id);
                 if (this.destroyed || !isAttached() || this.ownerKey() !== ownerKey) return;
                 if (!res.success) {
-                    this.setFeedback(ownerKey, this.resolveFailure(undefined, res.error, RECORDING_TRANSLATION.STOP_FAILED));
+                    this.setFeedback(ownerKey, this.resolveFailure(undefined, res.error, RECORDING_TRANSLATION.STOP_FAILED), true);
                     return;
                 }
-                this.setFeedback(ownerKey, this.resolveSaved(active.filePath));
+                this.setFeedback(ownerKey, this.resolveSaved(active.filePath), false);
                 if (active.filePath?.trim()) {
                     this.dvrContext.emitRecordingStopped({
                         targetPath: active.filePath,
@@ -219,7 +228,7 @@ export class WebVideoControlsRecording {
                 return;
             }
             if (!playback.streamUrl?.trim()) {
-                this.setFeedback(ownerKey, this.translateOrFallback(RECORDING_TRANSLATION.START_FAILED, 'Recording failed to start.'));
+                this.setFeedback(ownerKey, this.translateOrFallback(RECORDING_TRANSLATION.START_FAILED, 'Recording failed to start.'), true);
                 return;
             }
             const res = await this.recordingsService.startDvrRecording({
@@ -230,12 +239,13 @@ export class WebVideoControlsRecording {
                 referer: playback.referer,
                 origin: playback.origin,
                 directory: this.dvrContext.recordingFolder(),
+                ...(playback.drm ? { drm: playback.drm } : {}),
                 title: playback.title?.trim() || metadata?.channelName?.trim() || 'Live stream',
                 metadata: metadata ?? undefined,
                 sourceItemKey: metadata?.sourceItemKey,
             });
             if (!this.destroyed && !res.success && isAttached() && this.ownerKey() === ownerKey) {
-                this.setFeedback(ownerKey, this.resolveFailure(res.errorCode, res.error, RECORDING_TRANSLATION.START_FAILED));
+                this.setFeedback(ownerKey, this.resolveFailure(res.errorCode, res.error, RECORDING_TRANSLATION.START_FAILED), true);
             }
         } catch (error) {
             if (!this.destroyed && isAttached() && this.ownerKey() === ownerKey) {
@@ -245,7 +255,8 @@ export class WebVideoControlsRecording {
                         undefined,
                         error instanceof Error ? error.message : undefined,
                         active ? RECORDING_TRANSLATION.STOP_FAILED : RECORDING_TRANSLATION.START_FAILED
-                    )
+                    ),
+                    true
                 );
             }
         } finally {
@@ -278,10 +289,10 @@ export class WebVideoControlsRecording {
         return translated && translated !== key ? translated : fallback;
     }
 
-    private setFeedback(ownerKey: string, message: string): void {
+    private setFeedback(ownerKey: string, message: string, error: boolean): void {
         if (this.destroyed) return;
         this.reset();
-        const entry: ScopedFeedback = { ownerKey, message };
+        const entry: ScopedFeedback = { ownerKey, message, error };
         this.feedback.set(entry);
         const timerId = window.setTimeout(() => {
             if (!this.destroyed && this.feedback() === entry) this.feedback.set(null);

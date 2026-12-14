@@ -128,10 +128,17 @@
     <div
         class="player-controls__recording-status"
         [class.player-controls__recording-status--active]="recording()"
+        [class.player-controls__recording-status--error]="
+            !recording() && recordingError()
+        "
         [attr.aria-live]="recording() ? 'off' : 'polite'"
     >
         <mat-icon>{{
-            recording() ? 'fiber_manual_record' : 'check_circle'
+            recording()
+                ? 'fiber_manual_record'
+                : recordingError()
+                  ? 'error_outline'
+                  : 'check_circle'
         }}</mat-icon>
         <span>{{ status }}</span>
     </div>

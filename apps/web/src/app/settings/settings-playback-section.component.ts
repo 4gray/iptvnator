@@ -207,4 +207,14 @@ export class SettingsPlaybackSectionComponent {
     isEmbeddedMpvSelected(): boolean {
         return this.form().value.player === VideoPlayer.EmbeddedMpv;
     }
+
+    async browseFfmpegPath(): Promise<void> {
+        const selected =
+            (await window.electron?.dvrSelectFfmpegPath?.()) ?? null;
+        if (!selected) return;
+        const control = this.form().get('ffmpegPath');
+        control?.setValue(selected);
+        control?.markAsDirty();
+        this.form().markAsDirty();
+    }
 }

@@ -52,14 +52,16 @@ export class ControlsFeedback {
                 ...labels,
                 inactive: recording.message || labels.inactive,
             },
-            recording.transitionKey ?? null
+            recording.transitionKey ?? null,
+            recording.error === true
         );
     }
 
     flashRecordingTransition(
         active: boolean,
         labels: RecordingFeedbackLabels,
-        transitionKey: string | null = null
+        transitionKey: string | null = null,
+        isError = false
     ): void {
         const ownerChanged =
             this.recordingTransitionKey !== undefined &&
@@ -77,7 +79,11 @@ export class ControlsFeedback {
         if (active) {
             this.flash('fiber_manual_record', labels.active, 900);
         } else {
-            this.flash('stop_circle', labels.inactive, 900);
+            this.flash(
+                isError ? 'error_outline' : 'stop_circle',
+                labels.inactive,
+                900
+            );
         }
         this.recordingFeedbackKey = this.current()?.key ?? null;
     }
