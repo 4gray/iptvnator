@@ -269,10 +269,7 @@ export class MockSettingsStore {
 
     // Helper method for tests to modify settings
     _setSettings(newSettings: Partial<MockSettings>) {
-        this._settings.set({
-            ...this._settings(),
-            ...newSettings,
-        });
+        this._settings.set({ ...this._settings(), ...newSettings });
     }
 }
 
