@@ -18,6 +18,11 @@ import type { CommandBuilderContext } from './helpers/workspace-shell-command-bu
 
 type PaletteChunk = typeof import('./helpers/workspace-command-palette-chunk');
 
+export interface CommandPaletteRequest {
+    readonly ctx: CommandBuilderContext;
+    readonly query: string;
+}
+
 function loadPaletteChunk(): Promise<PaletteChunk> {
     return import('./helpers/workspace-command-palette-chunk');
 }
@@ -54,11 +59,13 @@ export class WorkspaceShellCommandPaletteService {
     /**
      * Opens the palette, or closes it when it is open. The dialog and the
      * command builders load on first use, together with the embedded MPV
-     * probes that decide which player commands are shown.
+     * probes that decide which player commands are shown. `request` is read
+     * once they are there, so the palette shows the route the user is on
+     * when it opens; it returns `null` when the palette must not open now
+     * (for example, a modal drawer opened meanwhile).
      */
     async openCommandPalette(
-        ctx: CommandBuilderContext,
-        initialQuery: string
+        request: () => CommandPaletteRequest | null
     ): Promise<void> {
         if (this.commandPaletteRef) {
             this.commandPaletteRef.close();
@@ -83,7 +90,17 @@ export class WorkspaceShellCommandPaletteService {
                     load.catch(() => undefined)
                 ),
             ]);
-            this.openResolvedCommandPalette(chunk, ctx, initialQuery);
+            const current = request();
+            if (current) {
+                this.openResolvedCommandPalette(
+                    chunk,
+                    current.ctx,
+                    current.query
+                );
+            }
+        } catch {
+            // A failed chunk fetch leaves the palette closed, like the other
+            // dialogs that load on first use; the next press retries.
         } finally {
             this.commandPaletteOpening = false;
         }

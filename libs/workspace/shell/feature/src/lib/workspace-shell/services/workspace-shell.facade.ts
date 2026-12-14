@@ -222,9 +222,13 @@ export class WorkspaceShellFacade {
     }
 
     openCommandPalette(): Promise<void> {
-        return this.commandPalette.openCommandPalette(
-            this.makeCommandBuilderContext(),
-            this.searchQuery()
+        return this.commandPalette.openCommandPalette(() =>
+            this.contextDrawer?.isOpen()
+                ? null
+                : {
+                      ctx: this.makeCommandBuilderContext(),
+                      query: this.searchQuery(),
+                  }
         );
     }
 
