@@ -19,41 +19,61 @@ export class WorkspacePortalStoresService {
     private readonly injector = inject(EnvironmentInjector);
     private readonly xtreamStore = signal<WorkspaceXtreamStore | null>(null);
     private readonly stalkerStore = signal<WorkspaceStalkerStore | null>(null);
-    private xtreamLoad: Promise<WorkspaceXtreamStore> | null = null;
-    private stalkerLoad: Promise<WorkspaceStalkerStore> | null = null;
+    private xtreamClass: Promise<typeof XtreamStore> | null = null;
+    private stalkerClass: Promise<typeof StalkerStore> | null = null;
+    private xtreamReady: typeof XtreamStore | null = null;
+    private stalkerReady: typeof StalkerStore | null = null;
 
     readonly xtream = this.xtreamStore.asReadonly();
     readonly stalker = this.stalkerStore.asReadonly();
 
-    loadXtream(): Promise<WorkspaceXtreamStore> {
-        this.xtreamLoad ??= import('./xtream-store-loader').then(
-            ({ XtreamStore }) => {
-                const store = this.injector.get(XtreamStore);
-                this.xtreamStore.set(store);
-                return store;
-            },
+    /**
+     * Fetches the Xtream store chunk without creating the store. Portal
+     * routes await this while their own chunk loads, so the store is created
+     * (and its signal set) synchronously inside the first render of the
+     * route instead of in an extra change detection pass after it.
+     */
+    preloadXtream(): Promise<void> {
+        this.xtreamClass ??= import('./xtream-store-loader').then(
+            ({ XtreamStore }) => (this.xtreamReady = XtreamStore),
             (error: unknown) => {
                 // A failed chunk fetch may succeed on the next attempt.
-                this.xtreamLoad = null;
+                this.xtreamClass = null;
                 throw error;
             }
         );
-        return this.xtreamLoad;
+        return this.xtreamClass.then(() => undefined);
+    }
+
+    preloadStalker(): Promise<void> {
+        this.stalkerClass ??= import('./stalker-store-loader').then(
+            ({ StalkerStore }) => (this.stalkerReady = StalkerStore),
+            (error: unknown) => {
+                this.stalkerClass = null;
+                throw error;
+            }
+        );
+        return this.stalkerClass.then(() => undefined);
+    }
+
+    loadXtream(): Promise<WorkspaceXtreamStore> {
+        const ready = this.xtreamReady;
+        if (ready) {
+            return Promise.resolve(this.createXtream(ready));
+        }
+        return this.preloadXtream().then(() =>
+            this.createXtream(this.xtreamReady as typeof XtreamStore)
+        );
     }
 
     loadStalker(): Promise<WorkspaceStalkerStore> {
-        this.stalkerLoad ??= import('./stalker-store-loader').then(
-            ({ StalkerStore }) => {
-                const store = this.injector.get(StalkerStore);
-                this.stalkerStore.set(store);
-                return store;
-            },
-            (error: unknown) => {
-                this.stalkerLoad = null;
-                throw error;
-            }
+        const ready = this.stalkerReady;
+        if (ready) {
+            return Promise.resolve(this.createStalker(ready));
+        }
+        return this.preloadStalker().then(() =>
+            this.createStalker(this.stalkerReady as typeof StalkerStore)
         );
-        return this.stalkerLoad;
     }
 
     /** Loads the store of a portal route's provider; other routes need none. */
@@ -63,5 +83,17 @@ export class WorkspacePortalStoresService {
         } else if (provider === 'stalker') {
             this.loadStalker().catch(() => undefined);
         }
+    }
+
+    private createXtream(type: typeof XtreamStore): WorkspaceXtreamStore {
+        const store = this.xtreamStore() ?? this.injector.get(type);
+        this.xtreamStore.set(store);
+        return store;
+    }
+
+    private createStalker(type: typeof StalkerStore): WorkspaceStalkerStore {
+        const store = this.stalkerStore() ?? this.injector.get(type);
+        this.stalkerStore.set(store);
+        return store;
     }
 }

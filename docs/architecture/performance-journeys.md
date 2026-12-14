@@ -1612,12 +1612,15 @@ sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
 open-source journey). The route context panel of the portal routes is not a
 `@defer` block either: a deferred block renders one async turn after it is
 created, which added a change-detection tick to the open-source journey.
-The Xtream and Stalker routes await `WorkspaceContextPanelLoader` and their
-store in `WorkspacePortalStoresService` next to their own chunk
-(`withPortalShell()` in the web app routes), and the sidebar renders the
-panel through `NgComponentOutlet`, so both are there before the portal route
-renders and it paints in one pass. Loading the store after the route context
-resolved cost the same extra tick and about 80 ms to the first page.
+The Xtream and Stalker routes await `WorkspaceContextPanelLoader` and the
+chunk of their store (`WorkspacePortalStoresService.preloadXtream()` /
+`preloadStalker()`) next to their own chunk (`withPortalShell()` in the web
+app routes), and the sidebar renders the panel through `NgComponentOutlet`,
+so both are there before the portal route renders and it paints in one pass.
+The store is created only during that pass: creating it while the route was
+still resolving set a signal the shell reads and cost one more tick, and
+loading it after the route context resolved cost the same tick and about
+80 ms to the first page.
 
 Two traps undo that. A component or pipe used only inside `@defer` is loaded
 through a dynamic import of its import path: from a library barrel that pulls

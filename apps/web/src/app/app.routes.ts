@@ -32,11 +32,13 @@ function withPortalShell<T>(
         );
     const store =
         import('@iptvnator/workspace/shell/feature/portal-stores').then(
-            async ({ WorkspacePortalStoresService }): Promise<void> => {
+            ({ WorkspacePortalStoresService }): Promise<void> => {
+                // Only the chunk: the store itself is created by the shell
+                // during the route's first render, in the same pass.
                 const stores = injector.get(WorkspacePortalStoresService);
-                await (provider === 'xtreams'
-                    ? stores.loadXtream()
-                    : stores.loadStalker());
+                return provider === 'xtreams'
+                    ? stores.preloadXtream()
+                    : stores.preloadStalker();
             }
         );
     return Promise.all([routes, panel, store.catch(() => undefined)]).then(

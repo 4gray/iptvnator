@@ -14,8 +14,8 @@ class MockContextPanelLoader {
 }
 
 class MockPortalStores {
-    readonly loadXtream = jest.fn(() => Promise.resolve());
-    readonly loadStalker = jest.fn(() => Promise.resolve());
+    readonly preloadXtream = jest.fn(() => Promise.resolve());
+    readonly preloadStalker = jest.fn(() => Promise.resolve());
 }
 
 describe('app routes', () => {
@@ -334,10 +334,14 @@ describe('app routes', () => {
             expect(loader.load).toHaveBeenCalledTimes(1);
             const stores = TestBed.inject(MockPortalStores);
             expect(
-                path.startsWith('x') ? stores.loadXtream : stores.loadStalker
+                path.startsWith('x')
+                    ? stores.preloadXtream
+                    : stores.preloadStalker
             ).toHaveBeenCalledTimes(1);
             expect(
-                path.startsWith('x') ? stores.loadStalker : stores.loadXtream
+                path.startsWith('x')
+                    ? stores.preloadStalker
+                    : stores.preloadXtream
             ).not.toHaveBeenCalled();
             expect(settled).toBe(false);
             MockContextPanelLoader.release();
