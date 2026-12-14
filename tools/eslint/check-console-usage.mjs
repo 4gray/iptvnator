@@ -77,6 +77,22 @@ function collectTsFiles(dir, results) {
     return results;
 }
 
+/**
+ * `no-console` reports in one file. A file ESLint cannot parse reports no
+ * rule at all, so it would look clean and `--update` would drop its entry
+ * without measuring it: fail instead.
+ */
+export function countConsoleCalls(linter, content, file) {
+    const messages = linter.verify(content, lintConfig, file);
+    const fatal = messages.find((message) => message.fatal);
+    if (fatal) {
+        throw new Error(
+            `${file}:${fatal.line}: cannot be parsed, so its console calls cannot be counted: ${fatal.message}`
+        );
+    }
+    return messages.filter(({ ruleId }) => ruleId === 'no-console').length;
+}
+
 /** `{ file: count }` of `no-console` reports in the current tree, sorted. */
 export function measure() {
     const linter = new Linter();
@@ -90,9 +106,11 @@ export function measure() {
                 .relative(workspaceRoot, filePath)
                 .split(path.sep)
                 .join('/');
-            const count = linter
-                .verify(readFileSync(filePath, 'utf8'), lintConfig, file)
-                .filter(({ ruleId }) => ruleId === 'no-console').length;
+            const count = countConsoleCalls(
+                linter,
+                readFileSync(filePath, 'utf8'),
+                file
+            );
             if (count > 0) counts[file] = count;
         }
     }

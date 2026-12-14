@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ESLint } from 'eslint';
+import { ESLint, Linter } from 'eslint';
 
 import {
     compareWithBaseline,
+    countConsoleCalls,
     loweredBaseline,
 } from './check-console-usage.mjs';
 
@@ -76,5 +77,28 @@ test('eslint enforces no-console outside the baseline and the allowed files', as
     assert.equal(
         await ruleFor('apps/xtream-mock-server/src/main.ts'),
         undefined
+    );
+});
+
+test('counts the calls in a production file', () => {
+    assert.equal(
+        countConsoleCalls(
+            new Linter(),
+            "console.log('a');\nconsole.error('b');\n",
+            'libs/example/src/lib/example.ts'
+        ),
+        2
+    );
+});
+
+test('a file that cannot be parsed fails instead of counting as clean', () => {
+    assert.throws(
+        () =>
+            countConsoleCalls(
+                new Linter(),
+                "console.log('a');\nconst = ;\n",
+                'libs/example/src/lib/broken.ts'
+            ),
+        /broken\.ts:2: cannot be parsed/
     );
 });
