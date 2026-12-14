@@ -1,6 +1,7 @@
 import { latestFavoriteBase } from './favorites-client-state';
 import {
     assertFavoriteState,
+    type FavoritePending,
     type FavoriteResult,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { FavoritesSyncClient } from './favorites-sync-client';
@@ -30,11 +31,7 @@ export async function deliverFavorites(
         this.current(generation);
         if (
             refused.has(intent.address.scope) ||
-            intent.address.instanceId !== this.options.instanceId ||
-            this.contexts.get(intent.address.sourceId)?.unverified ||
-            intent.consentGeneration !== generation ||
-            this.contexts.get(intent.address.sourceId)?.sourceIncarnation !==
-                intent.address.sourceIncarnation
+            !deliverable(this, intent, generation)
         )
             continue;
         const before = await this.store.read(intent.address);
@@ -108,4 +105,19 @@ export async function deliverFavorites(
     // Only a receipt moves a record; skipped or parked intents show nothing new.
     if (delivered) this.options.changed();
     if (failure) throw failure.error;
+}
+
+/** An intent this client may send now: same server, consent and source link. */
+function deliverable(
+    client: FavoritesSyncClient,
+    intent: FavoritePending,
+    generation: string
+): boolean {
+    const context = client.contexts.get(intent.address.sourceId);
+    return (
+        intent.address.instanceId === client.options.instanceId &&
+        !context?.unverified &&
+        intent.consentGeneration === generation &&
+        context?.sourceIncarnation === intent.address.sourceIncarnation
+    );
 }
