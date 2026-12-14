@@ -2218,14 +2218,14 @@ The numbers to read are `clickToFirstPageMs` and
 in PR CI or the ratchet.
 
 Local measurement, 2026-12-15 (same Mac, one warm-up and five measured
-iterations per build, load average 4 to 7), `master ca2847e1e` against the
+iterations per build, load average 4 to 10), `master ca2847e1e` against the
 branch that reads the open section's type first:
 
 | Journey             | Metric                         | `master`      | Open section first |
 | ------------------- | ------------------------------ | ------------- | ------------------ |
-| `open-source-large` | `clickToFirstPageMs` P50 / P90 | 450.1 / 457.1 | 405.7 / 412.9      |
+| `open-source-large` | `clickToFirstPageMs` P50 / P90 | 450.1 / 457.1 | 410.3 / 415.8      |
 | `open-source-large` | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
-| `open-source`       | `clickToFirstPageMs` P50 / P90 | 82.7 / 88.7   | 76.3 / 76.8        |
+| `open-source`       | `clickToFirstPageMs` P50 / P90 | 82.7 / 88.7   | 75.2 / 77.2        |
 | `open-source`       | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
 
 What the click still waits on, from the bridge timeline of one large

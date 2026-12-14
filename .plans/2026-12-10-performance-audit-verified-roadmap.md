@@ -208,7 +208,7 @@ before the first page if needed.
   other two after. The gate no longer waits; the wait was the serial
   live, movies, series read order in `fetchAllContent`. Measured with the
   opt-in `open-source-large` journey (20,000 items): `clickToFirstPageMs`
-  450 to 406 ms, bridge calls before the first page 17 to 14. The landed
+  450 to 410 ms, bridge calls before the first page 17 to 14. The landed
   section is movies, 60 % of that catalog, so its own read (about 310 ms)
   is what remains: that is 3c.
 - 3c. SQL pagination of the first page (`LIMIT 25`). It touches sorting,

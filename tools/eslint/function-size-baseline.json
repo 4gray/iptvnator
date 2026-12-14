@@ -772,9 +772,9 @@
             "Async arrow function": [30]
         },
         "max-lines-per-function": {
-            "Arrow function": [1298],
+            "Arrow function": [1297],
             "Async arrow function": [207],
-            "Function 'withContent'": [1350]
+            "Function 'withContent'": [1349]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts": {
