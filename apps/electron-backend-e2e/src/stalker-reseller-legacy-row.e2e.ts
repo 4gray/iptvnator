@@ -82,3 +82,40 @@ test('@electron @stalker a reseller panel saved as token-free repairs itself and
         await closeElectronApp(app);
     }
 });
+
+test('@electron @stalker a reseller panel that needs a token still responds after a restart', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(150_000);
+    await resetMockServers(request, ['stalker']);
+
+    let app = await launchElectronApp(dataDir);
+    try {
+        await addStalkerPortal(app.mainWindow, {
+            macAddress: RESELLER_MAC,
+            portalUrl: `${stalkerMockServer}/c/`,
+        });
+        await waitForStalkerCatalog(app.mainWindow);
+        expect(await readPortalMode(app.mainWindow)).toBe(true);
+    } finally {
+        await closeElectronApp(app);
+    }
+
+    // After a restart the inventory comes from the lightweight metadata,
+    // which used to drop the payload-only token mode of a `portal.php` row.
+    app = await launchElectronApp(dataDir);
+    try {
+        await openSources(app.mainWindow);
+        await expect(
+            app.mainWindow.locator(
+                '[data-filter="status-ok"] .side-list__row-count'
+            )
+        ).toHaveText('1', { timeout: 30_000 });
+        await expect(
+            app.mainWindow.locator('app-workspace-sources app-source-row')
+        ).not.toContainText(/not responding/i);
+    } finally {
+        await closeElectronApp(app);
+    }
+});

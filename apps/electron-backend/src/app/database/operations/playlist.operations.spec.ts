@@ -476,6 +476,26 @@ describe('playlist.operations', () => {
         ]);
     });
 
+    it('keeps the Stalker portal mode and device identity in metadata', () => {
+        const result = runPlaylistUpdateScenario(`
+            await upsertAppPlaylist(db, { _id: 'token-panel', macAddress: '00:1A:79:00:00:01', portalUrl: 'http://portal.example.com/portal.php', isFullStalkerPortal: true, stalkerSerialNumber: 'SYNTHETICSN01', stalkerDeviceId1: 'synthetic-device', stalkerToken: 'synthetic-session' });
+            await upsertAppPlaylist(db, { _id: 'token-free-panel', macAddress: '00:1A:79:00:00:02', portalUrl: 'http://portal.example.com/stalker_portal/c/', isFullStalkerPortal: false });
+            await upsertAppPlaylist(db, { _id: 'legacy-panel', macAddress: '00:1A:79:00:00:03', portalUrl: 'http://portal.example.com/portal.php' });
+            const metas = await getAppPlaylistMetas(db);
+            process.stdout.write(JSON.stringify(metas.map(row => ({ id: row._id, full: row.isFullStalkerPortal, serial: row.stalkerSerialNumber, device: row.stalkerDeviceId1, device2: row.stalkerDeviceId2, token: row.stalkerToken }))));
+        `);
+        expect(result).toEqual([
+            {
+                id: 'token-panel',
+                full: true,
+                serial: 'SYNTHETICSN01',
+                device: 'synthetic-device',
+            },
+            { id: 'token-free-panel', full: false },
+            { id: 'legacy-panel' },
+        ]);
+    });
+
     it('resolves M3U favorite channels in the worker without returning the full playlist payload', async () => {
         const firstChannel = {
             id: 'channel-1',
