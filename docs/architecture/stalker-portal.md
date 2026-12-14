@@ -2205,6 +2205,11 @@ lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
 Profile/account reads have request-owned cancellation. Outer profile challenge
 statuses are not subscription statuses. Missing account dates stay unknown.
+The source inventory reads the lightweight playlist metadata, so
+`getAppPlaylistMetas` must carry the payload-only connection fields
+(`isFullStalkerPortal`, serial, device IDs, signatures): without the flag a
+`portal.php` portal that needs a token falls back to the URL rule and is probed
+token-free after every restart.
 
 
 ## Optional shared favorites
