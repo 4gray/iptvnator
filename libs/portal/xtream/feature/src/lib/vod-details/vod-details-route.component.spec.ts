@@ -442,6 +442,25 @@ describe('VodDetailsRouteComponent', () => {
         expect(hero.backdropUrl()).toBeUndefined();
     });
 
+    it('re-requests details once when a store reset drops the request (#2517)', () => {
+        fetchVodDetailsWithMetadata.mockImplementation(() =>
+            isLoadingDetails.set(true)
+        );
+        currentPlaylist.set({ id: 'playlist-1' });
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(1);
+
+        // resetStore(same playlist): the request is discarded, nothing loads
+        isLoadingDetails.set(false);
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(2);
+
+        isLoadingDetails.set(false);
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(2);
+        fetchVodDetailsWithMetadata.mockReset();
+    });
+
     it('invalidates an in-flight detail request on teardown', () => {
         fixture.componentInstance.ngOnDestroy();
 

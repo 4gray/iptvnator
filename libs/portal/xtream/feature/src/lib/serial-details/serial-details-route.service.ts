@@ -1,8 +1,12 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { isProviderOnlyDetailState } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    createXtreamDetailsInitGate,
+    isXtreamDetailsIdle,
+} from '../xtream-details-init-gate';
 import { SerialDetailsPlaybackService } from './serial-details-playback.service';
 
 /**
@@ -15,8 +19,8 @@ export class SerialDetailsRouteService {
     private readonly route = inject(ActivatedRoute);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(SerialDetailsPlaybackService);
-    /** `playlistId:categoryId:serialId` of the last initialized view */
-    private readonly lastInitKey = signal<string | null>(null);
+    /** Gates (re)init on `playlistId:categoryId:serialId`. */
+    private readonly shouldInit = createXtreamDetailsInitGate();
 
     /**
      * Reactive route params: the component is reused when navigating
@@ -43,10 +47,9 @@ export class SerialDetailsRouteService {
         }
 
         const initKey = `${playlistId}:${categoryId}:${serialId}`;
-        if (this.lastInitKey() === initKey) {
+        if (!this.shouldInit(initKey, isXtreamDetailsIdle(this.xtreamStore))) {
             return;
         }
-        this.lastInitKey.set(initKey);
 
         this.playback.resetForNewSeries();
         this.initializeSerialDetails(playlistId, categoryId, serialId);
