@@ -132,7 +132,7 @@ export async function resolveRecordingDirectory(
     return canonical;
 }
 
-export function sanitizeRecordingSegment(
+function sanitizeRecordingSegment(
     raw: string | null | undefined,
     fallback = ''
 ): string {
@@ -150,7 +150,7 @@ export function sanitizeRecordingSegment(
     return WINDOWS_RESERVED_NAME.test(cleaned) ? `_${cleaned}` : cleaned;
 }
 
-export function formatRecordingTimestamp(date: Date = new Date()): string {
+function formatRecordingTimestamp(date: Date = new Date()): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     return [
         date.getFullYear(),

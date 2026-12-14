@@ -40,11 +40,11 @@ export interface XtreamGuideDvrOptions extends XtreamDvrActionServices {
     ) => XtreamLiveChannelItem | undefined;
 }
 
-export function resolveXtreamChannelName(item: XtreamLiveChannelItem): string {
+function resolveXtreamChannelName(item: XtreamLiveChannelItem): string {
     return item.title?.trim() || item.name?.trim() || 'Live TV';
 }
 
-export function resolveXtreamChannelLogo(
+function resolveXtreamChannelLogo(
     item: XtreamLiveChannelItem
 ): string | undefined {
     return item.poster_url?.trim() || item.stream_icon?.trim() || undefined;
@@ -240,7 +240,7 @@ export async function scheduleXtreamDvrRecording(
     return result;
 }
 
-export async function cancelXtreamDvrRecording(
+async function cancelXtreamDvrRecording(
     recordingId: number | null | undefined,
     recordings: RecordingsService,
     notifications?: NotificationService

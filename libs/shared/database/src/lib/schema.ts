@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { EPG_START_INSTANT_INDEX, epgStartInstant } from './epg-start-index';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import {
+    foreignKey,
     index,
     integer,
     primaryKey,
@@ -112,6 +113,7 @@ export const content = sqliteTable(
         title: text('title').notNull(),
         rating: text('rating'),
         added: text('added'),
+        catalogAdded: integer('catalog_added'),
         posterUrl: text('poster_url'),
         backdropUrl: text('backdrop_url'),
         // Identity a detail view resolved for this item, so anything reading
@@ -127,20 +129,19 @@ export const content = sqliteTable(
         xtreamId: integer('xtream_id').notNull(),
         type: text('type', { enum: ['live', 'movie', 'series'] }).notNull(),
     },
-    (table) => ({
-        typeIdx: index('idx_content_type').on(table.type),
-        categoryIdx: index('idx_content_category').on(table.categoryId),
-        titleIdx: index('idx_content_title').on(table.title),
-        xtreamIdx: index('idx_content_xtream').on(table.xtreamId),
-        epgChannelIdx: index('idx_content_epg_channel').on(table.epgChannelId),
-        categoryTypeXtreamUnique: uniqueIndex(
-            'content_category_type_xtream_unique'
-        ).on(table.categoryId, table.type, table.xtreamId),
-        typeAddedIdx: index('idx_content_type_added').on(
+    (table) => [
+        index('idx_content_type').on(table.type),
+        index('idx_content_category').on(table.categoryId),
+        index('idx_content_title').on(table.title),
+        index('idx_content_xtream').on(table.xtreamId),
+        index('idx_content_epg_channel').on(table.epgChannelId),
+        uniqueIndex('content_category_type_xtream_unique').on(
+            table.categoryId,
             table.type,
-            table.added
+            table.xtreamId
         ),
-    })
+        index('idx_content_type_added').on(table.type, table.added),
+    ]
 );
 
 // Recently viewed table
@@ -262,6 +263,30 @@ export const epgChannelSources = sqliteTable(
     ]
 );
 
+/** Every XMLTV display-name, scoped to the source that declared the alias. */
+export const epgChannelNames = sqliteTable(
+    'epg_channel_names',
+    {
+        channelId: text('channel_id').notNull(),
+        sourceUrl: text('source_url').notNull(),
+        displayName: text('display_name').notNull(),
+    },
+    (table) => [
+        primaryKey({
+            columns: [table.channelId, table.sourceUrl, table.displayName],
+        }),
+        foreignKey({
+            columns: [table.channelId, table.sourceUrl],
+            foreignColumns: [
+                epgChannelSources.channelId,
+                epgChannelSources.sourceUrl,
+            ],
+        }).onDelete('cascade'),
+        index('idx_epg_channel_names_source').on(table.sourceUrl),
+        index('idx_epg_channel_names_display_name').on(table.displayName),
+    ]
+);
+
 // EPG Programs table
 export const epgPrograms = sqliteTable(
     'epg_programs',
@@ -377,84 +402,11 @@ export type NewPlaybackPosition = typeof playbackPositions.$inferInsert;
 
 export * from './download-tables';
 
-// Live-TV recordings table. Rows are created by the embedded-MPV recording
-// tracker, not by the download queue: a recording has no source URL to
-// re-fetch, no byte totals, and no retry/resume semantics, so it lives beside
-// `downloads` instead of inside it. playlist_id has no FK on purpose —
-// recordings outlive the deletion of their source playlist.
-export const recordings = sqliteTable(
-    'recordings',
-    {
-        id: integer('id').primaryKey({ autoIncrement: true }),
-        // Transient embedded-MPV session id, correlation/debugging only.
-        sessionId: text('session_id'),
-        // PID of the process that opened the recording. Startup recovery uses
-        // it to leave rows owned by another live instance alone
-        // (IPTVNATOR_ALLOW_MULTIPLE_INSTANCES).
-        ownerPid: integer('owner_pid'),
-        status: text('status', {
-            enum: [
-                'scheduled',
-                'recording',
-                'completed',
-                'interrupted',
-                'failed',
-            ],
-        })
-            .notNull()
-            .default('recording'),
-        recorderKind: text('recorder_kind', {
-            enum: ['mpv', 'dvr-manual', 'dvr-scheduled'],
-        })
-            .notNull()
-            .default('mpv'),
-        filePath: text('file_path').notNull(),
-        fileSizeBytes: integer('file_size_bytes'),
-        // Metadata snapshot captured at recording start (EPG is
-        // time-sensitive; it cannot be reconstructed after the fact).
-        channelName: text('channel_name').notNull(),
-        channelLogoUrl: text('channel_logo_url'),
-        playlistId: text('playlist_id'),
-        playlistName: text('playlist_name'),
-        sourceType: text('source_type', {
-            enum: ['m3u', 'xtream', 'stalker'],
-        }),
-        epgChannelId: text('epg_channel_id'),
-        programTitle: text('program_title'),
-        programDescription: text('program_description'),
-        programStart: text('program_start'),
-        programStop: text('program_stop'),
-        // Stop-time enrichment: JSON array of program snapshots overlapping
-        // [started_at, ended_at] (a recording can span program boundaries).
-        programsJson: text('programs_json'),
-        errorMessage: text('error_message'),
-        startedAt: text('started_at').notNull(),
-        endedAt: text('ended_at'),
-        // M3U only; NULL for Xtream/Stalker & MPV.
-        streamUrl: text('stream_url'),
-        // JSON filtered by STORED_HEADER_ALLOWLIST.
-        requestHeaders: text('request_headers'),
-        dvrSourceJson: text('dvr_source_json'),
-        scheduledStart: text('scheduled_start'),
-        scheduledStop: text('scheduled_stop'),
-        recordingDirectory: text('recording_directory'),
-        sourceItemKey: text('source_item_key'),
-        createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
-        updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
-    },
-    (table) => ({
-        statusIdx: index('recordings_status_idx').on(table.status),
-        filePathIdx: index('recordings_file_path_idx').on(table.filePath),
-        playlistIdx: index('recordings_playlist_idx').on(table.playlistId),
-        scheduledStartIdx: index('recordings_scheduled_start_idx').on(
-            table.status,
-            table.scheduledStart
-        ),
-    })
-);
-
-export type Recording = typeof recordings.$inferSelect;
-export type NewRecording = typeof recordings.$inferInsert;
+export {
+    recordings,
+    type Recording,
+    type NewRecording,
+} from './recording-schema';
 
 // TMDB metadata cache table.
 // Two row kinds share the table, discriminated by the lookup_key prefix:

@@ -1343,11 +1343,8 @@ export async function switchUnifiedCollectionContent(
 }
 
 export async function clearCurrentUnifiedCollection(page: Page): Promise<void> {
-    await page
-        .getByRole('button', {
-            name: /Clear .* favorites|Clear recently viewed /i,
-        })
-        .click();
+    await page.locator('[data-test-id="collection-more-actions"]').click();
+    await page.locator('[data-test-id="collection-clear"]').click();
 
     const dialog = page.locator('mat-dialog-container').last();
     await expect(dialog).toBeVisible();
@@ -1391,6 +1388,16 @@ export function contentCardByTitle(page: Page, title: string): Locator {
             hasText: flexibleTextPattern(title),
         }),
     });
+}
+
+/** Removes a poster's title through its ⋮ menu (Favorites, Recent, Watched). */
+export async function removeCollectionCard(card: Locator): Promise<void> {
+    await card.hover();
+    await card.locator('[data-test-id="collection-item-actions"]').click();
+    await card
+        .page()
+        .locator('[data-test-id="collection-item-remove"]')
+        .click();
 }
 
 export async function expectVisibleContentCardTitle(

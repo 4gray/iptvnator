@@ -50,6 +50,23 @@
     font-size: var(--app-text-sm);
 }
 
+.profiles-parts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profiles-part[data-separate='false'] .profiles-badge {
+    background: transparent;
+    outline: 1px solid var(--mat-sys-outline-variant);
+}
+
+.profiles-offer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+}
+
 .profiles-error {
     margin: 0 16px 8px;
     color: var(--app-danger-text);
@@ -90,6 +107,10 @@ button {
             min-width: 44px;
             min-height: 44px;
         }
+    }
+
+    .profiles-offer button {
+        min-height: 44px;
     }
 
     .profiles-add {

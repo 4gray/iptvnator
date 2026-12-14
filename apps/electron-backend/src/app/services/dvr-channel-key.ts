@@ -66,7 +66,7 @@ export function doDvrChannelsMatch(
     return Boolean(nameA && nameB && nameA === nameB);
 }
 
-export function normalizeDvrHeaderValue(
+function normalizeDvrHeaderValue(
     value: string | null | undefined
 ): string | undefined {
     if (typeof value !== 'string') {
@@ -132,7 +132,7 @@ const ALLOWLIST_MAP = new Map<string, (typeof STORED_HEADER_ALLOWLIST)[number]>(
     STORED_HEADER_ALLOWLIST.map((name) => [name.toLowerCase(), name])
 );
 
-export function filterStoredDvrHeaders(
+function filterStoredDvrHeaders(
     input: DvrHeaderInput | Record<string, string> | undefined
 ): Record<string, string> | undefined {
     if (!input) {

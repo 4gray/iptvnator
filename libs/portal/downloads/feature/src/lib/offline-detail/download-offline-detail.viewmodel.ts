@@ -3,6 +3,10 @@ import type {
     DownloadEpisodeMetadata,
     DownloadMetadataSnapshot,
 } from '@iptvnator/shared/interfaces';
+import {
+    offlineArtworkLookup,
+    offlineArtworkUrl,
+} from '../download-offline-artwork';
 
 type DeepReadonlyAtomic =
     bigint | boolean | null | number | string | symbol | undefined;
@@ -41,6 +45,8 @@ export type DownloadOfflineEpisode = DownloadOfflineSeasonCoordinate &
     DownloadOfflineEpisodeCoordinate & {
         readonly item: DeepReadonly<DownloadItem>;
         readonly episodeMetadata?: DeepReadonly<DownloadEpisodeMetadata>;
+        /** Display URL for the episode still: the cached copy when available. */
+        readonly stillUrl?: string;
     };
 
 export type DownloadOfflineSeason = DownloadOfflineSeasonCoordinate & {
@@ -249,6 +255,10 @@ function toSortableOfflineEpisode(
     seasonUnknown: boolean
 ): SortableOfflineEpisode {
     const episodeMetadata = snapshotForKind(item, 'series')?.episode;
+    const stillUrl = offlineArtworkUrl(
+        episodeMetadata?.stillUrl,
+        offlineArtworkLookup([item])
+    );
     const season = normalizedCoordinate(
         seasonUnknown ? undefined : item.seasonNumber
     );
@@ -263,6 +273,7 @@ function toSortableOfflineEpisode(
             ...seasonCoordinateFields(season),
             ...episodeCoordinateFields(episode),
             ...(episodeMetadata === undefined ? {} : { episodeMetadata }),
+            ...(stillUrl === undefined ? {} : { stillUrl }),
         },
     };
 }

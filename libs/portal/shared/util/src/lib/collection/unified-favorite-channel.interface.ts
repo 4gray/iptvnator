@@ -5,7 +5,7 @@ import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
  */
 import { Channel } from '@iptvnator/shared/interfaces';
 
-export type FavoriteSourceType = 'm3u' | 'xtream' | 'stalker';
+type FavoriteSourceType = 'm3u' | 'xtream' | 'stalker';
 
 export interface UnifiedFavoriteChannel {
     /**
@@ -82,15 +82,4 @@ export interface UnifiedFavoriteChannel {
     stalkerId?: string | number;
     /** Stalker ITV genre id (numeric), the fallback list when the channel cannot be located */
     stalkerGenreId?: string | null;
-}
-
-/**
- * Build a stable UID string for a unified favorite channel.
- */
-export function buildFavoriteUid(
-    sourceType: FavoriteSourceType,
-    playlistId: string,
-    sourceItemId: string | number
-): string {
-    return `${sourceType}::${playlistId}::${sourceItemId}`;
 }

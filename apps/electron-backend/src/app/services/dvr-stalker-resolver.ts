@@ -215,6 +215,71 @@ function buildStreamHeaders(
     });
 }
 
+function buildStalkerPortalRecord(
+    row: typeof schema.playlists.$inferSelect
+): StalkerPortalRecord {
+    const parsed = parseAppPlaylist(row);
+    const portalUrl = str(parsed['portalUrl']) ?? str(row.portalUrl) ?? str(row.url);
+    const macAddress = str(parsed['macAddress']) ?? str(row.macAddress);
+    if (!portalUrl || !macAddress) {
+        throw new DvrError(
+            DVR_ERROR_CODES.PLAYLIST_NOT_FOUND,
+            'Stalker portal configuration is incomplete'
+        );
+    }
+    return {
+        portalUrl,
+        macAddress,
+        serialNumber: normalizeStalkerSerialNumber(str(parsed['stalkerSerialNumber'])),
+        isFullStalkerPortal:
+            typeof parsed['isFullStalkerPortal'] === 'boolean'
+                ? parsed['isFullStalkerPortal']
+                : undefined,
+        deviceId1: str(parsed['stalkerDeviceId1']),
+        deviceId2: str(parsed['stalkerDeviceId2']),
+        signature1: str(parsed['stalkerSignature1']),
+        signature2: str(parsed['stalkerSignature2']),
+        username: str(parsed['username']) ?? str(row.username),
+        password: str(parsed['password']) ?? str(row.password),
+        userAgent: str(parsed['userAgent']) ?? str(row.userAgent),
+        origin: str(parsed['origin']) ?? str(row.origin),
+        referrer: str(parsed['referrer']) ?? str(row.referrer),
+    };
+}
+
+async function resolveStalkerLinkUrl(
+    record: StalkerPortalRecord,
+    source: StalkerDvrSource,
+    isFull: boolean,
+    initialToken: string | undefined
+): Promise<{ resolvedUrl: string; token: string | undefined }> {
+    let token = initialToken;
+    if (isFull && !token) token = await authenticateStalkerSession(record);
+    const linkRes = await callStalkerPortal(
+        record,
+        {
+            type: 'itv',
+            action: StalkerPortalActions.CreateLink,
+            cmd: source.cmd,
+            disable_ad: '0',
+            download: '0',
+            JsHttpRequest: '1-xml',
+        },
+        token
+    );
+    const linkJs = (linkRes?.js ?? {}) as Record<string, unknown>;
+    if (typeof linkJs['error'] === 'string' && linkJs['error']) {
+        throw new DvrError(DVR_ERROR_CODES.STREAM_UNREACHABLE, linkJs['error']);
+    }
+    return {
+        resolvedUrl: resolveRelativeStalkerCmd(
+            record.portalUrl,
+            str(linkJs['cmd']) ?? ''
+        ),
+        token,
+    };
+}
+
 export async function resolveStalkerDvrStream(
     db: DatabaseInstance,
     source: StalkerDvrSource,
@@ -230,29 +295,7 @@ export async function resolveStalkerDvrStream(
         throw new DvrError(DVR_ERROR_CODES.PLAYLIST_NOT_FOUND, 'Stalker playlist not found');
     }
 
-    const parsed = parseAppPlaylist(row);
-    const portalUrl = str(parsed['portalUrl']) ?? str(row.portalUrl) ?? str(row.url);
-    const macAddress = str(parsed['macAddress']) ?? str(row.macAddress);
-    if (!portalUrl || !macAddress) {
-        throw new DvrError(DVR_ERROR_CODES.PLAYLIST_NOT_FOUND, 'Stalker portal configuration is incomplete');
-    }
-
-    const record: StalkerPortalRecord = {
-        portalUrl,
-        macAddress,
-        serialNumber: normalizeStalkerSerialNumber(str(parsed['stalkerSerialNumber'])),
-        isFullStalkerPortal: typeof parsed['isFullStalkerPortal'] === 'boolean' ? parsed['isFullStalkerPortal'] : undefined,
-        deviceId1: str(parsed['stalkerDeviceId1']),
-        deviceId2: str(parsed['stalkerDeviceId2']),
-        signature1: str(parsed['stalkerSignature1']),
-        signature2: str(parsed['stalkerSignature2']),
-        username: str(parsed['username']) ?? str(row.username),
-        password: str(parsed['password']) ?? str(row.password),
-        userAgent: str(parsed['userAgent']) ?? str(row.userAgent),
-        origin: str(parsed['origin']) ?? str(row.origin),
-        referrer: str(parsed['referrer']) ?? str(row.referrer),
-    };
-
+    const record = buildStalkerPortalRecord(row);
     const isFull = isFullStalkerPortalPlaylist({
         isFullStalkerPortal: record.isFullStalkerPortal,
         portalUrl: record.portalUrl,
@@ -273,28 +316,18 @@ export async function resolveStalkerDvrStream(
     }
 
     if (!resolvedUrl) {
-        if (isFull && !token) token = await authenticateStalkerSession(record);
-        const linkRes = await callStalkerPortal(
+        ({ resolvedUrl, token } = await resolveStalkerLinkUrl(
             record,
-            {
-                type: 'itv',
-                action: StalkerPortalActions.CreateLink,
-                cmd: source.cmd,
-                disable_ad: '0',
-                download: '0',
-                JsHttpRequest: '1-xml',
-            },
+            source,
+            isFull,
             token
-        );
-        const linkJs = (linkRes?.js ?? {}) as Record<string, unknown>;
-        if (typeof linkJs['error'] === 'string' && linkJs['error']) {
-            throw new DvrError(DVR_ERROR_CODES.STREAM_UNREACHABLE, linkJs['error']);
-        }
-        resolvedUrl = resolveRelativeStalkerCmd(record.portalUrl, str(linkJs['cmd']) ?? '');
+        ));
     }
-
     if (!resolvedUrl) {
-        throw new DvrError(DVR_ERROR_CODES.STREAM_UNREACHABLE, 'Stalker create_link returned no stream URL');
+        throw new DvrError(
+            DVR_ERROR_CODES.STREAM_UNREACHABLE,
+            'Stalker create_link returned no stream URL'
+        );
     }
     try {
         await assertRemoteUrlAllowed(resolvedUrl, URL_POLICY);

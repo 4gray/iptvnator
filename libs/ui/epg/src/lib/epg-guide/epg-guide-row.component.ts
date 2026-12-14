@@ -64,6 +64,8 @@ export class EpgGuideRowComponent {
      * Tab always reaches the grid.
      */
     readonly tabbable = input(false);
+    /** Pull cards that began before the axis to the lane edge (see `buildGuideRowBlocks`). */
+    readonly clampToStart = input(false);
 
     /** Single click on the channel cell or the on-now card. */
     readonly channelActivated = output<void>();
@@ -89,6 +91,7 @@ export class EpgGuideRowComponent {
             canWatch:
                 catchUp &&
                 ((program) => catchUp.canWatch(this.channel(), program)),
+            clampToStart: this.clampToStart(),
         });
     });
     readonly nowBlock = computed(

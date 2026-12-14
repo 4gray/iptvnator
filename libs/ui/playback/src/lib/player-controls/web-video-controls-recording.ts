@@ -29,28 +29,34 @@ interface ScopedFeedback {
     readonly error: boolean;
 }
 
+function firstTrimmed(...values: (string | undefined)[]): string {
+    for (const value of values) {
+        const trimmed = value?.trim();
+        if (trimmed) return trimmed;
+    }
+    return '';
+}
+
 function resolveChannelIdentity(
     playback: ResolvedPortalPlayback | null,
     metadata: RecordingStartMetadata | null
 ) {
     if (!playback && !metadata) return null;
-    const playlistId =
-        metadata?.playlistId?.trim() ||
-        playback?.catalogIdentity?.playlistId?.trim() ||
-        playback?.contentInfo?.playlistId?.trim() ||
-        '';
-    const sourceItemKey = metadata?.sourceItemKey?.trim() || '';
-    const epgChannelId = metadata?.epgChannelId?.trim() || '';
-    const channelName =
-        metadata?.channelName?.trim() || playback?.title?.trim() || '';
-    const catalogId =
-        playback?.catalogIdentity?.id !== undefined
-            ? String(playback.catalogIdentity.id)
-            : '';
-    return { playlistId, sourceItemKey, epgChannelId, channelName, catalogId };
+    const catalogRawId = playback?.catalogIdentity?.id;
+    return {
+        playlistId: firstTrimmed(
+            metadata?.playlistId,
+            playback?.catalogIdentity?.playlistId,
+            playback?.contentInfo?.playlistId
+        ),
+        sourceItemKey: metadata?.sourceItemKey?.trim() || '',
+        epgChannelId: metadata?.epgChannelId?.trim() || '',
+        channelName: firstTrimmed(metadata?.channelName, playback?.title),
+        catalogId: catalogRawId !== undefined ? String(catalogRawId) : '',
+    };
 }
 
-export function buildDvrChannelOwnerKey(
+function buildDvrChannelOwnerKey(
     playback: ResolvedPortalPlayback | null,
     metadata: RecordingStartMetadata | null
 ): string | null {
@@ -70,7 +76,7 @@ export function buildDvrChannelOwnerKey(
     ]);
 }
 
-export function buildDvrChannelMatchCriteria(
+function buildDvrChannelMatchCriteria(
     playback: ResolvedPortalPlayback | null,
     metadata: RecordingStartMetadata | null
 ): DvrChannelMatchCriteria | null {
@@ -186,17 +192,87 @@ export class WebVideoControlsRecording {
         this.reset();
     }
 
+    private canToggle(isLive: boolean, hasError: boolean, isAttached: () => boolean): boolean {
+        return (
+            !this.destroyed &&
+            !this.pending &&
+            isAttached() &&
+            isLive &&
+            !hasError &&
+            this.isSupported()
+        );
+    }
+
+    private isStillActiveForOwner(ownerKey: string, isAttached: () => boolean): boolean {
+        return !this.destroyed && isAttached() && this.ownerKey() === ownerKey;
+    }
+
+    private applyStopResult(
+        active: ElectronRecordingItem,
+        res: Awaited<ReturnType<RecordingsService['stopRecording']>>,
+        metadata: RecordingStartMetadata | null,
+        ownerKey: string,
+        isAttached: () => boolean
+    ): void {
+        if (!this.dvrContext || !this.isStillActiveForOwner(ownerKey, isAttached)) {
+            return;
+        }
+        if (!res.success) {
+            this.setFeedback(
+                ownerKey,
+                this.resolveFailure(undefined, res.error, RECORDING_TRANSLATION.STOP_FAILED),
+                true
+            );
+            return;
+        }
+        this.setFeedback(ownerKey, this.resolveSaved(active.filePath), false);
+        if (active.filePath?.trim()) {
+            this.dvrContext.emitRecordingStopped({
+                targetPath: active.filePath,
+                startedAt: active.startedAt || null,
+                endedAt: new Date().toISOString(),
+                epgChannelId: active.epgChannelId ?? metadata?.epgChannelId ?? null,
+                sourceItemKey: active.sourceItemKey ?? metadata?.sourceItemKey ?? null,
+            });
+        }
+    }
+
+    private buildStartRecordingPayload(
+        playback: ResolvedPortalPlayback,
+        metadata: RecordingStartMetadata | null
+    ) {
+        if (!this.dvrContext) return null;
+        return {
+            streamUrl: playback.streamUrl,
+            fallbackStreamUrl: playback.liveAutoTsUrl,
+            headers: playback.headers,
+            userAgent: playback.userAgent,
+            referer: playback.referer,
+            origin: playback.origin,
+            directory: this.dvrContext.recordingFolder(),
+            ...(playback.drm ? { drm: playback.drm } : {}),
+            title: firstTrimmed(playback.title, metadata?.channelName) || 'Live stream',
+            metadata: metadata ?? undefined,
+            sourceItemKey: metadata?.sourceItemKey,
+        };
+    }
+
+    private handleStartFailure(
+        res: Awaited<ReturnType<RecordingsService['startDvrRecording']>>,
+        ownerKey: string,
+        isAttached: () => boolean
+    ): void {
+        if (!res.success && this.isStillActiveForOwner(ownerKey, isAttached)) {
+            this.setFeedback(
+                ownerKey,
+                this.resolveFailure(res.errorCode, res.error, RECORDING_TRANSLATION.START_FAILED),
+                true
+            );
+        }
+    }
+
     async toggle(isLive: boolean, hasError: boolean, isAttached: () => boolean): Promise<void> {
-        if (
-            this.destroyed ||
-            this.pending ||
-            !isAttached() ||
-            !isLive ||
-            hasError ||
-            !this.isSupported() ||
-            !this.dvrContext ||
-            !this.recordingsService
-        ) {
+        if (!this.canToggle(isLive, hasError, isAttached) || !this.dvrContext || !this.recordingsService) {
             return;
         }
         const playback = this.dvrContext.playback();
@@ -210,54 +286,27 @@ export class WebVideoControlsRecording {
         try {
             if (active) {
                 const res = await this.recordingsService.stopRecording(active.id);
-                if (this.destroyed || !isAttached() || this.ownerKey() !== ownerKey) return;
-                if (!res.success) {
-                    this.setFeedback(ownerKey, this.resolveFailure(undefined, res.error, RECORDING_TRANSLATION.STOP_FAILED), true);
-                    return;
-                }
-                this.setFeedback(ownerKey, this.resolveSaved(active.filePath), false);
-                if (active.filePath?.trim()) {
-                    this.dvrContext.emitRecordingStopped({
-                        targetPath: active.filePath,
-                        startedAt: active.startedAt || null,
-                        endedAt: new Date().toISOString(),
-                        epgChannelId: active.epgChannelId ?? metadata?.epgChannelId ?? null,
-                        sourceItemKey: active.sourceItemKey ?? metadata?.sourceItemKey ?? null,
-                    });
-                }
+                this.applyStopResult(active, res, metadata, ownerKey, isAttached);
                 return;
             }
-            if (!playback.streamUrl?.trim()) {
-                this.setFeedback(ownerKey, this.translateOrFallback(RECORDING_TRANSLATION.START_FAILED, 'Recording failed to start.'), true);
-                return;
-            }
-            const res = await this.recordingsService.startDvrRecording({
-                streamUrl: playback.streamUrl,
-                fallbackStreamUrl: playback.liveAutoTsUrl,
-                headers: playback.headers,
-                userAgent: playback.userAgent,
-                referer: playback.referer,
-                origin: playback.origin,
-                directory: this.dvrContext.recordingFolder(),
-                ...(playback.drm ? { drm: playback.drm } : {}),
-                title: playback.title?.trim() || metadata?.channelName?.trim() || 'Live stream',
-                metadata: metadata ?? undefined,
-                sourceItemKey: metadata?.sourceItemKey,
-            });
-            if (!this.destroyed && !res.success && isAttached() && this.ownerKey() === ownerKey) {
-                this.setFeedback(ownerKey, this.resolveFailure(res.errorCode, res.error, RECORDING_TRANSLATION.START_FAILED), true);
-            }
-        } catch (error) {
-            if (!this.destroyed && isAttached() && this.ownerKey() === ownerKey) {
+            const payload = playback.streamUrl?.trim()
+                ? this.buildStartRecordingPayload(playback, metadata)
+                : null;
+            if (!payload) {
                 this.setFeedback(
                     ownerKey,
-                    this.resolveFailure(
-                        undefined,
-                        error instanceof Error ? error.message : undefined,
-                        active ? RECORDING_TRANSLATION.STOP_FAILED : RECORDING_TRANSLATION.START_FAILED
-                    ),
+                    this.translateOrFallback(RECORDING_TRANSLATION.START_FAILED, 'Recording failed to start.'),
                     true
                 );
+                return;
+            }
+            const res = await this.recordingsService.startDvrRecording(payload);
+            this.handleStartFailure(res, ownerKey, isAttached);
+        } catch (error) {
+            if (this.isStillActiveForOwner(ownerKey, isAttached)) {
+                const msg = error instanceof Error ? error.message : undefined;
+                const key = active ? RECORDING_TRANSLATION.STOP_FAILED : RECORDING_TRANSLATION.START_FAILED;
+                this.setFeedback(ownerKey, this.resolveFailure(undefined, msg, key), true);
             }
         } finally {
             this.pending = false;

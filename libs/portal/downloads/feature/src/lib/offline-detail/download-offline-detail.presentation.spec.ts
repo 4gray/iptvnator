@@ -31,6 +31,20 @@ describe('offline detail people presentation', () => {
         ]);
     });
 
+    it('uses cached portraits when the backend reports them', () => {
+        const cached = `iptvnator-artwork://image/${'d'.repeat(64)}`;
+        const [person] = offlinePeopleAsCast(
+            [
+                {
+                    name: 'Ada Actor',
+                    profileUrl: 'https://img.example.test/ada.jpg',
+                },
+            ],
+            new Map([['https://img.example.test/ada.jpg', cached]])
+        );
+        expect(person.profileUrl).toBe(cached);
+    });
+
     it('deduplicates people and supplies unique stable composite track keys', () => {
         const people = boundedOfflinePeople([
             { tmdbPersonId: 7, name: 'Ada Actor', role: 'Lead' },

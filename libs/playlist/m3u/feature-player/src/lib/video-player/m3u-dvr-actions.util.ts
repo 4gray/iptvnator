@@ -34,7 +34,7 @@ export interface M3uDvrScheduleInput {
     readonly directory?: string | null;
 }
 
-export interface M3uDvrSettingsStore {
+interface M3uDvrSettingsStore {
     readonly getRecordingFolder?: () => string | undefined;
     readonly recordingFolder?: () => string | undefined;
     readonly resolvedEpgOffsetMinutes?: () => number;
@@ -130,6 +130,30 @@ function buildM3uAllowlistedHeaders(
     };
 }
 
+function buildM3uScheduleMetadata(
+    input: M3uDvrScheduleInput,
+    playlistId: string
+): RecordingStartMetadata {
+    const channelName =
+        input.channel.name?.trim() ||
+        input.channel.tvg?.name?.trim() ||
+        'Live TV';
+    return {
+        channelName,
+        channelLogoUrl:
+            input.channelLogoUrl?.trim() ||
+            input.channel.tvg?.logo?.trim() ||
+            undefined,
+        playlistId: playlistId || undefined,
+        playlistName:
+            playlistDisplayLabel(input.playlistMeta?.title) || undefined,
+        sourceType: 'm3u',
+        epgChannelId: resolveChannelEpgLookupKey(input.channel) || undefined,
+        sourceItemKey: input.channel.id || undefined,
+        currentProgram: buildDvrProgramSnapshot(input.program),
+    };
+}
+
 export function buildM3uDvrSchedulePayload(
     input: M3uDvrScheduleInput
 ): DvrScheduleRecordingPayload | null {
@@ -145,24 +169,6 @@ export function buildM3uDvrSchedulePayload(
     }
     const playlistId =
         input.playlistId?.trim() || input.playlistMeta?._id?.trim() || '';
-    const channelName =
-        input.channel.name?.trim() ||
-        input.channel.tvg?.name?.trim() ||
-        'Live TV';
-    const metadata: RecordingStartMetadata = {
-        channelName,
-        channelLogoUrl:
-            input.channelLogoUrl?.trim() ||
-            input.channel.tvg?.logo?.trim() ||
-            undefined,
-        playlistId: playlistId || undefined,
-        playlistName:
-            playlistDisplayLabel(input.playlistMeta?.title) || undefined,
-        sourceType: 'm3u',
-        epgChannelId: resolveChannelEpgLookupKey(input.channel) || undefined,
-        sourceItemKey: input.channel.id || undefined,
-        currentProgram: buildDvrProgramSnapshot(input.program),
-    };
     const allowlisted = buildM3uAllowlistedHeaders(
         input.channel,
         input.playlistMeta
@@ -172,7 +178,7 @@ export function buildM3uDvrSchedulePayload(
         scheduledStart: boundaries.scheduledStart,
         scheduledStop: boundaries.scheduledStop,
         ...(directory ? { directory } : {}),
-        metadata,
+        metadata: buildM3uScheduleMetadata(input, playlistId),
         source: {
             sourceType: 'm3u',
             playlistId,

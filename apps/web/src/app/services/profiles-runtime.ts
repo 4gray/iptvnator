@@ -6,6 +6,7 @@ import {
     inject,
     signal,
 } from '@angular/core';
+import { ParentalLockService } from '@iptvnator/services';
 import {
     ProfilesClient,
     activePersonalScope,
@@ -32,7 +33,8 @@ import {
 } from './profiles-preferences';
 import { PROFILES_REQUEST } from './profiles-request.token';
 import { resolveActiveProfileId } from './profiles-start';
-import { PROFILES_UI_ENABLED_TOKEN } from './profiles-ui-enabled';
+
+export type LocalPin = 'unknown' | 'set' | 'none' | 'unreadable';
 
 /** Moves the personal state to a scope; `moved` runs once the scope has changed. */
 /** `moved` returns false when the runtime refuses the destination after all. */
@@ -49,6 +51,13 @@ export const PROFILES_REPROBE_MS = 5 * 60_000;
 export class ProfilesRuntime {
     private readonly destroyRef = inject(DestroyRef);
     private readonly request = inject(PROFILES_REQUEST);
+    private readonly parentalLock = inject(ParentalLockService);
+    private readonly pinReadState = signal<LocalPin>('unknown');
+    /** A PIN set up since the read (Settings, the picker's kids tile) counts at once. */
+    private readonly localPinState = computed<LocalPin>(() =>
+        this.parentalLock.hasPin() ? 'set' : this.pinReadState()
+    );
+    private localPinRead?: Promise<void>;
     private readonly capableState = signal(false);
     private readonly listState = signal<ServerProfileList | null>(null);
     private readonly stateValue = signal<
@@ -62,7 +71,7 @@ export class ProfilesRuntime {
     /** This session's choice, kept when storage cannot hold it. */
     private sessionChoice: string | null = null;
     /** Start-up gave up waiting: stay on Default for this session. */
-    private heldOnDefault = false;
+    private readonly heldState = signal(false);
     private startupRead = false;
     /** This session's choice came from the picker, so its PIN was asked. */
     private choiceUnlocked = false;
@@ -80,8 +89,16 @@ export class ProfilesRuntime {
     /** A restored profile gained a PIN: this profile is shown once the device is on its scope. */
     private leavingTo?: string;
 
-    readonly uiEnabled = inject(PROFILES_UI_ENABLED_TOKEN);
+    /**
+     * Whether this device has a parental PIN, read from device-local storage.
+     * A kids profile needs one to be restored or locked on: without it nobody
+     * could unlock, switch or leave. `'unknown'` until read; `'unreadable'`
+     * counts as no PIN, like the picker's blocked kids tile.
+     */
+    readonly localPin: Signal<LocalPin> = this.localPinState;
     readonly capable: Signal<boolean> = this.capableState.asReadonly();
+    /** Start-up gave up waiting and stays on Default for this session. */
+    readonly held: Signal<boolean> = this.heldState.asReadonly();
     readonly list: Signal<ServerProfileList | null> =
         this.listState.asReadonly();
     readonly state: Signal<
@@ -96,11 +113,9 @@ export class ProfilesRuntime {
             null
         );
     });
-    /** Whose personal state this device uses; the Default's `'shared'` while the UI is off. */
-    readonly scope: Signal<PersonalScope> = computed(() =>
-        this.uiEnabled
-            ? (this.active()?.scope ?? DEFAULT_PERSONAL_SCOPE)
-            : DEFAULT_PERSONAL_SCOPE
+    /** Whose personal state this device uses; the Default's `'shared'` until a profile is chosen. */
+    readonly scope: Signal<PersonalScope> = computed(
+        () => this.active()?.scope ?? DEFAULT_PERSONAL_SCOPE
     );
     readonly enabled: Signal<boolean> = computed(
         () => this.listState()?.enabled ?? false
@@ -135,6 +150,15 @@ export class ProfilesRuntime {
             document.removeEventListener('visibilitychange', visibility);
         });
         queueMicrotask(refresh);
+        void this.readLocalPin();
+    }
+
+    /** Reads the local PIN once; start-up decisions about kids profiles wait for it. */
+    readLocalPin(): Promise<void> {
+        return (this.localPinRead ??= this.parentalLock
+            .pinState()
+            .catch((): LocalPin => 'unreadable')
+            .then((state) => this.pinReadState.set(state)));
     }
 
     client(): ProfilesClient {
@@ -191,7 +215,7 @@ export class ProfilesRuntime {
         };
         const restore = () =>
             move(this.scope(), () => undefined).catch(() => undefined);
-        const scope = this.uiEnabled ? profile.scope : DEFAULT_PERSONAL_SCOPE;
+        const scope = profile.scope;
         try {
             await move(scope, commit);
             // No `moved` call means the device was already on the scope, or a
@@ -227,9 +251,7 @@ export class ProfilesRuntime {
         const choice = this.sessionChoice;
         let published = false;
         const target = this.listState()?.profiles.find((p) => p.id === id);
-        const scope = this.uiEnabled
-            ? (target?.scope ?? DEFAULT_PERSONAL_SCOPE)
-            : DEFAULT_PERSONAL_SCOPE;
+        const scope = target?.scope ?? DEFAULT_PERSONAL_SCOPE;
         const publish = (): boolean => {
             if (published) return true;
             if (
@@ -254,10 +276,13 @@ export class ProfilesRuntime {
 
     private canSelect(id: string): boolean {
         const list = this.listState();
+        const profile = list?.profiles.find((profile) => profile.id === id);
+        // Recheck the latest destination before moving and again at commit:
+        // an adult profile may have become kids while the switch was waiting.
         return (
-            !!list &&
-            list.profiles.some((profile) => profile.id === id) &&
-            (id === DEFAULT_PROFILE_ID || list.enabled)
+            !!profile &&
+            (id === DEFAULT_PROFILE_ID || list?.enabled === true) &&
+            !this.needsParentalPin(profile)
         );
     }
 
@@ -268,7 +293,7 @@ export class ProfilesRuntime {
         writeActiveProfileId(this.currentInstanceId, id);
         this.sessionChoice = id;
         this.choiceUnlocked = true;
-        this.heldOnDefault = false;
+        this.heldState.set(false);
         this.activeIdValue.set(id);
         return true;
     }
@@ -279,7 +304,7 @@ export class ProfilesRuntime {
      * saved choice stays for the next launch.
      */
     holdDefault(): void {
-        this.heldOnDefault = true;
+        this.heldState.set(true);
         this.setActive(DEFAULT_PROFILE_ID, true);
     }
 
@@ -336,6 +361,8 @@ export class ProfilesRuntime {
             if (!this.isCurrent(instanceId) || !capable) return;
         }
         if (!this.capableState() || !this.isCurrent(instanceId)) return;
+        await this.readLocalPin();
+        if (!this.isCurrent(instanceId)) return;
         const deletions = this.deletions;
         const result = await this.client().list(this.revision);
         if (!this.isCurrent(instanceId)) return;
@@ -403,16 +430,20 @@ export class ProfilesRuntime {
     }
 
     private reconcile(instanceId: string | null): void {
-        if (this.heldOnDefault) return;
+        if (this.heldState()) return;
         const list = this.listState();
         // The saved id is read once, at start-up; after that each tab keeps
         // its own choice. A saved PIN profile is never adopted without its PIN.
         if (!this.startupRead && list) {
             this.startupRead = true;
             const saved = readActiveProfileId(instanceId);
+            const savedProfile = list.profiles.find(
+                (profile) => profile.id === saved
+            );
             if (
                 !this.sessionChoice &&
-                !list.profiles.find((profile) => profile.id === saved)?.hasPin
+                !savedProfile?.hasPin &&
+                !this.needsParentalPin(savedProfile)
             )
                 this.sessionChoice = saved;
         }
@@ -423,6 +454,15 @@ export class ProfilesRuntime {
             !this.choiceUnlocked &&
             list?.profiles.find((profile) => profile.id === this.sessionChoice)
                 ?.hasPin
+        )
+            this.sessionChoice = null;
+        // A profile made kids requires a local parental PIN even if this
+        // session selected it while it was adult. Otherwise nobody can leave it.
+        if (
+            this.sessionChoice &&
+            this.needsParentalPin(
+                list?.profiles.find((p) => p.id === this.sessionChoice)
+            )
         )
             this.sessionChoice = null;
         const id = this.sessionChoice;
@@ -447,6 +487,10 @@ export class ProfilesRuntime {
         }
     }
 
+    private needsParentalPin(profile: ServerProfile | undefined): boolean {
+        return profile?.kids === true && this.localPinState() !== 'set';
+    }
+
     private reprobeDue(): boolean {
         return (
             this.stateValue() === 'unsupported' &&
@@ -465,7 +509,7 @@ export class ProfilesRuntime {
         this.sessionChoice = null;
         this.choiceUnlocked = false;
         this.startupRead = false;
-        this.heldOnDefault = false;
+        this.heldState.set(false);
         this.capableState.set(false);
         this.listState.set(null);
         this.setActive(DEFAULT_PROFILE_ID, true);

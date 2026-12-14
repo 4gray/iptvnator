@@ -18,12 +18,13 @@ import { ActivityDeliveryCoordinator } from './activity-delivery-coordinator';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { beginActivity } from './activity-sync-sessions';
 import { saveActivity } from './activity-sync-sessions';
-import { resetActivity } from './activity-sync-sessions';
+import { resetActivity } from './activity-sync-reset';
 import { ActivityRequestError } from './activity-scope-refusal';
 import { scopeRefusalOf } from '../profiles/scope-refusal';
 import { readActivityPositions } from './activity-sync-positions';
 import { resolveActivity } from './activity-sync-resolution';
 import { sendPendingActivity } from './activity-sync-delivery';
+import { refreshActivity } from './activity-sync-refresh';
 import type {
     PlaybackPositionData,
     SourceServerRequest,
@@ -37,11 +38,9 @@ import {
     type ActivityLocalStore,
     type ActivityOperation,
     type ActivitySourceContext,
-    type ActivityListResponse,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import {
     activityIdentityKey,
-    projectActivity,
     activityPositionMetadata as metadata,
     activityImportResume,
 } from './activity-projection';
@@ -95,6 +94,8 @@ export class ActivitySyncClient {
     readonly retiredSessions = new Set<string>();
     readonly localSessions = new Map<string, FailedActivitySession>();
     private flushing?: Promise<void>;
+    /** The one-time pass over queues written before checkpoints were coalesced. */
+    outboxCompaction?: Promise<void>;
     private readonly mutations = new ActivityMutationBarrier();
     readonly store: ActivityLocalStore;
     readonly scope: PersonalScope;
@@ -234,59 +235,7 @@ export class ActivitySyncClient {
     }
 
     async refresh(sourceId: string): Promise<void> {
-        if (!this.options.consent()) return;
-        try {
-            const context = await this.readContext(sourceId);
-            let cursor: string | undefined;
-            const seen = new Set<string>();
-            do {
-                const page = (await this.request({
-                    operation: 'activity-list',
-                    id: sourceId,
-                    cursor,
-                    ...(this.scope === DEFAULT_PERSONAL_SCOPE
-                        ? {}
-                        : { scope: this.scope }),
-                })) as ActivityListResponse;
-                for (const entry of page.entries) {
-                    if (
-                        entry.address.instanceId !== this.options.instanceId ||
-                        entry.address.scope !== this.scope ||
-                        entry.address.sourceId !== sourceId ||
-                        entry.address.sourceIncarnation !==
-                            context.sourceIncarnation
-                    )
-                        throw new Error('Activity scope mismatch');
-                    await this.store.mutate(entry.address, (current) => {
-                        // An equal revision may omit a locally acknowledged capture time.
-                        if (
-                            current?.pending.length ||
-                            (current &&
-                                current.state.revision >= entry.state.revision)
-                        )
-                            return current;
-                        return {
-                            state: entry.state,
-                            position: projectActivity(
-                                entry.address,
-                                entry.state,
-                                this.alias(entry.address)
-                            ),
-                            pending: [],
-                        };
-                    });
-                }
-                cursor = page.cursor;
-                if (cursor && seen.has(cursor))
-                    throw new Error('Activity cursor repeated');
-                if (cursor) seen.add(cursor);
-            } while (cursor);
-            this.options.changed();
-            await this.flush();
-        } catch (error) {
-            if (error instanceof ActivitySupersededError) return;
-            this.options.status('offline');
-        }
+        return refreshActivity.call(this, sourceId);
     }
 
     async resolve(

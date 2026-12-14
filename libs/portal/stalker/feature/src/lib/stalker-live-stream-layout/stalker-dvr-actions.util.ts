@@ -149,6 +149,106 @@ export function buildStalkerEpgDvrContext(
     };
 }
 
+async function cancelStalkerDvrRecording(
+    recordingId: number | undefined,
+    recordingsService: StalkerDvrActivationInput['recordingsService'],
+    notifications: StalkerDvrActivationInput['notifications']
+): Promise<void> {
+    if (recordingId == null) return;
+    const result = await recordingsService.stopRecording(recordingId);
+    if (!result.success) {
+        notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
+    }
+}
+
+function firstNonEmptyString(...values: (string | null | undefined)[]): string | undefined {
+    for (const value of values) {
+        const trimmed = value?.trim();
+        if (trimmed) return trimmed;
+    }
+    return undefined;
+}
+
+function buildStalkerScheduleMetadata(
+    input: StalkerDvrActivationInput,
+    item: StalkerVodSource & { id: string | number; cmd: string },
+    playlist: PlaylistMeta
+): RecordingStartMetadata {
+    const { recordingMetadata, channelLogo, event } = input;
+    const channelName =
+        firstNonEmptyString(
+            recordingMetadata?.channelName,
+            item.o_name,
+            item.name
+        ) ?? 'Live TV';
+    const epgChannelId =
+        recordingMetadata?.epgChannelId ??
+        buildStalkerEpgMappingKey(playlist._id, String(item.id));
+    const sourceItemKey = recordingMetadata?.sourceItemKey;
+
+    return {
+        channelName,
+        channelLogoUrl: firstNonEmptyString(
+            recordingMetadata?.channelLogoUrl,
+            channelLogo,
+            item.logo
+        ),
+        playlistId: playlist._id,
+        playlistName: firstNonEmptyString(
+            recordingMetadata?.playlistName,
+            playlistDisplayLabel(playlist.title)
+        ),
+        sourceType: 'stalker',
+        epgChannelId,
+        ...(sourceItemKey ? { sourceItemKey } : {}),
+        currentProgram: buildDvrProgramSnapshot(event.program),
+    };
+}
+
+function buildStalkerSchedulePayload(
+    input: StalkerDvrActivationInput,
+    item: StalkerVodSource & { id: string | number; cmd: string },
+    playlist: PlaylistMeta,
+    boundaries: NonNullable<ReturnType<typeof getDvrScheduleBoundaries>>
+): DvrScheduleRecordingPayload {
+    const channelId = normalizeStalkerEntityId(item.id) || String(item.id);
+    const useHttpTmpLink = normalizeStalkerLinkFlag(item.use_http_tmp_link);
+    const useLoadBalancing = normalizeStalkerLinkFlag(item.use_load_balancing);
+
+    return {
+        scheduledStart: boundaries.scheduledStart,
+        scheduledStop: boundaries.scheduledStop,
+        directory: input.recordingFolder,
+        metadata: buildStalkerScheduleMetadata(input, item, playlist),
+        source: {
+            sourceType: 'stalker',
+            playlistId: playlist._id,
+            channelId,
+            cmd: item.cmd.trim(),
+            ...(useHttpTmpLink !== undefined ? { useHttpTmpLink } : {}),
+            ...(useLoadBalancing !== undefined ? { useLoadBalancing } : {}),
+        },
+        ...resolveStalkerDvrHeaders(playlist),
+    };
+}
+
+function notifyStalkerScheduleResult(
+    result: Awaited<
+        ReturnType<StalkerDvrActivationInput['recordingsService']['scheduleDvrRecording']>
+    >,
+    notifications: StalkerDvrActivationInput['notifications']
+): void {
+    if (result.success) {
+        notifications.success('EPG.PROGRAM_DIALOG.SCHEDULED_SUCCESS');
+    } else if (result.reason === 'already-scheduled') {
+        notifications.info('EPG.PROGRAM_DIALOG.SCHEDULED_ALREADY_EXISTS');
+    } else if (result.errorCode) {
+        notifications.error(`RECORDINGS.ERRORS.${result.errorCode}`);
+    } else {
+        notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
+    }
+}
+
 /**
  * Handles `schedule-dvr` and `cancel-dvr` activations emitted by Stalker's
  * `<app-epg-list-view>` and `<app-epg-timeline>`.
@@ -162,27 +262,20 @@ export async function handleStalkerEpgProgramActivation(
         playlist,
         isRadioMode,
         offsetMinutes,
-        recordingFolder,
-        recordingMetadata,
-        channelLogo,
         recordingsService,
         notifications,
     } = input;
 
     if (event.type === 'cancel-dvr') {
-        if (event.recordingId == null) {
-            return;
-        }
-        const result = await recordingsService.stopRecording(event.recordingId);
-        if (!result.success) {
-            notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
-        }
+        await cancelStalkerDvrRecording(
+            event.recordingId,
+            recordingsService,
+            notifications
+        );
         return;
     }
 
-    if (event.type !== 'schedule-dvr') {
-        return;
-    }
+    if (event.type !== 'schedule-dvr') return;
 
     if (
         !recordingsService.supportsDvr() ||
@@ -202,65 +295,8 @@ export async function handleStalkerEpgProgramActivation(
         return;
     }
 
-    const channelId = normalizeStalkerEntityId(item.id) || String(item.id);
-    const channelName =
-        recordingMetadata?.channelName?.trim() ||
-        item.o_name?.trim() ||
-        item.name?.trim() ||
-        'Live TV';
-    const epgChannelId =
-        recordingMetadata?.epgChannelId ??
-        buildStalkerEpgMappingKey(playlist._id, String(item.id));
-    const useHttpTmpLink = normalizeStalkerLinkFlag(item.use_http_tmp_link);
-    const useLoadBalancing = normalizeStalkerLinkFlag(item.use_load_balancing);
-
-    const metadata: RecordingStartMetadata = {
-        channelName,
-        channelLogoUrl:
-            recordingMetadata?.channelLogoUrl ||
-            channelLogo?.trim() ||
-            item.logo?.trim() ||
-            undefined,
-        playlistId: playlist._id,
-        playlistName:
-            recordingMetadata?.playlistName ??
-            (playlistDisplayLabel(playlist.title) || undefined),
-        sourceType: 'stalker',
-        epgChannelId,
-        ...(recordingMetadata?.sourceItemKey
-            ? { sourceItemKey: recordingMetadata.sourceItemKey }
-            : {}),
-        currentProgram: buildDvrProgramSnapshot(event.program),
-    };
-
-    const payload: DvrScheduleRecordingPayload = {
-        scheduledStart: boundaries.scheduledStart,
-        scheduledStop: boundaries.scheduledStop,
-        directory: recordingFolder,
-        metadata,
-        source: {
-            sourceType: 'stalker',
-            playlistId: playlist._id,
-            channelId,
-            cmd: item.cmd.trim(),
-            ...(useHttpTmpLink !== undefined ? { useHttpTmpLink } : {}),
-            ...(useLoadBalancing !== undefined ? { useLoadBalancing } : {}),
-        },
-        ...resolveStalkerDvrHeaders(playlist),
-    };
-
-    const result = await recordingsService.scheduleDvrRecording(payload);
-    if (result.success) {
-        notifications.success('EPG.PROGRAM_DIALOG.SCHEDULED_SUCCESS');
-        return;
-    }
-    if (result.reason === 'already-scheduled') {
-        notifications.info('EPG.PROGRAM_DIALOG.SCHEDULED_ALREADY_EXISTS');
-        return;
-    }
-    if (result.errorCode) {
-        notifications.error(`RECORDINGS.ERRORS.${result.errorCode}`);
-        return;
-    }
-    notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
+    const result = await recordingsService.scheduleDvrRecording(
+        buildStalkerSchedulePayload(input, item, playlist, boundaries)
+    );
+    notifyStalkerScheduleResult(result, notifications);
 }

@@ -12,7 +12,7 @@ import { EnvironmentInjector, inject } from '@angular/core';
 import {
     xtreamDataSourceFactory,
     type IXtreamDataSource,
-} from '@iptvnator/portal/xtream/data-access';
+} from '@iptvnator/portal/xtream/data-access/data-sources';
 import {
     activePersonalScope,
     capturePersonalScopeGuard,

@@ -1,8 +1,21 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { isLocalToolingChange, readMergeFile } from './local-tooling-scope.mjs';
 
-// Skip only known application-only inputs; new build inputs keep packaging on.
+// PR packaging (six installers and a rolling draft) runs only on request:
+// the maintainer adds this label. Master pushes build the nightly anyway.
+const PACKAGING_LABEL = 'package-build';
+
+function readLabels(argv) {
+    const labelsPath = argv[argv.indexOf('--labels-file') + 1];
+    if (!argv.includes('--labels-file') || !labelsPath) return [];
+    if (!existsSync(labelsPath)) return [];
+    const parsed = JSON.parse(readFileSync(labelsPath, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+}
+
+// Only decides whether the summary recommends the label: known
+// application-only inputs do not, new build inputs do.
 function needsPackaging(file) {
     if (/[\r\n]/.test(file)) return true;
     if (isLocalToolingChange(file, readMergeFile)) return false;
@@ -31,8 +44,10 @@ function needsPackaging(file) {
     );
 }
 
-let checkWebsite = false;
-let packaging = true;
+const packaging = readLabels(process.argv.slice(2)).includes(PACKAGING_LABEL);
+// Without a comparison the cheap website check runs unless packaging covers it.
+let checkWebsite = !packaging;
+let recommended = true;
 try {
     const files = execFileSync(
         'git',
@@ -50,12 +65,15 @@ try {
     )
         .split('\0')
         .filter(Boolean);
-    packaging = files.length === 0 || files.some(needsPackaging);
+    recommended = files.some(needsPackaging);
     checkWebsite =
         !packaging && files.some((file) => file.startsWith('apps/website/'));
 } catch {
-    console.warn(
-        '::warning::Could not compare the PR merge tree; running packaging.'
+    console.warn('::warning::Could not compare the PR merge tree.');
+}
+if (!packaging && recommended) {
+    console.log(
+        `::notice::Packaging inputs changed. Add the \`${PACKAGING_LABEL}\` label and re-run to build installers for this PR.`
     );
 }
 appendFileSync(
@@ -64,6 +82,9 @@ appendFileSync(
 );
 appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,
-    `Electron packaging: **${packaging ? 'selected' : 'skipped'}**. ` +
+    `Electron packaging: **${packaging ? `selected by the \`${PACKAGING_LABEL}\` label` : 'skipped'}**. ` +
+        (!packaging && recommended
+            ? `Packaging inputs changed: add the \`${PACKAGING_LABEL}\` label to build installers. `
+            : '') +
         'Manual builds remain available through build-and-make.yaml.\n'
 );

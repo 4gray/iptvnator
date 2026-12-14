@@ -1,6 +1,7 @@
 import type { ActivityApplyResult } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivitySyncClient } from './activity-sync-client';
 import { commitActivityDelivery } from './activity-delivery-response';
+import { compactActivityOutboxes } from './activity-outbox-coalescing';
 import {
     ActivityRequestError,
     parkRefusedActivity,
@@ -9,8 +10,15 @@ import {
 export async function sendPendingActivity(
     this: ActivitySyncClient
 ): Promise<void> {
+    // Storage trouble here must not read as a server outage; the next pass retries.
+    this.outboxCompaction ??= compactActivityOutboxes(this).catch(() => {
+        this.outboxCompaction = undefined;
+    });
+    await this.outboxCompaction;
     try {
         let conflict = false;
+        // An idle pass leaves the store untouched and has nothing to announce.
+        let attempted = false;
         // Scopes the server refused this pass; their queues wait without blocking the others,
         // and are not asked again this pass (the refusal is about the whole scope).
         const refused = new Map<
@@ -32,6 +40,7 @@ export async function sendPendingActivity(
                     const candidate = record.pending[0];
                     if (candidate.consentGeneration !== this.options.consent())
                         break;
+                    attempted = true;
                     this.options.status('pending');
                     const claim = await this.delivery.claim(
                         entry.address,
@@ -94,7 +103,7 @@ export async function sendPendingActivity(
                 }
             }
         }
-        this.options.changed();
+        if (attempted) this.options.changed();
         const activePending = (await this.store.pending()).some(
             (intent) =>
                 !refused.has(intent.address.scope) &&

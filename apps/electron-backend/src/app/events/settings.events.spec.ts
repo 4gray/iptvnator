@@ -26,6 +26,7 @@ const STORE_KEYS = {
     EMBEDDED_MPV_AUTO_RECONNECT: 'EMBEDDED_MPV_AUTO_RECONNECT',
     EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
     EMBEDDED_MPV_FRAME_COPY: 'EMBEDDED_MPV_FRAME_COPY',
+    EMBEDDED_MPV_SCREEN_RESOLUTION: 'EMBEDDED_MPV_SCREEN_RESOLUTION',
     FFMPEG_PATH: 'FFMPEG_PATH',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
@@ -57,6 +58,7 @@ jest.mock('../services/store.service', () => ({
     EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_SCREEN_RESOLUTION: STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION,
     FFMPEG_PATH: STORE_KEYS.FFMPEG_PATH,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
@@ -240,6 +242,19 @@ describe('SETTINGS_UPDATE', () => {
         settingsUpdateHandler({}, { embeddedMpvAutoReconnect: true });
         expect(mockStoreSet.mock.calls).toEqual([
             [STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT, true],
+        ]);
+    });
+
+    it('mirrors the screen-resolution rendering toggle as a boolean', () => {
+        settingsUpdateHandler({}, { embeddedMpvScreenResolution: true });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION, true],
+        ]);
+
+        mockStoreSet.mockClear();
+        settingsUpdateHandler({}, { embeddedMpvScreenResolution: false });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION, false],
         ]);
     });
 

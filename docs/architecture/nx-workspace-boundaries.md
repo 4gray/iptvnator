@@ -178,7 +178,7 @@ also rejects a mismatch between the patched and installed version.
 Native addon builds additionally require the root `node-gyp` devDependency;
 see [runtime staging](embedded-mpv-native.md#runtime-staging) before removing it.
 
-## mpegts.js loader abort patch
+## mpegts.js patch
 
 `mpegts.js` 1.8.2 is patched in `patches/mpegts.js@1.8.2.patch`. Its
 `FetchStreamLoader.abort()` skipped `AbortController.abort()` while buffering on
@@ -195,6 +195,16 @@ file carries that whole line twice.
 Run `pnpm run deps:mpegts:test` after mpegts.js updates; CI runs it too. It
 rejects a version with no patch entry and a bundle that still carries the
 buffering guard. Retire the patch once mpegts.js aborts a buffering fetch itself.
+
+The same patch also filters HEVC NAL units in `parseH265Payload`
+(`src/demux/ts-demuxer.ts` and the bundle): units with
+`nuh_temporal_id_plus1 == 0` or `nuh_layer_id != 0` are dropped before
+remuxing. Some restreamers append a stray `09 30` (an H.264 access unit
+delimiter) to every HEVC frame; ffmpeg ignores it, but Chromium's HEVC decoder
+fails the whole stream with `MEDIA_ERR_DECODE`. `deps:mpegts:test` checks the
+bundle keeps the filter, and `mpegts-hevc-stray-nal.e2e.ts` plays a synthetic
+fixture with such units (skipped where Chromium has no HEVC decoder). Retire
+this part once mpegts.js skips invalid NAL units itself.
 
 `apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts` also checks the
 behavior in the real Electron app: a local server sends valid MPEG-TS media,
@@ -337,6 +347,14 @@ barrel.
 barrel. Downloads and Xtream details import it from their lazy routes so
 startup does not fetch code that runs only on a copy action.
 
+`@iptvnator/portal/xtream/data-access/data-sources` exposes the Xtream data
+source providers to app startup (`app.config.ts`, the sync providers, playback
+positions). Startup code must not import the `@iptvnator/portal/xtream/data-access`
+barrel: it re-exports `XtreamStore`, whose `signalStore()` call cannot be
+tree-shaken, so one eager import puts the whole Xtream store on the initial
+bundle. The app-wide parental lock reaches the store through
+`ParentalLockXtreamCatalogs`, where each `XtreamStore` registers itself.
+
 `@iptvnator/services/xtream-catalog-refresh` keeps the edit-time catalog scanner
 with the lazy source editor. Do not re-export it from the eager services barrel;
 ordinary startup does not need the editor's network and recovery orchestration.
@@ -363,6 +381,10 @@ keeps the sync engine and the status panel's Material view off its initial path.
 `@iptvnator/shared/interfaces/source-definition` exposes portable source
 conversion/validation to the server adapters and deferred client sync code,
 without re-exporting those functions from the eager interfaces barrel.
+
+`@iptvnator/shared/interfaces/xtream-catalog-timestamp` exposes the Xtream
+catalog recency parser to the lazy Xtream catalog code, the TV client and the
+Electron import, without re-exporting it from the eager interfaces barrel.
 
 `@iptvnator/shared/interfaces/provider-import` keeps provider-message detection
 and its scanners with the lazy auto-import form. The eager interfaces barrel

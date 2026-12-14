@@ -21,7 +21,7 @@ export interface WebPlayerDvrHost {
     readonly recordingStopped: { emit(value: RecordingStoppedEvent): void };
 }
 
-export function createWebVideoDvrContext(
+function createWebVideoDvrContext(
     host: WebPlayerDvrHost
 ): WebVideoDvrContext {
     return {

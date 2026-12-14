@@ -9,6 +9,7 @@ import {
     defaultExternalPlayerPaths,
     VLC_CASKROOM_PATH,
 } from './external-player-default-paths';
+import { externalMpvHwdecArguments } from './external-mpv-hwdec';
 
 export type PathExists = (path: string) => boolean;
 export type ReadDirectory = (path: string) => string[];
@@ -201,28 +202,47 @@ export function mpvArgumentsSetForceWindow(
     );
 }
 
+/**
+ * A reused instance must stay alive between `loadfile` commands, so it idles
+ * indefinitely. Every other socket-bridged launch only needs to idle until its
+ * first `loadfile`: with `once`, mpv exits when that stream ends or fails, so
+ * no windowless player is left behind and the exit handler sees the failure.
+ */
+export function mpvIdleArgument(keepAlive: boolean): string {
+    return keepAlive ? '--idle=yes' : '--idle=once';
+}
+
 export function buildFreshMpvArgs(
     socketPath: string | null,
     options: {
+        /** Reused instances idle forever; one-off launches exit at the end. */
+        keepAlive?: boolean;
         userAgent?: string;
         referer?: string;
         headerArgument?: string;
         title: string;
         startTime?: number;
         customArguments?: ExternalPlayerArgumentsInput;
+        /** Locates a Windows `portable_config` for the hwdec default. */
+        playerPath?: string;
     }
 ): string[] {
     const {
+        keepAlive = false,
         userAgent,
         referer,
         headerArgument,
         title,
         startTime,
         customArguments,
+        playerPath,
     } = options;
     return [
         ...(socketPath
-            ? [`--input-ipc-server=${socketPath}`, '--idle=yes']
+            ? [
+                  `--input-ipc-server=${socketPath}`,
+                  mpvIdleArgument(keepAlive),
+              ]
             : []),
         '--ytdl=no',
         ...(mpvArgumentsSetForceWindow(customArguments)
@@ -233,6 +253,10 @@ export function buildFreshMpvArgs(
         ...(headerArgument ? [`--http-header-fields=${headerArgument}`] : []),
         ...(title ? [`--force-media-title=${title}`] : []),
         ...(startTime ? [`--start=${startTime}`] : []),
+        ...externalMpvHwdecArguments(customArguments, {
+            playerPath,
+            isFlatpak: isRunningInFlatpak(),
+        }),
     ];
 }
 

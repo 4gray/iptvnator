@@ -210,29 +210,50 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     /** Live unless the host plays a catch-up URL for the active channel. */
     readonly livePlayback = computed(() => !this.inputs()?.activePlaybackUrl());
 
-    readonly catchUp: EpgGuideCatchUp = {
-        canWatch: (guideChannel, program) =>
-            Boolean(this.resolveCatchUpChannel(guideChannel, program)),
-        watch: (guideChannel, program) => {
-            const channel = this.resolveCatchUpChannel(guideChannel, program);
-            if (!channel) {
-                this.notifications.error('EPG.TIMELINE.CATCHUP_FAILED');
-                return;
-            }
-            const active = this.inputs()?.activeChannel();
-            const isSameChannel =
-                active != null && isSameChannelEntry(active, channel);
-            if (!isSameChannel) {
-                this.store.dispatch(
-                    ChannelActions.setActiveChannel({
-                        channel,
-                        skipExternalPlayback: true,
-                    })
+    readonly catchUp: EpgGuideCatchUp = this.createCatchUp((guideChannel) =>
+        this.currentRows().has(guideChannel)
+            ? this.channelsByRowId().get(guideChannel.id)
+            : undefined
+    );
+
+    /**
+     * Catch-up for rows another surface built (the fullscreen panel's
+     * timeline): `resolve` maps its row back to the playlist channel.
+     */
+    createCatchUp(
+        resolve: (guideChannel: EpgGuideChannel) => Channel | undefined
+    ): EpgGuideCatchUp {
+        return {
+            canWatch: (guideChannel, program) =>
+                Boolean(
+                    this.resolveCatchUpChannel(resolve(guideChannel), program)
+                ),
+            watch: (guideChannel, program) => {
+                const channel = this.resolveCatchUpChannel(
+                    resolve(guideChannel),
+                    program
                 );
-            }
-            this.store.dispatch(EpgActions.setActiveEpgProgram({ program }));
-        },
-    };
+                if (!channel) {
+                    this.notifications.error('EPG.TIMELINE.CATCHUP_FAILED');
+                    return;
+                }
+                const active = this.inputs()?.activeChannel();
+                const isSameChannel =
+                    active != null && isSameChannelEntry(active, channel);
+                if (!isSameChannel) {
+                    this.store.dispatch(
+                        ChannelActions.setActiveChannel({
+                            channel,
+                            skipExternalPlayback: true,
+                        })
+                    );
+                }
+                this.store.dispatch(
+                    EpgActions.setActiveEpgProgram({ program })
+                );
+            },
+        };
+    }
 
     readonly dvr: EpgGuideDvr = createM3uGuideDvr({
         resolveChannel: (guideChannel) => this.resolveCurrentChannel(guideChannel),
@@ -385,10 +406,9 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     }
 
     private resolveCatchUpChannel(
-        guideChannel: EpgGuideChannel,
+        channel: Channel | undefined,
         program: EpgProgram
     ): Channel | undefined {
-        const channel = this.resolveCurrentChannel(guideChannel);
         if (!channel || !isM3uCatchupPlaybackSupported(channel)) {
             return undefined;
         }

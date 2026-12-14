@@ -12,30 +12,46 @@ on:
             - '.codex/**'
             - '.claude/**'
             - 'apps/website/**'
+    # The whole Electron suite on all three systems, once a week: every other
+    # run gives macOS and Windows only the platform subset.
+    schedule:
+        - cron: '23 3 * * 0'
     workflow_call:
         inputs:
             cross_platform:
-                description: 'Run macOS/Windows Electron shards and Windows hosted-server smoke in addition to Ubuntu'
+                description: 'Run the platform subset on macOS/Windows and the Windows hosted-server smoke in addition to Ubuntu'
                 type: boolean
                 required: false
                 default: true
+            full_matrix:
+                description: 'Run the whole Electron suite on macOS and Windows too (the weekly schedule does this)'
+                type: boolean
+                required: false
+                default: false
     workflow_dispatch:
         inputs:
             cross_platform:
-                description: 'Run macOS/Windows Electron shards and Windows hosted-server smoke in addition to Ubuntu'
+                description: 'Run the platform subset on macOS/Windows and the Windows hosted-server smoke in addition to Ubuntu'
                 type: boolean
                 required: false
                 default: true
+            full_matrix:
+                description: 'Run the whole Electron suite on macOS and Windows too (the weekly schedule does this)'
+                type: boolean
+                required: false
+                default: false
 
 # CI calls PR E2E only after fast validation. Its group must differ from the
 # caller: github.workflow is inherited by reusable workflows.
 # Superseded PR pushes cancel their still-running E2E matrix (the most
-# expensive per-PR runner time). Non-PR runs get a unique group (run_id):
-# GitHub keeps at most one pending run per group even with
-# cancel-in-progress: false, so a shared ref group could silently drop a
-# queued master run between two rapid pushes.
+# expensive per-PR runner time). Master pushes share one group without
+# cancellation: GitHub keeps one running and at most one pending run per
+# group, so a burst of merges finishes the run in progress and then tests
+# only the newest commit instead of queuing the full matrix for each merge.
+# Every merge was already tested as a PR merge tree, and CI (lint, unit)
+# still records each master commit. Manual runs keep a unique group (run_id).
 concurrency:
-    group: e2e-${{ github.event.pull_request.number || github.run_id }}
+    group: e2e-${{ github.event.pull_request.number || (github.event_name == 'push' && 'master') || github.run_id }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -50,6 +66,8 @@ jobs:
     # instead of rebuilding 10 Nx targets from scratch.
     build-electron-e2e:
         name: Build Electron E2E bundle
+        # The weekly schedule belongs to the upstream repository, not forks.
+        if: github.event_name != 'schedule' || github.repository == '4gray/iptvnator'
         runs-on: ubuntu-latest
         timeout-minutes: 15
         outputs:
@@ -61,22 +79,32 @@ jobs:
             NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
 
         steps:
+            # Ubuntu always runs the whole suite in three shards. macOS and
+            # Windows run apps/electron-backend-e2e/platform-specs.json in one
+            # shard each (about nine minutes of tests on Ubuntu) on master
+            # pushes and labeled PRs, and the whole suite (three and four
+            # shards) only on the weekly schedule or a full_matrix dispatch.
             - name: Resolve Electron E2E matrix
               id: plan
               env:
                   EVENT_NAME: ${{ github.event_name }}
                   INPUT_CROSS_PLATFORM: ${{ inputs.cross_platform }}
+                  INPUT_FULL_MATRIX: ${{ inputs.full_matrix }}
               run: |
                   set -euo pipefail
-                  if [ "${EVENT_NAME}" = "push" ] || [ "${INPUT_CROSS_PLATFORM}" = "true" ]; then
+                  ubuntu='{"os":"ubuntu-latest","suite":"full","shard":1,"shard-total":3},{"os":"ubuntu-latest","suite":"full","shard":2,"shard-total":3},{"os":"ubuntu-latest","suite":"full","shard":3,"shard-total":3}'
+                  if [ "${EVENT_NAME}" = "schedule" ] || [ "${INPUT_FULL_MATRIX}" = "true" ]; then
                       cross_platform="true"
-                      matrix='{"include":[{"os":"ubuntu-latest","shard":1,"shard-total":3},{"os":"ubuntu-latest","shard":2,"shard-total":3},{"os":"ubuntu-latest","shard":3,"shard-total":3},{"os":"macos-latest","shard":1,"shard-total":3},{"os":"macos-latest","shard":2,"shard-total":3},{"os":"macos-latest","shard":3,"shard-total":3},{"os":"windows-latest","shard":1,"shard-total":4},{"os":"windows-latest","shard":2,"shard-total":4},{"os":"windows-latest","shard":3,"shard-total":4},{"os":"windows-latest","shard":4,"shard-total":4}]}'
+                      others=',{"os":"macos-latest","suite":"full","shard":1,"shard-total":3},{"os":"macos-latest","suite":"full","shard":2,"shard-total":3},{"os":"macos-latest","suite":"full","shard":3,"shard-total":3},{"os":"windows-latest","suite":"full","shard":1,"shard-total":4},{"os":"windows-latest","suite":"full","shard":2,"shard-total":4},{"os":"windows-latest","suite":"full","shard":3,"shard-total":4},{"os":"windows-latest","suite":"full","shard":4,"shard-total":4}'
+                  elif [ "${EVENT_NAME}" = "push" ] || [ "${INPUT_CROSS_PLATFORM}" = "true" ]; then
+                      cross_platform="true"
+                      others=',{"os":"macos-latest","suite":"platform","shard":1,"shard-total":1},{"os":"windows-latest","suite":"platform","shard":1,"shard-total":1}'
                   else
                       cross_platform="false"
-                      matrix='{"include":[{"os":"ubuntu-latest","shard":1,"shard-total":3},{"os":"ubuntu-latest","shard":2,"shard-total":3},{"os":"ubuntu-latest","shard":3,"shard-total":3}]}'
+                      others=''
                   fi
                   echo "cross-platform=${cross_platform}" >> "$GITHUB_OUTPUT"
-                  echo "matrix=${matrix}" >> "$GITHUB_OUTPUT"
+                  echo "matrix={\"include\":[${ubuntu}${others}]}" >> "$GITHUB_OUTPUT"
 
             - uses: actions/checkout@v7
 
@@ -114,7 +142,7 @@ jobs:
                   retention-days: 1
 
     electron-e2e-tests:
-        name: Electron E2E on ${{ matrix.os }} (${{ matrix.shard }}/${{ matrix.shard-total }})
+        name: Electron E2E on ${{ matrix.os }} (${{ matrix.suite == 'platform' && 'platform subset' || format('{0}/{1}', matrix.shard, matrix.shard-total) }})
         needs: build-electron-e2e
         runs-on: ${{ matrix.os }}
         # The sequential Electron suite is split into Playwright shards (one
@@ -124,6 +152,8 @@ jobs:
         # macOS uses three shards now that PR E2E scoping keeps macOS runner
         # queues short: two shards ran 50-54 minutes against the 60-minute
         # timeout. Reserve 60 minutes on macOS as headroom for slower runners.
+        # Those counts apply to the whole suite (weekly and full_matrix runs);
+        # the platform subset on macOS and Windows is a single shard.
         timeout-minutes: ${{ matrix.os == 'macos-latest' && 60 || 30 }}
         env:
             IPTVNATOR_ALLOW_PRIVATE_NETWORK_URLS: '1'
@@ -194,13 +224,13 @@ jobs:
 
             - name: Run Electron E2E Tests (Linux)
               if: runner.os == 'Linux'
-              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
+              run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
             - name: Run Electron E2E Tests (Windows/Mac)
               if: runner.os != 'Linux'
-              run: pnpm exec playwright test --config=apps/electron-backend-e2e/playwright.config.ts --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
+              run: pnpm exec playwright test --config=apps/electron-backend-e2e/${{ matrix.suite == 'platform' && 'playwright.platform.config.ts' || 'playwright.config.ts' }} --shard=${{ matrix.shard }}/${{ matrix.shard-total }} --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
               env:
                   CI: true
 
@@ -388,6 +418,7 @@ jobs:
 
     web-e2e-tests:
         name: Web E2E on Ubuntu Chromium (${{ matrix.shard }}/3)
+        if: github.event_name != 'schedule' || github.repository == '4gray/iptvnator'
         runs-on: ubuntu-latest
         timeout-minutes: 25
         env:
@@ -424,8 +455,31 @@ jobs:
             - name: Install Chromium
               run: pnpm exec playwright install --with-deps chromium
 
+            # The apt package took over five minutes per shard. Keep the font
+            # files in a user font directory and cache that instead; apt runs
+            # only when the cache is empty.
+            - name: Restore fonts for vertical CJK text
+              id: cjk-fonts
+              uses: actions/cache@v6
+              with:
+                  path: ~/.local/share/fonts/noto-cjk
+                  key: fonts-noto-cjk-${{ runner.os }}-${{ runner.arch }}-v1
+
             - name: Install fonts for vertical CJK text
-              run: sudo apt-get install -y fonts-noto-cjk
+              if: steps.cjk-fonts.outputs.cache-hit != 'true'
+              run: |
+                  set -euo pipefail
+                  sudo apt-get install -y fonts-noto-cjk
+                  mkdir -p ~/.local/share/fonts/noto-cjk
+                  dpkg -L fonts-noto-cjk | grep -E '\.(ttc|ttf|otf)$' |
+                      xargs -r cp -t ~/.local/share/fonts/noto-cjk
+
+            - name: Register fonts for vertical CJK text
+              run: |
+                  set -euo pipefail
+                  fc-cache -f ~/.local/share/fonts
+                  fc-list :lang=ja family | grep -q . ||
+                      { echo "::error::No CJK font is registered"; exit 1; }
 
             - name: Run Web E2E Tests
               run: pnpm nx run web-e2e:e2e -- --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --max-failures=${{ github.event_name == 'pull_request' && '3' || '0' }}
@@ -463,7 +517,7 @@ jobs:
         name: Web E2E summary
         runs-on: ubuntu-latest
         needs: web-e2e-tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.web-e2e-tests.result != 'skipped' }}
         timeout-minutes: 10
 
         steps:

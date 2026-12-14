@@ -68,22 +68,41 @@ function readHeaderCaseInsensitive(
     return undefined;
 }
 
+function resolveDvrHeaderPair(
+    playback: ResolvedPortalPlayback | null | undefined,
+    channel: Channel | null | undefined,
+    spec: {
+        name: AllowlistedHeaderName;
+        playbackValue?: string | null;
+        channelValue?: string | null;
+    }
+): string | undefined {
+    return (
+        readHeaderCaseInsensitive(playback?.headers, spec.name) ??
+        sanitizeHeaderValue(spec.playbackValue) ??
+        sanitizeHeaderValue(spec.channelValue)
+    );
+}
+
 export function extractAllowlistedDvrHeaders(
     playback: ResolvedPortalPlayback | null | undefined,
     channel?: Channel | null
 ): Pick<DvrScheduleRecordingPayload, 'headers' | 'userAgent' | 'origin' | 'referer'> {
-    const userAgent =
-        readHeaderCaseInsensitive(playback?.headers, 'User-Agent') ??
-        sanitizeHeaderValue(playback?.userAgent) ??
-        sanitizeHeaderValue(channel?.http?.['user-agent']);
-    const origin =
-        readHeaderCaseInsensitive(playback?.headers, 'Origin') ??
-        sanitizeHeaderValue(playback?.origin) ??
-        sanitizeHeaderValue(channel?.http?.origin);
-    const referer =
-        readHeaderCaseInsensitive(playback?.headers, 'Referer') ??
-        sanitizeHeaderValue(playback?.referer) ??
-        sanitizeHeaderValue(channel?.http?.referrer);
+    const userAgent = resolveDvrHeaderPair(playback, channel, {
+        name: 'User-Agent',
+        playbackValue: playback?.userAgent,
+        channelValue: channel?.http?.['user-agent'],
+    });
+    const origin = resolveDvrHeaderPair(playback, channel, {
+        name: 'Origin',
+        playbackValue: playback?.origin,
+        channelValue: channel?.http?.origin,
+    });
+    const referer = resolveDvrHeaderPair(playback, channel, {
+        name: 'Referer',
+        playbackValue: playback?.referer,
+        channelValue: channel?.http?.referrer,
+    });
 
     const headers: Record<string, string> = {};
     if (userAgent) headers['User-Agent'] = userAgent;
@@ -102,47 +121,56 @@ function normalizeXtreamStreamFormat(value: unknown): 'ts' | 'm3u8' | 'auto' {
     return value === 'ts' || value === 'm3u8' || value === 'auto' ? value : 'auto';
 }
 
-export function buildUnifiedLiveDvrSource(
-    item: UnifiedCollectionItem | null | undefined,
-    detail: ResolvedLiveCollectionDetail | null | undefined,
+function buildM3uLiveDvrSource(
+    playlistId: string,
+    item: UnifiedCollectionItem,
+    detail: ResolvedLiveCollectionDetail
+): DvrScheduledSourceRef | null {
+    const streamUrl =
+        detail.channel?.url?.trim() ||
+        item.streamUrl?.trim() ||
+        detail.playback?.streamUrl?.trim() ||
+        '';
+    if (!streamUrl) return null;
+    const channelId = item.channelId?.trim() || detail.channel?.id?.trim() || undefined;
+    return { sourceType: 'm3u', playlistId, ...(channelId ? { channelId } : {}), streamUrl };
+}
+
+function buildXtreamLiveDvrSource(
+    playlistId: string,
+    item: UnifiedCollectionItem,
     streamFormat?: unknown
 ): DvrScheduledSourceRef | null {
-    if (!item || !detail || item.radio === 'true' || detail.channel?.radio === 'true') {
-        return null;
-    }
-    const playlistId = item.playlistId?.trim();
-    if (!playlistId) return null;
+    const xtreamId = Number(item.xtreamId);
+    if (!Number.isFinite(xtreamId) || xtreamId <= 0) return null;
+    return {
+        sourceType: 'xtream',
+        playlistId,
+        xtreamId,
+        streamFormat: normalizeXtreamStreamFormat(streamFormat),
+    };
+}
 
-    if (item.sourceType === 'm3u') {
-        const streamUrl =
-            detail.channel?.url?.trim() ||
-            item.streamUrl?.trim() ||
-            detail.playback?.streamUrl?.trim() ||
-            '';
-        if (!streamUrl) return null;
-        const channelId = item.channelId?.trim() || detail.channel?.id?.trim() || undefined;
-        return { sourceType: 'm3u', playlistId, ...(channelId ? { channelId } : {}), streamUrl };
-    }
-
-    if (item.sourceType === 'xtream') {
-        const xtreamId = Number(item.xtreamId);
-        if (!Number.isFinite(xtreamId) || xtreamId <= 0) return null;
-        return {
-            sourceType: 'xtream',
-            playlistId,
-            xtreamId,
-            streamFormat: normalizeXtreamStreamFormat(streamFormat),
-        };
-    }
-
+function buildStalkerLiveDvrSource(
+    playlistId: string,
+    item: UnifiedCollectionItem
+): DvrScheduledSourceRef | null {
     const stalkerItem = item.stalkerItem as StalkerItemWithCmd | undefined;
     const cmd =
         item.stalkerCmd?.trim() ||
         (typeof stalkerItem?.cmd === 'string' ? stalkerItem.cmd.trim() : '');
     if (!cmd) return null;
     const rawId = item.stalkerId != null ? String(item.stalkerId).trim() : '';
-    const useHttpTmpLink = stalkerItem?.use_http_tmp_link as number | boolean | string | undefined;
-    const useLoadBalancing = stalkerItem?.use_load_balancing as number | boolean | string | undefined;
+    const useHttpTmpLink = stalkerItem?.use_http_tmp_link as
+        | number
+        | boolean
+        | string
+        | undefined;
+    const useLoadBalancing = stalkerItem?.use_load_balancing as
+        | number
+        | boolean
+        | string
+        | undefined;
     return {
         sourceType: 'stalker',
         playlistId,
@@ -155,6 +183,80 @@ export function buildUnifiedLiveDvrSource(
     };
 }
 
+export function buildUnifiedLiveDvrSource(
+    item: UnifiedCollectionItem | null | undefined,
+    detail: ResolvedLiveCollectionDetail | null | undefined,
+    streamFormat?: unknown
+): DvrScheduledSourceRef | null {
+    if (!item || !detail || item.radio === 'true' || detail.channel?.radio === 'true') {
+        return null;
+    }
+    const playlistId = item.playlistId?.trim();
+    if (!playlistId) return null;
+
+    if (item.sourceType === 'm3u') {
+        return buildM3uLiveDvrSource(playlistId, item, detail);
+    }
+    if (item.sourceType === 'xtream') {
+        return buildXtreamLiveDvrSource(playlistId, item, streamFormat);
+    }
+    return buildStalkerLiveDvrSource(playlistId, item);
+}
+
+async function cancelUnifiedLiveRecording(
+    recordingId: number | undefined,
+    recordingsService: Partial<RecordingsService>,
+    notifications: UnifiedLiveDvrActionContext['notifications']
+): Promise<void> {
+    if (recordingId == null || !recordingsService.stopRecording) return;
+    try {
+        const result = await recordingsService.stopRecording(recordingId);
+        if (!result.success) notifications.error('DOWNLOADS.ACTION_FAILED');
+    } catch {
+        notifications.error('DOWNLOADS.ACTION_FAILED');
+    }
+}
+
+function buildUnifiedLiveScheduleMetadata(
+    context: UnifiedLiveDvrActionContext,
+    event: EpgProgramActivationEvent
+): RecordingStartMetadata {
+    const item = context.activeItem as UnifiedCollectionItem;
+    const baseMeta = context.recordingMetadata;
+    return {
+        channelName: baseMeta?.channelName ?? (item.name?.trim() || 'Live TV'),
+        channelLogoUrl: baseMeta?.channelLogoUrl ?? (item.logo?.trim() || undefined),
+        playlistId: baseMeta?.playlistId ?? item.playlistId,
+        playlistName:
+            baseMeta?.playlistName ?? (playlistDisplayLabel(item.playlistName) || undefined),
+        sourceType: baseMeta?.sourceType ?? item.sourceType,
+        epgChannelId: baseMeta?.epgChannelId,
+        sourceItemKey: baseMeta?.sourceItemKey ?? item.uid,
+        currentProgram: buildDvrProgramSnapshot(event.program),
+    };
+}
+
+async function submitUnifiedScheduleRequest(
+    scheduleDvrRecording: NonNullable<Partial<RecordingsService>['scheduleDvrRecording']>,
+    payload: DvrScheduleRecordingPayload,
+    notifications: UnifiedLiveDvrActionContext['notifications']
+): Promise<void> {
+    try {
+        const result = await scheduleDvrRecording(payload);
+        if (result.success) {
+            notifications.success('EPG.PROGRAM_DIALOG.SCHEDULED_SUCCESS');
+        } else if (result.reason === 'already-scheduled') {
+            notifications.info('EPG.PROGRAM_DIALOG.SCHEDULED_ALREADY_EXISTS');
+        } else if (result.errorCode) {
+            notifications.error(`RECORDINGS.ERRORS.${result.errorCode}`);
+        } else {
+            notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
+        }
+    } catch {
+        notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
+    }
+}
+
 export async function handleUnifiedLiveDvrAction(
     event: EpgProgramActivationEvent,
     context: UnifiedLiveDvrActionContext
@@ -163,13 +265,7 @@ export async function handleUnifiedLiveDvrAction(
     if (!recordingsService?.supportsDvr?.()) return;
 
     if (event.type === 'cancel-dvr') {
-        if (event.recordingId == null || !recordingsService.stopRecording) return;
-        try {
-            const result = await recordingsService.stopRecording(event.recordingId);
-            if (!result.success) notifications.error('DOWNLOADS.ACTION_FAILED');
-        } catch {
-            notifications.error('DOWNLOADS.ACTION_FAILED');
-        }
+        await cancelUnifiedLiveRecording(event.recordingId, recordingsService, notifications);
         return;
     }
 
@@ -196,47 +292,22 @@ export async function handleUnifiedLiveDvrAction(
         return;
     }
 
-    const item = context.activeItem;
-    const baseMeta = context.recordingMetadata;
-    const metadata: RecordingStartMetadata = {
-        channelName: baseMeta?.channelName ?? (item.name?.trim() || 'Live TV'),
-        channelLogoUrl: baseMeta?.channelLogoUrl ?? (item.logo?.trim() || undefined),
-        playlistId: baseMeta?.playlistId ?? item.playlistId,
-        playlistName:
-            baseMeta?.playlistName ?? (playlistDisplayLabel(item.playlistName) || undefined),
-        sourceType: baseMeta?.sourceType ?? item.sourceType,
-        epgChannelId: baseMeta?.epgChannelId,
-        sourceItemKey: baseMeta?.sourceItemKey ?? item.uid,
-        currentProgram: buildDvrProgramSnapshot(event.program),
-    };
-
     const directory = context.recordingFolder?.trim();
-    const payload: DvrScheduleRecordingPayload = {
-        scheduledStart: boundaries.scheduledStart,
-        scheduledStop: boundaries.scheduledStop,
-        ...(directory ? { directory } : {}),
-        metadata,
-        source,
-        ...extractAllowlistedDvrHeaders(
-            context.activeDetail.playback,
-            context.activeDetail.channel
-        ),
-    };
-
-    try {
-        const result = await recordingsService.scheduleDvrRecording(payload);
-        if (result.success) {
-            notifications.success('EPG.PROGRAM_DIALOG.SCHEDULED_SUCCESS');
-        } else if (result.reason === 'already-scheduled') {
-            notifications.info('EPG.PROGRAM_DIALOG.SCHEDULED_ALREADY_EXISTS');
-        } else if (result.errorCode) {
-            notifications.error(`RECORDINGS.ERRORS.${result.errorCode}`);
-        } else {
-            notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
-        }
-    } catch {
-        notifications.error('EPG.PROGRAM_DIALOG.SCHEDULE_FAILED');
-    }
+    await submitUnifiedScheduleRequest(
+        recordingsService.scheduleDvrRecording,
+        {
+            scheduledStart: boundaries.scheduledStart,
+            scheduledStop: boundaries.scheduledStop,
+            ...(directory ? { directory } : {}),
+            metadata: buildUnifiedLiveScheduleMetadata(context, event),
+            source,
+            ...extractAllowlistedDvrHeaders(
+                context.activeDetail.playback,
+                context.activeDetail.channel
+            ),
+        },
+        notifications
+    );
 }
 
 /**

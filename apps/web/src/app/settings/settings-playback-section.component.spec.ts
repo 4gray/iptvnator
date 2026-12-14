@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { StreamFormat, VideoPlayer } from '@iptvnator/shared/interfaces';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 
@@ -99,6 +100,30 @@ describe('SettingsPlaybackSectionComponent', () => {
             ).toBe(input);
         }
     );
+
+    it('shows saved picture adjustments for shared web controls and resets them', () => {
+        const picture = TestBed.inject(PlayerPictureStore);
+        picture.reset();
+        picture.commit({ brightness: 12 });
+        fixture.componentInstance
+            .form()
+            .controls.webPlayerSharedControls.setValue(true);
+        fixture.detectChanges();
+
+        const reset = queryByTestId(
+            'player-picture-setting-reset'
+        ) as HTMLButtonElement;
+        expect(
+            queryByTestId('player-picture-setting-summary')?.textContent
+        ).toContain('+12');
+        expect(reset.disabled).toBe(false);
+
+        reset.click();
+        fixture.detectChanges();
+
+        expect(picture.values().brightness).toBe(0);
+        expect(reset.disabled).toBe(true);
+    });
 
     it('rejects an old probe response immediately after the paths change', async () => {
         const previous = Object.getOwnPropertyDescriptor(window, 'electron');
@@ -641,6 +666,25 @@ describe('SettingsPlaybackSectionComponent', () => {
         fixture.componentRef.setInput('frameCopyActive', true);
         fixture.detectChanges();
         expect(queryByTestId('player-up-next-card-setting')).not.toBeNull();
+    });
+
+    it('offers the screen-resolution rendering toggle only under the frame-copy engine', () => {
+        const form = createForm(VideoPlayer.EmbeddedMpv);
+        form.addControl('embeddedMpvExtraOptions', new FormControl(''));
+        form.addControl('embeddedMpvAutoReconnect', new FormControl(true));
+        form.addControl('embeddedMpvScreenResolution', new FormControl(false));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput('form', form);
+        fixture.detectChanges();
+        expect(
+            queryByTestId('embedded-mpv-screen-resolution-setting')
+        ).toBeNull();
+
+        fixture.componentRef.setInput('frameCopyActive', true);
+        fixture.detectChanges();
+        expect(
+            queryByTestId('embedded-mpv-screen-resolution-setting')
+        ).not.toBeNull();
     });
 
     it('hides the fullscreen channel panel toggle for a web player on the legacy vendor chrome', () => {

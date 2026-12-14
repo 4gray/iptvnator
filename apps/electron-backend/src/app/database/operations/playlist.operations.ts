@@ -1,3 +1,4 @@
+import { signalM3uSearchIndexWork } from './m3u-search-index-signal';
 import { reconcileCompletedFavoriteCatalog } from './favorite-catalog';
 import {
     beginHistoryRecovery,
@@ -12,6 +13,7 @@ import {
     type XtreamContentType,
 } from '@iptvnator/shared/interfaces';
 import * as schema from '@iptvnator/shared/database/schema';
+import { playlistPayloads } from '@iptvnator/shared/database';
 import type { Channel, M3uFavoriteChannel } from '@iptvnator/shared/interfaces';
 import {
     APP_PLAYLIST_GET_PERFORMANCE_PHASE,
@@ -37,10 +39,14 @@ import {
     reportOperationProgress,
 } from './operation-control';
 import {
-    playlistConflictUpdate,
     readPayloadServerTimezone,
     serverTimezoneInvalidation,
 } from './playlist-server-timezone.operations';
+import {
+    selectPlaylistRows,
+    storedPlaylistPayload,
+    upsertPlaylistDocument,
+} from './playlist-payload.operations';
 import {
     buildPlaylistRow,
     getPlaylistItemCount,
@@ -172,13 +178,7 @@ export async function upsertAppPlaylist(
     }
 
     const write = async () => {
-        await db
-            .insert(schema.playlists)
-            .values(row)
-            .onConflictDoUpdate({
-                target: schema.playlists.id,
-                set: playlistConflictUpdate(row, playlist),
-            });
+        db.transaction((tx) => upsertPlaylistDocument(tx, row, playlist));
     };
     if (capturePhase) {
         await capturePhase.captureAsync(
@@ -220,13 +220,7 @@ export async function upsertAppPlaylists(
 
     await db.transaction((tx) => {
         for (const { playlist, row } of rows) {
-            tx.insert(schema.playlists)
-                .values(row)
-                .onConflictDoUpdate({
-                    target: schema.playlists.id,
-                    set: playlistConflictUpdate(row, playlist),
-                })
-                .run();
+            upsertPlaylistDocument(tx, row, playlist);
         }
     });
 
@@ -234,8 +228,8 @@ export async function upsertAppPlaylists(
 }
 
 export async function getAppPlaylists(db: AppDatabase) {
-    const rows = await db.select().from(schema.playlists);
-    return rows.map((row) => parseAppPlaylist(row));
+    const rows = await selectPlaylistRows(db);
+    return rows.map((row) => parseAppPlaylist(row, row.documentMeta));
 }
 
 export async function getAppPlaylistMetas(db: AppDatabase) {
@@ -305,9 +299,7 @@ export async function getAppPlaylist(
     capturePhase?: AppPlaylistGetPhaseCapture
 ) {
     const read = () =>
-        db
-            .select()
-            .from(schema.playlists)
+        selectPlaylistRows(db)
             .where(eq(schema.playlists.id, playlistId))
             .limit(1);
     const rows = capturePhase
@@ -317,7 +309,8 @@ export async function getAppPlaylist(
               (value) => ({ itemCount: value.length })
           )
         : await read();
-    const deserialize = () => (rows[0] ? parseAppPlaylist(rows[0]) : null);
+    const deserialize = () =>
+        rows[0] ? parseAppPlaylist(rows[0], rows[0].documentMeta) : null;
 
     return capturePhase
         ? capturePhase.captureSync(
@@ -338,9 +331,13 @@ export async function getAppPlaylistFavoriteChannels(
         .select({
             id: schema.playlists.id,
             favorites: schema.playlists.favorites,
-            payload: schema.playlists.payload,
+            payload: storedPlaylistPayload,
         })
         .from(schema.playlists)
+        .leftJoin(
+            playlistPayloads,
+            eq(playlistPayloads.playlistId, schema.playlists.id)
+        )
         .where(eq(schema.playlists.id, playlistId))
         .limit(1);
     const row = rows[0];
@@ -578,5 +575,6 @@ export async function deleteAllPlaylists(
 
     deleteHistoryRecovery(db);
     deleteExplicitCategoryVisibility(db);
+    signalM3uSearchIndexWork();
     return { success: true };
 }

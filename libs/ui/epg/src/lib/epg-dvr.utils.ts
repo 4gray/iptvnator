@@ -73,43 +73,59 @@ export function buildDvrProgramSnapshot(
     };
 }
 
+function matchesEpgOrName(
+    item: RecordingItem,
+    epgChannelId: string | null | undefined,
+    channelName: string | null | undefined
+): boolean {
+    const criteriaEpgId = normalizeMatchKey(epgChannelId);
+    const itemEpgId = normalizeMatchKey(item.epgChannelId);
+    if (criteriaEpgId && itemEpgId) {
+        return criteriaEpgId === itemEpgId;
+    }
+    const criteriaName = normalizeMatchKey(channelName);
+    const itemName = normalizeMatchKey(item.channelName);
+    return Boolean(criteriaName && itemName && criteriaName === itemName);
+}
+
+function hasPlaylistMismatch(
+    leftPlaylistId: string | null | undefined,
+    rightPlaylistId: string | null | undefined
+): boolean {
+    const left = leftPlaylistId?.trim() ?? '';
+    const right = rightPlaylistId?.trim() ?? '';
+    return Boolean(left || right) && left !== right;
+}
+
 function matchesRecordingChannel(
     item: RecordingItem,
     context: EpgDvrContext | null | undefined,
     programChannel?: string | null,
     channelNameFallback?: string | null
 ): boolean {
-    const criteriaSourceKey = context?.sourceItemKey?.trim() ?? '';
-    const itemSourceKey = item.sourceItemKey?.trim() ?? '';
-    const criteriaPlaylistId = context?.playlistId?.trim() ?? '';
-    const itemPlaylistId = item.playlistId?.trim() ?? '';
-    const playlistMismatch =
-        Boolean(criteriaPlaylistId || itemPlaylistId) &&
-        criteriaPlaylistId !== itemPlaylistId;
+    const playlistMismatch = hasPlaylistMismatch(
+        context?.playlistId,
+        item.playlistId
+    );
+    const criteriaSourceKey = context?.sourceItemKey?.trim();
+    const itemSourceKey = item.sourceItemKey?.trim();
 
     if (criteriaSourceKey && itemSourceKey) {
+        const hasBothPlaylists =
+            Boolean(context?.playlistId?.trim()) &&
+            Boolean(item.playlistId?.trim());
         return (
-            (!criteriaPlaylistId || !itemPlaylistId || !playlistMismatch) &&
+            (!hasBothPlaylists || !playlistMismatch) &&
             criteriaSourceKey === itemSourceKey
         );
     }
-    if (playlistMismatch) {
-        return false;
-    }
+    if (playlistMismatch) return false;
 
-    const criteriaEpgId = normalizeMatchKey(
-        context?.epgChannelId?.trim() || programChannel
+    return matchesEpgOrName(
+        item,
+        context?.epgChannelId ?? programChannel,
+        context?.channelName ?? channelNameFallback
     );
-    const itemEpgId = normalizeMatchKey(item.epgChannelId);
-    if (criteriaEpgId && itemEpgId) {
-        return criteriaEpgId === itemEpgId;
-    }
-
-    const criteriaName = normalizeMatchKey(
-        context?.channelName?.trim() || channelNameFallback
-    );
-    const itemName = normalizeMatchKey(item.channelName);
-    return Boolean(criteriaName && itemName && criteriaName === itemName);
 }
 
 function matchesRecordingTime(
@@ -185,6 +201,40 @@ export function findMatchingDvrRecordingId(
     );
 }
 
+function findServiceProgramMatch(
+    recordingsService: Partial<RecordingsService>,
+    program: Pick<EpgProgram, 'start' | 'startTimestamp' | 'channel'>,
+    context: EpgDvrContext | null | undefined,
+    offsetMinutes: number,
+    channelNameFallback?: string | null
+): DvrProgramMatchResult | null {
+    const scheduledStartMs = getProgramTimeMs(
+        program.start,
+        program.startTimestamp,
+        offsetMinutes
+    );
+    const recordingId = recordingsService.findScheduledRecordingId?.({
+        playlistId: context?.playlistId,
+        epgChannelId:
+            context?.epgChannelId?.trim() || program.channel?.trim() || null,
+        sourceItemKey: context?.sourceItemKey,
+        channelName:
+            context?.channelName?.trim() || channelNameFallback || null,
+        scheduledStartMs: Number.isFinite(scheduledStartMs)
+            ? scheduledStartMs
+            : undefined,
+        programStart: program.start,
+    });
+    if (recordingId == null) {
+        return null;
+    }
+    const activeRows = recordingsService.activeRecordings?.() ?? [];
+    return {
+        recordingId,
+        isRecording: activeRows.some((item) => item.id === recordingId),
+    };
+}
+
 export function findProgramDvrMatch(
     recordingsService: Partial<RecordingsService> | null | undefined,
     program: Pick<EpgProgram, 'start' | 'startTimestamp' | 'channel'>,
@@ -195,35 +245,14 @@ export function findProgramDvrMatch(
     if (!recordingsService) {
         return null;
     }
-    const scheduledStartMs = getProgramTimeMs(
-        program.start,
-        program.startTimestamp,
-        offsetMinutes
-    );
-    const criteriaChannelName =
-        context?.channelName?.trim() || channelNameFallback || null;
-    const criteriaEpgChannelId =
-        context?.epgChannelId?.trim() || program.channel?.trim() || null;
-
     if (typeof recordingsService.findScheduledRecordingId === 'function') {
-        const recordingId = recordingsService.findScheduledRecordingId({
-            playlistId: context?.playlistId,
-            epgChannelId: criteriaEpgChannelId,
-            sourceItemKey: context?.sourceItemKey,
-            channelName: criteriaChannelName,
-            scheduledStartMs: Number.isFinite(scheduledStartMs)
-                ? scheduledStartMs
-                : undefined,
-            programStart: program.start,
-        });
-        if (recordingId == null) {
-            return null;
-        }
-        const activeRows = recordingsService.activeRecordings?.() ?? [];
-        return {
-            recordingId,
-            isRecording: activeRows.some((item) => item.id === recordingId),
-        };
+        return findServiceProgramMatch(
+            recordingsService,
+            program,
+            context,
+            offsetMinutes,
+            channelNameFallback
+        );
     }
 
     const rows =

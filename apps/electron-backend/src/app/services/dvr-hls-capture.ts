@@ -87,6 +87,78 @@ async function resolveInitialMediaPlaylist(
     );
 }
 
+async function refreshMediaPlaylist(
+    ctx: HlsCaptureContext,
+    mediaUrl: string
+): Promise<{ mediaUrl: string; media: HlsMediaPlaylist }> {
+    const fetched = await ctx.fetchText(mediaUrl, ctx.headers, ctx.signal);
+    const parsed = parseHlsPlaylist(fetched.text, fetched.finalUrl);
+    if (parsed.kind !== 'media') {
+        throw new DvrError(
+            DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
+            'Unexpected master playlist during live poll'
+        );
+    }
+    return { mediaUrl: fetched.finalUrl, media: parsed };
+}
+
+async function fetchAes128Key(
+    ctx: HlsCaptureContext,
+    keyCache: Map<string, Buffer>,
+    keyUri: string
+): Promise<Buffer> {
+    const cached = keyCache.get(keyUri);
+    if (cached) return cached;
+    const keyBytes = await ctx.fetchBinary(keyUri, ctx.headers, ctx.signal);
+    if (keyBytes.length !== 16) {
+        throw new DvrError(
+            DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
+            'Invalid AES-128 key length'
+        );
+    }
+    keyCache.set(keyUri, keyBytes);
+    return keyBytes;
+}
+
+async function captureHlsSegment(
+    ctx: HlsCaptureContext,
+    seg: HlsMediaPlaylist['segments'][number],
+    seenMaps: Set<string>,
+    keyCache: Map<string, Buffer>
+): Promise<void> {
+    if (seg.map && !seenMaps.has(seg.map.uri)) {
+        const initBytes = await ctx.fetchBinary(
+            seg.map.uri,
+            ctx.headers,
+            ctx.signal,
+            seg.map.byteRange
+        );
+        await ctx.appendBytes(initBytes);
+        seenMaps.add(seg.map.uri);
+    }
+    let rawSeg = await ctx.fetchBinary(
+        seg.uri,
+        ctx.headers,
+        ctx.signal,
+        seg.byteRange
+    );
+    if (seg.key?.method === 'AES-128') {
+        const keyBytes = await fetchAes128Key(ctx, keyCache, seg.key.uri);
+        const iv = seg.key.iv ?? sequenceToIvBuffer(seg.sequence);
+        const decipher = createDecipheriv('aes-128-cbc', keyBytes, iv);
+        rawSeg = Buffer.concat([decipher.update(rawSeg), decipher.final()]);
+    }
+    await ctx.appendBytes(rawSeg);
+}
+
+function isFatalHlsCaptureError(err: unknown): boolean {
+    return (
+        err instanceof DvrError &&
+        (err.code === DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT ||
+            err.code === DVR_ERROR_CODES.WRITE_FAILED)
+    );
+}
+
 export async function runHlsCaptureLoop(ctx: HlsCaptureContext) {
     let { mediaUrl, media } = await resolveInitialMediaPlaylist(ctx);
     const usesFmp4 = media.segments.some((seg) => Boolean(seg.map?.uri));
@@ -102,88 +174,30 @@ export async function runHlsCaptureLoop(ctx: HlsCaptureContext) {
         let wroteInRound = false;
         try {
             if (!useCachedInitial) {
-                const fetched = await ctx.fetchText(
-                    mediaUrl,
-                    ctx.headers,
-                    ctx.signal
-                );
-                mediaUrl = fetched.finalUrl;
-                const parsed = parseHlsPlaylist(fetched.text, mediaUrl);
-                if (parsed.kind !== 'media') {
-                    throw new DvrError(
-                        DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
-                        'Unexpected master playlist during live poll'
-                    );
-                }
-                media = parsed;
+                const refreshed = await refreshMediaPlaylist(ctx, mediaUrl);
+                mediaUrl = refreshed.mediaUrl;
+                media = refreshed.media;
             }
             useCachedInitial = false;
 
             for (const seg of media.segments) {
                 if (ctx.signal.aborted) break;
                 const dedupKey = `${seg.sequence}:${seg.uri}`;
-                if (seen.has(dedupKey)) {
-                    continue;
-                }
-                if (seg.map && !seenMaps.has(seg.map.uri)) {
-                    const initBytes = await ctx.fetchBinary(
-                        seg.map.uri,
-                        ctx.headers,
-                        ctx.signal,
-                        seg.map.byteRange
-                    );
-                    await ctx.appendBytes(initBytes);
-                    seenMaps.add(seg.map.uri);
-                }
-                let rawSeg = await ctx.fetchBinary(
-                    seg.uri,
-                    ctx.headers,
-                    ctx.signal,
-                    seg.byteRange
-                );
-                if (seg.key?.method === 'AES-128') {
-                    let keyBytes = keyCache.get(seg.key.uri);
-                    if (!keyBytes) {
-                        keyBytes = await ctx.fetchBinary(
-                            seg.key.uri,
-                            ctx.headers,
-                            ctx.signal
-                        );
-                        if (keyBytes.length !== 16) {
-                            throw new DvrError(
-                                DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT,
-                                'Invalid AES-128 key length'
-                            );
-                        }
-                        keyCache.set(seg.key.uri, keyBytes);
-                    }
-                    const iv = seg.key.iv ?? sequenceToIvBuffer(seg.sequence);
-                    const decipher = createDecipheriv('aes-128-cbc', keyBytes, iv);
-                    rawSeg = Buffer.concat([
-                        decipher.update(rawSeg),
-                        decipher.final(),
-                    ]);
-                }
-                await ctx.appendBytes(rawSeg);
+                if (seen.has(dedupKey)) continue;
+                await captureHlsSegment(ctx, seg, seenMaps, keyCache);
                 addBoundedSeen(seen, dedupKey);
                 wroteInRound = true;
                 failures = 0;
             }
 
-            if (media.ended) {
+            if (media.ended || !wroteInRound && media.ended) {
                 return await ctx.finalizeOutcome('completed');
             }
         } catch (err) {
             if (ctx.signal.aborted) {
                 return await ctx.finalizeOutcome('completed');
             }
-            if (
-                err instanceof DvrError &&
-                (err.code === DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT ||
-                    err.code === DVR_ERROR_CODES.WRITE_FAILED)
-            ) {
-                throw err;
-            }
+            if (isFatalHlsCaptureError(err)) throw err;
             failures += 1;
             if (failures >= ctx.maxAttempts) {
                 return await ctx.finalizeOutcome(
@@ -197,9 +211,6 @@ export async function runHlsCaptureLoop(ctx: HlsCaptureContext) {
             continue;
         }
 
-        if (!wroteInRound && media.ended) {
-            return await ctx.finalizeOutcome('completed');
-        }
         const pollDelay = Math.min(
             ctx.maxPollMs,
             Math.max(ctx.minPollMs, media.targetDuration * 500)

@@ -1,6 +1,7 @@
 import {
     DB_WORKER_OPERATIONS,
     DbOperationEvent,
+    MAIN_DISPATCHED_DB_WORKER_OPERATIONS,
 } from '../../workers/database-worker.types';
 import {
     operationId,
@@ -89,6 +90,10 @@ function getLastWorkerRequestCall(): unknown[] {
         mockWorkerRequest.mock.calls.length - 1
     ];
 }
+
+const rendererOperations = DB_WORKER_OPERATIONS.filter(
+    (operation) => !MAIN_DISPATCHED_DB_WORKER_OPERATIONS.includes(operation)
+);
 
 describe('database worker IPC contract', () => {
     it('flushes parked DOM recovery before native catalog deletion', async () => {
@@ -210,7 +215,7 @@ describe('database worker IPC contract', () => {
             )
             .sort();
 
-        expect(registeredDbChannels).toEqual([...DB_WORKER_OPERATIONS].sort());
+        expect(registeredDbChannels).toEqual([...rendererOperations].sort());
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
@@ -284,7 +289,7 @@ describe('database worker IPC contract', () => {
     it('covers every worker operation in the payload contract cases', () => {
         expect(
             new Set(workerIpcContractCases.map(({ operation }) => operation))
-        ).toEqual(new Set(DB_WORKER_OPERATIONS));
+        ).toEqual(new Set(rendererOperations));
     });
 
     it('forwards request-scoped worker events only while the renderer exists', async () => {

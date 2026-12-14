@@ -139,7 +139,7 @@ test('checks the ratchet and reports only missing coverage on changed lines', (t
     assert.equal(status, 0, stderr);
     assert.match(
         stdout,
-        /nx build web --skip-nx-cache[\s\S]*run perf:initial-bytes:check[\s\S]*run coverage:ci/
+        /run typecheck:spec[\s\S]*nx build web --skip-nx-cache[\s\S]*run perf:initial-bytes:check[\s\S]*run coverage:ci/
     );
     assert.match(
         stdout,
@@ -166,7 +166,10 @@ test('stops before the build when the worktree install is missing or stale', asy
             assert.equal(status, 1);
             assert.match(stderr, new RegExp(`installed dependencies are ${label}`));
             assert.match(stderr, /pnpm install --frozen-lockfile/);
-            assert.doesNotMatch(stdout, /nx build web|run coverage:ci/);
+            assert.doesNotMatch(
+                stdout,
+                /run typecheck:spec|nx build web|run coverage:ci/
+            );
         });
     }
 });
@@ -187,6 +190,14 @@ test('identifies the worktree tested when the PR target has advanced', (t) => {
         /PR target [0-9a-f]+ differs from merge base [0-9a-f]+\. This build and coverage run use branch head [0-9a-f]+\./
     );
     assert.match(stdout, /nx build web/);
+});
+
+test('stops before the build at a spec type error', (t) => {
+    const check = fixture(t, { run: true });
+    const { status, stdout } = check('typecheck:spec');
+    assert.equal(status, 1);
+    assert.match(stdout, /run typecheck:spec/);
+    assert.doesNotMatch(stdout, /nx build web|run coverage:ci/);
 });
 
 test('stops at a failing ratchet', (t) => {
@@ -219,7 +230,7 @@ test('refuses to build with a raised baseline unless explicitly allowed', (t) =>
     const { status, stderr, stdout } = check();
     assert.equal(status, 1);
     assert.match(stderr, /baseline raised from 100 to 101 bytes/);
-    assert.doesNotMatch(stdout, /nx build web/);
+    assert.doesNotMatch(stdout, /run typecheck:spec|nx build web/);
 
     const allowed = check('', '--allow-increase');
     assert.equal(allowed.status, 0, allowed.stderr);

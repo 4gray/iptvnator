@@ -28,6 +28,7 @@ function createSection(
         'form',
         new FormGroup({
             language: new FormControl(Language.ENGLISH),
+            collectionScope: new FormControl('all'),
             startupBehavior: new FormControl(null),
             startupWindowMode: new FormControl(null),
             stripCountryPrefix: new FormControl(false),
@@ -111,6 +112,7 @@ describe('Android Device settings', () => {
         );
         const form = new FormGroup({
             language: new FormControl('en'),
+            collectionScope: new FormControl('all'),
             startupBehavior: new FormControl('dashboard'),
             stripCountryPrefix: new FormControl(false),
         });

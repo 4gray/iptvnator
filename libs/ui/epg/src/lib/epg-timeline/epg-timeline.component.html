@@ -41,150 +41,162 @@
             </span>
         </button>
 
-        <span class="epg-timeline__spacer"></span>
+        <!-- one box for everything right of the title: invisible to the
+             layout on wide panels, a single row of its own on phones -->
+        <div class="epg-timeline__controls">
+            <span class="epg-timeline__spacer"></span>
 
-        <!-- host-owned action that stays visible in both states (e.g. the
+            <!-- host-owned action that stays visible in both states (e.g. the
              collection tab's "open in playlist" chip) -->
-        <ng-content select="[epgToolbarAction]" />
+            <ng-content select="[epgToolbarAction]" />
 
-        @if (collapsed()) {
-            @if (loading()) {
-                <span class="epg-timeline__summary-title">{{
-                    'EPG.LOADING' | translate
-                }}</span>
-            } @else if (hasSummary()) {
-                @if (isLivePlayback()) {
-                    <span class="epg-timeline__summary-tag is-live"
-                        ><span class="epg-timeline__summary-tag-text">{{
-                            'EPG.TIMELINE.ON_NOW' | translate
-                        }}</span></span
-                    >
+            @if (collapsed()) {
+                @if (loading()) {
                     <span class="epg-timeline__summary-title">{{
-                        summary()?.title
+                        'EPG.LOADING' | translate
                     }}</span>
-                    @if (progress() !== null) {
-                        <span
-                            class="epg-timeline__summary-bar"
-                            aria-hidden="true"
+                } @else if (hasSummary()) {
+                    @if (isLivePlayback()) {
+                        <span class="epg-timeline__summary-tag is-live"
+                            ><span class="epg-timeline__summary-tag-text">{{
+                                'EPG.TIMELINE.ON_NOW' | translate
+                            }}</span></span
                         >
-                            <i [style.width.%]="progress()"></i>
+                        <span class="epg-timeline__summary-title">{{
+                            summary()?.title
+                        }}</span>
+                        @if (progress() !== null) {
+                            <span
+                                class="epg-timeline__summary-bar"
+                                aria-hidden="true"
+                            >
+                                <i [style.width.%]="progress()"></i>
+                            </span>
+                        }
+                        @if (minutesLeft() !== null) {
+                            <span class="epg-timeline__summary-meta"
+                                >{{ minutesLeft() }}
+                                {{
+                                    'EPG.TIMELINE.MINUTES_LEFT' | translate
+                                }}</span
+                            >
+                        }
+                    } @else {
+                        <span class="epg-timeline__summary-tag is-arch">
+                            <mat-icon>play_arrow</mat-icon>
+                            {{ 'EPG.ARCHIVE_PLAYBACK' | translate }}
                         </span>
-                    }
-                    @if (minutesLeft() !== null) {
-                        <span class="epg-timeline__summary-meta"
-                            >{{ minutesLeft() }}
-                            {{ 'EPG.TIMELINE.MINUTES_LEFT' | translate }}</span
-                        >
+                        <span class="epg-timeline__summary-title">{{
+                            summary()?.title
+                        }}</span>
+                        @if (hasTimeRange()) {
+                            <span class="epg-timeline__summary-meta"
+                                >{{ summaryStartMs() | date: 'HH:mm' }} –
+                                {{ summaryStopMs() | date: 'HH:mm' }}</span
+                            >
+                        }
                     }
                 } @else {
-                    <span class="epg-timeline__summary-tag is-arch">
-                        <mat-icon>play_arrow</mat-icon>
-                        {{ 'EPG.ARCHIVE_PLAYBACK' | translate }}
-                    </span>
-                    <span class="epg-timeline__summary-title">{{
-                        summary()?.title
-                    }}</span>
-                    @if (hasTimeRange()) {
-                        <span class="epg-timeline__summary-meta"
-                            >{{ summaryStartMs() | date: 'HH:mm' }} –
-                            {{ summaryStopMs() | date: 'HH:mm' }}</span
-                        >
-                    }
+                    <span
+                        class="epg-timeline__summary-title epg-timeline__summary-title--muted"
+                        >{{ 'EPG.NO_PROGRAM_INFO' | translate }}</span
+                    >
                 }
             } @else {
-                <span
-                    class="epg-timeline__summary-title epg-timeline__summary-title--muted"
-                    >{{ 'EPG.NO_PROGRAM_INFO' | translate }}</span
-                >
-            }
-        } @else {
-            @if (!isLivePlayback()) {
-                <button
-                    type="button"
-                    class="epg-timeline__livebtn"
-                    (click)="returnToLive.emit()"
-                >
-                    {{ 'EPG.TIMELINE.RETURN_TO_LIVE' | translate }}
-                </button>
-            }
-            @if (state === 'ribbon' && !archivePlaybackAvailable()) {
-                <!-- the provider has history but no catch-up -->
-                <app-epg-schedule-notice />
-            }
-            @if (showRibbonControls()) {
-                @if (guideAvailable()) {
+                @if (!isLivePlayback()) {
+                    <button
+                        type="button"
+                        class="epg-timeline__livebtn"
+                        (click)="returnToLive.emit()"
+                    >
+                        <span class="epg-timeline__livebtn-label">{{
+                            'EPG.TIMELINE.RETURN_TO_LIVE' | translate
+                        }}</span>
+                    </button>
+                }
+                @if (state === 'ribbon' && !archivePlaybackAvailable()) {
+                    <!-- the provider has history but no catch-up -->
+                    <app-epg-schedule-notice />
+                }
+                @if (showRibbonControls()) {
+                    @if (guideAvailable()) {
+                        <button
+                            type="button"
+                            mat-icon-button
+                            class="epg-timeline__iconbtn epg-timeline__guide"
+                            (click)="openGuide.emit()"
+                            [matTooltip]="'EPG.TIMELINE.OPEN_GUIDE' | translate"
+                            [attr.aria-label]="
+                                'EPG.TIMELINE.OPEN_GUIDE' | translate
+                            "
+                        >
+                            <mat-icon>grid_view</mat-icon>
+                        </button>
+                    }
                     <button
                         type="button"
                         mat-icon-button
-                        class="epg-timeline__iconbtn epg-timeline__guide"
-                        (click)="openGuide.emit()"
-                        [matTooltip]="'EPG.TIMELINE.OPEN_GUIDE' | translate"
-                        [attr.aria-label]="'EPG.TIMELINE.OPEN_GUIDE' | translate"
+                        class="epg-timeline__iconbtn epg-timeline__jump"
+                        (click)="jumpToNow()"
+                        [matTooltip]="'EPG.TIMELINE.JUMP_NOW' | translate"
+                        [attr.aria-label]="'EPG.TIMELINE.JUMP_NOW' | translate"
                     >
-                        <mat-icon>grid_view</mat-icon>
+                        <mat-icon>my_location</mat-icon>
+                    </button>
+                    @let zoomTooltip =
+                        'EPG.TIMELINE.ZOOM_TOOLTIP'
+                            | translate
+                                : { level: (zoomLabelKey() | translate) };
+                    <button
+                        type="button"
+                        mat-icon-button
+                        class="epg-timeline__iconbtn epg-timeline__zoom"
+                        [attr.data-zoom-level]="zoomLevel()"
+                        (click)="cycleZoom()"
+                        [matTooltip]="zoomTooltip"
+                        [attr.aria-label]="zoomTooltip"
+                    >
+                        <mat-icon>{{ zoomIcon() }}</mat-icon>
                     </button>
                 }
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="epg-timeline__iconbtn epg-timeline__jump"
-                    (click)="jumpToNow()"
-                    [matTooltip]="'EPG.TIMELINE.JUMP_NOW' | translate"
-                    [attr.aria-label]="'EPG.TIMELINE.JUMP_NOW' | translate"
-                >
-                    <mat-icon>my_location</mat-icon>
-                </button>
-                @let zoomTooltip =
-                    'EPG.TIMELINE.ZOOM_TOOLTIP'
-                        | translate: { level: (zoomLabelKey() | translate) };
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="epg-timeline__iconbtn epg-timeline__zoom"
-                    [attr.data-zoom-level]="zoomLevel()"
-                    (click)="cycleZoom()"
-                    [matTooltip]="zoomTooltip"
-                    [attr.aria-label]="zoomTooltip"
-                >
-                    <mat-icon>{{ zoomIcon() }}</mat-icon>
-                </button>
-            }
-            @if (showDateStepper()) {
-                <div class="epg-timeline__stepper">
-                    <button
-                        type="button"
-                        class="epg-timeline__nav"
-                        [attr.aria-label]="'EPG.PREVIOUS_DAY' | translate"
-                        (click)="stepDay('prev')"
-                    >
-                        <mat-icon>chevron_left</mat-icon>
-                    </button>
-                    <div class="epg-timeline__day">
-                        <span class="epg-timeline__day-main">
-                            @if (isViewToday()) {
-                                {{ 'EPG.TIMELINE.TODAY' | translate }}
-                            } @else {
-                                {{
-                                    viewDate()
-                                        | date: 'EEE' : '' : currentLocale()
-                                }}
-                            }
-                        </span>
-                        <small>{{
-                            viewDate() | date: 'd MMM' : '' : currentLocale()
-                        }}</small>
+                @if (showDateStepper()) {
+                    <div class="epg-timeline__stepper">
+                        <button
+                            type="button"
+                            class="epg-timeline__nav"
+                            [attr.aria-label]="'EPG.PREVIOUS_DAY' | translate"
+                            (click)="stepDay('prev')"
+                        >
+                            <mat-icon>chevron_left</mat-icon>
+                        </button>
+                        <div class="epg-timeline__day">
+                            <span class="epg-timeline__day-main">
+                                @if (isViewToday()) {
+                                    {{ 'EPG.TIMELINE.TODAY' | translate }}
+                                } @else {
+                                    {{
+                                        viewDate()
+                                            | date: 'EEE' : '' : currentLocale()
+                                    }}
+                                }
+                            </span>
+                            <small>{{
+                                viewDate()
+                                    | date: 'd MMM' : '' : currentLocale()
+                            }}</small>
+                        </div>
+                        <button
+                            type="button"
+                            class="epg-timeline__nav"
+                            [attr.aria-label]="'EPG.NEXT_DAY' | translate"
+                            (click)="stepDay('next')"
+                        >
+                            <mat-icon>chevron_right</mat-icon>
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        class="epg-timeline__nav"
-                        [attr.aria-label]="'EPG.NEXT_DAY' | translate"
-                        (click)="stepDay('next')"
-                    >
-                        <mat-icon>chevron_right</mat-icon>
-                    </button>
-                </div>
+                }
             }
-        }
+        </div>
     </div>
 
     @if (!collapsed()) {

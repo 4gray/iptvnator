@@ -19,7 +19,30 @@ const presets = [
     'night-owl',
     'black-oled',
     'high-contrast',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+    'catppuccin-mocha',
+    'tokyo-night',
+    'dracula',
+    'nord',
+    'gruvbox-dark',
+    'rose-pine',
+    'monokai',
+    'catppuccin-macchiato',
+    'catppuccin-frappe',
+    'tokyo-night-storm',
+    'rose-pine-moon',
+    'everforest',
+    'kanagawa',
 ] as const;
+const LIGHT_PRESETS: readonly string[] = [
+    'light',
+    'cream',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+];
 type Preset = (typeof presets)[number];
 
 function themeOption(page: Page, theme: Preset | 'system') {
@@ -30,7 +53,7 @@ function themeOption(page: Page, theme: Preset | 'system') {
 
 async function expectTheme(page: Page, theme: Preset) {
     const body = page.locator('body');
-    const dark = theme !== 'light' && theme !== 'cream';
+    const dark = !LIGHT_PRESETS.includes(theme);
     await expect(body).toHaveAttribute('data-app-theme', theme);
     await expect(body).toHaveClass(dark ? /dark-theme/ : /light-theme/);
     await expect(body).not.toHaveClass(dark ? /light-theme/ : /dark-theme/);
@@ -189,16 +212,14 @@ test.describe('Electron theme presets', () => {
 
             await themeOption(page, 'system').focus();
             for (const [key, selected] of [
-                ['Home', 'light'],
-                ['ArrowRight', 'dark'],
-                ['ArrowDown', 'cream'],
-                ['ArrowRight', 'mocha'],
-                ['ArrowRight', 'night-owl'],
-                ['ArrowDown', 'black-oled'],
-                ['ArrowRight', 'high-contrast'],
-                ['End', 'system'],
+                // System leads; then light, dark and special presets.
                 ['ArrowRight', 'light'],
-                ['ArrowLeft', 'system'],
+                ['ArrowDown', 'cream'],
+                ['End', 'high-contrast'],
+                ['ArrowRight', 'system'],
+                ['ArrowLeft', 'high-contrast'],
+                ['ArrowLeft', 'black-oled'],
+                ['Home', 'system'],
             ] as const) {
                 await page.keyboard.press(key);
                 await expect(themeOption(page, selected)).toBeFocused();
@@ -277,20 +298,27 @@ test('@theme @settings @electron palette labels fit a narrow desktop settings pa
             '.theme-palette:not(.theme-palette--system)'
         );
         await expect(options).toHaveCount(presets.length);
+        const picker = page.locator('.theme-picker');
+        // Each group is a grid: five columns, three once the pane is narrow.
         await expect
             .poll(() =>
-                page
-                    .locator('.theme-picker')
-                    .evaluate(
-                        (el) =>
-                            getComputedStyle(el).gridTemplateColumns.split(' ')
-                                .length
-                    )
+                picker.evaluate((el) => {
+                    const expected =
+                        el.getBoundingClientRect().width <= 480 ? 3 : 5;
+                    return [
+                        ...el.querySelectorAll('.theme-picker__grid'),
+                    ].every(
+                        (grid) =>
+                            getComputedStyle(grid).gridTemplateColumns.split(
+                                ' '
+                            ).length === expected
+                    );
+                })
             )
-            .toBe(2);
+            .toBe(true);
         await expect
             .poll(() =>
-                page.locator('.theme-picker').evaluate((el) => {
+                picker.evaluate((el) => {
                     const bounds = el.getBoundingClientRect();
                     return (
                         bounds.left >= 0 && bounds.right <= window.innerWidth
@@ -299,7 +327,7 @@ test('@theme @settings @electron palette labels fit a narrow desktop settings pa
             )
             .toBe(true);
         for (const direction of ['ltr', 'rtl'] as const) {
-            await page.locator('.theme-picker').evaluate((el, dir) => {
+            await picker.evaluate((el, dir) => {
                 el.setAttribute('dir', dir);
             }, direction);
             for (const option of await options.all()) {
@@ -309,23 +337,30 @@ test('@theme @settings @electron palette labels fit a narrow desktop settings pa
                             const labelElement = el.querySelector<HTMLElement>(
                                 '.theme-palette__label'
                             );
+                            const previewElement = el.querySelector(
+                                '.theme-palette__preview'
+                            );
+                            if (!labelElement || !previewElement) return false;
+                            const label = labelElement.getBoundingClientRect();
+                            const preview =
+                                previewElement.getBoundingClientRect();
+                            const card = el.getBoundingClientRect();
+                            // Only the selected tile draws a check, inside its preview.
                             const checkElement = el.querySelector(
                                 '.theme-palette__check'
                             );
-                            if (!labelElement || !checkElement) return false;
-                            const label = labelElement.getBoundingClientRect();
-                            const check = checkElement.getBoundingClientRect();
-                            const card = el.getBoundingClientRect();
-                            const separated =
-                                getComputedStyle(el).direction === 'rtl'
-                                    ? check.right <= label.left - 2
-                                    : label.right <= check.left - 2;
+                            const check = checkElement?.getBoundingClientRect();
+                            const checkInside =
+                                !check ||
+                                (check.left >= preview.left &&
+                                    check.right <= preview.right &&
+                                    check.top >= preview.top &&
+                                    check.bottom <= preview.bottom);
                             return (
-                                separated &&
+                                checkInside &&
+                                label.top >= preview.bottom &&
                                 label.left >= card.left + 5 &&
                                 label.right <= card.right - 5 &&
-                                check.left >= card.left + 5 &&
-                                check.right <= card.right - 5 &&
                                 labelElement.scrollWidth <=
                                     labelElement.clientWidth
                             );
@@ -334,6 +369,9 @@ test('@theme @settings @electron palette labels fit a narrow desktop settings pa
                     .toBe(true);
             }
         }
+        expect(
+            await page.locator('.theme-palette .theme-palette__check').count()
+        ).toBeLessThanOrEqual(1);
     } finally {
         await closeElectronApp(app);
     }

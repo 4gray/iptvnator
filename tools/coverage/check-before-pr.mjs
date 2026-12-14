@@ -165,6 +165,9 @@ try {
 
     checkWorktreeInstall();
     checkBaselineDirection(base, head, option === '--allow-increase');
+    // Jest strips types, so a spec type error passes every test run and
+    // fails only this CI step.
+    pnpm('run typecheck:spec');
     pnpm('nx build web --skip-nx-cache');
     pnpm('run perf:initial-bytes:check');
 

@@ -109,10 +109,10 @@
     gap: var(--app-space-1-5);
 }
 .dvr-badge {
-    width: 10px;
-    height: 10px;
-    font-size: 10px;
-    line-height: 10px;
+    width: 11px;
+    height: 11px;
+    font-size: var(--app-text-2xs);
+    line-height: 11px;
     color: $accent-live;
     flex-shrink: 0;
 }

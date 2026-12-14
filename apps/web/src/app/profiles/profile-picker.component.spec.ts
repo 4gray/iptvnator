@@ -7,6 +7,7 @@ import { ParentalLockService } from '@iptvnator/services';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
 import { ProfileSwitchService } from '../services/profile-switch.service';
 import { ProfilesRuntime } from '../services/profiles-runtime';
+import { ProfilesKidsLock } from '../services/profiles-kids-lock';
 import { ProfilePickerComponent } from './profile-picker.component';
 import {
     profilePickedThisSession,
@@ -21,10 +22,13 @@ import {
     PIN_ID,
 } from './profiles.stub';
 
+const kidsLockBuilt = jest.fn(() => ({}));
+
 async function setup(
     options: {
         returnUrl?: string | null;
         parental?: boolean;
+        hasPin?: boolean;
         switchFails?: boolean;
     } = {}
 ) {
@@ -60,7 +64,16 @@ async function setup(
                 },
             },
             { provide: MatDialog, useValue: { open: dialogOpen } },
-            { provide: ParentalLockService, useValue: { confirmPin } },
+            {
+                provide: ParentalLockService,
+                useValue: {
+                    confirmPin,
+                    initialize: async () => undefined,
+                    hasPin: () => options.hasPin ?? true,
+                    forced: () => false,
+                },
+            },
+            { provide: ProfilesKidsLock, useFactory: kidsLockBuilt },
             options.switchFails
                 ? {
                       provide: ProfileSwitchService,
@@ -129,6 +142,12 @@ describe('ProfilePickerComponent', () => {
         resetProfilePickedForTests();
     });
 
+    it('builds the kids lock itself, for a direct load that skipped the runtime loader', async () => {
+        kidsLockBuilt.mockClear();
+        await setup();
+        expect(kidsLockBuilt).toHaveBeenCalledTimes(1);
+    });
+
     it('renders one button per profile in order, with kids and PIN marks', async () => {
         const { tiles, el } = await setup();
         expect(
@@ -175,7 +194,11 @@ describe('ProfilePickerComponent', () => {
                 { provide: MatDialog, useValue: { open: jest.fn() } },
                 {
                     provide: ParentalLockService,
-                    useValue: { confirmPin: jest.fn() },
+                    useValue: {
+                        confirmPin: jest.fn(),
+                        setForced: jest.fn(),
+                        lock: jest.fn(),
+                    },
                 },
             ],
         });
@@ -253,6 +276,41 @@ describe('ProfilePickerComponent', () => {
         expect(navigateByUrl).not.toHaveBeenCalled();
         expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
         expect(tile(ADULT_ID)?.disabled).toBe(false);
+    });
+
+    it('says a parent must set a parental PIN first, and stays on the picker', async () => {
+        const { choose, el, navigateByUrl, fake } = await setup({
+            hasPin: false,
+        });
+        await choose(KIDS_ID);
+        expect(fake.runtime.select).not.toHaveBeenCalled();
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+            'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN'
+        );
+    });
+
+    it('offers a link to Settings > Parental lock beside the message, and only then', async () => {
+        const { choose, el, navigateByUrl } = await setup({ hasPin: false });
+        const link = () =>
+            el.querySelector('[data-test-id="profile-picker-parental"]');
+        expect(link()).toBeNull();
+        await choose(KIDS_ID);
+        expect(link()).not.toBeNull();
+        expect(link()?.textContent).toContain(
+            'PROFILES.PICKER.OPEN_PARENTAL_LOCK'
+        );
+        // Showing it never lets the kid in.
+        expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('drops the Settings link once the next choice succeeds', async () => {
+        const { choose, el } = await setup({ hasPin: false });
+        await choose(KIDS_ID);
+        await choose(ADULT_ID);
+        expect(
+            el.querySelector('[data-test-id="profile-picker-parental"]')
+        ).toBeNull();
     });
 
     it('selects a plain profile and goes to the return url', async () => {

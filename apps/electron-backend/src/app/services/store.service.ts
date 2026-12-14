@@ -75,6 +75,12 @@ export const EMBEDDED_MPV_EXTRA_OPTIONS = 'EMBEDDED_MPV_EXTRA_OPTIONS';
  */
 export const EMBEDDED_MPV_AUTO_RECONNECT = 'EMBEDDED_MPV_AUTO_RECONNECT';
 
+/**
+ * Frame-copy engine renders at viewport size even without subtitles
+ * (`Settings.embeddedMpvScreenResolution`). Same mirror; absent means off.
+ */
+export const EMBEDDED_MPV_SCREEN_RESOLUTION = 'EMBEDDED_MPV_SCREEN_RESOLUTION';
+
 export const HOSTED_SERVER_ENABLED = 'HOSTED_SERVER_ENABLED';
 
 export const HOSTED_SERVER_LAN_ADDRESS = 'HOSTED_SERVER_LAN_ADDRESS';
@@ -102,6 +108,7 @@ export type StoreType = {
     [EMBEDDED_MPV_FRAME_COPY]: boolean;
     [EMBEDDED_MPV_EXTRA_OPTIONS]: string;
     [EMBEDDED_MPV_AUTO_RECONNECT]: boolean;
+    [EMBEDDED_MPV_SCREEN_RESOLUTION]: boolean;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [PARENTAL_LOCK_ENABLED]: boolean;

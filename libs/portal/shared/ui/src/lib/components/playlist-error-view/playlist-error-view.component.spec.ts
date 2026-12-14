@@ -33,6 +33,18 @@ const XTREAM_PLAYLIST = {
     importDate: '2026-09-30T10:00:00.000Z',
 } as PlaylistMeta;
 
+async function waitForExpect(assertion: () => void): Promise<void> {
+    for (let attempt = 0; attempt < 200; attempt++) {
+        try {
+            assertion();
+            return;
+        } catch {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+    }
+    assertion();
+}
+
 describe('PlaylistErrorViewComponent removal', () => {
     let activity: SourceActivityService;
     let busyDuringDelete: boolean[];
@@ -95,11 +107,16 @@ describe('PlaylistErrorViewComponent removal', () => {
         return data;
     }
 
-    it('opens the editor with a viewport height cap from the error view', () => {
+    it('opens the editor with a viewport height cap from the error view', async () => {
         const component = setup();
         component.openPlaylistDetails();
+        const open = TestBed.inject(MatDialog).open as jest.Mock;
 
-        expect(TestBed.inject(MatDialog).open).toHaveBeenCalledWith(
+        // The editor is a lazy chunk, so nothing opens in the same task.
+        expect(open).not.toHaveBeenCalled();
+        await waitForExpect(() => expect(open).toHaveBeenCalled());
+
+        expect(open).toHaveBeenCalledWith(
             PlaylistInfoComponent,
             expect.objectContaining({
                 data: XTREAM_PLAYLIST,

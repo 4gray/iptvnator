@@ -447,6 +447,16 @@ until the rules catch up.
 
 ## macOS signature and ticket validation
 
+Before signing, `afterPack` replaces the `LC_UUID` of the main executable and
+of every `Helper` app, including the network service helper, so macOS can
+distinguish IPTVnator from other Electron apps for local network access
+([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)).
+Each thin arm64 or x64 build uses Electron's original UUID as the UUIDv5
+namespace and the bundle ID and CPU type as the name. Packaging fails on an
+unsupported or malformed launcher. Compare `dwarfdump --uuid` on the packaged
+launcher and helpers with stock Electron for the same architecture. Their UUIDs
+must differ.
+
 Nightly and tag builds require strict code-signature verification, Gatekeeper
 assessment and a valid stapled ticket. If `stapler validate` reports
 `NSURLErrorDomain Code=-1005`, the build retries ticket validation once after
@@ -503,20 +513,22 @@ References: [AppImage desktop keys](https://docs.appimage.org/reference/desktop-
 ## Rolling test drafts
 
 On PRs, `tools/packaging/pr-build-scope.mjs` compares the checked-out merge
-with its first parent, including both sides of renames. Ordinary renderer,
-shared-library source, browser-backend and non-desktop app changes skip full
-packaging. Electron main/preload/native code, Electron/native library paths,
-SQLite, packaging/runtime/release tooling, dependency manifests, project and
-TypeScript configuration, and unknown paths select the complete matrix.
+with its first parent, including both sides of renames. A PR is packaged only
+when it carries the `package-build` label (read live, so adding it and
+re-running the scope job is enough). For Electron main/preload/native code,
+Electron/native library paths, SQLite, packaging/runtime/release tooling,
+dependency manifests, project and TypeScript configuration, and unknown paths
+the scope job prints a notice recommending the label; ordinary renderer,
+shared-library source, browser-backend and non-desktop app changes do not.
 Known local preflight/resource-wrapper changes are exempt, including narrowly
 validated local-command and validation-target JSON edits; the shared
 [local-tooling scope policy](validation-map.md#fast-validation-before-expensive-pr-checks) describes the
 allowed fields and conservative fallback.
-An unavailable or empty comparison also selects packaging. The scope decision
+An unavailable comparison also recommends it. The scope decision
 is summarized in the workflow. Website changes, including mixed PRs, retain
 the standalone AppStream check whenever packaging is skipped.
 
-Selected PRs lint affected projects and typecheck web/Electron entry points in
+Labeled PRs lint affected projects and typecheck web/Electron entry points in
 the scope job before allocating packaging runners. Packaging stays independent
 of CI's workflow-level cancellation so a new push cannot interrupt a rolling
 draft update. Its existing build-job cancellation and release serialization
@@ -537,7 +549,7 @@ Every non-fork PR build publishes its artifacts to a rolling **draft** release
 tagged `test-pr-<n>`; a non-PR, non-tag build (a dispatch on a branch) uses
 `test-<branch>`, the shape master pushes used before the nightly channel took
 over. The tag is stable per PR, so the draft is updated in place and a PR has
-at most one. If a new diff no longer requires packaging, already running packages
+at most one. If the label is removed, already running packages
 can finish. The release job checks that the PR is open at the built head
 before pruning or uploading, so an older draft can remain until the PR
 closes. Its title and body identify the packaged commit.
@@ -561,6 +573,12 @@ of the rolling `test-master` draft: a draft is invisible to anyone without write
 to electron-updater, while a published prerelease is what the desktop app's
 **Nightly** update channel installs. PR builds keep their `test-pr-<n>`
 drafts; tag builds are unaffected.
+
+Nightly runs share one workflow concurrency group without cancellation. A
+nightly in progress always finishes and publishes; while it runs GitHub keeps
+only the newest pending master push, so a burst of merges produces one build of
+the latest commit instead of one per merge. The release notes still list every
+master commit since the previous nightly.
 
 **Version.** Each build job rewrites the `package.json` version before the
 frontend and backend builds and before electron-builder reads it

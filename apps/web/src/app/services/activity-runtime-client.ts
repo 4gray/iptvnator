@@ -15,7 +15,7 @@ import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     activePersonalScope,
     personalScopeGeneration,
-} from '@iptvnator/services/profiles';
+} from '@iptvnator/services/profiles/active-scope';
 import { readActivityConsent } from './activity-consent-state';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import { ActivityLocalOnlyPositions } from './activity-local-only-positions';

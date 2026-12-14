@@ -1,5 +1,6 @@
 const mockShowMessageBox = jest.fn(() => Promise.resolve({ response: 0 }));
 const mockInitDatabase = jest.fn();
+const mockReconcilePlaylistPayloadTable = jest.fn();
 const mockResetStaleDownloads = jest.fn();
 const mockReconcileStaleRecordings = jest.fn();
 const mockDvrSchedulerStart = jest.fn();
@@ -12,6 +13,7 @@ jest.mock('electron', () => ({
 }));
 jest.mock('../database/connection', () => ({
     initDatabase: mockInitDatabase,
+    reconcilePlaylistPayloadTable: mockReconcilePlaylistPayloadTable,
     hasPendingContentTitleFtsBuild: mockHasPendingContentTitleFtsBuild,
 }));
 jest.mock('../services/database-worker-client', () => ({
@@ -54,13 +56,17 @@ describe('finishStartupAfterFirstLoad', () => {
     });
 
     it('opens the database, then runs both recovery passes with their trace phases', async () => {
-        mockInitDatabase.mockResolvedValue({});
+        const client = {};
+        mockInitDatabase.mockResolvedValue({ $client: client });
 
         await finishStartupAfterFirstLoad();
+
+        expect(mockReconcilePlaylistPayloadTable).toHaveBeenCalledWith(client);
 
         expect(
             mockTraceStartupPhase.mock.calls.map(([phase]) => phase)
         ).toEqual([
+            'playlist-payload-table:done',
             'init-database:done',
             'reset-stale-downloads:done',
             'reconcile-stale-recordings:done',
@@ -86,6 +92,7 @@ describe('finishStartupAfterFirstLoad', () => {
         expect(
             mockTraceStartupPhase.mock.calls.map(([phase]) => phase)
         ).toEqual([
+            'playlist-payload-table:done',
             'init-database:done',
             'reset-stale-downloads:done',
             'reconcile-stale-recordings:done',

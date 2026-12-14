@@ -163,7 +163,8 @@ mat-card {
     right: 6px;
     // Use a solid or highly opaque dark pill to avoid expensive backdrop-filter
     background: rgba(0, 0, 0, 0.85);
-    color: #4ade80; // green-400, readable across themes
+    // Rating Gold, dark value: this pill is dark over artwork in every theme.
+    color: #ffcf5c;
     font-size: var(--app-text-xs);
     font-weight: 600;
     border-radius: 6px;

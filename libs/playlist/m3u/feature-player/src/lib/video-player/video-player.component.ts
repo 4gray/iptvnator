@@ -46,6 +46,7 @@ import {
     EpgGuideNowPlayingComponent,
     EpgListViewComponent,
     EpgProgramActivationEvent,
+    EpgPanelTimelineComponent,
     EpgTimelineComponent,
     EpgTimelineEmptyReason,
     getTodayEpgDateKey,
@@ -160,6 +161,7 @@ import {
     handleM3uDvrActivation,
     isM3uDvrActivationType,
 } from './m3u-dvr-actions.util';
+import { createM3uPanelTimeline } from './m3u-panel-timeline';
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -218,6 +220,7 @@ function isInsideScrollableRegion(
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
+        EpgPanelTimelineComponent,
         EpgTimelineComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
@@ -343,6 +346,29 @@ export class VideoPlayerComponent
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly guideSource = inject(M3uEpgGuideSourceService);
+    private readonly fullscreenTimelineTemplate =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>(
+            'fullscreenTimeline'
+        );
+    readonly panelTimeline = createM3uPanelTimeline({
+        // The list removes locked and hidden groups itself; the timeline
+        // gets the same rows so a locked group never shows up here.
+        channels: computed(() =>
+            this.filterVisibleChannels(this.fullscreenPanelChannels())
+        ),
+        activeChannel: computed(() => this.activeChannel()),
+        stripCountryPrefix: computed(() =>
+            this.settingsStore.stripCountryPrefix?.()
+        ),
+        guideSource: this.guideSource,
+        store: this.store,
+    });
+    /** FULLSCREEN_CHANNEL_PANEL: the panel's channels as a programme timeline. */
+    readonly timelineTemplate = computed(() =>
+        this.panelTemplate() && this.supportsEpg
+            ? (this.fullscreenTimelineTemplate() ?? null)
+            : null
+    );
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
@@ -350,11 +376,14 @@ export class VideoPlayerComponent
         () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
     private readonly visibilityRevision$ = toObservable(
-        computed(() => [
-            this.parentalLock.version?.() ?? 0,
-            this.parentalLock.withholdsEverything?.() ?? false,
-            this.hiddenGroupTitleSet(),
-        ] as const)
+        computed(
+            () =>
+                [
+                    this.parentalLock.version?.() ?? 0,
+                    this.parentalLock.withholdsEverything?.() ?? false,
+                    this.hiddenGroupTitleSet(),
+                ] as const
+        )
     );
 
     /** Rows the guide may show: live channels outside locked or hidden groups. */
@@ -818,45 +847,7 @@ export class VideoPlayerComponent
     });
 
     constructor() {
-        this.guideSource.bind({
-            channels: this.guideChannels,
-            favoriteKeys: this.store.selectSignal(selectFavorites),
-            // `selectActive` is `Channel | undefined`; the contract is
-            // nullable, so normalize rather than widen the shared type.
-            activeChannel: computed(() => this.activeChannel() ?? null),
-            selectedGroup: this.selectedSidebarGroup.asReadonly(),
-            activePlaybackUrl: this.activePlaybackUrl,
-            playlistId: this.activePlaylistId,
-            playlistMeta: this.activePlaylistMeta,
-        });
-        // Radio, a recognised movie, or a lost channel takes the guide's host
-        // (and its player) away — close instead of leaving it stranded.
-        effect(() => {
-            const enabled = this.supportsEpg;
-            untracked(() => {
-                if (enabled) this.registerHeaderShortcut();
-                else
-                    this.workspaceHeaderContext.clearAction(
-                        M3U_EPG_GUIDE_HEADER_ACTION_ID
-                    );
-            });
-            if (!this.canOpenGuide()) {
-                untracked(() => this.closeGuide());
-            }
-        });
-
-        // Switching to another playlist keeps this component mounted, so an
-        // open guide would survive and show the new playlist's channels under
-        // the previous one's initial scope. Close it and let the user reopen.
-        let lastGuidePlaylistId = this.activePlaylistId();
-        effect(() => {
-            const playlistId = this.activePlaylistId();
-            if (playlistId === lastGuidePlaylistId) {
-                return;
-            }
-            lastGuidePlaylistId = playlistId;
-            untracked(() => this.closeGuide());
-        });
+        this.registerEpgGuideEffects();
 
         // React to settings changes
         effect(() => {
@@ -1037,6 +1028,48 @@ export class VideoPlayerComponent
                     muted: this.volume() === 0,
                 });
             });
+        });
+    }
+
+    private registerEpgGuideEffects(): void {
+        this.guideSource.bind({
+            channels: this.guideChannels,
+            favoriteKeys: this.store.selectSignal(selectFavorites),
+            // `selectActive` is `Channel | undefined`; the contract is
+            // nullable, so normalize rather than widen the shared type.
+            activeChannel: computed(() => this.activeChannel() ?? null),
+            selectedGroup: this.selectedSidebarGroup.asReadonly(),
+            activePlaybackUrl: this.activePlaybackUrl,
+            playlistId: this.activePlaylistId,
+            playlistMeta: this.activePlaylistMeta,
+        });
+        // Radio, a recognised movie, or a lost channel takes the guide's host
+        // (and its player) away — close instead of leaving it stranded.
+        effect(() => {
+            const enabled = this.supportsEpg;
+            untracked(() => {
+                if (enabled) this.registerHeaderShortcut();
+                else
+                    this.workspaceHeaderContext.clearAction(
+                        M3U_EPG_GUIDE_HEADER_ACTION_ID
+                    );
+            });
+            if (!this.canOpenGuide()) {
+                untracked(() => this.closeGuide());
+            }
+        });
+
+        // Switching to another playlist keeps this component mounted, so an
+        // open guide would survive and show the new playlist's channels under
+        // the previous one's initial scope. Close it and let the user reopen.
+        let lastGuidePlaylistId = this.activePlaylistId();
+        effect(() => {
+            const playlistId = this.activePlaylistId();
+            if (playlistId === lastGuidePlaylistId) {
+                return;
+            }
+            lastGuidePlaylistId = playlistId;
+            untracked(() => this.closeGuide());
         });
     }
 

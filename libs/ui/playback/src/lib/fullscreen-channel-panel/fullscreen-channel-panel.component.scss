@@ -133,6 +133,12 @@
     background: rgba(12, 16, 23, 0.72);
 }
 
+// Timeline body: wide enough for a three-hour lane beside each channel,
+// while a strip of the picture stays visible on the right.
+.fullscreen-channel-panel--wide {
+    width: min(max(62%, 640px), calc(100% - 72px));
+}
+
 .fullscreen-channel-panel--open {
     opacity: 1;
     transform: translateX(0);
@@ -254,6 +260,7 @@
 
 // The settings panel's close button: a 32px, 10px-cornered square with a flat
 // hover fill instead of Material's round state layer.
+.fullscreen-channel-panel__view-toggle,
 .fullscreen-channel-panel__close {
     flex-shrink: 0;
     width: 32px;
@@ -272,14 +279,25 @@
     );
 }
 
+.fullscreen-channel-panel__view-toggle mat-icon,
 .fullscreen-channel-panel__close mat-icon {
     width: 20px;
     height: 20px;
     font-size: 20px;
 }
 
+.fullscreen-channel-panel__view-toggle:hover,
 .fullscreen-channel-panel__close:hover {
     background: rgba(255, 255, 255, 0.1);
+}
+
+.fullscreen-channel-panel__view-toggle {
+    color: rgba(231, 236, 243, 0.72);
+}
+
+.fullscreen-channel-panel__view-toggle--active {
+    color: #e7ecf3;
+    background: rgba(255, 255, 255, 0.14);
 }
 
 // ─── Body ────────────────────────────────────────────────────────────────────

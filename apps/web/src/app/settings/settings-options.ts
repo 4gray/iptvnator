@@ -1,4 +1,5 @@
 import {
+    CollectionScopeSetting,
     CoverSize,
     EpgViewMode,
     StartupBehavior,
@@ -72,6 +73,14 @@ export const SETTINGS_EPG_VIEW_MODE_OPTIONS: EpgViewModeOption[] = [
         icon: 'view_list',
         labelKey: 'SETTINGS.EPG_VIEW_MODE_LIST',
     },
+];
+
+export const SETTINGS_COLLECTION_SCOPE_OPTIONS: readonly {
+    value: CollectionScopeSetting;
+    labelKey: string;
+}[] = [
+    { value: 'switch', labelKey: 'SETTINGS.COLLECTION_SCOPE_SWITCH' },
+    { value: 'all', labelKey: 'SETTINGS.COLLECTION_SCOPE_ALL' },
 ];
 
 export const SETTINGS_STARTUP_BEHAVIOR_OPTIONS: StartupBehaviorOption[] = [
@@ -170,8 +179,10 @@ export interface SettingsSectionVisibility {
     supportsRemoteControl: boolean;
     supportsServerStorage: boolean;
     supportsAndroidSettings?: boolean;
-    /** The profiles UI is on and the connected server supports profiles. */
+    /** The connected server supports profiles (on or off). */
     supportsProfiles?: boolean;
+    /** The desktop bridge measures disk usage. */
+    supportsStorageUsage?: boolean;
 }
 
 export function buildSettingsSectionNavItems({
@@ -180,6 +191,7 @@ export function buildSettingsSectionNavItems({
     supportsServerStorage,
     supportsAndroidSettings = false,
     supportsProfiles = false,
+    supportsStorageUsage = false,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
@@ -187,6 +199,7 @@ export function buildSettingsSectionNavItems({
         'server-storage': supportsServerStorage,
         'android-settings': supportsAndroidSettings,
         profiles: supportsProfiles,
+        'storage-usage': supportsStorageUsage,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

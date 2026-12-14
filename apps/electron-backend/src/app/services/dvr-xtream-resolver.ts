@@ -26,25 +26,11 @@ function readOptionalString(value: unknown): string | undefined {
     return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-export async function resolveXtreamDvrStream(
-    db: DatabaseInstance,
-    source: XtreamDvrSource,
-    storedHeaders?: Record<string, string>
-): Promise<ResolvedDvrStream> {
-    const rows = await db
-        .select()
-        .from(schema.playlists)
-        .where(eq(schema.playlists.id, source.playlistId))
-        .limit(1);
-    const row = rows[0];
-    if (!row) {
-        throw new DvrError(
-            DVR_ERROR_CODES.PLAYLIST_NOT_FOUND,
-            'Xtream playlist not found'
-        );
-    }
-
-    const parsed = parseAppPlaylist(row);
+function buildAndValidateXtreamUrls(
+    row: typeof schema.playlists.$inferSelect,
+    parsed: Record<string, unknown>,
+    source: XtreamDvrSource
+): Promise<{ streamUrl: string; fallbackStreamUrl?: string }> {
     const serverUrl = readOptionalString(parsed['serverUrl']) ?? readOptionalString(row.serverUrl);
     const username = readOptionalString(parsed['username']) ?? readOptionalString(row.username);
     const password = readOptionalString(parsed['password']) ?? readOptionalString(row.password);
@@ -72,6 +58,13 @@ export async function resolveXtreamDvrStream(
         );
     }
 
+    return validateXtreamResolvedUrls(urls);
+}
+
+async function validateXtreamResolvedUrls(urls: {
+    streamUrl: string;
+    fallbackStreamUrl?: string;
+}): Promise<{ streamUrl: string; fallbackStreamUrl?: string }> {
     try {
         await assertRemoteUrlAllowed(urls.streamUrl, {
             allowPrivateNetworks: true,
@@ -81,6 +74,7 @@ export async function resolveXtreamDvrStream(
                 allowPrivateNetworks: true,
             });
         }
+        return urls;
     } catch (error) {
         if (error instanceof UnsafeUrlError) {
             throw new DvrError(
@@ -90,8 +84,14 @@ export async function resolveXtreamDvrStream(
         }
         throw error;
     }
+}
 
-    const headers = resolveRuntimeDvrHeaders({
+function buildXtreamRuntimeHeaders(
+    row: typeof schema.playlists.$inferSelect,
+    parsed: Record<string, unknown>,
+    storedHeaders?: Record<string, string>
+): Record<string, string> {
+    return resolveRuntimeDvrHeaders({
         headers: storedHeaders,
         userAgent:
             readOptionalString(storedHeaders?.['User-Agent']) ??
@@ -107,6 +107,29 @@ export async function resolveXtreamDvrStream(
             readOptionalString(parsed['referrer']) ??
             readOptionalString(row.referrer),
     });
+}
+
+export async function resolveXtreamDvrStream(
+    db: DatabaseInstance,
+    source: XtreamDvrSource,
+    storedHeaders?: Record<string, string>
+): Promise<ResolvedDvrStream> {
+    const rows = await db
+        .select()
+        .from(schema.playlists)
+        .where(eq(schema.playlists.id, source.playlistId))
+        .limit(1);
+    const row = rows[0];
+    if (!row) {
+        throw new DvrError(
+            DVR_ERROR_CODES.PLAYLIST_NOT_FOUND,
+            'Xtream playlist not found'
+        );
+    }
+
+    const parsed = parseAppPlaylist(row);
+    const urls = await buildAndValidateXtreamUrls(row, parsed, source);
+    const headers = buildXtreamRuntimeHeaders(row, parsed, storedHeaders);
 
     return {
         streamUrl: urls.streamUrl,

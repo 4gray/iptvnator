@@ -208,6 +208,99 @@ function stopFfmpegChild(child: ChildProcess, graceMs: number): () => void {
     };
 }
 
+function collectBoundedStderr(stderr: ChildProcess['stderr']): () => string {
+    let chunks: Buffer[] = [];
+    let totalBytes = 0;
+    stderr?.on('data', (chunk: Buffer | string) => {
+        if (totalBytes >= MAX_STDERR_BYTES) return;
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        const remaining = MAX_STDERR_BYTES - totalBytes;
+        chunks.push(buf.subarray(0, remaining));
+        totalBytes += Math.min(buf.length, remaining);
+    });
+    return () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        chunks = [];
+        return text;
+    };
+}
+
+function attachFfmpegStdoutWriter(
+    stdout: ChildProcess['stdout'],
+    options: FfmpegCaptureOptions,
+    hooks: {
+        isStopRequested: () => boolean;
+        onActivity: () => void;
+        onWriteError: (err: unknown) => void;
+    }
+): () => Promise<void> {
+    let writeChain = Promise.resolve();
+    if (!stdout) {
+        return () => writeChain;
+    }
+    stdout.on('data', (raw: Buffer | string) => {
+        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+        if (buf.length === 0 || hooks.isStopRequested()) return;
+        hooks.onActivity();
+        stdout.pause();
+        writeChain = writeChain
+            .then(async () => {
+                await options.reserveOutput('ts');
+                await options.appendBytes(buf);
+            })
+            .catch((err) => {
+                hooks.onWriteError(err);
+            })
+            .finally(() => {
+                if (!stdout.destroyed) stdout.resume();
+            });
+    });
+    return () => writeChain;
+}
+
+async function finalizeFfmpegOutcome(
+    options: FfmpegCaptureOptions,
+    outcome: {
+        bytesWritten: number;
+        writeError: unknown;
+        timedOut: boolean;
+        stopRequested: boolean;
+        spawnError: unknown;
+        exitCode: number | null;
+        stderrText: string;
+    }
+) {
+    const partialStatus = outcome.bytesWritten > 0 ? 'interrupted' : 'failed';
+    if (outcome.writeError) {
+        return await options.finalizeOutcome(partialStatus, outcome.writeError);
+    }
+    if (outcome.timedOut) {
+        return await options.finalizeOutcome(
+            partialStatus,
+            new DvrError(
+                DVR_ERROR_CODES.STREAM_UNREACHABLE,
+                'FFmpeg stream inactivity timeout'
+            )
+        );
+    }
+    if (outcome.stopRequested) {
+        return await options.finalizeOutcome(
+            outcome.bytesWritten > 0 ? 'completed' : 'failed'
+        );
+    }
+    if (outcome.spawnError || (outcome.exitCode !== null && outcome.exitCode !== 0)) {
+        const classified = classifyFfmpegError(
+            outcome.stderrText,
+            outcome.exitCode,
+            outcome.spawnError
+        );
+        return await options.finalizeOutcome(partialStatus, classified);
+    }
+    return await options.finalizeOutcome(
+        outcome.bytesWritten > 0 ? 'completed' : 'failed'
+    );
+}
+
 export async function runFfmpegCapture(options: FfmpegCaptureOptions) {
     const args = buildFfmpegArgs({
         streamUrl: options.streamUrl,
@@ -227,21 +320,12 @@ export async function runFfmpegCapture(options: FfmpegCaptureOptions) {
         windowsHide: true,
         shell: false,
     });
-
     child.stdin?.on('error', () => undefined);
 
-    let stderrChunks: Buffer[] = [];
-    let stderrBytes = 0;
-    child.stderr?.on('data', (chunk: Buffer | string) => {
-        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-        if (stderrBytes >= MAX_STDERR_BYTES) return;
-        const remaining = MAX_STDERR_BYTES - stderrBytes;
-        stderrChunks.push(buf.subarray(0, remaining));
-        stderrBytes += Math.min(buf.length, remaining);
-    });
-
+    const readStderrText = collectBoundedStderr(child.stderr);
     let stopRequested = false;
     let timedOut = false;
+    let writeError: unknown = null;
     let inactivityTimer: ReturnType<typeof setTimeout> | undefined;
     let cleanupStopTimers: (() => void) | undefined;
 
@@ -250,7 +334,6 @@ export async function runFfmpegCapture(options: FfmpegCaptureOptions) {
             cleanupStopTimers = stopFfmpegChild(child, graceMs);
         }
     };
-
     const resetInactivity = () => {
         if (inactivityTimer !== undefined) clearTimeout(inactivityTimer);
         inactivityTimer = setTimeout(() => {
@@ -259,7 +342,6 @@ export async function runFfmpegCapture(options: FfmpegCaptureOptions) {
         }, inactivityMs);
         inactivityTimer.unref?.();
     };
-
     const onAbort = () => {
         stopRequested = true;
         triggerStop();
@@ -269,93 +351,39 @@ export async function runFfmpegCapture(options: FfmpegCaptureOptions) {
     resetInactivity();
 
     let spawnError: unknown = null;
-    let exitResult: { code: number | null; signal: NodeJS.Signals | null } | null = null;
-    const closePromise = new Promise<{
-        code: number | null;
-        signal: NodeJS.Signals | null;
-    }>((resolve) => {
+    const closePromise = new Promise<{ code: number | null }>((resolve) => {
         child.once('error', (err) => {
             spawnError = err;
-            resolve({ code: null, signal: null });
+            resolve({ code: null });
         });
-        child.once('close', (code, signal) => {
-            resolve({ code, signal });
-        });
+        child.once('close', (code) => resolve({ code }));
+    });
+    const waitWrites = attachFfmpegStdoutWriter(child.stdout, options, {
+        isStopRequested: () => stopRequested,
+        onActivity: resetInactivity,
+        onWriteError: (err) => {
+            if (!writeError) writeError = err;
+            triggerStop();
+        },
     });
 
-    let writeError: unknown = null;
-    let writeChain = Promise.resolve();
-    const stdout = child.stdout;
-    if (stdout) {
-        stdout.on('data', (raw: Buffer | string) => {
-            const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
-            if (buf.length === 0 || stopRequested) return;
-            resetInactivity();
-            stdout.pause();
-            writeChain = writeChain
-                .then(async () => {
-                    await options.reserveOutput('ts');
-                    await options.appendBytes(buf);
-                })
-                .catch((err) => {
-                    if (!writeError) writeError = err;
-                    triggerStop();
-                })
-                .finally(() => {
-                    if (!stdout.destroyed) stdout.resume();
-                });
-        });
-    }
-
+    let exitResult: { code: number | null } | null = null;
     try {
         exitResult = await closePromise;
-        await writeChain;
+        await waitWrites();
     } finally {
         if (inactivityTimer !== undefined) clearTimeout(inactivityTimer);
         cleanupStopTimers?.();
         options.signal.removeEventListener('abort', onAbort);
     }
 
-    const bytesWritten = options.getBytesWritten();
-    const stderrText = Buffer.concat(stderrChunks).toString('utf8');
-    stderrChunks = [];
-
-    if (writeError) {
-        return await options.finalizeOutcome(
-            bytesWritten > 0 ? 'interrupted' : 'failed',
-            writeError
-        );
-    }
-
-    if (timedOut) {
-        return await options.finalizeOutcome(
-            bytesWritten > 0 ? 'interrupted' : 'failed',
-            new DvrError(
-                DVR_ERROR_CODES.STREAM_UNREACHABLE,
-                'FFmpeg stream inactivity timeout'
-            )
-        );
-    }
-
-    if (stopRequested) {
-        return await options.finalizeOutcome(
-            bytesWritten > 0 ? 'completed' : 'failed'
-        );
-    }
-
-    if (spawnError || (exitResult && exitResult.code !== 0)) {
-        const classified = classifyFfmpegError(
-            stderrText,
-            exitResult?.code ?? null,
-            spawnError
-        );
-        return await options.finalizeOutcome(
-            bytesWritten > 0 ? 'interrupted' : 'failed',
-            classified
-        );
-    }
-
-    return await options.finalizeOutcome(
-        bytesWritten > 0 ? 'completed' : 'failed'
-    );
+    return await finalizeFfmpegOutcome(options, {
+        bytesWritten: options.getBytesWritten(),
+        writeError,
+        timedOut,
+        stopRequested,
+        spawnError,
+        exitCode: exitResult?.code ?? null,
+        stderrText: readStderrText(),
+    });
 }

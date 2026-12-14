@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -38,6 +39,7 @@ import {
 import { ArtPlayerSourceSession } from './art-player-source-session';
 import { ArtPlayerVideoSession } from './art-player-video-session';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugArtPlayer = createDevLogger('ArtPlayer');
 
@@ -46,6 +48,7 @@ Artplayer.AUTO_PLAYBACK_TIMEOUT = 10000;
 @Component({
     selector: 'app-art-player',
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
     ],
@@ -79,13 +82,14 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     readonly nextEpisodeRequested = output<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     readonly playerRoot = viewChild<ElementRef<HTMLElement>>('playerRoot');
     private readonly artplayerContainer =
         viewChild.required<ElementRef<HTMLDivElement>>('artplayer');
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
+    readonly legacyFitSurface = signal<HTMLElement | null>(null);
     private player: Artplayer | null = null;
     private sourceSession: ArtPlayerSourceSession | null = null;
     private videoSession: ArtPlayerVideoSession | null = null;
@@ -95,6 +99,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         } else {
@@ -176,7 +181,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
                 channel.url
             ),
             autoplay: true,
-            type: getArtPlayerVideoType(channel.url),
+            type: getArtPlayerVideoType(channel.url, channel.sourceKind),
             playsInline: true,
             backdrop: true,
             mutex: true,
@@ -187,6 +192,15 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             customType: sourceSession.customType,
         });
         this.player = player;
+        if (!this.sharedControls) {
+            const surface = player.template.$player;
+            // Web fullscreen stays above app chrome and below CDK menus.
+            surface.style.setProperty(
+                '--art-fullscreen-web-index',
+                'calc(var(--app-z-overlay, 1000) - 1)'
+            );
+            this.legacyFitSurface.set(surface);
+        }
         sourceSession.attach(player);
 
         const videoSession = new ArtPlayerVideoSession({
@@ -225,6 +239,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
 
         const player = this.player;
         this.player = null;
+        this.legacyFitSurface.set(null);
         player?.destroy();
     }
 

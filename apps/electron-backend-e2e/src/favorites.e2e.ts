@@ -10,6 +10,7 @@ import {
     clickFirstGridListCard,
     closeElectronApp,
     contentCardByTitle,
+    removeCollectionCard,
     defaultXtreamPassword,
     defaultXtreamUsername,
     expectPathname,
@@ -646,9 +647,7 @@ test.describe('Electron Favorites', () => {
             }
 
             const removedCard = contentCardByTitle(app.mainWindow, titles[0]);
-            await removedCard
-                .getByRole('button', { name: /remove from favorites/i })
-                .click();
+            await removeCollectionCard(removedCard);
             await expect(removedCard).toHaveCount(0);
             const retained = original.filter((row) => row.title !== titles[0]);
             expect(

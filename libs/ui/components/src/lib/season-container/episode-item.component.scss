@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/episode-layout';
 
 // ============================================================================
 // Episode item — list row and grid card of the season container
@@ -245,42 +246,7 @@
 }
 
 .episode-item__action {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--ep-text-secondary);
-    cursor: pointer;
-
-    mat-icon {
-        width: 16px;
-        height: 16px;
-        font-size: 16px;
-        line-height: 16px;
-    }
-
-    &:hover:not(:disabled) {
-        background: var(--ep-action-hover-bg);
-        color: var(--ep-text-primary);
-    }
-
-    &:focus-visible {
-        @include focus-ring.focus-ring-declarations($offset: -2px);
-    }
-
-    &:disabled {
-        cursor: default;
-        opacity: 0.6;
-    }
-
-    &--success,
-    &.episode-item__watched-toggle--watched {
-        color: var(--ep-success);
-    }
+    @include episode-layout.action;
 }
 
 // ============================================================================
@@ -417,21 +383,8 @@
     }
 
     .episode-item__action {
-        width: 30px;
-        height: 30px;
-        color: rgba(242, 244, 248, 0.86);
-
-        &:hover:not(:disabled) {
-            background: rgba(255, 255, 255, 0.14);
-            color: #fff;
-        }
-
-        &--success,
-        &.episode-item__watched-toggle--watched {
-            color: #4ade80;
-        }
+        @include episode-layout.action-on-artwork;
     }
-
     .episode-item__badge {
         // The action pill covers the top-right corner while it is shown.
         transition: opacity 120ms ease;

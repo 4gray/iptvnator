@@ -12,6 +12,10 @@ export * from './lib/dvr-recording.interface';
 export * from './lib/embedded-mpv-session.interface';
 export * from './lib/embedded-mpv-support-watch.util';
 export * from './lib/subtitle-style.util';
+export type {
+    PlayerPictureAdjustmentKey,
+    PlayerPictureAdjustments,
+} from './lib/picture-adjustments.util';
 export * from './lib/zoom-level.util';
 export * from './lib/up-next-timing.util';
 export * from './lib/autoplay-streak.util';
@@ -83,6 +87,7 @@ export * from './lib/season-marker.util';
 export * from './lib/search-text-fold.util';
 export * from './lib/stalker-account-info-dialog-data.interface';
 export * from './lib/title-normalization.util';
+export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';
 export * from './lib/vod-source.interface';
 export * from './lib/vod-source-language.util';
@@ -98,6 +103,7 @@ export * from './lib/xtream-restore-state.util';
 export * from './lib/xtream-favorite.interface';
 export * from './lib/xtream-server-timezone.util';
 export * from './lib/xtream-recently-added.utils';
+export * from './lib/xtream-content-stream-fields';
 export * from './lib/xtream-performance-marker.interface';
 export * from './lib/xtream-serie-details.interface';
 export * from './lib/xtream-serie-item.interface';
@@ -143,3 +149,6 @@ export type {
     ContentCertification,
     AgeRatingDisplay,
 } from './lib/content-certification';
+
+export * from './lib/m3u-favorite-mutation';
+export * from './lib/m3u-history-mutation';

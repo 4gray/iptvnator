@@ -164,7 +164,13 @@ export type StalkerProbeClassification =
 export function classifyStalkerProbeResponse(
     response: unknown
 ): StalkerProbeClassification {
-    if (isStalkerAuthFailureResponse(response)) {
+    // Some reseller panels answer a token-less request with HTTP 200 and an
+    // EMPTY body instead of "Authorization failed." — the handshake in
+    // `confirmFullPortal` decides whether the endpoint is really a portal.
+    if (
+        isStalkerAuthFailureResponse(response) ||
+        (typeof response === 'string' && response.trim() === '')
+    ) {
         return 'auth-required';
     }
 

@@ -1,3 +1,4 @@
+import { videoFitModes, type VideoFitMode } from '../player-controls/video-fit';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -27,6 +28,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { sameTimelineSegments } from '../player-controls/chapter-timeline-segments';
 import { PlayerControlsComponent } from '../player-controls/player-controls.component';
+import {
+    type PictureAdjustmentChange,
+    PlayerPictureSettingsComponent,
+} from '../player-controls/player-picture-settings.component';
 import type {
     PlayerMediaTitle,
     PlayerUpNextItem,
@@ -78,6 +83,7 @@ const RECORDING_MESSAGE_DISMISS_DELAY_MS = 5000;
         MatProgressSpinnerModule,
         MatTooltipModule,
         PlayerControlsComponent,
+        PlayerPictureSettingsComponent,
         TranslatePipe,
     ],
     providers: [EmbeddedMpvControlsAdapter, EmbeddedMpvSessionController],
@@ -130,6 +136,41 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
      */
     private readonly translationsTick = injectTranslationTick();
     readonly controller = inject(EmbeddedMpvSessionController);
+    private readonly videoFitSessionId = computed(() =>
+        this.controller.sessionId()
+    );
+    private readonly videoFitAvailable = computed(
+        () => this.capabilities().videoFit === true
+    );
+    readonly videoFitCommand = computed(() => {
+        if (
+            !this.videoFitSessionId() ||
+            !this.videoFitAvailable() ||
+            !this.videoFitReady()
+        )
+            return null;
+        return (mode: 'original' | 'crop' | 'stretch'): void => {
+            void this.controller.setVideoFit(mode);
+        };
+    });
+    readonly videoFitMode = signal<VideoFitMode>('original');
+    /**
+     * Key for the remembered fit. Multiview players share one fullscreen stage,
+     * so only the primary uses it; companions keep their fit per player root.
+     * ponytail: a companion remount resets to Original; key by slot if that matters.
+     */
+    readonly videoFitOwner = computed(() =>
+        this.multiviewSlot() === 1
+            ? this.fullscreenSurface()
+            : this.playerSurface()
+    );
+    // Linux replaces its MPV process on load; wait until polling confirms IPC readiness.
+    readonly videoFitReady = computed(
+        () =>
+            this.support()?.platform !== 'linux' ||
+            this.session()?.status === 'playing' ||
+            this.session()?.status === 'paused'
+    );
     readonly sharedControls = inject(EmbeddedMpvControlsAdapter);
     private readonly shortcuts = new EmbeddedMpvShortcuts();
     readonly menus = new EmbeddedMpvMenuState();
@@ -431,12 +472,19 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 void this.selectSubtitleTrack(trackId),
             selectSpeed: (speed) => void this.selectSpeed(speed),
             selectAspect: (aspect) => void this.selectAspect(aspect),
+            videoFitMode: this.videoFitMode,
+            selectVideoFit: (mode) => this.selectVideoFit(mode),
             closePanels: () => this.legacyInteractions.closePopovers(),
             playerRoot: () => this.playerRoot()?.nativeElement ?? null,
             revealControls: () => this.legacyInteractions.revealControls(),
         });
 
         this.sharedControls.configure({
+            videoFit: {
+                mode: this.videoFitMode,
+                available: computed(() => this.videoFitCommand() !== null),
+                select: (mode) => this.selectVideoFit(mode),
+            },
             playback: this.playback,
             volumeController: () =>
                 this.sharedVolumeController() ?? this.controller,
@@ -576,6 +624,24 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         effect(() => {
             this.overlayVisibility.overlayActive();
             this.controller.triggerBoundsSync();
+        });
+
+        effect(() => {
+            const owner = this.videoFitOwner();
+            untracked(() =>
+                this.videoFitMode.set(
+                    (owner && videoFitModes.get(owner)) || 'original'
+                )
+            );
+        });
+
+        effect(() => {
+            const command = this.videoFitCommand();
+            const mode = this.videoFitMode();
+            const owner = this.videoFitOwner();
+            // No implicit reset on mount: only replay an explicit choice.
+            if (command && owner && videoFitModes.has(owner))
+                untracked(() => command(mode));
         });
 
         effect(() => {
@@ -791,6 +857,29 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     }
     toggleAspectMenu(): void {
         this.dockPanels.toggle('aspect');
+    }
+    toggleFitMenu(): void {
+        this.dockPanels.toggle('fit');
+    }
+    togglePictureMenu(): void {
+        this.dockPanels.toggle('picture');
+    }
+    /** Native-view picture strip: same store and commands as the panel. */
+    changePicture(change: PictureAdjustmentChange): void {
+        this.legacyInteractions.revealControls(false);
+        this.sharedControls.commands.setPictureAdjustments(
+            change.values,
+            change.commit
+        );
+    }
+
+    /** Native-view fit picker lives in the dock: a CDK menu would hide MPV. */
+    selectVideoFit(mode: VideoFitMode): void {
+        this.videoFitMode.set(mode);
+        const owner = this.videoFitOwner();
+        if (owner) videoFitModes.set(owner, mode);
+        this.menus.close('fit');
+        this.legacyInteractions.scheduleControlsHide();
     }
 
     async selectAudioTrack(trackId: number): Promise<void> {

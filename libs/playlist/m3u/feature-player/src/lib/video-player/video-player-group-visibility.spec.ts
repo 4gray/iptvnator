@@ -120,7 +120,12 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
             supportsRemoteControl: false,
         };
 
-        const catalog = [newsChannel, hiddenChannel, lockedChannel, sportsChannel];
+        const catalog = [
+            newsChannel,
+            hiddenChannel,
+            lockedChannel,
+            sportsChannel,
+        ];
         channels.set(catalog);
         channels$.next(catalog);
         activeChannel.set(newsChannel);
@@ -249,6 +254,24 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
             lockedChannel,
             sportsChannel,
         ]);
+    });
+
+    it('keeps hidden and locked groups out of the fullscreen panel timeline', () => {
+        const names = () =>
+            component.panelTimeline.rows().map((row) => row.name);
+        expect(names()).toEqual([newsChannel.name, sportsChannel.name]);
+
+        lockedGroups.set(new Set());
+        lockVersion.update((v) => v + 1);
+        expect(names()).toEqual([
+            newsChannel.name,
+            lockedChannel.name,
+            sportsChannel.name,
+        ]);
+
+        withholdsEverything.set(true);
+        lockVersion.update((v) => v + 1);
+        expect(names()).toEqual([]);
     });
 
     it('skips hidden and locked groups when zapping via PageUp/PageDown or remote', () => {

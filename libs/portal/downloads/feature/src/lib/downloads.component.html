@@ -128,7 +128,7 @@
                 [heading]="'DOWNLOADS.NOT_AVAILABLE' | translate"
                 [description]="'DOWNLOADS.DESKTOP_ONLY' | translate"
             />
-        } @else if (!playlistsLoaded()) {
+        } @else if (!playlistsLoaded() || showDownloadSkeleton()) {
             <div
                 class="downloads__skeleton"
                 aria-live="polite"
@@ -137,49 +137,15 @@
                 <span class="downloads__sr-only">{{
                     'CHANNELS.LOADING' | translate
                 }}</span>
-                @for (slot of skeletonItems; track slot) {
-                    <div class="downloads__skeleton-row" aria-hidden="true">
-                        <span class="downloads__skeleton-poster"></span>
-                        <span class="downloads__skeleton-copy"></span>
-                        <span class="downloads__skeleton-action"></span>
-                    </div>
-                }
-                <div
-                    class="downloads__skeleton-library"
-                    data-test-id="downloads-library-skeleton"
-                    aria-hidden="true"
-                >
-                    <span class="downloads__skeleton-heading"></span>
-                    <div class="downloads__skeleton-cards">
-                        @for (card of skeletonCards; track card) {
-                            <div class="downloads__skeleton-card">
-                                <span
-                                    class="downloads__skeleton-card-artwork"
-                                ></span>
-                                <span
-                                    class="downloads__skeleton-card-copy"
-                                ></span>
-                            </div>
-                        }
-                    </div>
+                <div class="downloads__skeleton-rows" aria-hidden="true">
+                    @for (slot of skeletonItems; track slot) {
+                        <div class="downloads__skeleton-row">
+                            <span class="downloads__skeleton-poster"></span>
+                            <span class="downloads__skeleton-copy"></span>
+                            <span class="downloads__skeleton-action"></span>
+                        </div>
+                    }
                 </div>
-            </div>
-        } @else if (showDownloadSkeleton()) {
-            <div
-                class="downloads__skeleton"
-                aria-live="polite"
-                aria-busy="true"
-            >
-                <span class="downloads__sr-only">{{
-                    'CHANNELS.LOADING' | translate
-                }}</span>
-                @for (slot of skeletonItems; track slot) {
-                    <div class="downloads__skeleton-row" aria-hidden="true">
-                        <span class="downloads__skeleton-poster"></span>
-                        <span class="downloads__skeleton-copy"></span>
-                        <span class="downloads__skeleton-action"></span>
-                    </div>
-                }
                 <div
                     class="downloads__skeleton-library"
                     data-test-id="downloads-library-skeleton"

@@ -40,7 +40,7 @@ function probeLiveFileSize(filePath: string): Promise<number | null> {
     return probe;
 }
 
-export async function liveFileSizeBytes(
+async function liveFileSizeBytes(
     filePath: string
 ): Promise<number | null> {
     if (!filePath) return null;
@@ -53,6 +53,36 @@ export async function liveFileSizeBytes(
     } finally {
         if (timeout !== undefined) clearTimeout(timeout);
     }
+}
+
+function mapRecordingOptionalFields(row: RecordingRow) {
+    return {
+        sessionId: row.sessionId ?? undefined,
+        recorderKind: row.recorderKind ?? 'mpv',
+        channelLogoUrl: row.channelLogoUrl ?? undefined,
+        playlistId: row.playlistId ?? undefined,
+        playlistName: row.playlistName ?? undefined,
+        sourceType: row.sourceType ?? undefined,
+        epgChannelId: row.epgChannelId ?? undefined,
+        sourceItemKey: row.sourceItemKey ?? undefined,
+    };
+}
+
+function mapRecordingProgramAndTiming(row: RecordingRow) {
+    return {
+        programTitle: row.programTitle ?? undefined,
+        programDescription: row.programDescription ?? undefined,
+        programStart: row.programStart ?? undefined,
+        programStop: row.programStop ?? undefined,
+        scheduledStart: row.scheduledStart ?? undefined,
+        scheduledStop: row.scheduledStop ?? undefined,
+        programs: decodeRecordingPrograms(row.programsJson),
+        errorMessage: row.errorMessage ?? undefined,
+        startedAt: row.startedAt,
+        endedAt: row.endedAt ?? undefined,
+        createdAt: row.createdAt ?? undefined,
+        updatedAt: row.updatedAt ?? undefined,
+    };
 }
 
 export async function decorateRecordingItem(
@@ -76,30 +106,12 @@ export async function decorateRecordingItem(
 
     return {
         id: row.id,
-        sessionId: row.sessionId ?? undefined,
         status: row.status,
-        recorderKind: row.recorderKind ?? 'mpv',
         filePath: row.filePath,
         fileSizeBytes,
         channelName: row.channelName,
-        channelLogoUrl: row.channelLogoUrl ?? undefined,
-        playlistId: row.playlistId ?? undefined,
-        playlistName: row.playlistName ?? undefined,
-        sourceType: row.sourceType ?? undefined,
-        epgChannelId: row.epgChannelId ?? undefined,
-        sourceItemKey: row.sourceItemKey ?? undefined,
-        programTitle: row.programTitle ?? undefined,
-        programDescription: row.programDescription ?? undefined,
-        programStart: row.programStart ?? undefined,
-        programStop: row.programStop ?? undefined,
-        scheduledStart: row.scheduledStart ?? undefined,
-        scheduledStop: row.scheduledStop ?? undefined,
-        programs: decodeRecordingPrograms(row.programsJson),
-        errorMessage: row.errorMessage ?? undefined,
-        startedAt: row.startedAt,
-        endedAt: row.endedAt ?? undefined,
-        createdAt: row.createdAt ?? undefined,
-        updatedAt: row.updatedAt ?? undefined,
+        ...mapRecordingOptionalFields(row),
+        ...mapRecordingProgramAndTiming(row),
         fileAvailability,
     };
 }

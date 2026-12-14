@@ -50,6 +50,7 @@ import {
 } from '../services/database-worker-client';
 import { dvrSchedulerService } from '../services/dvr-scheduler.service';
 import { dvrService } from '../services/dvr.service';
+import { epgReadWorkerClient } from '../services/epg-read-worker-client';
 import type { bootstrapWindowCloseGuard } from '../services/window-close-guard.service';
 import { finishStartupAfterFirstLoad } from './finish-startup';
 import { scheduleDeferredFixPath } from './login-shell-path';
@@ -139,6 +140,7 @@ export async function shutdownDeferredServices(): Promise<void> {
     disposePrivatePlayerIpcEndpoints();
     // Reads can be abandoned on exit so they never delay the writer's drain.
     void epgSearchWorkerClient.shutdown(true).catch(() => undefined);
+    void epgReadWorkerClient.shutdown(true).catch(() => undefined);
     return databaseWorkerClient.drainAndShutdown();
 }
 

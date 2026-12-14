@@ -12,7 +12,7 @@ import { of, Subject } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterOutlet, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import {
@@ -240,6 +240,17 @@ class MockWorkspaceShellFacade {
     cancelXtreamImport = jest.fn();
 }
 
+/**
+ * The context sidebar, the import overlay and the external playback dock sit
+ * in `@defer` blocks, so they appear one async turn after their condition.
+ */
+async function deferredBlocksRendered(
+    fixture: ComponentFixture<unknown>
+): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+}
+
 describe('WorkspaceShellComponent', () => {
     it('creates and renders the shell composition with mocked children', async () => {
         const facade = new MockWorkspaceShellFacade();
@@ -305,6 +316,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(fixture.componentInstance).toBeTruthy();
         expect(
@@ -404,6 +416,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(
             fixture.nativeElement.querySelector(
@@ -413,6 +426,7 @@ describe('WorkspaceShellComponent', () => {
 
         facade.showXtreamImportOverlay.set(true);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(
             fixture.nativeElement.querySelector(
@@ -659,6 +673,10 @@ describe('WorkspaceShellComponent', () => {
             .compileComponents();
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
+        fixture.detectChanges();
+        // Fake timers are on, so `whenStable()` would wait for ever: step
+        // the deferred sidebar block in by hand.
+        await jest.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         const sidebar = () =>
             fixture.nativeElement.querySelector(

@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm';
 import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import * as schema from '../../database/schema';
+import { scheduleDownloadArtworkReconcile } from './download-artwork-runtime';
 import {
     getPartialDownloadPath,
     getPartialDownloadSize,
@@ -178,6 +179,7 @@ export async function persistCompletion(
             updatedAt: sql`CURRENT_TIMESTAMP`,
         })
         .where(eq(schema.downloads.id, task.id));
+    scheduleDownloadArtworkReconcile();
 }
 
 async function persistFinalizationFailure(

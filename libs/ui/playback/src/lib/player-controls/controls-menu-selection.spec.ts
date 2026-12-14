@@ -19,10 +19,12 @@ describe('ControlsMenuSelection', () => {
             setSubtitleStyle: jest.fn(),
             setQualityLevel: jest.fn(),
             setPlaybackSpeed: jest.fn(),
+            setVideoFit: jest.fn(),
             setAspectRatio: jest.fn(),
             toggleRecording: jest.fn(),
             togglePictureInPicture: jest.fn(),
             jumpToLiveEdge: jest.fn(),
+            setPictureAdjustments: jest.fn(),
         };
         revealSticky = jest.fn();
         selection = new ControlsMenuSelection({

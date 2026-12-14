@@ -9,6 +9,7 @@ import express, {
     type Response,
 } from 'express';
 import { installDvrFixture } from './dvr-fixture.js';
+import { installEngineSniffFixture } from './engine-sniff-fixture.js';
 import { installLiveFormatFixture } from './live-format-fixture.js';
 import { resolveXtreamMockPortString } from './mock-port.js';
 import { resetAccount, resetAll } from './data-store.js';
@@ -147,6 +148,7 @@ export function createXtreamMockApp(
     if (!controlEnabled) {
         installLiveFormatFixture(app);
         installDvrFixture(app);
+        installEngineSniffFixture(app);
     }
     installStreamRoutes(app, controlEnabled);
     app.get('/xtream', (request, response, next) => {

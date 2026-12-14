@@ -38,7 +38,7 @@ describe('buildSettingsSectionNavItems', () => {
         return ids;
     }
 
-    it('shows the Profiles section only when the profiles UI is available', () => {
+    it('shows the Profiles section only when the connected server supports profiles', () => {
         const base = {
             supportsEpg: true,
             supportsRemoteControl: true,
@@ -128,9 +128,23 @@ describe('buildSettingsSectionNavItems', () => {
             'remote-control',
             'profiles',
             'server',
+            'storage',
             'backup',
             'about',
         ]);
+    });
+
+    it('shows Storage only where the desktop bridge measures disk usage', () => {
+        const visible = (supportsStorageUsage: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
+                supportsStorageUsage,
+            }).find((item) => item.id === 'storage')?.visible;
+
+        expect(visible(true)).toBe(true);
+        expect(visible(false)).toBe(false);
     });
 
     it('groups the sections and pins About to the footer', () => {

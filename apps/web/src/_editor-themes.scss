@@ -1,0 +1,563 @@
+// Presets from popular editor and terminal colour schemes. Surfaces come from
+// each scheme's own UI palette (a terminal theme has one background); text
+// and accent shades were fitted once to the contrast checks in
+// `m3-theme.spec.ts`, so change them together with that spec.
+@use 'sass:color';
+@use 'sass:list';
+@use 'sass:map';
+@use 'sass:math';
+@use '@angular/material' as mat;
+@use 'dark-variant-themes' as dark-variants;
+
+// shell, rail, content, widget, hover: surface steps; accent-text: the accent
+// as text on its strongest tint; ring: focus ring; on-accent: text on fills;
+// cta-meta: secondary text on the heading-coloured call to action.
+$presets: (
+    'catppuccin-latte': (
+        mode: light,
+        shell: #dce0e8,
+        rail: #dce0e8,
+        content: #e6e9ef,
+        widget: #eff1f5,
+        hover: #dce0e8,
+        heading: #4c4f69,
+        body: #4c4f69,
+        muted: #5c5f77,
+        accent: #8839ef,
+        accent-text: #662bb3,
+        ring: #8738ed,
+        on-accent: #ffffff,
+        cta-meta: #c1c4cf,
+    ),
+    'gruvbox-light': (
+        mode: light,
+        shell: #f2e5bc,
+        rail: #f2e5bc,
+        content: #fbf1c7,
+        widget: #f9f5d7,
+        hover: #ebdbb2,
+        heading: #3c3836,
+        body: #504945,
+        muted: #665c54,
+        accent: #af3a03,
+        accent-text: #8a2e02,
+        ring: #af3a03,
+        on-accent: #ffffff,
+        cta-meta: #afa78d,
+    ),
+    'rose-pine-dawn': (
+        mode: light,
+        shell: #f2e9e1,
+        rail: #f2e9e1,
+        content: #faf4ed,
+        widget: #fffaf3,
+        hover: #f2e9e1,
+        heading: #575279,
+        body: #575279,
+        muted: #625e7c,
+        accent: #a0506a,
+        accent-text: #834257,
+        ring: #a0506a,
+        on-accent: #ffffff,
+        cta-meta: #d1cbd0,
+    ),
+    'catppuccin-mocha': (
+        mode: dark,
+        shell: #11111b,
+        rail: #181825,
+        content: #1e1e2e,
+        widget: #313244,
+        hover: #3b3d50,
+        heading: #cdd6f4,
+        body: #bac2de,
+        muted: #bac2de,
+        accent: #cba6f7,
+        accent-text: #e5d3fb,
+        ring: #cba6f7,
+        on-accent: #100d14,
+        cta-meta: #595c70,
+    ),
+    'tokyo-night': (
+        mode: dark,
+        shell: #16161e,
+        rail: #16161e,
+        content: #1a1b26,
+        widget: #24283b,
+        hover: #292e42,
+        heading: #c0caf5,
+        body: #a9b1d6,
+        muted: #a9b1d6,
+        accent: #7aa2f7,
+        accent-text: #a7c2fa,
+        ring: #7aa2f7,
+        on-accent: #0a0d14,
+        cta-meta: #50546a,
+    ),
+    'dracula': (
+        mode: dark,
+        shell: #191a21,
+        rail: #21222c,
+        content: #282a36,
+        widget: #343746,
+        hover: #44475a,
+        heading: #f8f8f2,
+        body: #d6d8e6,
+        muted: #c0c4d8,
+        accent: #bd93f9,
+        accent-text: #e8d9fd,
+        ring: #caa9fa,
+        on-accent: #0f0c14,
+        cta-meta: #707177,
+    ),
+    'nord': (
+        mode: dark,
+        shell: #242933,
+        rail: #2a303b,
+        content: #2e3440,
+        widget: #353b49,
+        hover: #3b4252,
+        heading: #eceff4,
+        body: #d8dee9,
+        muted: #b8c0ce,
+        accent: #88c0d0,
+        accent-text: #cce4eb,
+        ring: #89c1d0,
+        on-accent: #0b0f11,
+        cta-meta: #676c76,
+    ),
+    'gruvbox-dark': (
+        mode: dark,
+        shell: #1d2021,
+        rail: #1d2021,
+        content: #282828,
+        widget: #32302f,
+        hover: #3c3836,
+        heading: #ebdbb2,
+        body: #d5c4a1,
+        muted: #bdae93,
+        accent: #fe8019,
+        accent-text: #febc85,
+        ring: #fe8420,
+        on-accent: #140a02,
+        cta-meta: #656053,
+    ),
+    'rose-pine': (
+        mode: dark,
+        shell: #191724,
+        rail: #191724,
+        content: #1f1d2e,
+        widget: #26233a,
+        hover: #2a273f,
+        heading: #e0def4,
+        body: #c8c5e0,
+        muted: #a6a2c0,
+        accent: #ebbcba,
+        accent-text: #edc1c0,
+        ring: #ebbcba,
+        on-accent: #130f0f,
+        cta-meta: #636174,
+    ),
+    'monokai': (
+        mode: dark,
+        shell: #1e1f1c,
+        rail: #1e1f1c,
+        content: #272822,
+        widget: #34352d,
+        hover: #3e3d32,
+        heading: #f8f8f2,
+        body: #d6d5c9,
+        muted: #b8b59e,
+        accent: #f92672,
+        accent-text: #fc9dc0,
+        ring: #fb6198,
+        on-accent: #140309,
+        cta-meta: #71716b,
+    ),
+    'catppuccin-frappe': (
+        mode: dark,
+        shell: #232634,
+        rail: #292c3c,
+        content: #303446,
+        widget: #393d51,
+        hover: #414559,
+        heading: #c6d0f5,
+        body: #b5bfe2,
+        muted: #b5bfe2,
+        accent: #ca9ee6,
+        accent-text: #ebdaf6,
+        ring: #d1abe9,
+        on-accent: #100d12,
+        cta-meta: #53586f,
+    ),
+    'catppuccin-macchiato': (
+        mode: dark,
+        shell: #181926,
+        rail: #1e2030,
+        content: #24273a,
+        widget: #363a4f,
+        hover: #3e4259,
+        heading: #cad3f5,
+        body: #b8c0e0,
+        muted: #b8c0e0,
+        accent: #c6a0f6,
+        accent-text: #e8d8fb,
+        ring: #cba8f7,
+        on-accent: #100d14,
+        cta-meta: #555a72,
+    ),
+    'rose-pine-moon': (
+        mode: dark,
+        shell: #232136,
+        rail: #232136,
+        content: #2a273f,
+        widget: #322f48,
+        hover: #393552,
+        heading: #e0def4,
+        body: #c8c5e0,
+        muted: #aeaacb,
+        accent: #ea9a97,
+        accent-text: #f3c6c5,
+        ring: #ea9a97,
+        on-accent: #130c0c,
+        cta-meta: #636077,
+    ),
+    'tokyo-night-storm': (
+        mode: dark,
+        shell: #1f2335,
+        rail: #1f2335,
+        content: #24283b,
+        widget: #292e42,
+        hover: #2f354d,
+        heading: #c0caf5,
+        body: #a9b1d6,
+        muted: #a9b1d6,
+        accent: #7aa2f7,
+        accent-text: #b5cbfb,
+        ring: #7ea5f7,
+        on-accent: #0a0d14,
+        cta-meta: #4f556e,
+    ),
+    'everforest': (
+        mode: dark,
+        shell: #232a2e,
+        rail: #232a2e,
+        content: #2d353b,
+        widget: #343f44,
+        hover: #3d484d,
+        heading: #d3c6aa,
+        body: #c9bfa3,
+        muted: #b2baab,
+        accent: #a7c080,
+        accent-text: #e0e9d3,
+        ring: #afc68b,
+        on-accent: #0d0f0a,
+        cta-meta: #505452,
+    ),
+    'kanagawa': (
+        mode: dark,
+        shell: #16161d,
+        rail: #181820,
+        content: #1f1f28,
+        widget: #2a2a37,
+        hover: #363646,
+        heading: #dcd7ba,
+        body: #c8c093,
+        muted: #a6a69c,
+        accent: #7e9cd8,
+        accent-text: #b8c9ea,
+        ring: #8aa5dc,
+        on-accent: #0a0c11,
+        cta-meta: #5e5c58,
+    ),
+);
+
+// `pick()` without the deprecated Sass function.
+@function pick($condition, $yes, $no) {
+    @if $condition {
+        @return $yes;
+    }
+    @return $no;
+}
+
+@function alpha($color, $amount) {
+    @return color.change($color, $alpha: $amount);
+}
+
+// Whole channels, so mixed colours print as short hex.
+@function _round($c) {
+    @return rgb(
+        math.round(color.channel($c, 'red', $space: rgb)),
+        math.round(color.channel($c, 'green', $space: rgb)),
+        math.round(color.channel($c, 'blue', $space: rgb))
+    );
+}
+
+$_preview-keys: (
+    shell-bg,
+    rail-bg,
+    content-bg,
+    widget-bg,
+    heading-color,
+    muted-color,
+    selection-color
+);
+
+// `--app-*` aliases of one preset, keyed without the prefix. Aliases of
+// another token use var(), so every preset shares one declaration.
+@function _app-tokens($p) {
+    $dark: map.get($p, mode) == dark;
+    $heading: map.get($p, heading);
+    $accent: map.get($p, accent);
+    $widget: map.get($p, widget);
+    $tokens: (
+        shell-bg: map.get($p, shell),
+        rail-bg: map.get($p, rail),
+        content-bg: map.get($p, content),
+        widget-bg: $widget,
+        heading-color: $heading,
+        muted-color: map.get($p, muted),
+        selection-color: $accent,
+        header-bg: var(--app-rail-bg),
+        widget-header-bg: var(--app-widget-bg),
+        card-hover-bg: map.get($p, hover),
+        on-surface: var(--app-heading-color),
+        body-color: map.get($p, body),
+        eyebrow-color: var(--app-muted-color),
+        hover-overlay: alpha($heading, pick($dark, 0.08, 0.06)),
+        search-bg: pick($dark, alpha($heading, 0.05), alpha($widget, 0.8)),
+        search-border: alpha($heading, pick($dark, 0.12, 0.16)),
+        selection-text-color: map.get($p, accent-text),
+        selection-on-color: map.get($p, on-accent),
+        focus-ring: map.get($p, ring),
+        widget-header-border: alpha($heading, pick($dark, 0.07, 0.08)),
+        separator: alpha($heading, 0.16),
+        line-strong: alpha($heading, pick($dark, 0.12, 0.16)),
+        accent-gradient: linear-gradient(
+                135deg,
+                alpha($accent, pick($dark, 0.12, 0.08)),
+                alpha($accent, pick($dark, 0.06, 0.04))
+            ),
+        cta-bg: var(--app-heading-color),
+        cta-meta-fg: map.get($p, cta-meta),
+    );
+
+    @if $dark {
+        @return map.merge(
+            $tokens,
+            (
+                hero-surface: alpha($widget, 0.9),
+                cta-fg: var(--app-content-bg),
+                cta-hover-bg: _round(color.mix(#ffffff, $heading, 50%)),
+                list-selected-fg: var(--app-selection-text-color),
+                popover-backdrop: alpha(map.get($p, shell), 0.5),
+            )
+        );
+    }
+    @return map.merge(
+        $tokens,
+        (
+            hero-surface: alpha($accent, 0.04),
+            cta-fg: var(--app-widget-bg),
+            cta-hover-bg: _round(color.mix($heading, $widget, 85%)),
+            content-shadow: -2px 4px 12px alpha($heading, 0.06),
+            widget-shadow: 0 2px 8px alpha($heading, 0.05),
+            popover-shadow: 0 24px 70px alpha($heading, 0.18),
+            popover-backdrop: alpha($heading, 0.28),
+        )
+    );
+}
+
+// The seven tokens a picker tile draws, or every alias of the preset.
+@mixin palette($p, $preview: false) {
+    @each $name, $value in _app-tokens($p) {
+        @if not $preview or list.index($_preview-keys, $name) {
+            --app-#{$name}: #{$value};
+        }
+    }
+}
+
+// Material tones by mode: the scheme's surfaces where Material draws its
+// surface roles, text tones from its text, the rest interpolated.
+$tones:
+    0, 4, 6, 10, 12, 17, 20, 22, 24, 25, 30, 35, 40, 50, 60, 70, 80, 87, 90, 92,
+    94, 95, 96, 98, 99, 100;
+
+@function neutral($p) {
+    $anchors: pick(
+        map.get($p, mode) == dark,
+        (
+            0: #000000,
+            4: map.get($p, shell),
+            6: map.get($p, rail),
+            10: map.get($p, content),
+            17: map.get($p, widget),
+            22: map.get($p, hover),
+            80: map.get($p, muted),
+            90: map.get($p, heading),
+            100: #ffffff,
+        ),
+        (
+            0: #000000,
+            10: map.get($p, heading),
+            30: map.get($p, muted),
+            90: map.get($p, hover),
+            92: map.get($p, shell),
+            94: map.get($p, content),
+            98: map.get($p, widget),
+            100: #ffffff,
+        )
+    );
+    $ramp: ();
+    @each $tone in $tones {
+        $low: 0;
+        $high: 100;
+        @each $anchor in map.keys($anchors) {
+            @if $anchor <= $tone and $anchor > $low {
+                $low: $anchor;
+            }
+            @if $anchor >= $tone and $anchor < $high {
+                $high: $anchor;
+            }
+        }
+        $share: pick(
+            $high == $low,
+            0%,
+            math.percentage(math.div($tone - $low, $high - $low))
+        );
+        $ramp: map.set(
+            $ramp,
+            $tone,
+            _round(
+                color.mix(
+                    map.get($anchors, $high),
+                    map.get($anchors, $low),
+                    $share
+                )
+            )
+        );
+    }
+    @return $ramp;
+}
+
+// Material system colours as raw values, the way `mat.system-level-colors`
+// names them.
+@function _system-colors($theme) {
+    $internals: map.get($theme, _mat-theming-internals-do-not-access);
+    $palettes: map.get($internals, palettes);
+    @return map.merge(
+        map.get($internals, color-tokens, (mat, theme)),
+        (
+            neutral-variant20: map.get($palettes, neutral-variant, 20),
+            neutral10: map.get($palettes, neutral, 10),
+        )
+    );
+}
+
+// The roles every mode class already sets (see `m3-theme.scss`).
+$_mode-colors: (
+    light: _system-colors(
+            mat.define-theme(
+                (
+                    color: (
+                        theme-type: light,
+                        primary: mat.$azure-palette,
+                        tertiary: mat.$cyan-palette,
+                    ),
+                )
+            )
+        ),
+    dark: _system-colors(
+            mat.define-theme(
+                (
+                    color: (
+                        theme-type: dark,
+                        primary: mat.$azure-palette,
+                        tertiary: mat.$cyan-palette,
+                    ),
+                )
+            )
+        ),
+);
+
+// Every custom property of one preset. Material roles that match its mode
+// class are left out: the preset always sits on that class.
+@function tokens($p) {
+    $mode: map.get($p, mode);
+    $colors: _system-colors(
+        mat.define-theme(
+            (
+                color: (
+                    theme-type: $mode,
+                    primary: dark-variants.palette(
+                            neutral($p),
+                            mat.$cyan-palette
+                        ),
+                    tertiary: mat.$cyan-palette,
+                ),
+            )
+        )
+    );
+    $colors: map.merge(
+        $colors,
+        (
+            primary: map.get($p, pick($mode == dark, accent, accent-text)),
+            on-primary: map.get($p, on-accent),
+        )
+    );
+    $tokens: ();
+    @each $name, $value in $colors {
+        @if $value != map.get($_mode-colors, $mode, $name) {
+            $tokens: map.set($tokens, --mat-sys-#{$name}, $value);
+        }
+    }
+    @each $name, $value in _app-tokens($p) {
+        $tokens: map.set($tokens, --app-#{$name}, $value);
+    }
+    @return $tokens;
+}
+
+// All presets. Declarations shared by every preset of a mode are written once
+// for the group, so each preset carries only its own colours.
+@mixin themes() {
+    @each $mode in (light, dark) {
+        $ids: ();
+        $shared: null;
+        @each $id, $p in $presets {
+            @if map.get($p, mode) == $mode {
+                $ids: list.append($ids, $id);
+                $tokens: tokens($p);
+                @if $shared == null {
+                    $shared: $tokens;
+                } @else {
+                    @each $name, $value in $shared {
+                        @if map.get($tokens, $name) != $value {
+                            $shared: map.remove($shared, $name);
+                        }
+                    }
+                }
+            }
+        }
+        $selectors: ();
+        @each $id in $ids {
+            $selectors: list.append(
+                $selectors,
+                "[data-app-theme='#{$id}']",
+                comma
+            );
+        }
+        #{$selectors} {
+            @each $name, $value in $shared {
+                #{$name}: #{$value};
+            }
+        }
+        @each $id in $ids {
+            [data-app-theme='#{$id}'] {
+                @each $name, $value in tokens(map.get($presets, $id)) {
+                    @if not map.has-key($shared, $name) {
+                        #{$name}: #{$value};
+                    }
+                }
+            }
+        }
+    }
+}

@@ -167,6 +167,36 @@ describe('database worker in a packaged resource layout', () => {
                         limit: 1,
                     })
                 ).toMatchObject({ success: true, result: [] });
+                // "Now playing" runs on the same read-only connection; the
+                // non-ASCII key needs the fold function registered there.
+                expect(
+                    await request(searchWorker, 'DB_GET_CURRENT_EPG_PROGRAMS', {
+                        channelIds: ['synthetic.news', 'Ünknown channel'],
+                        options: {
+                            nowMs: Date.parse('2026-06-21T10:10:00Z'),
+                        },
+                    })
+                ).toMatchObject({
+                    success: true,
+                    result: {
+                        'synthetic.news': {
+                            title: 'Live Bulletin',
+                            start: '2026-06-21T10:00:00.000Z',
+                            stop: '2026-06-21T10:30:00.000Z',
+                        },
+                        'Ünknown channel': null,
+                    },
+                });
+                expect(
+                    await request(worker, 'DB_GET_CURRENT_EPG_PROGRAMS', {
+                        channelIds: ['synthetic.news'],
+                    })
+                ).toMatchObject({
+                    success: false,
+                    error: {
+                        message: 'Operation sent to the wrong SQLite worker',
+                    },
+                });
                 // Allow the former delayed index build to run before checking
                 // the profile through an independent read-write connection.
                 await delay(1_250);

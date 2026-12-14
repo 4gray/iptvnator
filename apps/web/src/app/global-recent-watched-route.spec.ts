@@ -339,7 +339,11 @@ describe('Global watched history route', () => {
         );
         expect(full?.textContent).toContain('Night Atlas');
         expect(full?.textContent).not.toContain('Harbour Signal');
-        expect(full?.querySelector('button')).toBeNull();
+        expect(
+            full?.querySelector(
+                'button:not([data-test-id="collection-item-actions"])'
+            )
+        ).toBeNull();
         expect(
             TestBed.inject(WorkspaceBackNavigationService).target()
         ).not.toBeNull();

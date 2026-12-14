@@ -693,7 +693,7 @@ too. A spec test scans the generator sources for `Date.now`, `new Date()`,
 | Rows                 | Default spec                                                                                                                                                                            |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `playlists`          | 182: 120 Xtream portals, 22 Stalker portals (three live favorites and one recent item each in the row's JSON columns), 40 M3U sources                                                   |
-| M3U payloads         | 4 sources of 30,000 channels and 36 of 2,000 (192,000 channels, about 86 MB of `payload` JSON); every third source has two favorite channels, so the dashboard parses its payload       |
+| M3U payloads         | 4 sources of 30,000 channels and 36 of 2,000 (192,000 channels, about 86 MB of JSON in `playlist_payloads`, where the desktop app keeps M3U documents); every third source has two favorite channels, so the dashboard parses its payload |
 | `categories`         | 130 per portal (60 live, 40 movies, 30 series), 15,600 in all                                                                                                                           |
 | `content`            | 20,000 per portal, split 20/60/20 live/movie/series over the type's categories: 2,400,000 rows, each through the title FTS triggers                                                     |
 | `favorites`          | 300 durable favorites (live, movie, series in turn) with `content_id` resolved, over the portals                                                                                        |
@@ -890,6 +890,27 @@ which J1's profile never showed and the settle window's `lateShifts` name.
 The pre-fix build read 34 bridge calls and 20-23 ticks (zone.js) before the
 first card. No baseline is added by this measurement: values come from the
 runner, and the journey has to show stable runner numbers first.
+
+Re-measured on 2026-12-10 (`master` at `869f29435`, the same Mac, load
+average 2-7, five measured iterations), after #2454, #2476 and #2477:
+
+| P50 / P90, ms               | 2026-10-15    | 2026-12-10 |
+| --------------------------- | ------------- | ---------- |
+| `loadToFirstDbResponseMs`   | 107 / 131     | 38 / 41    |
+| `playlistMetasMs`           | 12 / 32       | 5 / 6      |
+| `spawnToFirstCardMs`        | 914 / 1,060   | 536 / 546  |
+| `playbackPositionsSpanMs`   | 478 / 1,210   | 14 / 16    |
+| `firstCardToRailsSettledMs` | 1,398 / 1,550 | 161 / 166  |
+| `spawnToRailsSettledMs`     | 2,369 / 2,580 | 703 / 706  |
+
+The queue of full payload reads is gone: the M3U favorites come from 14
+`dbGetAppPlaylistFavoriteChannels` calls (140 to 240 ms after the load),
+`dbGetAppPlaylist` is called 23 times, of which the nine that overlap them
+end by 275 ms, seven more take 1-3 ms each by 305 ms, and seven run one
+every 200 ms afterwards at 1-2 ms each (small rows, not M3U documents).
+`dbGetAllGlobalFavorites` ends 260 ms after the load instead of 1.0 s. The
+candidate thread named above is closed on this profile; its largest M3U
+document is 13 MB, so it says nothing about sources of 100,000 channels.
 
 ### CI cost
 
@@ -1509,6 +1530,28 @@ without that rule read 1,098,535 for the same build. Of the CDK, the overlay, sc
 portal chunks (about 78 KB) stay through the `FullscreenOverlayContainer`
 provider in `app.config.ts`, whose token lives in the overlay chunk.
 
+Household profiles phase 2 (#2224) raised the baseline to 1,201,583 bytes.
+`master` had reached 1,200,298, 3 bytes under its limit, and phase 2 adds
+1,285 bytes of startup code that cannot wait for a lazy chunk: the picker
+guard's start preference and kids-profile flag, the parental lock held on for
+a kids profile before the first catalog read, and the active personal scope
+that every store reads. The rest loads on demand: the rail's profile switcher
+is a small stand-in at startup and loads with the server connection, and the
+picker, PIN prompts and the switch itself load when used.
+
+The Xtream store left the initial bundle in December 2026, 1,205,656 to
+1,129,101 bytes (-76,555) on a local production build of `master` aaf3b8ef,
+and the baseline follows that measurement. Startup imported the
+`@iptvnator/portal/xtream/data-access` barrel from `app.config.ts`, the
+activity-sync providers and the playback-position service, and the barrel
+re-exports `XtreamStore`, whose top-level `signalStore()` call esbuild cannot
+drop; the parental-lock enforcement service also injected the store. Startup
+now imports the data source providers through
+`@iptvnator/portal/xtream/data-access/data-sources`, and each `XtreamStore`
+registers itself with `ParentalLockXtreamCatalogs`, which the enforcement
+service reads instead. This is a loading-boundary change with no new
+user-facing behavior.
+
 The OS file-open listener also stays eager so startup files cannot be lost,
 but it imports the file-import adapter only after receiving a valid request.
 `PlaylistFileImportService` is shared with the lazy picker and drop zone;
@@ -1530,6 +1573,57 @@ The app shell keeps the EPG progress listener on the startup path through a
 dedicated entry point. The XMLTV fetch and lookup service loads on demand from
 startup imports and M3U effects. M3U imports carry the source revision across
 that load so removed XMLTV sources stay retired.
+
+### Side-effect-free libraries
+
+`libs/package.json` and the package manifests below it declare
+`"sideEffects": false`. Without it the bundler must assume that every module
+a library's `index.ts` re-exports does something when it loads, so one import
+from `@iptvnator/ui/components` kept every component of that library in the
+importing chunk. With it, a library module is bundled only where one of its
+bindings is used. On the commit that added the flag this removed 24,350 bytes
+from this counter and about 643 KB of JavaScript from the lazy shell and
+dashboard chunks, which the counter does not see but the browser fetches
+before the first card.
+
+The flag is a promise that no library module is needed for its import-time
+effect alone. `pnpm run libs:side-effects:validate` (CI) keeps it: it rejects
+a manifest under `libs/` without the flag, a bare import of a workspace
+module, and a statement that runs at import time in a runtime library source.
+Put such an effect in an exported function that the consumer calls.
+The check is syntactic and does not look into initializers: a top-level
+`const registration = register()` or a static class field passes it, and the
+bundler drops that module with its registration when none of its exports is
+used. A declaration whose initializer changes shared state needs the same
+exported function.
+
+### Click-only code off the first screen
+
+The renderer counter does not see the lazy shell and dashboard chunks, but
+the browser fetches them before the first dashboard card. Code that only a
+click, a key or a later route needs stays out of them: dialogs open through
+a local function that imports the component (`openPlaylistInfoDialog()`, the
+shortcuts dialog), and shell regions that are empty on the dashboard sit in
+`@defer` blocks (the source switcher list, the import overlay, the external
+playback dock). The context sidebar is the exception: its `<aside>` renders
+with the route, so the layout width is there in the first frame, and only
+the panel inside it is deferred. Deferring the whole sidebar shifted the
+sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
+open-source journey). The route context panel of the portal routes is not a
+`@defer` block either: a deferred block renders one async turn after it is
+created, which added a change-detection tick to the open-source journey.
+The Xtream and Stalker routes await `WorkspaceContextPanelLoader` next to
+their own chunk (`withContextPanel()` in the web app routes) and the sidebar
+renders the panel through `NgComponentOutlet`, so it is loaded before the
+portal route renders and paints in the same pass.
+
+Two traps undo that. A component or pipe used only inside `@defer` is loaded
+through a dynamic import of its import path: from a library barrel that pulls
+the whole library into one chunk, from a package such as `@ngx-translate/core`
+it keeps the whole package in the initial files. Import such a component
+through a file-level entry (`@iptvnator/ui/components/external-playback-dock`)
+and use such a pipe outside the block. And `prefetch on idle` fires before the
+first card, so it does not keep anything off the first screen.
 
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
@@ -2094,6 +2188,146 @@ The weekly `performance-ratchet.yml` run measures `master` three times and
 opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
 audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
+
+## J4 on a large library (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`
+runs `search-large`: J4's typed search and record
+(`measureSearchJourney`, `toSearchIterationRecord`) on the large-library
+profile of `launch-large`, whose 40 M3U playlists hold 192,000 channels.
+J4's own profile has four M3U channels, so it cannot see the M3U arm of
+global search. The query is `29999`: it matches one channel in each of the
+four 30,000-channel playlists and no Xtream title, so the scan cannot stop
+early at the 5,000-match limit.
+
+Before the iterations `search-large-index-seed.ts` builds the profile's
+M3U search index with the app's own builder (under Electron as Node, like
+the profile generator): the app builds it in the background two seconds
+after the first search, which an iteration never reaches. With
+`IPTVNATOR_DISABLE_M3U_SEARCH_INDEX=1` the step is skipped and the run
+measures the document scan. `evidence.searchIndex` of every iteration says
+which (`{ disabled: true }` or the built playlists and channels).
+
+The number to read is `evidence.finalQuery.durationMs`, the
+`dbGlobalSearch` call of the final term; `lastKeystrokeToSettledMs`
+contains it plus the 300 ms debounce. Both are wall-clock: the scan's work
+is parsing in the worker, which no deterministic counter of the harness
+sees (`renderer.sqlStatementsPerSearch` is the same either way). The
+journey is skipped by the default `journeys` target unless
+`IPTVNATOR_JOURNEY_SEARCH_LARGE=1`; it is not in PR CI or the ratchet.
+Results: [M3U channel search index](m3u-playlist-module.md#m3u-channel-search-index-electron).
+
+## M3U favorite mutation baseline (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites`
+runs `m3u-favorite-mutation-<size>-<add|remove>` for 1k, 10k, 50k and
+100k channels. It uses the existing synthetic M3U generator (1k is the
+first 1,000 entries of its 10k fixture), native import, an isolated profile,
+and the performance build. One neighboring favorite is seeded through the
+UI; its write acknowledgement and idle are awaited before opening the diagnostic
+connection. Each iteration starts a fresh process and profile copy, opens the source,
+adds the first channel, removes it, checks SQLite through a separate
+connection, then restarts to verify durability. Default: one warm-up and
+five measured iterations per size. `IPTVNATOR_M3U_FAVORITES_SIZE=1000` and
+`IPTVNATOR_JOURNEY_MEASURED_ITERATIONS=1` select a smoke run; its results are
+not the full baseline.
+`IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` runs the same build with M3U
+documents kept in the playlists row; each iteration records it as
+`evidence.payloadTableKillSwitch`.
+
+The principal counter, `renderer.fullPlaylistTransfersPerMutation`, counts
+complete playlist envelopes crossing the renderer/main boundary in either
+direction. `renderer.fullPlaylistItemsTransferred` counts their items.
+The test-only preload observes public `ipcMain.handle` registrations; it
+never serializes catalogs to measure size. It also observes the existing
+redacted renderer API success trace. No application handlers are replaced
+with synthetic results. There is no production instrumentation change.
+
+The observation starts before the click after 500 ms without database
+activity and no database request in flight. Calls before the renderer click
+invalidate the record. It ends after write acknowledgement and another
+500 ms database quiet period, so follow-up reads are included. These
+synthetic channels have no artwork or EPG. The test records the actual DOM
+click timestamp, icon DOM update, successful write-handler return (commit
+acknowledgement), and receipt of the renderer's successful write trace in
+main. The latter is an upper bound on renderer acknowledgement, not its
+exact timestamp. `clickToDatabaseWorkEndMs` uses the last observed DB-handler
+return, excluding the trailing quiet wait. Icon DOM update does not establish that a frame was painted.
+Missing, rejected, unfinished or ambiguous writes fail the run; an optimistic
+icon alone is insufficient. Payload item hashes, favorite membership/order
+and history are checked outside timing in a disposable diagnostic worker;
+its exit is awaited so parsing does not pollute the measured main V8 heap. The summary retains raw iterations;
+use median and range, not a five-sample percentile as tail-latency evidence.
+
+CPU is the Electron main **process** CPU delta from arming to write return
+(including worker threads). Main RSS is sampled every 10 ms until the success
+trace arrives; it is not an exact peak. Main/renderer timer delays are
+responsiveness proxies, not frame times. Renderer delay sampling ends when
+the test observes the acknowledgement. Worker queue time and renderer peak
+RSS are explicitly unavailable. Trace, timers and test-driver overhead are
+present in every run; comparisons must use the identical harness/settings.
+
+Normal-app WAL file allocation is retained as diagnostic evidence, not disk
+bytes written. Separately, after timing, an online backup is opened with
+`journal_mode=WAL`, `wal_autocheckpoint=0`, and `wal_checkpoint(TRUNCATE)`
+before each operation. That probe updates only the existing `favorites`
+column: add, equal-length replacement, then remove. It tests SQLite record
+rewrite cost for a narrow update; it does **not** measure the application's
+end-to-end mutation latency. Neither diagnostic
+alters the measured application's PRAGMAs.
+
+This journey is skipped by the default `journeys` target unless
+`IPTVNATOR_JOURNEY_M3U_FAVORITES=1`. The dedicated target sets the flag;
+no full benchmark is added to PR CI or the ratchet. The extraction and
+failure-mode specs run in `electron-backend-e2e:test-performance-harness`;
+run that target and `typecheck:spec electron-backend-e2e` when changing the
+probe. A local macOS baseline is evidence only; it cannot change the Linux
+ratchet thresholds. Baseline instrumentation and the first optimization can
+share a PR with separate commits and a before/after table.
+
+For a paired comparison, set `IPTVNATOR_M3U_FAVORITES_BASE_MAIN` to the
+absolute `dist/apps/electron-backend/main.js` path of a separately installed
+and built baseline checkout. The candidate target builds its own version;
+both use the same probe and seed profile. Each warm-up/measured round launches
+both builds in alternating order; summary IDs gain `-base` / `-candidate` and
+include the main artifact hash/path. The probe recognizes either the legacy
+upsert acknowledgement or `DB_MUTATE_M3U_FAVORITES` plus its matching renderer
+success trace. Transfer counting and the click/quiet boundaries are unchanged.
+The ordinary one-build run can also exercise the kill switch by passing
+`IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES=1`.
+
+
+### Local compact-favorites comparison (2026-12-09)
+
+Paired run `20261209T090444Z`, baseline `c8ec1a102`, candidate `aa6b5966d`,
+common master `b9a051433`. Apple M5 Pro (15 logical CPUs, 48 GiB), Darwin 27
+arm64, Electron 43.9.1, SQLite 3.54.1. One warm-up and five measured iterations
+per build/size, alternating build order, identical synthetic profiles/probes.
+The counter `renderer.fullPlaylistTransfersPerMutation` was **2 → 0** in all
+40 measured mutations per build; transferred catalog items were **2 × N → 0**.
+DB calls were **9 → 8**. Wall-clock medians below are local evidence, not CI limits.
+
+| Channels | Add: baseline → compact, ms | Remove: baseline → compact, ms |
+| ---: | ---: | ---: |
+| 1,000 | 23.6 → 8.9 | 24.4 → 10.8 |
+| 10,000 | 147.1 → 23.6 | 143.4 → 27.0 |
+| 50,000 | 772.9 → 87.5 | 755.6 → 84.1 |
+| 100,000 | 1697.2 → 164.6 | 1645.6 → 165.4 |
+
+These times are click to successful write-handler return, not physical fsync.
+At 100k, median renderer timer delay fell from 447.9/452.5 ms (add/remove)
+to 1.0/1.1 ms. Main-process CPU to commit fell from 978.3/927.5 ms to
+173.7/164.0 ms; sampled main RSS is diagnostic, not an exact application peak.
+Three favorite-channel projections still read/parse the catalog. Total DB work
+ends at 309.3/298.1 ms for compact add/remove; it remains size-dependent.
+The isolated favorites-only UPDATE still produces 50,016,832 WAL bytes at
+100k for add/remove (4,152 for equal-length replacement). Storage is unchanged.
+
+An earlier paired attempt stopped during baseline 100k seed preparation with
+a native SQLite SIGBUS in WAL/mmap work, before that size's measurements.
+Seed diagnostics now wait for successful write acknowledgement and idle;
+the complete paired series was rerun. The precise native crash cause remains
+unconfirmed. Timed probes and counter extraction were not changed by this repair.
 
 ## Adding a counter
 

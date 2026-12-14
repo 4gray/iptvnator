@@ -35,3 +35,11 @@
         display: none;
     }
 }
+
+// Opt in when a compact detail header needs a second row of actions.
+@container detail (max-width: 640px) {
+    :host(.compact-actions-start) .section-header__end {
+        flex-basis: 100%;
+        margin-left: 0;
+    }
+}

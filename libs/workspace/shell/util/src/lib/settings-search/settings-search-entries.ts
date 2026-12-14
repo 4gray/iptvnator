@@ -1,4 +1,6 @@
+import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
+import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
 import { SettingsSearchEntry } from './settings-search.types';
 
 const DASHBOARD_KEYWORDS = ['dashboard', 'home', 'rail', 'row'];
@@ -25,6 +27,12 @@ function dashboardRail(
  * settings page itself. A unit test in the web app checks this list against
  * the `data-setting-id` anchors in the section templates.
  */
+// One line keeps this file under the max-lines limit.
+const EDITOR_THEME_NAMES =
+    'catppuccin, tokyo night, dracula, nord, gruvbox, rose pine, monokai, everforest, kanagawa'.split(
+        ', '
+    );
+
 export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     {
         id: 'language',
@@ -56,6 +64,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['channel name', 'country', 'prefix', 'tag'],
     },
     {
+        id: 'collection-scope',
+        section: 'general',
+        labelKey: 'SETTINGS.COLLECTION_SCOPE',
+        descriptionKey: 'SETTINGS.COLLECTION_SCOPE_DESCRIPTION',
+        keywords: ['favorites', 'recent', 'history', 'watched', 'sources'],
+    },
+    {
         id: 'portal-connectivity-guard',
         section: 'general',
         labelKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD',
@@ -84,6 +99,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'night owl',
             'black oled',
             'high contrast',
+            ...EDITOR_THEME_NAMES,
             'accessibility',
             'appearance',
             'color',
@@ -323,6 +339,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['android', 'layout', 'diagnostics', 'debugging', 'reset'],
         requires: ['android-settings'],
     },
+    ...STORAGE_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'import-export-data',
         section: 'backup',
@@ -330,22 +347,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.IMPORT_EXPORT_DATA_DESCRIPTION',
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
-    {
-        id: 'profiles-enabled',
-        section: 'profiles',
-        labelKey: 'SETTINGS.PROFILES.ENABLED',
-        descriptionKey: 'SETTINGS.PROFILES.ENABLED_DESCRIPTION',
-        keywords: ['profiles', 'household', 'family', 'kids', 'users'],
-        requires: ['profiles'],
-    },
-    {
-        id: 'profiles-start',
-        section: 'profiles',
-        labelKey: 'SETTINGS.PROFILES.START',
-        descriptionKey: 'SETTINGS.PROFILES.START_DESCRIPTION',
-        keywords: ['profiles', "who's watching", 'picker', 'startup', 'last'],
-        requires: ['profiles'],
-    },
+    ...PROFILES_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'source-server',
         section: 'server',

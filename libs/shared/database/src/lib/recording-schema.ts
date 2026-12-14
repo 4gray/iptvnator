@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type Database from 'better-sqlite3';
 
 // No unique index: re-recording the same channel is a normal workflow, and
@@ -133,3 +135,80 @@ export function ensureRecordingsDvrSchema(sqliteDb: Database.Database): void {
         }
     })();
 }
+
+// Live-TV recordings table. Rows are created by the embedded-MPV and desktop
+// DVR recorders, not by the download queue; playlist_id has no FK on purpose so
+// recordings outlive the deletion of their source playlist.
+export const recordings = sqliteTable(
+    'recordings',
+    {
+        id: integer('id').primaryKey({ autoIncrement: true }),
+        // Transient embedded-MPV session id, correlation/debugging only.
+        sessionId: text('session_id'),
+        // PID of the process that opened the recording. Startup recovery uses
+        // it to leave rows owned by another live instance alone
+        // (IPTVNATOR_ALLOW_MULTIPLE_INSTANCES).
+        ownerPid: integer('owner_pid'),
+        status: text('status', {
+            enum: [
+                'scheduled',
+                'recording',
+                'completed',
+                'interrupted',
+                'failed',
+            ],
+        })
+            .notNull()
+            .default('recording'),
+        recorderKind: text('recorder_kind', {
+            enum: ['mpv', 'dvr-manual', 'dvr-scheduled'],
+        })
+            .notNull()
+            .default('mpv'),
+        filePath: text('file_path').notNull(),
+        fileSizeBytes: integer('file_size_bytes'),
+        // Metadata snapshot captured at recording start (EPG is
+        // time-sensitive; it cannot be reconstructed after the fact).
+        channelName: text('channel_name').notNull(),
+        channelLogoUrl: text('channel_logo_url'),
+        playlistId: text('playlist_id'),
+        playlistName: text('playlist_name'),
+        sourceType: text('source_type', {
+            enum: ['m3u', 'xtream', 'stalker'],
+        }),
+        epgChannelId: text('epg_channel_id'),
+        programTitle: text('program_title'),
+        programDescription: text('program_description'),
+        programStart: text('program_start'),
+        programStop: text('program_stop'),
+        // Stop-time enrichment: JSON array of program snapshots overlapping
+        // [started_at, ended_at] (a recording can span program boundaries).
+        programsJson: text('programs_json'),
+        errorMessage: text('error_message'),
+        startedAt: text('started_at').notNull(),
+        endedAt: text('ended_at'),
+        // M3U only; NULL for Xtream/Stalker & MPV.
+        streamUrl: text('stream_url'),
+        // JSON filtered by STORED_HEADER_ALLOWLIST.
+        requestHeaders: text('request_headers'),
+        dvrSourceJson: text('dvr_source_json'),
+        scheduledStart: text('scheduled_start'),
+        scheduledStop: text('scheduled_stop'),
+        recordingDirectory: text('recording_directory'),
+        sourceItemKey: text('source_item_key'),
+        createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+        updatedAt: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
+    },
+    (table) => ({
+        statusIdx: index('recordings_status_idx').on(table.status),
+        filePathIdx: index('recordings_file_path_idx').on(table.filePath),
+        playlistIdx: index('recordings_playlist_idx').on(table.playlistId),
+        scheduledStartIdx: index('recordings_scheduled_start_idx').on(
+            table.status,
+            table.scheduledStart
+        ),
+    })
+);
+
+export type Recording = typeof recordings.$inferSelect;
+export type NewRecording = typeof recordings.$inferInsert;

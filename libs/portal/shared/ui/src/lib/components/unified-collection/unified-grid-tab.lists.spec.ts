@@ -10,6 +10,7 @@ import {
     WorkspaceFavoriteFoldersPanel,
 } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
+import { CollectionItemActionsComponent } from '../collection-item-actions/collection-item-actions.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 
 const movie = (id: number, name: string) =>
@@ -75,6 +76,17 @@ describe('UnifiedGridTabComponent favorite lists', () => {
                     ],
                 },
             })
+            .overrideComponent(CollectionItemActionsComponent, {
+                remove: { imports: [TranslatePipe] },
+                add: {
+                    imports: [
+                        MockPipe(
+                            TranslatePipe,
+                            (value: string | null | undefined) => value ?? ''
+                        ),
+                    ],
+                },
+            })
             .compileComponents();
 
         fixture = TestBed.createComponent(UnifiedGridTabComponent);
@@ -85,29 +97,42 @@ describe('UnifiedGridTabComponent favorite lists', () => {
         fixture.debugElement
             .queryAll(By.css('.card-info h3'))
             .map((element) => element.nativeElement.textContent.trim());
-    const query = (selector: string) =>
-        fixture.debugElement.query(By.css(selector));
-
-    it('shows no list controls outside global favorites', () => {
+    /** Opens the first poster's ⋮ menu; its items render in the overlay. */
+    const openFirstMenu = async () => {
+        (
+            fixture.nativeElement.querySelector(
+                '[data-test-id="collection-item-actions"]'
+            ) as HTMLButtonElement
+        ).click();
         fixture.detectChanges();
-        expect(query('[data-test-id="favorite-item-lists"]')).toBeNull();
-        expect(query('[data-test-id="favorite-first-list"]')).toBeNull();
+        await fixture.whenStable();
+    };
+    const overlay = (selector: string) =>
+        document.querySelector(`.cdk-overlay-container ${selector}`);
+
+    it('shows no list controls outside global favorites', async () => {
+        fixture.detectChanges();
+        await openFirstMenu();
+        expect(
+            overlay('[data-test-id="collection-item-remove"]')
+        ).not.toBeNull();
+        expect(overlay('[data-test-id="favorite-item-lists"]')).toBeNull();
         expect(store.load).not.toHaveBeenCalled();
     });
 
-    it('offers the first list, then filters the grid from the shell panel', async () => {
+    it('offers "Add to list" in the poster menu, then filters the grid from the shell panel', async () => {
         fixture.componentRef.setInput('enableLists', true);
+        fixture.componentRef.setInput('showListsRail', true);
         fixture.detectChanges();
         // The load defers a microtask so a profile switch can cancel it.
         await fixture.whenStable();
         fixture.detectChanges();
         expect(store.load).toHaveBeenCalled();
-        expect(query('[data-test-id="favorite-first-list"]')).not.toBeNull();
-        expect(
-            fixture.debugElement.queryAll(
-                By.css('[data-test-id="favorite-item-lists"]')
-            )
-        ).toHaveLength(2);
+        await openFirstMenu();
+        expect(overlay('[data-test-id="favorite-item-lists"]')).not.toBeNull();
+        (
+            document.querySelector('.cdk-overlay-backdrop') as HTMLElement
+        )?.click();
 
         memberships.set(ITEMS[1].uid, ['weekend']);
         lists.set([{ id: 'weekend', name: 'Weekend' }]);
@@ -124,10 +149,9 @@ describe('UnifiedGridTabComponent favorite lists', () => {
         panel?.onSelect('weekend');
         fixture.detectChanges();
         expect(titles()).toEqual(['Synthetic two']);
-        expect(
-            query('[data-test-id="favorite-list-heading"]').nativeElement
-                .textContent
-        ).toContain('Weekend');
+        expect(fixture.componentInstance.lists()?.currentList()?.name).toBe(
+            'Weekend'
+        );
 
         panel?.onSelect('unfiled');
         fixture.detectChanges();
@@ -137,11 +161,22 @@ describe('UnifiedGridTabComponent favorite lists', () => {
     it('takes the panel down with the grid', () => {
         lists.set([{ id: 'weekend', name: 'Weekend' }]);
         fixture.componentRef.setInput('enableLists', true);
+        fixture.componentRef.setInput('showListsRail', true);
         fixture.detectChanges();
         const panel = TestBed.inject(WorkspaceFavoriteFoldersPanel);
         expect(panel.state()?.kind).toBe('lists');
 
         fixture.destroy();
         expect(panel.state()).toBeNull();
+    });
+
+    it('keeps the lists out of the shell rail on Recently viewed', () => {
+        lists.set([{ id: 'weekend', name: 'Weekend' }]);
+        fixture.componentRef.setInput('mode', 'recent');
+        fixture.componentRef.setInput('enableLists', true);
+        fixture.detectChanges();
+        expect(
+            TestBed.inject(WorkspaceFavoriteFoldersPanel).state()
+        ).toBeNull();
     });
 });

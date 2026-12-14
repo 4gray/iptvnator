@@ -1,4 +1,4 @@
-import { activePersonalScope } from '@iptvnator/services/profiles';
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 

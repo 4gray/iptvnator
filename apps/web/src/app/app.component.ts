@@ -1,6 +1,7 @@
 import { startAppMenuActions } from './services/app-menu-actions';
 import {
     Component,
+    DestroyRef,
     effect,
     inject,
     Injector,
@@ -39,7 +40,6 @@ import { AppDateLocaleService } from './app-date-locales';
 import { SettingsService } from './services/settings.service';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
-import { DvrCloseGuardService } from './services/dvr-close-guard.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';
 import { AppUpdateNotificationPanelComponent } from './app-update-notification-panel.component';
 import { AppStartupStatusComponent } from './app-startup-status.component';
@@ -76,9 +76,6 @@ import { SourceSyncStatusComponent } from './source-sync-status.component';
 })
 export class AppComponent implements OnInit {
     readonly routeReady = signal(false);
-    get isElectron() {
-        return this.runtime.isElectron;
-    }
     get usesCustomWindowControls() {
         return this.runtime.usesCustomWindowControls;
     }
@@ -91,7 +88,6 @@ export class AppComponent implements OnInit {
     private settingsStore = inject(SettingsStore);
     private readonly epgSources = inject(EpgSourceSettingsService);
     private playbackKeepAwake = inject(PlaybackKeepAwakeService);
-    private readonly dvrCloseGuard = inject(DvrCloseGuardService);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly parentalLockEnforcement = inject(
         ParentalLockEnforcementService
@@ -129,7 +125,7 @@ export class AppComponent implements OnInit {
         // Keep the display awake while a built-in player is playing video
         // (Electron powerSaveBlocker / PWA Screen Wake Lock, issue #1095).
         this.playbackKeepAwake.start();
-        this.dvrCloseGuard.start();
+        this.startDvrCloseGuard();
 
         // Parental lock: load the PIN hash and lock store, then keep the
         // in-memory catalogs in step with lock/unlock (issue #285).
@@ -157,6 +153,28 @@ export class AppComponent implements OnInit {
                 }
             });
         }
+    }
+
+    private startDvrCloseGuard(): void {
+        if (
+            typeof window === 'undefined' ||
+            !window.electron?.onDvrCloseConfirmRequested
+        ) {
+            return;
+        }
+        let destroyed = false;
+        inject(DestroyRef).onDestroy(() => {
+            destroyed = true;
+        });
+        void import('./services/dvr-close-guard.service')
+            .then(({ DvrCloseGuardService }) => {
+                if (!destroyed) {
+                    this.injector.get(DvrCloseGuardService).start();
+                }
+            })
+            .catch((error: unknown) =>
+                console.error('Could not initialize DVR close guard.', error)
+            );
     }
 
     ngOnInit() {

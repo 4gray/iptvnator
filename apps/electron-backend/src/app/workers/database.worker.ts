@@ -21,6 +21,13 @@ import type {
     XtreamFavoriteRemovalRef,
 } from '@iptvnator/shared/interfaces';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
+// After `database.worker-connection`, which makes better-sqlite3 resolvable.
+import {
+    executeM3uDocumentOperation,
+    isM3uDocumentOperation,
+} from './database-worker-m3u-document';
+import { setM3uSearchIndexWorkListener } from '../database/operations/m3u-search-index-signal';
+import { createM3uSearchIndexBuildScheduler } from './m3u-search-index-build';
 import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
 import { parentPort, workerData } from 'worker_threads';
 import type {
@@ -38,6 +45,7 @@ import type {
 import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
+    EPG_READ_WORKER_OPERATIONS,
 } from './database-worker.types';
 import {
     getAllCategories,
@@ -72,6 +80,10 @@ import {
     searchEpgPrograms,
     type EpgSearchRequest,
 } from '../database/operations/epg-search.operations';
+import {
+    getCurrentEpgPrograms,
+    type EpgCurrentProgramsRequest,
+} from '../database/operations/epg-current-programs.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import {
     clearAllPlaybackPositions,
@@ -130,6 +142,11 @@ import {
     getTmdbMetadata,
     setTmdbMetadata,
 } from '../database/operations/tmdb.operations';
+import {
+    compactDatabase,
+    getDatabaseStorageUsage,
+} from '../database/operations/storage-usage.operations';
+import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import {
     clearVodSourcePin,
     getVodSourcePin,
@@ -442,17 +459,53 @@ function releasePreRegisteredOperation(
     }
 }
 
+/** Disk usage and compaction work on the whole file, not on tables. */
+const STORAGE_OPERATIONS: Partial<
+    Record<
+        DbWorkerRequestMessage['operation'],
+        (
+            sqlite: ReturnType<typeof getWorkerSqlite>,
+            filePath: string
+        ) => unknown
+    >
+> = {
+    DB_GET_STORAGE_USAGE: getDatabaseStorageUsage,
+    DB_COMPACT_DATABASE: compactDatabase,
+};
+
+async function executeWorkerRequest(
+    message: DbWorkerRequestMessage,
+    preRegisteredState?: ActiveOperationState,
+    performanceCapture: WorkerPerformanceCapture | null = null
+) {
+    const storageOperation = STORAGE_OPERATIONS[message.operation];
+    // The EPG search worker falls through to the wrong-worker guard.
+    if (storageOperation && isEpgSearchWorker !== true) {
+        await getWorkerDatabase();
+        return storageOperation(getWorkerSqlite(), getIptvnatorDatabasePath());
+    }
+    return executeRequest(message, preRegisteredState, performanceCapture);
+}
+
 async function executeRequest(
     message: DbWorkerRequestMessage,
     preRegisteredState?: ActiveOperationState,
     performanceCapture: WorkerPerformanceCapture | null = null
 ) {
-    const isEpgSearch = message.operation === 'DB_SEARCH_EPG_PROGRAMS';
-    if (isEpgSearch !== (isEpgSearchWorker === true)) {
+    const isEpgRead = EPG_READ_WORKER_OPERATIONS.has(message.operation);
+    if (isEpgRead !== (isEpgSearchWorker === true)) {
         throw new Error('Operation sent to the wrong SQLite worker');
     }
 
     const db = await getWorkerDatabase();
+
+    if (isM3uDocumentOperation(message.operation)) {
+        return executeM3uDocumentOperation(
+            db,
+            message.operation,
+            message.payload
+        );
+    }
 
     switch (message.operation) {
         case 'DB_HISTORY_LOCAL':
@@ -697,6 +750,12 @@ async function executeRequest(
             return searchEpgPrograms(
                 getWorkerSqlite(),
                 message.payload as EpgSearchRequest
+            );
+
+        case 'DB_GET_CURRENT_EPG_PROGRAMS':
+            return getCurrentEpgPrograms(
+                db,
+                message.payload as EpgCurrentProgramsRequest
             );
 
         case 'DB_SEARCH_CONTENT': {
@@ -1406,6 +1465,14 @@ async function executeRequest(
     }
 }
 
+const m3uSearchIndexBuild = createM3uSearchIndexBuildScheduler({
+    getSqlite: async () => {
+        await getWorkerDatabase();
+        return getWorkerSqlite();
+    },
+});
+setM3uSearchIndexWorkListener(() => m3uSearchIndexBuild.schedule());
+
 parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
     if (isDatabaseWorkerPostGcHeapRequest(message)) {
         handleDatabaseWorkerPostGcHeapRequest(
@@ -1469,7 +1536,7 @@ parentPort.on('message', async (message: DbWorkerIncomingMessage) => {
             return await executeWithWorkerPerformanceCapture(
                 performanceCapture,
                 () =>
-                    executeRequest(
+                    executeWorkerRequest(
                         message,
                         preRegisteredOperation?.state,
                         performanceCapture

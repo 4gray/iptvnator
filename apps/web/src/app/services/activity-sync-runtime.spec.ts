@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import {
@@ -335,6 +335,34 @@ describe('activity runtime lifecycle and settings orchestration', () => {
         window.dispatchEvent(new Event('focus'));
         expect(f.refresh).toHaveBeenCalledTimes(8);
         expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('announces what a refresh applied, never an idle poll', async () => {
+        localStorage.setItem(
+            consentKey,
+            JSON.stringify({
+                enabled: true,
+                generation: 'synthetic-consent',
+                deviceId: 'synthetic-device',
+            })
+        );
+        const f = fixture();
+        jest.runAllTicks();
+        const announced = jest.fn();
+        window.addEventListener('iptvnator-activity-changed', announced);
+        try {
+            // The first pass retires the removed source's context.
+            await f.runtime.refresh();
+            expect(announced).toHaveBeenCalledTimes(1);
+            await f.runtime.refresh();
+            await f.runtime.refresh();
+            expect(announced).toHaveBeenCalledTimes(1);
+            expect(f.runtime.state()).toBe('ready');
+            f.events().changed();
+            expect(announced).toHaveBeenCalledTimes(2);
+        } finally {
+            window.removeEventListener('iptvnator-activity-changed', announced);
+        }
     });
 
     it('stops polling and clears ready status when a sibling disables consent', async () => {

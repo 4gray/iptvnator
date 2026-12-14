@@ -21,7 +21,8 @@ export type EpgImportScenario =
     | 'cancelled'
     | 'cancelled-publish'
     | 'retry'
-    | 'empty';
+    | 'empty'
+    | 'aliases';
 
 export async function runEpgImportScenario(
     scenario: EpgImportScenario,
@@ -64,9 +65,9 @@ export async function runEpgImportScenario(
         }
     }
     const seed = new EpgDatabase(SharedDatabase as unknown as typeof Database);
-    const channel = (name: string) => ({
+    const channel = (...names: string[]) => ({
         id: 'shared',
-        displayName: [{ lang: '', value: name }],
+        displayName: names.map((value) => ({ lang: '', value })),
         icon: [],
         url: [],
     });
@@ -86,7 +87,10 @@ export async function runEpgImportScenario(
     previousDay.setUTCDate(previousDay.getUTCDate() - 1);
     const expiredDay = new Date();
     expiredDay.setUTCDate(expiredDay.getUTCDate() - 8);
-    seed.insertChannels([channel('Previous source')], source);
+    seed.insertChannels(
+        [channel('Previous source', 'Obsolete alias', 'Repeated alias', 'Repeated alias')],
+        source
+    );
     seed.insertPrograms(
         [
             programme('Previous programme'),
@@ -94,6 +98,10 @@ export async function runEpgImportScenario(
             programme('Expired archive', expiredDay.toISOString()),
         ],
         source
+    );
+    seed.insertChannels(
+        [channel('Other source', 'Other-source alias')],
+        'other-source'
     );
     if (scenario === 'start-only') {
         seed.insertPrograms(
@@ -160,7 +168,6 @@ export async function runEpgImportScenario(
             source
         );
     }
-    seed.insertChannels([channel('Other source')], 'other-source');
     seed.insertPrograms([programme('Other programme')], 'other-source');
     sqlite.exec(`
         UPDATE epg_channels SET updated_at = '2000-01-01T00:00:00Z';
@@ -179,6 +186,11 @@ export async function runEpgImportScenario(
                 'SELECT * FROM epg_channel_sources ORDER BY channel_id, source_url'
             )
             .all(),
+        aliases: sqlite
+            .prepare(
+                'SELECT channel_id, source_url, display_name FROM epg_channel_names ORDER BY channel_id, source_url, display_name'
+            )
+            .all(),
         programmes:
             programmeCount > 1001
                 ? []
@@ -190,11 +202,14 @@ export async function runEpgImportScenario(
             .all(),
     });
     const before = snapshot();
-    const channels = Array.from(
-        { length: 100 },
-        (_, index) =>
-            `<channel id="${index === 0 ? 'shared' : `new-${index}`}"><display-name>Updated ${index}</display-name></channel>`
-    ).join('');
+    const channels =
+        scenario === 'aliases'
+            ? '<channel id="shared"><display-name>Current primary</display-name><display-name>Current alias</display-name><display-name>Current alias</display-name><display-name>   </display-name></channel>'
+            : Array.from(
+                  { length: 100 },
+                  (_, index) =>
+                      `<channel id="${index === 0 ? 'shared' : `new-${index}`}"><display-name>Updated ${index}</display-name></channel>`
+              ).join('');
     const programmes = Array.from({ length: programmeCount }, (_, index) => {
         const hours = programmeCount > 1001 ? index * 48 : 0;
         const timestamp = (offset: number) =>
@@ -287,10 +302,6 @@ export async function runEpgImportScenario(
                 undefined
             );
         }
-        // Check the external-content FTS index against live rows, not only MATCH hits.
-        sqlite.exec(
-            "INSERT INTO epg_programs_fts(epg_programs_fts, rank) VALUES('integrity-check', 1)"
-        );
         const after = snapshot();
         const titles = sqlite
             .prepare(
@@ -299,9 +310,9 @@ export async function runEpgImportScenario(
                     : 'SELECT title FROM epg_programs ORDER BY title'
             )
             .all() as Array<{ title: string }>;
-        const fts = sqlite
+        const newTitles = sqlite
             .prepare(
-                "SELECT COUNT(*) AS count FROM epg_programs_fts WHERE epg_programs_fts MATCH 'New'"
+                "SELECT COUNT(*) AS count FROM epg_programs WHERE title LIKE 'New %'"
             )
             .get();
         return {
@@ -311,7 +322,7 @@ export async function runEpgImportScenario(
             before,
             after,
             titles: titles.map((row) => row.title),
-            fts,
+            newTitles,
             programmeCount: sqlite
                 .prepare('SELECT COUNT(*) AS count FROM epg_programs')
                 .get(),

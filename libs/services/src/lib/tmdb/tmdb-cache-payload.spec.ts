@@ -1,5 +1,5 @@
 import { mergeSerieInfoWithTmdb } from './tmdb-merge';
-import { trimDetailsForCache } from './tmdb-cache-payload';
+import { trimDetailsForCache } from '@iptvnator/shared/tmdb';
 import { XtreamSerieInfo } from '@iptvnator/shared/interfaces';
 import { TmdbMovieDetails, TmdbTvDetails } from './tmdb.types';
 

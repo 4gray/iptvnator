@@ -9,7 +9,7 @@ export interface HlsVariant {
     codecs?: string;
 }
 
-export interface HlsKeyInfo {
+interface HlsKeyInfo {
     method: 'AES-128';
     uri: string;
     iv: Buffer | null;
@@ -20,12 +20,12 @@ export interface HlsByteRange {
     offset?: number;
 }
 
-export interface HlsMapInfo {
+interface HlsMapInfo {
     uri: string;
     byteRange?: HlsByteRange;
 }
 
-export interface HlsSegment {
+interface HlsSegment {
     uri: string;
     sequence: number;
     key: HlsKeyInfo | null;
@@ -33,7 +33,7 @@ export interface HlsSegment {
     byteRange?: HlsByteRange;
 }
 
-export interface HlsMasterPlaylist {
+interface HlsMasterPlaylist {
     kind: 'master';
     variants: HlsVariant[];
 }
@@ -119,7 +119,7 @@ export function sequenceToIvBuffer(sequence: number): Buffer {
     return iv;
 }
 
-export function isMasterPlaylistContent(content: string): boolean {
+function isMasterPlaylistContent(content: string): boolean {
     return /^#EXT-X-STREAM-INF:/m.test(content);
 }
 
@@ -132,7 +132,7 @@ export function selectBestHlsVariant(
     return [...pool].sort((a, b) => b.bandwidth - a.bandwidth)[0] ?? null;
 }
 
-export function parseMasterPlaylist(
+function parseMasterPlaylist(
     content: string,
     baseUrl: string
 ): HlsMasterPlaylist {
@@ -197,7 +197,7 @@ function parseKeyDirective(line: string, baseUrl: string): HlsKeyInfo | null {
     );
 }
 
-export function parseMediaPlaylist(
+function parseMediaPlaylist(
     content: string,
     baseUrl: string
 ): HlsMediaPlaylist {

@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -57,6 +58,7 @@ import {
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -68,6 +70,7 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     templateUrl: './html-video-player.component.html',
     styleUrls: ['./html-video-player.component.scss'],
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
     ],
@@ -100,7 +103,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
@@ -131,6 +134,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (this.sharedControls) {
             this.seriesNavigationSignal.set(this.seriesNavigation);
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
             this.controlsBridge = new HtmlVideoPlayerControlsBridge({
@@ -209,7 +213,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (channel.url) {
             this.playbackIssue.emit(null);
             const url = channel.url + (channel.epgParams ?? '');
-            const sourceKind = resolvePlaybackUrlSourceKind(channel.url);
+            const sourceKind = resolvePlaybackUrlSourceKind(
+                channel.url,
+                channel.sourceKind
+            );
 
             // The scoped Electron header override is owned by
             // WebPlayerViewComponent, which configures the full header set

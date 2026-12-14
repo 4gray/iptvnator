@@ -1,5 +1,8 @@
 @use '../../../../../ui/styles/focus-ring';
+@use '@angular/material' as mat;
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/scales';
+@use 'download-status-tag' as status-tag;
 
 :host {
     display: block;
@@ -20,7 +23,7 @@
         gap: var(--app-space-2);
         margin: 0 0 var(--app-space-2-5);
         padding: 0 var(--app-space-0-5);
-        color: var(--app-heading-color, var(--mat-sys-on-surface));
+        color: var(--app-heading-color);
         font-size: var(--app-text-xl);
         font-weight: 600;
         letter-spacing: -0.012em;
@@ -30,13 +33,8 @@
     &__list {
         display: grid;
         overflow: hidden;
-        border: 1px solid
-            color-mix(
-                in srgb,
-                var(--app-separator, var(--mat-sys-outline-variant)) 78%,
-                transparent
-            );
-        border-radius: 14px;
+        border: 1px solid var(--app-separator);
+        border-radius: var(--app-radius-xl);
         background: var(--app-widget-bg);
     }
 
@@ -44,17 +42,12 @@
         display: grid;
         grid-template-columns: 58px minmax(0, 1fr) auto;
         align-items: center;
-        gap: 14px;
+        gap: var(--app-space-3);
         min-width: 0;
-        padding: var(--app-space-3) 14px;
+        padding: var(--app-space-3);
 
         & + & {
-            border-top: 1px solid
-                color-mix(
-                    in srgb,
-                    var(--app-separator, var(--mat-sys-outline-variant)) 64%,
-                    transparent
-                );
+            border-top: 1px solid var(--app-separator);
         }
 
         &--pending {
@@ -66,13 +59,8 @@
             }
         }
 
+        // The status tag marks the row; the row itself keeps its surface.
         &--missing {
-            background: color-mix(
-                in srgb,
-                var(--mat-sys-tertiary-container) 18%,
-                var(--mat-sys-surface-container-low)
-            );
-
             .download-queue__artwork {
                 filter: saturate(0.42);
             }
@@ -86,9 +74,9 @@
         overflow: hidden;
         padding: 0;
         border: 0;
-        border-radius: 9px;
-        background: var(--mat-sys-surface-container-highest);
-        color: var(--mat-sys-on-surface-variant);
+        border-radius: var(--app-radius-md);
+        background: var(--app-neutral-tag-surface);
+        color: var(--app-muted-color);
         cursor: pointer;
         transition:
             transform 140ms ease,
@@ -107,19 +95,14 @@
 
         &:hover:not(:disabled) {
             transform: translateY(-1px);
-            box-shadow: var(--mat-sys-level1);
+            box-shadow: var(--app-elev-2);
         }
     }
 
     &__poster-placeholder {
         display: grid;
         place-items: center;
-        background: color-mix(
-            in srgb,
-            var(--mat-sys-primary-container) 44%,
-            var(--mat-sys-surface-container-highest)
-        );
-        color: var(--mat-sys-on-primary-container);
+        color: var(--app-muted-color);
 
         mat-icon {
             width: 24px;
@@ -155,25 +138,36 @@
         background: transparent;
         color: var(--app-heading-color);
         font: inherit;
-        font-size: var(--app-text-md);
-        font-weight: 600;
+        @include scales.title(1.3);
         text-align: start;
         text-overflow: ellipsis;
         white-space: nowrap;
         cursor: pointer;
 
         &:hover:not(:disabled) {
-            color: var(--mat-sys-primary);
+            color: var(--app-selection-color);
         }
     }
 
+    // Episode coordinate: the dashboard rail's episode chip.
     &__episode {
         flex: none;
-        padding: var(--app-space-0-5) 7px;
-        border-radius: 999px;
-        background: var(--mat-sys-primary-container);
-        color: var(--mat-sys-on-primary-container);
-        font: var(--mat-sys-label-small);
+        padding: var(--app-space-0-5) var(--app-space-1-5);
+        border-radius: var(--app-radius-xs);
+        background: color-mix(
+            in srgb,
+            var(--app-selection-color) 14%,
+            transparent
+        );
+        color: var(--app-selection-color);
+        @include scales.caption(1.3);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__note {
+        margin: 0;
+        color: var(--app-muted-color);
+        font-size: var(--app-text-xs);
     }
 
     &__metadata {
@@ -186,64 +180,49 @@
     }
 
     &__status {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 3px var(--app-space-2);
-        border-radius: 999px;
-        font: var(--mat-sys-label-medium);
-
-        mat-icon {
-            width: 16px;
-            height: 16px;
-            font-size: 16px;
-        }
-
-        &--queued {
-            background: var(--mat-sys-surface-container-highest);
-            color: var(--mat-sys-on-surface-variant);
-        }
+        @include status-tag.neutral;
 
         &--downloading {
-            background: var(--mat-sys-primary-container);
-            color: var(--mat-sys-on-primary-container);
-        }
-
-        &--paused {
-            background: var(--mat-sys-tertiary-container);
-            color: var(--mat-sys-on-tertiary-container);
+            @include status-tag.tag(var(--app-status-info));
         }
 
         &--failed,
         &--canceled {
-            background: var(--mat-sys-error-container);
-            color: var(--mat-sys-on-error-container);
+            @include status-tag.tag(var(--app-status-danger));
         }
 
         &--missing {
-            background: var(--mat-sys-tertiary-container);
-            color: var(--mat-sys-on-tertiary-container);
+            @include status-tag.tag(var(--app-status-warning));
         }
     }
 
     &__bytes {
-        font-family:
-            'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
-            monospace;
+        @include scales.mono;
         font-variant-numeric: tabular-nums;
     }
 
     &__error {
         min-width: 0;
         max-width: 100%;
-        color: var(--mat-sys-error);
+        color: var(--app-status-danger);
         font-weight: 500;
         overflow-wrap: anywhere;
     }
 
+    // House progress track (UI guidelines, Progress Bars): 6px pill,
+    // neutral track, the theme's progress colour.
     &__progress {
         width: min(420px, 100%);
-        border-radius: 999px;
+        border-radius: var(--app-radius-full);
+        @include mat.progress-bar-overrides(
+            (
+                track-height: 6px,
+                active-indicator-height: 6px,
+                track-shape: var(--app-radius-full),
+                active-indicator-color: var(--app-progress-color),
+                track-color: var(--app-neutral-tag-surface),
+            )
+        );
     }
 
     &__actions {
@@ -313,7 +292,7 @@
         &__metadata {
             align-items: flex-start;
             flex-direction: column;
-            gap: 5px;
+            gap: var(--app-space-1);
         }
     }
 }

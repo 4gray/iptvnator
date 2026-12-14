@@ -1,4 +1,5 @@
 import { ChannelDrm } from './channel-drm.interface';
+import type { PlaybackStreamSourceKind } from './portal-playback.interface';
 
 /**
  * Represents channel object
@@ -32,6 +33,8 @@ export interface Channel {
     };
     radio: string;
     drm?: ChannelDrm;
+    /** Engine learned from the stream bytes; see `ResolvedPortalPlayback`. */
+    sourceKind?: PlaybackStreamSourceKind;
     /** Raw M3U block of the entry as preserved by the playlist parser. */
     raw?: string;
 }

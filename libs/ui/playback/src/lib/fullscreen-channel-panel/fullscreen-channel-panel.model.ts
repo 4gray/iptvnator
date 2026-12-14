@@ -64,6 +64,40 @@ export interface FullscreenChannelPanelHost {
     readonly panelSearchEnabled?: Signal<boolean>;
     /** Defaults to `'channels'`. */
     readonly panelKind?: FullscreenPanelKind;
+    /**
+     * Optional second body: the same channels as a programme timeline. It
+     * gets the same context as `panelTemplate`. When it is `null` (or the
+     * host leaves it out) the panel offers no list/timeline switch.
+     */
+    readonly timelineTemplate?: Signal<TemplateRef<FullscreenChannelPanelContext> | null>;
+}
+
+/** Which body a channel panel with a timeline shows. */
+export type FullscreenPanelView = 'list' | 'timeline';
+
+export const FULLSCREEN_PANEL_VIEW_KEY = 'fullscreen-channel-panel:view';
+
+export function restoreFullscreenPanelView(
+    storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage
+): FullscreenPanelView {
+    try {
+        return storage?.getItem(FULLSCREEN_PANEL_VIEW_KEY) === 'timeline'
+            ? 'timeline'
+            : 'list';
+    } catch {
+        return 'list';
+    }
+}
+
+export function persistFullscreenPanelView(
+    view: FullscreenPanelView,
+    storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage
+): void {
+    try {
+        storage?.setItem(FULLSCREEN_PANEL_VIEW_KEY, view);
+    } catch {
+        // Storage can be unavailable; the panel opens as a list next time.
+    }
 }
 
 export const FULLSCREEN_CHANNEL_PANEL =

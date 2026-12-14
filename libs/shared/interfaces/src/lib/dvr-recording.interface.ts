@@ -1,13 +1,7 @@
 import type { ChannelDrm } from './channel-drm.interface';
 import type { RecordingStartMetadata } from './recording-metadata.interface';
 
-export const DVR_RECORDER_KINDS = [
-    'mpv',
-    'dvr-manual',
-    'dvr-scheduled',
-] as const;
-
-export type DvrRecorderKind = (typeof DVR_RECORDER_KINDS)[number];
+export type DvrRecorderKind = 'mpv' | 'dvr-manual' | 'dvr-scheduled';
 
 export const DVR_ERROR_CODES = {
     INVALID_RECORDING_FOLDER: 'DVR_INVALID_RECORDING_FOLDER',
@@ -29,8 +23,6 @@ export const STORED_HEADER_ALLOWLIST = [
     'Origin',
     'Referer',
 ] as const;
-
-export type StoredHeaderName = (typeof STORED_HEADER_ALLOWLIST)[number];
 
 export type DvrScheduledSourceRef =
     | {

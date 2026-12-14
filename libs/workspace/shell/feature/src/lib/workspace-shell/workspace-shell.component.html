@@ -7,8 +7,12 @@
     [appTrafficLightsClearance]="facade.isMacOS"
 >
     <app-playlist-drop-overlay [state]="dropZone.overlayState()" />
+    <!-- Only shown while an Xtream import runs, so its code (progress
+         panel, progress bar) loads when the first import starts. -->
     @if (facade.showXtreamImportOverlay()) {
-        <app-workspace-shell-import-overlay />
+        @defer (on immediate) {
+            <app-workspace-shell-import-overlay />
+        }
     }
 
     <!-- While the drawer is open it is modal: `inert` removes the rail,
@@ -136,19 +140,25 @@
         </div>
     </div>
 
+    <!-- The dock only exists while an external player (MPV, VLC) session
+         is tracked, so it loads with the first such session. -->
     @if (facade.showExternalPlaybackBar()) {
         @if (facade.externalPlaybackSession(); as session) {
-            <footer
-                class="workspace-now-playing"
-                [attr.inert]="drawerOpen ? '' : null"
-            >
-                <app-external-playback-dock
-                    [session]="session"
-                    (closeClicked)="facade.closeActiveExternalSession()"
-                    (dismissClicked)="facade.dismissActiveExternalSession()"
-                    (artworkClicked)="facade.openActiveExternalSessionTarget()"
-                />
-            </footer>
+            @defer (on immediate) {
+                <footer
+                    class="workspace-now-playing"
+                    [attr.inert]="drawerOpen ? '' : null"
+                >
+                    <app-external-playback-dock
+                        [session]="session"
+                        (closeClicked)="facade.closeActiveExternalSession()"
+                        (dismissClicked)="facade.dismissActiveExternalSession()"
+                        (artworkClicked)="
+                            facade.openActiveExternalSessionTarget()
+                        "
+                    />
+                </footer>
+            }
         }
     }
 </div>

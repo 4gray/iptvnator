@@ -3,6 +3,16 @@ import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 
 type AppRoutesModule = typeof import('./app.routes');
 
+class MockContextPanelLoader {
+    static release: () => void = () => undefined;
+    readonly load = jest.fn(
+        () =>
+            new Promise<void>((resolve) => {
+                MockContextPanelLoader.release = resolve;
+            })
+    );
+}
+
 describe('app routes', () => {
     let workspaceRoute: import('@angular/router').Route | undefined;
     let workspaceChildren: Array<{
@@ -47,6 +57,17 @@ describe('app routes', () => {
                     },
                 ],
             })
+        );
+
+        jest.unstable_mockModule('@iptvnator/portal/xtream/feature', () => ({
+            createXtreamRoutes: () => [{ path: 'xtreams/:id' }],
+        }));
+        jest.unstable_mockModule('@iptvnator/portal/stalker/feature', () => ({
+            createStalkerRoutes: () => [{ path: 'stalker/:id' }],
+        }));
+        jest.unstable_mockModule(
+            '@iptvnator/workspace/shell/feature/context-panel-loader',
+            () => ({ WorkspaceContextPanelLoader: MockContextPanelLoader })
         );
 
         const appRoutes = await import('./app.routes');
@@ -271,4 +292,40 @@ describe('app routes', () => {
 
         expect(dashboardRoute?.canActivate).toHaveLength(1);
     });
+
+    it.each([
+        ['Xtream', 'xtreams/:id'],
+        ['Stalker', 'stalker/:id'],
+    ])(
+        'resolves the %s routes only once the context panel has loaded',
+        async (_name, path) => {
+            TestBed.configureTestingModule({
+                providers: [MockContextPanelLoader],
+            });
+            const loader = TestBed.inject(MockContextPanelLoader);
+            const route = workspaceChildren.find(
+                (child) =>
+                    child.path === '' &&
+                    typeof child.loadChildren === 'function' &&
+                    String(child.loadChildren).includes(
+                        path.startsWith('x') ? 'xtream' : 'stalker'
+                    )
+            );
+            expect(route).toBeDefined();
+
+            let settled = false;
+            const loaded = TestBed.runInInjectionContext(() =>
+                (route?.loadChildren as () => Promise<unknown>)()
+            ).then((routes) => {
+                settled = true;
+                return routes;
+            });
+            await new Promise((resolve) => setTimeout(resolve));
+
+            expect(loader.load).toHaveBeenCalledTimes(1);
+            expect(settled).toBe(false);
+            MockContextPanelLoader.release();
+            await expect(loaded).resolves.toEqual([{ path }]);
+        }
+    );
 });

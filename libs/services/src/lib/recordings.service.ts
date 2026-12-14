@@ -222,33 +222,37 @@ export class RecordingsService implements OnDestroy {
         );
     }
 
+    private hasPlaylistMismatch(
+        leftPlaylistId: string | null | undefined,
+        rightPlaylistId: string | null | undefined
+    ): boolean {
+        const left = leftPlaylistId?.trim() ?? '';
+        const right = rightPlaylistId?.trim() ?? '';
+        return Boolean(left || right) && left !== right;
+    }
+
     private matchesChannel(
         item: RecordingItem,
         criteria: DvrChannelMatchCriteria
     ): boolean {
+        const playlistMismatch = this.hasPlaylistMismatch(
+            criteria.playlistId,
+            item.playlistId
+        );
         const criteriaSourceKey = criteria.sourceItemKey?.trim() ?? '';
         const itemSourceKey = item.sourceItemKey?.trim() ?? '';
-        const criteriaPlaylistId = criteria.playlistId?.trim() ?? '';
-        const itemPlaylistId = item.playlistId?.trim() ?? '';
-        const playlistMismatch =
-            Boolean(criteriaPlaylistId || itemPlaylistId) &&
-            criteriaPlaylistId !== itemPlaylistId;
 
         if (criteriaSourceKey && itemSourceKey) {
-            return (
-                (!criteriaPlaylistId || !itemPlaylistId || !playlistMismatch) &&
-                criteriaSourceKey === itemSourceKey
+            const bothPlaylists = Boolean(
+                criteria.playlistId?.trim() && item.playlistId?.trim()
             );
+            return (!bothPlaylists || !playlistMismatch) && criteriaSourceKey === itemSourceKey;
         }
-        if (playlistMismatch) {
-            return false;
-        }
+        if (playlistMismatch) return false;
 
         const criteriaEpgId = normalizeMatchKey(criteria.epgChannelId);
         const itemEpgId = normalizeMatchKey(item.epgChannelId);
-        if (criteriaEpgId && itemEpgId) {
-            return criteriaEpgId === itemEpgId;
-        }
+        if (criteriaEpgId && itemEpgId) return criteriaEpgId === itemEpgId;
 
         const criteriaName = normalizeMatchKey(criteria.channelName);
         const itemName = normalizeMatchKey(item.channelName);

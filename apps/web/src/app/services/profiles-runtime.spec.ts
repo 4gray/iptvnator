@@ -1,6 +1,7 @@
-import { EnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, WritableSignal, signal } from '@angular/core';
+import { ParentalLockService } from '@iptvnator/services';
 import { TestBed } from '@angular/core/testing';
-import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import type {
     SourceServerRequest,
@@ -24,10 +25,6 @@ import {
     ProfilesRuntime,
 } from './profiles-runtime';
 import { loadProfilesRuntime } from './profiles-runtime.providers';
-import {
-    PROFILES_UI_ENABLED,
-    PROFILES_UI_ENABLED_TOKEN,
-} from './profiles-ui-enabled';
 
 const NAS = 'synthetic-nas';
 const ADULT = '11111111-1111-4111-8111-111111111111';
@@ -102,19 +99,17 @@ async function connect(instanceId = NAS): Promise<void> {
 describe('ProfilesRuntime', () => {
     const originalElectron = window.electron;
     let fake: ReturnType<typeof fakeServer>;
+    let pinState: jest.Mock;
+    let hasPin: WritableSignal<boolean>;
 
-    async function start(uiEnabled?: boolean): Promise<ProfilesRuntime> {
+    async function start(): Promise<ProfilesRuntime> {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PROFILES_REQUEST, useValue: fake.request },
-                ...(uiEnabled === undefined
-                    ? []
-                    : [
-                          {
-                              provide: PROFILES_UI_ENABLED_TOKEN,
-                              useValue: uiEnabled,
-                          },
-                      ]),
+                {
+                    provide: ParentalLockService,
+                    useValue: { setForced: jest.fn(), pinState, hasPin },
+                },
             ],
         });
         const runtime = TestBed.inject(ProfilesRuntime);
@@ -129,6 +124,8 @@ describe('ProfilesRuntime', () => {
         Reflect.deleteProperty(window, 'electron');
         localStorage.clear();
         fake = fakeServer();
+        pinState = jest.fn(async () => 'set');
+        hasPin = signal(false);
         await connect();
     });
 
@@ -141,13 +138,6 @@ describe('ProfilesRuntime', () => {
         localStorage.clear();
         await prepareSourceConnection();
         window.electron = originalElectron;
-    });
-
-    it('keeps the UI hidden by default and lets tests flip the token', async () => {
-        expect(PROFILES_UI_ENABLED).toBe(false);
-        expect((await start()).uiEnabled).toBe(false);
-        TestBed.resetTestingModule();
-        expect((await start(true)).uiEnabled).toBe(true);
     });
 
     it('lazy-loads the root runtime', async () => {
@@ -234,16 +224,23 @@ describe('ProfilesRuntime', () => {
         expect(runtime.active()?.id).toBe(ADULT);
     });
 
-    it('names the personal scope of the active profile only while the UI is on', async () => {
+    it('names the personal scope of the active profile', async () => {
         writeActiveProfileId(NAS, ADULT);
-        const hidden = await start();
-        expect(hidden.activeId()).toBe(ADULT);
-        expect(hidden.scope()).toBe('shared');
-        TestBed.resetTestingModule();
-        const visible = await start(true);
-        expect(visible.scope()).toBe(`profile:${ADULT}`);
-        expect(visible.select(DEFAULT_PROFILE_ID)).toBe(true);
-        expect(visible.scope()).toBe('shared');
+        const runtime = await start();
+        expect(runtime.activeId()).toBe(ADULT);
+        expect(runtime.scope()).toBe(`profile:${ADULT}`);
+        expect(runtime.select(DEFAULT_PROFILE_ID)).toBe(true);
+        expect(runtime.scope()).toBe('shared');
+    });
+
+    it('exposes whether start-up holds Default', async () => {
+        writeActiveProfileId(NAS, ADULT);
+        const runtime = await start();
+        expect(runtime.held()).toBe(false);
+        runtime.holdDefault();
+        expect(runtime.held()).toBe(true);
+        expect(runtime.select(ADULT)).toBe(true);
+        expect(runtime.held()).toBe(false);
     });
 
     it('falls back to Default and forgets a stale stored profile', async () => {
@@ -258,7 +255,7 @@ describe('ProfilesRuntime', () => {
         async (removed) => {
             writeActiveProfileId(NAS, ADULT);
             fake.server.enabled = false;
-            const runtime = await start(true);
+            const runtime = await start();
             let commit!: () => boolean | void;
             let finish!: () => void;
             const mover = jest.fn(
@@ -344,7 +341,7 @@ describe('ProfilesRuntime', () => {
         afterEach(() => setActivePersonalScope('shared'));
 
         it('keeps the old profile shown and active until the move resolves', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             const gap = deferredMove();
             const switching = runtime.switchTo(ADULT, gap.move);
             await Promise.resolve();
@@ -367,7 +364,7 @@ describe('ProfilesRuntime', () => {
         });
 
         it('publishes the profile at `moved`, before the move has finished re-listing', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             const gap = deferredMove();
             const switching = runtime.switchTo(ADULT, gap.move);
             await Promise.resolve();
@@ -382,7 +379,7 @@ describe('ProfilesRuntime', () => {
 
         it('leaves the old profile active and the choice unsaved when the move fails', async () => {
             writeActiveProfileId(NAS, DEFAULT_PROFILE_ID);
-            const runtime = await start(true);
+            const runtime = await start();
             const gap = deferredMove();
             const switching = runtime.switchTo(ADULT, gap.move);
             await Promise.resolve();
@@ -399,7 +396,7 @@ describe('ProfilesRuntime', () => {
         });
 
         it('tells the move when it refuses the destination, so the scope goes back', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             const gap = deferredMove();
             const switching = runtime.switchTo(ADULT, gap.move);
             await Promise.resolve();
@@ -411,14 +408,14 @@ describe('ProfilesRuntime', () => {
         });
 
         it('does not switch to a profile that is not listed', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             const move = jest.fn(async () => undefined);
             await expect(runtime.switchTo(STALE, move)).resolves.toBe(false);
             expect(move).not.toHaveBeenCalled();
         });
 
         it('drops the choice when the start-up guard falls back to Default during the move', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             const gap = deferredMove();
             const switching = runtime.switchTo(ADULT, gap.move);
             await Promise.resolve();
@@ -431,7 +428,7 @@ describe('ProfilesRuntime', () => {
         });
 
         it('publishes after the move when it never announced the scope change', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             // Already on the scope: the switch has nothing to move.
             await expect(
                 runtime.switchTo(DEFAULT_PROFILE_ID, async () => undefined)
@@ -441,7 +438,7 @@ describe('ProfilesRuntime', () => {
 
         it('shows Default only with its scope when a restored profile gains a PIN', async () => {
             writeActiveProfileId(NAS, ADULT);
-            const runtime = await start(true);
+            const runtime = await start();
             expect(runtime.activeId()).toBe(ADULT);
             setActivePersonalScope(ADULT_SCOPE);
             let release!: () => void;
@@ -476,7 +473,7 @@ describe('ProfilesRuntime', () => {
         });
 
         it('does not publish a profile whose scope the device never reached', async () => {
-            const runtime = await start(true);
+            const runtime = await start();
             // The move resolved but a newer switch kept the device on Default.
             await expect(
                 runtime.switchTo(ADULT, async () => undefined)
@@ -606,6 +603,114 @@ describe('ProfilesRuntime', () => {
         expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
         expect(readActiveProfileId(NAS)).toBe(ADULT);
         runtime.select(ADULT);
+        fake.server.revision = 2;
+        await runtime.refresh();
+        expect(runtime.activeId()).toBe(ADULT);
+    });
+
+    describe('a saved kids profile on a device without a parental PIN', () => {
+        const withKids = () => {
+            fake.server.profiles = [
+                profile(DEFAULT_PROFILE_ID, 0),
+                { ...profile(ADULT, 1), kids: true },
+            ];
+            writeActiveProfileId(NAS, ADULT);
+        };
+
+        it('is not restored, and stays saved', async () => {
+            withKids();
+            pinState.mockResolvedValue('none');
+            const runtime = await start();
+            expect(runtime.localPin()).toBe('none');
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(readActiveProfileId(NAS)).toBe(ADULT);
+        });
+
+        it('counts an unreadable PIN as none', async () => {
+            withKids();
+            pinState.mockResolvedValue('unreadable');
+            const runtime = await start();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+        });
+
+        it('is restored when the device has a PIN', async () => {
+            withKids();
+            const runtime = await start();
+            expect(runtime.activeId()).toBe(ADULT);
+        });
+
+        it('is dropped when a restored profile became kids and there is no PIN', async () => {
+            pinState.mockResolvedValue('none');
+            writeActiveProfileId(NAS, ADULT);
+            const runtime = await start();
+            expect(runtime.activeId()).toBe(ADULT);
+            fake.server.profiles = [
+                profile(DEFAULT_PROFILE_ID, 0),
+                { ...profile(ADULT, 1), kids: true },
+            ];
+            fake.server.revision = 2;
+            await runtime.refresh();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+        });
+    });
+
+    it.each(['none', 'unreadable', 'set'])(
+        'rechecks the local PIN when a selected adult becomes kids: %s',
+        async (pin) => {
+            pinState.mockResolvedValue(pin);
+            const runtime = await start();
+            expect(runtime.select(ADULT)).toBe(true);
+            const adultScope: PersonalScope = `profile:${ADULT}`;
+            setActivePersonalScope(adultScope);
+            let commit!: () => void;
+            const mover = jest.fn(
+                (scope: PersonalScope, moved: () => void) =>
+                    new Promise<void>((resolve) => {
+                        commit = () => {
+                            setActivePersonalScope(scope);
+                            moved();
+                            resolve();
+                        };
+                    })
+            );
+            runtime.useMover(mover);
+            fake.server.profiles = [
+                profile(DEFAULT_PROFILE_ID, 0),
+                { ...profile(ADULT, 1), kids: true },
+            ];
+            fake.server.revision++;
+            await runtime.refresh();
+            if (pin === 'set') {
+                expect(mover).not.toHaveBeenCalled();
+                expect(runtime.activeId()).toBe(ADULT);
+                return;
+            }
+            expect(mover).toHaveBeenCalledWith('shared', expect.any(Function));
+            // Publish Default only when its personal data scope is ready.
+            expect(runtime.activeId()).toBe(ADULT);
+            commit();
+            await Promise.resolve();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(runtime.scope()).toBe('shared');
+            await runtime.refresh();
+            expect(runtime.activeId()).toBe(DEFAULT_PROFILE_ID);
+            expect(mover).toHaveBeenCalledTimes(1);
+        }
+    );
+
+    it('keeps a profile made kids once a PIN is set up on this device', async () => {
+        pinState.mockResolvedValue('none');
+        writeActiveProfileId(NAS, ADULT);
+        const runtime = await start();
+        expect(runtime.localPin()).toBe('none');
+        // Settings sets up the PIN for the profile it is turning into kids.
+        hasPin.set(true);
+        TestBed.tick();
+        expect(runtime.localPin()).toBe('set');
+        fake.server.profiles = [
+            profile(DEFAULT_PROFILE_ID, 0),
+            { ...profile(ADULT, 1), kids: true },
+        ];
         fake.server.revision = 2;
         await runtime.refresh();
         expect(runtime.activeId()).toBe(ADULT);

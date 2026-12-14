@@ -61,44 +61,93 @@ export interface TsCaptureContext {
     }>;
 }
 
-export async function runTsCaptureLoop(ctx: TsCaptureContext) {
-    let consecutiveAttempts = 0;
-    const initialStartMs = Date.now();
-    let initialAttemptBytes = 0;
+function isFatalTsCaptureError(err: unknown): boolean {
+    return (
+        err instanceof DvrError &&
+        (err.code === DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT ||
+            err.code === DVR_ERROR_CODES.WRITE_FAILED)
+    );
+}
 
+function isHealthyAttempt(bytes: number, startedMs: number): boolean {
+    return (
+        bytes >= RECONNECT_RESET_BYTES ||
+        Date.now() - startedMs >= RECONNECT_RESET_HEALTHY_MS
+    );
+}
+
+async function consumeInitialTsStream(ctx: TsCaptureContext): Promise<boolean> {
+    const startMs = Date.now();
+    let attemptBytes = 0;
     try {
         await ctx.ensureReservedTs();
         ctx.initialArmInactivity();
         await ctx.appendBytes(ctx.initialFirstChunk);
-        initialAttemptBytes += ctx.initialFirstChunk.length;
+        attemptBytes += ctx.initialFirstChunk.length;
         for (;;) {
             const nxt = await ctx.initialIterator.next();
-            if (nxt.done) break;
+            if (nxt.done) return false;
             ctx.initialArmInactivity();
             const chunkBuf = Buffer.isBuffer(nxt.value)
                 ? nxt.value
                 : Buffer.from(nxt.value);
             await ctx.appendBytes(chunkBuf);
-            initialAttemptBytes += chunkBuf.length;
+            attemptBytes += chunkBuf.length;
         }
     } catch (err) {
-        if (
-            err instanceof DvrError &&
-            (err.code === DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT ||
-                err.code === DVR_ERROR_CODES.WRITE_FAILED)
-        ) {
-            throw err;
-        }
-        if (
-            initialAttemptBytes >= RECONNECT_RESET_BYTES ||
-            Date.now() - initialStartMs >= RECONNECT_RESET_HEALTHY_MS
-        ) {
-            consecutiveAttempts = 0;
-        }
+        if (isFatalTsCaptureError(err)) throw err;
+        return isHealthyAttempt(attemptBytes, startMs);
     } finally {
         ctx.initialAttemptCleanup();
     }
+}
 
+async function consumeReconnectedTsStream(
+    ctx: TsCaptureContext,
+    signal: AbortSignal,
+    armInactivity: () => void,
+    resetAttempts: () => void
+): Promise<void> {
+    armInactivity();
+    const reconnectRes = await ctx.openStreamRequest(ctx.activeUrl, signal);
+    if (reconnectRes.status >= 400) {
+        reconnectRes.data?.destroy?.();
+        return;
+    }
+    await ctx.ensureReservedTs();
+    const attemptStartMs = Date.now();
+    let attemptBytes = 0;
+    let carry: Buffer = Buffer.alloc(0);
+    let aligned = ctx.getBytesWritten() === 0;
+
+    for await (const raw of reconnectRes.data) {
+        armInactivity();
+        const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+        let toWrite: Buffer | null = buf;
+        if (!aligned) {
+            const res = alignTsSyncBuffer(carry, buf);
+            carry = res.carry;
+            toWrite = res.aligned;
+            if (toWrite) aligned = true;
+        }
+        if (toWrite && toWrite.length > 0) {
+            await ctx.appendBytes(toWrite);
+            attemptBytes += toWrite.length;
+            if (isHealthyAttempt(attemptBytes, attemptStartMs)) {
+                resetAttempts();
+            }
+        }
+    }
+    if (!aligned && carry.length > 0 && carry[0] === 0x47) {
+        await ctx.appendBytes(carry);
+    }
+}
+
+export async function runTsCaptureLoop(ctx: TsCaptureContext) {
+    let consecutiveAttempts = 0;
+    if (await consumeInitialTsStream(ctx)) {
+        consecutiveAttempts = 0;
+    }
     if (ctx.signal.aborted) {
         return await ctx.finalizeOutcome('completed');
     }
@@ -135,56 +184,16 @@ export async function runTsCaptureLoop(ctx: TsCaptureContext) {
         };
 
         try {
-            armInactivity();
-            const reconnectRes = await ctx.openStreamRequest(
-                ctx.activeUrl,
-                attemptController.signal
+            await consumeReconnectedTsStream(
+                ctx,
+                attemptController.signal,
+                armInactivity,
+                () => {
+                    consecutiveAttempts = 0;
+                }
             );
-            if (reconnectRes.status >= 400) {
-                reconnectRes.data?.destroy?.();
-                continue;
-            }
-            await ctx.ensureReservedTs();
-            const attemptStartMs = Date.now();
-            let attemptBytes = 0;
-            let carry: Buffer = Buffer.alloc(0);
-            let aligned = ctx.getBytesWritten() === 0;
-
-            for await (const raw of reconnectRes.data) {
-                armInactivity();
-                const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
-                let toWrite: Buffer | null = buf;
-                if (!aligned) {
-                    const res = alignTsSyncBuffer(carry, buf);
-                    carry = res.carry;
-                    toWrite = res.aligned;
-                    if (toWrite) {
-                        aligned = true;
-                    }
-                }
-                if (toWrite && toWrite.length > 0) {
-                    await ctx.appendBytes(toWrite);
-                    attemptBytes += toWrite.length;
-                    if (
-                        attemptBytes >= RECONNECT_RESET_BYTES ||
-                        Date.now() - attemptStartMs >=
-                            RECONNECT_RESET_HEALTHY_MS
-                    ) {
-                        consecutiveAttempts = 0;
-                    }
-                }
-            }
-            if (!aligned && carry.length > 0 && carry[0] === 0x47) {
-                await ctx.appendBytes(carry);
-            }
         } catch (err) {
-            if (
-                err instanceof DvrError &&
-                (err.code === DVR_ERROR_CODES.UNSUPPORTED_STREAM_FORMAT ||
-                    err.code === DVR_ERROR_CODES.WRITE_FAILED)
-            ) {
-                throw err;
-            }
+            if (isFatalTsCaptureError(err)) throw err;
         } finally {
             if (inactivityTimer !== undefined) clearTimeout(inactivityTimer);
             ctx.signal.removeEventListener('abort', onParentAbort);

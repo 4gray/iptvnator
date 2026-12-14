@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    effect,
     input,
     output,
     signal,
@@ -22,6 +23,10 @@ import type {
     DownloadSeriesCardViewModel,
 } from './download-library.viewmodel';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
+import {
+    offlineArtworkLookup,
+    offlineArtworkUrl,
+} from './download-offline-artwork';
 
 @Component({
     selector: 'app-download-library',
@@ -46,7 +51,29 @@ export class DownloadLibraryComponent {
     readonly itemAction = output<DownloadItemAction>();
     readonly openRequested = output<DownloadItem>();
     readonly episodesOpened = output<DownloadSeriesCardViewModel>();
-    readonly failedArtwork = signal<ReadonlySet<string>>(new Set());
+    /** Entity key → the artwork URL whose image failed to load. */
+    readonly failedArtwork = signal<ReadonlyMap<string, string>>(new Map());
+
+    constructor() {
+        // A failure only hides the URL that failed. Once an entity resolves to
+        // another URL (remote → cached, or cached → remote while a deleted
+        // file is refetched), forget it so the same URL can load again.
+        effect(() => {
+            const current = new Map(
+                this.entities().map((entity) => [
+                    entity.key,
+                    this.resolvedArtworkUrl(entity),
+                ])
+            );
+            const failed = this.failedArtwork();
+            const kept = [...failed].filter(
+                ([key, url]) => current.get(key) === url
+            );
+            if (kept.length !== failed.size) {
+                this.failedArtwork.set(new Map(kept));
+            }
+        });
+    }
 
     protected libraryTestId(entity: DownloadLibraryEntity): string {
         switch (entity.kind) {
@@ -101,10 +128,9 @@ export class DownloadLibraryComponent {
     }
 
     protected artworkUrl(entity: DownloadLibraryEntity): string | undefined {
-        const raw =
-            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
-        return raw?.trim() && !this.failedArtwork().has(entity.key)
-            ? raw
+        const url = this.resolvedArtworkUrl(entity);
+        return url && this.failedArtwork().get(entity.key) !== url
+            ? url
             : undefined;
     }
 
@@ -112,15 +138,27 @@ export class DownloadLibraryComponent {
         entity: DownloadLibraryEntity,
         event: Event
     ): void {
-        if (this.failedArtwork().has(entity.key)) {
+        const url = this.resolvedArtworkUrl(entity);
+        if (!url || this.failedArtwork().get(entity.key) === url) {
             return;
         }
-        this.failedArtwork.update((failed) => {
-            const next = new Set(failed);
-            next.add(entity.key);
-            return next;
-        });
+        this.failedArtwork.update((failed) =>
+            new Map(failed).set(entity.key, url)
+        );
         (event.target as HTMLImageElement | null)?.removeAttribute('src');
+    }
+
+    private resolvedArtworkUrl(
+        entity: DownloadLibraryEntity
+    ): string | undefined {
+        const raw =
+            entity.kind === 'series' ? entity.posterUrl : entity.item.posterUrl;
+        return offlineArtworkUrl(
+            raw,
+            offlineArtworkLookup(
+                entity.kind === 'series' ? entity.members : [entity.item]
+            )
+        );
     }
 
     protected isPending(item: DownloadItem): boolean {

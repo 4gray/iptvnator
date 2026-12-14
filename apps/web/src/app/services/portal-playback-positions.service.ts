@@ -17,7 +17,7 @@ import {
 import {
     PlaybackPositionData,
     XTREAM_DATA_SOURCE,
-} from '@iptvnator/portal/xtream/data-access';
+} from '@iptvnator/portal/xtream/data-access/data-sources';
 
 @Injectable({
     providedIn: 'root',

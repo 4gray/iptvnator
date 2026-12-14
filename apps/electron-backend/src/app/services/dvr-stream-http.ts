@@ -74,7 +74,7 @@ export function assertSupportedStreamUrl(rawUrl: string): URL {
     return parsed;
 }
 
-export async function validateStreamUrl(rawUrl: string): Promise<URL> {
+async function validateStreamUrl(rawUrl: string): Promise<URL> {
     assertSupportedStreamUrl(rawUrl);
     try {
         return await assertRemoteUrlAllowed(rawUrl, URL_POLICY);
@@ -107,7 +107,7 @@ export async function sleepAbortable(
     });
 }
 
-export function maybeDecompressHttpStream(
+function maybeDecompressHttpStream(
     source: Readable,
     contentEncodingHeader: unknown
 ): Readable {
