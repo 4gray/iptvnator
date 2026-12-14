@@ -15,6 +15,31 @@ import {
 export const ART_PLAYER_NATIVE_SOURCE_TYPE = 'native';
 
 /**
+ * Set to `off` in localStorage to keep ArtPlayer's own loading spinner under
+ * the shared controls. Added in December 2026; remove it by 2027-03.
+ */
+export const ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY =
+    'artplayer:shared-controls-lean';
+
+/**
+ * ArtPlayer's loading icon is an SVG whose twelve `<animate>` elements repeat
+ * forever. SMIL keeps animating it while its layer is hidden, which restyles
+ * the page on every display frame (120 Hz on ProMotion), paused included. The
+ * shared controls hide that layer and show their own spinner.
+ */
+function omitsArtLoadingIcon(): boolean {
+    try {
+        return (
+            globalThis.localStorage?.getItem(
+                ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY
+            ) !== 'off'
+        );
+    } catch {
+        return true;
+    }
+}
+
+/**
  * ArtPlayer option overrides for the legacy and shared-control surfaces.
  *
  * The flag-off branch deliberately mirrors the existing runtime options. The
@@ -65,6 +90,7 @@ export function buildArtPlayerChrome(
         gesture: false,
         miniProgressBar: false,
         subtitleOffset: false,
+        ...(omitsArtLoadingIcon() ? { icons: { loading: '' } } : {}),
     };
 }
 
