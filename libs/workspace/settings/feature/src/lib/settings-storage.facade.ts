@@ -6,6 +6,7 @@ import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { XtreamRefreshFlowService } from '@iptvnator/playlist/shared/ui';
 import {
+    ChannelFramesService,
     PlaybackPositionRuntimeBridgeService,
     RuntimeCapabilitiesService,
     SourceActivityService,
@@ -21,6 +22,7 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
 import {
+    buildChannelFramesPart,
     buildDownloadsPart,
     buildStorageView,
     formatStorageBytes,
@@ -51,6 +53,7 @@ export type StorageLoadState = 'idle' | 'loading' | 'ready' | 'error';
  */
 @Injectable()
 export class SettingsStorageFacade {
+    private readonly channelFrames = inject(ChannelFramesService);
     private readonly dialogService = inject(DialogService);
     private readonly downloads = inject(DownloadsService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
@@ -84,7 +87,8 @@ export class SettingsStorageFacade {
                   buildDownloadsPart(
                       this.downloads.downloads(),
                       this.recordings.recordings()
-                  )
+                  ),
+                  buildChannelFramesPart(this.channelFrames.usage())
               )
             : null;
     });
@@ -121,6 +125,8 @@ export class SettingsStorageFacade {
                 });
             case 'clear-image-cache':
                 return void this.clearImageCache();
+            case 'clear-channel-frames':
+                return void this.clearChannelFrames();
             case 'compact':
                 return void this.compactOnRequest();
             case 'manage-downloads':
@@ -301,6 +307,21 @@ export class SettingsStorageFacade {
         }
     }
 
+    private async clearChannelFrames(): Promise<void> {
+        if (this.busy()) return;
+        const before = this.view()?.totalBytes ?? 0;
+        this.busy.set('channel-frames');
+        try {
+            await this.channelFrames.clear();
+            this.reportFreed(before);
+        } catch (error) {
+            console.error('[Storage] Clearing channel frames failed:', error);
+            this.notifications.error('SETTINGS.STORAGE.CLEAR_FAILED');
+        } finally {
+            this.busy.set(null);
+        }
+    }
+
     private async compactOnRequest(): Promise<void> {
         if (this.busy()) return;
         const before = this.view()?.totalBytes ?? 0;
@@ -381,6 +402,7 @@ export class SettingsStorageFacade {
         try {
             const [usage] = await Promise.all([
                 bridge.storageGetUsage(),
+                this.channelFrames.load(),
                 this.downloads.loadDownloads(),
                 this.recordings.loadRecordings(),
             ]);

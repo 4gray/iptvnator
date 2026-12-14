@@ -153,3 +153,23 @@ export function pickDashboardHeroSources(
     }
     return sources;
 }
+
+/** Why a slide is on the hero, as its eyebrow says it. */
+export function dashboardHeroReasonLabelKey(
+    source: DashboardHeroSource
+): string {
+    switch (source.kind) {
+        case 'continue':
+            return 'WORKSPACE.DASHBOARD.CONTINUE_WATCHING';
+        case 'live':
+            return source.origin === 'favorite'
+                ? 'WORKSPACE.DASHBOARD.HERO_FAVORITE_CHANNEL'
+                : 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
+        case 'favorite':
+            return 'WORKSPACE.DASHBOARD.HERO_FAVORITE';
+        case 'added':
+            return 'WORKSPACE.DASHBOARD.HERO_RECENTLY_ADDED';
+        case 'recent':
+            return 'WORKSPACE.DASHBOARD.RECENTLY_WATCHED';
+    }
+}

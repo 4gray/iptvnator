@@ -2,6 +2,7 @@ import type { DownloadItem } from '@iptvnator/services/downloads';
 import type { RecordingItem } from '@iptvnator/services/recordings';
 import type { StoragePart, StorageUsage } from '@iptvnator/shared/interfaces';
 import {
+    buildChannelFramesPart,
     buildDownloadsPart,
     buildStorageReclaim,
     buildStorageView,
@@ -101,6 +102,28 @@ describe('settings storage utils', () => {
         });
     });
 
+    it('adds the channel frames the renderer stores as their own part', () => {
+        const view = buildStorageView(
+            {
+                measuredAt: 0,
+                databaseBytes: 100,
+                dataDirectory: '/synthetic/data',
+                freeDiskBytes: null,
+                parts: [part('m3u', 100)],
+            },
+            part('downloads', 0),
+            buildChannelFramesPart({ count: 3, bytes: 300 })
+        );
+        expect(view.totalBytes).toBe(400);
+        expect(
+            view.rows.find((row) => row.kind === 'channel-frames')
+        ).toMatchObject({
+            bytes: 300,
+            action: 'clear-channel-frames',
+            labelKey: 'SETTINGS.STORAGE.PART_CHANNEL_FRAMES',
+        });
+    });
+
     it('builds every row in a fixed order with its share of the total', () => {
         const usage: StorageUsage = {
             measuredAt: 0,
@@ -134,6 +157,7 @@ describe('settings storage utils', () => {
             'personal',
             'downloads',
             'image-cache',
+            'channel-frames',
             'db-free',
         ]);
         expect(view.rows[0]).toMatchObject({
@@ -151,7 +175,7 @@ describe('settings storage utils', () => {
             },
         ]);
         expect(view.rows[1]).toMatchObject({ bytes: 0, percent: 0 });
-        expect(view.rows[8]).toMatchObject({
+        expect(view.rows[9]).toMatchObject({
             action: 'compact',
             actionLabelKey: 'SETTINGS.STORAGE.COMPACT',
         });

@@ -23,6 +23,30 @@
                     ></mat-slide-toggle>
                 </div>
             </div>
+
+            <div class="setting-item" data-setting-id="channel-frame-covers">
+                <div class="setting-item__meta">
+                    <div
+                        class="setting-item__title"
+                        id="channel-frame-covers-label"
+                    >
+                        {{ 'SETTINGS.CHANNEL_FRAME_COVERS' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.CHANNEL_FRAME_COVERS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="channelFrameCovers"
+                        aria-labelledby="channel-frame-covers-label"
+                        data-test-id="toggle-channel-frame-covers"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
         </div>
     </section>
 

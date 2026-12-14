@@ -1,3 +1,11 @@
+@if (backdropUrl()) {
+    <span
+        class="live-channel-card__backdrop"
+        aria-hidden="true"
+        data-test-id="rail-channel-frame"
+        [style.background-image]="'url(' + backdropUrl() + ')'"
+    ></span>
+}
 <div class="live-channel-card__row">
     <div
         class="live-channel-card__logo"

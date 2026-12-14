@@ -6,6 +6,8 @@
 :host {
     @include geometry.channel-card-box;
     @include geometry.channel-stack;
+    position: relative;
+    overflow: hidden;
     min-width: 0;
     background: var(--app-widget-bg);
     transition:
@@ -167,4 +169,28 @@
 .live-channel-card__time {
     flex: 0 0 auto;
     font-variant-numeric: tabular-nums;
+}
+
+// A kept frame of the channel: the right side of the card, fading into the
+// surface so the logo and the name stay on the plain card.
+.live-channel-card__backdrop {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 62%;
+    background-position: center;
+    background-size: cover;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 70%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 70%);
+    opacity: 0.85;
+    transition: opacity 0.2s ease;
+
+    :host(:hover) &,
+    :host-context(.live-channel-card-hover-scope:hover) & {
+        opacity: 1;
+    }
+
+    ~ * {
+        position: relative;
+    }
 }

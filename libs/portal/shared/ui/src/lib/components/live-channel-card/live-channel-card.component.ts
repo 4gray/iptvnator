@@ -44,6 +44,11 @@ export class LiveChannelCardComponent {
     readonly showProgress = input(true);
     /** Short note beside the name, e.g. "New · today". */
     readonly note = input<string | null | undefined>(null);
+    /**
+     * A frame of the channel, e.g. kept while it was watched: fills the
+     * card's right side and fades into the surface under the text.
+     */
+    readonly backdropUrl = input<string | null | undefined>(null);
 
     readonly logoError = output<string>();
 
