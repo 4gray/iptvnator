@@ -135,7 +135,7 @@ test('builds utils-mac.c for the Apple audio outputs without cocoa', () => {
         text,
         /^\+if features\['cocoa'\] or features\['audiounit'\] or features\['coreaudio'\] or features\['avfoundation'\]$/m
     );
-    assert.match(text, /^\+    sources \+= files\('osdep\/utils-mac\.c'\)$/m);
+    assert.match(text, /^\+ {4}sources \+= files\('osdep\/utils-mac\.c'\)$/m);
     assert.match(text, /^\+avfoundation = .*'Foundation'/m);
 });
 
