@@ -1,4 +1,10 @@
 /**
+ * `init`: (re)request the details; `skip`: nothing to do; `stalled`: the
+ * retry ended without details or an error too, so the page shows an error.
+ */
+export type XtreamDetailsInitDecision = 'init' | 'skip' | 'stalled';
+
+/**
  * Decides when a detail page (re)requests the details its route addresses:
  * once per key, plus one retry when the request was dropped. A store reset
  * (e.g. re-bootstrapping the same playlist after its connection or update
@@ -9,7 +15,7 @@
 export function createXtreamDetailsInitGate(): (
     key: string,
     idle: boolean
-) => boolean {
+) => XtreamDetailsInitDecision {
     let lastKey: string | null = null;
     let retriedKey: string | null = null;
 
@@ -17,13 +23,16 @@ export function createXtreamDetailsInitGate(): (
         if (key !== lastKey) {
             lastKey = key;
             retriedKey = null;
-            return true;
+            return 'init';
         }
-        if (!idle || retriedKey === key) {
-            return false;
+        if (!idle) {
+            return 'skip';
+        }
+        if (retriedKey === key) {
+            return 'stalled';
         }
         retriedKey = key;
-        return true;
+        return 'init';
     };
 }
 

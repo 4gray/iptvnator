@@ -455,9 +455,21 @@ describe('VodDetailsRouteComponent', () => {
         fixture.detectChanges();
         expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(2);
 
+        // The retry ends empty too: an error with a retry action, no loop
         isLoadingDetails.set(false);
         fixture.detectChanges();
         expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(2);
+        const retry = fixture.nativeElement.querySelector(
+            '[data-test-id="details-retry"], [data-testid="details-retry"]'
+        ) as HTMLElement | null;
+        expect(fixture.nativeElement.textContent).toContain(
+            'PORTALS.DETAILS_LOAD_FAILED'
+        );
+        expect(retry).not.toBeNull();
+
+        (retry?.querySelector('button') ?? retry)?.click();
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(3);
         fetchVodDetailsWithMetadata.mockReset();
     });
 

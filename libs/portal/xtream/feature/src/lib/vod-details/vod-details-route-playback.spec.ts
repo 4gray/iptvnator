@@ -509,7 +509,12 @@ describe('VodDetailsRouteComponent — playback actions', () => {
         expect(host.textContent).not.toContain(
             'PORTALS.MULTI_SOURCE.PLAY_FROM_SOURCE'
         );
-        expect(host.querySelector('button.play-btn')).toBeNull();
+        // Only the error's Retry action, no playback button
+        expect(
+            host.querySelector(
+                'button.play-btn:not([data-testid="details-retry"])'
+            )
+        ).toBeNull();
 
         await fixture.componentInstance.playFromProviderSource(
             fixture.componentInstance.playableVodItem()

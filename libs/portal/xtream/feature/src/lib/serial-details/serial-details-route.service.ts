@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { isProviderOnlyDetailState } from '@iptvnator/portal/shared/util';
@@ -21,6 +21,8 @@ export class SerialDetailsRouteService {
     private readonly playback = inject(SerialDetailsPlaybackService);
     /** Gates (re)init on `playlistId:categoryId:serialId`. */
     private readonly shouldInit = createXtreamDetailsInitGate();
+    /** The retry also ended without details: show an error, not the skeleton. */
+    readonly detailsStalled = signal(false);
 
     /**
      * Reactive route params: the component is reused when navigating
@@ -47,11 +49,27 @@ export class SerialDetailsRouteService {
         }
 
         const initKey = `${playlistId}:${categoryId}:${serialId}`;
-        if (!this.shouldInit(initKey, isXtreamDetailsIdle(this.xtreamStore))) {
+        const decision = this.shouldInit(
+            initKey,
+            isXtreamDetailsIdle(this.xtreamStore)
+        );
+        this.detailsStalled.set(decision === 'stalled');
+        if (decision !== 'init') {
             return;
         }
 
         this.playback.resetForNewSeries();
+        this.initializeSerialDetails(playlistId, categoryId, serialId);
+    }
+
+    /** Requests the addressed series again from the error state. */
+    retry(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const { categoryId, serialId } = this.params();
+        if (!playlistId || !serialId) {
+            return;
+        }
+        this.detailsStalled.set(false);
         this.initializeSerialDetails(playlistId, categoryId, serialId);
     }
 

@@ -1829,6 +1829,7 @@
         "LOADING_SEASONS": "Завантаження сезонів…",
         "LOADING_EPISODES": "Завантаження серій…",
         "EPISODES_LOAD_FAILED": "Не вдалося завантажити серії.",
+        "DETAILS_LOAD_FAILED": "Не вдалося завантажити інформацію.",
         "LOADING_ALL_CHANNELS": "Завантаження повного списку каналів…",
         "REFRESH_CHANNEL_LIST": "Оновити список каналів",
         "NO_CHANNELS_IN_CATEGORY": "В цій категорії немає каналів",

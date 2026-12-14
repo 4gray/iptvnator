@@ -129,6 +129,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     private readonly logger = createLogger('VodDetailsRoute');
     /** Gates (re)init on `playlistId:vodId`, see {@link createXtreamDetailsInitGate}. */
     private readonly shouldInit = createXtreamDetailsInitGate();
+    /** The retry also ended without details: show an error, not the skeleton. */
+    readonly detailsStalled = signal(false);
     readonly inlinePlayback = this.playback.inlinePlayback;
     readonly vodPlaybackPosition = this.playback.vodPlaybackPosition;
     /** The route copy's own row — what Resume acts on. */
@@ -291,10 +293,12 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
 
             const initKey = `${playlistId}:${vodId}`;
-            if (
-                !this.shouldInit(initKey, isXtreamDetailsIdle(this.xtreamStore))
-            )
-                return;
+            const decision = this.shouldInit(
+                initKey,
+                isXtreamDetailsIdle(this.xtreamStore)
+            );
+            this.detailsStalled.set(decision === 'stalled');
+            if (decision !== 'init') return;
 
             // Closing persists the previous movie's held position first.
             this.playback.closeInlinePlayer();
@@ -637,6 +641,14 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
     playFromLocal(): Promise<void> {
         return this.downloads.playLocal();
+    }
+
+    retryDetails(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const vodId = this.selectedVodId();
+        if (!playlistId || !Number.isFinite(vodId) || vodId <= 0) return;
+        this.detailsStalled.set(false);
+        this.initializeVodDetails(playlistId, vodId);
     }
 
     private initializeVodDetails(playlistId: string, vodId: number): void {
