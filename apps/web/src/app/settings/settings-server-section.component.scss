@@ -14,6 +14,80 @@
     gap: var(--app-space-1) var(--app-space-4);
 }
 
+// Each Connectivity card names itself: title, status, help link and the
+// main action share its first row, instead of a heading above the card and
+// a status row inside it.
+.settings-card__head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-2) var(--app-space-3);
+    min-height: 60px;
+    padding: 10px 12px 10px 16px;
+
+    h3 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-lg);
+        font-weight: 600;
+    }
+
+    + .setting-item {
+        border-top: 1px solid var(--settings-item-border);
+    }
+}
+
+// Pushes itself and the action after it to the end of the head row.
+.settings-card__help {
+    margin-inline-start: auto;
+    color: var(--settings-muted);
+}
+
+.settings-card__note {
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+}
+
+// Paired devices live inside the host card, after its rows.
+.hosted-devices__head,
+.hosted-devices__body {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+// Server mode and network address share one row and wrap together.
+.setting-item__control:has(> .theme-switcher) {
+    flex-wrap: wrap;
+}
+
+// Server address and access token share a row; the restart note sits
+// beside the Connect button instead of in a row of its own.
+.server-connect-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--app-space-2) var(--app-space-3);
+
+    > .inline-actions {
+        grid-column: 1 / -1;
+        align-items: center;
+    }
+}
+
+.server-connect-form__hint {
+    flex: 1 1 16rem;
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
+
+@container (max-width: 600px) {
+    .server-connect-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 // Addresses are read-only values people copy: mono and selectable even
 // where the shell suppresses text selection.
 .server-value {
