@@ -15,41 +15,18 @@
         <app-settings-hosted-server />
     }
     <section class="settings-section" aria-labelledby="server-client-title">
-        <div class="settings-section__header">
-            <h3 id="server-client-title">
+        @if (!supportsHosting) {
+            <p class="settings-section__desc">
                 {{
                     (library
-                        ? 'SETTINGS.ANDROID_LIBRARY_TITLE'
-                        : 'HOSTED_SERVER.CLIENT_TITLE'
+                        ? 'SETTINGS.ANDROID_SERVER_DESCRIPTION'
+                        : androidSettings
+                          ? 'HOSTED_SERVER.CLIENT_DESCRIPTION'
+                          : 'SOURCE_SYNC.DESCRIPTION'
                     ) | translate
                 }}
-            </h3>
-            <div class="settings-section__actions">
-                <a
-                    mat-button
-                    [href]="guides.connection"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-test-id="source-server-help"
-                    >{{
-                        (supportsHosting
-                            ? 'HOSTED_SERVER.CLIENT_GUIDE'
-                            : 'SOURCE_SYNC.SETUP_GUIDE'
-                        ) | translate
-                    }}</a
-                >
-            </div>
-        </div>
-        <p class="settings-section__desc">
-            {{
-                (library
-                    ? 'SETTINGS.ANDROID_SERVER_DESCRIPTION'
-                    : supportsHosting || androidSettings
-                      ? 'HOSTED_SERVER.CLIENT_DESCRIPTION'
-                      : 'SOURCE_SYNC.DESCRIPTION'
-                ) | translate
-            }}
-        </p>
+            </p>
+        }
         @let showSourceForm = showSourceConnectionForm();
         @let showSourceCredentials =
             library
@@ -63,66 +40,113 @@
             data-setting-id="source-server"
             #connectionFields
         >
-            @if (
-                sync.connection ||
-                (androidLibraryState && !sync.connection) ||
-                (!library && savedConnection())
-            ) {
+            <div class="settings-card__head">
+                <h3 id="server-client-title">
+                    {{
+                        (library
+                            ? 'SETTINGS.ANDROID_LIBRARY_TITLE'
+                            : 'HOSTED_SERVER.CLIENT_TITLE'
+                        ) | translate
+                    }}
+                </h3>
+                @if (sync.connection) {
+                    <app-settings-sync-status
+                        [state]="checking() ? 'connecting' : sync.state()"
+                        [stateKey]="
+                            checking()
+                                ? 'SOURCE_SYNC.STATE_connecting'
+                                : sync.errorKey() || sync.stateKey()
+                        "
+                        [lastSync]="sync.lastSync()"
+                        testId="source-server-state"
+                    />
+                } @else if (androidLibraryState) {
+                    <p
+                        class="settings-card__note"
+                        data-test-id="android-library-state"
+                    >
+                        {{
+                            (library?.origin
+                                ? 'SOURCE_SYNC.STATE_connected'
+                                : 'SETTINGS.ANDROID_LOCAL_LIBRARY'
+                            ) | translate
+                        }}
+                    </p>
+                } @else if (!library) {
+                    <app-settings-sync-status
+                        state="local"
+                        stateKey="SOURCE_SYNC.STATE_local"
+                        testId="source-server-local"
+                    />
+                }
+                @let localUrl = localServerUrl();
+                @if (
+                    localUrl && sync.connection?.apiUrl === localUrl + '/api'
+                ) {
+                    <p class="settings-card__note">
+                        {{ 'HOSTED_SERVER.CONNECTED_LOCAL' | translate }}
+                    </p>
+                }
+                <a
+                    mat-icon-button
+                    class="settings-card__help"
+                    [href]="guides.connection"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [title]="
+                        (supportsHosting
+                            ? 'HOSTED_SERVER.CLIENT_GUIDE'
+                            : 'SOURCE_SYNC.SETUP_GUIDE'
+                        ) | translate
+                    "
+                    [attr.aria-label]="
+                        (supportsHosting
+                            ? 'HOSTED_SERVER.CLIENT_GUIDE'
+                            : 'SOURCE_SYNC.SETUP_GUIDE'
+                        ) | translate
+                    "
+                    data-test-id="source-server-help"
+                    ><mat-icon aria-hidden="true">help_outline</mat-icon></a
+                >
+                @if (
+                    localUrl && sync.connection?.apiUrl !== localUrl + '/api'
+                ) {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        [disabled]="busy()"
+                        (click)="connectHosted(localUrl)"
+                        data-test-id="hosted-server-connect"
+                    >
+                        {{ 'HOSTED_SERVER.CONNECT_LOCAL' | translate }}
+                    </button>
+                }
+            </div>
+            @if (sync.connection) {
                 <div class="setting-item">
-                    <div class="setting-item__meta">
-                        @if (sync.connection) {
-                            <app-settings-sync-status
-                                [state]="
-                                    checking() ? 'connecting' : sync.state()
-                                "
-                                [stateKey]="
-                                    checking()
-                                        ? 'SOURCE_SYNC.STATE_connecting'
-                                        : sync.errorKey() || sync.stateKey()
-                                "
-                                [lastSync]="sync.lastSync()"
-                                testId="source-server-state"
-                            />
-                        } @else if (androidLibraryState) {
-                            <p data-test-id="android-library-state">
-                                {{
-                                    (library?.origin
-                                        ? 'SOURCE_SYNC.STATE_connected'
-                                        : 'SETTINGS.ANDROID_LOCAL_LIBRARY'
-                                    ) | translate
-                                }}
-                            </p>
-                        } @else {
-                            <p>{{ 'SOURCE_SYNC.STATE_local' | translate }}</p>
-                        }
+                    <div class="setting-item__control inline-actions">
+                        <button
+                            type="button"
+                            mat-flat-button
+                            [disabled]="busy()"
+                            [attr.aria-busy]="checking()"
+                            (click)="refresh()"
+                            data-test-id="source-server-refresh"
+                        >
+                            <mat-icon aria-hidden="true">refresh</mat-icon>
+                            {{ 'SOURCE_SYNC.CHECK_CONNECTION' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            mat-flat-button
+                            [disabled]="busy() || sync.state() !== 'connected'"
+                            (click)="previewImport()"
+                            data-test-id="source-server-import"
+                        >
+                            <mat-icon aria-hidden="true">upload</mat-icon>
+                            {{ 'SOURCE_SYNC.IMPORT' | translate }}
+                        </button>
                     </div>
-                    @if (sync.connection) {
-                        <div class="setting-item__control inline-actions">
-                            <button
-                                type="button"
-                                mat-flat-button
-                                [disabled]="busy()"
-                                [attr.aria-busy]="checking()"
-                                (click)="refresh()"
-                                data-test-id="source-server-refresh"
-                            >
-                                <mat-icon aria-hidden="true">refresh</mat-icon>
-                                {{ 'SOURCE_SYNC.CHECK_CONNECTION' | translate }}
-                            </button>
-                            <button
-                                type="button"
-                                mat-flat-button
-                                [disabled]="
-                                    busy() || sync.state() !== 'connected'
-                                "
-                                (click)="previewImport()"
-                                data-test-id="source-server-import"
-                            >
-                                <mat-icon aria-hidden="true">upload</mat-icon>
-                                {{ 'SOURCE_SYNC.IMPORT' | translate }}
-                            </button>
-                        </div>
-                    }
                 </div>
             }
             @if (androidLibraryState && otherSelectedAddress; as address) {
@@ -180,42 +204,13 @@
                     </div>
                 </div>
             }
-            @if (localServerUrl(); as url) {
-                <div class="setting-item">
-                    @if (sync.connection?.apiUrl === url + '/api') {
-                        <div class="setting-item__meta">
-                            <p>
-                                {{
-                                    'HOSTED_SERVER.CONNECTED_LOCAL' | translate
-                                }}
-                            </p>
-                        </div>
-                    } @else {
-                        <div class="setting-item__control inline-actions">
-                            <button
-                                mat-flat-button
-                                type="button"
-                                [disabled]="busy()"
-                                (click)="connectHosted(url)"
-                                data-test-id="hosted-server-connect"
-                            >
-                                {{ 'HOSTED_SERVER.CONNECT_LOCAL' | translate }}
-                            </button>
-                        </div>
-                    }
-                </div>
-            }
             @if (
                 showSourceForm || showSourceCredentials || androidLibraryState
             ) {
                 <div class="setting-item setting-item--full-control">
-                    @if (showSourceForm && !library) {
-                        <div class="setting-item__meta">
-                            <p>{{ 'SOURCE_SYNC.RESTART_HINT' | translate }}</p>
-                        </div>
-                    }
                     <div
                         class="setting-item__control setting-item__control--stack"
+                        [class.server-connect-form]="!library"
                     >
                         @if (showSourceForm) {
                             <mat-form-field appearance="outline">
@@ -288,6 +283,11 @@
                             </mat-form-field>
                         }
                         <div class="inline-actions">
+                            @if (showSourceForm && !library) {
+                                <p class="server-connect-form__hint">
+                                    {{ 'SOURCE_SYNC.RESTART_HINT' | translate }}
+                                </p>
+                            }
                             @if (androidLibrary && library) {
                                 <ng-container
                                     [ngTemplateOutlet]="connectButton"
