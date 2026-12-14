@@ -249,7 +249,7 @@
         "@fontsource/ibm-plex-mono": "5.3.0",
         "@fontsource/jetbrains-mono": "5.3.0",
         "@ngrx/eslint-plugin": "22.0.1",
-        "@ngx-translate/core": "16.0.4",
+        "@ngx-translate/core": "18.1.0",
         "@ngx-translate/http-loader": "16.0.1",
         "@nx/angular": "24.1.1",
         "@nx/devkit": "24.1.1",
