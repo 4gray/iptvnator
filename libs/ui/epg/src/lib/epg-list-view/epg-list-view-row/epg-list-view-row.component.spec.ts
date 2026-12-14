@@ -128,4 +128,19 @@ describe('EpgListViewRowComponent', () => {
         expect(host.querySelector('.g-now-bar')).not.toBeNull();
         expect(host.querySelector('.watch')).toBeNull();
     });
+
+    it('renders the DVR indicator only when dvrScheduled is true', () => {
+        fixture.componentRef.setInput('row', row());
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.classList.contains('has-dvr')).toBe(false);
+        expect(host.querySelector('.dvr-badge')).toBeNull();
+
+        fixture.componentRef.setInput('dvrScheduled', true);
+        fixture.detectChanges();
+        expect(host.classList.contains('has-dvr')).toBe(true);
+        expect(host.querySelector('.dvr-badge')?.textContent?.trim()).toBe(
+            'fiber_manual_record'
+        );
+    });
 });

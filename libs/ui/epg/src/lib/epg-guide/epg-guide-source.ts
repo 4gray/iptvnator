@@ -45,6 +45,19 @@ export interface EpgGuideCatchUp {
     ): void;
 }
 
+export interface EpgGuideDvr {
+    canSchedule(channel: EpgGuideChannel, program: EpgProgram): boolean;
+    schedule(
+        channel: EpgGuideChannel,
+        program: EpgProgram
+    ): void | Promise<unknown>;
+    cancel(recordingId: number): void | Promise<unknown>;
+    findRecordingId(
+        channel: EpgGuideChannel,
+        program: EpgProgram
+    ): number | null | undefined;
+}
+
 /**
  * One programme search result. `channelId` is the matching row's
  * `EpgGuideChannel.id` when the host can resolve it (e.g. an exact `epgKey`
@@ -137,6 +150,7 @@ export interface EpgGuideSource {
         report?: (update: EpgGuideSearchUpdate) => void
     ): Promise<EpgGuideSearchHit[]>;
     readonly catchUp?: EpgGuideCatchUp;
+    readonly dvr?: EpgGuideDvr;
 }
 
 export const EPG_GUIDE_SOURCE = new InjectionToken<EpgGuideSource>(

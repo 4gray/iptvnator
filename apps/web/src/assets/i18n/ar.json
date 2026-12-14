@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "مجلد تسجيلات البث المباشر من MPV المضمن. اتركه فارغًا لاستخدام مجلد التنزيلات في النظام.",
         "RECORDING_FOLDER": "مجلد التسجيلات",
         "RECORDING_FOLDER_SELECT": "اختر مجلد التسجيلات",
+        "FFMPEG_PATH_LABEL": "مسار FFmpeg",
+        "FFMPEG_PATH_DESCRIPTION": "مسار ملف التشغيل لـ FFmpeg لتسجيل بث MPEG-DASH أو RTSP أو RTMP. اتركه فارغًا للاكتشاف التلقائي عبر PATH.",
+        "FFMPEG_PATH": "مسار ملف FFmpeg التنفيذي",
+        "FFMPEG_PATH_SELECT": "اختر ملف FFmpeg التنفيذي",
         "VLC_PLAYER_PATH_LABEL": "مسار VLC",
         "VLC_PLAYER_PATH_DESCRIPTION": "حدد مسار VLC. على macOS يمكنك استخدام حزمة تطبيق VLC مثل /Applications/VLC.app أو مسار الملف التنفيذي.",
         "VLC_PLAYER_PATH": "مسار مشغل VLC",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "أُضيف البرنامج إلى التنزيلات",
             "ARCHIVE_DOWNLOAD_FAILED": "تعذر تنزيل البرنامج. قد لا يكون متاحًا بعد الآن.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "تنزيلات الأرشيف تدعم حاليًا تدفقات TS فقط.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "هذا البرنامج موجود بالفعل في التنزيلات."
+            "ARCHIVE_DOWNLOAD_EXISTS": "هذا البرنامج موجود بالفعل في التنزيلات.",
+            "RECORD_PROGRAMME": "تسجيل البرنامج",
+            "SCHEDULE_RECORDING": "جدولة التسجيل",
+            "CANCEL_SCHEDULED_RECORDING": "إلغاء التسجيل المجدول",
+            "STOP_RECORDING": "إيقاف التسجيل",
+            "SCHEDULED_SUCCESS": "تمت جدولة التسجيل",
+            "SCHEDULED_ALREADY_EXISTS": "تمت جدولة التسجيل لهذا البرنامج مسبقاً",
+            "SCHEDULE_FAILED": "تعذرت جدولة التسجيل"
         },
         "FETCH_SUCCESS": "تم جلب الدليل بنجاح.",
         "IMPORT_PROGRESS": "استيراد EPG",
@@ -1984,7 +1995,8 @@
             "PAUSED": "متوقف مؤقتًا",
             "FILE_MISSING": "الملف مفقود",
             "RECORDING": "جارٍ التسجيل",
-            "INTERRUPTED": "انقطع"
+            "INTERRUPTED": "انقطع",
+            "SCHEDULED": "مجدول"
         },
         "ERROR_REASON": {
             "NETWORK": "انقطع الاتصال. أعد المحاولة للمتابعة.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "البرامج المسجّلة",
             "RECORDED_FROM": "تم التسجيل من {{playlist}}",
             "MISSING_BODY": "لم يعد ملف التسجيل موجودًا على القرص. لا يمكن إعادة تسجيل البث المباشر، لكن يمكنك إزالة الإدخال من مدير التنزيلات.",
-            "FAILED_BODY": "فشل هذا التسجيل ولم ينتج عنه أي ملف قابل للتشغيل."
+            "FAILED_BODY": "فشل هذا التسجيل ولم ينتج عنه أي ملف قابل للتشغيل.",
+            "SCHEDULED_FOR": "مجدول في {{time}}"
         },
         "REMOVE_FROM_MANAGER": "إزالة من مدير التنزيلات",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "تنزيل مرة أخرى",
         "CATCHUP": "برنامج تلفزيوني",
-        "ARCHIVE_RESTART_NOTE": "بعد الانقطاع، يبدأ تنزيل الأرشيف من البداية."
+        "ARCHIVE_RESTART_NOTE": "بعد الانقطاع، يبدأ تنزيل الأرشيف من البداية.",
+        "SCHEDULED_RECORDINGS": "التسجيلات المجدولة",
+        "SCHEDULED_CHIP": "مجدول",
+        "CANCEL_SCHEDULE": "إلغاء الجدولة"
     },
     "REMOTE_CONTROL": {
         "TITLE": "التحكم عن بعد",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "الملف الشخصي: {{name}}. تبديل الملف الشخصي",
             "MANAGE": "إدارة الملفات الشخصية"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "تسجيلات نشطة أو مجدولة",
+            "MESSAGE_ACTIVE": "سيتم إيقاف {{active}} تسجيل(ات) نشطة وحفظها كمتقطعة.",
+            "MESSAGE_SCHEDULED": "سينتظر {{scheduled}} تسجيل(ات) مجدول حتى إعادة فتح التطبيق.",
+            "MESSAGE_BOTH": "سيتوقف {{active}} تسجيل(ات) نشطة وسيتوقف {{scheduled}} تسجيل(ات) مجدولة مؤقتاً حتى إعادة فتح التطبيق.",
+            "CONFIRM": "إيقاف وإغلاق",
+            "STAY": "متابعة التسجيل"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "مجلد التسجيل المحدد غير صالح أو غير قابل للكتابة.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "تنسيق البث هذا غير مدعوم لتسجيل DVR.",
+            "DVR_FFMPEG_REQUIRED": "يلزم تثبيت FFmpeg لتسجيل صيغة البث هذه. ثبّت FFmpeg في PATH أو حدد مساره في الإعدادات.",
+            "DVR_DRM_NOT_SUPPORTED": "لا يمكن تسجيل البث المحمي بنظام DRM.",
+            "DVR_MISSED_SCHEDULE": "انتهت نافذة البث المجدولة قبل بدء التسجيل.",
+            "DVR_PLAYLIST_NOT_FOUND": "قائمة التشغيل الخاصة بهذا التسجيل المجدول لم تعد متوفرة.",
+            "DVR_STREAM_UNREACHABLE": "تعذر الاتصال بالبث المباشر.",
+            "DVR_WRITE_FAILED": "تعذرت كتابة ملف التسجيل على القرص.",
+            "DVR_SCHEDULE_INVALID_RANGE": "نطاق وقت التسجيل المحدد غير صالح أو قد انتهى بالفعل."
         }
     }
 }

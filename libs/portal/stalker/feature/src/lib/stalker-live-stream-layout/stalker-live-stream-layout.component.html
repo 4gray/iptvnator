@@ -229,7 +229,10 @@
                 [channelLogo]="activePlaybackArtwork()"
                 [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
                 [archivePlaybackAvailable]="false"
+                [archiveContextKey]="epgArchiveContextKey()"
                 [archiveDays]="0"
+                [dvrAvailable]="dvrAvailable()"
+                [dvrContext]="dvrContext()"
                 [loading]="isLoadingEpg()"
                 [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
                 [selectedDate]="selectedLiveEpgDate()"
@@ -239,6 +242,7 @@
                     isLiveEpgPanelCollapsed()
                 "
                 [summary]="liveEpgPanelSummary()"
+                (programActivated)="onProgramActivated($event)"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
                 (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
             />
@@ -252,7 +256,10 @@
                 [channelLogo]="activePlaybackArtwork()"
                 [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
                 [archivePlaybackAvailable]="false"
+                [archiveContextKey]="epgArchiveContextKey()"
                 [archiveDays]="0"
+                [dvrAvailable]="dvrAvailable()"
+                [dvrContext]="dvrContext()"
                 [loading]="isLoadingEpg()"
                 [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
                 [selectedDate]="selectedLiveEpgDate()"
@@ -262,6 +269,7 @@
                     isLiveEpgPanelCollapsed()
                 "
                 [summary]="liveEpgPanelSummary()"
+                (programActivated)="onProgramActivated($event)"
                 (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
                 (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
             />

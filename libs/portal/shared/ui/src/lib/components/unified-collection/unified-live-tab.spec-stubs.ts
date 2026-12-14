@@ -6,7 +6,7 @@ import {
     output,
 } from '@angular/core';
 import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
-import { EpgProgramActivationEvent } from '@iptvnator/ui/epg';
+import { EpgDvrContext, EpgProgramActivationEvent } from '@iptvnator/ui/epg';
 import {
     EpgProgram,
     RecordingStartMetadata,
@@ -87,6 +87,8 @@ export class StubEpgTimelineComponent {
     readonly summary = input<any>(null);
     readonly summaryLabelKey = input('');
     readonly offsetMinutes = input(0);
+    readonly dvrAvailable = input(false);
+    readonly dvrContext = input<EpgDvrContext | null>(null);
     readonly selectedDateChange = output<string>();
     readonly collapsedChange = output<boolean>();
     readonly programActivated = output<EpgProgramActivationEvent>();

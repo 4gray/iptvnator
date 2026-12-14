@@ -423,6 +423,61 @@ describe('PlayerControlsComponent capability contract', () => {
         ).toContain('REC 0:12');
     });
 
+    it('renders error_outline instead of check_circle when recording state carries an error', () => {
+        const fake = createFakeController();
+        const fixture = createControls(fake);
+        fake.capabilities.set({
+            ...DEFAULT_PLAYER_CAPABILITIES,
+            recording: true,
+        });
+        fake.state.set({
+            ...createEmptyControlsState(),
+            isLive: true,
+            recording: {
+                active: false,
+                elapsedSeconds: 0,
+                message: 'This stream format is not supported for DVR recording.',
+                error: true,
+            },
+        });
+        fixture.detectChanges();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const status = root.querySelector('.player-controls__recording-status');
+        expect(status).not.toBeNull();
+        expect(
+            status?.classList.contains('player-controls__recording-status--error')
+        ).toBe(true);
+        expect(status?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+            'error_outline'
+        );
+        expect(status?.textContent).toContain(
+            'This stream format is not supported for DVR recording.'
+        );
+
+        fake.state.set({
+            ...createEmptyControlsState(),
+            isLive: true,
+            recording: {
+                active: false,
+                elapsedSeconds: 0,
+                message: 'Saved to /recordings/news.ts',
+                error: false,
+            },
+        });
+        fixture.detectChanges();
+
+        const savedStatus = root.querySelector('.player-controls__recording-status');
+        expect(
+            savedStatus?.classList.contains(
+                'player-controls__recording-status--error'
+            )
+        ).toBe(false);
+        expect(savedStatus?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+            'check_circle'
+        );
+    });
+
     it('does not flash a saved recording across owner handoff', () => {
         const fake = createFakeController();
         const fixture = createControls(fake);

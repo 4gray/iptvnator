@@ -33,9 +33,10 @@ interface RecordingQueueSection {
 
 /**
  * Queue-area sections for live-TV recordings: "Recording now" (pulsing REC,
- * elapsed time, live file size — never a percentage, the length is unknown)
- * and a recordings-only "Needs attention" list (no re-download: a broadcast
- * cannot be re-recorded, so Remove is the only affordance).
+ * elapsed time, live file size — never a percentage, the length is unknown),
+ * "Scheduled recordings" (upcoming DVR timers sorted soonest-first), and a
+ * recordings-only "Needs attention" list (no re-download: a broadcast cannot
+ * be re-recorded, so Remove is the only affordance).
  */
 @Component({
     selector: 'app-recording-queue',
@@ -55,6 +56,7 @@ interface RecordingQueueSection {
 })
 export class RecordingQueueComponent {
     readonly activeItems = input.required<readonly RecordingRowViewModel[]>();
+    readonly scheduledItems = input<readonly RecordingRowViewModel[]>([]);
     readonly attentionItems =
         input.required<readonly RecordingRowViewModel[]>();
     readonly pendingIds = input<ReadonlySet<number>>(new Set());
@@ -70,6 +72,12 @@ export class RecordingQueueComponent {
                 headingKey: 'DOWNLOADS.RECORDING_NOW',
                 items: this.activeItems(),
                 testId: 'recordings-active-section',
+            },
+            {
+                headingId: 'recordings-scheduled-heading',
+                headingKey: 'DOWNLOADS.SCHEDULED_RECORDINGS',
+                items: this.scheduledItems(),
+                testId: 'recordings-scheduled-section',
             },
             {
                 headingId: 'recordings-attention-heading',

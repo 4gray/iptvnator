@@ -328,4 +328,26 @@ describe('EpgTimelineTrackComponent', () => {
         );
         expect(emitted).toHaveLength(1);
     });
+
+    it('renders the subtle DVR badge only on blocks in dvrScheduledKeys', () => {
+        const scheduled = renderBlock({ key: 'k1', tier: 'med', widthPx: 100 });
+        const baseNormal = renderBlock({ key: 'k2', tier: 'med', widthPx: 100 });
+        const normal = {
+            ...baseNormal,
+            block: { ...baseNormal.block, key: 'k2' },
+        };
+        fixture.componentRef.setInput('items', [scheduled, normal]);
+        fixture.componentRef.setInput('dvrScheduledKeys', new Set(['k1']));
+        fixture.detectChanges();
+
+        const blocks = fixture.nativeElement.querySelectorAll(
+            '.epg-timeline__block'
+        ) as NodeListOf<HTMLElement>;
+        expect(blocks[0].classList.contains('has-dvr')).toBe(true);
+        expect(
+            blocks[0].querySelector('.epg-timeline__dvr-badge')?.textContent?.trim()
+        ).toBe('fiber_manual_record');
+        expect(blocks[1].classList.contains('has-dvr')).toBe(false);
+        expect(blocks[1].querySelector('.epg-timeline__dvr-badge')).toBeNull();
+    });
 });

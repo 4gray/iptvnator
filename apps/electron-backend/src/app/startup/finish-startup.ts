@@ -5,6 +5,7 @@ import {
     reconcilePlaylistPayloadTable,
 } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
+import { dvrSchedulerService } from '../services/dvr-scheduler.service';
 import {
     resetStaleDownloads,
     scheduleDownloadArtworkReconcile,
@@ -42,6 +43,7 @@ export async function finishStartupAfterFirstLoad(): Promise<void> {
             },
             async () => {
                 await reconcileStaleRecordings();
+                dvrSchedulerService.start();
                 traceStartupPhase('reconcile-stale-recordings:done');
             },
             // Off the main thread: a large catalog's title index rebuild

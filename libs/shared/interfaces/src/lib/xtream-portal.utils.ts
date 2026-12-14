@@ -47,6 +47,53 @@ export function normalizeXtreamServerUrl(value: string): string {
     return `${url.origin}${basePath}`;
 }
 
+export type XtreamLiveStreamFormat = 'ts' | 'm3u8' | 'auto';
+
+export interface XtreamLiveUrlOptions {
+    serverUrl: string;
+    username: string;
+    password: string;
+    xtreamId: number;
+    streamFormat: XtreamLiveStreamFormat;
+}
+
+export interface XtreamLiveUrls {
+    streamUrl: string;
+    fallbackStreamUrl?: string;
+}
+
+export function buildXtreamLiveUrls(
+    opts: XtreamLiveUrlOptions
+): XtreamLiveUrls {
+    const serverUrl = normalizeXtreamServerUrl(opts.serverUrl);
+    const rawUsername = opts.username.trim();
+    const rawPassword = opts.password.trim();
+    if (!rawUsername || !rawPassword) {
+        throw new Error('Xtream username and password are required');
+    }
+
+    if (!Number.isFinite(opts.xtreamId) || opts.xtreamId <= 0) {
+        throw new Error('Valid Xtream stream id is required');
+    }
+
+    const encodedUsername = encodeURIComponent(rawUsername);
+    const encodedPassword = encodeURIComponent(rawPassword);
+    const baseUrl = `${serverUrl}/live/${encodedUsername}/${encodedPassword}/${opts.xtreamId}`;
+
+    if (opts.streamFormat === 'ts') {
+        return { streamUrl: `${baseUrl}.ts` };
+    }
+
+    if (opts.streamFormat === 'm3u8') {
+        return { streamUrl: `${baseUrl}.m3u8` };
+    }
+
+    return {
+        streamUrl: `${baseUrl}.m3u8`,
+        fallbackStreamUrl: `${baseUrl}.ts`,
+    };
+}
+
 export function extractXtreamCredentialsFromUrl(
     value: string
 ): XtreamCredentialsFromUrl | null {

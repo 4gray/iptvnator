@@ -196,6 +196,7 @@
         } @else {
             <app-recording-queue
                 [activeItems]="recordingModel().active"
+                [scheduledItems]="recordingModel().scheduled"
                 [attentionItems]="recordingModel().attention"
                 [pendingIds]="recordingPendingIds()"
                 (itemAction)="runRecordingAction($event)"

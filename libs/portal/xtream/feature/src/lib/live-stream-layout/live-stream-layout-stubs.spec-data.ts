@@ -13,6 +13,7 @@ import {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import {
+    EpgDvrContext,
     EpgProgramActivationEvent,
     EpgTimelineSummary,
 } from '@iptvnator/ui/epg';
@@ -92,6 +93,8 @@ export class StubEpgTimelineComponent {
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);
     readonly archiveDays = input(0);
+    readonly dvrAvailable = input(false);
+    readonly dvrContext = input<EpgDvrContext | null>(null);
     readonly activeProgram = input<EpgProgram | null>(null);
     readonly isLivePlayback = input(true);
     readonly loading = input(false);

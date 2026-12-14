@@ -18,6 +18,7 @@ export interface RecordingRowViewModel {
 
 export interface RecordingManagerViewModel {
     readonly active: readonly RecordingRowViewModel[];
+    readonly scheduled: readonly RecordingRowViewModel[];
     readonly attention: readonly RecordingRowViewModel[];
     readonly library: readonly RecordingRowViewModel[];
     /** Chip badge: every scoped recording regardless of the active filter. */
@@ -119,6 +120,22 @@ function compareNewestFirst(
     );
 }
 
+function scheduledSortTimestamp(item: RecordingItem): number {
+    const parsed = Date.parse(item.scheduledStart ?? item.startedAt);
+    return Number.isFinite(parsed) ? parsed : Number.MAX_SAFE_INTEGER;
+}
+
+function compareSoonestFirst(
+    left: RecordingRowViewModel,
+    right: RecordingRowViewModel
+): number {
+    return (
+        scheduledSortTimestamp(left.item) -
+            scheduledSortTimestamp(right.item) ||
+        left.item.id - right.item.id
+    );
+}
+
 /**
  * Sibling of buildDownloadManagerViewModel for live-TV recordings.
  *
@@ -151,6 +168,11 @@ export function buildRecordingManagerViewModel({
         active: visible
             .filter(({ item }) => item.status === 'recording')
             .sort(compareNewestFirst),
+        scheduled: activeOnly
+            ? []
+            : visible
+                  .filter(({ item }) => item.status === 'scheduled')
+                  .sort(compareSoonestFirst),
         attention: activeOnly
             ? []
             : visible

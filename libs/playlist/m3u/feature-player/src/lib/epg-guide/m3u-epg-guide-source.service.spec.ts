@@ -5,9 +5,13 @@ import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
-import { SettingsStore } from '@iptvnator/services';
+import { SettingsStore, RecordingsService } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    Channel,
+    EpgProgram,
+    PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from './m3u-epg-guide-source.service';
 
 function makeChannel(
@@ -53,8 +57,20 @@ describe('M3uEpgGuideSourceService', () => {
     const activeChannel = signal<Channel | null>(null);
     const activePlaybackUrl = signal<string | null>(null);
     const selectedGroup = signal<string | null>(null);
+    const playlistId = signal<string | null>('playlist-1');
+    const playlistMeta = signal<PlaylistMeta | null>({
+        _id: 'playlist-1',
+        title: 'Synthetic M3U',
+        userAgent: 'PlaylistAgent/1.0',
+    } as PlaylistMeta);
     const resolvedEpgOffsetMinutes = signal(0);
+    const supportsDvr = signal(true);
+    const scheduleDvrRecording = jest.fn();
+    const stopRecording = jest.fn();
+    const findScheduledRecordingId = jest.fn();
     const dispatch = jest.fn();
+    const notifySuccess = jest.fn();
+    const notifyInfo = jest.fn();
     const notifyError = jest.fn();
     const getProgramsForChannels = jest.fn();
     const getProgramCoverage = jest.fn();
@@ -65,7 +81,13 @@ describe('M3uEpgGuideSourceService', () => {
 
     beforeEach(() => {
         dispatch.mockReset();
+        notifySuccess.mockReset();
+        notifyInfo.mockReset();
         notifyError.mockReset();
+        scheduleDvrRecording.mockReset().mockResolvedValue({ success: true, id: 12 });
+        stopRecording.mockReset().mockResolvedValue({ success: true });
+        findScheduledRecordingId.mockReset().mockReturnValue(undefined);
+        supportsDvr.set(true);
         getProgramsForChannels.mockReset();
         getProgramCoverage.mockReset();
         searchPrograms.mockReset();
@@ -86,7 +108,22 @@ describe('M3uEpgGuideSourceService', () => {
                 { provide: Store, useValue: { dispatch } },
                 {
                     provide: NotificationService,
-                    useValue: { error: notifyError },
+                    useValue: {
+                        success: notifySuccess,
+                        info: notifyInfo,
+                        error: notifyError,
+                    },
+                },
+                {
+                    provide: RecordingsService,
+                    useValue: {
+                        supportsDvr,
+                        scheduleDvrRecording,
+                        stopRecording,
+                        findScheduledRecordingId,
+                        activeRecordings: signal([]),
+                        scheduledRecordings: signal([]),
+                    },
                 },
                 {
                     provide: EpgRuntimeBridgeService,
@@ -101,6 +138,7 @@ describe('M3uEpgGuideSourceService', () => {
                     useValue: {
                         stripCountryPrefix: signal(false),
                         resolvedEpgOffsetMinutes,
+                        getRecordingFolder: () => '/tmp/dvr',
                     },
                 },
                 {
@@ -123,6 +161,8 @@ describe('M3uEpgGuideSourceService', () => {
             activeChannel,
             activePlaybackUrl,
             selectedGroup,
+            playlistId,
+            playlistMeta,
         });
     });
 
@@ -641,6 +681,126 @@ describe('M3uEpgGuideSourceService', () => {
             service.catchUp.watch(shiftRow, past10d, service.channels());
 
             expect(dispatch).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('dvr', () => {
+        const nowMs = Date.UTC(2026, 11, 6, 12, 0, 0);
+        let nowSpy: jest.SpyInstance<number, []>;
+
+        function timedProgram(
+            channel: string,
+            startOffsetMs: number,
+            durationMs = 60 * 60_000
+        ): EpgProgram {
+            const startMs = nowMs + startOffsetMs;
+            const stopMs = startMs + durationMs;
+            return {
+                start: new Date(startMs).toISOString(),
+                stop: new Date(stopMs).toISOString(),
+                startTimestamp: Math.floor(startMs / 1000),
+                stopTimestamp: Math.floor(stopMs / 1000),
+                channel,
+                title: `${channel} show`,
+                desc: null,
+                category: null,
+            };
+        }
+
+        beforeEach(() => {
+            nowSpy = jest.spyOn(Date, 'now').mockReturnValue(nowMs);
+        });
+
+        afterEach(() => {
+            nowSpy.mockRestore();
+        });
+
+        it('gates canSchedule on DVR support, current row validity, non-radio/non-movie channel, and non-past window', () => {
+            const [rowA] = service.channels();
+            const future = timedProgram('a.tv', 30 * 60_000);
+            const past = timedProgram('a.tv', -2 * 60 * 60_000);
+
+            expect(service.dvr.canSchedule(rowA, future)).toBe(true);
+            expect(service.dvr.canSchedule(rowA, past)).toBe(false);
+
+            supportsDvr.set(false);
+            expect(service.dvr.canSchedule(rowA, future)).toBe(false);
+            supportsDvr.set(true);
+
+            // Stale row after catalog refresh must be rejected even if id matches.
+            channels.set([
+                makeChannel('a', { radio: 'true', tvgId: 'a.tv' }),
+            ]);
+            expect(service.dvr.canSchedule(rowA, future)).toBe(false);
+            expect(
+                service.dvr.canSchedule(service.channels()[0], future)
+            ).toBe(false);
+        });
+
+        it('schedules and cancels via RecordingsService using underlying Channel row and offset', async () => {
+            const dup1 = makeChannel('dup', {
+                tvgId: 'dup.tv',
+                name: 'Copy 1',
+            });
+            const dup2 = {
+                ...makeChannel('dup', { tvgId: 'dup.tv', name: 'Copy 2' }),
+                url: 'https://example.com/dup-2.m3u8',
+            };
+            channels.set([dup1, dup2]);
+            resolvedEpgOffsetMinutes.set(15);
+
+            const [, secondRow] = service.channels();
+            const future = timedProgram('dup.tv', 60 * 60_000);
+
+            await service.dvr.schedule(secondRow, future);
+
+            expect(scheduleDvrRecording).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    scheduledStart: new Date(
+                        nowMs + 75 * 60_000
+                    ).toISOString(),
+                    scheduledStop: new Date(
+                        nowMs + 135 * 60_000
+                    ).toISOString(),
+                    directory: '/tmp/dvr',
+                    source: {
+                        sourceType: 'm3u',
+                        playlistId: 'playlist-1',
+                        channelId: 'dup',
+                        streamUrl: 'https://example.com/dup-2.m3u8',
+                    },
+                    metadata: expect.objectContaining({
+                        channelName: 'Copy 2',
+                        playlistId: 'playlist-1',
+                        sourceType: 'm3u',
+                        epgChannelId: 'dup.tv',
+                        sourceItemKey: 'dup',
+                    }),
+                })
+            );
+            expect(notifySuccess).toHaveBeenCalledWith(
+                'EPG.PROGRAM_DIALOG.SCHEDULED_SUCCESS'
+            );
+
+            await service.dvr.cancel(88);
+            expect(stopRecording).toHaveBeenCalledWith(88);
+        });
+
+        it('matches scheduled recording ids accurately for row channels', () => {
+            const [rowA] = service.channels();
+            const future = timedProgram('a.tv', 30 * 60_000);
+            resolvedEpgOffsetMinutes.set(10);
+            findScheduledRecordingId.mockReturnValue(44);
+
+            expect(service.dvr.findRecordingId(rowA, future)).toBe(44);
+            expect(findScheduledRecordingId).toHaveBeenCalledWith({
+                playlistId: 'playlist-1',
+                epgChannelId: 'a.tv',
+                sourceItemKey: 'a',
+                channelName: 'Channel a',
+                scheduledStartMs: nowMs + 40 * 60_000,
+                programStart: future.start,
+            });
         });
     });
 });

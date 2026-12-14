@@ -9,6 +9,7 @@ import { TimelineRenderBlock } from '../epg-timeline/epg-timeline-render.util';
 import {
     EpgGuideCatchUp,
     EpgGuideChannel,
+    EpgGuideDvr,
     EpgGuideSearchHit,
 } from './epg-guide-source';
 
@@ -22,6 +23,7 @@ export interface EpgGuideDialogHost {
     /** Switch playback to the channel (a no-op when it already plays). */
     activate(channel: EpgGuideChannel): void;
     catchUp(): EpgGuideCatchUp | undefined;
+    dvr?(): EpgGuideDvr | undefined;
     isChannelVisible?(epgKey: string): boolean;
 }
 
@@ -45,6 +47,13 @@ export class EpgGuideDialogController {
             return;
         }
         const when = item.block.when;
+        const dvr = this.host.dvr?.();
+        const dvrScheduleAvailable =
+            Boolean(dvr?.canSchedule(channel, item.block.program)) &&
+            (when === 'now' || when === 'future');
+        const dvrScheduledRecordingId = dvrScheduleAvailable
+            ? (dvr?.findRecordingId(channel, item.block.program) ?? null)
+            : null;
         this.openForChannel(channel.epgKey, {
             ...item.block.program,
             channelName: channel.name,
@@ -52,11 +61,25 @@ export class EpgGuideDialogController {
             primaryAction:
                 when === 'now' ? 'live' : item.canCatchUp ? 'timeshift' : null,
             archiveUnavailableNote: when === 'past' && !item.canCatchUp,
+            ...(dvrScheduleAvailable
+                ? {
+                      dvrScheduleAvailable: true,
+                      dvrScheduledRecordingId,
+                  }
+                : {}),
         }).subscribe((result: EpgItemDialogAction | undefined) => {
             if (result === 'live') {
                 this.host.activate(channel);
             } else if (result === 'timeshift') {
                 this.watch(channel, item);
+            } else if (result === 'schedule-dvr' && dvrScheduleAvailable) {
+                void dvr?.schedule(channel, item.block.program);
+            } else if (
+                result === 'cancel-dvr' &&
+                dvrScheduleAvailable &&
+                dvrScheduledRecordingId != null
+            ) {
+                void dvr?.cancel(dvrScheduledRecordingId);
             }
         });
     }
@@ -87,6 +110,20 @@ export class EpgGuideDialogController {
         if (channel) {
             this.host.focusRow(rowIndex);
         }
+        const dvr = channel ? this.host.dvr?.() : undefined;
+        const stopMs = getProgramTimeMs(
+            hit.program.stop,
+            hit.program.stopTimestamp,
+            this.host.offsetMinutes()
+        );
+        const dvrScheduleAvailable =
+            Boolean(channel && dvr?.canSchedule(channel, hit.program)) &&
+            Number.isFinite(stopMs) &&
+            stopMs > Date.now();
+        const dvrScheduledRecordingId =
+            channel && dvrScheduleAvailable
+                ? (dvr?.findRecordingId(channel, hit.program) ?? null)
+                : null;
         this.openForChannel(
             hit.channelEpgKey ?? channel?.epgKey,
             channel
@@ -94,12 +131,30 @@ export class EpgGuideDialogController {
                       ...hit.program,
                       channelName: channel.name,
                       channelLogo: channel.logoUrl,
+                      ...(dvrScheduleAvailable
+                          ? {
+                                dvrScheduleAvailable: true,
+                                dvrScheduledRecordingId,
+                            }
+                          : {}),
                   }
                 : {
                       ...hit.program,
                       channelName: hit.channelName ?? null,
                   }
-        ).subscribe();
+        ).subscribe((result: EpgItemDialogAction | undefined) => {
+            if (!channel || !dvrScheduleAvailable) {
+                return;
+            }
+            if (result === 'schedule-dvr') {
+                void dvr?.schedule(channel, hit.program);
+            } else if (
+                result === 'cancel-dvr' &&
+                dvrScheduledRecordingId != null
+            ) {
+                void dvr?.cancel(dvrScheduledRecordingId);
+            }
+        });
     }
 
     checkVisibility(): void {

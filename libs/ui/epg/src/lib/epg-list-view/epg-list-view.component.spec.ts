@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { RecordingsService } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { BehaviorSubject, of, Subject } from 'rxjs';
@@ -34,12 +35,22 @@ describe('EpgListViewComponent', () => {
     let fixture: ComponentFixture<EpgListViewComponent>;
     let component: EpgListViewComponent;
     let dialogResult: BehaviorSubject<
-        'live' | 'timeshift' | 'copy-catchup-url' | undefined
+        | 'live'
+        | 'timeshift'
+        | 'copy-catchup-url'
+        | 'schedule-dvr'
+        | 'cancel-dvr'
+        | undefined
     >;
 
     beforeEach(() => {
         dialogResult = new BehaviorSubject<
-            'live' | 'timeshift' | 'copy-catchup-url' | undefined
+            | 'live'
+            | 'timeshift'
+            | 'copy-catchup-url'
+            | 'schedule-dvr'
+            | 'cancel-dvr'
+            | undefined
         >(undefined);
         TestBed.configureTestingModule({
             imports: [EpgListViewComponent],
@@ -312,6 +323,130 @@ describe('EpgListViewComponent', () => {
         fixture.componentRef.setInput('collapsed', true);
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.g-guide')).toBeNull();
+    });
+
+    it('emits schedule-dvr and guards against stale channel dialogs', () => {
+        const future = programAt(60, 60, 'Later');
+        setInputs({
+            programs: [future],
+            selectedDate: localDateKey(future.start),
+            dvrAvailable: true,
+            archiveContextKey: 'm3u:pl-1:0',
+        });
+        const result = new Subject<string | undefined>();
+        const openSpy = jest
+            .spyOn(TestBed.inject(MatDialog), 'open')
+            .mockReturnValue({ afterClosed: () => result } as never);
+        const events: string[] = [];
+        component.programActivated.subscribe((event) =>
+            events.push(event.type)
+        );
+
+        component.openDetails(rowWhen('future'));
+        expect(openSpy).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    dvrScheduleAvailable: true,
+                    dvrScheduledRecordingId: null,
+                }),
+            })
+        );
+        result.next('schedule-dvr');
+        expect(events).toEqual(['schedule-dvr']);
+
+        const staleResult = new Subject<string | undefined>();
+        openSpy.mockReturnValueOnce({ afterClosed: () => staleResult } as never);
+        component.openDetails(rowWhen('future'));
+        setInputs({ archiveContextKey: 'm3u:pl-1:1' });
+        staleResult.next('schedule-dvr');
+        expect(events).toEqual(['schedule-dvr']);
+    });
+});
+
+describe('EpgListViewComponent DVR matching with offset', () => {
+    it('shows the DVR badge for offset-matched scheduled rows and emits cancel-dvr', () => {
+        const future = programAt(60, 60, 'Offset Show');
+        const shiftedStartIso = new Date(
+            Date.parse(future.start) + 60 * 60_000
+        ).toISOString();
+        const recordings = signal([
+            {
+                id: 91,
+                status: 'scheduled' as const,
+                filePath: '',
+                channelName: 'Sports One',
+                playlistId: 'pl-2',
+                epgChannelId: 'sports.one',
+                scheduledStart: shiftedStartIso,
+                programStart: future.start,
+                startedAt: shiftedStartIso,
+                fileAvailability: 'missing' as const,
+            },
+        ]);
+        const open = jest.fn(() => ({ afterClosed: () => of('cancel-dvr') }));
+        TestBed.configureTestingModule({
+            imports: [EpgListViewComponent],
+            providers: [
+                { provide: MatDialog, useValue: { open } },
+                {
+                    provide: RecordingsService,
+                    useValue: {
+                        recordings,
+                        scheduledRecordings: () => recordings(),
+                        activeRecordings: () => [],
+                    },
+                },
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                        onLangChange: new BehaviorSubject(null),
+                        onTranslationChange: new BehaviorSubject(null),
+                        onDefaultLangChange: new BehaviorSubject(null),
+                        get: (key: string) => of(key),
+                    },
+                },
+            ],
+        });
+
+        const fixture = TestBed.createComponent(EpgListViewComponent);
+        const component = fixture.componentInstance;
+        fixture.componentRef.setInput('programs', [
+            future,
+            programAt(120, 60, 'Another'),
+        ]);
+        fixture.componentRef.setInput(
+            'selectedDate',
+            localDateKey(shiftedStartIso)
+        );
+        fixture.componentRef.setInput('offsetMinutes', 60);
+        fixture.componentRef.setInput('channelName', 'Sports One');
+        fixture.componentRef.setInput('dvrAvailable', true);
+        fixture.componentRef.setInput('dvrContext', {
+            playlistId: 'pl-2',
+            epgChannelId: 'sports.one',
+            channelName: 'Sports One',
+        });
+        fixture.detectChanges();
+
+        const badges = fixture.nativeElement.querySelectorAll('.dvr-badge');
+        expect(badges).toHaveLength(1);
+
+        const events: unknown[] = [];
+        component.programActivated.subscribe((event) => events.push(event));
+        component.openDetails(
+            component.rows().find((r) => r.program.title === 'Offset Show') as EpgListRow
+        );
+
+        expect(events).toEqual([
+            {
+                program: future,
+                type: 'cancel-dvr',
+                recordingId: 91,
+            },
+        ]);
     });
 });
 

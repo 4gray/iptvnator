@@ -151,6 +151,25 @@
         animation: recording-queue-pulse 1.4s ease-in-out infinite;
     }
 
+    &__scheduled-chip {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: var(--app-space-1);
+        padding: var(--app-space-0-5) var(--app-space-2-5);
+        border-radius: var(--app-radius-full);
+        background: color-mix(in srgb, var(--app-status-info) 16%, transparent);
+        color: var(--app-status-info);
+        font-size: var(--app-text-xs);
+        font-weight: 600;
+
+        mat-icon {
+            width: 14px;
+            height: 14px;
+            font-size: 14px;
+        }
+    }
+
     &__warn-chip {
         @include status-tag.tag(var(--app-status-danger));
 
@@ -168,7 +187,8 @@
         font-size: var(--app-text-xs);
     }
 
-    &__bytes {
+    &__bytes,
+    &__schedule {
         @include scales.mono;
         font-variant-numeric: tabular-nums;
     }

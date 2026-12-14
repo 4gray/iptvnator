@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Папка для запісаў жывых патокаў з убудаванага MPV. Пакіньце пустым, каб выкарыстоўваць сістэмную папку спампаванняў.",
         "RECORDING_FOLDER": "Папка для запісаў",
         "RECORDING_FOLDER_SELECT": "Выбраць папку для запісаў",
+        "FFMPEG_PATH_LABEL": "Шлях да FFmpeg",
+        "FFMPEG_PATH_DESCRIPTION": "Шлях да выканальнага файла FFmpeg для запісу патокаў MPEG-DASH, RTSP або RTMP. Пакіньце пустым для пошуку ў PATH.",
+        "FFMPEG_PATH": "Шлях да файла FFmpeg",
+        "FFMPEG_PATH_SELECT": "Выбраць выканальны файл FFmpeg",
         "VLC_PLAYER_PATH_LABEL": "Шлях да VLC",
         "VLC_PLAYER_PATH_DESCRIPTION": "Укажыце шлях да VLC. На macOS можна выкарыстоўваць пакет праграмы VLC, напрыклад /Applications/VLC.app, або шлях да выканальнага файла.",
         "VLC_PLAYER_PATH": "Шлях да VLC-плэера",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Перадача дададзена ў спампоўкі",
             "ARCHIVE_DOWNLOAD_FAILED": "Не атрымалася спампаваць перадачу. Магчыма, яна ўжо недаступная.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Спампоўка архіва пакуль падтрымлівае толькі TS-патокі.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Гэтая перадача ўжо ёсць у спампоўках."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Гэтая перадача ўжо ёсць у спампоўках.",
+            "RECORD_PROGRAMME": "Запісаць праграму",
+            "SCHEDULE_RECORDING": "Запланаваць запіс",
+            "CANCEL_SCHEDULED_RECORDING": "Адмяніць запланаваны запіс",
+            "STOP_RECORDING": "Спыніць запіс",
+            "SCHEDULED_SUCCESS": "Запіс запланаваны",
+            "SCHEDULED_ALREADY_EXISTS": "Запіс для гэтай праграмы ўжо запланаваны",
+            "SCHEDULE_FAILED": "Не ўдалося запланаваць запіс"
         },
         "FETCH_SUCCESS": "EPG быў паспяхова загружаны",
         "IMPORT_PROGRESS": "Імпарт EPG",
@@ -1984,7 +1995,8 @@
             "PAUSED": "На паўзе",
             "FILE_MISSING": "Файл адсутнічае",
             "RECORDING": "Запісваецца",
-            "INTERRUPTED": "Перарвана"
+            "INTERRUPTED": "Перарвана",
+            "SCHEDULED": "Запланавана"
         },
         "ERROR_REASON": {
             "NETWORK": "Злучэнне перарвалася. Паўтарыце, каб працягнуць.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "Запісаныя перадачы",
             "RECORDED_FROM": "Запісана з {{playlist}}",
             "MISSING_BODY": "Файл запісу больш недаступны на дыску. Прамую трансляцыю нельга запісаць паўторна, але вы можаце выдаліць запіс з менеджара.",
-            "FAILED_BODY": "Гэты запіс не ўдаўся, таму файла для прайгравання няма."
+            "FAILED_BODY": "Гэты запіс не ўдаўся, таму файла для прайгравання няма.",
+            "SCHEDULED_FOR": "Запланавана на {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Выдаліць з менеджара спамповак",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "Спампаваць яшчэ раз",
         "CATCHUP": "Тэлеперадача",
-        "ARCHIVE_RESTART_NOTE": "Пасля перапынення спампоўка перадачы пачынаецца нанова."
+        "ARCHIVE_RESTART_NOTE": "Пасля перапынення спампоўка перадачы пачынаецца нанова.",
+        "SCHEDULED_RECORDINGS": "Запланаваныя запісы",
+        "SCHEDULED_CHIP": "Запланавана",
+        "CANCEL_SCHEDULE": "Адмяніць расклад"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Аддаленае кіраванне",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "Профіль: {{name}}. Змяніць профіль",
             "MANAGE": "Кіраванне профілямі"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Актыўныя або запланаваныя запісы",
+            "MESSAGE_ACTIVE": "{{active}} актыўны(х) запіс(аў) будзе спынена і захавана як перапыненыя.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} запланаваны(х) запіс(аў) будзе чакаць, пакуль вы зноў не адкрыеце праграму.",
+            "MESSAGE_BOTH": "{{active}} актыўны(х) запіс(аў) будзе спынена, а {{scheduled}} запланаваны(х) запіс(аў) будзе прыпынена да паўторнага адкрыцця праграмы.",
+            "CONFIRM": "Спыніць і закрыць",
+            "STAY": "Працягнуць запіс"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "Наладжаная папка для запісу несапраўдная або недаступная для запісу.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Гэты фармат патоку не падтрымліваецца для запісу DVR.",
+            "DVR_FFMPEG_REQUIRED": "Для запісу гэтага фармату патоку патрэбен FFmpeg. Усталюйце FFmpeg у PATH або пакажыце шлях у Наладах.",
+            "DVR_DRM_NOT_SUPPORTED": "Патокі з абаронай DRM нельга запісваць.",
+            "DVR_MISSED_SCHEDULE": "Запланаваны час трансляцыі скончыўся да пачатку запісу.",
+            "DVR_PLAYLIST_NOT_FOUND": "Плэйліст для гэтага запланаванага запісу больш не даступны.",
+            "DVR_STREAM_UNREACHABLE": "Не ўдалося падключыцца да жывога патоку.",
+            "DVR_WRITE_FAILED": "Не ўдалося запісаць файл запісу на дыск.",
+            "DVR_SCHEDULE_INVALID_RANGE": "Выбраны прамежак часу для запісу несапраўдны або ўжо скончыўся."
         }
     }
 }

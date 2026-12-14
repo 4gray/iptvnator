@@ -225,6 +225,16 @@ export class SettingsPlaybackSectionComponent {
         return this.form().value.player === VideoPlayer.EmbeddedMpv;
     }
 
+    async browseFfmpegPath(): Promise<void> {
+        const selected =
+            (await window.electron?.dvrSelectFfmpegPath?.()) ?? null;
+        if (!selected) return;
+        const control = this.form().get('ffmpegPath');
+        control?.setValue(selected);
+        control?.markAsDirty();
+        this.form().markAsDirty();
+    }
+
     /** The players with a picture UI: Embedded MPV and the shared web controls. */
     supportsPictureAdjustments(): boolean {
         const value = this.form().value;

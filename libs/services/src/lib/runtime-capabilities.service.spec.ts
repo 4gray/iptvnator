@@ -68,6 +68,8 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsSqlite).toBe(false);
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
         expect(service.supportsDownloads).toBe(false);
+        expect(service.supportsRecordings).toBe(false);
+        expect(service.supportsDvrRecording).toBe(false);
         expect(service.supportsPortalActivityStorage).toBe(false);
         expect(service.supportsPlaybackPositionStorage).toBe(false);
         expect(service.supportsPlaybackPositionUpdates).toBe(false);
@@ -246,6 +248,8 @@ describe('RuntimeCapabilitiesService', () => {
         expect(service.supportsSqlite).toBe(false);
         expect(service.supportsXtreamSqliteDataSource).toBe(false);
         expect(service.supportsDownloads).toBe(false);
+        expect(service.supportsRecordings).toBe(false);
+        expect(service.supportsDvrRecording).toBe(false);
         expect(service.supportsPortalActivityStorage).toBe(false);
         expect(service.supportsPlaybackPositionStorage).toBe(false);
         expect(service.supportsPlaybackPositionUpdates).toBe(false);
@@ -578,6 +582,30 @@ describe('RuntimeCapabilitiesService', () => {
         // An older build without the recordings bridge keeps the download
         // manager: the downloads allowlist is untouched by recordings.
         expect(service.supportsDownloads).toBe(false);
+        expect(service.supportsDvrRecording).toBe(false);
+    });
+
+    it('requires both DVR preload methods for supportsDvrRecording', () => {
+        const service = new RuntimeCapabilitiesService();
+
+        testWindow.electron = undefined;
+        expect(service.supportsDvrRecording).toBe(false);
+
+        testWindow.electron = {
+            recordingsStartDvr: jest.fn(),
+        };
+        expect(service.supportsDvrRecording).toBe(false);
+
+        testWindow.electron = {
+            recordingsScheduleDvr: jest.fn(),
+        };
+        expect(service.supportsDvrRecording).toBe(false);
+
+        testWindow.electron = {
+            recordingsStartDvr: jest.fn(),
+            recordingsScheduleDvr: jest.fn(),
+        };
+        expect(service.supportsDvrRecording).toBe(true);
     });
 
     it('requires both desktop file-save preload methods', () => {

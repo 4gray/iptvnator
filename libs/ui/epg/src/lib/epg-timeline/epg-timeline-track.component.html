@@ -41,6 +41,7 @@
             [class.is-future]="item.block.when === 'future'"
             [class.is-playing]="isPlaying(item)"
             [class.is-selected]="isSelected(item)"
+            [class.has-dvr]="isDvrScheduled(item)"
             [class.is-short]="item.block.durationMin < 10"
             [attr.style]="
                 'left:' + item.leftPx + 'px;width:' + item.widthPx + 'px'
@@ -78,6 +79,13 @@
                         <span class="epg-timeline__tag is-arch">{{
                             'EPG.TIMELINE.FROM_ARCHIVE' | translate
                         }}</span>
+                    }
+                    @if (isDvrScheduled(item)) {
+                        <mat-icon
+                            class="epg-timeline__dvr-badge"
+                            aria-hidden="true"
+                            >fiber_manual_record</mat-icon
+                        >
                     }
                 </div>
                 <div

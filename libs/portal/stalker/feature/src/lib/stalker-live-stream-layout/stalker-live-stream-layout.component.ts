@@ -69,7 +69,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import {
     EpgDateNavigationDirection,
+    type EpgDvrContext,
     EpgListViewComponent,
+    type EpgProgramActivationEvent,
     EpgTimelineComponent,
     getTodayEpgDateKey,
     shiftEpgDateKey,
@@ -125,6 +127,10 @@ import {
     StalkerEpgPreviewQueue,
     mergeEpgProgramLists,
 } from './stalker-live-epg-preview';
+import {
+    buildStalkerEpgDvrContext,
+    handleStalkerEpgProgramActivation,
+} from './stalker-dvr-actions.util';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 
 type StalkerPlayableChannel = StalkerPortalItem & {
@@ -545,6 +551,47 @@ export class StalkerLiveStreamLayoutComponent
             return;
         }
         void this.recordingsService.updatePrograms(event.targetPath, programs);
+    }
+
+    readonly dvrAvailable = computed(
+        () =>
+            Boolean(this.recordingsService.supportsDvr()) &&
+            !this.isRadioMode() &&
+            Boolean(this.stalkerStore.currentPlaylist()?._id) &&
+            Boolean(this.stalkerStore.selectedItem()?.id) &&
+            Boolean(this.stalkerStore.selectedItem()?.cmd?.trim())
+    );
+    readonly dvrContext = computed<EpgDvrContext | null>(() =>
+        buildStalkerEpgDvrContext({
+            item: this.stalkerStore.selectedItem(),
+            playlist: this.stalkerStore.currentPlaylist(),
+            isRadioMode: this.isRadioMode(),
+            recordingMetadata: this.recordingMetadata(),
+        })
+    );
+    readonly epgArchiveContextKey = computed(() =>
+        JSON.stringify([
+            this.stalkerStore.currentPlaylist()?._id ?? null,
+            this.stalkerStore.selectedItem()?.id ?? null,
+        ])
+    );
+
+    onProgramActivated(event: EpgProgramActivationEvent): void {
+        void handleStalkerEpgProgramActivation({
+            event,
+            item: this.stalkerStore.selectedItem(),
+            playlist: this.stalkerStore.currentPlaylist(),
+            isRadioMode: this.isRadioMode(),
+            offsetMinutes: this.epgOffsetMinutes(),
+            recordingFolder:
+                this.settingsStore.recordingFolder?.() ??
+                this.settingsStore.getRecordingFolder?.() ??
+                '',
+            recordingMetadata: this.recordingMetadata(),
+            channelLogo: this.activePlaybackArtwork(),
+            recordingsService: this.recordingsService,
+            notifications: this.notifications,
+        });
     }
     readonly liveEpgPanelState = signal<LiveEpgPanelState>(
         restoreLiveEpgPanelState()

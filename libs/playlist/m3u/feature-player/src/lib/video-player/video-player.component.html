@@ -199,6 +199,8 @@
                                 "
                                 [emptyReason]="liveEpgEmptyReason()"
                                 [guideAvailable]="canOpenGuide()"
+                                [dvrAvailable]="dvrAvailable()"
+                                [dvrContext]="dvrContext()"
                                 (programActivated)="
                                     onTimelineProgramActivated($event)
                                 "
@@ -236,6 +238,8 @@
                                 "
                                 [emptyReason]="liveEpgEmptyReason()"
                                 [guideAvailable]="canOpenGuide()"
+                                [dvrAvailable]="dvrAvailable()"
+                                [dvrContext]="dvrContext()"
                                 (programActivated)="
                                     onTimelineProgramActivated($event)
                                 "

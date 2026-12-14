@@ -7,7 +7,11 @@ import {
     runInInjectionContext,
     signal,
 } from '@angular/core';
-import type { ElectronBridgeErrorResult } from '@iptvnator/shared/interfaces';
+import type {
+    DvrScheduleRecordingPayload,
+    DvrStartRecordingPayload,
+    ElectronBridgeErrorResult,
+} from '@iptvnator/shared/interfaces';
 import { DownloadListLoadState } from './download-list-load-state';
 import { RecordingsService } from './recordings.service';
 import type { RecordingItem } from './recordings.service';
@@ -16,6 +20,9 @@ import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
 type TestRecordingsService = {
     recordings: WritableSignal<RecordingItem[]>;
     isAvailable: () => boolean;
+    supportsDvr: () => boolean;
+    activeRecordings: Signal<RecordingItem[]>;
+    scheduledRecordings: Signal<RecordingItem[]>;
     isLoadingRecordings: Signal<boolean>;
     hasLoadedRecordings: Signal<boolean>;
     hasAuthoritativeRecordingList: Signal<boolean>;
@@ -26,6 +33,10 @@ type TestRecordingsService = {
     updatePrograms: RecordingsService['updatePrograms'];
     revealFile: RecordingsService['revealFile'];
     playFile: RecordingsService['playFile'];
+    startDvrRecording: RecordingsService['startDvrRecording'];
+    scheduleDvrRecording: RecordingsService['scheduleDvrRecording'];
+    findActiveRecordingForChannel: RecordingsService['findActiveRecordingForChannel'];
+    findScheduledRecordingId: RecordingsService['findScheduledRecordingId'];
 };
 
 type RecordingsElectronStub = {
@@ -35,6 +46,8 @@ type RecordingsElectronStub = {
     recordingsUpdatePrograms?: jest.Mock;
     recordingsRevealFile?: jest.Mock;
     recordingsPlayFile?: jest.Mock;
+    recordingsStartDvr?: jest.Mock;
+    recordingsScheduleDvr?: jest.Mock;
     onRecordingsUpdate?: jest.Mock;
 };
 
@@ -76,13 +89,16 @@ describe('RecordingsService', () => {
     }
 
     /** Constructor-driven instance: init() runs against the given capability. */
-    function createInjectedService(supportsRecordings: boolean) {
+    function createInjectedService(
+        supportsRecordings: boolean,
+        supportsDvrRecording = supportsRecordings
+    ) {
         const injector = createEnvironmentInjector(
             [
                 RecordingsService,
                 {
                     provide: RuntimeCapabilitiesService,
-                    useValue: { supportsRecordings },
+                    useValue: { supportsRecordings, supportsDvrRecording },
                 },
             ],
             Injector.NULL as unknown as EnvironmentInjector
@@ -97,12 +113,18 @@ describe('RecordingsService', () => {
     /** Prototype-based instance: no constructor, so init() cannot interfere. */
     function createService(initial: RecordingItem[] = []) {
         const listLoadState = new DownloadListLoadState();
+        const recordings = signal(initial);
         const service = Object.create(
             RecordingsService.prototype
         ) as TestRecordingsService;
         Object.assign(service, {
-            recordings: signal(initial),
+            recordings,
             isAvailable: () => true,
+            supportsDvr: () => true,
+            activeRecordings: () =>
+                recordings().filter((r) => r.status === 'recording'),
+            scheduledRecordings: () =>
+                recordings().filter((r) => r.status === 'scheduled'),
             listLoadState,
             isLoadingRecordings: listLoadState.isLoading,
             hasLoadedRecordings: listLoadState.hasLoaded,
@@ -344,5 +366,326 @@ describe('RecordingsService', () => {
         } finally {
             injector.destroy();
         }
+    });
+
+    it('exposes supportsDvr, activeRecordings, and scheduledRecordings signals', () => {
+        const { injector, service } = createInjectedService(false, true);
+
+        try {
+            const recA = createRecording(1, 'recording', {
+                channelName: 'News One',
+            });
+            const recB = createRecording(2, 'recording', {
+                channelName: 'Sports Two',
+            });
+            const sched = createRecording(3, 'scheduled', {
+                channelName: 'Cinema Three',
+                scheduledStart: '2026-12-09T20:00:00.000Z',
+            });
+            service.recordings.set([
+                createRecording(4, 'completed'),
+                recA,
+                sched,
+                recB,
+            ]);
+
+            expect(service.supportsDvr()).toBe(true);
+            expect(service.activeRecordings()).toEqual([recA, recB]);
+            expect(service.scheduledRecordings()).toEqual([sched]);
+            expect(service.activeRecording()).toBe(recA);
+        } finally {
+            injector.destroy();
+        }
+    });
+
+    it('starts and schedules DVR recordings and refreshes only on success', async () => {
+        const startedRow = createRecording(10, 'recording');
+        const scheduledRow = createRecording(11, 'scheduled');
+        const electron: RecordingsElectronStub = {
+            recordingsGetList: jest
+                .fn()
+                .mockResolvedValueOnce([startedRow])
+                .mockResolvedValueOnce([startedRow, scheduledRow]),
+            recordingsStartDvr: jest.fn(async () => ({
+                success: true,
+                id: 10,
+                filePath: '/recordings/10.ts',
+            })),
+            recordingsScheduleDvr: jest
+                .fn()
+                .mockResolvedValueOnce({
+                    success: true,
+                    id: 11,
+                })
+                .mockResolvedValueOnce({
+                    success: false,
+                    reason: 'already-scheduled',
+                }),
+        };
+        testWindow.electron = electron;
+        const service = createService();
+
+        const startPayload: DvrStartRecordingPayload = {
+            streamUrl: 'https://stream.example.test/live/10.ts',
+            title: 'Channel 10',
+            metadata: { channelName: 'Channel 10', playlistId: 'pl-1' },
+        };
+        await expect(service.startDvrRecording(startPayload)).resolves.toEqual({
+            success: true,
+            id: 10,
+            filePath: '/recordings/10.ts',
+        });
+        expect(electron.recordingsStartDvr).toHaveBeenCalledWith(startPayload);
+        expect(electron.recordingsGetList).toHaveBeenCalledTimes(1);
+        expect(service.recordings()).toEqual([startedRow]);
+
+        const schedulePayload: DvrScheduleRecordingPayload = {
+            scheduledStart: '2026-12-09T20:00:00.000Z',
+            scheduledStop: '2026-12-09T21:00:00.000Z',
+            metadata: { channelName: 'Channel 11', playlistId: 'pl-1' },
+            source: {
+                sourceType: 'm3u',
+                playlistId: 'pl-1',
+                streamUrl: 'https://stream.example.test/live/11.ts',
+            },
+        };
+        await expect(
+            service.scheduleDvrRecording(schedulePayload)
+        ).resolves.toEqual({
+            success: true,
+            id: 11,
+        });
+        expect(electron.recordingsScheduleDvr).toHaveBeenCalledWith(
+            schedulePayload
+        );
+        expect(electron.recordingsGetList).toHaveBeenCalledTimes(2);
+        expect(service.recordings()).toEqual([startedRow, scheduledRow]);
+
+        await expect(
+            service.scheduleDvrRecording(schedulePayload)
+        ).resolves.toEqual({
+            success: false,
+            reason: 'already-scheduled',
+        });
+        expect(electron.recordingsGetList).toHaveBeenCalledTimes(2);
+    });
+
+    it('handles unavailable or throwing DVR bridge calls safely', async () => {
+        const error = new Error('dvr ipc failed');
+        jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        const startPayload: DvrStartRecordingPayload = {
+            streamUrl: 'https://stream.example.test/live/1.ts',
+            title: 'Channel 1',
+        };
+        const schedulePayload: DvrScheduleRecordingPayload = {
+            scheduledStart: '2026-12-09T20:00:00.000Z',
+            scheduledStop: '2026-12-09T21:00:00.000Z',
+            metadata: { channelName: 'Channel 1' },
+            source: {
+                sourceType: 'm3u',
+                playlistId: 'pl-1',
+                streamUrl: 'https://stream.example.test/live/1.ts',
+            },
+        };
+
+        const { injector, service: unavailableService } =
+            createInjectedService(true, false);
+        try {
+            await expect(
+                unavailableService.startDvrRecording(startPayload)
+            ).resolves.toEqual({
+                error: 'DVR recording is not available',
+                success: false,
+            });
+            await expect(
+                unavailableService.scheduleDvrRecording(schedulePayload)
+            ).resolves.toEqual({
+                error: 'DVR recording is not available',
+                success: false,
+            });
+        } finally {
+            injector.destroy();
+        }
+
+        const service = createService();
+        testWindow.electron = {};
+        await expect(service.startDvrRecording(startPayload)).resolves.toEqual({
+            error: 'DVR bridge unavailable',
+            success: false,
+        });
+
+        testWindow.electron = {
+            recordingsScheduleDvr: jest.fn().mockRejectedValue(error),
+        };
+        await expect(
+            service.scheduleDvrRecording(schedulePayload)
+        ).resolves.toEqual({
+            error: 'dvr ipc failed',
+            success: false,
+        });
+        expect(console.error).toHaveBeenCalledWith(
+            '[RecordingsService] Error (scheduleDvr):',
+            error
+        );
+    });
+
+    it('finds active recordings by sourceItemKey, playlistId + epgChannelId, or channelName', () => {
+        const firstM3u = createRecording(1, 'recording', {
+            playlistId: 'pl-m3u',
+            epgChannelId: 'shared.tv',
+            channelName: 'News HD',
+            sourceItemKey: 'm3u:pl-m3u:0',
+        });
+        const xtream = createRecording(2, 'recording', {
+            playlistId: 'pl-xtream',
+            epgChannelId: 'Xtream.Sports',
+            channelName: 'Sports One',
+        });
+        const fallbackName = createRecording(3, 'recording', {
+            playlistId: 'pl-stalker',
+            channelName: 'Cinema Plus',
+        });
+        const completed = createRecording(4, 'completed', {
+            playlistId: 'pl-m3u',
+            epgChannelId: 'done.tv',
+            channelName: 'Done TV',
+        });
+
+        const service = createService([
+            completed,
+            firstM3u,
+            xtream,
+            fallbackName,
+        ]);
+
+        expect(
+            service.findActiveRecordingForChannel({
+                playlistId: 'pl-m3u',
+                epgChannelId: 'shared.tv',
+                channelName: 'News HD',
+                sourceItemKey: 'm3u:pl-m3u:0',
+            })
+        ).toBe(firstM3u);
+
+        // Same epgChannelId and channelName, different sourceItemKey must not collide
+        expect(
+            service.findActiveRecordingForChannel({
+                playlistId: 'pl-m3u',
+                epgChannelId: 'shared.tv',
+                channelName: 'News HD',
+                sourceItemKey: 'm3u:pl-m3u:1',
+            })
+        ).toBeUndefined();
+
+        // Normalized epgChannelId within playlistId
+        expect(
+            service.findActiveRecordingForChannel({
+                playlistId: 'pl-xtream',
+                epgChannelId: ' xtream.sports ',
+                channelName: 'Other Label',
+            })
+        ).toBe(xtream);
+
+        // Wrong playlistId must not match
+        expect(
+            service.findActiveRecordingForChannel({
+                playlistId: 'pl-other',
+                epgChannelId: 'xtream.sports',
+            })
+        ).toBeUndefined();
+
+        // Normalized channelName fallback when epgChannelId is missing
+        expect(
+            service.findActiveRecordingForChannel({
+                playlistId: 'pl-stalker',
+                epgChannelId: 'stalker-10',
+                channelName: '  cinema plus ',
+            })
+        ).toBe(fallbackName);
+
+        // Completed recordings are ignored
+        expect(
+            service.findActiveRecordingForChannel({
+                playlistId: 'pl-m3u',
+                epgChannelId: 'done.tv',
+            })
+        ).toBeUndefined();
+    });
+
+    it('finds scheduled recording ids by UTC tolerance, programStart fallback, and active scheduled jobs', () => {
+        const scheduledUtc = createRecording(21, 'scheduled', {
+            playlistId: 'pl-1',
+            epgChannelId: 'ch.one',
+            channelName: 'Channel One',
+            scheduledStart: '2026-12-09T18:00:00.000Z',
+            programStart: '2026-12-09T18:00:00Z',
+        });
+        const activeScheduled = createRecording(22, 'recording', {
+            recorderKind: 'dvr-scheduled',
+            playlistId: 'pl-1',
+            epgChannelId: 'ch.two',
+            channelName: 'Channel Two',
+            scheduledStart: '2026-12-09T17:30:00.000Z',
+        });
+        const activeManual = createRecording(23, 'recording', {
+            recorderKind: 'dvr-manual',
+            playlistId: 'pl-1',
+            epgChannelId: 'ch.three',
+            channelName: 'Channel Three',
+            programStart: '2026-12-09T17:30:00Z',
+        });
+
+        const service = createService([
+            activeManual,
+            activeScheduled,
+            scheduledUtc,
+        ]);
+
+        // Exact or within 60s tolerance
+        expect(
+            service.findScheduledRecordingId({
+                playlistId: 'pl-1',
+                epgChannelId: 'ch.one',
+                scheduledStartMs: Date.parse('2026-12-09T18:00:45.000Z'),
+            })
+        ).toBe(21);
+
+        // Out of tolerance without matching programStart
+        expect(
+            service.findScheduledRecordingId({
+                playlistId: 'pl-1',
+                epgChannelId: 'ch.one',
+                scheduledStartMs: Date.parse('2026-12-09T19:00:00.000Z'),
+                programStart: '2026-12-09T19:00:00Z',
+            })
+        ).toBeUndefined();
+
+        // programStart fallback when EPG display offset shifted scheduledStartMs
+        expect(
+            service.findScheduledRecordingId({
+                playlistId: 'pl-1',
+                epgChannelId: 'ch.one',
+                scheduledStartMs: Date.parse('2026-12-09T19:00:00.000Z'),
+                programStart: '2026-12-09T18:00:00Z',
+            })
+        ).toBe(21);
+
+        // Active dvr-scheduled recording is matched; active dvr-manual is not
+        expect(
+            service.findScheduledRecordingId({
+                playlistId: 'pl-1',
+                epgChannelId: 'ch.two',
+                scheduledStartMs: Date.parse('2026-12-09T17:30:00.000Z'),
+            })
+        ).toBe(22);
+
+        expect(
+            service.findScheduledRecordingId({
+                playlistId: 'pl-1',
+                epgChannelId: 'ch.three',
+                scheduledStartMs: Date.parse('2026-12-09T17:30:00.000Z'),
+                programStart: '2026-12-09T17:30:00Z',
+            })
+        ).toBeUndefined();
     });
 });

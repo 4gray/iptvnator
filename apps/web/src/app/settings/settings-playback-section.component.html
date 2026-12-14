@@ -943,6 +943,55 @@
                         </mat-form-field>
                     </div>
                 </div>
+
+                @if (form().get('ffmpegPath')) {
+                    <div
+                        class="setting-item"
+                        data-setting-id="ffmpeg-path"
+                        data-test-id="ffmpeg-path-setting"
+                    >
+                        <div class="setting-item__meta">
+                            <h4>
+                                {{ 'SETTINGS.FFMPEG_PATH_LABEL' | translate }}
+                            </h4>
+                            <p>
+                                {{
+                                    'SETTINGS.FFMPEG_PATH_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control">
+                            <mat-form-field
+                                class="settings-text-field"
+                                appearance="outline"
+                                subscriptSizing="dynamic"
+                            >
+                                <mat-label for="ffmpegPath">{{
+                                    'SETTINGS.FFMPEG_PATH' | translate
+                                }}</mat-label>
+                                <input
+                                    matInput
+                                    type="text"
+                                    id="ffmpegPath"
+                                    formControlName="ffmpegPath"
+                                />
+                                <button
+                                    mat-icon-button
+                                    matSuffix
+                                    type="button"
+                                    [attr.aria-label]="
+                                        'SETTINGS.FFMPEG_PATH_SELECT'
+                                            | translate
+                                    "
+                                    (click)="browseFfmpegPath()"
+                                >
+                                    <mat-icon>folder_open</mat-icon>
+                                </button>
+                            </mat-form-field>
+                        </div>
+                    </div>
+                }
             </div>
         </section>
     }

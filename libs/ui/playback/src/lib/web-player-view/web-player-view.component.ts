@@ -73,6 +73,7 @@ import { WebPlayerRecoveryController } from './web-player-recovery-controller';
 import { WebPlayerRecoveryActions } from './web-player-recovery-actions';
 import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { WebPlayerSavedEngine } from './web-player-saved-engine';
+import { provideWebVideoDvrContext } from './web-player-view-dvr';
 import { provideWebPlayerView } from './web-player-view.providers';
 import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
 
@@ -98,7 +99,10 @@ import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
     ],
-    providers: provideWebPlayerView(() => inject(WebPlayerViewComponent)),
+    providers: [
+        ...provideWebPlayerView(() => inject(WebPlayerViewComponent)),
+        provideWebVideoDvrContext(WebPlayerViewComponent),
+    ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
 })
@@ -220,8 +224,7 @@ export class WebPlayerViewComponent implements OnDestroy {
         temporary: this.recoverySession.temporaryPlayerOverride,
         playback: this.playback,
         sessionKey: this.playbackSessionKey,
-        needsFreshLink: (playback) =>
-            this.androidPlayback.needsFreshLink(playback),
+        needsFreshLink: (p) => this.androidPlayback.needsFreshLink(p),
         readyToResolve: () =>
             !this.androidPlayback.refreshingWeb() &&
             !this.androidPlayback.linkFailed() &&
@@ -286,13 +289,11 @@ export class WebPlayerViewComponent implements OnDestroy {
         this.playbackSessionKey,
         this.applicationState.token,
         this.volume,
-        (seconds, confirm) =>
-            this.playbackEvents.androidStarted(seconds, confirm),
-        (update, replayTime) =>
-            this.playbackEvents.androidPosition(update, replayTime),
+        (s, c) => this.playbackEvents.androidStarted(s, c),
+        (u, r) => this.playbackEvents.androidPosition(u, r),
         () => this.playbackEvents.end(this.resolvedIsLive()),
-        () => this.reloadToken.update((value) => value + 1),
-        (sessionId) => this.activity.waitForBegin(sessionId),
+        () => this.reloadToken.update((v) => v + 1),
+        (id) => this.activity.waitForBegin(id),
         {
             resolver: this.resolveFreshLivePlayback,
             returnToWeb: this.recoveryActions.returnToWeb,
@@ -300,15 +301,14 @@ export class WebPlayerViewComponent implements OnDestroy {
     );
     readonly playbackSourceRevisionToken = this.applicationState.sourceRevision;
     readonly playbackApplicationToken = this.applicationState.token;
-    private readonly historyTarget = () => ({
-        sessionKey: this.playbackSessionKey(),
-        streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
-    });
 
     /** Commits deferred "recently viewed" writes once this stream plays. */
     private readonly historyConfirmation = new PlaybackHistoryConfirmation({
         gate: this.historyGate,
-        target: this.historyTarget,
+        target: () => ({
+            sessionKey: this.playbackSessionKey(),
+            streamUrls: [this.streamUrl(), this.playback()?.streamUrl],
+        }),
         sourceRevision: () => this.playbackSourceRevisionToken(),
     });
     readonly playbackExternallyTransferable = computed(() =>

@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "用于保存 Embedded MPV 直播录制的文件夹。留空则使用系统下载文件夹。",
         "RECORDING_FOLDER": "录制文件夹",
         "RECORDING_FOLDER_SELECT": "选择录制文件夹",
+        "FFMPEG_PATH_LABEL": "FFmpeg 路径",
+        "FFMPEG_PATH_DESCRIPTION": "用于录制 MPEG-DASH、RTSP 或 RTMP 流的 FFmpeg 可执行文件路径。留空则从 PATH 自动检测。",
+        "FFMPEG_PATH": "FFmpeg 可执行文件路径",
+        "FFMPEG_PATH_SELECT": "选择 FFmpeg 可执行文件",
         "VLC_PLAYER_PATH_LABEL": "VLC 路径",
         "VLC_PLAYER_PATH_DESCRIPTION": "设置 VLC 路径。在 macOS 上可以使用 VLC 应用包，例如 /Applications/VLC.app，也可以使用可执行文件路径。",
         "VLC_PLAYER_PATH": "VLC 播放器路径",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "节目已加入下载列表",
             "ARCHIVE_DOWNLOAD_FAILED": "无法下载此节目，它可能已不可用。",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "回看下载目前仅支持 TS 流。",
-            "ARCHIVE_DOWNLOAD_EXISTS": "此节目已在下载列表中。"
+            "ARCHIVE_DOWNLOAD_EXISTS": "此节目已在下载列表中。",
+            "RECORD_PROGRAMME": "录制节目",
+            "SCHEDULE_RECORDING": "预约录制",
+            "CANCEL_SCHEDULED_RECORDING": "取消预约录制",
+            "STOP_RECORDING": "停止录制",
+            "SCHEDULED_SUCCESS": "已预约录制",
+            "SCHEDULED_ALREADY_EXISTS": "该节目已预约录制",
+            "SCHEDULE_FAILED": "无法预约录制"
         },
         "FETCH_SUCCESS": "EPG 获取成功",
         "IMPORT_PROGRESS": "EPG 导入",
@@ -1984,7 +1995,8 @@
             "PAUSED": "已暂停",
             "FILE_MISSING": "文件缺失",
             "RECORDING": "录制中",
-            "INTERRUPTED": "已中断"
+            "INTERRUPTED": "已中断",
+            "SCHEDULED": "已预约"
         },
         "ERROR_REASON": {
             "NETWORK": "连接已中断。重试以继续。",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "已录制的节目",
             "RECORDED_FROM": "录制自 {{playlist}}",
             "MISSING_BODY": "录制文件已不在磁盘上。直播无法重新录制，但您可以从管理器中移除该条目。",
-            "FAILED_BODY": "此次录制失败，未生成可播放的文件。"
+            "FAILED_BODY": "此次录制失败，未生成可播放的文件。",
+            "SCHEDULED_FOR": "预约时间：{{time}}"
         },
         "REMOVE_FROM_MANAGER": "从管理器中移除",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "再次下载",
         "CATCHUP": "电视节目",
-        "ARCHIVE_RESTART_NOTE": "中断后，回看节目的下载将从头开始。"
+        "ARCHIVE_RESTART_NOTE": "中断后，回看节目的下载将从头开始。",
+        "SCHEDULED_RECORDINGS": "预约录制",
+        "SCHEDULED_CHIP": "已预约",
+        "CANCEL_SCHEDULE": "取消预约"
     },
     "REMOTE_CONTROL": {
         "TITLE": "远程控制",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "个人资料:{{name}}。切换个人资料",
             "MANAGE": "管理个人资料"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "正在进行或已预约的录制",
+            "MESSAGE_ACTIVE": "{{active}} 个正在进行的录制将被停止并保存为已中断。",
+            "MESSAGE_SCHEDULED": "{{scheduled}} 个预约录制将等待您重新打开应用后继续。",
+            "MESSAGE_BOTH": "{{active}} 个正在进行的录制将停止，{{scheduled}} 个预约录制将暂停直至您重新打开应用。",
+            "CONFIRM": "停止并关闭",
+            "STAY": "继续录制"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "配置的录制文件夹无效或不可写入。",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "此流格式不支持 DVR 录制。",
+            "DVR_FFMPEG_REQUIRED": "录制此流格式需要 FFmpeg。请在 PATH 中安装 FFmpeg 或在设置中指定路径。",
+            "DVR_DRM_NOT_SUPPORTED": "无法录制受 DRM 保护的流。",
+            "DVR_MISSED_SCHEDULE": "在开始捕获前，预约的播出时段已结束。",
+            "DVR_PLAYLIST_NOT_FOUND": "此预约录制对应的播放列表已不再可用。",
+            "DVR_STREAM_UNREACHABLE": "无法连接到直播流。",
+            "DVR_WRITE_FAILED": "无法将录制文件写入磁盘。",
+            "DVR_SCHEDULE_INVALID_RANGE": "所选录制时间范围无效或已结束。"
         }
     }
 }

@@ -19,7 +19,11 @@ import {
     guideTrackWidthPx,
 } from './epg-guide-layout.util';
 import { EpgGuideRowStatus } from './epg-guide-programs.service';
-import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+import {
+    EpgGuideCatchUp,
+    EpgGuideChannel,
+    EpgGuideDvr,
+} from './epg-guide-source';
 
 /**
  * One channel row: the sticky channel cell and the lane with positioned
@@ -49,6 +53,7 @@ export class EpgGuideRowComponent {
     readonly nowMs = input(0);
     readonly offsetMinutes = input(0);
     readonly catchUp = input<EpgGuideCatchUp>();
+    readonly dvr = input<EpgGuideDvr>();
     readonly active = input(false);
     readonly density = input<EpgGuideDensity>('comfortable');
     readonly rowFocused = input(false);
@@ -92,6 +97,23 @@ export class EpgGuideRowComponent {
     readonly nowBlock = computed(
         () => this.blocks().find((item) => item.block.when === 'now') ?? null
     );
+    readonly dvrScheduledKeys = computed(() => {
+        const dvr = this.dvr();
+        const keys = new Set<string>();
+        if (!dvr) {
+            return keys;
+        }
+        const channel = this.channel();
+        for (const item of this.blocks()) {
+            if (item.block.when === 'past') {
+                continue;
+            }
+            if (dvr.findRecordingId(channel, item.block.program) != null) {
+                keys.add(item.key);
+            }
+        }
+        return keys;
+    });
     readonly trackWidthPx = computed(() =>
         guideTrackWidthPx(this.axis(), this.hourWidthPx())
     );
@@ -112,6 +134,10 @@ export class EpgGuideRowComponent {
 
     blockTabIndex(index: number): number {
         return this.roving() && this.focusedBlock() === index ? 0 : -1;
+    }
+
+    isDvrScheduled(item: TimelineRenderBlock): boolean {
+        return this.dvrScheduledKeys().has(item.key);
     }
 
     onChannelClick(event: MouseEvent): void {

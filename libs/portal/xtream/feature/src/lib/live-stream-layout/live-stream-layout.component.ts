@@ -5,6 +5,11 @@ import {
     supportsXtreamArchive,
     xtreamArchiveDays,
 } from './xtream-live-archive-actions';
+import {
+    activateXtreamDvrAction,
+    buildXtreamDvrContext,
+    buildXtreamRecordingMetadata,
+} from './live-dvr-actions.util';
 import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -69,6 +74,7 @@ import {
 } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EPG_GUIDE_SOURCE,
+    EpgDvrContext,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
     EpgArchiveCopyService,
@@ -91,12 +97,10 @@ import {
 } from '@iptvnator/ui/playback';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import {
-    buildXtreamEpgMappingKey,
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
     filterRecordingProgramsOverlap,
-    playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
     ResolvedPortalPlayback,
@@ -117,6 +121,7 @@ import {
     SettingsStore,
     SourceActivityService,
 } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import { injectXtreamRecentHistory } from '../xtream-recent-history';
@@ -335,39 +340,31 @@ export class LiveStreamLayoutComponent
         this.epgItems().map(toSharedEpgProgram)
     );
     private readonly recordingsService = inject(RecordingsService);
-    /** Channel/EPG snapshot for the embedded-MPV recording tracker. */
+    private readonly notifications = inject(NotificationService);
+    readonly dvrContext = computed<EpgDvrContext | null>(() =>
+        buildXtreamDvrContext(
+            this.xtreamStore.currentPlaylist(),
+            this.selectedLiveItem()
+        )
+    );
+    readonly dvrAvailable = computed(
+        () =>
+            Boolean(this.recordingsService.supportsDvr()) &&
+            Boolean(this.dvrContext())
+    );
+    /** Channel/EPG snapshot for the embedded-MPV / DVR recording tracker. */
     readonly recordingMetadata = computed<RecordingStartMetadata | null>(() => {
         const item = this.selectedLiveItem();
         if (!item) {
             return null;
         }
-        const playlist = this.xtreamStore.currentPlaylist();
         // Ticking, so a recording started after an EPG boundary does not
         // snapshot the previous show.
-        const program = this.currentEpgItem();
-        return {
-            channelName: item.title?.trim() || item.name?.trim() || 'Live TV',
-            channelLogoUrl:
-                item.poster_url?.trim() ||
-                item.stream_icon?.trim() ||
-                undefined,
-            playlistId: playlist?.id,
-            playlistName:
-                playlistDisplayLabel(playlist?.name ?? playlist?.title) ||
-                undefined,
-            sourceType: 'xtream',
-            epgChannelId: playlist
-                ? buildXtreamEpgMappingKey(playlist.id, item.xtream_id)
-                : undefined,
-            currentProgram: program
-                ? toRecordingProgramSnapshot({
-                      title: program.title,
-                      description: program.description,
-                      start: program.start,
-                      stop: program.stop ?? program.end,
-                  })
-                : undefined,
-        };
+        return buildXtreamRecordingMetadata(
+            this.xtreamStore.currentPlaylist(),
+            item,
+            this.currentEpgItem()
+        );
     });
 
     /** Stop enrichment: programs overlapping the recorded window. */
@@ -1209,6 +1206,24 @@ export class LiveStreamLayoutComponent
 
     async onProgramActivated(event: EpgProgramActivationEvent): Promise<void> {
         const selectedItem = this.selectedLiveItem();
+        if (
+            event.type === 'schedule-dvr' ||
+            event.type === 'cancel-dvr'
+        ) {
+            await activateXtreamDvrAction(
+                event,
+                this.xtreamStore.currentPlaylist(),
+                selectedItem,
+                {
+                    recordings: this.recordingsService,
+                    notifications: this.notifications,
+                    directory: () => this.settingsStore.recordingFolder?.() ?? '',
+                    offsetMinutes: () => this.epgOffsetMinutes(),
+                    streamFormat: () => this.settingsStore.streamFormat?.(),
+                }
+            );
+            return;
+        }
         if (!selectedItem?.xtream_id) {
             return;
         }

@@ -5,6 +5,10 @@ import { StorageMap } from '@ngx-pwa/local-storage';
 import { of } from 'rxjs';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import {
+    WEB_PLAYER_SHARED_CONTROLS,
+} from '../player-controls';
+import { WEB_VIDEO_DVR_CONTEXT } from '../player-controls/web-video-controls-dvr.context';
 import { ErrorDetails, ErrorTypes } from 'hls.js';
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 import {
@@ -1128,6 +1132,67 @@ describe('WebPlayerViewComponent', () => {
         });
     });
 
+    describe('WEB_VIDEO_DVR_CONTEXT wiring', () => {
+        it('provides reactive DVR context to child web players and forwards recordingStopped', async () => {
+            const stopped: unknown[] = [];
+            component.recordingStopped.subscribe((event) => stopped.push(event));
+            await TestBed.inject(SettingsStore).updateSettings({
+                recordingFolder: '/dvr-captures',
+            });
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/live/ch1.m3u8',
+                liveAutoTsUrl: 'https://example.com/live/ch1.ts',
+                title: 'Channel One',
+                isLive: true,
+            });
+            fixture.componentRef.setInput('recordingMetadata', {
+                channelName: 'Channel One',
+                playlistId: 'pl-1',
+                sourceItemKey: 'm3u:pl-1:0',
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            const vjsEl = fixture.debugElement.query(By.directive(StubVjsPlayerComponent));
+            const ctx = vjsEl.injector.get(WEB_VIDEO_DVR_CONTEXT);
+            expect(ctx.playback()).toEqual(
+                expect.objectContaining({
+                    streamUrl: 'https://example.com/live/ch1.m3u8',
+                    liveAutoTsUrl: 'https://example.com/live/ch1.ts',
+                })
+            );
+            expect(ctx.recordingFolder()).toBe('/dvr-captures');
+            expect(ctx.recordingMetadata()).toEqual(
+                expect.objectContaining({ channelName: 'Channel One', sourceItemKey: 'm3u:pl-1:0' })
+            );
+
+            const event = {
+                targetPath: '/dvr-captures/ch1.ts',
+                startedAt: '2026-12-09T10:00:00.000Z',
+                endedAt: '2026-12-09T10:05:00.000Z',
+                sourceItemKey: 'm3u:pl-1:0',
+            };
+            ctx.emitRecordingStopped(event);
+            expect(stopped).toEqual([event]);
+        });
+
+        it('keeps legacy webPlayerSharedControls = false disabled when configured', async () => {
+            await TestBed.inject(SettingsStore).updateSettings({
+                webPlayerSharedControls: false,
+            });
+            fixture.destroy();
+            fixture = TestBed.createComponent(WebPlayerViewComponent);
+            fixture.componentRef.setInput('playbackSessionKey', 'legacy-session');
+            fixture.componentRef.setInput('streamUrl', 'https://example.com/live/ch1.ts');
+            fixture.detectChanges();
+
+            expect(
+                fixture.debugElement.injector.get(WEB_PLAYER_SHARED_CONTROLS)
+            ).toBe(false);
+        });
+    });
+
     function emitPlaybackIssue(issue: PlaybackDiagnostic | null): void {
         fixture.detectChanges();
         const binding = component.activeBinding();
@@ -1149,173 +1214,93 @@ describe('WebPlayerViewComponent', () => {
 
 function createUnsupportedContainerDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.UnsupportedContainer,
-        source: PlaybackDiagnosticSource.Native,
-        sourceUrl: 'https://example.com/archive/movie.mkv',
-        container: 'mkv',
-        mimeType: 'video/matroska',
-        player: 'videojs',
-        audioCodecs: [],
-        videoCodecs: [],
+        code: PlaybackDiagnosticCode.UnsupportedContainer, source: PlaybackDiagnosticSource.Native,
+        sourceUrl: 'https://example.com/archive/movie.mkv', container: 'mkv', mimeType: 'video/matroska',
+        player: 'videojs', audioCodecs: [], videoCodecs: [],
     };
 }
 
 function createBrowserAccessDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.BrowserAccessError,
-        source: PlaybackDiagnosticSource.Hls,
-        sourceUrl: 'https://provider.example/live.m3u8',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'videojs',
-        audioCodecs: [],
-        videoCodecs: [],
-        details: 'blocked by CORS policy',
+        code: PlaybackDiagnosticCode.BrowserAccessError, source: PlaybackDiagnosticSource.Hls,
+        sourceUrl: 'https://provider.example/live.m3u8', container: 'm3u8', mimeType: 'application/x-mpegURL',
+        player: 'videojs', audioCodecs: [], videoCodecs: [], details: 'blocked by CORS policy',
     };
 }
 
 function createUnsupportedCodecDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.UnsupportedCodec,
-        source: PlaybackDiagnosticSource.Hls,
-        sourceUrl: 'https://example.com/live/index.m3u8',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'videojs',
-        audioCodecs: ['ac-3'],
-        videoCodecs: ['hvc1.1.6.L93.B0'],
-        details: 'manifestIncompatibleCodecsError',
+        code: PlaybackDiagnosticCode.UnsupportedCodec, source: PlaybackDiagnosticSource.Hls,
+        sourceUrl: 'https://example.com/live/index.m3u8', container: 'm3u8', mimeType: 'application/x-mpegURL',
+        player: 'videojs', audioCodecs: ['ac-3'], videoCodecs: ['hvc1.1.6.L93.B0'], details: 'manifestIncompatibleCodecsError',
     };
 }
 
 function createNetworkDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.MpegTs,
-        sourceUrl: 'https://example.com/live/channel.ts',
-        container: 'ts',
-        mimeType: 'video/mp2t',
-        player: 'videojs',
-        audioCodecs: [],
-        videoCodecs: [],
-        details: 'HttpStatusCodeInvalid {"code":456,"msg":"<none>"}',
+        code: PlaybackDiagnosticCode.NetworkError, source: PlaybackDiagnosticSource.MpegTs,
+        sourceUrl: 'https://example.com/live/channel.ts', container: 'ts', mimeType: 'video/mp2t',
+        player: 'videojs', audioCodecs: [], videoCodecs: [], details: 'HttpStatusCodeInvalid {"code":456,"msg":"<none>"}',
     };
 }
 
 function createHttpDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Native,
-        sourceUrl: 'https://example.com/live/missing.m3u8',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'videojs',
-        audioCodecs: [],
-        videoCodecs: [],
-        nativeErrorCode: 4,
-        nativeErrorMessage: 'source not supported',
-        httpStatus: 404,
-        nativeErrorType: 'networkrequestfailed',
+        code: PlaybackDiagnosticCode.NetworkError, source: PlaybackDiagnosticSource.Native,
+        sourceUrl: 'https://example.com/live/missing.m3u8', container: 'm3u8', mimeType: 'application/x-mpegURL',
+        player: 'videojs', audioCodecs: [], videoCodecs: [], nativeErrorCode: 4,
+        nativeErrorMessage: 'source not supported', httpStatus: 404, nativeErrorType: 'networkrequestfailed',
     };
 }
 
 function createStructuredHlsDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Hls,
-        sourceUrl:
-            'https://provider.example/live.m3u8?token=diagnostic-url-secret',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'html5',
-        audioCodecs: [],
-        videoCodecs: [],
-        httpStatus: 404,
+        code: PlaybackDiagnosticCode.NetworkError, source: PlaybackDiagnosticSource.Hls,
+        sourceUrl: 'https://provider.example/live.m3u8?token=diagnostic-url-secret',
+        container: 'm3u8', mimeType: 'application/x-mpegURL', player: 'html5',
+        audioCodecs: [], videoCodecs: [], httpStatus: 404,
         hls: {
-            engineType: ErrorTypes.NETWORK_ERROR,
-            engineDetails: ErrorDetails.MANIFEST_LOAD_ERROR,
-            disposition: 'fatal',
-            stage: 'manifest',
-            failure: 'http',
-            httpStatus: 404,
+            engineType: ErrorTypes.NETWORK_ERROR, engineDetails: ErrorDetails.MANIFEST_LOAD_ERROR,
+            disposition: 'fatal', stage: 'manifest', failure: 'http', httpStatus: 404,
         },
     };
 }
 
 function createStructuredVhsDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Vhs,
+        code: PlaybackDiagnosticCode.NetworkError, source: PlaybackDiagnosticSource.Vhs,
         sourceUrl: 'https://provider.example/live.m3u8?token=vhs-render-secret',
-        container: 'm3u8',
-        mimeType: 'application/x-mpegURL',
-        player: 'videojs',
-        audioCodecs: [],
-        videoCodecs: [],
-        details: 'Authorization response body vhs-render-secret',
-        nativeErrorCode: 4,
-        nativeErrorMessage:
-            'https://provider.example/error?token=vhs-render-secret',
-        httpStatus: 503,
-        vhs: {
-            engineType: 'networkbadstatus',
-            mediaErrorCode: 4,
-            disposition: 'terminal',
-            stage: 'unknown',
-            httpStatus: 503,
-        },
+        container: 'm3u8', mimeType: 'application/x-mpegURL', player: 'videojs',
+        audioCodecs: [], videoCodecs: [], details: 'Authorization response body vhs-render-secret',
+        nativeErrorCode: 4, nativeErrorMessage: 'https://provider.example/error?token=vhs-render-secret', httpStatus: 503,
+        vhs: { engineType: 'networkbadstatus', mediaErrorCode: 4, disposition: 'terminal', stage: 'unknown', httpStatus: 503 },
     };
 }
 
 function createStructuredShakaDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.Shaka,
-        sourceUrl:
-            'https://provider.example/live.mpd?token=shaka-render-secret',
-        container: 'mpd',
-        mimeType: 'application/dash+xml',
-        player: 'artplayer',
-        audioCodecs: [],
-        videoCodecs: [],
-        details: 'Authorization response body shaka-render-secret',
-        nativeErrorMessage:
-            'https://provider.example/error?token=shaka-render-secret',
-        httpStatus: 503,
+        code: PlaybackDiagnosticCode.NetworkError, source: PlaybackDiagnosticSource.Shaka,
+        sourceUrl: 'https://provider.example/live.mpd?token=shaka-render-secret',
+        container: 'mpd', mimeType: 'application/dash+xml', player: 'artplayer',
+        audioCodecs: [], videoCodecs: [], details: 'Authorization response body shaka-render-secret',
+        nativeErrorMessage: 'https://provider.example/error?token=shaka-render-secret', httpStatus: 503,
         shaka: {
-            severity: 'recoverable',
-            category: 'network',
-            engineCode: 1001,
-            disposition: 'terminal',
-            stage: 'unknown',
-            failure: 'network',
-            httpStatus: 503,
+            severity: 'recoverable', category: 'network', engineCode: 1001,
+            disposition: 'terminal', stage: 'unknown', failure: 'network', httpStatus: 503,
         },
     };
 }
 
 function createStructuredMpegTsDiagnostic(): PlaybackDiagnostic {
     return {
-        code: PlaybackDiagnosticCode.NetworkError,
-        source: PlaybackDiagnosticSource.MpegTs,
-        sourceUrl:
-            'https://provider.example/live.ts?token=mpegts-render-secret',
-        container: 'ts',
-        mimeType: 'video/mp2t',
-        player: 'html5',
-        audioCodecs: [],
-        videoCodecs: [],
-        details: 'Authorization response body mpegts-render-secret',
-        nativeErrorMessage:
-            'https://provider.example/error?token=mpegts-render-secret',
-        httpStatus: 404,
+        code: PlaybackDiagnosticCode.NetworkError, source: PlaybackDiagnosticSource.MpegTs,
+        sourceUrl: 'https://provider.example/live.ts?token=mpegts-render-secret',
+        container: 'ts', mimeType: 'video/mp2t', player: 'html5',
+        audioCodecs: [], videoCodecs: [], details: 'Authorization response body mpegts-render-secret',
+        nativeErrorMessage: 'https://provider.example/error?token=mpegts-render-secret', httpStatus: 404,
         mpegTs: {
-            engineType: 'NetworkError',
-            engineDetails: 'HttpStatusCodeInvalid',
-            disposition: 'terminal',
-            stage: 'loader',
-            failure: 'http',
-            httpStatus: 404,
+            engineType: 'NetworkError', engineDetails: 'HttpStatusCodeInvalid',
+            disposition: 'terminal', stage: 'loader', failure: 'http', httpStatus: 404,
         },
     };
 }

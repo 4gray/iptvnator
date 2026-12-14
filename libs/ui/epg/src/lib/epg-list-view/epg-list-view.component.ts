@@ -1,4 +1,3 @@
-import { isAllowedArchiveAction } from '../epg-program-activation-event';
 import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -13,11 +12,10 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick } from '@iptvnator/services';
+import { RecordingsService, injectTranslationTick } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -26,11 +24,13 @@ import {
     parseEpgDateKey,
     shiftEpgDateKey,
 } from '../epg-date';
+import {
+    collectDvrScheduledKeys,
+    type EpgDvrContext,
+} from '../epg-dvr.utils';
 import { epgTodayKey, followEpgTodayRollover } from '../epg-today';
-import { EpgItemDialogAction } from '../epg-item-description/epg-item-description.component';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgProgrammeDialogService } from '../epg-programme-dialog.service';
-import { epgDialogActionFor } from '../epg-timeline/epg-archive.util';
 import {
     EpgTimelineSummary,
     summaryHasTimeRange,
@@ -39,6 +39,10 @@ import {
     summaryProgress,
     summaryTimeMs,
 } from '../epg-timeline/epg-summary.util';
+import {
+    openEpgProgrammeDetails,
+    resolveEpgViewRenderState,
+} from '../epg-timeline/epg-timeline-actions.util';
 import {
     EpgTimelineEmptyReason,
     EpgTimelineEmptyStateComponent,
@@ -98,6 +102,8 @@ export class EpgListViewComponent {
     readonly offsetMinutes = input(0);
     /** Same as the timeline's: renders the Guide action only when the host can open the programme guide. */
     readonly guideAvailable = input(false);
+    readonly dvrAvailable = input(false);
+    readonly dvrContext = input<EpgDvrContext | null>(null);
 
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly returnToLive = output<void>();
@@ -109,6 +115,9 @@ export class EpgListViewComponent {
 
     private readonly destroyRef = inject(DestroyRef);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
+    private readonly recordingsService = inject(RecordingsService, {
+        optional: true,
+    });
     private readonly translate = inject(TranslateService);
 
     readonly list = viewChild<ElementRef<HTMLElement>>('list');
@@ -139,6 +148,16 @@ export class EpgListViewComponent {
             offsetMinutes: this.offsetMinutes(),
         })
     );
+    readonly dvrScheduledKeys = computed(() =>
+        collectDvrScheduledKeys(
+            this.rows(),
+            this.dvrAvailable(),
+            this.recordingsService,
+            this.dvrContext(),
+            this.offsetMinutes(),
+            this.channelName()
+        )
+    );
     readonly nowRow = computed<EpgListRow | null>(
         () => this.rows().find((row) => row.when === 'now') ?? null
     );
@@ -155,28 +174,16 @@ export class EpgListViewComponent {
         () => this.viewDayKey() === this.todayKey()
     );
 
-    readonly renderState = computed<RenderState>(() => {
-        if (this.loading()) {
-            return 'loading';
-        }
-        const reason = this.emptyReason();
-        if (reason !== 'none') {
-            return reason;
-        }
-        if (this.programs().length === 0) {
-            return 'channel-unmapped';
-        }
-        if (
-            !hasProgramsForDateKey(
-                this.programs(),
-                this.viewDayKey(),
-                this.offsetMinutes()
-            )
-        ) {
-            return 'empty-day';
-        }
-        return 'list';
-    });
+    readonly renderState = computed<RenderState>(() =>
+        resolveEpgViewRenderState(
+            'list',
+            this.loading(),
+            this.emptyReason(),
+            this.programs(),
+            this.viewDayKey(),
+            this.offsetMinutes()
+        )
+    );
     readonly emptyStateReason = computed<EpgTimelineEmptyReason>(() => {
         const state = this.renderState();
         return state === 'loading' || state === 'list' ? 'none' : state;
@@ -293,45 +300,25 @@ export class EpgListViewComponent {
     }
 
     openDetails(row: EpgListRow): void {
-        const archiveContextKey = this.archiveContextKey();
-        this.programmeDialog
-            .open({
-                ...row.program,
-                channelName: this.channelName(),
-                channelLogo: this.channelLogo(),
-                archiveUrlAvailable: row.canCatchUp,
-                archiveDownloadAvailable:
-                    this.archiveDownloadAvailable() &&
-                    row.when === 'past' &&
-                    row.canCatchUp,
-                primaryAction: epgDialogActionFor(row.when, row.canCatchUp),
-                archiveUnavailableNote:
-                    row.when === 'past' && !this.archivePlaybackAvailable(),
-            })
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((result: EpgItemDialogAction | undefined) => {
-                if (archiveContextKey !== this.archiveContextKey()) return;
-                if (result === 'live') {
-                    this.returnToLive.emit();
-                } else if (
-                    isAllowedArchiveAction(
-                        result,
-                        row.canCatchUp,
-                        this.archiveDownloadAvailable() && row.when === 'past'
-                    )
-                ) {
-                    this.programActivated.emit({
-                        program: row.program,
-                        type: result,
-                    });
-                } else if (result === 'timeshift') {
-                    this.selectedKey.set(row.key);
-                    this.programActivated.emit({
-                        program: row.program,
-                        type: 'timeshift',
-                    });
-                }
-            });
+        openEpgProgrammeDetails({
+            destroyRef: this.destroyRef,
+            programmeDialog: this.programmeDialog,
+            recordingsService: this.recordingsService,
+            program: row.program,
+            when: row.when,
+            canCatchUp: row.canCatchUp,
+            channelName: this.channelName(),
+            channelLogo: this.channelLogo(),
+            offsetMinutes: this.offsetMinutes(),
+            archivePlaybackAvailable: this.archivePlaybackAvailable(),
+            archiveDownloadAvailable: this.archiveDownloadAvailable(),
+            archiveContextKey: () => this.archiveContextKey(),
+            dvrAvailable: this.dvrAvailable(),
+            dvrContext: this.dvrContext(),
+            onSelect: () => this.selectedKey.set(row.key),
+            onReturnToLive: () => this.returnToLive.emit(),
+            onProgramActivated: (event) => this.programActivated.emit(event),
+        });
     }
 
     onListScroll(): void {

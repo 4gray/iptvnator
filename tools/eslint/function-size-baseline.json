@@ -477,9 +477,6 @@
     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts": {
         "complexity": {
             "Method 'handleKeyPress'": [28]
-        },
-        "max-lines-per-function": {
-            "Constructor": [165]
         }
     },
     "libs/playlist/shared/ui/src/lib/recent-playlists/playlist-info/playlist-info-saver.ts": {

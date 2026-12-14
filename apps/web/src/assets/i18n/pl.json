@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Folder na nagrania strumieni na żywo z wbudowanego MPV. Pozostaw puste, aby użyć systemowego folderu Pobrane.",
         "RECORDING_FOLDER": "Folder nagrań",
         "RECORDING_FOLDER_SELECT": "Wybierz folder nagrań",
+        "FFMPEG_PATH_LABEL": "Ścieżka FFmpeg",
+        "FFMPEG_PATH_DESCRIPTION": "Ścieżka do pliku wykonywalnego FFmpeg do nagrywania strumieni MPEG-DASH, RTSP lub RTMP. Pozostaw puste, aby wykryć z PATH.",
+        "FFMPEG_PATH": "Ścieżka pliku wykonywalnego FFmpeg",
+        "FFMPEG_PATH_SELECT": "Wybierz plik wykonywalny FFmpeg",
         "VLC_PLAYER_PATH_LABEL": "Ścieżka VLC",
         "VLC_PLAYER_PATH_DESCRIPTION": "Ustaw ścieżkę do VLC. W macOS możesz użyć pakietu aplikacji VLC, np. /Applications/VLC.app, albo ścieżki do pliku wykonywalnego.",
         "VLC_PLAYER_PATH": "Ścieżka odtwarzacza VLC",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Program dodany do pobierania",
             "ARCHIVE_DOWNLOAD_FAILED": "Nie udało się pobrać programu. Może już być niedostępny.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Pobieranie z archiwum obsługuje obecnie tylko strumienie TS.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Ten program jest już na liście pobierania."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Ten program jest już na liście pobierania.",
+            "RECORD_PROGRAMME": "Nagraj program",
+            "SCHEDULE_RECORDING": "Zaplanuj nagrywanie",
+            "CANCEL_SCHEDULED_RECORDING": "Anuluj zaplanowane nagrywanie",
+            "STOP_RECORDING": "Zatrzymaj nagrywanie",
+            "SCHEDULED_SUCCESS": "Nagrywanie zaplanowane",
+            "SCHEDULED_ALREADY_EXISTS": "Nagrywanie tego programu jest już zaplanowane",
+            "SCHEDULE_FAILED": "Nie udało się zaplanować nagrywania"
         },
         "FETCH_SUCCESS": "EPG zostało pomyślnie pobrane",
         "IMPORT_PROGRESS": "Import EPG",
@@ -1984,7 +1995,8 @@
             "PAUSED": "Wstrzymane",
             "FILE_MISSING": "Brak pliku",
             "RECORDING": "Nagrywanie",
-            "INTERRUPTED": "Przerwane"
+            "INTERRUPTED": "Przerwane",
+            "SCHEDULED": "Zaplanowane"
         },
         "ERROR_REASON": {
             "NETWORK": "Połączenie zostało przerwane. Ponów, aby kontynuować.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "Nagrane programy",
             "RECORDED_FROM": "Nagrano z {{playlist}}",
             "MISSING_BODY": "Plik nagrania nie znajduje się już na dysku. Transmisji na żywo nie można nagrać ponownie, ale wpis można usunąć z menedżera.",
-            "FAILED_BODY": "To nagrywanie nie powiodło się i nie powstał plik możliwy do odtworzenia."
+            "FAILED_BODY": "To nagrywanie nie powiodło się i nie powstał plik możliwy do odtworzenia.",
+            "SCHEDULED_FOR": "Zaplanowano na {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Usuń z menedżera pobierania",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "Pobierz ponownie",
         "CATCHUP": "Program TV",
-        "ARCHIVE_RESTART_NOTE": "Po przerwaniu pobieranie z archiwum zaczyna się od początku."
+        "ARCHIVE_RESTART_NOTE": "Po przerwaniu pobieranie z archiwum zaczyna się od początku.",
+        "SCHEDULED_RECORDINGS": "Zaplanowane nagrania",
+        "SCHEDULED_CHIP": "Zaplanowane",
+        "CANCEL_SCHEDULE": "Anuluj planowanie"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Zdalne sterowanie",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Zmień profil",
             "MANAGE": "Zarządzaj profilami"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Aktywne lub zaplanowane nagrania",
+            "MESSAGE_ACTIVE": "Aktywne nagrania ({{active}}) zostaną zatrzymane i zapisane jako przerwane.",
+            "MESSAGE_SCHEDULED": "Zaplanowane nagrania ({{scheduled}}) poczekają do ponownego otwarcia aplikacji.",
+            "MESSAGE_BOTH": "Aktywne nagrania ({{active}}) zostaną zatrzymane, a zaplanowane nagrania ({{scheduled}}) wstrzymane do ponownego otwarcia aplikacji.",
+            "CONFIRM": "Zatrzymaj i zamknij",
+            "STAY": "Kontynuuj nagrywanie"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "Skonfigurowany folder nagrań jest nieprawidłowy lub nie można w nim zapisywać.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Ten format strumienia nie jest obsługiwany przez nagrywanie DVR.",
+            "DVR_FFMPEG_REQUIRED": "Nagrywanie tego formatu strumienia wymaga programu FFmpeg. Zainstaluj FFmpeg w PATH lub podaj ścieżkę w Ustawieniach.",
+            "DVR_DRM_NOT_SUPPORTED": "Strumienie chronione DRM nie mogą być nagrywane.",
+            "DVR_MISSED_SCHEDULE": "Zaplanowane okno emisji zakończyło się przed rozpoczęciem przechwytywania.",
+            "DVR_PLAYLIST_NOT_FOUND": "Lista odtwarzania dla tego zaplanowanego nagrania nie jest już dostępna.",
+            "DVR_STREAM_UNREACHABLE": "Nie można połączyć się ze strumieniem na żywo.",
+            "DVR_WRITE_FAILED": "Nie można zapisać pliku nagrania na dysku.",
+            "DVR_SCHEDULE_INVALID_RANGE": "Wybrany zakres czasu nagrania jest nieprawidłowy lub już się zakończył."
         }
     }
 }

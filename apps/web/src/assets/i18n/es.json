@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Carpeta para grabaciones de streams en vivo desde MPV integrado. Déjala vacía para usar la carpeta Descargas del sistema.",
         "RECORDING_FOLDER": "Carpeta de grabaciones",
         "RECORDING_FOLDER_SELECT": "Seleccionar carpeta de grabaciones",
+        "FFMPEG_PATH_LABEL": "Ruta de FFmpeg",
+        "FFMPEG_PATH_DESCRIPTION": "Ruta al ejecutable de FFmpeg para grabar transmisiones MPEG-DASH, RTSP o RTMP. Déjelo vacío para detectarlo desde PATH.",
+        "FFMPEG_PATH": "Ruta del ejecutable de FFmpeg",
+        "FFMPEG_PATH_SELECT": "Seleccionar ejecutable de FFmpeg",
         "VLC_PLAYER_PATH_LABEL": "Ruta de VLC",
         "VLC_PLAYER_PATH_DESCRIPTION": "Establece la ruta a VLC. En macOS puedes usar el paquete de la app VLC, como /Applications/VLC.app, o la ruta del ejecutable.",
         "VLC_PLAYER_PATH": "Ruta del reproductor VLC",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programa añadido a Descargas",
             "ARCHIVE_DOWNLOAD_FAILED": "No se pudo descargar el programa. Puede que ya no esté disponible.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Las descargas del archivo solo admiten flujos TS por ahora.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Este programa ya está en Descargas."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Este programa ya está en Descargas.",
+            "RECORD_PROGRAMME": "Grabar programa",
+            "SCHEDULE_RECORDING": "Programar grabación",
+            "CANCEL_SCHEDULED_RECORDING": "Cancelar grabación programada",
+            "STOP_RECORDING": "Detener grabación",
+            "SCHEDULED_SUCCESS": "Grabación programada",
+            "SCHEDULED_ALREADY_EXISTS": "Ya hay una grabación programada para este programa",
+            "SCHEDULE_FAILED": "No se pudo programar la grabación"
         },
         "FETCH_SUCCESS": "EPG obtenida correctamente",
         "IMPORT_PROGRESS": "Importación de EPG",
@@ -1984,7 +1995,8 @@
             "PAUSED": "En pausa",
             "FILE_MISSING": "Falta el archivo",
             "RECORDING": "Grabando",
-            "INTERRUPTED": "Interrumpido"
+            "INTERRUPTED": "Interrumpido",
+            "SCHEDULED": "Programada"
         },
         "ERROR_REASON": {
             "NETWORK": "La conexión se interrumpió. Reintenta para continuar.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "Programas grabados",
             "RECORDED_FROM": "Grabado desde {{playlist}}",
             "MISSING_BODY": "El archivo de la grabación ya no está en el disco. Una emisión en vivo no se puede volver a grabar, pero puedes quitar la entrada del gestor.",
-            "FAILED_BODY": "Esta grabación ha fallado y no ha generado ningún archivo reproducible."
+            "FAILED_BODY": "Esta grabación ha fallado y no ha generado ningún archivo reproducible.",
+            "SCHEDULED_FOR": "Programada para {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Quitar del administrador de descargas",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "Volver a descargar",
         "CATCHUP": "Programa de TV",
-        "ARCHIVE_RESTART_NOTE": "Tras una interrupción, la descarga del archivo empieza desde el principio."
+        "ARCHIVE_RESTART_NOTE": "Tras una interrupción, la descarga del archivo empieza desde el principio.",
+        "SCHEDULED_RECORDINGS": "Grabaciones programadas",
+        "SCHEDULED_CHIP": "Programada",
+        "CANCEL_SCHEDULE": "Cancelar programación"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Control remoto",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "Perfil: {{name}}. Cambiar de perfil",
             "MANAGE": "Administrar perfiles"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Grabaciones activas o programadas",
+            "MESSAGE_ACTIVE": "Se detendrá(n) {{active}} grabación(es) activa(s) y se guardará(n) como interrumpida(s).",
+            "MESSAGE_SCHEDULED": "{{scheduled}} grabación(es) programada(s) esperará(n) hasta que vuelvas a abrir la aplicación.",
+            "MESSAGE_BOTH": "Se detendrá(n) {{active}} grabación(es) activa(s) y se pausará(n) {{scheduled}} grabación(es) programada(s) hasta que vuelvas a abrir la aplicación.",
+            "CONFIRM": "Detener y cerrar",
+            "STAY": "Seguir grabando"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "La carpeta de grabación configurada no es válida o no tiene permisos de escritura.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Este formato de transmisión no es compatible con la grabación DVR.",
+            "DVR_FFMPEG_REQUIRED": "Se requiere FFmpeg para grabar este formato de transmisión. Instale FFmpeg en PATH o configure su ruta en Ajustes.",
+            "DVR_DRM_NOT_SUPPORTED": "No se pueden grabar transmisiones protegidas con DRM.",
+            "DVR_MISSED_SCHEDULE": "La ventana de emisión programada terminó antes de iniciar la captura.",
+            "DVR_PLAYLIST_NOT_FOUND": "La lista de reproducción de esta grabación programada ya no está disponible.",
+            "DVR_STREAM_UNREACHABLE": "No se pudo conectar con la transmisión en vivo.",
+            "DVR_WRITE_FAILED": "No se pudo escribir el archivo de grabación en el disco.",
+            "DVR_SCHEDULE_INVALID_RANGE": "El intervalo de tiempo seleccionado no es válido o ya ha finalizado."
         }
     }
 }

@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Embedded MPV のライブストリーム録画を保存するフォルダーです。空のままにするとシステムのダウンロードフォルダーを使用します。",
         "RECORDING_FOLDER": "録画フォルダー",
         "RECORDING_FOLDER_SELECT": "録画フォルダーを選択",
+        "FFMPEG_PATH_LABEL": "FFmpeg パス",
+        "FFMPEG_PATH_DESCRIPTION": "MPEG-DASH、RTSP、RTMP ストリームを録画するための FFmpeg 実行ファイルのパスです。空欄にすると PATH から自動検出します。",
+        "FFMPEG_PATH": "FFmpeg 実行ファイルのパス",
+        "FFMPEG_PATH_SELECT": "FFmpeg 実行ファイルを選択",
         "VLC_PLAYER_PATH_LABEL": "VLC のパス",
         "VLC_PLAYER_PATH_DESCRIPTION": "VLC へのパスを設定します。macOS では /Applications/VLC.app のような VLC アプリバンドル、または実行ファイルのパスを使用できます。",
         "VLC_PLAYER_PATH": "VLC プレーヤーのパス",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "番組をダウンロードに追加しました",
             "ARCHIVE_DOWNLOAD_FAILED": "番組をダウンロードできませんでした。配信が終了している可能性があります。",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "アーカイブのダウンロードは現在TSストリームのみ対応しています。",
-            "ARCHIVE_DOWNLOAD_EXISTS": "この番組はすでにダウンロードにあります。"
+            "ARCHIVE_DOWNLOAD_EXISTS": "この番組はすでにダウンロードにあります。",
+            "RECORD_PROGRAMME": "番組を録画",
+            "SCHEDULE_RECORDING": "録画を予約",
+            "CANCEL_SCHEDULED_RECORDING": "録画予約をキャンセル",
+            "STOP_RECORDING": "録画を停止",
+            "SCHEDULED_SUCCESS": "録画を予約しました",
+            "SCHEDULED_ALREADY_EXISTS": "この番組はすでに録画予約されています",
+            "SCHEDULE_FAILED": "録画を予約できませんでした"
         },
         "FETCH_SUCCESS": "EPGの取得に成功しました",
         "IMPORT_PROGRESS": "EPGインポート",
@@ -1984,7 +1995,8 @@
             "PAUSED": "一時停止中",
             "FILE_MISSING": "ファイルが見つかりません",
             "RECORDING": "録画中",
-            "INTERRUPTED": "中断"
+            "INTERRUPTED": "中断",
+            "SCHEDULED": "予約済み"
         },
         "ERROR_REASON": {
             "NETWORK": "接続が中断されました。再試行して続行してください。",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "録画された番組",
             "RECORDED_FROM": "{{playlist}}から録画",
             "MISSING_BODY": "録画ファイルはディスク上で見つかりませんでした。ライブ放送は再録画できませんが、項目をマネージャーから削除できます。",
-            "FAILED_BODY": "この録画は失敗し、再生可能なファイルは作成されませんでした。"
+            "FAILED_BODY": "この録画は失敗し、再生可能なファイルは作成されませんでした。",
+            "SCHEDULED_FOR": "{{time}} に予約"
         },
         "REMOVE_FROM_MANAGER": "マネージャーから削除",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "再ダウンロード",
         "CATCHUP": "テレビ番組",
-        "ARCHIVE_RESTART_NOTE": "中断後はアーカイブのダウンロードを最初からやり直します。"
+        "ARCHIVE_RESTART_NOTE": "中断後はアーカイブのダウンロードを最初からやり直します。",
+        "SCHEDULED_RECORDINGS": "予約済みの録画",
+        "SCHEDULED_CHIP": "予約済み",
+        "CANCEL_SCHEDULE": "予約をキャンセル"
     },
     "REMOTE_CONTROL": {
         "TITLE": "リモートコントロール",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "プロフィール: {{name}}。プロフィールを切り替える",
             "MANAGE": "プロフィールを管理"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "進行中または予約済みの録画",
+            "MESSAGE_ACTIVE": "{{active}} 件の進行中の録画が停止され、中断済みとして保存されます。",
+            "MESSAGE_SCHEDULED": "{{scheduled}} 件の予約済み録画は、アプリを再度開くまで待機します。",
+            "MESSAGE_BOTH": "{{active}} 件の進行中の録画が停止され、{{scheduled}} 件の予約済み録画はアプリを再度開くまで一時停止します。",
+            "CONFIRM": "停止して閉じる",
+            "STAY": "録画を続ける"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "設定された録画フォルダーが無効か、書き込みできません。",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "このストリーム形式は DVR 録画に対応していません。",
+            "DVR_FFMPEG_REQUIRED": "このストリーム形式の録画には FFmpeg が必要です。FFmpeg を PATH に追加するか、設定でパスを指定してください。",
+            "DVR_DRM_NOT_SUPPORTED": "DRM で保護されたストリームは録画できません。",
+            "DVR_MISSED_SCHEDULE": "録画開始前に予定された放送時間が終了しました。",
+            "DVR_PLAYLIST_NOT_FOUND": "この予約録画のプレイリストは利用できなくなりました。",
+            "DVR_STREAM_UNREACHABLE": "ライブストリームに接続できませんでした。",
+            "DVR_WRITE_FAILED": "録画ファイルをディスクに書き込めませんでした。",
+            "DVR_SCHEDULE_INVALID_RANGE": "選択された録画時間範囲が無効か、すでに終了しています。"
         }
     }
 }

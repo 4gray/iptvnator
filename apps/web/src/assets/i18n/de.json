@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Ordner für Live-Stream-Aufnahmen aus Embedded MPV. Leer lassen, um den systemweiten Downloads-Ordner zu verwenden.",
         "RECORDING_FOLDER": "Aufnahmeordner",
         "RECORDING_FOLDER_SELECT": "Aufnahmeordner auswählen",
+        "FFMPEG_PATH_LABEL": "FFmpeg-Pfad",
+        "FFMPEG_PATH_DESCRIPTION": "Pfad zur ausführbaren FFmpeg-Datei für Aufnahmen von MPEG-DASH-, RTSP- oder RTMP-Streams. Leer lassen für automatische Erkennung über PATH.",
+        "FFMPEG_PATH": "Pfad zur FFmpeg-Datei",
+        "FFMPEG_PATH_SELECT": "FFmpeg-Programmdatei auswählen",
         "VLC_PLAYER_PATH_LABEL": "VLC-Pfad",
         "VLC_PLAYER_PATH_DESCRIPTION": "Lege den Pfad zu VLC fest. Unter macOS kannst du das VLC-App-Bundle wie /Applications/VLC.app oder den ausführbaren Pfad verwenden.",
         "VLC_PLAYER_PATH": "VLC-Player-Pfad",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Sendung zu Downloads hinzugefügt",
             "ARCHIVE_DOWNLOAD_FAILED": "Die Sendung konnte nicht heruntergeladen werden. Sie ist möglicherweise nicht mehr verfügbar.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archiv-Downloads unterstützen derzeit nur TS-Streams.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Diese Sendung ist bereits in Downloads."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Diese Sendung ist bereits in Downloads.",
+            "RECORD_PROGRAMME": "Sendung aufnehmen",
+            "SCHEDULE_RECORDING": "Aufnahme planen",
+            "CANCEL_SCHEDULED_RECORDING": "Geplante Aufnahme abbrechen",
+            "STOP_RECORDING": "Aufnahme stoppen",
+            "SCHEDULED_SUCCESS": "Aufnahme geplant",
+            "SCHEDULED_ALREADY_EXISTS": "Für diese Sendung ist bereits eine Aufnahme geplant",
+            "SCHEDULE_FAILED": "Aufnahme konnte nicht geplant werden"
         },
         "FETCH_SUCCESS": "EPG wurde erfolgreich abgerufen",
         "IMPORT_PROGRESS": "EPG-Import",
@@ -1984,7 +1995,8 @@
             "PAUSED": "Pausiert",
             "FILE_MISSING": "Datei fehlt",
             "RECORDING": "Wird aufgenommen",
-            "INTERRUPTED": "Unterbrochen"
+            "INTERRUPTED": "Unterbrochen",
+            "SCHEDULED": "Geplant"
         },
         "ERROR_REASON": {
             "NETWORK": "Die Verbindung wurde unterbrochen. Erneut versuchen, um fortzufahren.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "Aufgenommene Sendungen",
             "RECORDED_FROM": "Aufgenommen aus {{playlist}}",
             "MISSING_BODY": "Die Aufnahmedatei ist nicht mehr auf der Festplatte vorhanden. Eine Live-Übertragung kann nicht erneut aufgenommen werden, aber Sie können den Eintrag aus dem Manager entfernen.",
-            "FAILED_BODY": "Diese Aufnahme ist fehlgeschlagen und hat keine abspielbare Datei erzeugt."
+            "FAILED_BODY": "Diese Aufnahme ist fehlgeschlagen und hat keine abspielbare Datei erzeugt.",
+            "SCHEDULED_FOR": "Geplant für {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Aus dem Download-Manager entfernen",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "Erneut herunterladen",
         "CATCHUP": "TV-Sendung",
-        "ARCHIVE_RESTART_NOTE": "Nach einer Unterbrechung beginnt der Archiv-Download von vorn."
+        "ARCHIVE_RESTART_NOTE": "Nach einer Unterbrechung beginnt der Archiv-Download von vorn.",
+        "SCHEDULED_RECORDINGS": "Geplante Aufnahmen",
+        "SCHEDULED_CHIP": "Geplant",
+        "CANCEL_SCHEDULE": "Planung abbrechen"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Fernbedienung",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Profil wechseln",
             "MANAGE": "Profile verwalten"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Aktive oder geplante Aufnahmen",
+            "MESSAGE_ACTIVE": "{{active}} aktive Aufnahme(n) werden gestoppt und als unterbrochen gespeichert.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} geplante Aufnahme(n) warten, bis Sie die App wieder öffnen.",
+            "MESSAGE_BOTH": "{{active}} aktive Aufnahme(n) werden gestoppt und {{scheduled}} geplante Aufnahme(n) pausieren, bis Sie die App wieder öffnen.",
+            "CONFIRM": "Stoppen & Schließen",
+            "STAY": "Weiter aufnehmen"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "Der konfigurierte Aufnahmeordner ist ungültig oder nicht beschreibbar.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Dieses Stream-Format wird für die DVR-Aufnahme nicht unterstützt.",
+            "DVR_FFMPEG_REQUIRED": "Für dieses Stream-Format ist FFmpeg erforderlich. Installieren Sie FFmpeg im PATH oder legen Sie den Pfad in den Einstellungen fest.",
+            "DVR_DRM_NOT_SUPPORTED": "DRM-geschützte Streams können nicht aufgenommen werden.",
+            "DVR_MISSED_SCHEDULE": "Das geplante Zeitfenster ist vor Beginn der Aufnahme abgelaufen.",
+            "DVR_PLAYLIST_NOT_FOUND": "Die Wiedergabeliste für diese geplante Aufnahme ist nicht mehr verfügbar.",
+            "DVR_STREAM_UNREACHABLE": "Verbindung zum Live-Stream fehlgeschlagen.",
+            "DVR_WRITE_FAILED": "Die Aufnahmedatei konnte nicht auf den Datenträger geschrieben werden.",
+            "DVR_SCHEDULE_INVALID_RANGE": "Der ausgewählte Aufnahmezeitraum ist ungültig oder bereits abgelaufen."
         }
     }
 }

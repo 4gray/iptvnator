@@ -58,6 +58,7 @@ export class EpgTimelineTrackComponent {
     readonly nowLabel = input('');
     readonly selectedKey = input<string | null>(null);
     readonly activeProgram = input<EpgProgram | null>(null);
+    readonly dvrScheduledKeys = input<ReadonlySet<string>>(new Set());
     readonly currentLocale = input('en');
 
     readonly blockClick = output<TimelineBlock>();
@@ -103,6 +104,10 @@ export class EpgTimelineTrackComponent {
 
     isPlaying(item: TimelineRenderBlock): boolean {
         return this.activeKey() === item.key;
+    }
+
+    isDvrScheduled(item: TimelineRenderBlock): boolean {
+        return this.dvrScheduledKeys().has(item.block.key);
     }
 
     hasVerticalTitleScript(title: string): boolean {

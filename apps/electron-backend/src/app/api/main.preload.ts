@@ -40,6 +40,11 @@ import {
     SOURCE_SYNC_REQUEST,
     SOURCE_SYNC_LOCAL_SOURCES,
     SOURCE_SYNC_RESUME,
+    RECORDINGS_START_DVR,
+    RECORDINGS_SCHEDULE_DVR,
+    DVR_SELECT_FFMPEG_PATH,
+    DVR_CLOSE_CONFIRM_REQUESTED,
+    DVR_CLOSE_CONFIRM_RESPONSE,
 } from '@iptvnator/shared/interfaces/ipc-commands';
 import {
     attachEmbeddedMpvFrameView,
@@ -66,6 +71,10 @@ import {
 import type {
     ContentMetadataPatch,
     DownloadMetadataSnapshot,
+    DvrCloseConfirmRequest,
+    DvrCloseConfirmResponse,
+    DvrScheduleRecordingPayload,
+    DvrStartRecordingPayload,
     EmbeddedMpvBounds,
     EmbeddedMpvRecordingStartOptions,
     EmbeddedMpvSubtitleStyle,
@@ -1437,6 +1446,23 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.on('RECORDINGS_UPDATE_EVENT', handler);
         return () => ipcRenderer.off('RECORDINGS_UPDATE_EVENT', handler);
     },
+    recordingsStartDvr: (payload: DvrStartRecordingPayload) =>
+        ipcRenderer.invoke(RECORDINGS_START_DVR, payload),
+    recordingsScheduleDvr: (payload: DvrScheduleRecordingPayload) =>
+        ipcRenderer.invoke(RECORDINGS_SCHEDULE_DVR, payload),
+    dvrSelectFfmpegPath: () => ipcRenderer.invoke(DVR_SELECT_FFMPEG_PATH),
+    onDvrCloseConfirmRequested: (
+        callback: (request: DvrCloseConfirmRequest) => void
+    ) => {
+        const handler = (
+            _event: Electron.IpcRendererEvent,
+            request: DvrCloseConfirmRequest
+        ) => callback(request);
+        ipcRenderer.on(DVR_CLOSE_CONFIRM_REQUESTED, handler);
+        return () => ipcRenderer.off(DVR_CLOSE_CONFIRM_REQUESTED, handler);
+    },
+    respondDvrCloseConfirm: (response: DvrCloseConfirmResponse) =>
+        ipcRenderer.invoke(DVR_CLOSE_CONFIRM_RESPONSE, response),
 };
 
 // Restore the app zoom level (issue #1109). Must be webFrame (temporary,

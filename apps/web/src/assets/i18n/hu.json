@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Az élő adások beágyazott MPV-vel készített felvételeinek mappája. Hagyja üresen, ha a rendszer Letöltések mappáját szeretné használni.",
         "RECORDING_FOLDER": "Felvételek mappája",
         "RECORDING_FOLDER_SELECT": "Felvételek mappájának kiválasztása",
+        "FFMPEG_PATH_LABEL": "FFmpeg elérési útja",
+        "FFMPEG_PATH_DESCRIPTION": "Az FFmpeg futtatható fájl elérési útja MPEG-DASH, RTSP vagy RTMP adatfolyamok rögzítéséhez. Hagyja üresen a PATH-ból való észleléshez.",
+        "FFMPEG_PATH": "FFmpeg program elérési útja",
+        "FFMPEG_PATH_SELECT": "FFmpeg futtatható fájl kiválasztása",
         "VLC_PLAYER_PATH_LABEL": "A VLC elérési útja",
         "VLC_PLAYER_PATH_DESCRIPTION": "Adja meg a VLC elérési útját. macOS rendszeren használható a VLC alkalmazáscsomag, például /Applications/VLC.app, vagy a futtatható fájl elérési útja.",
         "VLC_PLAYER_PATH": "A VLC-lejátszó elérési útja",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Műsor hozzáadva a letöltésekhez",
             "ARCHIVE_DOWNLOAD_FAILED": "A műsor nem tölthető le. Lehet, hogy már nem érhető el.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archív műsorok letöltése jelenleg csak TS-formátumú adatfolyamok esetén lehetséges.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Ez a műsor már szerepel a letöltések között."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Ez a műsor már szerepel a letöltések között.",
+            "RECORD_PROGRAMME": "Műsor felvétele",
+            "SCHEDULE_RECORDING": "Felvétel ütemezése",
+            "CANCEL_SCHEDULED_RECORDING": "Ütemezett felvétel törlése",
+            "STOP_RECORDING": "Felvétel leállítása",
+            "SCHEDULED_SUCCESS": "Felvétel ütemezve",
+            "SCHEDULED_ALREADY_EXISTS": "Ehhez a műsorhoz már van ütemezett felvétel",
+            "SCHEDULE_FAILED": "Nem sikerült ütemezni a felvételt"
         },
         "FETCH_SUCCESS": "Az EPG lekérése sikerült",
         "IMPORT_PROGRESS": "EPG importálása",
@@ -1984,7 +1995,8 @@
             "PAUSED": "Szüneteltetve",
             "FILE_MISSING": "Hiányzik a fájl",
             "RECORDING": "Felvétel folyamatban",
-            "INTERRUPTED": "Megszakadt"
+            "INTERRUPTED": "Megszakadt",
+            "SCHEDULED": "Ütemezett"
         },
         "ERROR_REASON": {
             "NETWORK": "A kapcsolat megszakadt. A letöltés folytatásához próbálja újra.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "Felvett műsorok",
             "RECORDED_FROM": "Felvétel forrása: {{playlist}}",
             "MISSING_BODY": "A felvétel fájlja már nem található a lemezen. A korábban sugárzott élő adás nem vehető fel újra, de a bejegyzést eltávolíthatja a letöltéskezelőből.",
-            "FAILED_BODY": "Ez a felvétel meghiúsult, és nem jött létre lejátszható fájl."
+            "FAILED_BODY": "Ez a felvétel meghiúsult, és nem jött létre lejátszható fájl.",
+            "SCHEDULED_FOR": "Ütemezve: {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Eltávolítás a letöltéskezelőből",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "Letöltés újra",
         "CATCHUP": "Visszanézhető tévéműsor",
-        "ARCHIVE_RESTART_NOTE": "Megszakítás után az archív műsor letöltése elölről indul."
+        "ARCHIVE_RESTART_NOTE": "Megszakítás után az archív műsor letöltése elölről indul.",
+        "SCHEDULED_RECORDINGS": "Ütemezett felvételek",
+        "SCHEDULED_CHIP": "Ütemezett",
+        "CANCEL_SCHEDULE": "Ütemezés törlése"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Távvezérlés",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Profilváltás",
             "MANAGE": "Profilok kezelése"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Aktív vagy ütemezett felvételek",
+            "MESSAGE_ACTIVE": "{{active}} aktív felvétel leáll, és megszakítottként lesz mentve.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} ütemezett felvétel várakozik, amíg újra meg nem nyitja az alkalmazást.",
+            "MESSAGE_BOTH": "{{active}} aktív felvétel leáll, és {{scheduled}} ütemezett felvétel szünetel az alkalmazás újranyitásáig.",
+            "CONFIRM": "Leállítás és bezárás",
+            "STAY": "Felvétel folytatása"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "A beállított felvételi mappa érvénytelen vagy nem írható.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Ez a streamformátum nem támogatott DVR-felvételhez.",
+            "DVR_FFMPEG_REQUIRED": "Ehhez az adatfolyam-formátumhoz FFmpeg szükséges. Telepítse az FFmpeg-et a PATH-ba, vagy adja meg az elérési útját a Beállításokban.",
+            "DVR_DRM_NOT_SUPPORTED": "A DRM-védett adatfolyamok nem rögzíthetők.",
+            "DVR_MISSED_SCHEDULE": "Az ütemezett adási ablak a rögzítés megkezdése előtt véget ért.",
+            "DVR_PLAYLIST_NOT_FOUND": "Az ütemezett felvételhez tartozó lejátszási lista már nem érhető el.",
+            "DVR_STREAM_UNREACHABLE": "Nem sikerült csatlakozni az élő streamhez.",
+            "DVR_WRITE_FAILED": "Nem sikerült a felvételi fájlt lemezre írni.",
+            "DVR_SCHEDULE_INVALID_RANGE": "A kiválasztott felvételi időtartam érvénytelen vagy már véget ért."
         }
     }
 }

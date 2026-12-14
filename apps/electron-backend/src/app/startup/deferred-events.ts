@@ -48,6 +48,8 @@ import {
     databaseWorkerClient,
     epgSearchWorkerClient,
 } from '../services/database-worker-client';
+import { dvrSchedulerService } from '../services/dvr-scheduler.service';
+import { dvrService } from '../services/dvr.service';
 import { epgReadWorkerClient } from '../services/epg-read-worker-client';
 import type { bootstrapWindowCloseGuard } from '../services/window-close-guard.service';
 import { finishStartupAfterFirstLoad } from './finish-startup';
@@ -112,6 +114,13 @@ export function bootstrapDeferredEvents(
     App.onMainWindowCreated(setDownloadsMainWindow);
     App.onMainWindowCreated(setRecordingsMainWindow);
 
+    windowCloseGuard.setDvrGuardProvider({
+        getCounts: () => ({
+            activeCount: dvrService.activeCount(),
+            scheduledCount: dvrSchedulerService.scheduledCount(),
+        }),
+    });
+
     return { appUpdateService };
 }
 
@@ -122,7 +131,9 @@ export { finishStartupAfterFirstLoad };
  * Resolves once the worker drained the writes it accepted and closed SQLite,
  * within the worker client's bounded budgets; never rejects.
  */
-export function shutdownDeferredServices(): Promise<void> {
+export async function shutdownDeferredServices(): Promise<void> {
+    dvrSchedulerService.stop();
+    await dvrService.shutdown();
     shutdownEmbeddedMpv();
     shutdownMpvSession();
     shutdownVlcSession();

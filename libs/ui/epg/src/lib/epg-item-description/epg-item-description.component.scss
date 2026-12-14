@@ -85,8 +85,13 @@
 }
 
 /* ── actions ── */
-.epg-dialog__archive {
+.epg-dialog__archive,
+.epg-dialog__dvr {
     margin: 0 0 18px;
+}
+
+.epg-dialog__dvr-icon {
+    color: $accent-live;
 }
 
 .epg-dialog__tools {

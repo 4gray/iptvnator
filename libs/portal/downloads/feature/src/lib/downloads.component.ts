@@ -195,6 +195,7 @@ export class DownloadsComponent {
                 model.attention.length +
                 model.library.length +
                 recordings.active.length +
+                recordings.scheduled.length +
                 recordings.attention.length +
                 recordings.library.length >
             0

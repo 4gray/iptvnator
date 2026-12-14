@@ -727,6 +727,10 @@
         "RECORDING_FOLDER_DESCRIPTION": "Map voor live-streamopnames vanuit Embedded MPV. Laat leeg om de systeemmap Downloads te gebruiken.",
         "RECORDING_FOLDER": "Opnamemap",
         "RECORDING_FOLDER_SELECT": "Opnamemap selecteren",
+        "FFMPEG_PATH_LABEL": "FFmpeg-pad",
+        "FFMPEG_PATH_DESCRIPTION": "Pad naar het FFmpeg-uitvoerbestand voor het opnemen van MPEG-DASH-, RTSP- of RTMP-streams. Laat leeg om FFmpeg via PATH te detecteren.",
+        "FFMPEG_PATH": "Pad naar FFmpeg-uitvoerbestand",
+        "FFMPEG_PATH_SELECT": "FFmpeg-uitvoerbestand selecteren",
         "VLC_PLAYER_PATH_LABEL": "VLC-pad",
         "VLC_PLAYER_PATH_DESCRIPTION": "Stel het pad naar VLC in. Op macOS kun je de VLC-appbundel gebruiken, zoals /Applications/VLC.app, of het pad naar het uitvoerbare bestand.",
         "VLC_PLAYER_PATH": "Pad naar VLC-speler",
@@ -1395,7 +1399,14 @@
             "ARCHIVE_DOWNLOAD_QUEUED": "Programma toegevoegd aan Downloads",
             "ARCHIVE_DOWNLOAD_FAILED": "Het programma kon niet worden gedownload. Het is mogelijk niet meer beschikbaar.",
             "ARCHIVE_DOWNLOAD_TS_ONLY": "Archiefdownloads ondersteunen momenteel alleen TS-streams.",
-            "ARCHIVE_DOWNLOAD_EXISTS": "Dit programma staat al in Downloads."
+            "ARCHIVE_DOWNLOAD_EXISTS": "Dit programma staat al in Downloads.",
+            "RECORD_PROGRAMME": "Programma opnemen",
+            "SCHEDULE_RECORDING": "Opname plannen",
+            "CANCEL_SCHEDULED_RECORDING": "Geplande opname annuleren",
+            "STOP_RECORDING": "Opname stoppen",
+            "SCHEDULED_SUCCESS": "Opname gepland",
+            "SCHEDULED_ALREADY_EXISTS": "Er is al een opname gepland voor dit programma",
+            "SCHEDULE_FAILED": "Kon de opname niet plannen"
         },
         "FETCH_SUCCESS": "TV-Gids bijgewerkt",
         "IMPORT_PROGRESS": "EPG-import",
@@ -1984,7 +1995,8 @@
             "PAUSED": "Gepauzeerd",
             "FILE_MISSING": "Bestand ontbreekt",
             "RECORDING": "Opnemen",
-            "INTERRUPTED": "Onderbroken"
+            "INTERRUPTED": "Onderbroken",
+            "SCHEDULED": "Gepland"
         },
         "ERROR_REASON": {
             "NETWORK": "De verbinding is onderbroken. Probeer opnieuw om door te gaan.",
@@ -2022,7 +2034,8 @@
             "PROGRAMS": "Opgenomen programma's",
             "RECORDED_FROM": "Opgenomen van {{playlist}}",
             "MISSING_BODY": "Het opnamebestand staat niet meer op de schijf. Een live-uitzending kan niet opnieuw worden opgenomen, maar je kunt het item uit downloadbeheer verwijderen.",
-            "FAILED_BODY": "Deze opname is mislukt en heeft geen afspeelbaar bestand opgeleverd."
+            "FAILED_BODY": "Deze opname is mislukt en heeft geen afspeelbaar bestand opgeleverd.",
+            "SCHEDULED_FOR": "Gepland voor {{time}}"
         },
         "REMOVE_FROM_MANAGER": "Uit de downloadbeheerder verwijderen",
         "REMOVE_COMPLETED_DIALOG": {
@@ -2076,7 +2089,10 @@
         },
         "DOWNLOAD_AGAIN": "Opnieuw downloaden",
         "CATCHUP": "TV-programma",
-        "ARCHIVE_RESTART_NOTE": "Na een onderbreking begint de archiefdownload opnieuw."
+        "ARCHIVE_RESTART_NOTE": "Na een onderbreking begint de archiefdownload opnieuw.",
+        "SCHEDULED_RECORDINGS": "Geplande opnamen",
+        "SCHEDULED_CHIP": "Gepland",
+        "CANCEL_SCHEDULE": "Planning annuleren"
     },
     "REMOTE_CONTROL": {
         "TITLE": "Afstandsbediening",
@@ -3053,6 +3069,27 @@
         "SWITCHER": {
             "BUTTON": "Profiel: {{name}}. Van profiel wisselen",
             "MANAGE": "Profielen beheren"
+        }
+    },
+    "RECORDINGS": {
+        "CLOSE_CONFIRM": {
+            "TITLE": "Actieve of geplande opnamen",
+            "MESSAGE_ACTIVE": "{{active}} actieve opname(n) worden gestopt en opgeslagen als onderbroken.",
+            "MESSAGE_SCHEDULED": "{{scheduled}} geplande opname(n) wachten tot je de app opnieuw opent.",
+            "MESSAGE_BOTH": "{{active}} actieve opname(n) stoppen en {{scheduled}} geplande opname(n) pauzeren tot je de app opnieuw opent.",
+            "CONFIRM": "Stoppen en sluiten",
+            "STAY": "Blijven opnemen"
+        },
+        "ERRORS": {
+            "DVR_INVALID_RECORDING_FOLDER": "De ingestelde opnamemap is ongeldig of niet schrijfbaar.",
+            "DVR_UNSUPPORTED_STREAM_FORMAT": "Dit streamformaat wordt niet ondersteund voor DVR-opname.",
+            "DVR_FFMPEG_REQUIRED": "FFmpeg is vereist om dit streamformaat op te nemen. Installeer FFmpeg in PATH of stel het pad in bij Instellingen.",
+            "DVR_DRM_NOT_SUPPORTED": "Met DRM beveiligde streams kunnen niet worden opgenomen.",
+            "DVR_MISSED_SCHEDULE": "Het geplande uitzendvenster is geëindigd voordat de opname begon.",
+            "DVR_PLAYLIST_NOT_FOUND": "De afspeellijst voor deze geplande opname is niet meer beschikbaar.",
+            "DVR_STREAM_UNREACHABLE": "Kan geen verbinding maken met de livestream.",
+            "DVR_WRITE_FAILED": "Kan het opnamebestand niet naar de schijf schrijven.",
+            "DVR_SCHEDULE_INVALID_RANGE": "Het geselecteerde tijdsbereik voor de opname is ongeldig of al verstreken."
         }
     }
 }

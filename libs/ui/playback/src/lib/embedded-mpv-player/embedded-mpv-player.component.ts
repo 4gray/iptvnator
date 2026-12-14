@@ -416,6 +416,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     private lastEndedSessionId: string | null = null;
     private readonly recordingTick = signal(Date.now());
     private readonly recordingMessage = signal<string | null>(null);
+    readonly recordingMessageError = signal(false);
     private readonly legacyInteractions: EmbeddedMpvLegacyInteractions;
 
     private readonly onFullscreenChange = () => {
@@ -943,13 +944,14 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                     1200
                 );
             } else if (recording?.error) {
-                this.setRecordingMessage(recording.error);
+                this.setRecordingMessage(recording.error, { error: true });
                 this.flashRecordingFailed();
             } else {
                 this.setRecordingMessage(
                     this.translate.instant(
                         'EMBEDDED_MPV.PLAYER.RECORDING_FAILED_TO_STOP'
-                    )
+                    ),
+                    { error: true }
                 );
                 this.flashRecordingFailed();
             }
@@ -970,13 +972,14 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 900
             );
         } else if (recording?.error) {
-            this.setRecordingMessage(recording.error);
+            this.setRecordingMessage(recording.error, { error: true });
             this.flashRecordingFailed();
         } else {
             this.setRecordingMessage(
                 this.translate.instant(
                     'EMBEDDED_MPV.PLAYER.RECORDING_FAILED_TO_START'
-                )
+                ),
+                { error: true }
             );
             this.flashRecordingFailed();
         }
@@ -1032,10 +1035,11 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
     private setRecordingMessage(
         message: string | null,
-        options: { autoDismiss?: boolean } = {}
+        options: { autoDismiss?: boolean; error?: boolean } = {}
     ): void {
         this.clearRecordingMessageTimer();
         this.recordingMessage.set(message);
+        this.recordingMessageError.set(Boolean(message && options.error));
 
         if (!message || !options.autoDismiss) {
             return;
@@ -1044,6 +1048,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         this.recordingMessageTimer = window.setTimeout(() => {
             if (this.recordingMessage() === message) {
                 this.recordingMessage.set(null);
+                this.recordingMessageError.set(false);
             }
             this.recordingMessageTimer = null;
         }, RECORDING_MESSAGE_DISMISS_DELAY_MS);

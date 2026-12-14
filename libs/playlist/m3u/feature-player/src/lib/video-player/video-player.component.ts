@@ -128,6 +128,7 @@ import {
     SettingsStore,
     TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     Channel,
@@ -154,6 +155,12 @@ import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.serv
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
+import {
+    buildM3uEpgDvrContext,
+    canScheduleM3uChannelDvr,
+    handleM3uDvrActivation,
+    isM3uDvrActivationType,
+} from './m3u-dvr-actions.util';
 import { createM3uPanelTimeline } from './m3u-panel-timeline';
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
@@ -660,6 +667,20 @@ export class VideoPlayerComponent
     private readonly activePlaylistMeta =
         this.store.selectSignal(selectActivePlaylist);
     private readonly recordingsService = inject(RecordingsService);
+    private readonly notifications = inject(NotificationService);
+    readonly dvrAvailable = computed(
+        () =>
+            this.recordingsService.supportsDvr() &&
+            canScheduleM3uChannelDvr(this.activeChannel())
+    );
+    readonly dvrContext = computed(() =>
+        this.dvrAvailable()
+            ? buildM3uEpgDvrContext(
+                  this.activeChannel(),
+                  this.activePlaylistId()
+              )
+            : null
+    );
     /**
      * Channel/EPG snapshot for the embedded-MPV recording tracker, captured
      * at recording start (EPG cannot be reconstructed after the fact).
@@ -826,43 +847,7 @@ export class VideoPlayerComponent
     });
 
     constructor() {
-        this.guideSource.bind({
-            channels: this.guideChannels,
-            favoriteKeys: this.store.selectSignal(selectFavorites),
-            // `selectActive` is `Channel | undefined`; the contract is
-            // nullable, so normalize rather than widen the shared type.
-            activeChannel: computed(() => this.activeChannel() ?? null),
-            selectedGroup: this.selectedSidebarGroup.asReadonly(),
-            activePlaybackUrl: this.activePlaybackUrl,
-        });
-        // Radio, a recognised movie, or a lost channel takes the guide's host
-        // (and its player) away — close instead of leaving it stranded.
-        effect(() => {
-            const enabled = this.supportsEpg;
-            untracked(() => {
-                if (enabled) this.registerHeaderShortcut();
-                else
-                    this.workspaceHeaderContext.clearAction(
-                        M3U_EPG_GUIDE_HEADER_ACTION_ID
-                    );
-            });
-            if (!this.canOpenGuide()) {
-                untracked(() => this.closeGuide());
-            }
-        });
-
-        // Switching to another playlist keeps this component mounted, so an
-        // open guide would survive and show the new playlist's channels under
-        // the previous one's initial scope. Close it and let the user reopen.
-        let lastGuidePlaylistId = this.activePlaylistId();
-        effect(() => {
-            const playlistId = this.activePlaylistId();
-            if (playlistId === lastGuidePlaylistId) {
-                return;
-            }
-            lastGuidePlaylistId = playlistId;
-            untracked(() => this.closeGuide());
-        });
+        this.registerEpgGuideEffects();
 
         // React to settings changes
         effect(() => {
@@ -1043,6 +1028,48 @@ export class VideoPlayerComponent
                     muted: this.volume() === 0,
                 });
             });
+        });
+    }
+
+    private registerEpgGuideEffects(): void {
+        this.guideSource.bind({
+            channels: this.guideChannels,
+            favoriteKeys: this.store.selectSignal(selectFavorites),
+            // `selectActive` is `Channel | undefined`; the contract is
+            // nullable, so normalize rather than widen the shared type.
+            activeChannel: computed(() => this.activeChannel() ?? null),
+            selectedGroup: this.selectedSidebarGroup.asReadonly(),
+            activePlaybackUrl: this.activePlaybackUrl,
+            playlistId: this.activePlaylistId,
+            playlistMeta: this.activePlaylistMeta,
+        });
+        // Radio, a recognised movie, or a lost channel takes the guide's host
+        // (and its player) away — close instead of leaving it stranded.
+        effect(() => {
+            const enabled = this.supportsEpg;
+            untracked(() => {
+                if (enabled) this.registerHeaderShortcut();
+                else
+                    this.workspaceHeaderContext.clearAction(
+                        M3U_EPG_GUIDE_HEADER_ACTION_ID
+                    );
+            });
+            if (!this.canOpenGuide()) {
+                untracked(() => this.closeGuide());
+            }
+        });
+
+        // Switching to another playlist keeps this component mounted, so an
+        // open guide would survive and show the new playlist's channels under
+        // the previous one's initial scope. Close it and let the user reopen.
+        let lastGuidePlaylistId = this.activePlaylistId();
+        effect(() => {
+            const playlistId = this.activePlaylistId();
+            if (playlistId === lastGuidePlaylistId) {
+                return;
+            }
+            lastGuidePlaylistId = playlistId;
+            untracked(() => this.closeGuide());
         });
     }
 
@@ -1236,6 +1263,24 @@ export class VideoPlayerComponent
             const channel = this.activeChannel();
             void this.archiveCopy.copy(() =>
                 resolveM3uCatchupUrl(channel, event.program)
+            );
+            return;
+        }
+        if (isM3uDvrActivationType(event.type)) {
+            void handleM3uDvrActivation(
+                event,
+                {
+                    channel: this.activeChannel(),
+                    playlistId: this.activePlaylistId(),
+                    playlistMeta: this.activePlaylistMeta(),
+                    channelLogoUrl: this.timelineChannelLogo(),
+                    offsetMinutes: this.epgOffsetMinutes(),
+                },
+                {
+                    recordingsService: this.recordingsService,
+                    notifications: this.notifications,
+                    settingsStore: this.settingsStore,
+                }
             );
             return;
         }

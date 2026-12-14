@@ -11,6 +11,9 @@ jest.mock('electron', () => ({
         on: jest.fn(),
         quit: jest.fn(),
     },
+    dialog: {
+        showMessageBox: jest.fn().mockResolvedValue({ response: 1 }),
+    },
     ipcMain: {
         handle: jest.fn(),
     },
@@ -18,6 +21,8 @@ jest.mock('electron', () => ({
 
 import { ipcMain } from 'electron';
 import {
+    DVR_CLOSE_CONFIRM_REQUESTED,
+    DVR_CLOSE_CONFIRM_RESPONSE,
     WINDOW_CANCEL_CLOSE,
     WINDOW_CLOSE_REQUESTED,
     WINDOW_CONFIRM_CLOSE,
@@ -34,7 +39,7 @@ type Listener = (...args: unknown[]) => void;
 
 interface FakeApp extends CloseGuardApp {
     quit: jest.Mock;
-    fireBeforeQuit(): void;
+    fireBeforeQuit(): boolean;
 }
 
 function createFakeApp(): FakeApp {
@@ -47,8 +52,15 @@ function createFakeApp(): FakeApp {
             }
         }),
         quit: jest.fn(),
-        fireBeforeQuit(): void {
-            beforeQuitListeners.forEach((listener) => listener());
+        fireBeforeQuit(): boolean {
+            let prevented = false;
+            const event = {
+                preventDefault: () => {
+                    prevented = true;
+                },
+            };
+            beforeQuitListeners.forEach((listener) => listener(event));
+            return prevented;
         },
     };
 }
@@ -445,6 +457,164 @@ describe('bootstrapWindowCloseGuard', () => {
 
         getIpcHandler(WINDOW_SET_CLOSE_GUARD)({}, 'yes');
 
+        expect(win.fireClose()).toBe(false);
+    });
+
+    it('wires DVR_CLOSE_CONFIRM_RESPONSE IPC handler', () => {
+        const attachListeners: Array<(win: Electron.BrowserWindow) => void> =
+            [];
+        const guard = bootstrapWindowCloseGuard((listener) =>
+            attachListeners.push(listener)
+        );
+        guard.setDvrGuardProvider({
+            getCounts: () => ({ activeCount: 1, scheduledCount: 0 }),
+        });
+
+        const win = createFakeWindow();
+        attachListeners.forEach((listener) =>
+            listener(win as unknown as Electron.BrowserWindow)
+        );
+        const fakeGuard = guard as unknown as {
+            shouldPromptDvrClose: (i: 'close' | 'quit') => boolean;
+        };
+        expect(fakeGuard.shouldPromptDvrClose('quit')).toBe(true);
+
+        const app = (jest.requireMock('electron') as { app: { quit: jest.Mock } }).app;
+        app.quit.mockClear();
+        guard.trackQuitLifecycle();
+        expect(win.fireClose()).toBe(Boolean(process.platform !== 'darwin'));
+        if (process.platform !== 'darwin') {
+            getIpcHandler(DVR_CLOSE_CONFIRM_RESPONSE)({}, { requestId: 1, confirmed: true });
+            expect(win.close).toHaveBeenCalledTimes(1);
+        }
+    });
+});
+
+describe('WindowCloseGuard DVR protection', () => {
+    it('prompts on non-darwin window close when DVR is active or scheduled and respects confirm/cancel', () => {
+        const app = createFakeApp();
+        const guard = new WindowCloseGuard(app, { platform: 'win32' });
+        const win = createFakeWindow();
+        guard.setDvrGuardProvider({
+            getCounts: () => ({ activeCount: 1, scheduledCount: 2 }),
+        });
+        guard.trackQuitLifecycle();
+        guard.attachToWindow(win);
+
+        expect(win.fireClose()).toBe(true);
+        expect(win.webContents.send).toHaveBeenCalledWith(
+            DVR_CLOSE_CONFIRM_REQUESTED,
+            { requestId: 1, activeCount: 1, scheduledCount: 2, intent: 'close' }
+        );
+
+        guard.respondDvrCloseConfirm({ requestId: 1, confirmed: false });
+        expect(win.close).not.toHaveBeenCalled();
+
+        expect(win.fireClose()).toBe(true);
+        guard.respondDvrCloseConfirm({ requestId: 2, confirmed: true });
+        expect(win.close).toHaveBeenCalledTimes(1);
+        expect(win.fireClose()).toBe(false);
+    });
+
+    it('allows plain window close on darwin while prompting on Cmd+Q quit', () => {
+        const app = createFakeApp();
+        const guard = new WindowCloseGuard(app, { platform: 'darwin' });
+        const win = createFakeWindow();
+        guard.setDvrGuardProvider({
+            getCounts: () => ({ activeCount: 1, scheduledCount: 0 }),
+        });
+        guard.trackQuitLifecycle();
+        guard.attachToWindow(win);
+
+        expect(win.fireClose()).toBe(false);
+
+        app.fireBeforeQuit();
+        expect(win.fireClose()).toBe(true);
+        expect(win.webContents.send).toHaveBeenCalledWith(
+            DVR_CLOSE_CONFIRM_REQUESTED,
+            expect.objectContaining({ intent: 'quit', activeCount: 1 })
+        );
+        guard.respondDvrCloseConfirm({ requestId: 1, confirmed: true });
+        expect(app.quit).toHaveBeenCalledTimes(1);
+    });
+
+    it('transitions from Settings guard to DVR guard while preserving quit intent', () => {
+        const app = createFakeApp();
+        const guard = new WindowCloseGuard(app, { platform: 'darwin' });
+        const win = createFakeWindow();
+        guard.setDvrGuardProvider({
+            getCounts: () => ({ activeCount: 0, scheduledCount: 1 }),
+        });
+        guard.trackQuitLifecycle();
+        guard.attachToWindow(win);
+        guard.setGuardActive(true);
+
+        app.fireBeforeQuit();
+        expect(win.fireClose()).toBe(true);
+        expect(win.webContents.send).toHaveBeenCalledWith(
+            WINDOW_CLOSE_REQUESTED,
+            1
+        );
+
+        // Settings confirmed: must transition into DVR prompt without quitting yet
+        guard.confirmClose();
+        expect(app.quit).not.toHaveBeenCalled();
+        expect(win.webContents.send).toHaveBeenLastCalledWith(
+            DVR_CLOSE_CONFIRM_REQUESTED,
+            { requestId: 1, activeCount: 0, scheduledCount: 1, intent: 'quit' }
+        );
+
+        guard.respondDvrCloseConfirm({ requestId: 1, confirmed: true });
+        expect(app.quit).toHaveBeenCalledTimes(1);
+    });
+
+    it('guards windowless darwin before-quit with native dialog and lets allowNextClose bypass both', async () => {
+        const confirmWindowlessQuit = jest.fn().mockResolvedValue(true);
+        const app = createFakeApp();
+        const guard = new WindowCloseGuard(app, {
+            platform: 'darwin',
+            confirmWindowlessQuit,
+        });
+        guard.setDvrGuardProvider({
+            getCounts: () => ({ activeCount: 2, scheduledCount: 1 }),
+        });
+        guard.trackQuitLifecycle();
+
+        const win = createFakeWindow();
+        guard.attachToWindow(win);
+        win.fireClosed();
+
+        expect(app.fireBeforeQuit()).toBe(true);
+        expect(confirmWindowlessQuit).toHaveBeenCalledWith({
+            activeCount: 2,
+            scheduledCount: 1,
+        });
+        await Promise.resolve();
+        expect(app.quit).toHaveBeenCalledTimes(1);
+        expect(app.fireBeforeQuit()).toBe(false);
+
+        // Updater quit bypasses both settings and DVR including windowless darwin quit
+        const win2 = createFakeWindow();
+        guard.attachToWindow(win2);
+        guard.setGuardActive(true);
+        guard.allowNextClose();
+        expect(win2.fireClose()).toBe(false);
+        win2.fireClosed();
+        expect(app.fireBeforeQuit()).toBe(false);
+    });
+
+    it('never leaves the window unclosable when render-process-gone fires during DVR', () => {
+        const app = createFakeApp();
+        const guard = new WindowCloseGuard(app, { platform: 'win32' });
+        const win = createFakeWindow();
+        guard.setDvrGuardProvider({
+            getCounts: () => ({ activeCount: 1, scheduledCount: 0 }),
+        });
+        guard.trackQuitLifecycle();
+        guard.attachToWindow(win);
+
+        expect(win.fireClose()).toBe(true);
+        win.fireWebContentsEvent('render-process-gone');
         expect(win.fireClose()).toBe(false);
     });
 });

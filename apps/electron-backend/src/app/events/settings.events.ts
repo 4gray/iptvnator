@@ -11,6 +11,7 @@ import {
     EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY,
     EMBEDDED_MPV_SCREEN_RESOLUTION,
+    FFMPEG_PATH,
     MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE,
     PARENTAL_LOCK_ENABLED,
@@ -24,12 +25,14 @@ import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { applyParentalLockState } from './parental-lock.events';
 import { persistAppUpdateChannel } from '../services/app-update-channel';
+import { setConfiguredFfmpegPath } from '../services/dvr-ffmpeg-locator';
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
         setHostConnectivityGuardEnabled(
             store.get(PORTAL_CONNECTIVITY_GUARD, true) !== false
         );
+        setConfiguredFfmpegPath(store.get(FFMPEG_PATH, ''));
         return ipcMain;
     }
 }
@@ -120,6 +123,13 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
 
     if (arg.vlcReuseInstance !== undefined) {
         store.set(VLC_REUSE_INSTANCE, arg.vlcReuseInstance);
+    }
+
+    if (arg.ffmpegPath !== undefined) {
+        const nextFfmpegPath =
+            typeof arg.ffmpegPath === 'string' ? arg.ffmpegPath.trim() : '';
+        store.set(FFMPEG_PATH, nextFfmpegPath);
+        setConfiguredFfmpegPath(nextFfmpegPath);
     }
 
     // Mirrored for the startup update check, which runs before the renderer

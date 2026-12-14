@@ -238,4 +238,22 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             keywords: ['recording', 'record', 'dvr', 'folder', 'directory'],
             requires: ['desktop'],
         },
+        {
+            id: 'ffmpeg-path',
+            section: 'playback',
+            labelKey: 'SETTINGS.FFMPEG_PATH_LABEL',
+            descriptionKey: 'SETTINGS.FFMPEG_PATH_DESCRIPTION',
+            keywords: [
+                'ffmpeg',
+                'recording',
+                'record',
+                'dvr',
+                'dash',
+                'mpd',
+                'rtsp',
+                'rtmp',
+                'path',
+            ],
+            requires: ['desktop'],
+        },
     ];

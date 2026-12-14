@@ -1,5 +1,18 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { RecordingsService } from '@iptvnator/services';
+import type {
+    DvrStartRecordingResult,
+    ElectronBridgeErrorResult,
+    ElectronRecordingItem,
+    RecordingStartMetadata,
+    RecordingStoppedEvent,
+    ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import { ControlsFeedback } from './controls-feedback';
 import type { PlayerTrack } from './player-controls.model';
+import { WEB_VIDEO_DVR_CONTEXT } from './web-video-controls-dvr.context';
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 
@@ -419,6 +432,410 @@ describe('WebVideoControlsAdapter', () => {
         expect(removeSpy).toHaveBeenCalledWith(
             'timeupdate',
             expect.any(Function)
+        );
+    });
+});
+
+describe('WebVideoControlsAdapter DVR recording', () => {
+    const LIVE_CHANNEL_A: ResolvedPortalPlayback = {
+        streamUrl: 'https://stream.example.test/live/ch-a.m3u8',
+        liveAutoTsUrl: 'https://stream.example.test/live/ch-a.ts',
+        title: 'News One',
+        isLive: true,
+        userAgent: 'PlayerAgent/1.0',
+        referer: 'https://portal.example.test/ref',
+        origin: 'https://portal.example.test',
+        headers: {
+            'User-Agent': 'PlayerAgent/1.0',
+            Authorization: 'Bearer secret-token',
+        },
+        catalogIdentity: {
+            playlistId: 'pl-1',
+            type: 'live',
+            id: 101,
+        },
+    };
+    const META_A: RecordingStartMetadata = {
+        channelName: 'News One',
+        playlistId: 'pl-1',
+        sourceType: 'xtream',
+        epgChannelId: 'news.one',
+        sourceItemKey: 'xtream:pl-1:101',
+    };
+    const LIVE_CHANNEL_B: ResolvedPortalPlayback = {
+        streamUrl: 'https://stream.example.test/live/ch-b.ts',
+        title: 'Sports Two',
+        isLive: true,
+        catalogIdentity: {
+            playlistId: 'pl-1',
+            type: 'live',
+            id: 202,
+        },
+    };
+    const META_B: RecordingStartMetadata = {
+        channelName: 'Sports Two',
+        playlistId: 'pl-1',
+        sourceType: 'xtream',
+        epgChannelId: 'sports.two',
+        sourceItemKey: 'xtream:pl-1:202',
+    };
+
+    let playbackSignal: ReturnType<typeof signal<ResolvedPortalPlayback>>;
+    let folderSignal: ReturnType<typeof signal<string>>;
+    let metadataSignal: ReturnType<typeof signal<RecordingStartMetadata | null>>;
+    let supportsDvrSignal: ReturnType<typeof signal<boolean>>;
+    let recordingsSignal: ReturnType<typeof signal<ElectronRecordingItem[]>>;
+    let startDvrRecording: jest.Mock<Promise<DvrStartRecordingResult>, [unknown]>;
+    let stopRecording: jest.Mock<Promise<ElectronBridgeErrorResult>, [number]>;
+    let emitRecordingStopped: jest.Mock<void, [RecordingStoppedEvent]>;
+    let adapter: WebVideoControlsAdapter;
+    let translate: TranslateService;
+
+    function createAdapter(withContext = true): WebVideoControlsAdapter {
+        playbackSignal = signal<ResolvedPortalPlayback>(LIVE_CHANNEL_A);
+        folderSignal = signal('/recordings');
+        metadataSignal = signal<RecordingStartMetadata | null>(META_A);
+        supportsDvrSignal = signal(true);
+        recordingsSignal = signal<ElectronRecordingItem[]>([]);
+        startDvrRecording = jest.fn(async (_payload: unknown) => ({
+            success: true,
+            id: 10,
+            filePath: '/recordings/News One.ts',
+        }));
+        stopRecording = jest.fn(async (_recordingId: number) => ({
+            success: true,
+        }));
+        emitRecordingStopped = jest.fn();
+
+        const recordingsServiceMock = {
+            supportsDvr: supportsDvrSignal,
+            findActiveRecordingForChannel: jest.fn(
+                (criteria: {
+                    sourceItemKey?: string | null;
+                    playlistId?: string | null;
+                    epgChannelId?: string | null;
+                    channelName?: string | null;
+                }) =>
+                    recordingsSignal().find((item) => {
+                        if (item.status !== 'recording') return false;
+                        if (criteria.sourceItemKey && item.sourceItemKey) {
+                            return criteria.sourceItemKey === item.sourceItemKey;
+                        }
+                        return (
+                            item.playlistId === criteria.playlistId &&
+                            item.epgChannelId === criteria.epgChannelId
+                        );
+                    })
+            ),
+            startDvrRecording,
+            stopRecording,
+        };
+
+        TestBed.configureTestingModule({
+            imports: [TranslateModule.forRoot()],
+            providers: [
+                WebVideoControlsAdapter,
+                { provide: RecordingsService, useValue: recordingsServiceMock },
+                ...(withContext
+                    ? [
+                          {
+                              provide: WEB_VIDEO_DVR_CONTEXT,
+                              useValue: {
+                                  playback: playbackSignal,
+                                  recordingFolder: folderSignal,
+                                  recordingMetadata: metadataSignal,
+                                  emitRecordingStopped,
+                              },
+                          },
+                      ]
+                    : []),
+            ],
+        });
+
+        translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', {
+            EMBEDDED_MPV: {
+                PLAYER: {
+                    RECORDING: 'Recording',
+                    RECORDING_SAVED: 'Recording saved',
+                    RECORDING_FAILED_TO_START: 'Recording failed to start.',
+                    RECORDING_FAILED_TO_STOP: 'Recording failed to stop.',
+                    SAVED_TO: 'Saved to {{path}}',
+                },
+            },
+            RECORDINGS: {
+                ERRORS: {
+                    DVR_INVALID_RECORDING_FOLDER:
+                        'The configured recording folder is invalid or not writable.',
+                },
+            },
+        });
+        translate.use('en');
+
+        return TestBed.inject(WebVideoControlsAdapter);
+    }
+
+    afterEach(() => {
+        adapter?.detach();
+        TestBed.resetTestingModule();
+        jest.useRealTimers();
+    });
+
+    it('enables recording capability only for live streams when supportsDvr and DVR context exist', () => {
+        adapter = createAdapter(true);
+        const video = createVideo({ duration: Infinity });
+        let isLive = true;
+        adapter.attach(video, { isLive: () => isLive });
+
+        expect(adapter.capabilities().recording).toBe(true);
+
+        isLive = false;
+        adapter.refresh();
+        expect(adapter.capabilities().recording).toBe(false);
+
+        isLive = true;
+        supportsDvrSignal.set(false);
+        adapter.refresh();
+        expect(adapter.capabilities().recording).toBe(false);
+    });
+
+    it('disables recording capability and ignores toggleRecording in Browser/PWA (supportsDvr = false)', () => {
+        adapter = createAdapter(true);
+        supportsDvrSignal.set(false);
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        expect(adapter.capabilities().recording).toBe(false);
+        expect(adapter.state().recording.active).toBe(false);
+
+        adapter.commands.toggleRecording();
+        expect(startDvrRecording).not.toHaveBeenCalled();
+        expect(stopRecording).not.toHaveBeenCalled();
+    });
+
+    it('starts DVR recording with fallbackStreamUrl, headers, folder, metadata, and sourceItemKey', async () => {
+        adapter = createAdapter(true);
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        adapter.commands.toggleRecording();
+        await Promise.resolve();
+
+        expect(startDvrRecording).toHaveBeenCalledWith({
+            streamUrl: LIVE_CHANNEL_A.streamUrl,
+            fallbackStreamUrl: LIVE_CHANNEL_A.liveAutoTsUrl,
+            headers: LIVE_CHANNEL_A.headers,
+            userAgent: LIVE_CHANNEL_A.userAgent,
+            referer: LIVE_CHANNEL_A.referer,
+            origin: LIVE_CHANNEL_A.origin,
+            directory: '/recordings',
+            title: 'News One',
+            metadata: META_A,
+            sourceItemKey: META_A.sourceItemKey,
+        });
+    });
+
+    it('tracks active per-channel recording with 1s elapsed ticker and restores it on channel return', () => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-12-09T12:00:10.000Z'));
+
+        adapter = createAdapter(true);
+        recordingsSignal.set([
+            {
+                id: 10,
+                status: 'recording',
+                recorderKind: 'dvr-manual',
+                filePath: '/recordings/News One.ts',
+                channelName: 'News One',
+                playlistId: 'pl-1',
+                epgChannelId: 'news.one',
+                sourceItemKey: 'xtream:pl-1:101',
+                startedAt: '2026-12-09T12:00:05.000Z',
+                fileAvailability: 'available',
+            },
+        ]);
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+        TestBed.flushEffects();
+
+        expect(adapter.state().recording.active).toBe(true);
+        expect(adapter.state().recording.elapsedSeconds).toBe(5);
+
+        jest.advanceTimersByTime(3000);
+        expect(adapter.state().recording.elapsedSeconds).toBe(8);
+
+        // Switch to Channel B: active backend recording is NOT stopped and Channel B is idle.
+        playbackSignal.set(LIVE_CHANNEL_B);
+        metadataSignal.set(META_B);
+        TestBed.flushEffects();
+        expect(stopRecording).not.toHaveBeenCalled();
+        expect(adapter.state().recording.active).toBe(false);
+        expect(adapter.state().recording.elapsedSeconds).toBe(0);
+
+        // Return to Channel A: active REC state and live elapsed counter are restored.
+        playbackSignal.set(LIVE_CHANNEL_A);
+        metadataSignal.set(META_A);
+        TestBed.flushEffects();
+        expect(adapter.state().recording.active).toBe(true);
+        expect(adapter.state().recording.elapsedSeconds).toBe(8);
+    });
+
+    it('prevents bogus Recording saved flash in ControlsFeedback when switching channels', () => {
+        adapter = createAdapter(true);
+        recordingsSignal.set([
+            {
+                id: 10,
+                status: 'recording',
+                recorderKind: 'dvr-manual',
+                filePath: '/recordings/News One.ts',
+                channelName: 'News One',
+                playlistId: 'pl-1',
+                epgChannelId: 'news.one',
+                sourceItemKey: 'xtream:pl-1:101',
+                startedAt: '2026-12-09T12:00:00.000Z',
+                fileAvailability: 'available',
+            },
+        ]);
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        const feedback = new ControlsFeedback();
+        const labels = {
+            active: 'Recording',
+            inactive: 'Recording saved',
+        };
+        feedback.flashRecordingState(adapter.state().recording, labels);
+        expect(feedback.current()?.label).toBe('Recording');
+
+        playbackSignal.set(LIVE_CHANNEL_B);
+        metadataSignal.set(META_B);
+        feedback.flashRecordingState(adapter.state().recording, labels);
+        expect(feedback.current()).toBeNull();
+        feedback.dispose();
+    });
+
+    it('stops active recording and emits recordingStopped only when still on the same channel', async () => {
+        adapter = createAdapter(true);
+        const activeRow: ElectronRecordingItem = {
+            id: 42,
+            status: 'recording',
+            recorderKind: 'dvr-manual',
+            filePath: '/recordings/News One.ts',
+            channelName: 'News One',
+            playlistId: 'pl-1',
+            epgChannelId: 'news.one',
+            sourceItemKey: 'xtream:pl-1:101',
+            startedAt: '2026-12-09T12:00:00.000Z',
+            fileAvailability: 'available',
+        };
+        recordingsSignal.set([activeRow]);
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        adapter.commands.toggleRecording();
+        await Promise.resolve();
+
+        expect(stopRecording).toHaveBeenCalledWith(42);
+        expect(emitRecordingStopped).toHaveBeenCalledWith(
+            expect.objectContaining({
+                targetPath: '/recordings/News One.ts',
+                startedAt: '2026-12-09T12:00:00.000Z',
+                epgChannelId: 'news.one',
+                sourceItemKey: 'xtream:pl-1:101',
+            })
+        );
+        recordingsSignal.set([]);
+        expect(adapter.state().recording.message).toBe(
+            'Saved to /recordings/News One.ts'
+        );
+        expect(adapter.state().recording.error).toBe(false);
+
+        // If user switches channels before stop resolves, recordingStopped is NOT emitted.
+        emitRecordingStopped.mockClear();
+        let resolveStop!: (res: ElectronBridgeErrorResult) => void;
+        stopRecording.mockImplementationOnce(
+            () =>
+                new Promise<ElectronBridgeErrorResult>((resolve) => {
+                    resolveStop = resolve;
+                })
+        );
+        recordingsSignal.set([activeRow]);
+        adapter.commands.toggleRecording();
+        playbackSignal.set(LIVE_CHANNEL_B);
+        metadataSignal.set(META_B);
+        resolveStop({ success: true });
+        await Promise.resolve();
+
+        expect(emitRecordingStopped).not.toHaveBeenCalled();
+        expect(adapter.state().recording.message).toBeNull();
+    });
+
+    it('shows translated error feedback on errorCode and redacts sensitive URLs in raw errors', async () => {
+        jest.useFakeTimers();
+        adapter = createAdapter(true);
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        startDvrRecording.mockResolvedValueOnce({
+            success: false,
+            errorCode: 'DVR_INVALID_RECORDING_FOLDER',
+            error: 'DVR_INVALID_RECORDING_FOLDER',
+        });
+        adapter.commands.toggleRecording();
+        await Promise.resolve();
+        expect(adapter.state().recording.message).toBe(
+            'The configured recording folder is invalid or not writable.'
+        );
+        expect(adapter.state().recording.error).toBe(true);
+
+        jest.advanceTimersByTime(5000);
+        expect(adapter.state().recording.message).toBeNull();
+        expect(adapter.state().recording.error).toBe(false);
+
+        startDvrRecording.mockResolvedValueOnce({
+            success: false,
+            error: 'Request failed for https://user:pass@secret.example/live/1.ts?token=abc',
+        });
+        adapter.commands.toggleRecording();
+        await Promise.resolve();
+        expect(adapter.state().recording.message).toBe(
+            'Recording failed to start.'
+        );
+        expect(adapter.state().recording.error).toBe(true);
+        expect(adapter.state().recording.message).not.toContain('secret.example');
+    });
+
+    it('forwards playback.drm into startDvrRecording payload when present', async () => {
+        adapter = createAdapter(true);
+        playbackSignal.set({
+            ...LIVE_CHANNEL_A,
+            drm: {
+                licenseType: 'clearkey',
+                supported: true,
+                clearKeys: { kid1: '00112233445566778899aabbccddeeff' },
+            },
+        });
+        adapter.attach(createVideo({ duration: Infinity }), {
+            isLive: () => true,
+        });
+
+        adapter.commands.toggleRecording();
+        await Promise.resolve();
+
+        expect(startDvrRecording).toHaveBeenCalledWith(
+            expect.objectContaining({
+                drm: {
+                    licenseType: 'clearkey',
+                    supported: true,
+                    clearKeys: { kid1: '00112233445566778899aabbccddeeff' },
+                },
+            })
         );
     });
 });

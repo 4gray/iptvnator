@@ -122,6 +122,7 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [] as string[],
     recordingFolder: '',
+    ffmpegPath: '',
     embeddedMpvFrameCopy: false,
     embeddedMpvExtraOptions: '',
     embeddedMpvScreenResolution: false,
@@ -411,13 +412,7 @@ export function settingsTestProviders(
         }),
         MockProvider(PlaylistBackupService, {
             exportBackup: jest.fn().mockResolvedValue(BACKUP_EXPORT_RESULT),
-            importBackup: jest.fn().mockResolvedValue({
-                imported: 0,
-                merged: 0,
-                skipped: 0,
-                failed: 0,
-                errors: [],
-            }),
+            importBackup: jest.fn().mockResolvedValue({ imported: 0, merged: 0, skipped: 0, failed: 0, errors: [] }),
         }),
     ];
 }

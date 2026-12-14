@@ -396,6 +396,14 @@
     color: var(--app-status-live);
 }
 
+.embedded-mpv-player__recording-status--error {
+    color: var(--app-status-live);
+}
+
+.embedded-mpv-player__recording-status--error mat-icon {
+    color: var(--app-status-live);
+}
+
 .embedded-mpv-player__live-badge {
     display: inline-flex;
     align-items: center;

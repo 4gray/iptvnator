@@ -604,4 +604,60 @@ describe('main preload DB IPC contract', () => {
             handler
         );
     });
+
+    it('exposes DVR start, schedule, and close confirmation IPC bridges', async () => {
+        const api = getExposedApi();
+        const startPayload = {
+            streamUrl: 'https://stream.example.test/live.ts',
+            title: 'Channel One',
+        };
+        const schedulePayload = {
+            scheduledStart: '2026-08-15T21:00:00Z',
+            scheduledStop: '2026-08-15T22:00:00Z',
+            metadata: { channelName: 'Channel One' },
+            source: {
+                sourceType: 'm3u' as const,
+                playlistId: 'playlist-1',
+                streamUrl: 'https://stream.example.test/live.ts',
+            },
+        };
+        const confirmResponse = { requestId: 7, confirmed: true };
+        const confirmCallback = jest.fn();
+
+        await api.recordingsStartDvr?.(startPayload);
+        await api.recordingsScheduleDvr?.(schedulePayload);
+        await api.respondDvrCloseConfirm?.(confirmResponse);
+        const unsubscribe = api.onDvrCloseConfirmRequested?.(confirmCallback);
+        const handler = mockIpcRenderer.on.mock.calls.at(-1)?.[1];
+        const request = {
+            requestId: 7,
+            activeCount: 1,
+            scheduledCount: 2,
+            intent: 'quit' as const,
+        };
+        handler({}, request);
+        unsubscribe?.();
+
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+            'RECORDINGS_START_DVR',
+            startPayload
+        );
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+            'RECORDINGS_SCHEDULE_DVR',
+            schedulePayload
+        );
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+            'DVR_CLOSE_CONFIRM_RESPONSE',
+            confirmResponse
+        );
+        expect(mockIpcRenderer.on).toHaveBeenCalledWith(
+            'DVR_CLOSE_CONFIRM_REQUESTED',
+            expect.any(Function)
+        );
+        expect(confirmCallback).toHaveBeenCalledWith(request);
+        expect(mockIpcRenderer.off).toHaveBeenCalledWith(
+            'DVR_CLOSE_CONFIRM_REQUESTED',
+            handler
+        );
+    });
 });

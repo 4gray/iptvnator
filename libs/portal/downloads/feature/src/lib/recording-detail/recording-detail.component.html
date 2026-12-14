@@ -45,35 +45,68 @@
             </div>
         } @else {
             <ng-template appDetailTags>
-                <app-meta-chip class="recording-detail__badge">
-                    <mat-icon aria-hidden="true">fiber_manual_record</mat-icon>
-                    {{ 'DOWNLOADS.RECORDING_BADGE' | translate }}
-                </app-meta-chip>
-                <app-meta-chip>{{ recording.channelName }}</app-meta-chip>
-                @if (durationLabel()) {
-                    <app-meta-chip>{{ durationLabel() }}</app-meta-chip>
-                }
-                @if (sizeLabel()) {
-                    <app-meta-chip>{{ sizeLabel() }}</app-meta-chip>
-                }
-                <app-meta-chip>MPEG-TS</app-meta-chip>
-                @if (recording.status === 'interrupted') {
-                    <app-meta-chip variant="status">
-                        {{ 'DOWNLOADS.STATUS.INTERRUPTED' | translate }}
+                @if (isScheduled()) {
+                    <app-meta-chip
+                        class="recording-detail__scheduled-badge"
+                        variant="status"
+                        data-testid="recording-scheduled-badge"
+                    >
+                        <mat-icon aria-hidden="true">schedule</mat-icon>
+                        {{ 'DOWNLOADS.STATUS.SCHEDULED' | translate }}
                     </app-meta-chip>
+                    <app-meta-chip>{{ recording.channelName }}</app-meta-chip>
+                    @if (scheduledDurationLabel(); as schedDuration) {
+                        <app-meta-chip>{{ schedDuration }}</app-meta-chip>
+                    }
+                } @else {
+                    <app-meta-chip class="recording-detail__badge">
+                        <mat-icon aria-hidden="true"
+                            >fiber_manual_record</mat-icon
+                        >
+                        {{ 'DOWNLOADS.RECORDING_BADGE' | translate }}
+                    </app-meta-chip>
+                    <app-meta-chip>{{ recording.channelName }}</app-meta-chip>
+                    @if (durationLabel()) {
+                        <app-meta-chip>{{ durationLabel() }}</app-meta-chip>
+                    }
+                    @if (sizeLabel()) {
+                        <app-meta-chip>{{ sizeLabel() }}</app-meta-chip>
+                    }
+                    <app-meta-chip>MPEG-TS</app-meta-chip>
+                    @if (recording.status === 'interrupted') {
+                        <app-meta-chip variant="status">
+                            {{ 'DOWNLOADS.STATUS.INTERRUPTED' | translate }}
+                        </app-meta-chip>
+                    }
                 }
             </ng-template>
 
             <ng-template appDetailMeta>
-                <div class="details__meta-item">
-                    <span class="value">
-                        {{ recording.startedAt | date: 'longDate' }}
-                        · {{ recording.startedAt | date: 'HH:mm' }}
-                        @if (recording.endedAt) {
-                            – {{ recording.endedAt | date: 'HH:mm' }}
-                        }
-                    </span>
-                </div>
+                @if (isScheduled()) {
+                    @if (scheduledTimeLabel(); as scheduledTime) {
+                        <div class="details__meta-item">
+                            <span
+                                class="value"
+                                data-testid="recording-scheduled-time"
+                            >
+                                {{
+                                    'DOWNLOADS.RECORDING_DETAIL.SCHEDULED_FOR'
+                                        | translate: { time: scheduledTime }
+                                }}
+                            </span>
+                        </div>
+                    }
+                } @else {
+                    <div class="details__meta-item">
+                        <span class="value">
+                            {{ recording.startedAt | date: 'longDate' }}
+                            · {{ recording.startedAt | date: 'HH:mm' }}
+                            @if (recording.endedAt) {
+                                – {{ recording.endedAt | date: 'HH:mm' }}
+                            }
+                        </span>
+                    </div>
+                }
                 @if (recording.playlistName; as playlistName) {
                     <div class="details__meta-item">
                         <span class="value">
@@ -84,49 +117,65 @@
                         </span>
                     </div>
                 }
-                <div class="details__meta-item">
-                    <span class="value recording-detail__path">
-                        {{ recording.filePath }}
-                    </span>
-                </div>
+                @if (recording.filePath) {
+                    <div class="details__meta-item">
+                        <span class="value recording-detail__path">
+                            {{ recording.filePath }}
+                        </span>
+                    </div>
+                }
             </ng-template>
 
             <ng-template appDetailActions>
-                @if (isActive()) {
+                @if (isScheduled()) {
                     <button
                         mat-flat-button
                         class="recording-detail__stop-action app-destructive-button"
                         type="button"
-                        data-testid="recording-stop"
+                        data-testid="recording-cancel-schedule"
                         [disabled]="isPending()"
                         (click)="runAction('stop')"
                     >
-                        <mat-icon aria-hidden="true">stop</mat-icon>
-                        {{ 'DOWNLOADS.STOP_RECORDING' | translate }}
+                        <mat-icon aria-hidden="true">close</mat-icon>
+                        {{ 'DOWNLOADS.CANCEL_SCHEDULE' | translate }}
                     </button>
                 } @else {
+                    @if (isActive()) {
+                        <button
+                            mat-flat-button
+                            class="recording-detail__stop-action app-destructive-button"
+                            type="button"
+                            data-testid="recording-stop"
+                            [disabled]="isPending()"
+                            (click)="runAction('stop')"
+                        >
+                            <mat-icon aria-hidden="true">stop</mat-icon>
+                            {{ 'DOWNLOADS.STOP_RECORDING' | translate }}
+                        </button>
+                    } @else {
+                        <button
+                            mat-flat-button
+                            class="recording-detail__primary-action"
+                            type="button"
+                            data-testid="recording-play"
+                            [disabled]="isPending()"
+                            (click)="runAction('play')"
+                        >
+                            <mat-icon aria-hidden="true">play_arrow</mat-icon>
+                            {{ 'DOWNLOADS.OFFLINE_DETAIL.PLAY' | translate }}
+                        </button>
+                    }
                     <button
                         mat-flat-button
-                        class="recording-detail__primary-action"
                         type="button"
-                        data-testid="recording-play"
+                        data-testid="recording-reveal"
                         [disabled]="isPending()"
-                        (click)="runAction('play')"
+                        (click)="runAction('reveal')"
                     >
-                        <mat-icon aria-hidden="true">play_arrow</mat-icon>
-                        {{ 'DOWNLOADS.OFFLINE_DETAIL.PLAY' | translate }}
+                        <mat-icon aria-hidden="true">folder_open</mat-icon>
+                        {{ 'DOWNLOADS.REVEAL' | translate }}
                     </button>
                 }
-                <button
-                    mat-flat-button
-                    type="button"
-                    data-testid="recording-reveal"
-                    [disabled]="isPending()"
-                    (click)="runAction('reveal')"
-                >
-                    <mat-icon aria-hidden="true">folder_open</mat-icon>
-                    {{ 'DOWNLOADS.REVEAL' | translate }}
-                </button>
                 <button
                     mat-icon-button
                     type="button"

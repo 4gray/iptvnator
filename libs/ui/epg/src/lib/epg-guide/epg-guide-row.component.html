@@ -76,6 +76,7 @@
             [class.is-future]="item.block.when === 'future'"
             [class.is-playing]="active() && item.block.when === 'now'"
             [class.has-watch]="item.canCatchUp && item.block.when === 'past'"
+            [class.has-dvr]="isDvrScheduled(item)"
             [class.is-focused]="focusedBlock() === index"
             [style.left.px]="item.leftPx"
             [style.width.px]="item.widthPx"
@@ -107,6 +108,11 @@
                     <span class="epg-guide-row__tag">{{
                         'EPG.TIMELINE.ON_NOW' | translate
                     }}</span>
+                }
+                @if (isDvrScheduled(item)) {
+                    <mat-icon class="epg-guide-row__dvr" aria-hidden="true"
+                        >fiber_manual_record</mat-icon
+                    >
                 }
             </span>
             <span class="epg-guide-row__title">{{

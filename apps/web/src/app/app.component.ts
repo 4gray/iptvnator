@@ -1,6 +1,7 @@
 import { startAppMenuActions } from './services/app-menu-actions';
 import {
     Component,
+    DestroyRef,
     effect,
     inject,
     Injector,
@@ -124,6 +125,7 @@ export class AppComponent implements OnInit {
         // Keep the display awake while a built-in player is playing video
         // (Electron powerSaveBlocker / PWA Screen Wake Lock, issue #1095).
         this.playbackKeepAwake.start();
+        this.startDvrCloseGuard();
 
         // Parental lock: load the PIN hash and lock store, then keep the
         // in-memory catalogs in step with lock/unlock (issue #285).
@@ -151,6 +153,28 @@ export class AppComponent implements OnInit {
                 }
             });
         }
+    }
+
+    private startDvrCloseGuard(): void {
+        if (
+            typeof window === 'undefined' ||
+            !window.electron?.onDvrCloseConfirmRequested
+        ) {
+            return;
+        }
+        let destroyed = false;
+        inject(DestroyRef).onDestroy(() => {
+            destroyed = true;
+        });
+        void import('./services/dvr-close-guard.service')
+            .then(({ DvrCloseGuardService }) => {
+                if (!destroyed) {
+                    this.injector.get(DvrCloseGuardService).start();
+                }
+            })
+            .catch((error: unknown) =>
+                console.error('Could not initialize DVR close guard.', error)
+            );
     }
 
     ngOnInit() {

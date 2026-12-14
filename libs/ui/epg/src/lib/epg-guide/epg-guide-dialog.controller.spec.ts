@@ -6,7 +6,11 @@ import {
     EpgGuideDialogController,
     EpgGuideDialogHost,
 } from './epg-guide-dialog.controller';
-import { EpgGuideCatchUp, EpgGuideChannel } from './epg-guide-source';
+import {
+    EpgGuideCatchUp,
+    EpgGuideChannel,
+    EpgGuideDvr,
+} from './epg-guide-source';
 
 const MINUTE_MS = 60_000;
 const START_MS = Date.UTC(2026, 0, 15, 20, 0);
@@ -63,7 +67,8 @@ interface Harness {
 
 function harness(
     offsetMinutes = 0,
-    isChannelVisible?: (epgKey: string) => boolean
+    isChannelVisible?: (epgKey: string) => boolean,
+    dvr?: EpgGuideDvr
 ): Harness {
     const open = jest.fn(() => of(undefined));
     const focusRow = jest.fn();
@@ -77,6 +82,7 @@ function harness(
         focusRow,
         activate,
         catchUp: () => catchUp,
+        dvr: () => dvr,
         isChannelVisible,
     };
     return {
@@ -251,5 +257,64 @@ describe('EpgGuideDialogController', () => {
         expect(owner.aborted).toBe(true);
         test.controller.openSearchResult(hit);
         expect(test.open).toHaveBeenCalledTimes(1);
+    });
+
+    it('wires DVR schedule and cancel actions for future/now details and search hits', () => {
+        const dvr: jest.Mocked<EpgGuideDvr> = {
+            canSchedule: jest.fn((_channel, _program) => true),
+            schedule: jest.fn(),
+            cancel: jest.fn(),
+            findRecordingId: jest.fn((_channel, _program) => null),
+        };
+        const test = harness(0, undefined, dvr);
+        const futureItem = block('future');
+
+        test.open.mockReturnValueOnce(of('schedule-dvr'));
+        test.controller.openDetails(CHANNELS[0], futureItem);
+
+        expect(test.open).toHaveBeenCalledWith(
+            expect.objectContaining({
+                dvrScheduleAvailable: true,
+                dvrScheduledRecordingId: null,
+            }),
+            expect.any(AbortSignal)
+        );
+        expect(dvr.schedule).toHaveBeenCalledWith(
+            CHANNELS[0],
+            futureItem.block.program
+        );
+
+        // Existing scheduled recording -> cancel
+        dvr.findRecordingId.mockReturnValue(55);
+        test.open.mockReturnValueOnce(of('cancel-dvr'));
+        test.controller.openDetails(CHANNELS[0], block('now'));
+        expect(test.open).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                dvrScheduleAvailable: true,
+                dvrScheduledRecordingId: 55,
+            }),
+            expect.any(AbortSignal)
+        );
+        expect(dvr.cancel).toHaveBeenCalledWith(55);
+
+        // Past programme never enables DVR scheduling
+        test.open.mockClear();
+        test.controller.openDetails(CHANNELS[0], block('past'));
+        expect(test.open).toHaveBeenCalledWith(
+            expect.not.objectContaining({ dvrScheduleAvailable: true }),
+            expect.any(AbortSignal)
+        );
+
+        // Search hit for future programme supports DVR scheduling
+        dvr.findRecordingId.mockReturnValue(null);
+        const futureStart = new Date(Date.now() + 60 * MINUTE_MS).toISOString();
+        const futureStop = new Date(Date.now() + 120 * MINUTE_MS).toISOString();
+        const hitProg = program({ start: futureStart, stop: futureStop });
+        test.open.mockReturnValueOnce(of('schedule-dvr'));
+        test.controller.openSearchResult({
+            channelId: 'b',
+            program: hitProg,
+        });
+        expect(dvr.schedule).toHaveBeenCalledWith(CHANNELS[1], hitProg);
     });
 });

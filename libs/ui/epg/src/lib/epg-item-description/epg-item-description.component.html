@@ -103,6 +103,52 @@
             {{ 'EPG.TIMELINE.ARCHIVE_UNAVAILABLE_NOTE' | translate }}
         </p>
     }
+    @if (
+        dvrScheduleAvailable &&
+        (dvrScheduledRecordingId !== null || dvrTemporalState() !== 'past')
+    ) {
+        <div class="epg-dialog__dvr">
+            <div class="epg-dialog__tools">
+                @if (dvrScheduledRecordingId !== null) {
+                    <button
+                        type="button"
+                        mat-flat-button
+                        class="app-dialog__secondary"
+                        data-testid="cancel-dvr"
+                        [mat-dialog-close]="'cancel-dvr'"
+                    >
+                        <mat-icon>{{
+                            isDvrRecordingActive() ? 'stop_circle' : 'close'
+                        }}</mat-icon>
+                        {{
+                            (isDvrRecordingActive()
+                                ? 'EPG.PROGRAM_DIALOG.STOP_RECORDING'
+                                : 'EPG.PROGRAM_DIALOG.CANCEL_SCHEDULED_RECORDING'
+                            ) | translate
+                        }}
+                    </button>
+                } @else {
+                    <button
+                        type="button"
+                        mat-flat-button
+                        class="app-dialog__secondary"
+                        data-testid="schedule-dvr"
+                        [mat-dialog-close]="'schedule-dvr'"
+                    >
+                        <mat-icon class="epg-dialog__dvr-icon"
+                            >fiber_manual_record</mat-icon
+                        >
+                        {{
+                            (dvrTemporalState() === 'now'
+                                ? 'EPG.PROGRAM_DIALOG.RECORD_PROGRAMME'
+                                : 'EPG.PROGRAM_DIALOG.SCHEDULE_RECORDING'
+                            ) | translate
+                        }}
+                    </button>
+                }
+            </div>
+        </div>
+    }
 
     <div appDialogFooter>
         <button
