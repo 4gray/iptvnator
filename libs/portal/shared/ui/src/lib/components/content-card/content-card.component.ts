@@ -97,6 +97,13 @@ export class ContentCardComponent {
         );
     });
 
+    /** A muted hue derived from the title, so missing covers tell apart. */
+    protected readonly placeholderHue = computed(() => titleHue(this.title()));
+    /** The first letter or digit of the title, shown large on the tile. */
+    protected readonly placeholderInitial = computed(
+        () => /[\p{L}\p{N}]/u.exec(this.title() ?? '')?.[0]?.toUpperCase() ?? ''
+    );
+
     /** Get the icon for the placeholder based on type */
     getPlaceholderIcon(): string {
         switch (this.type()) {
@@ -133,4 +140,13 @@ export class ContentCardComponent {
     onImageError(): void {
         this.artworkFailed.set(true);
     }
+}
+
+/** Stable 0-359 hue for a title: the same item keeps its colour. */
+export function titleHue(title: string | null | undefined): number {
+    let hash = 0;
+    for (const char of title ?? '') {
+        hash = (hash * 31 + (char.codePointAt(0) ?? 0)) | 0;
+    }
+    return Math.abs(hash) % 360;
 }

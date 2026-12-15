@@ -73,3 +73,46 @@
         }
     }
 }
+
+// A missing cover becomes a quiet, title-tinted tile with the initial set
+// large, instead of the same grey clapperboard on every card.
+.content-card .thumbnail-wrapper .poster-placeholder--tinted {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    padding: var(--app-space-3);
+    background: linear-gradient(
+        160deg,
+        hsl(var(--placeholder-hue) 32% 34%),
+        hsl(var(--placeholder-hue) 22% 16%)
+    );
+    color: #fff;
+
+    .poster-placeholder__initial {
+        font-size: clamp(1.75rem, 22cqi, 3rem);
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: -0.02em;
+        opacity: 0.55;
+    }
+
+    // Under the initial: the top-right corner belongs to the item menu.
+    mat-icon {
+        margin-top: var(--app-space-1-5);
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        opacity: 0.45;
+    }
+}
+
+.content-card .thumbnail-wrapper {
+    container-type: inline-size;
+}
+
+// Without a cover the caption is the only name on the tile: give it a
+// third line before it ellipsizes.
+.cover-title-overlay--pinned .cover-title-overlay__text {
+    -webkit-line-clamp: 3;
+}

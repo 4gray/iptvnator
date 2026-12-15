@@ -23,7 +23,16 @@
                     decoding="async"
                 />
             } @else if (showPlaceholder()) {
-                <div class="poster-placeholder">
+                <!-- A typographic tile: a muted colour from the title and its
+                     initial, so a row of missing covers stays tell-apart. -->
+                <div
+                    class="poster-placeholder poster-placeholder--tinted"
+                    [style.--placeholder-hue]="placeholderHue()"
+                    aria-hidden="true"
+                >
+                    <span class="poster-placeholder__initial">{{
+                        placeholderInitial()
+                    }}</span>
                     <mat-icon>{{ getPlaceholderIcon() }}</mat-icon>
                 </div>
             } @else {

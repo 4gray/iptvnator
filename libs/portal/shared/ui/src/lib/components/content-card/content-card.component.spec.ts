@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, of } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
-import { ContentCardComponent } from './content-card.component';
+import { ContentCardComponent, titleHue } from './content-card.component';
 
 describe('ContentCardComponent', () => {
     let fixture: ComponentFixture<ContentCardComponent>;
@@ -194,5 +194,34 @@ describe('ContentCardComponent', () => {
         expect(clicked).not.toHaveBeenCalled();
         expect(space.defaultPrevented).toBe(false);
         expect(removed).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives a card without a cover a tinted tile with its initial', () => {
+        fixture.componentRef.setInput('title', 'Тяжёлый люкс');
+        fixture.componentRef.setInput('posterUrl', '');
+        fixture.detectChanges();
+
+        const tile = fixture.debugElement.query(
+            By.css('.poster-placeholder--tinted')
+        ).nativeElement as HTMLElement;
+        expect(
+            tile.querySelector('.poster-placeholder__initial')?.textContent
+        ).toBe('Т');
+        expect(tile.style.getPropertyValue('--placeholder-hue')).toBe(
+            String(titleHue('Тяжёлый люкс'))
+        );
+        expect(overlay().classes['cover-title-overlay--pinned']).toBe(true);
+    });
+});
+
+describe('titleHue', () => {
+    it('keeps one hue per title within the colour wheel', () => {
+        expect(titleHue('Dexter')).toBe(titleHue('Dexter'));
+        expect(titleHue('Dexter')).not.toBe(titleHue('Полярный'));
+        for (const title of ['', 'a', 'Нейровася (2 сезон)', null]) {
+            const hue = titleHue(title);
+            expect(hue).toBeGreaterThanOrEqual(0);
+            expect(hue).toBeLessThan(360);
+        }
     });
 });
