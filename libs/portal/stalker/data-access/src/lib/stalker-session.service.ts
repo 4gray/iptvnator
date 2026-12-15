@@ -249,7 +249,10 @@ export class StalkerSessionService {
     /** Retires a full-portal session after discovery proves a simple portal. */
     adoptDiscoveredSimplePortal(identitySource: Playlist): void {
         this.editedSessions.markAuthoritative(identitySource);
-        this.tokens.clear(stalkerPortalKey(identitySource));
+        this.tokens.clear(
+            stalkerPortalKey(identitySource),
+            runtimeSessionFingerprint(identitySource)
+        );
         this.clearCachedToken(identitySource._id);
     }
 

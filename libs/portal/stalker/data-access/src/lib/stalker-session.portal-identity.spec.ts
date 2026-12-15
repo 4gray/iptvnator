@@ -166,15 +166,11 @@ describe('StalkerSessionService portal identity', () => {
     it('does not share a token across accounts on the same portal and MAC', async () => {
         const authenticate = jest
             .spyOn(service, 'authenticate')
-            .mockResolvedValueOnce({
-                token: 'first-account',
+            .mockImplementation(async (_url, _mac, _identity, options) => ({
+                token: options?.credentials?.username ?? 'first-account',
                 reusedStoredToken: false,
-            })
-            .mockResolvedValueOnce({
-                token: 'second-account',
-                reusedStoredToken: false,
-            });
-        const secondAccount = { ...playlistB, username: 'other-account' };
+            }));
+        const secondAccount = { ...playlistB, username: 'second-account' };
 
         await expect(
             Promise.all([
@@ -186,8 +182,30 @@ describe('StalkerSessionService portal identity', () => {
             expect.objectContaining({ token: 'second-account' }),
         ]);
         expect(authenticate).toHaveBeenCalledTimes(2);
-        expect(service.getCachedToken(playlistA._id)).toBeNull();
+        expect(service.getCachedToken(playlistA._id)).toBe('first-account');
         expect(service.getCachedToken(playlistB._id)).toBe('second-account');
+    });
+
+    it('keeps each serial warmed across three alternating rounds', async () => {
+        const first = { ...playlistA, stalkerSerialNumber: 'EXAMPLE-A' };
+        const second = { ...playlistB, stalkerSerialNumber: 'EXAMPLE-B' };
+        const handshakes: string[] = [];
+        sendIpcEvent.mockImplementation(async (_, { params, serialNumber }) => {
+            if (params.action === 'handshake') {
+                handshakes.push(serialNumber);
+                return { js: { token: `token-${serialNumber}`, random: 'r' } };
+            }
+            return { js: {} };
+        });
+
+        for (let round = 0; round < 3; round++) {
+            await service.ensureToken(first);
+            await service.ensureToken(second);
+        }
+
+        expect(handshakes).toEqual(['EXAMPLE-A', 'EXAMPLE-B']);
+        expect(service.getCachedToken(first._id)).toBe('token-EXAMPLE-A');
+        expect(service.getCachedToken(second._id)).toBe('token-EXAMPLE-B');
     });
 
     it.each(['cached', 'pending'] as const)(

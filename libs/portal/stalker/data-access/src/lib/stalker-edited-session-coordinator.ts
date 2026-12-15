@@ -298,13 +298,13 @@ export class StalkerEditedSessionCoordinator {
             playlistId,
             configurationFingerprint
         );
+        const runtimeFingerprint = runtimeSessionFingerprint(playlist);
         if (!sessionPatch) {
-            this.tokens.clear(portalKey);
+            this.tokens.clear(portalKey, runtimeFingerprint);
             this.tokens.forgetPlaylist(playlistId);
             return persistedPlaylist;
         }
 
-        const runtimeFingerprint = runtimeSessionFingerprint(playlist);
         this.tokens.bind(playlistId, portalKey, runtimeFingerprint);
         const timing = {
             watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,

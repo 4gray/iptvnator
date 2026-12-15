@@ -40,13 +40,13 @@ interface StalkerPendingAuth {
 }
 
 /**
- * A portal and MAC have one live token and one authentication slot. The
- * session fingerprint also gates reuse by device identity and credentials.
+ * Cache sessions by fingerprint within each portal and MAC, while reserving
+ * only one authentication slot for the portal and MAC.
  */
 export class StalkerTokenCache {
     private readonly tokens = new Map<
         string,
-        { session: StalkerSharedSession; identityFingerprint: string }
+        Map<string, StalkerSharedSession>
     >();
     private readonly pending = new Map<string, StalkerPendingAuth>();
     private readonly playlists = new Map<
@@ -75,25 +75,28 @@ export class StalkerTokenCache {
         session: StalkerSharedSession,
         sessionFingerprint: string
     ): StalkerSharedSession {
-        this.tokens.set(portalKey, {
-            session,
-            identityFingerprint: sessionFingerprint,
-        });
+        let sessions = this.tokens.get(portalKey);
+        if (!sessions) {
+            sessions = new Map();
+            this.tokens.set(portalKey, sessions);
+        }
+        sessions.set(sessionFingerprint, session);
         return session;
     }
 
-    clear(portalKey: string): void {
-        this.tokens.delete(portalKey);
+    clear(portalKey: string, fingerprint: string): void {
+        const sessions = this.tokens.get(portalKey);
+        sessions?.delete(fingerprint);
+        if (sessions?.size === 0) {
+            this.tokens.delete(portalKey);
+        }
     }
 
     /**
      * The cached session when it was negotiated for this exact identity.
      */
     get(portalKey: string, fingerprint: string): StalkerSharedSession | null {
-        const cached = this.tokens.get(portalKey);
-        return cached?.identityFingerprint === fingerprint
-            ? cached.session
-            : null;
+        return this.tokens.get(portalKey)?.get(fingerprint) ?? null;
     }
 
     /**
@@ -105,12 +108,12 @@ export class StalkerTokenCache {
      */
     retireFailed(playlist: PlaylistMeta, failedToken: string | null): void {
         const portalKey = stalkerPortalKey(playlist);
+        const fingerprint = runtimeSessionFingerprint(playlist);
         if (
             failedToken &&
-            this.get(portalKey, runtimeSessionFingerprint(playlist))?.token ===
-                failedToken
+            this.get(portalKey, fingerprint)?.token === failedToken
         ) {
-            this.clear(portalKey);
+            this.clear(portalKey, fingerprint);
         }
     }
 
@@ -125,7 +128,7 @@ export class StalkerTokenCache {
         identityFingerprint: string,
         run: () => Promise<T>
     ): Promise<T> {
-        this.clear(portalKey);
+        this.clear(portalKey, identityFingerprint);
         let settle: (result: Promise<T>) => void = () => undefined;
         const promise = new Promise<T>((resolve) => {
             settle = resolve;
