@@ -6,6 +6,7 @@ import {
     PlaylistMeta,
     SourceHealthResult,
     SourceProbeContext,
+    sourceHealthError,
     sourceHealthUnknown,
     isStalkerAuthFailureResponse,
 } from '@iptvnator/shared/interfaces';
@@ -21,6 +22,7 @@ import {
     executeStalkerRequest,
     toStalkerSessionPlaylist,
 } from './stores/utils/stalker-request.utils';
+import { classifyStalkerProbeResponse } from './stalker-portal-discovery.utils';
 
 @Injectable({ providedIn: 'root' })
 export class StalkerSourceHealthService {
@@ -37,8 +39,9 @@ export class StalkerSourceHealthService {
         // the inventory can still hold the pre-repair row.
         const playlist = this.portalRepair.applyOverride(source);
         const dataService = withSourceProbe(this.data, probe, signal);
+        const fullPortal = isFullStalkerPortalPlaylist(playlist);
         let response: { js?: Record<string, unknown> };
-        if (isFullStalkerPortalPlaylist(playlist)) {
+        if (fullPortal) {
             // Authentication is shared with playback. UI cancellation must not
             // abort or shorten its slot. Only this health consumer stops waiting.
             const session = await waitForSession(
@@ -61,25 +64,34 @@ export class StalkerSourceHealthService {
             if (!response.js?.['id'] && !response.js?.['account_info'])
                 return sourceHealthUnknown('auth');
         } else {
-            response = await executeStalkerRequest(
-                { dataService, stalkerSession: this.session },
-                playlist,
-                {
-                    type: 'account_info',
-                    action: 'get_main_info',
-                    JsHttpRequest: '1-xml',
-                }
-            );
+            try {
+                response = await executeStalkerRequest(
+                    { dataService, stalkerSession: this.session },
+                    playlist,
+                    {
+                        type: 'account_info',
+                        action: 'get_main_info',
+                        JsHttpRequest: '1-xml',
+                    }
+                );
+            } catch (error) {
+                const failure = sourceHealthError(error);
+                if (failure.state === 'inactive') return failure;
+                if (failure.reason !== 'http') throw error;
+                return this.checkCatalogReachability(playlist, dataService);
+            }
         }
         if (isStalkerAuthFailureResponse(response))
             return { ...sourceHealthUnknown('auth'), state: 'inactive' };
         if (!response?.js || typeof response.js !== 'object')
-            return sourceHealthUnknown('invalid');
+            return fullPortal
+                ? sourceHealthUnknown('invalid')
+                : this.checkCatalogReachability(playlist, dataService);
         const nested = response.js['account_info'];
         const info =
             nested && typeof nested === 'object'
                 ? (nested as Record<string, unknown>)
-                : isFullStalkerPortalPlaylist(playlist)
+                : fullPortal
                   ? {}
                   : response.js;
         const expiry = parseStalkerDate(
@@ -88,7 +100,7 @@ export class StalkerSourceHealthService {
                 info['expire_billing_date']) as string | number | undefined
         );
         const status = info['status'];
-        return accountHealth(
+        const health = accountHealth(
             status === 0 || status === '0'
                 ? 'disabled'
                 : status === 1 || status === '1'
@@ -97,6 +109,34 @@ export class StalkerSourceHealthService {
             expiry,
             Object.keys(info).length > 0 || Boolean(response.js['id'])
         );
+        return !fullPortal && health.state === 'unavailable'
+            ? this.checkCatalogReachability(playlist, dataService)
+            : health;
+    }
+
+    private async checkCatalogReachability(
+        playlist: PlaylistMeta,
+        dataService: DataService
+    ): Promise<SourceHealthResult> {
+        const response = await executeStalkerRequest<unknown>(
+            { dataService, stalkerSession: this.session },
+            playlist,
+            {
+                type: 'itv',
+                action: 'get_genres',
+                JsHttpRequest: '1-xml',
+            }
+        );
+        if (isStalkerAuthFailureResponse(response))
+            return { ...sourceHealthUnknown('auth'), state: 'inactive' };
+        switch (classifyStalkerProbeResponse(response)) {
+            case 'data':
+                return accountHealth('active');
+            case 'auth-required':
+                return sourceHealthUnknown('auth');
+            default:
+                return sourceHealthUnknown('invalid');
+        }
     }
 }
 
