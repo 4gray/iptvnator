@@ -37,9 +37,7 @@ type StalkerSeriesMode = 'regular' | 'embedded' | 'lazy';
 
 const NO_PROGRESS: PortalCatalogItemProgress = {};
 
-export function collectionItemNumericId(
-    item: UnifiedCollectionItem
-): number | null {
+function collectionItemNumericId(item: UnifiedCollectionItem): number | null {
     const raw = item.sourceType === 'stalker' ? item.stalkerId : item.xtreamId;
     if (raw === null || raw === undefined || String(raw).trim() === '')
         return null;
