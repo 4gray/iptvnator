@@ -153,6 +153,18 @@
             "@iptvnator/workspace/shell/feature/sources": [
                 "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
             ],
+            "@iptvnator/workspace/profiles/ui": [
+                "libs/workspace/profiles/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/profiles/util": [
+                "libs/workspace/profiles/util/src/index.ts"
+            ],
+            "@iptvnator/workspace/release-notes/ui": [
+                "libs/workspace/release-notes/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/settings/feature": [
+                "libs/workspace/settings/feature/src/index.ts"
+            ],
             "@iptvnator/workspace/runtime/data-access": [
                 "libs/workspace/runtime/data-access/src/index.ts"
             ],

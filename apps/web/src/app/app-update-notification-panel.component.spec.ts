@@ -19,7 +19,11 @@ import {
     AppUpdateNotificationPanelComponent,
     DISMISSED_APP_UPDATE_VERSION_KEY,
 } from './app-update-notification-panel.component';
-import { AppUpdateReleaseNotesDialogComponent } from './settings/app-update-release-notes-dialog.component';
+
+// The card imports the dialog on demand, so the spec does too.
+const { AppUpdateReleaseNotesDialogComponent } = await import(
+    '@iptvnator/workspace/release-notes/ui'
+);
 
 const availableStatus: ElectronBridgeAppUpdateStatus = {
     currentVersion: '0.22.0',

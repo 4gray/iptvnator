@@ -1,6 +1,6 @@
 import { bootstrapApplication } from '@angular/platform-browser';
 import { resolveRestoredRendererRoute } from '@iptvnator/shared/interfaces';
-import { registerAppDateLocale } from './app/app-date-locales';
+import { registerAppDateLocale } from '@iptvnator/workspace/runtime/data-access';
 import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';

@@ -164,7 +164,7 @@ export class AppUpdateNotificationCardComponent {
      * so specs can substitute it.
      */
     loadReleaseNotesDialog = () =>
-        import('./settings/app-update-release-notes-dialog.component');
+        import('@iptvnator/workspace/release-notes/ui');
 
     async openReleaseNotes(): Promise<void> {
         const status = this.status();

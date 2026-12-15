@@ -342,36 +342,6 @@
             "Async method 'sendIpcEvent'": [21]
         }
     },
-    "apps/web/src/app/settings/android-server-inspection.ts": {
-        "complexity": {
-            "Async function 'inspectAndroidServer'": [24]
-        }
-    },
-    "apps/web/src/app/settings/settings-form.facade.ts": {
-        "complexity": {
-            "Async method 'save'": [24]
-        }
-    },
-    "apps/web/src/app/settings/settings-form.utils.ts": {
-        "complexity": {
-            "Function 'createSettingsFromFormValue'": [42]
-        }
-    },
-    "apps/web/src/app/settings/settings-hosted-server.component.ts": {
-        "complexity": {
-            "Method 'showMode'": [42]
-        }
-    },
-    "apps/web/src/app/settings/settings-server-section.component.ts": {
-        "complexity": {
-            "Async method 'connect'": [40]
-        }
-    },
-    "apps/web/src/app/settings/settings-unload-guard.service.ts": {
-        "complexity": {
-            "Async method 'handleCloseRequest'": [21]
-        }
-    },
     "apps/xtream-mock-server/src/app/tmdb-fixtures.ts": {
         "max-lines-per-function": {
             "Function 'installTmdbFixtures'": [167]
@@ -1433,6 +1403,36 @@
     "libs/workspace/runtime/data-access/src/lib/test-stubs/history-runtime-fixture.stub.ts": {
         "max-lines-per-function": {
             "Async function 'historyRuntimeFixture'": [194]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/android-server-inspection.ts": {
+        "complexity": {
+            "Async function 'inspectAndroidServer'": [24]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-form.facade.ts": {
+        "complexity": {
+            "Async method 'save'": [24]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-form.utils.ts": {
+        "complexity": {
+            "Function 'createSettingsFromFormValue'": [42]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-hosted-server.component.ts": {
+        "complexity": {
+            "Method 'showMode'": [42]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-server-section.component.ts": {
+        "complexity": {
+            "Async method 'connect'": [40]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-unload-guard.service.ts": {
+        "complexity": {
+            "Async method 'handleCloseRequest'": [21]
         }
     },
     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-command-builders.ts": {

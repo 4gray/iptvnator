@@ -23,7 +23,7 @@ import {
     loadProfileSwitch,
 } from '@iptvnator/workspace/runtime/data-access';
 import { ProfileChoiceService } from './profile-choice.service';
-import { ProfileAvatarComponent } from './profile-avatar.component';
+import { ProfileAvatarComponent } from '@iptvnator/workspace/profiles/ui';
 import { markProfilePicked, sanitizeReturnUrl } from './profile-picker-route';
 
 const KIDS_NEEDS_PARENTAL_PIN = 'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN';

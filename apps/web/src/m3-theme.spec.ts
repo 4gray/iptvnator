@@ -27,7 +27,9 @@ const compiledThemes = new Map<string, string>();
 
 /** Read actual emitted roles from the mode boundary and preset overrides. */
 function themeContexts(preview = false, theme = THEME): Record<string, string> {
-    const source = preview ? '@use "app/settings/theme-picker";' : theme;
+    const source = preview
+        ? '@use "../../../libs/workspace/settings/feature/src/lib/theme-picker";'
+        : theme;
     let css = compiledThemes.get(source);
     if (!css) {
         css = compileString(source, {

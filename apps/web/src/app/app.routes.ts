@@ -14,7 +14,7 @@ import {
     profilePickerGuard,
     profilePickerRouteGuard,
 } from './profiles/profile-picker.guard';
-import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
+import { settingsUnsavedChangesGuard } from '@iptvnator/workspace/shell/util';
 
 // Portal routes open with the category panel in the shell sidebar and read
 // their store through the shell. Both load with the route's own chunk, so
@@ -244,7 +244,7 @@ export const routes: Routes = [
                         path: ':section',
                         canDeactivate: [settingsUnsavedChangesGuard],
                         loadComponent: () =>
-                            import('./settings/settings.component').then(
+                            import('@iptvnator/workspace/settings/feature').then(
                                 (c) => c.SettingsComponent
                             ),
                     },

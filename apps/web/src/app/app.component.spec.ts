@@ -46,8 +46,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { AppComponent } from './app.component';
-import { AppDateLocaleService } from './app-date-locales';
-import { ElectronServiceStub } from './services/electron.service.stub';
+import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { ElectronServiceStub } from '@iptvnator/workspace/runtime/data-access/testing';
 import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 
