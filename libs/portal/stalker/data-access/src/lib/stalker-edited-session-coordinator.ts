@@ -7,7 +7,11 @@ import {
 import type { PlaylistsService } from '@iptvnator/services';
 import { acquireCrossContextEditReservation } from './stalker-edit-cross-context-reservation';
 import { stalkerSessionFingerprint } from './stalker-session-store';
-import type { StalkerTokenCache } from './stalker-token-cache';
+import {
+    runtimeSessionFingerprint,
+    stalkerPortalKey,
+    type StalkerTokenCache,
+} from './stalker-token-cache';
 import type { StalkerWatchdogController } from './stalker-watchdog.controller';
 
 /** Opaque ownership proof for one discovery-to-persistence Edit attempt. */
@@ -140,9 +144,13 @@ export class StalkerEditedSessionCoordinator {
             this.assertFenceCurrent(fence, configurationFingerprint);
             await this.replacements.get(playlistId)?.catch(() => undefined);
             this.assertFenceCurrent(fence, configurationFingerprint);
-            await this.tokens
-                .getPending(playlistId)
-                ?.promise.catch(() => undefined);
+            await Promise.all(
+                [sourcePlaylist, playlist].map((configuration) =>
+                    this.tokens
+                        .getPending(stalkerPortalKey(configuration))
+                        ?.promise.catch(() => undefined)
+                )
+            );
             this.assertFenceCurrent(fence, configurationFingerprint);
             return fence;
         } catch (error) {
@@ -230,9 +238,8 @@ export class StalkerEditedSessionCoordinator {
             { playlistId, owner },
             configurationFingerprint
         );
-        await this.tokens
-            .getPending(playlistId)
-            ?.promise.catch(() => undefined);
+        const portalKey = stalkerPortalKey(playlist);
+        await this.tokens.getPending(portalKey)?.promise.catch(() => undefined);
         this.assertFenceCurrent(
             { playlistId, owner },
             configurationFingerprint
@@ -291,14 +298,17 @@ export class StalkerEditedSessionCoordinator {
             configurationFingerprint
         );
         if (!sessionPatch) {
-            this.tokens.clear(playlistId);
+            this.tokens.clear(portalKey);
+            this.tokens.forgetPlaylist(playlistId);
             return persistedPlaylist;
         }
 
+        const runtimeFingerprint = runtimeSessionFingerprint(playlist);
+        this.tokens.bind(playlistId, portalKey, runtimeFingerprint);
         this.tokens.set(
-            playlistId,
+            portalKey,
             sessionPatch.stalkerToken,
-            sessionFingerprint
+            runtimeFingerprint
         );
         this.watchdog.applyProfileTiming(playlistId, {
             watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,

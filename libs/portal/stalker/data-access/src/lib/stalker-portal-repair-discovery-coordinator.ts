@@ -1,4 +1,8 @@
-import type { StalkerTokenCache } from './stalker-token-cache';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import {
+    stalkerPortalKey,
+    type StalkerTokenCache,
+} from './stalker-token-cache';
 
 /** Opaque ownership proof for one lazy-repair authentication fence. */
 export interface StalkerPortalRepairDiscoveryFence {
@@ -20,7 +24,8 @@ export class StalkerPortalRepairDiscoveryCoordinator {
 
     constructor(private readonly tokens: StalkerTokenCache) {}
 
-    begin(playlistId: string): StalkerPortalRepairDiscoveryFence {
+    begin(playlist: PlaylistMeta): StalkerPortalRepairDiscoveryFence {
+        const playlistId = playlist._id;
         if (this.pending.has(playlistId)) {
             throw new Error('Stalker portal repair already in progress');
         }
@@ -31,7 +36,9 @@ export class StalkerPortalRepairDiscoveryCoordinator {
             release = resolve;
         });
         this.pending.set(playlistId, { owner, settled, release });
-        const pendingAuthentication = this.tokens.getPending(playlistId);
+        const pendingAuthentication = this.tokens.getPending(
+            stalkerPortalKey(playlist)
+        );
         const drained = (
             pendingAuthentication?.promise.catch(() => undefined) ??
             Promise.resolve()

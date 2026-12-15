@@ -324,7 +324,7 @@ export class StalkerPortalRepairService implements StalkerPortalRepairApi {
         history.set(fingerprint, 'no-change');
         this.probeHistory.set(playlistId, history);
         const authenticationFence =
-            this.stalkerSession.beginPortalRepairDiscovery(playlistId);
+            this.stalkerSession.beginPortalRepairDiscovery(playlist);
         const run = authenticationFence.drained.then(() =>
             this.runRepair(playlist, editGeneration, options)
         );

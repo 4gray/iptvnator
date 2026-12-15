@@ -1,16 +1,40 @@
+import {
+    normalizeStalkerMacAddress,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
+import {
+    normalizeStalkerSessionEndpoint,
+    stalkerSessionFingerprint,
+} from '@iptvnator/shared/interfaces/stalker-session';
+
+function normalizedMac(playlist: PlaylistMeta): string | undefined {
+    return (
+        normalizeStalkerMacAddress(playlist.macAddress) ?? playlist.macAddress
+    );
+}
+
+export function stalkerPortalKey(playlist: PlaylistMeta): string {
+    return JSON.stringify([
+        normalizeStalkerSessionEndpoint(playlist.portalUrl),
+        normalizedMac(playlist),
+    ]);
+}
+
+export function runtimeSessionFingerprint(playlist: PlaylistMeta): string {
+    return stalkerSessionFingerprint({
+        ...playlist,
+        macAddress: normalizedMac(playlist),
+    });
+}
+
 export interface StalkerPendingAuth {
     promise: Promise<{ token: string; serialNumber?: string }>;
     identityFingerprint: string;
 }
 
 /**
- * In-memory session state for the current app run, keyed by playlist ID and
- * tagged with the identity fingerprint the session was negotiated for.
- *
- * The tagging is the point: a playlist whose endpoint, identity or login was
- * edited must never inherit the previous session — neither the cached token
- * nor an authentication still in flight for the old one. The key comes from
- * `stalkerSessionFingerprint`, so an edit applies without a restart.
+ * A portal and MAC have one live token and one authentication slot. The
+ * session fingerprint also gates reuse by device identity and credentials.
  */
 export class StalkerTokenCache {
     private readonly tokens = new Map<
@@ -18,43 +42,46 @@ export class StalkerTokenCache {
         { token: string; identityFingerprint: string }
     >();
     private readonly pending = new Map<string, StalkerPendingAuth>();
+    private readonly playlists = new Map<
+        string,
+        { portalKey: string; fingerprint: string }
+    >();
 
-    /**
-     * The cached token regardless of identity. Playback fast paths that
-     * cannot supply an identity use this; `takeFor` is the checked accessor.
-     */
-    get(playlistId: string): string | null {
-        return this.tokens.get(playlistId)?.token || null;
+    bind(playlistId: string, portalKey: string, fingerprint: string): void {
+        this.playlists.set(playlistId, { portalKey, fingerprint });
     }
 
-    set(playlistId: string, token: string, sessionFingerprint: string): void {
-        this.tokens.set(playlistId, {
+    /** Playback callers can look up the last session used by their row. */
+    getForPlaylist(playlistId: string): string | null {
+        const binding = this.playlists.get(playlistId);
+        return binding
+            ? this.get(binding.portalKey, binding.fingerprint)
+            : null;
+    }
+
+    forgetPlaylist(playlistId: string): void {
+        this.playlists.delete(playlistId);
+    }
+
+    set(portalKey: string, token: string, sessionFingerprint: string): void {
+        this.tokens.set(portalKey, {
             token,
             identityFingerprint: sessionFingerprint,
         });
     }
 
-    clear(playlistId: string): void {
-        this.tokens.delete(playlistId);
+    clear(portalKey: string): void {
+        this.tokens.delete(portalKey);
     }
 
     /**
-     * The cached token when it was negotiated for this exact identity. A
-     * mismatch retires the entry and returns null, so the caller
-     * authenticates as the current identity instead of pairing a new one
-     * with an old session.
+     * The cached token when it was negotiated for this exact identity.
      */
-    takeFor(playlistId: string, fingerprint: string): string | null {
-        const cached = this.tokens.get(playlistId);
-        if (!cached) {
-            return null;
-        }
-        if (cached.identityFingerprint === fingerprint) {
-            return cached.token;
-        }
-
-        this.clear(playlistId);
-        return null;
+    get(portalKey: string, fingerprint: string): string | null {
+        const cached = this.tokens.get(portalKey);
+        return cached?.identityFingerprint === fingerprint
+            ? cached.token
+            : null;
     }
 
     /**
@@ -64,28 +91,36 @@ export class StalkerTokenCache {
      * cached a fresh token — deleting blindly would kill that fresh token
      * and trigger a cascade of competing handshakes on strict portals.
      */
-    retireFailed(playlistId: string, failedToken: string | null): void {
-        if (failedToken && this.get(playlistId) === failedToken) {
-            this.clear(playlistId);
+    retireFailed(playlist: PlaylistMeta, failedToken: string | null): void {
+        const portalKey = stalkerPortalKey(playlist);
+        if (
+            failedToken &&
+            this.get(portalKey, runtimeSessionFingerprint(playlist)) ===
+                failedToken
+        ) {
+            this.clear(portalKey);
         }
     }
 
-    getPending(playlistId: string): StalkerPendingAuth | undefined {
-        return this.pending.get(playlistId);
+    getPending(portalKey: string): StalkerPendingAuth | undefined {
+        return this.pending.get(portalKey);
     }
 
-    setPending(playlistId: string, entry: StalkerPendingAuth): void {
-        this.pending.set(playlistId, entry);
-    }
-
-    clearPending(playlistId: string): void {
-        this.pending.delete(playlistId);
-    }
-
-    /** Retires the pending slot only when it is still the caller's own. */
-    clearPendingIf(playlistId: string, entry: StalkerPendingAuth): void {
-        if (this.pending.get(playlistId) === entry) {
-            this.pending.delete(playlistId);
-        }
+    /** Publishes the slot before authentication can touch the portal. */
+    authenticate<T extends { token: string; serialNumber?: string }>(
+        portalKey: string,
+        identityFingerprint: string,
+        run: () => Promise<T>
+    ): Promise<T> {
+        this.clear(portalKey);
+        let settle: (result: Promise<T>) => void = () => undefined;
+        const promise = new Promise<T>((resolve) => {
+            settle = resolve;
+        }).finally(() => {
+            this.pending.delete(portalKey);
+        });
+        this.pending.set(portalKey, { promise, identityFingerprint });
+        settle((async () => run())());
+        return promise;
     }
 }

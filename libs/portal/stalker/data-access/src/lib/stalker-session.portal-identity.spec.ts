@@ -1,0 +1,139 @@
+import { TestBed } from '@angular/core/testing';
+import { DataService, PlaylistsService } from '@iptvnator/services';
+import { Playlist } from '@iptvnator/shared/interfaces';
+import { of } from 'rxjs';
+import { StalkerSessionService } from './stalker-session.service';
+
+describe('StalkerSessionService portal identity', () => {
+    const playlistA = {
+        _id: 'playlist-a',
+        portalUrl: 'https://portal.example.com/server/load.php',
+        macAddress: '02:00:00:00:ab:cd',
+        isFullStalkerPortal: true,
+    } as Playlist;
+    const playlistB = {
+        ...playlistA,
+        _id: 'playlist-b',
+        portalUrl: 'https://PORTAL.example.com/server/load.php/',
+        macAddress: '02:00:00:00:AB:CD',
+    };
+
+    let service: StalkerSessionService;
+    let sendIpcEvent: jest.Mock;
+
+    beforeEach(() => {
+        sendIpcEvent = jest.fn();
+        TestBed.configureTestingModule({
+            providers: [
+                StalkerSessionService,
+                { provide: DataService, useValue: { sendIpcEvent } },
+                {
+                    provide: PlaylistsService,
+                    useValue: {
+                        getPlaylistById: () => of(undefined),
+                        updateStalkerSession: () => of(undefined),
+                    },
+                },
+            ],
+        });
+        service = TestBed.inject(StalkerSessionService);
+    });
+
+    it('uses the replacement token on a duplicate playlist without retrying', async () => {
+        const events = { js: { events: [] } };
+        let currentToken = 'initial-token';
+        let handshakes = 0;
+        sendIpcEvent.mockImplementation(async (_, { params, token }) => {
+            switch (params.action) {
+                case 'handshake':
+                    handshakes += 1;
+                    if (handshakes > 1) {
+                        currentToken = 'replacement-token';
+                    }
+                    return { js: { token: currentToken, random: 'r' } };
+                case 'get_profile':
+                    return { js: {} };
+                default:
+                    return token === currentToken
+                        ? events
+                        : 'Authorization failed.';
+            }
+        });
+        await service.ensureToken(playlistB);
+        await service.refreshAccountProfile(playlistA);
+
+        await expect(
+            service.makeAuthenticatedRequest(
+                playlistB,
+                { type: 'stb', action: 'get_events' },
+                false
+            )
+        ).resolves.toEqual(events);
+        expect(handshakes).toBe(2);
+    });
+
+    it('shares a single handshake between concurrent duplicate playlists', async () => {
+        sendIpcEvent.mockImplementation(async (_, { params }) =>
+            params.action === 'handshake'
+                ? { js: { token: 'shared-token', random: 'r' } }
+                : { js: {} }
+        );
+
+        await expect(
+            Promise.all([
+                service.ensureToken(playlistA),
+                service.ensureToken(playlistB),
+            ])
+        ).resolves.toEqual([
+            expect.objectContaining({ token: 'shared-token' }),
+            expect.objectContaining({ token: 'shared-token' }),
+        ]);
+        expect(
+            sendIpcEvent.mock.calls.map(([, { params }]) => params.action)
+        ).toEqual(['handshake', 'get_profile']);
+    });
+
+    it('does not share a token across accounts on the same portal and MAC', async () => {
+        const authenticate = jest
+            .spyOn(service, 'authenticate')
+            .mockResolvedValueOnce({
+                token: 'first-account',
+                reusedStoredToken: false,
+            })
+            .mockResolvedValueOnce({
+                token: 'second-account',
+                reusedStoredToken: false,
+            });
+        const secondAccount = { ...playlistB, username: 'other-account' };
+
+        await expect(
+            Promise.all([
+                service.ensureToken(playlistA),
+                service.ensureToken(secondAccount),
+            ])
+        ).resolves.toEqual([
+            expect.objectContaining({ token: 'first-account' }),
+            expect.objectContaining({ token: 'second-account' }),
+        ]);
+        expect(authenticate).toHaveBeenCalledTimes(2);
+        expect(service.getCachedToken(playlistA._id)).toBeNull();
+        expect(service.getCachedToken(playlistB._id)).toBe('second-account');
+    });
+
+    it('retires a failed token for both playlist rows on a no-retry request', async () => {
+        service.setCachedToken(playlistA._id, 'expired-token', playlistA);
+        await service.ensureToken(playlistB);
+        sendIpcEvent.mockResolvedValue('Authorization failed.');
+
+        await expect(
+            service.makeAuthenticatedRequest(
+                playlistB,
+                { type: 'stb', action: 'get_events' },
+                false
+            )
+        ).rejects.toThrow('Authorization failed.');
+
+        expect(service.getCachedToken(playlistA._id)).toBeNull();
+        expect(service.getCachedToken(playlistB._id)).toBeNull();
+    });
+});
