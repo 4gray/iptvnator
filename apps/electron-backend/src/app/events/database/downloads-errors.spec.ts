@@ -75,6 +75,46 @@ describe('downloads events: failures', () => {
         }
     );
 
+    it.each([
+        {
+            channel: 'DOWNLOADS_START',
+            module: './download-requests',
+            fn: 'startDownloadRequest',
+            args: [{ title: 'Movie' }],
+            message: 'Error enqueuing download:',
+        },
+        {
+            channel: 'DOWNLOADS_RETRY',
+            module: './download-requests',
+            fn: 'retryDownloadRequest',
+            args: [42, '/downloads'],
+            message: 'Error retrying download:',
+        },
+        {
+            channel: 'DOWNLOADS_CANCEL',
+            module: './download-runtime',
+            fn: 'cancelDownload',
+            args: [42],
+            message: 'Error canceling download:',
+        },
+    ])(
+        '$channel logs a scoped error and rethrows',
+        async ({ channel, module, fn, args, message }) => {
+            const mocked = (await import(module)) as Record<string, jest.Mock>;
+            mocked[fn].mockRejectedValue(new Error(`${fn} broke`));
+
+            await expect(getHandler(channel)(null, ...args)).rejects.toThrow(
+                'broke'
+            );
+
+            expect(consoleError).toHaveBeenCalledWith(
+                '[Downloads]',
+                message,
+                expect.objectContaining({ message: `${fn} broke` })
+            );
+        }
+    );
+
     it('redacts credentials in a failure before logging it', async () => {
         mockPauseDownload.mockRejectedValue(
             new Error('GET http://user:hunter2@example.com/movie.mp4 failed')
