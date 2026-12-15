@@ -58,6 +58,8 @@ export class FavoritesSyncClient {
     private readonly actions = new Map<string, symbol>();
     private readonly sourceContexts = new FavoriteClientContexts(this);
     private flushing?: Promise<void>;
+    /** Server lists this renderer has shown; another tab may share the store. */
+    readonly observed = new Map<string, string>();
     readonly scope: PersonalScope;
     constructor(
         readonly store: FavoriteLocalStore,

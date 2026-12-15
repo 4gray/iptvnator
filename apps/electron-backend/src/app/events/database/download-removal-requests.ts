@@ -16,6 +16,9 @@ import {
     prepareArchiveRemoval,
     removeDownloadFromRuntime,
 } from './download-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 const removablePartialStatuses = new Set([
     'queued',
@@ -32,7 +35,7 @@ export async function removeDownloadRequest(downloadId: number) {
                 success: false,
                 error: 'Download is completing; try again shortly',
             };
-        console.log('[Downloads] Remove download:', downloadId);
+        logger.info('Remove download:', downloadId);
         const db = await getDatabase();
         const rows = await db
             .select({
@@ -89,8 +92,8 @@ export async function removeDownloadRequest(downloadId: number) {
                 // orphaned, but answer with a structured failure the UI can
                 // surface instead of an opaque IPC rejection. Retrying the
                 // remove re-attempts the deletion.
-                console.error(
-                    '[Downloads] Failed to delete partial file on remove:',
+                logger.error(
+                    'Failed to delete partial file on remove:',
                     row.filePath,
                     cleanupError
                 );
@@ -114,7 +117,7 @@ export async function removeDownloadRequest(downloadId: number) {
         broadcastDownloadUpdate();
         return { success: true };
     } catch (error) {
-        console.error('[Downloads] Error removing download:', error);
+        logger.error('Error removing download:', error);
         throw error;
     }
 }
@@ -176,8 +179,8 @@ export async function clearCompletedDownloadsRequest(playlistId?: string) {
                 } catch (error) {
                     if (error instanceof ArchiveRecoveryRequiredError)
                         recoveryPath ??= error.recoveryPath;
-                    console.error(
-                        '[Downloads] Retaining download after partial cleanup failed:',
+                    logger.error(
+                        'Retaining download after partial cleanup failed:',
                         error
                     );
                     continue;
@@ -200,7 +203,7 @@ export async function clearCompletedDownloadsRequest(playlistId?: string) {
             ? { success: false, recoveryPath }
             : { success: true };
     } catch (error) {
-        console.error('[Downloads] Error clearing completed:', error);
+        logger.error('Error clearing completed:', error);
         throw error;
     }
 }

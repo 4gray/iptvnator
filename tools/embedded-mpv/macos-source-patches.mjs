@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-// Upstream-merged fixes applied to pinned macOS runtime sources before the
-// build. Keep each file byte-for-byte as upstream published it, and remove an
-// entry once the pinned release contains its commit (see "Local source
-// patches" in docs/architecture/embedded-mpv-native.md).
+// Fixes applied to pinned macOS runtime sources before the build. Upstream
+// entries keep the file byte-for-byte as upstream published it; remove one
+// once the pinned release contains its commit. Local entries (upstreamCommit
+// null) are IPTVnator's own fixes with no upstream commit yet; each names the
+// issue it fixes. See "Local source patches" in
+// docs/architecture/embedded-mpv-native.md.
 export const MACOS_SOURCE_PATCHES = Object.freeze([
     Object.freeze({
         packageId: 'mpv',
@@ -21,6 +23,14 @@ export const MACOS_SOURCE_PATCHES = Object.freeze([
         sha256: '769b218df220738cc1cf9f81cf696c16518c5dfe56a5ef028e33b22536e0e924',
         upstreamCommit: 'c5d391adba7bd024954d0df1e0405f5749f4d4ca',
         upstreamPullRequest: 'https://github.com/mpv-player/mpv/pull/18383',
+    }),
+    Object.freeze({
+        packageId: 'mpv',
+        path: 'tools/embedded-mpv/patches/mpv/0003-meson-build-utils-mac-for-apple-audio-outputs.patch',
+        sha256: '0a2a6051cb6326080108dadffac9437ba4bf898bac87f0dfbffe1eb0f1f03563',
+        upstreamCommit: null,
+        upstreamPullRequest: null,
+        issue: 'https://github.com/4gray/iptvnator/issues/2487',
     }),
 ]);
 
@@ -78,7 +88,9 @@ export function applySourcePatches({
         }
         if (git('--check', '--reverse').status === 0) {
             throw fail(
-                `already applied to the pinned source; remove it once the pin contains upstream commit ${patch.upstreamCommit}`
+                patch.upstreamCommit
+                    ? `already applied to the pinned source; remove it once the pin contains upstream commit ${patch.upstreamCommit}`
+                    : 'already applied to the pinned source; remove the local patch once upstream ships the same fix'
             );
         }
         // git apply is atomic: on failure it leaves every file untouched.
@@ -95,6 +107,7 @@ export function applySourcePatches({
             sha256: patch.sha256,
             upstreamCommit: patch.upstreamCommit,
             upstreamPullRequest: patch.upstreamPullRequest,
+            ...(patch.issue ? { issue: patch.issue } : {}),
         });
     }
 

@@ -94,6 +94,68 @@ function fixture(store = new Store()) {
         incarnation: (v: string) => (incarnation = v),
     };
 }
+describe('history polling', () => {
+    it('announces a change only when the server state or scope moved', async () => {
+        const f = fixture();
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalledTimes(1);
+
+        // An idle poll (same state, same scope) must not repaint views.
+        await f.client.refresh('source');
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalledTimes(1);
+
+        f.remote(
+            applyHistoryOperation(
+                emptyHistoryState(),
+                {
+                    kind: 'touch',
+                    operationId: 'remote-op',
+                    deviceId: 'other-device',
+                    baseRevision: 0,
+                    reference,
+                    viewedAt: 1,
+                },
+                false,
+                1
+            ).state
+        );
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalledTimes(2);
+
+        f.incarnation('second');
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalledTimes(3);
+    });
+    it('still invalidates a second window whose shared store another window already updated', async () => {
+        const first = fixture();
+        const second = fixture(first.store);
+        await first.client.refresh('source');
+        await second.client.refresh('source');
+        second.options.changed.mockClear();
+
+        const moved = applyHistoryOperation(
+            emptyHistoryState(),
+            {
+                kind: 'touch',
+                operationId: 'shared-op',
+                deviceId: 'other-device',
+                baseRevision: 0,
+                reference,
+                viewedAt: 1,
+            },
+            false,
+            1
+        ).state;
+        first.remote(moved);
+        second.remote(moved);
+        await first.client.refresh('source');
+        await second.client.refresh('source');
+        expect(second.options.changed).toHaveBeenCalledTimes(1);
+        await second.client.refresh('source');
+        expect(second.options.changed).toHaveBeenCalledTimes(1);
+    });
+});
 describe('history delivery and consent', () => {
     it('keeps the original confirmation time in the outbox and local archive', async () => {
         const f = fixture();

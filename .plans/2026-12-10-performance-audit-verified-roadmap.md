@@ -20,7 +20,8 @@ line; all of it is in `master @ 089eb2f3a`:
 | 1. M3U document reads for the dashboard | Launch path closed by a re-measurement (see stage 1); the favorite-click path is done in #2510 | closed |
 | 2a. Document outside the `playlists` row | Done: #2477 (`playlist_payloads`, WAL 50 MB to 4 KB, kill switch `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE`) | closed |
 | 2b. M3U search | Done: #2512 (index next to the documents) on top of #2511 (metadata writes without the channels); full normalization stays a maintainer decision | closed |
-| 3, 4, 5, 6, 7 | Not started | separate tasks from this plan |
+| 3. J2: opening a cached Xtream source | 3b in review on branch `claude/xtream-open-active-section`; 3a waits for the maintainer's answer (section 7); 3c is the measured next bottleneck (see stage 3) | audit thread |
+| 4, 5, 6, 7 | Not started | separate tasks from this plan |
 
 #2510, #2511 and #2512 are merged and the M3U thread has no open branches.
 All further stages run from this plan.
@@ -203,9 +204,13 @@ before the first page if needed.
 - 3a. Do not wait for `getAccountInfo` when the source has a cache: show the
   cache and check the status in the background. UX question for the
   maintainer: what a user with an expired account sees in the first seconds.
-- 3b. Load only the active section before the first page, the other two
-  after. Today the outlet waits for all three types
-  (`xtream-content-gate.component.ts:55`).
+- 3b. **In review.** Load the active section before the first page, the
+  other two after. The gate no longer waits; the wait was the serial
+  live, movies, series read order in `fetchAllContent`. Measured with the
+  opt-in `open-source-large` journey (20,000 items): `clickToFirstPageMs`
+  450 to 410 ms, bridge calls before the first page 17 to 14. The landed
+  section is movies, 60 % of that catalog, so its own read (about 310 ms)
+  is what remains: that is 3c.
 - 3c. SQL pagination of the first page (`LIMIT 25`). It touches sorting,
   filters and search in `with-content.feature.ts`, which work on an in-memory
   array today. Decide after measuring 3a and 3b; it may no longer be needed.

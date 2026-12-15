@@ -56,6 +56,65 @@ describe('favorite channel assignments in unified collections', () => {
         await service.load({ mode: 'favorites', scope: 'all' });
     });
 
+    it('refreshes in the background without the reload indicator and keeps rows on failure', async () => {
+        jest.useFakeTimers();
+        try {
+            let finish!: (items: UnifiedCollectionItem[]) => void;
+            favoritesData.getFavorites.mockReturnValueOnce(
+                new Promise((resolve) => (finish = resolve))
+            );
+            const pending = service.load(
+                { mode: 'favorites', scope: 'all' },
+                { background: true }
+            );
+            jest.advanceTimersByTime(1000);
+            expect(service.isLoading()).toBe(false);
+            expect(service.isReloading()).toBe(false);
+            expect(service.showReloadIndicator()).toBe(false);
+            finish([movie]);
+            await pending;
+            expect(service.allItems()).toEqual([movie]);
+
+            favoritesData.getFavorites.mockRejectedValueOnce(
+                new Error('Synthetic sync read failure')
+            );
+            await service.load(
+                { mode: 'favorites', scope: 'all' },
+                { background: true }
+            );
+            expect(service.allItems()).toEqual([movie]);
+
+            // A user-driven reload still shows the indicator past its grace.
+            favoritesData.getFavorites.mockReturnValueOnce(
+                new Promise((resolve) => (finish = resolve))
+            );
+            const visible = service.load({ mode: 'favorites', scope: 'all' });
+            jest.advanceTimersByTime(1000);
+            expect(service.showReloadIndicator()).toBe(true);
+            finish([live, movie]);
+            await visible;
+            expect(service.showReloadIndicator()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('treats a background load for another scope as a normal reload', async () => {
+        favoritesData.getFavorites.mockRejectedValueOnce(
+            new Error('Synthetic sync read failure')
+        );
+        await service.load(
+            {
+                mode: 'favorites',
+                scope: 'playlist',
+                playlistId: 'synthetic-source',
+            },
+            { background: true }
+        );
+        // The rows on screen belonged to the "all" scope: not kept as stale.
+        expect(service.allItems()).toEqual([]);
+    });
+
     it('keeps a favorite filed if removal fails and removes the row after a successful retry', async () => {
         const removalError = new Error('Synthetic provider failure');
         favoritesData.removeFavorite.mockRejectedValueOnce(removalError);

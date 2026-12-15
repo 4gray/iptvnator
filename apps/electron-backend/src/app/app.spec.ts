@@ -311,8 +311,9 @@ describe('Electron app security helpers', () => {
             expect.stringContaining('index.html')
         );
         expect(warnSpy).toHaveBeenCalledWith(
+            '[App]',
             'Failed to clear Electron service worker storage:',
-            expect.any(Error)
+            expect.objectContaining({ name: 'Error' })
         );
 
         warnSpy.mockRestore();

@@ -48,6 +48,17 @@
                 </div>
             }
 
+            @let percent = progress() ?? 0;
+            @if (percent > 0) {
+                <app-progress-capsule [progress]="percent" />
+            }
+            @if (watchState() === 'watched') {
+                <app-watched-badge [isWatched]="true" icon="check_circle" />
+            } @else if (watchState() === 'in-progress' && !percent) {
+                <!-- A started series has no percent to draw. -->
+                <app-watched-badge [isWatched]="true" icon="remove_red_eye" />
+            }
+
             @if (type() && showTypeBadge()) {
                 <span class="type-badge" [class]="type()">
                     {{ type() }}

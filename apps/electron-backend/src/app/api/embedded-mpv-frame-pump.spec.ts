@@ -372,4 +372,54 @@ describe('embedded MPV frame pump', () => {
             });
         }
     });
+    it.each([
+        {
+            label: 'the frame reader addon cannot load',
+            readerPath: 'embedded-mpv-missing-reader',
+            context: {},
+            message: 'failed to load reader:',
+        },
+        {
+            label: 'the canvas has no WebGL2 context',
+            readerPath: 'embedded-mpv-test-reader',
+            context: null,
+            message: 'WebGL2 unavailable',
+        },
+    ])(
+        'refuses to attach and logs a scoped error when $label',
+        async ({ readerPath, context, message }) => {
+            const canvas = { getContext: () => context };
+            const descriptor = Object.getOwnPropertyDescriptor(
+                globalThis,
+                'document'
+            );
+            Object.defineProperty(globalThis, 'document', {
+                configurable: true,
+                value: { querySelector: () => canvas },
+            });
+            jest.mocked(ipcRenderer.invoke).mockResolvedValue({
+                shmName: '/impv-test',
+                readerPath,
+            });
+            const consoleError = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => undefined);
+            try {
+                expect(await attachEmbeddedMpvFrameView('broken')).toBe(false);
+                expect(consoleError).toHaveBeenCalledWith(
+                    '[embedded-mpv-pump]',
+                    message,
+                    ...(message.endsWith(':') ? [expect.anything()] : [])
+                );
+            } finally {
+                consoleError.mockRestore();
+                detachEmbeddedMpvFrameView('broken');
+                if (descriptor) {
+                    Object.defineProperty(globalThis, 'document', descriptor);
+                } else {
+                    Reflect.deleteProperty(globalThis, 'document');
+                }
+            }
+        }
+    );
 });

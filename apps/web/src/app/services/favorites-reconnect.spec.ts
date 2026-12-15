@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { syncChangeFlag } from './sync-change-flag';
 import { FavoritesSyncClient } from '@iptvnator/services/favorites-sync';
 import type {
     FavoriteEntry,
@@ -118,6 +119,7 @@ it('refreshes every source before delivering a shared outbox with retired offlin
         ensureClient: () => client,
         sources: { refresh: async () => undefined, state: () => 'connected' },
         sourceRows: async () => [{ _id: 'a' }, { _id: 'b' }],
+        changes: syncChangeFlag('synthetic-favorites-changed'),
         summary: () => readFavoriteSummary(client, 'g'),
         publish: jest.fn(),
         error: signal(false),

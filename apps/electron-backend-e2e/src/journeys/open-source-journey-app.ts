@@ -48,7 +48,8 @@ export async function measureOpenSourceJourney(
     session: LaunchJourneySession,
     ledger: JourneyMockRequestLedger,
     spawnLedgerMark: number,
-    timeoutMs: number
+    timeoutMs: number,
+    portalName: string = defaultXtreamPortalName
 ): Promise<OpenSourceJourneyMeasurement> {
     const { electronApp, mainWindow } = session;
     const probeOptions = createOpenSourceJourneyProbeOptions();
@@ -66,7 +67,7 @@ export async function measureOpenSourceJourney(
     await armJourneyRendererProbe(mainWindow, probeOptions);
     const card = mainWindow
         .locator(startClick.selector)
-        .filter({ hasText: defaultXtreamPortalName })
+        .filter({ hasText: portalName })
         .first();
     // Hover first so hover effects (and anything they trigger) happen
     // before the app settles, not inside the measured window.

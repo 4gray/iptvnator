@@ -145,6 +145,7 @@ describe('host connectivity guard against a real socket', () => {
             beginGuardedHostRequest(`${origin}/player_api.php`)
         ).toThrow(/not responding/);
         expect(consoleWarnSpy).toHaveBeenCalledWith(
+            '[HostConnectivityGuard]',
             expect.stringContaining('is not answering')
         );
     });

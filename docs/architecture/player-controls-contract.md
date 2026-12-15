@@ -89,7 +89,11 @@ web-video source bridge exposes HLS/Shaka/native tracks, caption preference, and
 MPEG-TS VOD duration to the adapter. Its video session owns native media and
 ArtPlayer event listeners. Shared mode uses authoritative live/VOD metadata,
 reapplies the app volume directly to the media element after ArtPlayer restores
-its own stored volume, disables vendor chrome/hotkeys, and places a transparent
+its own stored volume, disables vendor chrome/hotkeys, replaces the vendor
+loading icon with an empty one (its SVG repeats SMIL `<animate>` elements
+forever, even in the hidden loading layer, restyling the page every display
+frame; kill switch: `localStorage` key `artplayer:shared-controls-lean` set to
+`off`, remove within two releases), and places a transparent
 event-capture layer over ArtPlayer so shared controls exclusively own surface
 clicks and double-clicks. Playback diagnostics gate shared interaction and exit
 only the shared controls' resolved fullscreen owner (the host-supplied

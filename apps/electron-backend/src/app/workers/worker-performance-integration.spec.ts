@@ -29,7 +29,7 @@ describe('worker performance integration order', () => {
         expect(handler).not.toContain('finishWorkerPerformanceCapture');
         expect(
             handler.indexOf('executeWithWorkerPerformanceCapture')
-        ).toBeLessThan(handler.indexOf('console.error'));
+        ).toBeLessThan(handler.indexOf('logger.error'));
         const executionIndex = handler.indexOf(
             'executeWithWorkerPerformanceCapture'
         );

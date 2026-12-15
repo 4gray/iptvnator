@@ -98,6 +98,7 @@ describe('openDatabaseAtStartup', () => {
 
         expect(order).toContain('reconcile-recordings');
         expect(consoleError).toHaveBeenCalledWith(
+            '[Database]',
             'Startup recovery pass failed:',
             'synthetic pass failure'
         );
@@ -137,6 +138,7 @@ describe('database startup failure reporting', () => {
         await Promise.resolve();
 
         expect(consoleError).toHaveBeenCalledWith(
+            '[Database]',
             'Database could not be opened at startup:',
             'SQLITE_BUSY: database is locked'
         );

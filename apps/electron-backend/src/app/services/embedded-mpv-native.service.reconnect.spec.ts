@@ -414,13 +414,13 @@ describe('EmbeddedMpvNativeService reconnect', () => {
             poll('playing');
 
             const rejectedWarnings = warn.mock.calls.filter((call) =>
-                String(call[0]).includes('rejected extra option')
+                String(call[1]).includes('rejected extra option')
             );
             expect(rejectedWarnings).toHaveLength(1);
-            expect(rejectedWarnings[0][0]).toContain(
+            expect(rejectedWarnings[0][1]).toContain(
                 'http-header-fields, no-such-option'
             );
-            expect(rejectedWarnings[0][0]).toContain('session-1');
+            expect(rejectedWarnings[0][1]).toContain('session-1');
         } finally {
             warn.mockRestore();
         }
