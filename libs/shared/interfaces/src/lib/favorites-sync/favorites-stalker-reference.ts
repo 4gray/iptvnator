@@ -1,10 +1,17 @@
 import {
     isStalkerInlineSeriesFlag,
-    isStalkerInlineSeriesNegativeFlag,
     isStalkerRadioItem,
 } from '../stalker-item.normalizer';
 import type { StalkerPortalItem } from '../stalker-portal-item.interface';
 import type { FavoriteReference } from './favorites-sync.contract';
+
+function inlineSeriesNegative(value: unknown): boolean {
+    if (value == null || value === false || value === 0) return true;
+    if (typeof value !== 'string') return false;
+    const normalized = value.trim().toLowerCase();
+    return normalized === '' || normalized === '0' || normalized === 'false';
+}
+
 /** Ambiguous historical rows remain local; names and commands never establish identity. */
 export function stalkerFavoriteReference(
     item: StalkerPortalItem
@@ -28,7 +35,7 @@ export function stalkerFavoriteReference(
         item.series !== undefined &&
         !Array.isArray(item.series) &&
         !inlineSeries &&
-        !isStalkerInlineSeriesNegativeFlag(item.series);
+        !inlineSeriesNegative(item.series);
     if (unsupportedInlineSeries && !explicitSeries) return null;
     const lazySeries = positive(item.is_series) || inlineSeries;
     const series = explicitSeries || lazySeries || embeddedSeries;

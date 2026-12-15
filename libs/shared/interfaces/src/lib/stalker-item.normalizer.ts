@@ -64,16 +64,6 @@ export function isStalkerInlineSeriesFlag(value: unknown): boolean {
 }
 
 /**
- * Scalar values that explicitly keep an inline `series` marker on the movie path.
- */
-export function isStalkerInlineSeriesNegativeFlag(value: unknown): boolean {
-    if (value == null || value === false || value === 0) return true;
-    if (typeof value !== 'string') return false;
-    const normalized = value.trim().toLowerCase();
-    return normalized === '' || normalized === '0' || normalized === 'false';
-}
-
-/**
  * Does this item behave like a series? Beyond the explicit flag, an
  * embedded-VOD ("vclub") item announces its episodes through a non-empty
  * `series` array while staying in the VOD category.
