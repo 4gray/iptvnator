@@ -16,6 +16,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
+    isStalkerSeriesFlag,
     isStalkerSeriesItem,
     type PlaybackPositionData,
     type StalkerPortalItem,
@@ -25,8 +26,14 @@ import {
 interface PlaylistPositions {
     readonly movies: ReadonlyMap<number, PlaybackPositionData>;
     readonly episodes: ReadonlySet<number>;
-    readonly series: ReadonlySet<number>;
+    /**
+     * Series with any episode row, with the Stalker catalog each row names
+     * (`null` for a row without one, which matches any catalog).
+     */
+    readonly series: ReadonlyMap<number, ReadonlySet<StalkerSeriesMode | null>>;
 }
+
+type StalkerSeriesMode = 'regular' | 'embedded' | 'lazy';
 
 const NO_PROGRESS: PortalCatalogItemProgress = {};
 
@@ -48,20 +55,46 @@ function isSeriesItem(item: UnifiedCollectionItem): boolean {
     );
 }
 
+/**
+ * Which Stalker catalog a saved title belongs to, as the dashboard reads it
+ * (`dashboardStalkerSeriesMode`): a portal can reuse a parent id across its
+ * regular series and its VOD series catalogs.
+ */
+function stalkerSeriesMode(item: UnifiedCollectionItem): StalkerSeriesMode {
+    const raw = item.stalkerItem as
+        (StalkerPortalItem & { favoriteContentType?: string }) | undefined;
+    if (
+        item.contentType === 'series' &&
+        (raw?.favoriteContentType === 'series' ||
+            (raw?.favoriteContentType !== 'vod' &&
+                !isStalkerSeriesItem(raw ?? {})))
+    )
+        return 'regular';
+    return isStalkerSeriesFlag(raw?.is_series) ? 'lazy' : 'embedded';
+}
+
 export function indexPlaylistPositions(
     rows: readonly PlaybackPositionData[]
 ): PlaylistPositions {
     const movies = new Map<number, PlaybackPositionData>();
     const episodes = new Set<number>();
-    const series = new Set<number>();
+    const series = new Map<number, Set<StalkerSeriesMode | null>>();
     for (const row of rows) {
         if (row.contentType === 'vod') {
             movies.set(row.contentXtreamId, row);
             continue;
         }
         episodes.add(row.contentXtreamId);
-        if (Number.isFinite(row.seriesXtreamId))
-            series.add(row.seriesXtreamId as number);
+        if (!Number.isFinite(row.seriesXtreamId)) continue;
+        const id = row.seriesXtreamId as number;
+        const identity = row.activityIdentity;
+        const mode =
+            identity?.provider === 'stalker' && identity.kind === 'episode'
+                ? identity.mode
+                : null;
+        const modes = series.get(id) ?? new Set();
+        modes.add(mode);
+        series.set(id, modes);
     }
     return { movies, episodes, series };
 }
@@ -80,8 +113,12 @@ export function collectionItemProgress(
         return NO_PROGRESS;
     if (isSeriesItem(item)) {
         // Older Xtream history rows name an episode rather than its series.
+        const modes = positions.series.get(id);
         const started =
-            positions.series.has(id) ||
+            (modes !== undefined &&
+                (item.sourceType !== 'stalker' ||
+                    modes.has(null) ||
+                    modes.has(stalkerSeriesMode(item)))) ||
             (item.sourceType === 'xtream' && positions.episodes.has(id));
         return started
             ? { watchState: resolvePortalSeriesWatchState(true) }
