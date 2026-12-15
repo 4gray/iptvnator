@@ -6,6 +6,9 @@ import type {
 } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { LazySnackBar } from '../lazy-snack-bar/lazy-snack-bar';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Notifications');
 
 export type NotificationVariant = 'success' | 'info' | 'error';
 
@@ -140,7 +143,7 @@ export class NotificationService {
         try {
             snackBar = await this.lazySnackBar.resolve();
         } catch (error) {
-            console.error('Could not open the notification:', error);
+            logger.error('Could not open the notification:', error);
             return null;
         }
         if (options.signal?.aborted) return null;
@@ -247,7 +250,7 @@ export class NotificationService {
         try {
             component = await this.loadActionToast();
         } catch (error) {
-            console.error('Could not open the notification:', error);
+            logger.error('Could not open the notification:', error);
         }
         // A newer toast was requested while the chunk loaded: it wins, so
         // this one must not replace it (a source removal's Undo, say).

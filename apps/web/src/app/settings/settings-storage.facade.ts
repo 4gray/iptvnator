@@ -34,6 +34,9 @@ import {
     NO_WATCHED_DOWNLOADS,
     type WatchedDownloads,
 } from './settings-storage-watched';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Storage');
 
 /** Free pages worth a rewrite of the whole file right after a clean-up. */
 export const STORAGE_AUTO_COMPACT_MIN_BYTES = 32 * 1024 * 1024;
@@ -273,7 +276,7 @@ export class SettingsStorageFacade {
             }
             this.reportFreed(before);
         } catch (error) {
-            console.error('[Storage] Clean-up failed:', error);
+            logger.error('Clean-up failed:', error);
             this.notifications.error('SETTINGS.STORAGE.CLEAR_FAILED');
         } finally {
             this.busy.set(null);
@@ -325,7 +328,7 @@ export class SettingsStorageFacade {
             await this.measure();
             return result ?? null;
         } catch (error) {
-            console.error('[Storage] Compaction failed:', error);
+            logger.error('Compaction failed:', error);
             return null;
         }
     }
@@ -367,7 +370,7 @@ export class SettingsStorageFacade {
                 new Map(sources.map((id, index) => [id, positions[index]]))
             );
         } catch (error) {
-            console.error('[Storage] Reading watch progress failed:', error);
+            logger.error('Reading watch progress failed:', error);
             return NO_WATCHED_DOWNLOADS;
         }
     }
@@ -385,7 +388,7 @@ export class SettingsStorageFacade {
             this.watched.set(await this.findWatched());
             return usage;
         } catch (error) {
-            console.error('[Storage] Measuring disk usage failed:', error);
+            logger.error('Measuring disk usage failed:', error);
             return null;
         }
     }

@@ -20,6 +20,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DeferredExternalSessions } from './parental-lock-external-sessions.deferred';
 import { PlaybackKeepAwakeService } from './playback-keep-awake.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Parental lock');
 
 const XTREAM_ROUTE =
     /^\/workspace\/xtreams\/([^/?#]+)\/(live|vod|series)(?:\/(\d+))?/;
@@ -131,7 +134,7 @@ export class ParentalLockEnforcementService {
         this.applyChain = this.applyChain
             .then(() => this.apply())
             .catch((error) => {
-                console.error(
+                logger.error(
                     'Failed to apply the parental lock change.',
                     error
                 );
@@ -296,7 +299,7 @@ export class ParentalLockEnforcementService {
             // the Stalker route. Its route session clears the selection and
             // the live layout stops playback on the way out, so no locked
             // channel keeps playing; the Xtream step still runs afterwards.
-            console.error(
+            logger.error(
                 'The parental lock Stalker step could not be loaded.',
                 error
             );

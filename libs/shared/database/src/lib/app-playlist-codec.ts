@@ -6,6 +6,9 @@
  */
 import { mergeDocumentMeta } from './playlist-document-meta-table';
 import * as schema from './schema';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB');
 
 export const PLAYLIST_TYPES = {
     XTREAM: 'xtream',
@@ -56,7 +59,7 @@ export function parseJsonValue<T>(
     } catch (error) {
         // The parser's message quotes the stored text, which can hold
         // portal credentials; the error name is enough to diagnose.
-        console.warn(
+        logger.warn(
             'Failed to parse JSON value from DB:',
             error instanceof Error ? error.name : typeof error
         );

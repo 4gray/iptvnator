@@ -182,6 +182,7 @@ describe('PlaylistOpenRequestService', () => {
         await settle();
 
         expect(log).toHaveBeenCalledWith(
+            '[Playlists]',
             'Failed to open a playlist file:',
             expect.objectContaining({
                 message: expect.stringContaining('chunk unavailable'),
@@ -215,6 +216,7 @@ describe('PlaylistOpenRequestService', () => {
         await settle();
 
         expect(log).toHaveBeenCalledWith(
+            '[Playlists]',
             'Failed to open a playlist file:',
             expect.objectContaining({
                 message: 'NG0201: No provider found for file importer',

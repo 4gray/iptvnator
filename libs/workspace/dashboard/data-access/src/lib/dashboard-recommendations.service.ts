@@ -32,6 +32,9 @@ import {
     toCandidates,
     trustedReleaseYear,
 } from './dashboard-recommendations.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 interface LoadedRecommendations {
     candidates: readonly RecommendationCandidate[];
@@ -229,7 +232,7 @@ export class DashboardRecommendationsService {
                 }
             }
         } catch (error) {
-            console.warn('Dashboard recommendations load failed:', error);
+            logger.warn('Dashboard recommendations load failed:', error);
         } finally {
             this.loading.set(false);
         }

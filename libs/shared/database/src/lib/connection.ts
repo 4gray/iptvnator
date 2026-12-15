@@ -43,6 +43,7 @@ import Database from 'better-sqlite3';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import {
+    createLogger,
     redactSensitiveData,
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
@@ -55,6 +56,8 @@ import {
     registerEpgChannelKeyFoldFunction,
     registerEpgTimestampFunction,
 } from './epg-time';
+
+const logger = createLogger('DB');
 
 export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
     $client: Database.Database;
@@ -94,10 +97,12 @@ function isSqlTraceEnabled(): boolean {
 
 function traceSql(scope: string, message: string, payload?: unknown): void {
     if (payload === undefined) {
+        // eslint-disable-next-line no-console -- opt-in trace sink: E2E and CDP tooling parse the bare `[IPTVnator Trace]` line; the payload is redacted below
         console.log(`[IPTVnator Trace][${scope}] ${message}`);
         return;
     }
 
+    // eslint-disable-next-line no-console -- opt-in trace sink, see above
     console.log(
         `[IPTVnator Trace][${scope}] ${message} ${JSON.stringify(
             redactSensitiveData(payload)
@@ -651,7 +656,7 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `Xtream added timestamp normalization failed (continuing): ${message}`
         );
     }
@@ -722,7 +727,7 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `EPG program source URL backfill failed (continuing): ${message}`
         );
     }
@@ -749,7 +754,7 @@ function runMigrationStatements(
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Migration failed (continuing): ${compactStmt} :: ${message}`
             );
         }
@@ -778,11 +783,11 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
             sqliteDb.prepare(TMDB_METADATA_INDEX_SQL).run();
         });
         rebuild();
-        console.log(
-            '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
+        logger.info(
+            'Rebuilt tmdb_metadata cache with widened media_type CHECK'
         );
     } catch (error) {
-        console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
+        logger.warn('tmdb_metadata CHECK widening failed:', error);
     }
 }
 
@@ -867,7 +872,7 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
             );
         }
@@ -991,9 +996,9 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
         });
 
         rebuild();
-        console.log('[DB] Rebuilt downloads table with local ownership schema');
+        logger.info('Rebuilt downloads table with local ownership schema');
     } catch (error) {
-        console.warn('[DB] downloads ownership migration failed:', error);
+        logger.warn('downloads ownership migration failed:', error);
     }
 }
 
@@ -1048,10 +1053,7 @@ function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
             })
             .immediate();
     } catch (error) {
-        console.warn(
-            '[DB] Dropping the unused EPG programme index failed:',
-            error
-        );
+        logger.warn('Dropping the unused EPG programme index failed:', error);
     }
 }
 

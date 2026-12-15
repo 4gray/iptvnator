@@ -84,6 +84,9 @@ import {
     storedDashboardPlaybackPositionForItem,
     seriesPlaybackPositionMapKey,
 } from './dashboard-playback-positions';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 export type { DashboardContentKind };
 
@@ -551,10 +554,7 @@ export class DashboardDataService {
                 if (epoch === this.profileEpoch())
                     this.xtreamGlobalRecentItems.set(recentItems);
             } catch (err) {
-                console.warn(
-                    '[DashboardData] Failed to reload PWA recent items',
-                    err
-                );
+                logger.warn('Failed to reload PWA recent items', err);
             } finally {
                 this.finishRecentLoad(epoch);
             }
@@ -570,10 +570,7 @@ export class DashboardDataService {
                 this.xtreamGlobalRecentItems.set(normalized);
         } catch (err) {
             if (epoch !== this.profileEpoch()) return;
-            console.warn(
-                '[DashboardData] Failed to reload global recent items',
-                err
-            );
+            logger.warn('Failed to reload global recent items', err);
             this.xtreamGlobalRecentItems.set([]);
         } finally {
             this.finishRecentLoad(epoch);
@@ -661,10 +658,7 @@ export class DashboardDataService {
             const items = await this.getXtreamRecentlyAddedItems(limit);
             this.xtreamRecentlyAddedItemsState.set(items);
         } catch (err) {
-            console.warn(
-                '[DashboardData] Failed to reload Xtream recently added items',
-                err
-            );
+            logger.warn('Failed to reload Xtream recently added items', err);
             this.xtreamRecentlyAddedItemsState.set([]);
         } finally {
             this.xtreamRecentlyAddedLoadingState.set(false);
@@ -690,10 +684,7 @@ export class DashboardDataService {
                 this.xtreamGlobalFavorites.set(normalized);
         } catch (err) {
             if (epoch !== this.profileEpoch()) return;
-            console.warn(
-                '[DashboardData] Failed to reload global favorites',
-                err
-            );
+            logger.warn('Failed to reload global favorites', err);
             this.xtreamGlobalFavorites.set([]);
         }
     }
@@ -861,8 +852,8 @@ export class DashboardDataService {
                 try {
                     items = await this.loadM3uPlaylistFavorites(playlist);
                 } catch (err) {
-                    console.warn(
-                        '[DashboardData] Failed to load M3U favorites for playlist',
+                    logger.warn(
+                        'Failed to load M3U favorites for playlist',
                         playlist._id,
                         err
                     );
@@ -1249,8 +1240,8 @@ export class DashboardDataService {
                 this.playlistsService.getM3uFavoriteChannels(playlistMeta._id)
             );
         } catch (err) {
-            console.warn(
-                '[DashboardData] Failed to load resolved M3U favorites, falling back to full playlist payload',
+            logger.warn(
+                'Failed to load resolved M3U favorites, falling back to full playlist payload',
                 err
             );
             return null;

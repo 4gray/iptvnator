@@ -8,6 +8,9 @@ import {
 } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { firstValueFrom } from 'rxjs';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist info');
 
 type DesktopFileSaveBridge = Pick<
     typeof window.electron,
@@ -62,7 +65,7 @@ export class PlaylistInfoFileActions {
 
                 return;
             } catch (error) {
-                console.error('Failed to export playlist:', error);
+                logger.error('Failed to export playlist:', error);
                 this.notifications.error(
                     'HOME.PLAYLISTS.INFO_DIALOG.EXPORT_PLAYLIST_FAILED'
                 );
