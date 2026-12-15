@@ -15,8 +15,7 @@ export function resolveBackendUrl(
 }
 
 export function getRuntimeBackendUrl(): string {
-    if (sourceConnection() && !globalThis.window?.electron)
-        return sourceConnection()!.apiUrl;
+    if (sourceConnection() && !globalThis.window?.electron) return sourceConnection()!.apiUrl;
     return resolveBackendUrl(
         globalThis.window?.__IPTVNATOR_CONFIG__,
         AppConfig.BACKEND_URL
