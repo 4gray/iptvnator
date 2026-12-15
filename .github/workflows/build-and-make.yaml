@@ -675,8 +675,10 @@ jobs:
                       'tools/embedded-mpv/build-macos-runtime.mjs',
                       'tools/embedded-mpv/download-pinned-source.mjs',
                       'tools/embedded-mpv/macos-source-patches.mjs',
+                      'tools/embedded-mpv/macos-runtime-symbols.mjs',
                       'tools/embedded-mpv/patches/mpv/0001-ao_coreaudio-cleanup-ao-on-init-failure.patch',
                       'tools/embedded-mpv/patches/mpv/0002-ao_coreaudio-register-hotplug-after-successful-audiounit-init.patch',
+                      'tools/embedded-mpv/patches/mpv/0003-meson-build-utils-mac-for-apple-audio-outputs.patch',
                       'tools/embedded-mpv/stage-macos-runtime.mjs'
                     );
                     try {
@@ -752,6 +754,14 @@ jobs:
               run: |
                   set -euo pipefail
 
+                  # On macos-15-intel the Python that meson depends on collides with
+                  # the preinstalled Python.framework symlinks in /usr/local/bin, and
+                  # its failed `brew link` fails the step. `--overwrite` only applies
+                  # to formulae named on the command line, so install it first.
+                  meson_python="$(env -u GH_TOKEN brew deps meson | grep -E '^python@' || true)"
+                  if [ -n "${meson_python}" ]; then
+                      env -u GH_TOKEN brew install --overwrite ${meson_python}
+                  fi
                   env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz
 
                   RUNTIME_PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${{ matrix.embedded_mpv_arch }}/prefix"
