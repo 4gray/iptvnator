@@ -289,7 +289,7 @@ export class HistorySyncRuntime {
                     : 'disabled'
             );
             this.error.set(false);
-            if (this.changes.take()) await this.publish();
+            await this.changes.publish(() => this.publish());
         } catch {
             // A refresh of the profile just left says nothing about this one.
             if (historyEnabled() && activePersonalScope() === scope) {

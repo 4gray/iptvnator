@@ -14,11 +14,16 @@ export function syncChangeFlag(eventName: string) {
         mark(): void {
             dirty = true;
         },
-        /** True once per change, so the caller repaints only when needed. */
-        take(): boolean {
-            const changed = dirty;
+        /** Repaint once per change; a failed repaint is retried next time. */
+        async publish(repaint: () => Promise<unknown>): Promise<void> {
+            if (!dirty) return;
             dirty = false;
-            return changed;
+            try {
+                await repaint();
+            } catch (error) {
+                dirty = true;
+                throw error;
+            }
         },
     };
 }

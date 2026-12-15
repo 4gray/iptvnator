@@ -235,7 +235,7 @@ export class FavoritesSyncRuntime {
             if (!summary || client.options.profileActive?.() === false) return;
             this.lastSync.set(new Date());
             this.state.set(summary.state);
-            if (this.changes.take()) await this.publish();
+            await this.changes.publish(() => this.publish());
         } catch (error) {
             if (
                 favoritesEnabled() &&
