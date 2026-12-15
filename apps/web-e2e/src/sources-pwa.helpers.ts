@@ -282,7 +282,20 @@ export function expectNoElectronDbRuntimeErrors(errors: RuntimeErrors): void {
 }
 
 async function openAddPlaylistDialog(page: Page): Promise<void> {
-    await page.locator('[data-test-id="header-add-source"]').click();
+    const header = page.locator('[data-test-id="header-add-source"]');
+    // Touch phones add a source from the tab bar's More menu instead.
+    const tabBarMore = page.locator('[data-test-id="workspace-tab-bar-more"]');
+    await expect(header.or(tabBarMore).filter({ visible: true })).toHaveCount(
+        1
+    );
+    if (await header.isVisible()) {
+        await header.click();
+    } else {
+        await tabBarMore.click();
+        await page
+            .locator('[data-test-id="workspace-tab-bar-add-source"]')
+            .click();
+    }
     await expect(page.locator('mat-dialog-container')).toBeVisible();
 }
 

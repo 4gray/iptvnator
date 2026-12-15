@@ -140,6 +140,18 @@
         </div>
     </div>
 
+    <!-- Touch phones: the rail's links move to a bottom bar within thumb
+         reach (the rail itself is hidden there, see the stylesheet). -->
+    <app-workspace-shell-tab-bar
+        [attr.inert]="drawerOpen ? '' : null"
+        [workspaceLinks]="facade.workspaceLinks()"
+        [primaryContextLinks]="facade.primaryContextLinks()"
+        [secondaryContextLinks]="facade.secondaryContextLinks()"
+        [selectedSection]="facade.currentSection()"
+        [isSettingsRoute]="facade.isSettingsRoute()"
+        (addSourceRequested)="facade.openAddPlaylistDialog()"
+    />
+
     <!-- The dock only exists while an external player (MPV, VLC) session
          is tracked, so it loads with the first such session. -->
     @if (facade.showExternalPlaybackBar()) {

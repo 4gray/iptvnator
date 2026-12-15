@@ -1,0 +1,100 @@
+<nav class="tab-bar" data-test-id="workspace-tab-bar">
+    @for (link of split().tabs; track link.path.join('/')) {
+        @let active = isActive(link);
+        <a
+            class="tab-bar__tab"
+            [class.is-active]="active"
+            [routerLink]="link.path"
+            [attr.aria-current]="active ? 'page' : null"
+        >
+            <span class="tab-bar__pill" aria-hidden="true">
+                <mat-icon>{{ icon(link) }}</mat-icon>
+            </span>
+            @let shortKey = shortLabelKey(link);
+            <span class="tab-bar__label">{{
+                shortKey ? (shortKey | translate) : link.tooltip
+            }}</span>
+        </a>
+    }
+    <button
+        type="button"
+        class="tab-bar__tab"
+        data-test-id="workspace-tab-bar-more"
+        [class.is-active]="moreActive()"
+        [matMenuTriggerFor]="moreMenu"
+    >
+        <span class="tab-bar__pill" aria-hidden="true">
+            <mat-icon>more_horiz</mat-icon>
+            @if (serverNeedsAttention()) {
+                <span class="tab-bar__dot"></span>
+            }
+        </span>
+        <span class="tab-bar__label">{{
+            'WORKSPACE.SHELL.TAB_BAR_MORE' | translate
+        }}</span>
+    </button>
+</nav>
+
+<mat-menu
+    #moreMenu="matMenu"
+    yPosition="above"
+    xPosition="before"
+    class="tab-bar-more-menu"
+>
+    @for (link of split().more; track link.path.join('/')) {
+        <a
+            mat-menu-item
+            [routerLink]="link.path"
+            [class.is-active]="isActive(link)"
+        >
+            <mat-icon aria-hidden="true">{{ icon(link) }}</mat-icon>
+            <span>{{ link.tooltip }}</span>
+        </a>
+    }
+    <button
+        type="button"
+        mat-menu-item
+        data-test-id="workspace-tab-bar-add-source"
+        (click)="addSourceRequested.emit()"
+    >
+        <mat-icon aria-hidden="true">add</mat-icon>
+        <span>{{ 'WORKSPACE.SHELL.ADD_PLAYLIST' | translate }}</span>
+    </button>
+    @if (switcher?.available() && (switcher?.others()?.length ?? 0) > 0) {
+        @for (profile of switcher?.others() ?? []; track profile.id) {
+            <button
+                type="button"
+                mat-menu-item
+                (click)="switcher?.choose(profile.id)"
+            >
+                <span
+                    class="tab-bar-more-menu__avatar"
+                    aria-hidden="true"
+                    [style.background-color]="profile.colour"
+                    [style.color]="profile.textColour"
+                    >{{ profile.glyph }}</span
+                >
+                <span>{{
+                    'PROFILES.SWITCHER.BUTTON'
+                        | translate: { name: profile.name }
+                }}</span>
+            </button>
+        }
+    }
+    @if (serverState() !== 'inactive') {
+        <a mat-menu-item routerLink="/workspace/settings/server">
+            <mat-icon aria-hidden="true">{{
+                serverNeedsAttention() ? 'cloud_off' : 'dns'
+            }}</mat-icon>
+            <span>{{ serverLabelKey() | translate }}</span>
+        </a>
+    }
+    <a
+        mat-menu-item
+        routerLink="/workspace/settings"
+        [class.is-active]="isSettingsRoute()"
+    >
+        <mat-icon aria-hidden="true">settings</mat-icon>
+        <span>{{ 'WORKSPACE.SHELL.RAIL_SETTINGS' | translate }}</span>
+    </a>
+</mat-menu>

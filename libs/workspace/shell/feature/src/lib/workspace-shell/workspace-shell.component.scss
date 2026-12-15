@@ -269,3 +269,53 @@ app-workspace-shell-context-sidebar {
         grid-row: 4;
     }
 }
+
+// Touch phones: the links leave the top rail for a bottom tab bar within
+// thumb reach, so one header row is the only chrome above the content.
+// Narrow desktop windows (a mouse) keep the top rail and its window
+// controls. Above this the tab bar is not shown at all.
+app-workspace-shell-tab-bar {
+    display: none;
+}
+
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    .workspace-shell {
+        grid-template-rows: 56px minmax(0, 1fr) auto auto;
+    }
+
+    app-workspace-shell-rail {
+        display: none;
+    }
+
+    app-workspace-shell-header {
+        grid-row: 1;
+    }
+
+    .workspace-body {
+        grid-row: 2;
+    }
+
+    .workspace-now-playing {
+        grid-row: 3;
+    }
+
+    app-workspace-shell-tab-bar {
+        display: block;
+        grid-column: 1;
+        grid-row: 4;
+    }
+}
+
+// The installed app draws under the status bar: the header, now the top
+// row, keeps the spacing the rail used to hold.
+@media #{bp.width-below(phone)} and (pointer: coarse) and (display-mode: standalone) {
+    .workspace-shell {
+        grid-template-rows:
+            calc(56px + env(safe-area-inset-top, 0px))
+            minmax(0, 1fr) auto auto;
+    }
+
+    app-workspace-shell-header {
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+}

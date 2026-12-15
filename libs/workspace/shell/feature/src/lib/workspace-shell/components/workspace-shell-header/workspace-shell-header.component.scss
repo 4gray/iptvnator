@@ -568,3 +568,11 @@
     background: var(--app-selection-surface);
     color: var(--app-selection-color);
 }
+
+// Touch phones add a source from the tab bar's More menu: the header keeps
+// its width for the switcher and the search field.
+@media #{bp.width-below(phone)} and (pointer: coarse) {
+    [data-test-id='header-add-source'] {
+        display: none;
+    }
+}
