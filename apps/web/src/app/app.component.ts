@@ -36,7 +36,7 @@ import {
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
 import { AppDateLocaleService } from './app-date-locales';
-import { SettingsService } from './services/settings.service';
+import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';

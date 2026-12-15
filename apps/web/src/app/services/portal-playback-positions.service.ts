@@ -1,5 +1,5 @@
 import type { PlaybackPositionResetScope } from '@iptvnator/shared/interfaces';
-import { activityEnabled } from './activity-consent';
+import { activityEnabled } from '@iptvnator/workspace/runtime/data-access';
 import {
     activePersonalScope,
     requirePlaybackPersonalScope,

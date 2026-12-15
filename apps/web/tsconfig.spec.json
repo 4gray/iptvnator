@@ -36,6 +36,9 @@
         "../../libs/playback/util/src/**/*.d.ts",
         "../../libs/playlist/m3u/feature-player/src/**/*.test.ts",
         "../../libs/playlist/m3u/feature-player/src/**/*.spec.ts",
-        "../../libs/playlist/m3u/feature-player/src/**/*.d.ts"
+        "../../libs/playlist/m3u/feature-player/src/**/*.d.ts",
+        "../../libs/workspace/runtime/data-access/src/**/*.test.ts",
+        "../../libs/workspace/runtime/data-access/src/**/*.spec.ts",
+        "../../libs/workspace/runtime/data-access/src/**/*.d.ts"
     ]
 }

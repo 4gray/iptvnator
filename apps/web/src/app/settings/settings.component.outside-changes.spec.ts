@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { EpgSourceReconciliationError } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
-import { SettingsStore } from '../services/settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsComponent } from './settings.component';
 import {
     configureSettingsComponentTestBed,

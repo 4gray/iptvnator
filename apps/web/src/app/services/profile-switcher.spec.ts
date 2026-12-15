@@ -1,5 +1,4 @@
 import type { WritableSignal } from '@angular/core';
-import { fileURLToPath } from 'node:url';
 import { EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -8,19 +7,28 @@ import { ParentalLockService } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
 import { ProfileChoiceService } from '../profiles/profile-choice.service';
-import { ADULT_ID, fakeRuntime, KIDS_ID } from '../profiles/profiles.stub';
-import { ProfileSwitchService } from './profile-switch.service';
-import { ProfilesRuntime } from './profiles-runtime';
+import {
+    ADULT_ID,
+    fakeRuntime,
+    KIDS_ID,
+} from '@iptvnator/workspace/runtime/data-access/testing';
+import {
+    ProfileSwitchService,
+    ProfilesRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
+import * as runtimeLibrary from '@iptvnator/workspace/runtime/data-access';
 
 const fake = fakeRuntime();
 
 jest.unstable_mockModule('@iptvnator/services/source-sync/connection', () => ({
     sourceConnection: () => ({ url: 'https://server.test' }),
 }));
-jest.unstable_mockModule(
-    fileURLToPath(new URL('./profiles-runtime.providers.ts', import.meta.url)),
-    () => ({ loadProfilesRuntime: async () => fake.runtime })
-);
+// The subject imports the library after this mock, so it sees the stub
+// loader; the spec's own imports above keep the real one.
+jest.unstable_mockModule('@iptvnator/workspace/runtime/data-access', () => ({
+    ...runtimeLibrary,
+    loadProfilesRuntime: async () => fake.runtime,
+}));
 const { profileSwitcherFactory } = await import('./profile-switcher');
 
 describe('profileSwitcherFactory: kids profile without a parental PIN', () => {
@@ -92,7 +100,10 @@ describe('profileSwitcherFactory: what the rail shows while a switch is running'
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: { navigate: jest.fn() } },
-                { provide: NotificationService, useValue: { error: jest.fn() } },
+                {
+                    provide: NotificationService,
+                    useValue: { error: jest.fn() },
+                },
                 { provide: MatDialog, useValue: { open: jest.fn() } },
                 { provide: ProfilesRuntime, useValue: fake.runtime },
                 { provide: ProfileSwitchService, useValue: { apply } },
@@ -132,7 +143,10 @@ describe('profileSwitcherFactory: availability and navigation', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: { navigate } },
-                { provide: NotificationService, useValue: { error: jest.fn() } },
+                {
+                    provide: NotificationService,
+                    useValue: { error: jest.fn() },
+                },
             ],
         });
         return runInInjectionContext(
@@ -147,7 +161,8 @@ describe('profileSwitcherFactory: availability and navigation', () => {
         expect(switcher.active()).toBeNull();
         expect(switcher.others()).toEqual([]);
         await new Promise((resolve) => setTimeout(resolve, 0));
-        const capable = fake.runtime.capable as unknown as WritableSignal<boolean>;
+        const capable = fake.runtime
+            .capable as unknown as WritableSignal<boolean>;
         expect(switcher.available()).toBe(true);
         capable.set(false);
         expect(switcher.available()).toBe(false);
@@ -157,7 +172,10 @@ describe('profileSwitcherFactory: availability and navigation', () => {
     it('opens Settings > Profiles on manage', () => {
         navigate.mockClear();
         build().manage();
-        expect(navigate).toHaveBeenCalledWith(['/workspace/settings', 'profiles']);
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace/settings',
+            'profiles',
+        ]);
     });
 
     it('ignores a choice for an unknown profile', async () => {

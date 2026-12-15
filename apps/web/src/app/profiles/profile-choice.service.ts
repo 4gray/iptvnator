@@ -3,8 +3,10 @@ import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
-import { ProfilesRuntime } from '../services/profiles-runtime';
-import { loadProfileSwitch } from '../services/profiles-runtime.providers';
+import {
+    ProfilesRuntime,
+    loadProfileSwitch,
+} from '@iptvnator/workspace/runtime/data-access';
 import { ProfilePinDialogComponent } from './profile-pin-dialog.component';
 
 /**

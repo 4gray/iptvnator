@@ -1,5 +1,6 @@
 import { AppConfig } from '../../environments/environment';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
+import { isAndroidShellRuntime } from '@iptvnator/workspace/runtime/data-access';
 
 export interface IptvnatorRuntimeConfig {
     readonly BACKEND_URL?: string;
@@ -14,7 +15,8 @@ export function resolveBackendUrl(
 }
 
 export function getRuntimeBackendUrl(): string {
-    if (sourceConnection() && !globalThis.window?.electron) return sourceConnection()!.apiUrl;
+    if (sourceConnection() && !globalThis.window?.electron)
+        return sourceConnection()!.apiUrl;
     return resolveBackendUrl(
         globalThis.window?.__IPTVNATOR_CONFIG__,
         AppConfig.BACKEND_URL
@@ -25,21 +27,6 @@ export interface ServiceWorkerRuntimeContext {
     readonly electronBridge?: unknown;
     readonly protocol?: string;
     readonly tvShell?: boolean;
-}
-
-/** The native bridge exists at document start, before the layout script adds CSS classes. */
-export function isAndroidShellRuntime(): boolean {
-    const scope = globalThis.window as
-        | (Window & { TvShell?: { postMessage?: unknown } })
-        | undefined;
-    if (!scope) return false;
-    const classes = scope.document.documentElement.classList;
-    return (
-        typeof scope.TvShell?.postMessage === 'function' ||
-        'HostedAccessApi' in scope ||
-        classes.contains('android-tv-shell') ||
-        classes.contains('tv-shell')
-    );
 }
 
 function getDefaultServiceWorkerRuntimeContext(): ServiceWorkerRuntimeContext {

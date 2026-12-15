@@ -24,7 +24,7 @@ import { UpdateChannelOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
-import { PwaUpdateService } from '../services/pwa-update.service';
+import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 
 interface SettingsUpdateStatusChip {
     readonly labelKey: string;

@@ -22,10 +22,10 @@ import { ProfileAvatarComponent } from '../profiles/profile-avatar.component';
 import {
     readProfilesStart,
     type ProfilesStartPreference,
-} from '../services/profiles-preferences';
-import { ProfileSeparationService } from '../services/profiles-separation';
-import { loadProfilesRuntime } from '../services/profiles-runtime.providers';
-import type { ProfilesRuntime } from '../services/profiles-runtime';
+    ProfileSeparationService,
+    loadProfilesRuntime,
+    type ProfilesRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 import { SettingsProfilesFacade } from './settings-profiles.facade';
 
 /** Settings → Profiles: acts at once, no save bar. Shown only while the profiles UI is on. */

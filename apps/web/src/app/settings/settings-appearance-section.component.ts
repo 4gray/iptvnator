@@ -28,11 +28,11 @@ import {
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
 import { map, startWith, switchMap } from 'rxjs';
-import { SettingsService } from '../services/settings.service';
 import {
+    SettingsService,
     deriveThemeAccentTokens,
     readThemeAccentSurfaces,
-} from '../services/theme-accent-tokens';
+} from '@iptvnator/workspace/runtime/data-access';
 import { SETTINGS_THEME_ACCENT_OPTIONS } from './settings-options';
 import { CoverSizeOption, ThemeOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';

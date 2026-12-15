@@ -153,6 +153,12 @@
             "@iptvnator/workspace/shell/feature/sources": [
                 "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
             ],
+            "@iptvnator/workspace/runtime/data-access": [
+                "libs/workspace/runtime/data-access/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access/testing": [
+                "libs/workspace/runtime/data-access/src/testing.ts"
+            ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
             ],

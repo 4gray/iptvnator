@@ -8,8 +8,10 @@ import {
 import { DialogService } from '@iptvnator/ui/components';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { MockProvider } from 'ng-mocks';
-import { SettingsStore } from '../services/settings-store.service';
-import { SettingsService } from '../services/settings.service';
+import {
+    SettingsStore,
+    SettingsService,
+} from '@iptvnator/workspace/runtime/data-access';
 import { SettingsEpgFacade } from './settings-epg.facade';
 import { SettingsFormFacade } from './settings-form.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';

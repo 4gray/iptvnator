@@ -4,7 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { FavoriteEntry } from '@iptvnator/shared/interfaces/favorites-sync';
-import type { FavoritesSyncRuntime } from '../services/favorites-sync-runtime';
+import type { FavoritesSyncRuntime } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsFavoritesSectionComponent } from './settings-favorites-section.component';
 
 describe('identifiable per-item favorite conflicts', () => {

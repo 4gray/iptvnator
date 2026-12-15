@@ -9,7 +9,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { SettingsAboutSectionComponent } from './settings-about-section.component';
 import { SETTINGS_UPDATE_CHANNEL_OPTIONS } from './settings-options';
-import { PwaUpdateService } from '../services/pwa-update.service';
+import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 
 function getButton(
     fixture: ComponentFixture<SettingsAboutSectionComponent>,

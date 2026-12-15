@@ -6,7 +6,7 @@ import {
     fakeRuntime,
     KIDS_ID,
     syntheticProfile,
-} from '../profiles/profiles.stub';
+} from './test-stubs/profiles.stub';
 import { ProfilesKidsLock } from './profiles-kids-lock';
 import { readKidsLast, writeKidsLast } from './profiles-preferences';
 import { ProfilesRuntime } from './profiles-runtime';

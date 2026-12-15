@@ -11,13 +11,15 @@ import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { TranslateModule } from '@ngx-translate/core';
-import { activityConsentKey } from '../services/activity-consent';
-import { loadActivityRuntime } from '../services/activity-sync.providers';
+import {
+    activityConsentKey,
+    loadActivityRuntime,
+    type ActivitySyncRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 import {
     activityAddressKey,
     type ActivityAddress,
 } from '@iptvnator/shared/interfaces/activity-sync';
-import type { ActivitySyncRuntime } from '../services/activity-sync-runtime';
 
 @Component({
     selector: 'app-settings-activity-section',

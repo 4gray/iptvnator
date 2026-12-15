@@ -18,9 +18,11 @@ import {
     ok,
     PIN_ID,
     syntheticProfile,
-} from '../profiles/profiles.stub';
-import { ProfileSeparationService } from '../services/profiles-separation';
-import { ProfilesRuntime } from '../services/profiles-runtime';
+} from '@iptvnator/workspace/runtime/data-access/testing';
+import {
+    ProfileSeparationService,
+    ProfilesRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 import { SettingsProfilesSectionComponent } from './settings-profiles-section.component';
 
 const NAS = 'synthetic-nas';

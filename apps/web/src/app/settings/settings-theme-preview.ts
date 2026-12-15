@@ -4,7 +4,7 @@ import {
     Theme,
     ThemeAccent,
 } from '@iptvnator/shared/interfaces';
-import type { SettingsService } from '../services/settings.service';
+import type { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 
 /** Saved settings or the form's value, whose controls may hold `null`. */
 interface AppearanceValues {

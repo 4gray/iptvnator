@@ -6,7 +6,7 @@ import {
 } from '@iptvnator/epg/data-access';
 import { DialogService } from '@iptvnator/ui/components';
 import { TranslateService } from '@ngx-translate/core';
-import { SettingsStore } from '../services/settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsFormFacade } from './settings-form.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
 import { createLogger } from '@iptvnator/shared/logging';

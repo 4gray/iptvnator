@@ -1,4 +1,9 @@
-import { favoritesConsentKey } from '../services/favorites-consent';
+import {
+    favoritesConsentKey,
+    loadFavoritesRuntime,
+    type FavoritesSyncRuntime,
+    type FavoritesImportPreview,
+} from '@iptvnator/workspace/runtime/data-access';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -11,16 +16,11 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
-import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
 import {
     favoriteAddressKey,
     type FavoriteAddress,
     type FavoriteEntry,
 } from '@iptvnator/shared/interfaces/favorites-sync';
-import type {
-    FavoritesSyncRuntime,
-    FavoritesImportPreview,
-} from '../services/favorites-sync-runtime';
 @Component({
     selector: 'app-settings-favorites-section',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -71,7 +71,8 @@ export class SettingsFavoritesSectionComponent {
         // Enabling must not silently empty the list: offer the local
         // favorites for import before any upload can happen.
         await this.previewImport();
-        if (!this.count() && !this.preview()?.unresolved) this.preview.set(null);
+        if (!this.count() && !this.preview()?.unresolved)
+            this.preview.set(null);
     }
     async previewImport() {
         await this.action(async () =>

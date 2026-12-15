@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { SettingsActivitySectionComponent } from './settings-activity-section.component';
-import type { ActivitySyncRuntime } from '../services/activity-sync-runtime';
+import type { ActivitySyncRuntime } from '@iptvnator/workspace/runtime/data-access';
 
 describe('activity consent checkbox', () => {
     it('restores the unchecked state after a failed enable attempt', async () => {

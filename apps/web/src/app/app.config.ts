@@ -1,7 +1,11 @@
 import { HISTORY_PLAYLIST_BRIDGE } from '@iptvnator/services/history-events';
-import { historyPlaylistBridgeFactory } from './services/history-sync.providers';
+import {
+    historyPlaylistBridgeFactory,
+    favoritesPlaylistBridgeFactory,
+    activityDataSourceFactory,
+    activityEventsFactory,
+} from '@iptvnator/workspace/runtime/data-access';
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
-import { favoritesPlaylistBridgeFactory } from './services/favorites-sync.providers';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     HttpClient,
@@ -50,10 +54,6 @@ import { ElectronService } from './services/electron.service';
 import { ExternalPlaybackService } from './services/external-playback.service';
 import { PlayerService } from './services/player.service';
 import { provideParentalLockPrompt } from './services/parental-lock-prompt.service';
-import {
-    activityDataSourceFactory,
-    activityEventsFactory,
-} from './services/activity-sync.providers';
 import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';

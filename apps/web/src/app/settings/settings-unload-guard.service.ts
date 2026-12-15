@@ -1,5 +1,5 @@
 import { inject, Injectable, OnDestroy } from '@angular/core';
-import { AppUpdateInstallService } from '../services/app-update-install.service';
+import { AppUpdateInstallService } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsForm } from './settings-form.utils';
 
 export interface SettingsUnloadGuardHost {

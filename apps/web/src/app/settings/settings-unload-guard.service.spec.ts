@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
-import { AppUpdateInstallService } from '../services/app-update-install.service';
+import { AppUpdateInstallService } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsForm } from './settings-form.utils';
 import {
     SettingsUnloadGuardHost,
