@@ -69,6 +69,10 @@ async function expectInlineSeriesEpisodes(page: Page): Promise<void> {
         page.getByRole('tab', { name: 'Season 1', exact: true })
     ).toBeVisible({ timeout: 10_000 });
     await expect(
+        page.getByRole('tab', { name: 'Season 3', exact: true })
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(
         page.getByRole('heading', { name: 'Episode 1', exact: true })
     ).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.episode-item')).toHaveCount(3);
 }
