@@ -219,4 +219,15 @@ describe('PwaUpdateService', () => {
         expect(versions.observed).toBe(false);
         expect(unrecoverable.observed).toBe(false);
     });
+
+    it('names the translation key for each notice', () => {
+        const service = TestBed.inject(PwaUpdateService);
+        expect(service.noticeMessage()).toBe('');
+        failed();
+        expect(service.noticeMessage()).toBe('PWA_UPDATE_FAILED');
+        ready();
+        expect(service.noticeMessage()).toBe('PWA_UPDATE_READY');
+        unrecoverable.next({ reason: 'Synthetic hash mismatch' });
+        expect(service.noticeMessage()).toBe('PWA_RELOAD_REQUIRED');
+    });
 });
