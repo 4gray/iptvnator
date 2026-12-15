@@ -25,6 +25,19 @@ updates:
           - dependency-name: electron
             update-types:
                 - version-update:semver-major
+          # Majors below need hand migrations, not lockfile bumps:
+          # Video.js 10 is a rewrite (decided per release), Tailwind 4
+          # drops Sass and @tailwind directives used by apps/web, and
+          # ngx-translate core and http-loader must move together.
+          - dependency-name: video.js
+            update-types:
+                - version-update:semver-major
+          - dependency-name: tailwindcss
+            update-types:
+                - version-update:semver-major
+          - dependency-name: '@ngx-translate/*'
+            update-types:
+                - version-update:semver-major
       groups:
           nx-version-updates:
               applies-to: version-updates
