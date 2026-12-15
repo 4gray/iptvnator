@@ -147,13 +147,16 @@ describe('StalkerSessionService portal identity', () => {
 
             try {
                 await owner;
+                if (repair) {
+                    await repair.drained;
+                    service.completePortalRepairDiscovery(repair);
+                }
                 await expect(sibling).resolves.toMatchObject({
                     token: 'sibling-token',
                 });
                 expect(handshakes).toBe(2);
             } finally {
                 if (repair) {
-                    await repair.drained;
                     service.completePortalRepairDiscovery(repair);
                 }
                 if (edit) {
@@ -162,6 +165,37 @@ describe('StalkerSessionService portal identity', () => {
             }
         }
     );
+
+    it('adopts a same-endpoint simple-to-full repair before a sibling can refresh', async () => {
+        const simple = { ...playlistA, isFullStalkerPortal: false };
+        const fence = service.beginPortalRepairDiscovery(simple);
+        await fence.drained;
+        let currentToken = 'discovery-token';
+        const events = { js: { events: [] } };
+        sendIpcEvent.mockImplementation(async (_, { params, token }) => {
+            if (params.action === 'handshake') {
+                currentToken = 'refreshed-token';
+                return { js: { token: currentToken, random: 'r' } };
+            }
+            if (params.action === 'get_profile') return { js: {} };
+            return token === currentToken ? events : 'Authorization failed.';
+        });
+        const refresh = service.refreshAccountProfile(playlistB);
+        await new Promise((resolve) => setTimeout(resolve));
+        service.adoptDiscoveredSession(simple._id, playlistA, {
+            token: 'discovery-token',
+        });
+        service.completePortalRepairDiscovery(fence);
+        await refresh;
+
+        await expect(
+            service.makeAuthenticatedRequest(
+                playlistA,
+                { type: 'watchdog', action: 'get_events' },
+                false
+            )
+        ).resolves.toEqual(events);
+    });
 
     it('does not share a token across accounts on the same portal and MAC', async () => {
         const authenticate = jest

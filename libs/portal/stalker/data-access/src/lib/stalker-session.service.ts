@@ -319,14 +319,13 @@ export class StalkerSessionService {
         playlist: Playlist,
         options: StalkerRequestOptions = {}
     ): Promise<{ token: string | null; serialNumber?: string }> {
-        const pendingRepair = this.portalRepairDiscoveries.waitIfPending(
-            playlist._id
-        );
+        const fingerprint = await this.editedSessions.guard(playlist);
+        const pendingRepair =
+            this.portalRepairDiscoveries.waitIfPending(playlist);
         if (pendingRepair) {
             await pendingRepair;
+            return this.ensureToken(playlist, options);
         }
-        const fingerprint = await this.editedSessions.guard(playlist);
-        this.portalRepairDiscoveries.assertAvailable(playlist._id);
 
         // If not a full stalker portal, no token needed
         if (!isFullStalkerPortalPlaylist(playlist)) {
@@ -459,31 +458,30 @@ export class StalkerSessionService {
             throw new Error('Portal URL and MAC address are required');
         }
 
-        const pendingRepair = this.portalRepairDiscoveries.waitIfPending(
-            playlist._id
-        );
-        if (pendingRepair) {
-            await pendingRepair;
-        }
         const portalUrl = playlist.portalUrl;
         const macAddress = playlist.macAddress;
         const identity = getStalkerPortalIdentityFromPlaylist(playlist);
         const portalKey = stalkerPortalKey(playlist);
         const fingerprint = await this.editedSessions.guard(playlist);
-        this.portalRepairDiscoveries.assertAvailable(playlist._id);
 
         // Claim the portal slot. Re-check after every await: one
         // settled promise releases every waiter at once, so a single
         // pre-check would let them all start competing handshakes.
         for (
-            let inFlight = this.tokens.getPending(portalKey);
+            let inFlight = this.portalRepairDiscoveries.authenticationBlocker(
+                playlist,
+                portalKey
+            );
             inFlight;
-            inFlight = this.tokens.getPending(portalKey)
+            inFlight = this.portalRepairDiscoveries.authenticationBlocker(
+                playlist,
+                portalKey
+            )
         ) {
             this.logger.debug('Waiting for pending authentication...');
             // A failed pending auth must not abort the refresh; this call
             // performs its own handshake either way.
-            await inFlight.promise.catch(() => undefined);
+            await inFlight.catch(() => undefined);
         }
         this.portalRepairDiscoveries.assertAvailable(playlist._id);
         this.editedSessions.assertCurrent(playlist, fingerprint);
