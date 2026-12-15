@@ -22,10 +22,10 @@ export function stalkerPortalKey(playlist: PlaylistMeta): string {
 }
 
 export function runtimeSessionFingerprint(playlist: PlaylistMeta): string {
-    return stalkerSessionFingerprint({
-        ...playlist,
-        macAddress: normalizedMac(playlist),
-    });
+    return JSON.stringify([
+        stalkerSessionFingerprint(playlist),
+        playlist.macAddress,
+    ]);
 }
 
 export interface StalkerSharedSession {

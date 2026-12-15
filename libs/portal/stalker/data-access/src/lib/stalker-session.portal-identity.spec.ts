@@ -28,7 +28,6 @@ describe('StalkerSessionService portal identity', () => {
         ...playlistA,
         _id: 'playlist-b',
         portalUrl: 'https://PORTAL.example.com/server/load.php/',
-        macAddress: '02:00:00:00:AB:CD',
     };
 
     let service: StalkerSessionService;
@@ -195,6 +194,41 @@ describe('StalkerSessionService portal identity', () => {
                 false
             )
         ).resolves.toEqual(events);
+    });
+
+    it('authenticates separately for different MAC spellings sent to the portal', async () => {
+        const sibling = { ...playlistB, macAddress: '02-00-00-00-AB-CD' };
+        const sessions = new Map<string, string>();
+        const handshakes: string[] = [];
+        const events = { js: { events: [] } };
+        sendIpcEvent.mockImplementation(
+            async (_, { macAddress, params, token }) => {
+                const key = macAddress.toLowerCase();
+                if (params.action === 'handshake') {
+                    handshakes.push(key);
+                    return { js: { token: `token-${key}`, random: 'r' } };
+                }
+                if (params.action === 'get_profile') {
+                    sessions.set(key, token);
+                    return { js: {} };
+                }
+                return token && sessions.get(key) === token
+                    ? events
+                    : 'Authorization failed.';
+            }
+        );
+        await service.ensureToken(playlistA);
+        await expect(
+            service.makeAuthenticatedRequest(
+                sibling,
+                { type: 'watchdog', action: 'get_events' },
+                false
+            )
+        ).resolves.toEqual(events);
+        expect(handshakes).toEqual([
+            playlistA.macAddress,
+            sibling.macAddress.toLowerCase(),
+        ]);
     });
 
     it('does not share a token across accounts on the same portal and MAC', async () => {
