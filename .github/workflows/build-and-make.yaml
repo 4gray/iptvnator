@@ -754,6 +754,14 @@ jobs:
               run: |
                   set -euo pipefail
 
+                  # On macos-15-intel the Python that meson depends on collides with
+                  # the preinstalled Python.framework symlinks in /usr/local/bin, and
+                  # its failed `brew link` fails the step. `--overwrite` only applies
+                  # to formulae named on the command line, so install it first.
+                  meson_python="$(env -u GH_TOKEN brew deps meson | grep -E '^python@' || true)"
+                  if [ -n "${meson_python}" ]; then
+                      env -u GH_TOKEN brew install --overwrite ${meson_python}
+                  fi
                   env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz
 
                   RUNTIME_PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${{ matrix.embedded_mpv_arch }}/prefix"
