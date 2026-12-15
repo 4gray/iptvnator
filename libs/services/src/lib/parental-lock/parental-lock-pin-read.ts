@@ -1,6 +1,7 @@
 import type { WritableSignal } from '@angular/core';
 import { hashParentalLockPin } from '@iptvnator/shared/interfaces';
 import type { ParentalLockStorageService } from './parental-lock-storage';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * Applies a PIN read to the service's signals. A failed read (`null`) is not
@@ -13,7 +14,7 @@ export function applyParentalLockPinRead(
     pinUnreadable: WritableSignal<boolean>
 ): void {
     if (read === null) {
-        console.error('The parental lock PIN could not be read.');
+        logger.error('The parental lock PIN could not be read.');
         pinUnreadable.set(true);
         return;
     }
@@ -37,7 +38,7 @@ export async function storeParentalLockPin(
         pinUnreadable.set(false);
         return true;
     } catch (error) {
-        console.error('Failed to store the parental lock PIN.', error);
+        logger.error('Failed to store the parental lock PIN.', error);
         return false;
     }
 }

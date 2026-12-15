@@ -4,6 +4,9 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('TMDB');
 
 /** PWA in-memory cache ceiling — details payloads are a few KB each */
 const MEMORY_CACHE_MAX_ENTRIES = 300;
@@ -57,7 +60,7 @@ export class TmdbCacheService {
                     language
                 );
             } catch (error) {
-                console.warn('TMDB cache read failed:', error);
+                logger.warn('TMDB cache read failed:', error);
                 return null;
             }
         }
@@ -89,7 +92,7 @@ export class TmdbCacheService {
                 try {
                     await bridge.dbSetTmdbMetadata(this.stamp(entry));
                 } catch (error) {
-                    console.warn('TMDB cache write failed:', error);
+                    logger.warn('TMDB cache write failed:', error);
                 }
             })();
             this.pendingWrites.add(write);
@@ -158,7 +161,7 @@ export class TmdbCacheService {
             } catch (error) {
                 // `null`, not zeros: reporting a failed read as an empty
                 // cache would hide real rows and disable the Clear button
-                console.warn('TMDB cache stats failed:', error);
+                logger.warn('TMDB cache stats failed:', error);
                 return null;
             }
         }
@@ -232,7 +235,7 @@ export class TmdbCacheService {
             return result?.deleted ?? 0;
         } catch (error) {
             // `null` so the panel can say it failed and stay actionable
-            console.warn('TMDB cache clear failed:', error);
+            logger.warn('TMDB cache clear failed:', error);
             return null;
         }
     }

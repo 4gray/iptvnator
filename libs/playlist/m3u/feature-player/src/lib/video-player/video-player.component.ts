@@ -155,6 +155,9 @@ import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.componen
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
 import { createM3uPanelTimeline } from './m3u-panel-timeline';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player');
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -1173,7 +1176,7 @@ export class VideoPlayerComponent
                     );
                 },
                 error: (err) => {
-                    console.error('Error changing channel:', err);
+                    logger.error('Error changing channel:', err);
                 },
             });
     }

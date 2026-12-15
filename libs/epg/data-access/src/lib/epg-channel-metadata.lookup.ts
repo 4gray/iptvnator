@@ -2,6 +2,9 @@ import { MonoTypeOperatorFunction, Observable, from, of } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { EpgChannelMetadata } from '@iptvnator/shared/interfaces';
 import { EpgRuntimeBridgeService } from './epg-runtime-bridge.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * Channel icons and display names from the imported XMLTV, resolved with the
@@ -68,7 +71,7 @@ export class EpgChannelMetadataLookup {
                         return metadataMap;
                     }),
                     catchError((err) => {
-                        console.error(
+                        logger.error(
                             'EPG global fallback channel metadata error:',
                             err
                         );
@@ -108,7 +111,7 @@ export class EpgChannelMetadataLookup {
                 );
             }),
             catchError((err) => {
-                console.error('EPG get channel metadata error:', err);
+                logger.error('EPG get channel metadata error:', err);
                 return of(new Map<string, EpgChannelMetadata | null>());
             })
         );

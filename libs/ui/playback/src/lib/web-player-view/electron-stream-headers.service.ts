@@ -1,5 +1,8 @@
 import { Injectable } from '@angular/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('ElectronStreamHeaders');
 
 function getHeaderValue(
     headers: ResolvedPortalPlayback['headers'] | undefined,
@@ -76,10 +79,7 @@ export class ElectronStreamHeadersService {
                 origin
             )
             .catch((error: unknown) => {
-                console.warn(
-                    '[ElectronStreamHeaders] Failed to configure request headers:',
-                    error
-                );
+                logger.warn('Failed to configure request headers:', error);
                 return true;
             })
             .then(() => sequence === this.syncSequence);

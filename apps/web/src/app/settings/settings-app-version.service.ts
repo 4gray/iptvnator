@@ -1,6 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { catchError, map } from 'rxjs';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App update');
 
 const PRERELEASE_KEYWORDS = [
     'beta',
@@ -90,7 +93,7 @@ export class SettingsAppVersionService {
                 }),
                 map((response) => response.name),
                 catchError((err) => {
-                    console.error(err);
+                    logger.error(err);
                     throw new Error(err);
                 })
             );
@@ -107,7 +110,7 @@ export class SettingsAppVersionService {
         const cleanLatest = parseVersion(latestVersion);
 
         if (!cleanCurrent || !cleanLatest) {
-            console.warn('Invalid version format:', {
+            logger.warn('Invalid version format:', {
                 currentVersion,
                 latestVersion,
             });

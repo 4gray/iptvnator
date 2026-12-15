@@ -4,6 +4,9 @@ import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { SeasonContainerSeriesPlaybackToggleRequest } from '@iptvnator/ui/components';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('SerialDetailsSeasonWatch');
 
 // The marked-watched key is scope-generic on purpose ("{{count}} episodes
 // marked as watched"); only unmark and failure name their scope.
@@ -108,11 +111,7 @@ export class SerialDetailsSeasonWatchService {
         } catch (error) {
             // Nothing was confirmed persisted — keep the rendered state and
             // report instead of showing episodes as (un)watched.
-            console.error(
-                '[SerialDetailsSeasonWatch] Watched toggle failed',
-                { scope },
-                error
-            );
+            logger.error('Watched toggle failed', { scope }, error);
             if (stillCurrent()) {
                 this.notifications.error(feedback.failed);
             }

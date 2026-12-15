@@ -8,6 +8,9 @@ import {
 import { extractYear } from '@iptvnator/shared/interfaces';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbSearchResult, TmdbTrendingEntry } from './tmdb.types';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('TMDB');
 
 /**
  * Weekly TMDB trending for the dashboard rail. Movie and TV lists are
@@ -77,7 +80,7 @@ export class TmdbTrendingService {
 
             return this.toEntries(results, mediaType);
         } catch (error) {
-            console.warn(`TMDB trending (${mediaType}) failed:`, error);
+            logger.warn(`TMDB trending (${mediaType}) failed:`, error);
             return [];
         }
     }

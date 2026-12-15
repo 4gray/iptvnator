@@ -4,6 +4,9 @@ import { TmdbApiService } from './tmdb-api.service';
 import { DiscoverTitle, mapDiscoverResults } from './tmdb-discover';
 import { TmdbRuntimeService } from './tmdb-runtime.service';
 import { TmdbDiscoverFilters } from './tmdb.types';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('TMDB');
 
 /**
  * Popularity caps how deep a facet page digs: fetching every 1990 movie
@@ -94,7 +97,7 @@ export class TmdbDiscoverService {
             this.cache.set(key, titles);
             return titles;
         } catch (error) {
-            console.warn('TMDB discover failed:', error);
+            logger.warn('TMDB discover failed:', error);
             return null;
         }
     }
