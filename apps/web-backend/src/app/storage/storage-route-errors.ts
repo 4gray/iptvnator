@@ -90,7 +90,7 @@ export function storageErrorHandler(
         if (body.status >= 500) {
             const route = `${req.baseUrl}${req.route?.path ?? ''}`;
             log(
-                `[web-backend] storage ${req.method} ${route} failed: ${describeStorageError(error)}`
+                `storage ${req.method} ${route} failed: ${describeStorageError(error)}`
             );
         }
         res.status(body.status).json(body);

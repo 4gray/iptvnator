@@ -120,7 +120,7 @@ export function logProviderRequestFailure(options: {
 }): void {
     const log = options.logger ?? logger.error;
     log(
-        `[web-backend] ${options.route} request to ${safeHostname(options.url)} failed: ${describeProviderFailure(options.error)}`
+        `${options.route} request to ${safeHostname(options.url)} failed: ${describeProviderFailure(options.error)}`
     );
 }
 
