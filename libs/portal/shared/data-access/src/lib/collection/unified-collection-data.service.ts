@@ -152,14 +152,26 @@ export class UnifiedCollectionDataService {
      * or failed — in both cases the caller must not post-process it.
      */
     async load(
-        params: CollectionLoadRequest & { mode: CollectionMode }
+        params: CollectionLoadRequest & { mode: CollectionMode },
+        options: { background?: boolean } = {}
     ): Promise<UnifiedCollectionItem[] | null> {
         const requestId = ++this.requestId;
         const current = () =>
             requestId === this.requestId && !this.destroyRef.destroyed;
+        // A background refresh (sync or another window changed the data) of
+        // the rows already on screen swaps them in place: no progress bar,
+        // no dimming. An empty view still takes the skeleton, which also
+        // moves focus out of a list whose last row was just removed.
+        const loaded = this.request();
+        const background =
+            options.background === true &&
+            loaded !== null &&
+            loaded.scope === params.scope &&
+            loaded.playlistId === params.playlistId &&
+            loaded.portalType === params.portalType;
         if (this.allItems().length === 0) {
             this.isLoading.set(true);
-        } else {
+        } else if (!background) {
             this.reloadIndicator.begin();
         }
 
@@ -196,7 +208,8 @@ export class UnifiedCollectionDataService {
             if (!current()) {
                 return null;
             }
-            this.allItems.set([]);
+            // A failed background refresh keeps the stale rows visible.
+            if (!background) this.allItems.set([]);
             return null;
         } finally {
             if (current()) {

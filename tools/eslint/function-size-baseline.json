@@ -935,11 +935,6 @@
             "Async function 'saveActivity'": [195]
         }
     },
-    "libs/services/src/lib/favorites-sync/favorites-sync-delivery.ts": {
-        "complexity": {
-            "Async function 'deliverFavorites'": [22]
-        }
-    },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
             "Function 'hasValidBackupEntryData'": [39]

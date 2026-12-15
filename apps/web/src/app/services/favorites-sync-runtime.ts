@@ -1,4 +1,5 @@
 import { observeSyncRefresh } from './observe-sync-refresh';
+import { syncChangeFlag } from './sync-change-flag';
 import {
     readFavoriteSummary,
     favoriteFailureState,
@@ -82,6 +83,7 @@ export class FavoritesSyncRuntime {
     private xtreamAdapter?: FavoritesXtreamAdapter;
     private refreshing?: Promise<void>;
     private changing?: Promise<void>;
+    private readonly changes = syncChangeFlag('iptvnator-favorites-changed');
     readonly enabled = signal(favoritesEnabled());
     readonly busy = signal(false);
     readonly error = signal(false);
@@ -114,12 +116,10 @@ export class FavoritesSyncRuntime {
             const created = createFavoritesRuntimeClient(
                 this.capabilities,
                 (id) => firstValueFrom(this.playlists.getPlaylistById(id)),
-                () =>
-                    window.dispatchEvent(
-                        new Event('iptvnator-favorites-changed')
-                    ),
+                () => this.changes.announce(),
                 this.locks
             );
+            this.changes.mark();
             this.client = created.client;
             this.playlistAdapter = created.playlistAdapter;
             this.xtreamAdapter = created.xtreamAdapter;
@@ -235,7 +235,7 @@ export class FavoritesSyncRuntime {
             if (!summary || client.options.profileActive?.() === false) return;
             this.lastSync.set(new Date());
             this.state.set(summary.state);
-            await this.publish();
+            await this.changes.publish(() => this.publish());
         } catch (error) {
             if (
                 favoritesEnabled() &&
