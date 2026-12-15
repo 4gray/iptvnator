@@ -1,4 +1,5 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
     stalkerPortalKey,
     type StalkerTokenCache,
@@ -70,7 +71,7 @@ export class StalkerPortalRepairDiscoveryCoordinator {
 
     assertAvailable(playlistId: string): void {
         if (this.pending.has(playlistId)) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 

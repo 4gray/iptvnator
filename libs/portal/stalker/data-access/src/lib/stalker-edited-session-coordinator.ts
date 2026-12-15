@@ -7,6 +7,7 @@ import {
 import type { PlaylistsService } from '@iptvnator/services';
 import { acquireCrossContextEditReservation } from './stalker-edit-cross-context-reservation';
 import { stalkerSessionFingerprint } from './stalker-session-store';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
     runtimeSessionFingerprint,
     stalkerPortalKey,
@@ -82,7 +83,7 @@ export class StalkerEditedSessionCoordinator {
         // text-only URL edit whose normalized session fingerprint is equal.
         this.assertNoPendingEdit(playlistId);
         if (stalkerSessionFingerprint(playlist) !== sessionFingerprint) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
         const authoritative = this.authoritativeConfigurations.get(playlistId);
         if (
@@ -90,7 +91,7 @@ export class StalkerEditedSessionCoordinator {
             authoritative !==
                 stalkerConfigurationFingerprint(playlist, sessionFingerprint)
         ) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 
@@ -334,7 +335,7 @@ export class StalkerEditedSessionCoordinator {
 
     private assertNoPendingEdit(playlistId: string): void {
         if (this.pendingEdits.has(playlistId)) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 

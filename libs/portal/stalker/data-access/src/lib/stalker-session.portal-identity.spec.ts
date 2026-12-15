@@ -5,6 +5,18 @@ import { of } from 'rxjs';
 import { StalkerSessionService } from './stalker-session.service';
 import { StalkerWatchdogController } from './stalker-watchdog.controller';
 
+jest.mock('./stalker-edit-cross-context-reservation', () => ({
+    acquireCrossContextEditReservation: async () => () => undefined,
+}));
+
+function deferred<T>() {
+    let resolve!: (result: T) => void;
+    const promise = new Promise<T>((complete) => {
+        resolve = complete;
+    });
+    return { promise, resolve };
+}
+
 describe('StalkerSessionService portal identity', () => {
     const playlistA = {
         _id: 'playlist-a',
@@ -21,9 +33,11 @@ describe('StalkerSessionService portal identity', () => {
 
     let service: StalkerSessionService;
     let sendIpcEvent: jest.Mock;
+    let getPlaylistById: jest.Mock;
 
     beforeEach(() => {
         sendIpcEvent = jest.fn();
+        getPlaylistById = jest.fn(() => of(undefined));
         TestBed.configureTestingModule({
             providers: [
                 StalkerSessionService,
@@ -31,7 +45,7 @@ describe('StalkerSessionService portal identity', () => {
                 {
                     provide: PlaylistsService,
                     useValue: {
-                        getPlaylistById: () => of(undefined),
+                        getPlaylistById,
                         updateStalkerSession: () => of(undefined),
                     },
                 },
@@ -93,6 +107,61 @@ describe('StalkerSessionService portal identity', () => {
             sendIpcEvent.mock.calls.map(([, { params }]) => params.action)
         ).toEqual(['handshake', 'get_profile']);
     });
+
+    it.each(['repair', 'edit'] as const)(
+        'authenticates a waiting sibling after the owner is claimed for %s',
+        async (claim) => {
+            getPlaylistById.mockImplementation((id) =>
+                of(id === playlistA._id ? playlistA : undefined)
+            );
+            const handshakeStarted = deferred<void>();
+            const handshake = deferred<{
+                js: { token: string; random: string };
+            }>();
+            let handshakes = 0;
+            sendIpcEvent.mockImplementation(async (_, { params }) => {
+                if (params.action !== 'handshake') {
+                    return { js: {} };
+                }
+                if (++handshakes === 1) {
+                    handshakeStarted.resolve();
+                    return handshake.promise;
+                }
+                return { js: { token: 'sibling-token', random: 'r' } };
+            });
+
+            const owner = expect(
+                service.ensureToken(playlistA)
+            ).rejects.toThrow('Stale Stalker playlist configuration');
+            await handshakeStarted.promise;
+            const sibling = service.ensureToken(playlistB);
+            void sibling.catch(() => undefined);
+            await new Promise((resolve) => setTimeout(resolve));
+            const repair =
+                claim === 'repair'
+                    ? service.beginPortalRepairDiscovery(playlistA)
+                    : undefined;
+            const edit =
+                claim === 'edit' ? service.beginEditDiscovery(playlistA) : null;
+            handshake.resolve({ js: { token: 'aborted-token', random: 'r' } });
+
+            try {
+                await owner;
+                await expect(sibling).resolves.toMatchObject({
+                    token: 'sibling-token',
+                });
+                expect(handshakes).toBe(2);
+            } finally {
+                if (repair) {
+                    await repair.drained;
+                    service.completePortalRepairDiscovery(repair);
+                }
+                if (edit) {
+                    service.cancelEditDiscovery(await edit);
+                }
+            }
+        }
+    );
 
     it('does not share a token across accounts on the same portal and MAC', async () => {
         const authenticate = jest

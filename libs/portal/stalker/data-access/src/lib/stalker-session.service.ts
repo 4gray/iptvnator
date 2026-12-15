@@ -31,6 +31,7 @@ import {
     type StalkerPortalRepairDiscoveryFence,
 } from './stalker-portal-repair-discovery-coordinator';
 import { StalkerSessionStore } from './stalker-session-store';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
     runtimeSessionFingerprint,
     stalkerPortalKey,
@@ -340,7 +341,17 @@ export class StalkerSessionService {
         if (pendingEntry) {
             if (pendingEntry.identityFingerprint === runtimeFingerprint) {
                 this.logger.debug('Waiting for pending authentication...');
-                session = await pendingEntry.promise;
+                try {
+                    session = await pendingEntry.promise;
+                } catch (error) {
+                    if (
+                        pendingEntry.playlistId !== playlist._id &&
+                        error instanceof StalkerStalePlaylistError
+                    ) {
+                        return this.ensureToken(playlist, options);
+                    }
+                    throw error;
+                }
                 this.portalRepairDiscoveries.assertAvailable(playlist._id);
                 this.editedSessions.assertCurrent(playlist, fingerprint);
             } else {
@@ -373,6 +384,7 @@ export class StalkerSessionService {
 
         const { token } = await this.tokens.authenticate(
             portalKey,
+            playlist._id,
             runtimeFingerprint,
             async () => {
                 // The PERSISTED session is bound to the endpoint too: a
@@ -477,6 +489,7 @@ export class StalkerSessionService {
         this.tokens.bind(playlist._id, portalKey, runtimeFingerprint);
         const session = await this.tokens.authenticate(
             portalKey,
+            playlist._id,
             runtimeFingerprint,
             async () => {
                 const result = await this.authenticate(

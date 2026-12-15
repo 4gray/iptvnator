@@ -35,6 +35,7 @@ export interface StalkerSharedSession {
 
 interface StalkerPendingAuth {
     promise: Promise<StalkerSharedSession>;
+    playlistId: string;
     identityFingerprint: string;
 }
 
@@ -120,6 +121,7 @@ export class StalkerTokenCache {
     /** Publishes the slot before authentication can touch the portal. */
     authenticate<T extends StalkerSharedSession>(
         portalKey: string,
+        playlistId: string,
         identityFingerprint: string,
         run: () => Promise<T>
     ): Promise<T> {
@@ -130,7 +132,11 @@ export class StalkerTokenCache {
         }).finally(() => {
             this.pending.delete(portalKey);
         });
-        this.pending.set(portalKey, { promise, identityFingerprint });
+        this.pending.set(portalKey, {
+            promise,
+            playlistId,
+            identityFingerprint,
+        });
         settle((async () => run())());
         return promise;
     }
