@@ -27,10 +27,9 @@ import {
 } from './with-selection.models';
 import { findSelectedCategory } from './with-selection-category.util';
 import {
-    buildCatalogGenreFacets,
-    filterByCatalogGenre,
-} from '@iptvnator/portal/shared/util';
-import { withCatalogGenreFilter } from './with-catalog-genre-filter.feature';
+    createCatalogGenreState,
+    withCatalogGenreFilter,
+} from './with-catalog-genre-filter.feature';
 import {
     sortByMode,
     buildCountMap,
@@ -184,14 +183,12 @@ export function withSelection() {
                     sorted: sortedContent,
                 })
             );
-            const genreFacets = computed(() =>
-                store.selectedContentType() === 'live'
-                    ? []
-                    : buildCatalogGenreFacets(refinedContent())
+            const genre = createCatalogGenreState(
+                refinedContent,
+                store.genreFilter,
+                store.selectedContentType
             );
-            const filteredAndSortedContent = computed(() =>
-                filterByCatalogGenre(refinedContent(), store.genreFilter())
-            );
+            const filteredAndSortedContent = genre.filtered;
 
             const watchFilteredContent = computed(() => {
                 const content = filteredAndSortedContent();
@@ -308,7 +305,8 @@ export function withSelection() {
                 selectedTypeContentState,
 
                 /** Genres of the refined list before the genre filter */
-                genreFacets,
+                genreFacets: genre.facets,
+                activeGenre: genre.active,
 
                 selectedTypeContentLoading,
 
@@ -386,7 +384,6 @@ export function withSelection() {
                         // categorySearchTerm and setSelectedContentType — otherwise a
                         // stale threshold stays silently applied in the new category.
                         minRating: null,
-                        genreFilter: null,
                     });
                 }
             },

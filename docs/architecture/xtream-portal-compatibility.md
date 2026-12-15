@@ -48,8 +48,11 @@ rows carry genre text and the most frequent unmapped names.
 
 The selection store counts genres over the category, search and rating result
 before the genre filter, so counts never shrink to the chosen genre. The filter
-narrows that result before the render window and the watch-status filter. A
-category or content-type change clears it; scroll snapshots include it. Stalker
+narrows that result before the render window and the watch-status filter. The
+choice survives category changes and detail round trips (opening an item from
+All items routes through its category); a list that does not name the genre
+shows every item and the bar shows All. A content-type change clears it;
+scroll snapshots include it. Stalker
 catalogs are server-paginated and show no bar.
 
 This document captures the Xtream Codes compatibility rules shared by the

@@ -529,11 +529,22 @@ describe('withSelection', () => {
             ).toEqual(['Stargate SG-1', 'Stargate Atlantis']);
         });
 
-        it('clears the genre on a category or content type change', () => {
+        it('keeps the genre across categories and ignores it where absent', () => {
             store.setGenreFilter('crime');
-            store.setSelectedCategory(40);
-            expect(store.genreFilter()).toBeNull();
+            store.setSelectedCategory(30);
+            expect(store.activeGenre()).toBeNull();
+            expect(store.selectItemsFromSelectedCategory()).toHaveLength(2);
 
+            store.setSelectedCategory(null);
+            expect(store.activeGenre()).toBe('crime');
+            expect(
+                store
+                    .selectItemsFromSelectedCategory()
+                    .map((item) => item.title)
+            ).toEqual(['The Wire']);
+        });
+
+        it('clears the genre on a content type change', () => {
             store.setGenreFilter('crime');
             store.setSelectedContentType('vod');
             expect(store.genreFilter()).toBeNull();

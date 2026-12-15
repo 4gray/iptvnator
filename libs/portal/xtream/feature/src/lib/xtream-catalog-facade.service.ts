@@ -99,7 +99,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         this.supportsRatingSort ? this.xtreamStore.minRating() : null
     );
     readonly genreFacets = this.xtreamStore.genreFacets;
-    readonly genreFilter = this.xtreamStore.genreFilter;
+    readonly genreFilter = this.xtreamStore.activeGenre;
     private readonly genreDiagnostics = createCatalogGenreDiagnostics(
         this.xtreamStore,
         this.logger
