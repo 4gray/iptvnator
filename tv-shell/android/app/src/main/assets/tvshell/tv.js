@@ -605,7 +605,9 @@
     /** Up/Down on a full-screen live picture: the previous/next channel of the list it was started from. */
     function zapChannel(dir) {
         var at = playingRows();
-        if (!at) return false;
+        // The M3U player zaps from its own state, so its virtualised list need not
+        // show the playing row; the row click below is only the fallback.
+        if (!at && !document.querySelector('app-video-player')) return false;
         var wasFull = !!document.fullscreenElement;
         var before = activeVideo();
         // The M3U player zaps on PageUp/PageDown itself and skips entries that would leave the
@@ -615,6 +617,7 @@
         ev.__tvshell = true;
         (document.activeElement || document.body).dispatchEvent(ev);
         if (!ev.defaultPrevented) {
+            if (!at) return false;
             var next = at.rows[at.index + (dir === 'down' ? 1 : -1)];
             if (!next) return false;
             next.click();
@@ -681,11 +684,15 @@
     }
     function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function storageSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } }
+    // A category the user picks (mouse, touch or OK) ends a pending restore; the
+    // restore's own click is not the user's choice.
+    var categoryClicks = 0, restoringCategory = false;
     /** Live TV opens on the category last chosen, instead of All items every time. */
     function onCategoryClick(event) {
         var item = event.target && event.target.closest && event.target.closest('.category-item');
         var route = item && liveRoute(location.pathname);
         if (!route) return;
+        if (!restoringCategory) categoryClicks++;
         // OK on the selected category clears the filter (All items): forget it as well.
         var selected = /\bselected\b/.test(item.className) || item.getAttribute('aria-current') === 'true';
         storageSet(LAST_LIVE_KEY + route.base, selected ? '' : item.getAttribute('data-category-id') || '');
@@ -700,10 +707,10 @@
         var saved = storageGet(LAST_LIVE_KEY + now.base);
         if (!saved) return;
         var started = performance.now();
-        var keysAtStart = keyPresses, clicks = 0, heldSince = 0;
+        var keysAtStart = keyPresses, clicksAtStart = categoryClicks, clicks = 0, heldSince = 0;
         (function restore() {
             // Stop once the user takes over, the page changes, or nothing settles.
-            if (keyPresses !== keysAtStart || location.pathname !== path || performance.now() - started > 20000) return;
+            if (keyPresses !== keysAtStart || categoryClicks !== clicksAtStart || location.pathname !== path || performance.now() - started > 20000) return;
             var items = document.querySelectorAll('.category-item[data-category-id]');
             var target = null;
             for (var i = 0; i < items.length; i++) {
@@ -720,7 +727,8 @@
                 } else if (clicks < 3) {
                     heldSince = 0;
                     clicks++;
-                    target.click();
+                    restoringCategory = true;
+                    try { target.click(); } finally { restoringCategory = false; }
                     log('live: restored the saved category');
                 }
             }
@@ -1080,7 +1088,7 @@
             if ((dir === 'up' || dir === 'down') && document.fullscreenElement) {
                 var full = active && (active.tagName === 'VIDEO' || active === document.body || active === document.fullscreenElement);
                 var pic = full && (active.tagName === 'VIDEO' ? active : activeVideo());
-                if (pic && playingRows() && zapChannel(dir)) {
+                if (pic && zapChannel(dir)) {
                     event.preventDefault();
                     event.stopImmediatePropagation();
                     return;
