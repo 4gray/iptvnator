@@ -115,7 +115,7 @@ export const sortByMode = (
     });
 };
 
-export const filterBySearchTerm = (
+const filterBySearchTerm = (
     items: XtreamSelectionItem[],
     searchTerm: string
 ): XtreamSelectionItem[] => {
@@ -142,3 +142,49 @@ export const buildCountMap = (
     }
     return countMap;
 };
+
+export interface CatalogRefinement {
+    readonly categoryType: 'live' | 'vod' | 'series';
+    readonly categoryId: number | null;
+    readonly searchTerm: string;
+    readonly sortMode: XtreamCategorySortMode;
+    readonly minRating: number | null;
+    readonly persistentCatalog: boolean;
+    /** Items of visible categories of the selected type */
+    readonly visible: () => XtreamSelectionItem[];
+    /** `visible` in the selected order, memoized by the caller */
+    readonly sorted: () => XtreamSelectionItem[];
+}
+
+/**
+ * The selected category's items after search, rating and sort. The genre bar
+ * counts this list, then filters it by the selected genre.
+ */
+export function refineCatalogContent(
+    refinement: CatalogRefinement
+): XtreamSelectionItem[] {
+    const { categoryId, categoryType, searchTerm } = refinement;
+    const inCategory = () =>
+        refinement
+            .visible()
+            .filter((item) => Number(item.category_id) === categoryId);
+
+    if (categoryType === 'live') {
+        return filterBySearchTerm(
+            categoryId ? inCategory() : refinement.sorted(),
+            searchTerm
+        );
+    }
+
+    const { minRating, sortMode } = refinement;
+    const filtered = filterByMinRating(
+        filterBySearchTerm(
+            categoryId ? inCategory() : refinement.sorted(),
+            searchTerm
+        ),
+        minRating
+    );
+    return categoryId || searchTerm || minRating
+        ? sortByMode(filtered, sortMode, refinement.persistentCatalog)
+        : filtered;
+}

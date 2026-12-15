@@ -1,5 +1,6 @@
 import { Provider, Injectable, computed, inject } from '@angular/core';
 import {
+    CatalogGenreKey,
     PortalCatalogFacade,
     PortalCatalogItemProgress,
     PortalCatalogPlaylistMeta,
@@ -11,6 +12,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
 
@@ -96,6 +98,12 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     readonly minRating = computed(() =>
         this.supportsRatingSort ? this.xtreamStore.minRating() : null
     );
+    readonly genreFacets = this.xtreamStore.genreFacets;
+    readonly genreFilter = this.xtreamStore.genreFilter;
+    private readonly genreDiagnostics = createCatalogGenreDiagnostics(
+        this.xtreamStore,
+        this.logger
+    );
     readonly playlist = computed<PortalCatalogPlaylistMeta | null>(() => {
         const playlist = this.xtreamStore.currentPlaylist();
         if (!playlist) {
@@ -171,6 +179,10 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
         }
 
         this.xtreamStore.setMinRating(value);
+    }
+
+    setGenreFilter(genre: CatalogGenreKey | null): void {
+        if (this.supportsRatingSort) this.xtreamStore.setGenreFilter(genre);
     }
 
     setWatchStateFilter(value: PortalWatchStateFilter): void {

@@ -1927,6 +1927,28 @@
             "XTREAM_CONNECTION": "無法連線至 Xtream 伺服器",
             "XTREAM_FAILED": "Xtream 伺服器請求失敗。",
             "STALKER_FAILED": "Stalker 入口網站請求失敗。"
+        },
+        "GENRES": {
+            "LABEL": "類型",
+            "ALL": "全部",
+            "ACTION": "動作",
+            "ADVENTURE": "冒險",
+            "ANIMATION": "動畫",
+            "COMEDY": "喜劇",
+            "CRIME": "犯罪",
+            "DOCUMENTARY": "紀錄片",
+            "DRAMA": "劇情",
+            "FAMILY": "家庭",
+            "FANTASY": "奇幻",
+            "SCIENCE_FICTION": "科幻",
+            "HORROR": "恐怖",
+            "THRILLER": "驚悚",
+            "MYSTERY": "懸疑",
+            "ROMANCE": "愛情",
+            "HISTORY": "歷史",
+            "WAR": "戰爭",
+            "MUSIC": "音樂",
+            "WESTERN": "西部"
         }
     },
     "INFORMATION": "資訊",

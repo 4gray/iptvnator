@@ -1927,6 +1927,28 @@
             "XTREAM_CONNECTION": "ما قدرناش نتاصلو بسيرفر Xtream",
             "XTREAM_FAILED": "الطلب لسيرفر Xtream ما نجحش.",
             "STALKER_FAILED": "الطلب لبوابة Stalker ما نجحش."
+        },
+        "GENRES": {
+            "LABEL": "الأنواع",
+            "ALL": "كولشي",
+            "ACTION": "أكشن",
+            "ADVENTURE": "مغامرة",
+            "ANIMATION": "رسوم متحركة",
+            "COMEDY": "كوميديا",
+            "CRIME": "جريمة",
+            "DOCUMENTARY": "وثائقي",
+            "DRAMA": "دراما",
+            "FAMILY": "عائلي",
+            "FANTASY": "فانتازيا",
+            "SCIENCE_FICTION": "خيال علمي",
+            "HORROR": "رعب",
+            "THRILLER": "إثارة",
+            "MYSTERY": "غموض",
+            "ROMANCE": "رومانسي",
+            "HISTORY": "تاريخي",
+            "WAR": "حرب",
+            "MUSIC": "موسيقى",
+            "WESTERN": "ويسترن"
         }
     },
     "INFORMATION": "معلومات",

@@ -1927,6 +1927,28 @@
             "XTREAM_CONNECTION": "Xtream sunucusuna bağlanılamadı",
             "XTREAM_FAILED": "Xtream sunucusuna yapılan istek başarısız oldu.",
             "STALKER_FAILED": "Stalker portalına yapılan istek başarısız oldu."
+        },
+        "GENRES": {
+            "LABEL": "Türler",
+            "ALL": "Tümü",
+            "ACTION": "Aksiyon",
+            "ADVENTURE": "Macera",
+            "ANIMATION": "Animasyon",
+            "COMEDY": "Komedi",
+            "CRIME": "Suç",
+            "DOCUMENTARY": "Belgesel",
+            "DRAMA": "Dram",
+            "FAMILY": "Aile",
+            "FANTASY": "Fantastik",
+            "SCIENCE_FICTION": "Bilim Kurgu",
+            "HORROR": "Korku",
+            "THRILLER": "Gerilim",
+            "MYSTERY": "Gizem",
+            "ROMANCE": "Romantik",
+            "HISTORY": "Tarih",
+            "WAR": "Savaş",
+            "MUSIC": "Müzik",
+            "WESTERN": "Western"
         }
     },
     "INFORMATION": "Bilgi",

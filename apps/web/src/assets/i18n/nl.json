@@ -1927,6 +1927,28 @@
             "XTREAM_CONNECTION": "Kan geen verbinding maken met de Xtream-server",
             "XTREAM_FAILED": "Het verzoek aan de Xtream-server is mislukt.",
             "STALKER_FAILED": "Het verzoek aan het Stalker-portaal is mislukt."
+        },
+        "GENRES": {
+            "LABEL": "Genres",
+            "ALL": "Alle",
+            "ACTION": "Actie",
+            "ADVENTURE": "Avontuur",
+            "ANIMATION": "Animatie",
+            "COMEDY": "Komedie",
+            "CRIME": "Misdaad",
+            "DOCUMENTARY": "Documentaire",
+            "DRAMA": "Drama",
+            "FAMILY": "Familie",
+            "FANTASY": "Fantasy",
+            "SCIENCE_FICTION": "Sciencefiction",
+            "HORROR": "Horror",
+            "THRILLER": "Thriller",
+            "MYSTERY": "Mysterie",
+            "ROMANCE": "Romantiek",
+            "HISTORY": "Geschiedenis",
+            "WAR": "Oorlog",
+            "MUSIC": "Muziek",
+            "WESTERN": "Western"
         }
     },
     "INFORMATION": "Informatie",

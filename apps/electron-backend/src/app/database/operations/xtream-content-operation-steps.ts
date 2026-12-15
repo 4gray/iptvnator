@@ -17,8 +17,8 @@ import {
 
 /**
  * Rows per multi-row INSERT. Drizzle binds one parameter per column an
- * `XtreamContentValue` supplies (up to twelve), so a statement carries
- * at most 1,200 parameters, well under SQLite's 32,766 limit.
+ * `XtreamContentValue` supplies (up to thirteen), so a statement carries
+ * at most 1,300 parameters, well under SQLite's 32,766 limit.
  * A single statement for a whole 5,000-row commit would exceed it.
  */
 const INSERT_ROWS_PER_STATEMENT = 100;
@@ -38,6 +38,7 @@ export type XtreamContentValue = {
     tvArchive?: number | null;
     tvArchiveDuration?: number | null;
     directSource?: string | null;
+    genre?: string | null;
     xtreamId: number;
     type: 'live' | 'movie' | 'series';
 };

@@ -27,10 +27,14 @@ import {
 } from './with-selection.models';
 import { findSelectedCategory } from './with-selection-category.util';
 import {
+    buildCatalogGenreFacets,
+    filterByCatalogGenre,
+} from '@iptvnator/portal/shared/util';
+import { withCatalogGenreFilter } from './with-catalog-genre-filter.feature';
+import {
     sortByMode,
-    filterBySearchTerm,
-    filterByMinRating,
     buildCountMap,
+    refineCatalogContent,
 } from './with-selection-content.util';
 export {
     CATALOG_INITIAL_WINDOW,
@@ -167,40 +171,27 @@ export function withSelection() {
             // Depends on category / search / sort — but NOT on page or limit.
             // This prevents re-sorting the full array on every page-navigation.
             // ---------------------------------------------------------------------------
-            const filteredAndSortedContent = computed(() => {
-                const categoryId = store.selectedCategoryId();
-                const categoryType = store.selectedContentType();
-                const sortMode = store.contentSortMode();
-                const searchTerm = store.categorySearchTerm();
-
-                if (categoryType === 'vod' || categoryType === 'series') {
-                    const minRating = store.minRating();
-                    let filtered = categoryId
-                        ? getVisibleContentForType(categoryType).filter(
-                              (item) => Number(item.category_id) === categoryId
-                          )
-                        : sortedContent();
-
-                    filtered = filterBySearchTerm(filtered, searchTerm);
-                    filtered = filterByMinRating(filtered, minRating);
-                    return categoryId || searchTerm || minRating
-                        ? sortByMode(
-                              filtered,
-                              sortMode,
-                              runtime.supportsXtreamSqliteDataSource
-                          )
-                        : filtered;
-                }
-
-                if (!categoryId) {
-                    return filterBySearchTerm(sortedContent(), searchTerm);
-                }
-
-                const filtered = getVisibleContentForType(categoryType).filter(
-                    (item) => Number(item.category_id) === categoryId
-                );
-                return filterBySearchTerm(filtered, searchTerm);
-            });
+            const refinedContent = computed(() =>
+                refineCatalogContent({
+                    categoryType: store.selectedContentType(),
+                    categoryId: store.selectedCategoryId(),
+                    searchTerm: store.categorySearchTerm(),
+                    sortMode: store.contentSortMode(),
+                    minRating: store.minRating(),
+                    persistentCatalog: runtime.supportsXtreamSqliteDataSource,
+                    visible: () =>
+                        getVisibleContentForType(store.selectedContentType()),
+                    sorted: sortedContent,
+                })
+            );
+            const genreFacets = computed(() =>
+                store.selectedContentType() === 'live'
+                    ? []
+                    : buildCatalogGenreFacets(refinedContent())
+            );
+            const filteredAndSortedContent = computed(() =>
+                filterByCatalogGenre(refinedContent(), store.genreFilter())
+            );
 
             const watchFilteredContent = computed(() => {
                 const content = filteredAndSortedContent();
@@ -316,6 +307,9 @@ export function withSelection() {
 
                 selectedTypeContentState,
 
+                /** Genres of the refined list before the genre filter */
+                genreFacets,
+
                 selectedTypeContentLoading,
 
                 selectedTypeContentReady,
@@ -369,6 +363,7 @@ export function withSelection() {
                     visibleCount: CATALOG_INITIAL_WINDOW,
                     categorySearchTerm: '',
                     minRating: null,
+                    genreFilter: null,
                 });
             },
 
@@ -391,6 +386,7 @@ export function withSelection() {
                         // categorySearchTerm and setSelectedContentType — otherwise a
                         // stale threshold stays silently applied in the new category.
                         minRating: null,
+                        genreFilter: null,
                     });
                 }
             },
@@ -445,6 +441,7 @@ export function withSelection() {
                     searchTerm: store.categorySearchTerm(),
                     sortMode: store.contentSortMode(),
                     minRating: store.minRating(),
+                    genre: store.genreFilter(),
                     watchStateFilter: store.watchStateFilter(),
                     visibleCount: store.visibleCount(),
                     scrollTop,
@@ -477,6 +474,7 @@ export function withSelection() {
                     searchTerm: store.categorySearchTerm(),
                     sortMode: store.contentSortMode(),
                     minRating: store.minRating(),
+                    genre: store.genreFilter(),
                     watchStateFilter: store.watchStateFilter(),
                 };
                 const saved = store
@@ -557,6 +555,7 @@ export function withSelection() {
             resetSelection(): void {
                 patchState(store, initialSelectionState);
             },
-        }))
+        })),
+        withCatalogGenreFilter()
     );
 }

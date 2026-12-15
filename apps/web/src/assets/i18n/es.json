@@ -1927,6 +1927,28 @@
             "XTREAM_CONNECTION": "No se pudo conectar con el servidor Xtream",
             "XTREAM_FAILED": "La solicitud al servidor Xtream ha fallado.",
             "STALKER_FAILED": "La solicitud al portal Stalker ha fallado."
+        },
+        "GENRES": {
+            "LABEL": "Géneros",
+            "ALL": "Todos",
+            "ACTION": "Acción",
+            "ADVENTURE": "Aventura",
+            "ANIMATION": "Animación",
+            "COMEDY": "Comedia",
+            "CRIME": "Crimen",
+            "DOCUMENTARY": "Documental",
+            "DRAMA": "Drama",
+            "FAMILY": "Familia",
+            "FANTASY": "Fantasía",
+            "SCIENCE_FICTION": "Ciencia ficción",
+            "HORROR": "Terror",
+            "THRILLER": "Suspense",
+            "MYSTERY": "Misterio",
+            "ROMANCE": "Romance",
+            "HISTORY": "Historia",
+            "WAR": "Bélica",
+            "MUSIC": "Música",
+            "WESTERN": "Western"
         }
     },
     "INFORMATION": "Información",

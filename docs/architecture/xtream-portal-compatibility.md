@@ -30,6 +30,28 @@ return refreshes the position map so manual marks, progress resets and browser
 playback affect the next catalog view. Scroll snapshots include the status;
 see [Portal Detail Navigation](portal-detail-navigation.md).
 
+## Movie and series genre bar
+
+Movies and Series catalogs show a genre bar (#2560) above the grid when the
+current list names at least two genres. Genres come from the provider's free
+text `genre` field of `get_series` and, where a panel sends it, of
+`get_vod_streams` items; TMDB is not queried. The SQLite import stores the text
+verbatim, trimmed to 200 characters, in nullable `content.genre` (movie and
+series rows only); the PWA keeps the API field on its session rows. Rows saved
+before the column existed stay NULL until the source is refreshed.
+
+`catalog-genres.ts` in `@iptvnator/portal/shared/util` folds each name onto a
+fixed TMDB-style set of 18 genres: whole names in several languages, Slavic
+names by prefix, "&", "/" and "and" splitting combined names. Unknown names are
+ignored by the bar; development builds log, once per source and type, how many
+rows carry genre text and the most frequent unmapped names.
+
+The selection store counts genres over the category, search and rating result
+before the genre filter, so counts never shrink to the chosen genre. The filter
+narrows that result before the render window and the watch-status filter. A
+category or content-type change clears it; scroll snapshots include it. Stalker
+catalogs are server-paginated and show no bar.
+
 This document captures the Xtream Codes compatibility rules shared by the
 Electron and PWA paths.
 
