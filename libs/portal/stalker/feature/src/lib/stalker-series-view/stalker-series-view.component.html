@@ -13,87 +13,14 @@
         (closePlayerRequested)="closeInlinePlayer()"
     >
         <ng-template appDetailTags>
-            @if (hero.seasonChip(); as season) {
-                <app-meta-chip data-test-id="series-season-chip">
-                    {{ 'PORTALS.SEASON_TAB' | translate: { number: season } }}
-                </app-meta-chip>
-            }
-            @if (hero.statusLabel(); as status) {
-                <app-meta-chip
-                    variant="status"
-                    data-test-id="series-status-chip"
-                >
-                    {{ status }}
-                </app-meta-chip>
-            }
-            @if (hero.year(); as year) {
-                <app-meta-chip>
-                    @if (
-                        serial.info.releasedate &&
-                        discover.canOpenYear(serial.info.releasedate)
-                    ) {
-                        <button
-                            type="button"
-                            class="meta-chip__facet"
-                            (click)="discover.openYear(serial.info.releasedate)"
-                        >
-                            {{ year }}
-                        </button>
-                    } @else {
-                        {{ year }}
-                    }
-                </app-meta-chip>
-            }
-            <app-age-rating-chip
+            <app-series-detail-tags
+                [hero]="hero"
+                [discover]="discover"
+                [releaseDate]="serial.info.releasedate"
                 [certifications]="serial.info.tmdb_certifications"
+                [rating]="serial.info.rating_imdb"
+                [kinopoiskRating]="serial.info.rating_kinopoisk"
             />
-            @if (hero.genreChips().length) {
-                <app-meta-chip>
-                    @for (genre of hero.genreChips(); track genre.label) {
-                        @if (!$first) {
-                            <span class="meta-chip__sep" aria-hidden="true"
-                                >·</span
-                            >
-                        }
-                        @if (genre.facet; as facet) {
-                            <button
-                                type="button"
-                                class="meta-chip__facet"
-                                (click)="discover.openGenre(facet)"
-                            >
-                                {{ genre.label }}
-                            </button>
-                        } @else {
-                            {{ genre.label }}
-                        }
-                    }
-                </app-meta-chip>
-            }
-            @for (country of hero.countryChips(); track country.label) {
-                <app-meta-chip>
-                    @if (country.facet; as facet) {
-                        <button
-                            type="button"
-                            class="meta-chip__facet"
-                            (click)="discover.openCountry(facet)"
-                        >
-                            {{ country.label }}
-                        </button>
-                    } @else {
-                        {{ country.label }}
-                    }
-                </app-meta-chip>
-            }
-            @if (serial.info.rating_imdb) {
-                <app-meta-chip variant="rating"
-                    >★ {{ serial.info.rating_imdb }}</app-meta-chip
-                >
-            }
-            @if (serial.info.rating_kinopoisk) {
-                <app-meta-chip
-                    >KP {{ serial.info.rating_kinopoisk }}</app-meta-chip
-                >
-            }
         </ng-template>
 
         <ng-template appDetailMeta>

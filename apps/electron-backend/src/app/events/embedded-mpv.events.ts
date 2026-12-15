@@ -46,6 +46,9 @@ import {
     waitForLoginShellPath,
     whenLoginShellPathSettled,
 } from '../startup/login-shell-path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Embedded MPV');
 
 export default class EmbeddedMpvEvents {
     static bootstrapEmbeddedMpvEvents(): Electron.IpcMain {
@@ -71,7 +74,7 @@ function handleEmbeddedMpv<Args extends unknown[]>(
         try {
             return await handler(...(args as Args));
         } catch (error) {
-            console.error(`[Embedded MPV] ${channel} handler failed:`, error);
+            logger.error(`${channel} handler failed:`, error);
             throw error;
         }
     });

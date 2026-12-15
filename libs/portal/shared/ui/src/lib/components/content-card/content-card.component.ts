@@ -12,6 +12,11 @@ import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
+import type { PortalWatchState } from '@iptvnator/portal/shared/util';
+import {
+    ProgressCapsuleComponent,
+    WatchedBadgeComponent,
+} from '@iptvnator/ui/components';
 import { injectTranslationTick } from '@iptvnator/services';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CoverTitlesService } from '../../cover-titles/cover-titles.service';
@@ -22,7 +27,15 @@ const LABELLED_CONTENT_TYPES: ReadonlySet<string> = new Set(['live', 'radio']);
 @Component({
     selector: 'app-content-card',
     standalone: true,
-    imports: [DatePipe, MatIcon, MatIconButton, MatTooltip, TranslatePipe],
+    imports: [
+        DatePipe,
+        MatIcon,
+        MatIconButton,
+        MatTooltip,
+        ProgressCapsuleComponent,
+        TranslatePipe,
+        WatchedBadgeComponent,
+    ],
     templateUrl: './content-card.component.html',
     styleUrl: './content-card.component.scss',
     host: {
@@ -62,6 +75,9 @@ export class ContentCardComponent {
     /** Whether to render the type badge (live/movie/series) on the poster */
     readonly showTypeBadge = input<boolean>(true);
     readonly compact = input(false);
+    /** Watch progress in percent, drawn as the catalog grid draws it. */
+    readonly progress = input<number | undefined>(undefined);
+    readonly watchState = input<PortalWatchState | undefined>(undefined);
 
     /**
      * Whether this card may join the posters-only wall

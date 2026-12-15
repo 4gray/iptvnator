@@ -71,6 +71,9 @@ import {
     EMBEDDED_MPV_EXPERIMENT_ENV,
     isEmbeddedMpvFeatureEnabled,
 } from './embedded-mpv-runtime-policy.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Embedded MPV');
 
 export interface NativeEmbeddedMpvSessionSnapshot {
     status: EmbeddedMpvSessionStatus;
@@ -248,8 +251,8 @@ export class EmbeddedMpvNativeService {
             try {
                 addon.setPaused(sessionId, false);
             } catch (error) {
-                console.warn(
-                    `[Embedded MPV][reconnect] session ${sessionId}: could not clear the keep-open pause after the reload:`,
+                logger.warn(
+                    `[reconnect] session ${sessionId}: could not clear the keep-open pause after the reload:`,
                     error
                 );
             }
@@ -258,8 +261,8 @@ export class EmbeddedMpvNativeService {
             try {
                 this.refreshSession(sessionId);
             } catch (error) {
-                console.error(
-                    `[Embedded MPV][reconnect] Refreshing session "${sessionId}" failed:`,
+                logger.error(
+                    `[reconnect] Refreshing session "${sessionId}" failed:`,
                     error
                 );
             }
@@ -1100,8 +1103,8 @@ export class EmbeddedMpvNativeService {
         try {
             this.startRecording(sessionId, session.lastRecordingStart);
         } catch (error) {
-            console.warn(
-                `[Embedded MPV][reconnect] session ${sessionId}: could not restart the recording after the reload:`,
+            logger.warn(
+                `[reconnect] session ${sessionId}: could not restart the recording after the reload:`,
                 error
             );
         }
@@ -1241,8 +1244,8 @@ export class EmbeddedMpvNativeService {
                 } catch (error) {
                     if (!this.pollFailuresLogged.has(sessionId)) {
                         this.pollFailuresLogged.add(sessionId);
-                        console.error(
-                            `[Embedded MPV] Polling session "${sessionId}" failed:`,
+                        logger.error(
+                            `Polling session "${sessionId}" failed:`,
                             error
                         );
                     }
@@ -1279,8 +1282,8 @@ export class EmbeddedMpvNativeService {
             if (this.sessions.size === 0) {
                 return;
             }
-            console.warn(
-                `[Embedded MPV] Disposing ${this.sessions.size} session(s): renderer ${reason}`
+            logger.warn(
+                `Disposing ${this.sessions.size} session(s): renderer ${reason}`
             );
             [...this.sessions.keys()].forEach((sessionId) => {
                 try {
@@ -1333,15 +1336,15 @@ export class EmbeddedMpvNativeService {
             }
             if (!existsSync(filePath)) {
                 session.externalSubtitlePath = null;
-                console.warn(
-                    `[Embedded MPV][reconnect] session ${sessionId}: the external subtitle file is gone; not restoring it after the reload`
+                logger.warn(
+                    `[reconnect] session ${sessionId}: the external subtitle file is gone; not restoring it after the reload`
                 );
                 return;
             }
             addon.addSubtitle(sessionId, filePath);
         } catch (error) {
-            console.warn(
-                `[Embedded MPV][reconnect] session ${sessionId}: could not restore the external subtitle after the reload:`,
+            logger.warn(
+                `[reconnect] session ${sessionId}: could not restore the external subtitle after the reload:`,
                 error
             );
         }
@@ -1365,8 +1368,8 @@ export class EmbeddedMpvNativeService {
             return;
         }
         session.rejectedOptionsReported = true;
-        console.warn(
-            `[Embedded MPV] session ${session.id}: libmpv rejected extra option(s) ${snapshot.rejectedOptionKeys.join(', ')} (Settings > Playback > Embedded MPV)`
+        logger.warn(
+            `session ${session.id}: libmpv rejected extra option(s) ${snapshot.rejectedOptionKeys.join(', ')} (Settings > Playback > Embedded MPV)`
         );
     }
 

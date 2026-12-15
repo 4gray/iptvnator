@@ -423,10 +423,11 @@ describe('StalkerEvents expected outcomes', () => {
             });
 
             expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
-            expect(consoleWarnSpy.mock.calls[0][0]).toBe(
-                '[STALKER_REQUEST] Refused'
-            );
-            expect(consoleWarnSpy.mock.calls[0][1]).toMatchObject({
+            expect(consoleWarnSpy.mock.calls[0].slice(0, 2)).toEqual([
+                '[STALKER_REQUEST]',
+                'Refused',
+            ]);
+            expect(consoleWarnSpy.mock.calls[0][2]).toMatchObject({
                 action: 'get_profile',
                 host: 'dead-portal.example.com:8080',
                 pathname: '/portal.php',
@@ -451,9 +452,10 @@ describe('StalkerEvents expected outcomes', () => {
 
         await expect(request()).rejects.toThrow('HTTP Error 404: Not Found');
         expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
-        expect(consoleErrorSpy.mock.calls[0][0]).toBe(
-            '[STALKER_REQUEST] Failed'
-        );
+        expect(consoleErrorSpy.mock.calls[0].slice(0, 2)).toEqual([
+            '[STALKER_REQUEST]',
+            'Failed',
+        ]);
         expect(consoleWarnSpy).not.toHaveBeenCalled();
     });
 
@@ -487,9 +489,10 @@ describe('StalkerEvents expected outcomes', () => {
 
             await expect(request()).rejects.toThrow(message);
             expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
-            expect(consoleErrorSpy.mock.calls[0][0]).toBe(
-                '[STALKER_REQUEST] Failed'
-            );
+            expect(consoleErrorSpy.mock.calls[0].slice(0, 2)).toEqual([
+                '[STALKER_REQUEST]',
+                'Failed',
+            ]);
             expect(consoleWarnSpy).not.toHaveBeenCalled();
         }
     );

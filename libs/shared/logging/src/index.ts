@@ -28,3 +28,5 @@ export type {
     RendererPerformancePhaseMetadata,
     RendererPerformancePhaseOutcome,
 } from './lib/renderer-performance-phase';
+export { createLogger } from './lib/logger';
+export type { Logger } from './lib/logger';

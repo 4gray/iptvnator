@@ -4,6 +4,9 @@ import {
     type M3uSearchIndexStep,
 } from '../database/operations/m3u-search-index-build.operations';
 import { isM3uSearchIndexEnabled } from '../database/operations/m3u-search-index-signal';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB Worker');
 
 /**
  * Runs the M3U search index build in the database worker. A signal (a
@@ -47,7 +50,7 @@ export function createM3uSearchIndexBuildScheduler(
         deps.yieldToRequests ??
         (() => new Promise<void>((resolve) => setImmediate(resolve)));
     const enabled = deps.enabled ?? isM3uSearchIndexEnabled;
-    const log = deps.log ?? ((message) => console.warn(message));
+    const log = deps.log ?? ((message) => logger.warn(message));
     const delayMs = deps.delayMs ?? M3U_SEARCH_INDEX_BUILD_DELAY_MS;
 
     let timer: unknown = null;
