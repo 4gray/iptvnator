@@ -1,4 +1,5 @@
 import { computed, signal } from '@angular/core';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * Playlists whose SQLite `categories.locked` index may lag behind the lock
@@ -65,7 +66,7 @@ export class ParentalLockStaleIndex {
                     restamped.push(playlistId);
                 }
             } catch (error) {
-                console.error(
+                logger.error(
                     'Failed to reconcile the parental lock index.',
                     error
                 );

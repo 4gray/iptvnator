@@ -15,6 +15,7 @@ import {
     selectPlaylistEntities,
 } from '@iptvnator/m3u-state';
 import {
+    createLogger,
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
@@ -26,6 +27,8 @@ import {
     PersonalScopeChangedError,
 } from '@iptvnator/services/profiles/active-scope';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+
+const logger = createLogger('M3uWorkspaceRouteSession');
 
 type M3uLoadedSection = 'all' | 'groups';
 
@@ -133,8 +136,8 @@ export class M3uWorkspaceRouteSession {
             void window.electron
                 ?.setUserAgent(playlist.userAgent, playlist.referrer)
                 .catch((error: unknown) => {
-                    console.warn(
-                        '[M3uWorkspaceRouteSession] Failed to configure Electron request headers:',
+                    logger.warn(
+                        'Failed to configure Electron request headers:',
                         error
                     );
                 });

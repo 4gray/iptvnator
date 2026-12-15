@@ -28,6 +28,9 @@ import {
     XtreamRefreshFlowService,
     type XtreamRefreshProgressReporter,
 } from './xtream-refresh-flow.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist refresh');
 
 /** What an M3U refresh did; a failure has already been reported. */
 export type M3uRefreshOutcome = 'refreshed' | 'failed' | 'skipped';
@@ -151,7 +154,7 @@ export class PlaylistRefreshActionService {
             );
             return loaded === false ? 'failed' : 'refreshed';
         } catch (error) {
-            console.error('Error refreshing playlist:', error);
+            logger.error('Error refreshing playlist:', error);
             this.notifications.error('HOME.PLAYLISTS.PLAYLIST_UPDATE_ERROR');
             return 'failed';
         } finally {
@@ -254,7 +257,7 @@ export class PlaylistRefreshActionService {
             return 'refreshed';
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error refreshing playlist:', error);
+                logger.error('Error refreshing playlist:', error);
                 if (
                     item.url &&
                     this.handlePlaylistSecurityError(error, () =>

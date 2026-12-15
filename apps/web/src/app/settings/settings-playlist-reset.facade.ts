@@ -24,6 +24,9 @@ import {
 } from './settings-playlist-summary.utils';
 import { SettingsPlaylistDeleteSummary } from './settings.models';
 import { SettingsSnackbarService } from './settings-snackbar.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Settings');
 
 @Injectable()
 export class SettingsPlaylistResetFacade {
@@ -121,13 +124,13 @@ export class SettingsPlaylistResetFacade {
                 this.playlistBackend.kind() !== 'server' &&
                 !(await this.parentalLock.clearAllLocks())
             ) {
-                console.warn('Clearing the parental locks failed.');
+                logger.warn('Clearing the parental locks failed.');
             }
 
             this.store.dispatch(PlaylistActions.removeAllPlaylists());
             this.settingsSnackbar.success('SETTINGS.PLAYLISTS_REMOVED');
         } catch (error) {
-            console.error('Error removing playlists:', error);
+            logger.error('Error removing playlists:', error);
             this.settingsSnackbar.error('SETTINGS.PLAYLISTS_REMOVE_FAILED');
         } finally {
             this.removeAllProgress.set(null);

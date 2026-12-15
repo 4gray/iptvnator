@@ -5,6 +5,9 @@ import type {
     MatSnackBarRef,
     TextOnlySnackBar,
 } from '@angular/material/snack-bar';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Notifications');
 
 type SnackBarModule = typeof import('@angular/material/snack-bar');
 
@@ -52,7 +55,7 @@ export class LazySnackBar {
         try {
             snackBar = await this.resolve();
         } catch (error) {
-            console.error('Could not open the snack-bar:', error);
+            logger.error('Could not open the snack-bar:', error);
             return null;
         }
         return signal?.aborted ? null : snackBar.open(message, action, config);

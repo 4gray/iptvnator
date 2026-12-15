@@ -9,6 +9,9 @@ import { TranslateService } from '@ngx-translate/core';
 import { SettingsStore } from '../services/settings-store.service';
 import { SettingsFormFacade } from './settings-form.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * EPG maintenance actions offered by the settings page: force refreshes and
@@ -119,7 +122,7 @@ export class SettingsEpgFacade {
                     this.settingsSnackbar.success('SETTINGS.EPG_DATA_CLEARED');
                     this.refreshAll();
                 } catch (error) {
-                    console.error('Failed to clear EPG data:', error);
+                    logger.error('Failed to clear EPG data:', error);
                     this.settingsSnackbar.error(
                         'SETTINGS.EPG_DATA_CLEAR_FAILED'
                     );

@@ -5,6 +5,9 @@ import { AppComponent } from './app/app.component';
 import { appConfig, getInitialLanguage } from './app/app.config';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import { preparePlayerLoading } from './player-loading-rollback';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App');
 
 const restoredHref = resolveRestoredRendererRoute(
     window.location.href,
@@ -40,4 +43,4 @@ Promise.all([
             document.getElementById('initial-splash')?.remove();
         });
     })
-    .catch((err) => console.error(err));
+    .catch((err) => logger.error(err));

@@ -98,7 +98,7 @@ function rebuildDownloadsInElectron(metadataSnapshot: string): {
             metadataSnapshot,
             'stalker-lazy-vod'
         );
-        console.log = () => undefined;
+        console.log = console.info = () => undefined;
         __databaseConnectionTestHooks.ensureDownloadsPauseResumeSchema(sqlite);
         const row = sqlite.prepare(
             'SELECT metadata_snapshot, episode_identity_scope FROM downloads WHERE id = 1'
