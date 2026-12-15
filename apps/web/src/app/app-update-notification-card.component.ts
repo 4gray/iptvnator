@@ -16,6 +16,9 @@ import {
     ElectronBridgeAppUpdateStatus,
 } from '@iptvnator/shared/interfaces';
 import { AppUpdateInstallService } from './services/app-update-install.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App update');
 
 /**
  * The update notification itself: the card with its download, install and
@@ -172,7 +175,7 @@ export class AppUpdateNotificationCardComponent {
             dialogModule = await this.loadReleaseNotesDialog();
         } catch (error) {
             // The same notes are on the releases page; the next click retries.
-            console.error('Could not load the release notes dialog:', error);
+            logger.error('Could not load the release notes dialog:', error);
             if (status.manualDownloadUrl) {
                 window.open(status.manualDownloadUrl, '_blank', 'noreferrer');
             }

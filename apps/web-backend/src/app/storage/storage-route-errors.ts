@@ -4,6 +4,9 @@ import {
     InvalidPlaylistDocumentError,
     PlaylistPayloadMissingError,
 } from './server-playlist-repository';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('web-backend');
 
 export class StorageRequestError extends Error {
     constructor(
@@ -78,7 +81,7 @@ export function describeStorageError(error: unknown): string {
 }
 
 export function storageErrorHandler(
-    log: (message: string) => void = console.error
+    log: (message: string) => void = logger.error
 ): ErrorRequestHandler {
     // Express recognizes error middleware by its four parameters.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -87,7 +90,7 @@ export function storageErrorHandler(
         if (body.status >= 500) {
             const route = `${req.baseUrl}${req.route?.path ?? ''}`;
             log(
-                `[web-backend] storage ${req.method} ${route} failed: ${describeStorageError(error)}`
+                `storage ${req.method} ${route} failed: ${describeStorageError(error)}`
             );
         }
         res.status(body.status).json(body);

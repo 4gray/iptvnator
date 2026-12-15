@@ -5,6 +5,9 @@ import { from, of, type BehaviorSubject } from 'rxjs';
 import { catchError, map, timeout } from 'rxjs/operators';
 import type { EpgLookupContext } from './epg-lookup-context';
 import { normalizeEpgPrograms } from './epg-program-normalization.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * The open channel's schedule (`EpgService.currentEpgPrograms$`): read on a
@@ -78,7 +81,7 @@ export class EpgScheduleFeed {
                 timeout(3000),
                 map((programs) => normalizeEpgPrograms(programs ?? [])),
                 catchError((err) => {
-                    console.error('EPG get programs error:', err);
+                    logger.error('EPG get programs error:', err);
                     if (refill || !canPublish()) return of(null);
                     this.published = request;
                     this.toast();

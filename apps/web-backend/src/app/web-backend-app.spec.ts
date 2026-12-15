@@ -785,7 +785,7 @@ https://stream.example/live.m3u8`);
             );
 
             expect(errorSpy).toHaveBeenCalledTimes(1);
-            const logLine = errorSpy.mock.calls[0][0] as string;
+            const logLine = errorSpy.mock.calls[0].join(' ');
             expect(logLine).toContain('/xtream');
             expect(logLine).toContain('xtream.example');
             expect(logLine).toContain('ETIMEDOUT, ENETUNREACH');

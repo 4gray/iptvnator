@@ -12,6 +12,9 @@ import {
     ThemeAccent,
     ThemePreset,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Settings');
 
 type LegacyMediaQueryList = MediaQueryList & {
     addListener?: (listener: (event: MediaQueryListEvent) => void) => void;
@@ -120,7 +123,7 @@ export class SettingsService {
             try {
                 this.accentTokens = await import('./theme-accent-tokens');
             } catch {
-                console.warn('Theme accent colors could not be loaded');
+                logger.warn('Theme accent colors could not be loaded');
                 return;
             }
         }

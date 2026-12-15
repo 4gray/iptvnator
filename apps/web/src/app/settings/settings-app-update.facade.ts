@@ -14,6 +14,9 @@ import { take } from 'rxjs';
 import { AppUpdateInstallService } from '../services/app-update-install.service';
 import { AppUpdateReleaseNotesDialogComponent } from './app-update-release-notes-dialog.component';
 import { SettingsAppVersionService } from './settings-app-version.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App update');
 
 const APP_UPDATE_STATUS_LOAD_ATTEMPTS = 60;
 const APP_UPDATE_STATUS_LOAD_RETRY_DELAY_MS = 250;
@@ -220,7 +223,7 @@ export class SettingsAppUpdateFacade {
             }
 
             if (attempt === APP_UPDATE_STATUS_LOAD_ATTEMPTS) {
-                console.warn(
+                logger.warn(
                     'Failed to load app update status:',
                     lastError ??
                         new Error('Desktop app update bridge is unavailable')

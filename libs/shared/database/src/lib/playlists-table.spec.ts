@@ -87,7 +87,7 @@ function rebuildLegacyPlaylists(options: {
         }
         const warnings = [];
         console.warn = (...args) => warnings.push(args.map(String).join(' '));
-        console.log = () => undefined;
+        console.log = console.info = () => undefined;
         ensurePlaylistsPayloadLast(sqlite);
         let triggerFires = false;
         try {
