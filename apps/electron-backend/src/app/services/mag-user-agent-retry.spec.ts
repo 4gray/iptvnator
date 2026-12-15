@@ -149,6 +149,31 @@ describe('external player preflight', () => {
         expect(fetchMock).toHaveBeenCalledTimes(3);
     });
 
+    it('finishes the slowest retry sequence before external launch recovery expires', async () => {
+        jest.useFakeTimers();
+        const statuses = [503, 401, 503, 206];
+        fetchMock.mockImplementation(() => {
+            const status = statuses.shift();
+            return new Promise((resolve) =>
+                setTimeout(() => resolve({ status, body: null }), 1900)
+            );
+        });
+
+        try {
+            const startedAt = Date.now();
+            const result = resolveExternalStreamUserAgent(STREAM, QT_UA);
+            for (const delay of [1900, 250, 1900, 1900, 250, 1900]) {
+                await jest.advanceTimersByTimeAsync(delay);
+            }
+
+            await expect(result).resolves.toBe(MAG_STREAM_FALLBACK_USER_AGENT);
+            expect(Date.now() - startedAt).toBeLessThan(10_000);
+            expect(fetchMock).toHaveBeenCalledTimes(4);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it.each([
         ['another UA', STREAM, 'VLC/3.0'],
         ['no UA', STREAM, undefined],

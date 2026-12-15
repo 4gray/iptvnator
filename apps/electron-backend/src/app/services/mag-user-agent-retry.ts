@@ -75,7 +75,9 @@ export function handleMagUserAgentRejection(
     };
 }
 
-const PROBE_TIMEOUT_MS = 3000;
+// Four sequential probes and two retry delays must fit under the 10 s
+// external-playback launch timeout.
+const PROBE_TIMEOUT_MS = 2000;
 const PROBE_RETRY_DELAY_MS = 250;
 
 function isTransientProbeStatus(status: number): boolean {
