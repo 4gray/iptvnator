@@ -606,13 +606,21 @@
     function zapChannel(dir) {
         var at = playingRows();
         if (!at) return false;
-        var next = at.rows[at.index + (dir === 'down' ? 1 : -1)];
-        if (!next) return false;
         var wasFull = !!document.fullscreenElement;
         var before = activeVideo();
-        next.click();
-        try { next.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
-        log('zap ' + dir);
+        // The M3U player zaps on PageUp/PageDown itself and skips entries that would leave the
+        // fullscreen player (radio, movies): use its path whenever it takes the key.
+        var key = dir === 'down' ? 'PageDown' : 'PageUp';
+        var ev = new KeyboardEvent('keydown', { key: key, code: key, bubbles: true, cancelable: true });
+        ev.__tvshell = true;
+        (document.activeElement || document.body).dispatchEvent(ev);
+        if (!ev.defaultPrevented) {
+            var next = at.rows[at.index + (dir === 'down' ? 1 : -1)];
+            if (!next) return false;
+            next.click();
+            try { next.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
+        }
+        log('zap ' + dir + (ev.defaultPrevented ? ' (app)' : ''));
         // The app may swap the video element on a channel change, which drops fullscreen.
         // Still within the key's user activation, put the new picture back in fullscreen.
         var zap = ++zapCount, keysAtZap = keyPresses, tries = 0;
@@ -646,7 +654,6 @@
 
     /** OK on a live category: once its channels render, focus moves into the list. */
     function focusChannelsAfterCategory(catItem) {
-        var label = (catItem.textContent || '').trim();
         var first0 = document.querySelector('.channel-list-item');
         var started = performance.now();
         (function wait() {
@@ -662,7 +669,7 @@
             var target = rowMain(playing && isVisible(playing) ? playing : first);
             ensureFocusable(target);
             setFocus(target);
-            log('category ' + label.slice(0, 40) + ' -> channel list');
+            log('category -> channel list');
         })();
     }
 
@@ -675,14 +682,13 @@
     function storageGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
     function storageSet(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } }
     /** Live TV opens on the category last chosen, instead of All items every time. */
-    function categoryLabel(item) {
-        var label = item.querySelector('.nav-item-label') || item;
-        return (label.textContent || '').trim();
-    }
     function onCategoryClick(event) {
         var item = event.target && event.target.closest && event.target.closest('.category-item');
         var route = item && liveRoute(location.pathname);
-        if (route) storageSet(LAST_LIVE_KEY + route.base, item.getAttribute('data-category-id') || '');
+        if (!route) return;
+        // OK on the selected category clears the filter (All items): forget it as well.
+        var selected = /\bselected\b/.test(item.className) || item.getAttribute('aria-current') === 'true';
+        storageSet(LAST_LIVE_KEY + route.base, selected ? '' : item.getAttribute('data-category-id') || '');
     }
     function onRouteChange() {
         var path = location.pathname;
@@ -690,7 +696,7 @@
         var prev = liveRoute(lastPath);
         lastPath = path;
         var now = liveRoute(path);
-        if (!now || (prev && prev.base === now.base)) return;
+        if (!now || now.category || (prev && prev.base === now.base)) return;
         var saved = storageGet(LAST_LIVE_KEY + now.base);
         if (!saved) return;
         var started = performance.now();
@@ -715,7 +721,7 @@
                     heldSince = 0;
                     clicks++;
                     target.click();
-                    log('live: restored category ' + categoryLabel(target));
+                    log('live: restored the saved category');
                 }
             }
             setTimeout(restore, 200);
@@ -1277,6 +1283,8 @@
 
     /** Back button. Returns true when consumed by the page. */
     api.back = function () {
+        zapCount++;
+        keyPresses++;
         var active = document.activeElement;
         // Open overlay (dialog, menu, select panel, bottom sheet, popover): Escape closes it.
         var pane = document.querySelector('.cdk-overlay-pane [role="dialog"],.cdk-overlay-pane [role="menu"],.cdk-overlay-pane [role="listbox"],.cdk-overlay-pane mat-bottom-sheet-container,.cdk-overlay-pane .mat-mdc-autocomplete-panel');
