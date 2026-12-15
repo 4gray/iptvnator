@@ -1,5 +1,6 @@
 import {
     ART_PLAYER_NATIVE_SOURCE_TYPE,
+    ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY,
     buildArtPlayerChrome,
     exitOwnedArtPlayerFullscreen,
     getArtPlayerVideoType,
@@ -45,7 +46,32 @@ describe('ArtPlayer setup', () => {
             gesture: false,
             miniProgressBar: false,
             subtitleOffset: false,
+            icons: { loading: '' },
         });
+    });
+
+    it('drops the loading icon when storage is blocked', () => {
+        const getItem = jest
+            .spyOn(Storage.prototype, 'getItem')
+            .mockImplementation(() => {
+                throw new Error('blocked');
+            });
+        try {
+            expect(buildArtPlayerChrome(true)).toHaveProperty('icons', {
+                loading: '',
+            });
+        } finally {
+            getItem.mockRestore();
+        }
+    });
+
+    it('keeps the animated loading icon when the kill switch is off', () => {
+        localStorage.setItem(ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY, 'off');
+        try {
+            expect(buildArtPlayerChrome(true)).not.toHaveProperty('icons');
+        } finally {
+            localStorage.removeItem(ART_SHARED_CONTROLS_LEAN_KILL_SWITCH_KEY);
+        }
     });
 
     it('uses authoritative live metadata only in shared mode', () => {
