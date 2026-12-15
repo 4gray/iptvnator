@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { DownloadsService } from '@iptvnator/services';
 import { DialogService } from '@iptvnator/ui/components';
 import { VodDetailsDownloadsService } from './vod-details-downloads.service';

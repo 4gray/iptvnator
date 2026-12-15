@@ -57,7 +57,13 @@ export function VirtualCollection<T extends { id: string }>({
     const latest = useRef({ items, more, busy, error, loadMore, windowed });
     latest.current = { items, more, busy, error, loadMore, windowed };
     const rows = layout === 'channels' ? 20 : 10;
-    const start = windowed.row * windowed.columns;
+    // A shorter list, such as the first page of a replaced one, still renders
+    // rows: measuring the window needs a rendered item.
+    const row = Math.min(
+        windowed.row,
+        Math.max(0, Math.ceil(items.length / windowed.columns) - rows)
+    );
+    const start = row * windowed.columns;
     const end = Math.min(items.length, start + rows * windowed.columns);
     const update = useRef<() => void>();
     useLayoutEffect(() => {

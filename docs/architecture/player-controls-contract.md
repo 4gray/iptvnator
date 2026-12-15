@@ -65,8 +65,23 @@ binds the adapter to the current Video.js Tech `<video>` and rebinds after
 `playerreset`, while focused collaborators expose Video.js audio/text tracks
 and manage raw MPEG-TS playback. A transparent layer routes shared surface
 gestures around the Tech, whose touch handler cancels the tap's native click
-even when vendor controls are disabled. When the host token resolves to false,
-Video.js keeps its existing skin and legacy series navigation.
+even when vendor controls are disabled. Under shared controls Video.js is
+created without its own `controlBar` and `liveTracker` children, and the
+`qualitySelectorHls` control-bar button is not installed; quality levels still
+come from `qualityLevels()`. Both children otherwise run a 30 ms interval for a
+live stream, paused included. Kill switch: `localStorage` key
+`video-js:shared-controls-lean` set to `off`; remove it within two releases.
+When the host token resolves to false, Video.js keeps its existing skin and
+legacy series navigation.
+
+HTML5 and ArtPlayer stop hls.js loading 30 s into a pause of a live stream
+(`stopHlsLoadWhileLivePaused`, `web-video-support/hls-paused-live-load.ts`).
+hls.js otherwise refreshes the playlist and fetches segments for as long as the
+pause lasts. A shorter pause keeps loading, so it resumes where it stopped.
+Play or a seek restarts loading from the paused position; once that position
+has left the playlist window, hls.js moves the playhead to the live edge.
+Video on demand is not affected. Kill switch: `localStorage` key
+`iptvnator.hlsPausedLiveStopLoad` set to `off`; remove it by 2027-03.
 
 ArtPlayer is the fourth consumer. Its source session owns HLS, MPEG-TS, native
 source selection, and delayed `customType` callbacks, while the neutral
@@ -74,7 +89,11 @@ web-video source bridge exposes HLS/Shaka/native tracks, caption preference, and
 MPEG-TS VOD duration to the adapter. Its video session owns native media and
 ArtPlayer event listeners. Shared mode uses authoritative live/VOD metadata,
 reapplies the app volume directly to the media element after ArtPlayer restores
-its own stored volume, disables vendor chrome/hotkeys, and places a transparent
+its own stored volume, disables vendor chrome/hotkeys, replaces the vendor
+loading icon with an empty one (its SVG repeats SMIL `<animate>` elements
+forever, even in the hidden loading layer, restyling the page every display
+frame; kill switch: `localStorage` key `artplayer:shared-controls-lean` set to
+`off`, remove within two releases), and places a transparent
 event-capture layer over ArtPlayer so shared controls exclusively own surface
 clicks and double-clicks. Playback diagnostics gate shared interaction and exit
 only the shared controls' resolved fullscreen owner (the host-supplied
@@ -110,10 +129,10 @@ also includes a recording coordinator that correlates asynchronous snapshots
 with the active playback/session owner, serializes toggles, and cancels pending
 ownership when the session, playback, engine, or component changes.
 
-## Diagnostics And Recovery Ownership Boundary
+The first Video.js instance installs the vendor stylesheet from the lazy
+player chunk before initializing the player.
 
-The Video.js component loads its aspect-ratio plugin stylesheet with the
-engine, so opening the workspace does not fetch those styles.
+## Diagnostics And Recovery Ownership Boundary
 
 The diagnostic panel publishes a bubbling `iptvnator:playback-issue` DOM event
 after rendering each issue, with only its bounded `code` in the detail. It contains
@@ -133,6 +152,19 @@ promote the external action if both engines fail.
 Android native launch and recovery availability requests use `createRandomId()`
 so they also work on plain HTTP home-network hosts.
 The external launch policy also applies to recovery actions in hosted libraries.
+Android Shell also exposes a session-local **Open in another player** menu
+inside the persistent fullscreen owner during successful playback. Shared
+controls publish their visibility and keep themselves revealed while this
+menu is open or has keyboard focus; legacy controls use the same menu.
+The menu offers Media3 and Android's explicit app chooser independently of
+playback diagnostics. Disabled Media3 links to the Android playback settings
+without changing the preference or launching playback on return. Unsupported
+handoffs and missing compatible apps are shown with an unavailable reason.
+The existing format, parental-lock, temporary-link and hosted-library policies
+still apply. Switching does not change the default player. Media3 keeps the
+existing position, volume and subtitle handoff; external apps have no shared
+position-return contract. The old external action in the shared controls'
+settings panel is replaced by this menu.
 Delayed native media errors retain the media element, source and load-attempt
 identity. Removal, replacement, a changed source or another `loadstart` discards
 that error before it can offer recovery for a newer playback attempt.
@@ -253,9 +285,9 @@ interface PlayerController {
 
 `PlayerControlsCapabilities` contains booleans for `seek`, `volume`,
 `audioTracks`, `subtitles`, `externalSubtitles`, `subtitleDelay`,
-`subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`,
-`recording`, `pictureInPicture`, `fullscreen`, `seriesNavigation`,
-`streamStats`, and `liveEdge`.
+`subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`, `videoFit`,
+`pictureAdjust`, `recording`, `pictureInPicture`, `fullscreen`,
+`seriesNavigation`, `streamStats`, and `liveEdge`.
 
 The default is all-false. An adapter enables only features that its engine and
 current runtime support. Capability flags primarily control whether optional UI
@@ -272,6 +304,8 @@ is rendered; state such as `canSeek`, `canPreviousEpisode`, and
 - pre-labelled audio/subtitle tracks and subtitle-enabled state;
 - pre-labelled quality levels and the ABR/auto flag;
 - playback speed and aspect-ratio selections/presets;
+- picture adjustments (`picture`: brightness, contrast, saturation, gamma,
+  hue, each -100..100, 0 = original);
 - recording state;
 - picture-in-picture active state and runtime availability;
 - previous/next episode availability.
@@ -296,7 +330,10 @@ owner.
 - `addExternalSubtitleFile` / `setSubtitleDelay` / `setSubtitleStyle`
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
-- `setAspectRatio`
+- `setAspectRatio` / `setVideoFit`
+- `setPictureAdjustments(values, commit)` — `commit: false` while a slider
+  moves (applied, not saved), `true` on release (saved); see "Picture
+  adjustments" below
 - `toggleRecording`
 - `togglePictureInPicture`
 - `jumpToLiveEdge` — skips buffered live data so playback runs close to the
@@ -425,12 +462,17 @@ one colour in every player surface (UI guidelines, "Watch progress colour").
   `--:--` placeholder (`UNKNOWN_TIME_TEXT`) are `role="img"` elements named
   `LIVE_STREAM` / `DURATION_UNKNOWN`: a name on a role-less span is never
   announced, and the dashes are not words.
+  For seekable media, the elapsed and remaining clocks reserve space for the
+  full duration, including the remaining clock's minus sign. The seek bar
+  keeps its position and width when the preview gains or loses digits.
   The `<input type="range">` stays as the interaction and accessibility
   layer, invisible and full-size over the drawn track: dragging, arrow
   keys, `aria-valuetext` and the focus ring (drawn on the track through
-  `:has(:focus-visible)`) all belong to it, so scrubbing semantics are
-  unchanged. Hovering the bar with a mouse shows a white marker and a
-  `1:40` label above the pointer. Keyboard focus on the slider
+  `:has(:focus-visible)`) all belong to it. On devices with a fine pointer
+  and no coarse pointer, the invisible native thumb has zero size so clicks
+  map across the full track. Touch-capable devices keep the native thumb
+  size for drag hit testing. Hovering the bar with a mouse shows a white
+  marker and a `1:40` label above the pointer. Keyboard focus on the slider
   (`:focus-visible`, or any seek key) and a drag preview — the only way
   touch, which never hovers, gets it — show the same label at the slider
   value instead, without the marker (`ControlsTimelineLabel`; a hovering
@@ -524,7 +566,9 @@ the bar is narrower than the player. A `ResizeObserver` on the bar and the
 player re-places it when only the size changes (a paused player whose
 slider the keyboard holds, in a narrowed window). `xtream-catchup-timeline-label.e2e.ts`
 tabs to the bar with a 120-character programme title at 1280 and 800px, in
-both themes and in de and ru.
+both themes and in de and ru. `player-timeline-seek.e2e.ts` clicks several
+positions on a multi-hour timeline and compares the hovered time with the
+seek sent to the player in both dock layouts.
 
 **Chapter producer.** Embedded MPV reports the file's own chapters: the
 addons and the frame-copy helper observe mpv `chapter-list` and publish it
@@ -635,20 +679,20 @@ derives the item after the playing one from its `upNextEpisodes` input
 
 ### Settings panel
 
-Every track, quality, speed and aspect choice lives behind one **`tune`**
+Every image-fit, track, quality, speed and aspect choice lives behind one **`tune`**
 button (`data-test-id="player-controls-settings-button"`) in a single
 surface, `app-player-settings-panel` (`player-settings-panel.component.*`),
 instead of five popovers. `ControlsMenuState` knows three menus — `volume`,
 `settings` and `stats`. `ControlsSettings` derives from capabilities and
 state which groups exist. Audio needs more than one track, subtitles need a
 track or `externalSubtitles`, and quality needs more than one level. Speed
-and aspect depend on their capabilities. The `tune` button and panel render
+and aspect depend on their capabilities, as does image fit. The `tune` button and panel render
 while at least one group exists. If the last group disappears, settings close.
 
 - **Settings button**: the `tune` button has `aria-haspopup="dialog"` and
   `aria-expanded`. While closed, it carries 5px state dots. Cyan means
   subtitles are on or a non-default audio track is selected. Violet means
-  speed, aspect or manual quality differ from their default.
+  image fit, speed, aspect or manual quality differ from their default.
 - **Roomy wide dock** (≥ 960px): settings open beside the video. The dock,
   title and corner shift left by the panel's width (`--panel-open` modifiers,
   `right: 370px`). Second stream, recording and picture-in-picture fold away,
@@ -695,6 +739,40 @@ while at least one group exists. If the last group disappears, settings close.
   button, a click on the video surface or an outside pointerdown close it.
 - **Colors** follow the color-as-state rule of the dock: cyan means "on",
   violet means "changed", and neutral rows/items read as the default.
+
+### Video fit
+
+The shared settings panel has an Image radio group: Fit (selected by default),
+Fill (crop), and Stretch. Selecting a mode keeps settings open for comparison;
+the settings button's violet dot marks a non-default fit. Aspect-ratio
+correction remains a separate group. Fit is a capability, state and command
+on `PlayerController`; the shared controls never discover or style engine DOM.
+
+Web adapters apply `object-fit: cover` for Crop and `fill` for Stretch at
+100% viewport width/height. Fit restores the previous inline properties and
+priorities. Element replacement rebinds the adapter; standard PiP temporarily
+restores Fit. A fullscreen-owner WeakMap remembers explicit choices across
+engine remounts in the session. No default choice is written on mount.
+Vendor-control opt-out retains a floating fit menu because it has no shared
+settings panel. ArtPlayer binds that menu to its engine-owned root, which stays
+attached to the video when vendor web fullscreen reparents it into the body.
+Floating controls stay in the current video's parent so both ArtPlayer and
+Video.js include them in vendor fullscreen. ArtPlayer places the control above
+vendor layers and uses the app overlay scale for web fullscreen, keeping the
+Material menu clickable. The Angular shell remains the remembered fit owner
+across engine replacement. Native HTML5 browser fullscreen exposes only browser
+controls; select image fit before entering, or use unified controls to change
+it within fullscreen.
+Native-view MPV retains compositor-safe in-dock chips.
+
+MPV captures `keepaspect` and `panscan` before the first explicit override,
+then restores those values for Fit. Merely mounting controls sends no fit
+command and preserves configured extra options. Linux waits for the real
+session's IPC readiness and captures a fresh baseline for a new MPV process.
+The frame-copy helper renders Crop/Stretch at the full viewport size so the
+native crop/stretch affects actual frame geometry; Fit restores aspect-fit
+rendering. Older addons without the command hide the group. External MPV/VLC
+and Android Media3 keep their own controls.
 
 ### Multiview action
 
@@ -1766,6 +1844,58 @@ Per-engine implementations:
   (which exports no subtitle commands), and external MPV/VLC, which own their
   own UI.
 
+## Picture adjustments
+
+Brightness, contrast, saturation, gamma and hue (#2355). One app-wide value,
+not per channel or per playlist: it applies to every player, every multiview
+tile and survives a restart.
+
+- **Model.** `PlayerPictureAdjustments` and the clamp/normalize rules live in
+  `@iptvnator/shared/interfaces/picture-adjustments` (a separate entry
+  point, so the startup bundle does not carry them; the barrel re-exports
+  the types only), shared by
+  the renderer and the Electron main process like the subtitle style. Range
+  -100..100 per key, 0 = original, mpv's own scale.
+- **Store.** `PlayerPictureStore` (`@iptvnator/services/player-picture`, not
+  in the barrel for the same reason) is the single source
+  of truth: `set()` changes the live value only, `commit()` also writes the
+  `playerPicture` localStorage key (removed when every value is 0),
+  `reset()` clears it. Adapters read and write the store; the shared controls
+  only see `state.picture` and the command.
+- **Migration.** When the store is first created (a player or the playback
+  settings), it waits for `SettingsStore.loadSettings()` and calls
+  `adoptExtraOptions()` once (`playerPictureExtraOptionsMoved` flag):
+  `brightness=` … `hue=` lines in
+  the Embedded MPV extra options become the starting slider values, as long
+  as the store is still at its default. The lines stay in the text box, which
+  then shows a hint that the sliders override them.
+- **Settings panel.** The capability adds a drill-in row (`tonality` icon,
+  summary of changed values or "Original", chevron;
+  `player-settings-picture-open`) after the Image group. It opens
+  `app-player-picture-settings` inside the same panel with a back button in
+  the header. Five centre-zero sliders (hue behind "More" unless changed),
+  the value button resets one slider, "Compare" shows the original picture
+  while held, "Reset all". A slider move applies live, the release commits.
+  A changed picture adds the violet dot to `tune`. The sheet layout uses two
+  columns; the native-view legacy dock opens the same component in a
+  one-row `strip` mode from its own `tonality` chip.
+- **Embedded MPV.** `EmbeddedMpvControlsAdapter` advertises the capability
+  from the session support (`pictureAdjust`), syncs the store into the
+  session through `EmbeddedMpvPictureSettings` (one IPC in flight, latest
+  value wins) and `createEmbeddedMpvSession` passes the current values, so a
+  new session starts adjusted without a first unadjusted frame. See
+  `embedded-mpv-native.md` for the native side.
+- **Web players.** Only in shared-controls mode (the vendor chrome has no
+  picture UI). Hosts inject their adapter with `injectWebVideoControls()`,
+  which connects it to the store. `WebVideoPictureController` applies one
+  document-wide SVG filter (`#iptvnator-picture-adjustments`: hue rotate,
+  saturate, linear contrast/brightness, gamma exponent) through CSS
+  `filter` on the bound `<video>`, restoring the previous inline filter on
+  detach. The filter approximates mpv's equalizer; it is not bit-identical.
+- **Settings > Playback** shows a "Color and brightness" row with the
+  current values and a reset button for Embedded MPV and for web players
+  with shared controls.
+
 ## Embedded MPV rendering constraints
 
 The shared contract does not replace either Embedded MPV renderer. The host
@@ -1987,6 +2117,10 @@ libs/ui/playback/src/lib/vjs-player/
 `VjsPlayerComponent` provides a component-scoped `WebVideoControlsAdapter`.
 Its bridge and track helpers own current-Tech attachment, source-lifetime track
 identity, caption preference/override projection, and exact listener cleanup.
+Video.js plugins share the Video.js instance that creates the player. The
+former aspect-ratio plugin depended on Video.js 7 and registered against its
+own copy, while this component created players with Video.js 8. Its removal
+also removes that second player implementation from the web bundle.
 `VjsMpegTsSession` owns raw MPEG-TS attachment and VOD duration correction,
 `VjsPlayerResetCoordinator` owns pause/coalesced-reset ordering and volume
 preservation, while `VjsVideoElementSession` owns native Tech-element

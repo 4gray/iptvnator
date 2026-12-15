@@ -9,8 +9,10 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, Subject } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
+import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterOutlet, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import {
@@ -150,6 +152,11 @@ class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
 }
 
+const mockSettingsStore = {
+    provide: SettingsStore,
+    useValue: { player: signal(VideoPlayer.VideoJs) },
+};
+
 class MockWorkspaceShellFacade {
     readonly backTarget = signal(null);
     goBack = jest.fn();
@@ -233,6 +240,17 @@ class MockWorkspaceShellFacade {
     cancelXtreamImport = jest.fn();
 }
 
+/**
+ * The context sidebar, the import overlay and the external playback dock sit
+ * in `@defer` blocks, so they appear one async turn after their condition.
+ */
+async function deferredBlocksRendered(
+    fixture: ComponentFixture<unknown>
+): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+}
+
 describe('WorkspaceShellComponent', () => {
     it('creates and renders the shell composition with mocked children', async () => {
         const facade = new MockWorkspaceShellFacade();
@@ -241,6 +259,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -297,6 +316,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(fixture.componentInstance).toBeTruthy();
         expect(
@@ -339,6 +359,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -395,6 +416,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(
             fixture.nativeElement.querySelector(
@@ -404,12 +426,84 @@ describe('WorkspaceShellComponent', () => {
 
         facade.showXtreamImportOverlay.set(true);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(
             fixture.nativeElement.querySelector(
                 'app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
+    });
+
+    it('restores the legacy skeleton shimmer behind its kill switch', async () => {
+        const facade = new MockWorkspaceShellFacade();
+
+        await TestBed.configureTestingModule({
+            imports: [WorkspaceShellComponent],
+            providers: [
+                provideRouter([]),
+                {
+                    provide: TranslateService,
+                    useValue: {
+                        instant: (key: string) => key,
+                        get: (key: string) => of(key),
+                        stream: (key: string) => of(key),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
+                        currentLang: 'en',
+                        defaultLang: 'en',
+                    },
+                },
+            ],
+        })
+            .overrideComponent(WorkspaceShellComponent, {
+                set: {
+                    imports: [
+                        CdkTrapFocus,
+                        RouterOutlet,
+                        TranslatePipe,
+                        MockExternalPlaybackDockComponent,
+                        MockPlaylistDropOverlayComponent,
+                        MockPlaylistDropZoneDirective,
+                        MockWorkspaceShellContextSidebarComponent,
+                        MockWorkspaceShellHeaderComponent,
+                        MockWorkspaceShellImportOverlayComponent,
+                        MockWorkspaceShellRailComponent,
+                        MockWorkspaceShellServerBannerComponent,
+                        TrafficLightsClearanceDirective,
+                        LayoutSlideDirective,
+                    ],
+                    providers: [
+                        {
+                            provide: WorkspaceShellFacade,
+                            useValue: facade,
+                        },
+                        {
+                            provide: WorkspaceKeyboardShortcutsService,
+                            useClass: MockWorkspaceKeyboardShortcutsService,
+                        },
+                        {
+                            provide: EmbeddedMpvOverlayVisibilityService,
+                            useValue: {
+                                acquireExternalModalSurface: () => () =>
+                                    undefined,
+                            },
+                        },
+                        WorkspaceShellContextDrawerService,
+                    ],
+                },
+            })
+            .compileComponents();
+
+        localStorage.setItem('ui:skeleton-shimmer', 'legacy');
+        try {
+            TestBed.createComponent(WorkspaceShellComponent);
+            expect(document.documentElement.dataset['legacyShimmer']).toBe('');
+        } finally {
+            localStorage.removeItem('ui:skeleton-shimmer');
+            delete document.documentElement.dataset['legacyShimmer'];
+        }
     });
 
     it('opens the routed global search and focuses header search on Ctrl/Cmd+F', async () => {
@@ -420,6 +514,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -522,6 +617,7 @@ describe('WorkspaceShellComponent', () => {
             imports: [WorkspaceShellComponent],
             providers: [
                 provideRouter([]),
+                mockSettingsStore,
                 {
                     provide: TranslateService,
                     useValue: {
@@ -577,6 +673,10 @@ describe('WorkspaceShellComponent', () => {
             .compileComponents();
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
+        fixture.detectChanges();
+        // Fake timers are on, so `whenStable()` would wait for ever: step
+        // the deferred sidebar block in by hand.
+        await jest.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         const sidebar = () =>
             fixture.nativeElement.querySelector(

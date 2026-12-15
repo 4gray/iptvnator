@@ -30,8 +30,8 @@ import {
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { SearchFilters } from '@iptvnator/portal/xtream/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { SearchFilters } from '@iptvnator/portal/xtream/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ContentType,
     XtreamSearchResultItem,

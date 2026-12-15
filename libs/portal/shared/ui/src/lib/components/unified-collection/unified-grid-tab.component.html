@@ -1,4 +1,10 @@
-@if (filteredItems().length === 0) {
+@if (filteredItems().length === 0 && lists()?.filtered() && !searchTerm()) {
+    <app-state-view
+        icon="bookmark_border"
+        [heading]="'WORKSPACE.FAVORITE_LISTS.EMPTY_LIST' | translate"
+        [description]="'WORKSPACE.FAVORITE_LISTS.EMPTY_LIST_HINT' | translate"
+    />
+} @else if (filteredItems().length === 0) {
     <app-state-view
         [variant]="searchTerm() ? 'no-results' : 'empty'"
         [icon]="
@@ -14,7 +20,7 @@
         "
     />
 } @else {
-    <div class="grid-container">
+    <div class="grid-container" data-collection-scroll="grid">
         @for (item of filteredItems(); track trackByUid($index, item)) {
             <app-content-card
                 [allowPostersOnly]="!hasActiveSearch() && !isUnavailable(item)"
@@ -39,16 +45,19 @@
                 [type]="item.contentType"
                 [showTypeBadge]="false"
                 [date]="item.addedAt ?? item.viewedAt"
-                [showRemoveButton]="true"
-                [removeTooltip]="
-                    (mode() === 'favorites'
-                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
-                        : 'PORTALS.REMOVE_FROM_RECENT'
-                    ) | translate
-                "
                 (cardClick)="onCardClick(item)"
-                (remove)="onRemove(item)"
-            />
+            >
+                <app-collection-item-actions
+                    contentCardAction
+                    [item]="item"
+                    [mode]="mode()"
+                    [lists]="lists()"
+                    [favorite]="isFavorite(item)"
+                    [ensureFavorite]="ensureFavorite()"
+                    (remove)="onRemove(item)"
+                    (favoriteToggled)="favoriteToggled.emit(item)"
+                />
+            </app-content-card>
         }
     </div>
 }

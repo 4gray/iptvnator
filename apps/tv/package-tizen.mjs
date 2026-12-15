@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { stageTizenPackage } from './tizen-package.mjs';
+import { stageTizenPackage, tizenPackageName } from './tizen-package.mjs';
 
 const profile = process.env.TIZEN_SIGNING_PROFILE;
 if (!profile?.trim())
@@ -36,5 +36,8 @@ if (widgets.length !== 1)
         'Tizen CLI must emit exactly one WGT in the staged input directory.'
     );
 const output = 'dist/tv-tizen-package';
+rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
-copyFileSync(join(input, widgets[0]), join(output, widgets[0]));
+const name = tizenPackageName(input);
+copyFileSync(join(input, widgets[0]), join(output, name));
+console.log(`Signed ${join(output, name)}`);

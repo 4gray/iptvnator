@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 import { verifyTvBundle } from './build-check.mjs';
 import { stageTizenPackage } from './tizen-package.mjs';
@@ -12,9 +12,49 @@ assert.equal(
     false,
     'LG input must exclude Tizen metadata'
 );
+// The LG package carries the provider service; its ID must extend the app ID.
+const service = 'dist/apps/tv-webos-service';
+const serviceId = `${app.id}.service`;
+assert.equal(
+    JSON.parse(readFileSync(service + '/package.json', 'utf8')).name,
+    serviceId
+);
+assert.equal(
+    JSON.parse(readFileSync(service + '/services.json', 'utf8')).id,
+    serviceId
+);
+const bundle = readdirSync(base + '/assets').find((f) => f.endsWith('.js'));
+const appCode = readFileSync(`${base}/assets/${bundle}`, 'utf8');
+// The client derives its service's Luna ID from the running app's ID.
+assert(
+    appCode.includes('.service/start'),
+    'TV client must locate the packaged service by app ID'
+);
+// webOS TV 26 Re:New applies requiredACG once present and webOS TV 27 requires
+// it: each Luna service the app or its in-app service calls needs its group
+// from LG's ACG table. Calls to the app's own service need none.
+const acgGroups = {
+    'com.palm.activitymanager': 'activity.operation',
+    'com.palm.connectionmanager': 'network.query',
+};
+const lunaServices = new Set(
+    [...appCode.matchAll(/luna:\/\/([\w.-]+)\//g)].map((match) => match[1])
+);
+// The runtime's webos-service module implements activityManager on the TV.
+if (readFileSync(service + '/main.js', 'utf8').includes('activityManager'))
+    lunaServices.add('com.palm.activitymanager');
+lunaServices.delete(serviceId);
+for (const name of lunaServices) {
+    const group = acgGroups[name];
+    assert(group, `Add the ACG group of luna://${name} from LG's ACG table`);
+    assert(
+        app.requiredACG.includes(group),
+        `appinfo.json requiredACG must declare ${group} for luna://${name}`
+    );
+}
 stageTizenPackage(process.cwd());
 console.log(
-    'Verified LG and Tizen inputs: classic deferred TV bundle, ES2018 syntax and unsupported-builtin scan (' +
+    'Verified LG and Tizen inputs: classic deferred TV bundle, ES2018 syntax, unsupported-builtin scan (' +
         bytes +
-        ' bytes). This is not a Chromium 68 or device runtime test.'
+        ' bytes), the LG provider service ID and its Luna ACG groups. This is not a Chromium 68 or device runtime test.'
 );

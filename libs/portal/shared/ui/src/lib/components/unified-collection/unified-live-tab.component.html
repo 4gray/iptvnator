@@ -9,7 +9,6 @@
     [defaultWidth]="360"
     storageKey="unified-live-tab-sidebar-width"
 >
-    <ng-content select="[unifiedLiveHeader]" />
     <app-global-favorites-list
         [channels]="channelsForList()"
         [folderView]="folderView()"
@@ -69,6 +68,12 @@
                         [streamUrl]="currentStreamUrl()"
                         [title]="activeDetail()?.playback?.title ?? ''"
                         [playback]="inlinePlayback()"
+                        [resolveFreshLivePlayback]="
+                            activeItem()?.sourceType === 'stalker' &&
+                            inlinePlayback()?.isLive === true
+                                ? selection.freshPlayback
+                                : null
+                        "
                         [playerOverride]="inlinePlayer()"
                         [timelineSegments]="catchupTimelineSegments()"
                         [recordingMetadata]="recordingMetadata()"
@@ -179,15 +184,24 @@
                 </div>
             </div>
         }
-    } @else if (isSidebarCollapsed()) {
-        <app-channel-list-hidden-state
-            (restore)="restoreSidebarRequested.emit()"
-        />
     } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
-        />
+        <!-- The page projects its scoped empty state here when "This
+             playlist" holds nothing; it then replaces the prompt below. -->
+        <div class="live-tab-projected-slot">
+            <ng-content select="[unifiedLiveEmpty]" />
+        </div>
+        @if (isSidebarCollapsed()) {
+            <app-channel-list-hidden-state
+                class="live-tab-select-prompt"
+                (restore)="restoreSidebarRequested.emit()"
+            />
+        } @else {
+            <app-portal-empty-state
+                class="live-tab-select-prompt"
+                icon="live_tv"
+                [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+            />
+        }
     }
 </div>
 

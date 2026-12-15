@@ -22,7 +22,7 @@ describe('activity delivery across real browser tabs', () => {
             const bundle = (await build({ stdin: {
                 contents: 'import { ActivitySyncClient, IndexedDbActivityLocalStore } from "@iptvnator/services/activity-sync"; window.activityTest = { ActivitySyncClient, IndexedDbActivityLocalStore };',
                 resolveDir: process.cwd(), loader: 'ts',
-            }, bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-activity-local[.]ts$/)] })).outputFiles[0].text;
+            }, bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-(activity-local|sync-record-store)[.]ts$/)] })).outputFiles[0].text;
             let state = emptyActivityState();
             const receipts = new Map();
             let requests = 0;

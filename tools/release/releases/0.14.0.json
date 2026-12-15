@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.14.0",
+  "date": "2023-07-20",
+  "tag": "v0.14.0",
+  "publishedAt": "2023-07-20T19:41:30Z",
+  "source": {
+    "kind": "external",
+    "digest": "e9b41b831e34665f0a4dedb509bfb79153b672fb6bea2634f2baef3ac0232bf0",
+    "sources": [
+      {
+        "id": "github",
+        "kind": "github-release",
+        "url": "https://github.com/4gray/iptvnator/releases/tag/v0.14.0",
+        "publishedAt": "2023-07-20T19:41:30Z",
+        "retrievedOn": "2026-12-07"
+      }
+    ]
+  },
+  "limitations": [
+    "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
+    "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+  ],
+  "entries": [
+    {
+      "id": "history:1",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Add Xtream Codes IPTV sources in desktop and PWA; the announcement recommends Electron with external MPV for the best experience.",
+      "issues": [
+        53,
+        72,
+        125
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What is new"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:2",
+      "type": "feature",
+      "area": "playback",
+      "body": "Configure a custom path to the external MPV executable.",
+      "issues": [
+        248
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Changes"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:3",
+      "type": "fix",
+      "area": "playback",
+      "body": "Fix reopening the external MPV player.",
+      "issues": [
+        248
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Changes"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:4",
+      "type": "fix",
+      "area": "playback",
+      "body": "Fix custom User-Agent handling for streams.",
+      "issues": [
+        253
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Changes"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:5",
+      "type": "internal",
+      "area": "deps",
+      "body": "Update dependency libraries.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Changes"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    }
+  ]
+}

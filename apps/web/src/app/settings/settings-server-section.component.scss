@@ -14,6 +14,81 @@
     gap: var(--app-space-1) var(--app-space-4);
 }
 
+// Each Connectivity card names itself: title, status, help link and the
+// main action share its first row, instead of a heading above the card and
+// a status row inside it.
+.settings-card__head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-2) var(--app-space-3);
+    min-height: 60px;
+    padding: var(--app-space-2-5) var(--app-space-3) var(--app-space-2-5)
+        var(--app-space-4);
+
+    h3 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-lg);
+        font-weight: 600;
+    }
+
+    + .setting-item {
+        border-top: 1px solid var(--settings-item-border);
+    }
+}
+
+// Pushes itself and the action after it to the end of the head row.
+.settings-card__help {
+    margin-inline-start: auto;
+    color: var(--settings-muted);
+}
+
+.settings-card__note {
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+}
+
+// Paired devices live inside the host card, after its rows.
+.hosted-devices__head,
+.hosted-devices__body {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+// Server mode and network address share one row and wrap together.
+.setting-item__control:has(> .theme-switcher) {
+    flex-wrap: wrap;
+}
+
+// Server address and access token share a row; the restart note sits
+// beside the Connect button instead of in a row of its own.
+.server-connect-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--app-space-2) var(--app-space-3);
+
+    > .inline-actions {
+        grid-column: 1 / -1;
+        align-items: center;
+    }
+}
+
+.server-connect-form__hint {
+    flex: 1 1 16rem;
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
+
+@container (max-width: 600px) {
+    .server-connect-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 // Addresses are read-only values people copy: mono and selectable even
 // where the shell suppresses text selection.
 .server-value {
@@ -35,11 +110,36 @@
     min-width: 0;
 
     // Reads as a row title (`setting-item__meta h4`), not body text.
+    // The browser's triangle marker matches nothing else in Settings; a
+    // chevron drawn from the text colour turns down when the panel opens.
     > summary {
+        display: flex;
+        align-items: center;
+        gap: var(--app-space-2);
+        list-style: none;
         color: var(--app-heading-color);
         font-size: var(--app-text-md);
         font-weight: 500;
         cursor: pointer;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::before {
+            content: '';
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            margin-inline: var(--app-space-0-5);
+            border-inline-end: 2px solid currentColor;
+            border-block-end: 2px solid currentColor;
+            transform: rotate(-45deg);
+        }
+    }
+
+    &[open] > summary::before {
+        transform: rotate(45deg);
     }
 
     > * + * {
@@ -69,6 +169,15 @@
 .setting-item__meta > h4,
 .setting-item__meta > p {
     overflow-wrap: anywhere;
+}
+
+// Notes with no control beside them (restart hints, pairing steps, errors)
+// take the whole row; the shared 56ch measure leaves half the card empty.
+.setting-item--full-control > .setting-item__meta > p,
+.setting-item__sub > p,
+.server-disclosure > .setting-item__meta > p,
+.setting-item__meta:only-child > p {
+    max-width: none;
 }
 
 // A sync section whose runtime never loads (no consent yet) renders no rows;

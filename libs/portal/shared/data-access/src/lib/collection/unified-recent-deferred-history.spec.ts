@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
@@ -134,6 +135,22 @@ it.each([
         }
     }
 );
+
+it('keeps a profile away from household deferred live history for playback and removal', async () => {
+    const { db, service } = setup(true, false);
+    try {
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        await expect(service.recordPlayback(channel)).resolves.toBe(channel);
+        await expect(service.removeRecentItem(channel)).resolves.toBe(false);
+        await expect(service.removeRecentItemsBatch([channel])).resolves.toBe(
+            false
+        );
+        expect(db.deferLiveHistory).not.toHaveBeenCalled();
+        expect(db.removeRecentItemsBatch).not.toHaveBeenCalled();
+    } finally {
+        setActivePersonalScope('shared');
+    }
+});
 
 it('leaves the displayed watch time unchanged when SQLite cannot retain it', async () => {
     const { db, service } = setup(false, false);

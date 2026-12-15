@@ -1,5 +1,9 @@
+import type { VideoFitMode } from './video-fit';
 import type { Signal } from '@angular/core';
-import type { PlayerSubtitleStyle } from '@iptvnator/shared/interfaces';
+import type {
+    PlayerPictureAdjustments,
+    PlayerSubtitleStyle,
+} from '@iptvnator/shared/interfaces';
 import type { PlayerStreamStatsSource } from './player-stream-stats.model';
 
 export type PlayerStatus =
@@ -21,6 +25,7 @@ export interface PlayerControlsCapabilities {
     qualityLevels: boolean;
     playbackSpeed: boolean;
     aspectRatio: boolean;
+    videoFit: boolean;
     recording: boolean;
     pictureInPicture: boolean;
     fullscreen: boolean;
@@ -33,11 +38,16 @@ export interface PlayerControlsCapabilities {
      * enables it for live MPEG-TS only.
      */
     liveEdge: boolean;
+    /**
+     * Brightness/contrast/saturation/gamma/hue adjustment of the rendered
+     * picture. The values are one app-wide preference; see `picture`.
+     */
+    pictureAdjust: boolean;
 }
 
 // Canonical shape lives in @iptvnator/shared/interfaces so the Electron main
 // process validates IPC payloads against the identical contract.
-export type { PlayerSubtitleStyle };
+export type { PlayerPictureAdjustments, PlayerSubtitleStyle };
 
 export interface PlayerTrack {
     id: number;
@@ -132,6 +142,7 @@ export interface PlayerControlsState {
     qualityAutoEnabled: boolean;
     playbackSpeed: number;
     speedPresets: ReadonlyArray<PlayerPreset<number>>;
+    videoFit: VideoFitMode;
     aspectRatio: string;
     aspectPresets: ReadonlyArray<PlayerPreset<string>>;
     recording: PlayerRecordingState;
@@ -139,6 +150,8 @@ export interface PlayerControlsState {
     canPictureInPicture: boolean;
     canPreviousEpisode: boolean;
     canNextEpisode: boolean;
+    /** The app-wide picture adjustments the engine currently applies. */
+    picture: PlayerPictureAdjustments;
 }
 
 /** Imperative command surface. All fire-and-forget (void). */
@@ -156,10 +169,19 @@ export interface PlayerControlsCommands {
     setQualityLevel(id: number): void; // AUTO_QUALITY_LEVEL_ID (-1) = auto
     setPlaybackSpeed(speed: number): void;
     setAspectRatio(value: string): void;
+    setVideoFit(mode: VideoFitMode): void;
     toggleRecording(): void;
     togglePictureInPicture(): void;
     /** Skips buffered live data so playback runs close to the broadcast. */
     jumpToLiveEdge(): void;
+    /**
+     * Changes picture adjustments live. `commit` persists the result: the
+     * controls send `false` while a slider moves and `true` on release.
+     */
+    setPictureAdjustments(
+        values: Partial<PlayerPictureAdjustments>,
+        commit: boolean
+    ): void;
 }
 
 /**

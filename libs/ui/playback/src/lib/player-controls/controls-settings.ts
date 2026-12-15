@@ -1,3 +1,4 @@
+import { isDefaultPictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { Signal, computed } from '@angular/core';
 import type { ControlsMenuState } from './controls-menu-state';
 import {
@@ -84,12 +85,21 @@ export class ControlsSettings {
             this.deps.state().aspectRatio !== this.defaultAspect()
     );
 
+    readonly pictureModified = computed(
+        () =>
+            this.groups().picture &&
+            !isDefaultPictureAdjustments(this.deps.state().picture)
+    );
+
     readonly dots = computed<SettingsStateDots>(() => ({
         cyan: this.subtitlesOn() || this.audioModified(),
         violet:
             this.speedModified() ||
             this.aspectModified() ||
-            this.qualityModified(),
+            (this.groups().videoFit &&
+                this.deps.state().videoFit !== 'original') ||
+            this.qualityModified() ||
+            this.pictureModified(),
     }));
 
     readonly hasDots = computed(() => this.dots().cyan || this.dots().violet);

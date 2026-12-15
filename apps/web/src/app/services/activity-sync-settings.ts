@@ -1,12 +1,60 @@
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
-import type { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import {
+    ActivitySupersededError,
+    type ActivitySyncClient,
+} from '@iptvnator/services/activity-sync';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
+import type { ActivityAddress } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivityPositionAdapter } from './activity-position-adapter';
+
+import type {
+    RuntimeCapabilitiesService,
+    PlaybackPositionRuntimeBridgeService,
+} from '@iptvnator/services';
+import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
+import { activityConsentKey } from './activity-consent';
+import { createActivityRuntimeClient } from './activity-runtime-client';
+
+/** Opt-out is device-wide. Only Default's cached positions belong in the raw store. */
+export async function mirrorDefaultActivity(
+    raw: IXtreamDataSource,
+    sourceIds: Promise<string[]>,
+    capabilities: RuntimeCapabilitiesService,
+    positionsBridge: PlaybackPositionRuntimeBridgeService,
+    defaultAdapter?: ActivityPositionAdapter
+): Promise<void> {
+    const key = activityConsentKey();
+    const mirror =
+        defaultAdapter ??
+        createActivityRuntimeClient(
+            capabilities,
+            positionsBridge,
+            { changed: () => undefined, status: () => undefined },
+            () => true,
+            DEFAULT_PERSONAL_SCOPE
+        ).adapter;
+    for (const sourceId of await sourceIds) {
+        if (activityConsentKey() !== key)
+            throw new ActivitySupersededError('Activity server changed');
+        await mirror.keepLocal(raw, sourceId);
+    }
+}
 
 export type ActivityImportPreview = {
     sourceId: string;
     items: PlaybackPositionData[];
 }[];
+
+function belongsToActiveSource(
+    client: ActivitySyncClient,
+    address: ActivityAddress
+): boolean {
+    return (
+        address.scope === client.scope &&
+        address.sourceIncarnation ===
+            client.contexts.get(address.sourceId)?.sourceIncarnation
+    );
+}
 
 export async function handleParkedActivity(
     client: ActivitySyncClient,
@@ -23,8 +71,7 @@ export async function handleParkedActivity(
         )) {
             if (
                 !record.pending.length ||
-                address.sourceIncarnation !==
-                    client.contexts.get(sourceId)?.sourceIncarnation
+                !belongsToActiveSource(client, address)
             )
                 continue;
             if (!send) {
@@ -82,16 +129,28 @@ export async function readActivitySummary(
         await Promise.all(sourceIds.map((id) => client.store.entries(id)))
     )
         .reduce((all, group) => all.concat(group), [])
-        .filter(
-            (entry) =>
-                entry.address.sourceIncarnation ===
-                client.contexts.get(entry.address.sourceId)?.sourceIncarnation
-        );
+        .filter(({ address }) => belongsToActiveSource(client, address));
     return {
         pending: entries.reduce(
             (count, entry) => count + entry.record.pending.length,
             0
         ),
-        conflicts: entries.filter((entry) => !!entry.record.conflict),
+        conflicts: entries.filter(({ record }) => !!record.conflict),
     };
+}
+
+const activityStateKeys: Readonly<Record<string, string>> = {
+    disabled: 'ACTIVITY_SYNC.STATE_disabled',
+    disabling: 'ACTIVITY_SYNC.STATE_disabling',
+    initializing: 'ACTIVITY_SYNC.STATE_initializing',
+    ready: 'ACTIVITY_SYNC.STATE_ready',
+    pending: 'ACTIVITY_SYNC.STATE_pending',
+    offline: 'ACTIVITY_SYNC.STATE_offline',
+    conflict: 'ACTIVITY_SYNC.STATE_conflict',
+    incompatible: 'ACTIVITY_SYNC.STATE_incompatible',
+    locked: 'SOURCE_SYNC.STATE_locked',
+};
+
+export function activityStateKey(state: string): string {
+    return activityStateKeys[state] ?? 'ACTIVITY_SYNC.ERROR';
 }

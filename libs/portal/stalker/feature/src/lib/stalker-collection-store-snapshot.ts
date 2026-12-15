@@ -1,7 +1,5 @@
-import {
-    StalkerContentType,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerContentType } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { Playlist } from '@iptvnator/shared/interfaces';
 
 type StalkerStoreInstance = InstanceType<typeof StalkerStore>;

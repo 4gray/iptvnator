@@ -1,9 +1,9 @@
 .epg-mapping-current {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-    padding: 8px 12px;
+    gap: var(--app-space-2);
+    margin-bottom: var(--app-space-4);
+    padding: var(--app-space-2) var(--app-space-3);
     border-radius: 8px;
     background: var(--mat-sys-surface-container-high);
 
@@ -21,13 +21,13 @@
 
 .epg-mapping-search {
     width: 100%;
-    margin-bottom: 8px;
+    margin-bottom: var(--app-space-2);
 }
 
 .epg-mapping-results {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     max-height: 300px;
     overflow-y: auto;
 }
@@ -36,8 +36,8 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
-    padding: 10px 12px;
+    gap: var(--app-space-0-5);
+    padding: var(--app-space-2-5) var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;

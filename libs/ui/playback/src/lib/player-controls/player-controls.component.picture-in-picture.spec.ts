@@ -32,10 +32,12 @@ function createFakeController() {
         setSubtitleStyle: jest.fn(),
         setQualityLevel: jest.fn(),
         setPlaybackSpeed: jest.fn(),
+        setVideoFit: jest.fn(),
         setAspectRatio: jest.fn(),
         toggleRecording: jest.fn(),
         togglePictureInPicture: jest.fn(),
         jumpToLiveEdge: jest.fn(),
+        setPictureAdjustments: jest.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };

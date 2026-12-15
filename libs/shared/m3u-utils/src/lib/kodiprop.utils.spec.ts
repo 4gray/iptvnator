@@ -90,6 +90,39 @@ describe('kodiprop.utils', () => {
             expect(drm?.clearKeys).toEqual({ [KID_HEX]: KEY_HEX });
         });
 
+        it('reports a Base64 key unsupported when no decoder exists', () => {
+            const saved = (['atob', 'Buffer'] as const).map(
+                (name) =>
+                    [
+                        name,
+                        Object.getOwnPropertyDescriptor(globalThis, name),
+                    ] as const
+            );
+            let drm: ReturnType<typeof extractDrmFromRaw>;
+            try {
+                for (const [name] of saved) {
+                    Object.defineProperty(globalThis, name, {
+                        configurable: true,
+                        value: undefined,
+                    });
+                }
+                drm = extractDrmFromRaw(
+                    rawWith(
+                        '#KODIPROP:inputstream.adaptive.license_type=clearkey',
+                        `#KODIPROP:inputstream.adaptive.license_key=${JSON.stringify({ keys: [{ kid: KID_B64, k: KEY_B64 }] })}`
+                    )
+                );
+            } finally {
+                for (const [name, descriptor] of saved) {
+                    if (descriptor)
+                        Object.defineProperty(globalThis, name, descriptor);
+                    else Reflect.deleteProperty(globalThis, name);
+                }
+            }
+
+            expect(drm).toEqual({ licenseType: 'clearkey', supported: false });
+        });
+
         describe.each(['atob', 'Buffer'])('%s decoder', (decoder) => {
             const atobDescriptor = Object.getOwnPropertyDescriptor(
                 globalThis,

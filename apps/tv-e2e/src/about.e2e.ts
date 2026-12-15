@@ -81,7 +81,7 @@ test('About supports remote category movement, platform Back and focus restorati
 }) => {
     await start(page);
     await nav(page, 'Settings');
-    await page.getByRole('tab', { name: 'Your remote', exact: false }).focus();
+    await page.getByRole('tab', { name: /^Diagnostics/ }).focus();
     await page.keyboard.press('ArrowDown');
     await expect(aboutTab(page)).toBeFocused();
     await page.keyboard.press('Enter');

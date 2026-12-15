@@ -5,7 +5,7 @@ import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
 } from '@iptvnator/portal/shared/data-access';
-import { signal } from '@angular/core';
+import { DestroyRef, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { SourceActivityService } from '@iptvnator/services';
@@ -22,6 +22,21 @@ import {
     createHistoryAdapterFixture as fixture,
     historyAdapterPlaylist as playlist,
 } from './history-adapter.test-fixture';
+
+function collectionFor(
+    favorites: UnifiedFavoritesDataService,
+    recent: UnifiedRecentDataService
+): UnifiedCollectionDataService {
+    const injector = Injector.create({
+        providers: [
+            UnifiedCollectionDataService,
+            { provide: UnifiedFavoritesDataService, useValue: favorites },
+            { provide: UnifiedRecentDataService, useValue: recent },
+        ],
+    });
+    TestBed.inject(DestroyRef).onDestroy(() => injector.destroy());
+    return injector.get(UnifiedCollectionDataService);
+}
 
 const locks = {
     active: () => false,
@@ -190,22 +205,7 @@ describe('history provider projections', () => {
                     getPlaylistMeta: async () => projected,
                 }
             ) as UnifiedFavoritesDataService;
-            const collection = Object.assign(
-                Object.create(UnifiedCollectionDataService.prototype),
-                {
-                    favoritesData: favorites,
-                    recentData: recent,
-                    requestId: 0,
-                    request: signal(null),
-                    allItems: signal([]),
-                    isLoading: signal(true),
-                    favoriteUidSet: signal(new Set<string>()),
-                    reloadIndicator: {
-                        begin: () => undefined,
-                        settle: () => undefined,
-                    },
-                }
-            ) as UnifiedCollectionDataService;
+            const collection = collectionFor(favorites, recent);
             const items = await collection.load({
                 mode: 'recent',
                 scope: 'playlist',
@@ -376,7 +376,11 @@ describe('history provider projections', () => {
                     getPlaylistMeta: async () => ({ _id: 'source' }),
                 }
             ) as UnifiedRecentDataService;
-            const [item] = await recent.getRecentItems('playlist', 'source', 'xtream');
+            const [item] = await recent.getRecentItems(
+                'playlist',
+                'source',
+                'xtream'
+            );
             expect(item).toMatchObject({
                 xtreamId: 42,
                 contentType: kind,
@@ -407,13 +411,7 @@ describe('history provider projections', () => {
                         dbService: { getContentByXtreamId: lookup },
                     }
                 ) as UnifiedFavoritesDataService;
-                const collection = Object.assign(
-                    Object.create(UnifiedCollectionDataService.prototype),
-                    {
-                        favoriteUidSet: signal(new Set<string>()),
-                        favoritesData: favorites,
-                    }
-                ) as UnifiedCollectionDataService;
+                const collection = collectionFor(favorites, recent);
                 if (resolvedId === 7) await collection.toggleFavorite(item);
                 else
                     await expect(

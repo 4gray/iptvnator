@@ -1,4 +1,5 @@
 @use '../../../../../../ui/styles/breakpoints' as bp;
+@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
 :host {
     display: block;
     height: 100%;
@@ -6,7 +7,7 @@
 }
 
 .recently-added-page {
-    padding: 24px 28px 40px;
+    padding: var(--app-space-6) 28px var(--app-space-10);
     max-width: 1440px;
     margin: 0 auto;
     display: flex;
@@ -40,20 +41,19 @@
 .recently-added-page__skeleton-rail {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 12px 0 0;
+    gap: var(--app-space-3);
+    padding: var(--app-space-3) 0 0;
 }
 
 .recently-added-page__skeleton-header {
     width: 180px;
     height: 22px;
-    border-radius: 6px;
 }
 
 .recently-added-page__skeleton-track {
     display: flex;
-    gap: 16px;
-    padding: 4px 0 16px;
+    gap: var(--app-space-4);
+    padding: var(--app-space-1) 0 var(--app-space-4);
     overflow: hidden;
 }
 
@@ -61,43 +61,27 @@
     flex: 0 0 var(--cover-rail-width, 160px);
     width: var(--cover-rail-width, 160px);
     aspect-ratio: 2 / 3;
-    border-radius: 12px;
 }
+
+@include shimmer.keyframes;
 
 .recently-added-page__skeleton-header,
 .recently-added-page__skeleton-card {
-    background: linear-gradient(
-        90deg,
-        var(--app-widget-bg, #1e2330) 0%,
-        var(--app-widget-header-bg, #232840) 50%,
-        var(--app-widget-bg, #1e2330) 100%
-    );
-    background-size: 200% 100%;
-    animation: recently-added-shimmer 1.6s linear infinite;
     border: 1px solid var(--app-widget-header-border, rgba(255, 255, 255, 0.05));
 }
 
-@keyframes recently-added-shimmer {
-    from {
-        background-position: 200% 0;
-    }
-    to {
-        background-position: -200% 0;
-    }
+.recently-added-page__skeleton-header {
+    @include shimmer.block(6px);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .recently-added-page__skeleton-header,
-    .recently-added-page__skeleton-card {
-        animation: none;
-        background-position: 0 0;
-    }
+.recently-added-page__skeleton-card {
+    @include shimmer.block(12px);
 }
 
 @include bp.width-below(compact) {
     .recently-added-page {
-        padding: 16px 16px 32px;
-        gap: 20px;
+        padding: var(--app-space-4) var(--app-space-4) var(--app-space-8);
+        gap: var(--app-space-5);
     }
 
     .recently-added-page__skeleton-card {

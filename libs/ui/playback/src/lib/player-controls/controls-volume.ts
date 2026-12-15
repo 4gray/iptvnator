@@ -1,4 +1,8 @@
-import { signal } from '@angular/core';
+import type {
+    PlayerController,
+    PlayerControlsCapabilities,
+} from './player-controls.model';
+import { effect, untracked, signal, type Signal } from '@angular/core';
 import {
     persistVolume,
     readLastAudibleVolume,
@@ -6,7 +10,6 @@ import {
     readStoredVolume,
     volumeIcon,
 } from './controls-format.utils';
-import type { PlayerController } from './player-controls.model';
 
 const VOLUME_POPOVER_CLOSE_DELAY_MS = 220;
 
@@ -152,4 +155,24 @@ export class ControlsVolume {
             this.closeTimer = null;
         }
     }
+}
+
+export function bindControlsVolume(
+    volume: ControlsVolume,
+    controller: Signal<PlayerController>,
+    capabilities: Signal<PlayerControlsCapabilities>,
+    controllerVolume: Signal<number>
+): void {
+    effect(() => {
+        const current = controller();
+        if (!volume.beginCapabilityEpoch(current, capabilities().volume))
+            return;
+        const value = controllerVolume();
+        untracked(() => volume.initializeController(current, value));
+    });
+    effect(() => {
+        const current = controller();
+        const value = controllerVolume();
+        untracked(() => volume.reconcileController(current, value));
+    });
 }

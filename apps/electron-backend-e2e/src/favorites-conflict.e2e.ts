@@ -5,6 +5,7 @@ import {
     clickGridListCardByTitle,
     closeElectronApp,
     contentCardByTitle,
+    removeCollectionCard,
     expect,
     launchElectronApp,
     openSources,
@@ -229,9 +230,7 @@ for (const identityKnown of [true, false]) {
 
             await openWorkspaceSection(app.mainWindow, 'Global favorites');
             const oldCard = contentCardByTitle(app.mainWindow, oldTitle);
-            await oldCard
-                .getByRole('button', { name: /remove from favorites/i })
-                .click();
+            await removeCollectionCard(oldCard);
             await expect(oldCard).toHaveCount(0);
             await openSources(app.mainWindow);
             await sourceRowByTitle(app.mainWindow, sourceTitle).first().click();

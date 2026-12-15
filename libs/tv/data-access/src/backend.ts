@@ -1,14 +1,43 @@
 import { httpUrl } from '@iptvnator/tv/util';
+import { lunaCall } from './luna';
 export interface BackendInfo {
     url: string;
     pairing: boolean;
     auth: 'none' | 'token';
 }
+const INCOMPATIBLE = 'This address is not a compatible IPTVnator backend.';
 export function backendUrl(value: string) {
-    const url = new URL(httpUrl(value));
+    let url: URL;
+    try {
+        url = new URL(httpUrl(value));
+    } catch (error) {
+        // The URL parser's own TypeError reads "Invalid URL".
+        throw error instanceof TypeError
+            ? new Error(
+                  'Enter the full backend address, starting with http:// or https://.'
+              )
+            : error;
+    }
     if (url.search || url.hash)
         throw new Error('Use a backend address without query or fragment.');
     return url.href.replace(/\/$/, '');
+}
+/** Caller cancellation stays an AbortError; other failures get a status a viewer can act on. */
+function requestFailure(
+    error: unknown,
+    caller: AbortSignal,
+    timedOut: boolean
+) {
+    if (caller.aborted) return error;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false)
+        return new Error(
+            'This TV is offline. Check its network connection, then retry.'
+        );
+    return new Error(
+        timedOut
+            ? 'Backend did not respond in time. Check the address and that the server is running.'
+            : 'Backend is unreachable. Check the address and that the server is running.'
+    );
 }
 export async function backendJson(
     url: string,
@@ -22,19 +51,30 @@ export async function backendJson(
     if (signal.aborted) cancel();
     const timer = setTimeout(cancel, timeout);
     try {
-        const response = await fetch(url, {
-            ...init,
-            signal: abort.signal,
-            cache: 'no-store',
-            redirect: 'error',
-        });
+        let response: Response;
+        try {
+            response = await fetch(url, {
+                ...init,
+                signal: abort.signal,
+                cache: 'no-store',
+                redirect: 'error',
+            });
+        } catch (error) {
+            throw requestFailure(error, signal, abort.signal.aborted);
+        }
         if (!response.ok)
             throw new Error(
                 response.status === 401
                     ? 'Enter a valid backend access token.'
                     : 'Backend request failed.'
             );
-        return await response.json();
+        try {
+            return await response.json();
+        } catch (error) {
+            throw abort.signal.aborted
+                ? requestFailure(error, signal, true)
+                : new Error(INCOMPATIBLE);
+        }
     } finally {
         clearTimeout(timer);
         signal.removeEventListener('abort', cancel);
@@ -54,12 +94,12 @@ export async function identifyBackend(
         timeout
     );
     if (
-        info.service !== 'iptvnator' ||
+        info?.service !== 'iptvnator' ||
         info.protocol !== 1 ||
         info.pairing !== true ||
         !['none', 'token'].includes(info.auth)
     )
-        throw new Error('This address is not a compatible IPTVnator backend.');
+        throw new Error(INCOMPATIBLE);
     return { url, pairing: true, auth: info.auth };
 }
 export async function checkBackend(
@@ -75,7 +115,7 @@ export async function checkBackend(
             headers: token ? { Authorization: `Bearer ${token}` } : {},
         }
     );
-    if (response.service !== 'iptvnator' || response.connected !== true)
+    if (response?.service !== 'iptvnator' || response.connected !== true)
         throw new Error('Backend API check failed.');
     return info;
 }
@@ -84,57 +124,21 @@ interface Network {
     netmask?: string;
     state?: string;
 }
-interface Bridge {
-    onservicecallback: (text: string) => void;
-    call(uri: string, args: string): void;
-    cancel(): void;
-}
 export async function localNetwork(
     signal: AbortSignal
 ): Promise<Network | undefined> {
-    const Bridge = (
-        window as unknown as { PalmServiceBridge?: new () => Bridge }
-    ).PalmServiceBridge;
-    if (!Bridge || signal.aborted) return undefined;
-    return new Promise((resolve) => {
-        const bridge = new Bridge();
-        let done = false;
-        const finish = (value?: Network) => {
-            if (done) return;
-            done = true;
-            clearTimeout(timer);
-            signal.removeEventListener('abort', cancel);
-            try {
-                bridge.cancel();
-            } catch {
-                /* Completed one-shot bridge. */
-            }
-            resolve(value);
-        };
-        const cancel = () => finish();
-        const timer = setTimeout(cancel, 2000);
-        signal.addEventListener('abort', cancel);
-        bridge.onservicecallback = (text) => {
-            try {
-                const data = JSON.parse(text);
-                finish(
-                    [data.wired, data.wifi].find(
-                        (n) => n?.state === 'connected' && n.ipAddress
-                    )
-                );
-            } catch {
-                finish();
-            }
-        };
-        try {
-            bridge.call(
-                'luna://com.palm.connectionmanager/getStatus',
-                '{"subscribe":false}'
-            );
-        } catch {
-            finish();
-        }
-    });
+    const status = await lunaCall(
+        'luna://com.palm.connectionmanager/getStatus',
+        { subscribe: false },
+        signal
+    );
+    return [status?.wired, status?.wifi].find(
+        (network): network is Network =>
+            !!network &&
+            typeof network === 'object' &&
+            (network as Network).state === 'connected' &&
+            !!(network as Network).ipAddress
+    );
 }
 /** At most one RFC1918 /24, narrowed further for smaller subnets. Never scan public addresses. */
 export function discoveryCandidates(network?: Network) {

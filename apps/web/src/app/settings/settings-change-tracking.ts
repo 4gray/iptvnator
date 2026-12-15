@@ -13,6 +13,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     startupBehavior: 'general',
     startupWindowMode: 'general',
     stripCountryPrefix: 'general',
+    collectionScope: 'general',
     portalConnectivityGuard: 'general',
     player: 'playback',
     streamFormat: 'playback',
@@ -29,6 +30,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     showExternalPlaybackBar: 'playback',
     embeddedMpvFrameCopy: 'playback',
     embeddedMpvExtraOptions: 'playback',
+    embeddedMpvScreenResolution: 'playback',
     embeddedMpvAutoReconnect: 'playback',
     recordingFolder: 'playback',
     mpvPlayerPath: 'playback',
@@ -42,6 +44,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     epgViewMode: 'epg',
     epgOffsetMinutes: 'epg',
     preferUploadedEpgOverXtream: 'epg',
+    preferEpgChannelLogos: 'epg',
     showDashboard: 'dashboard',
     dashboardRails: 'dashboard',
     remoteControl: 'remote-control',
@@ -50,6 +53,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     ageRatingCountry: 'tmdb',
     m3uVodDetails: 'tmdb',
     updateChannel: 'about',
+    checkForUpdatesOnStartup: 'about',
 };
 
 /**

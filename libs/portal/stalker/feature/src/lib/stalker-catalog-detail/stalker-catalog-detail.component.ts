@@ -1,5 +1,6 @@
 import {
     Component,
+    HostListener,
     OnDestroy,
     computed,
     effect,
@@ -233,6 +234,12 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
         });
     }
 
+    @HostListener('window:iptvnator-profile-switched')
+    onProfileSwitched(): void {
+        this.pendingStart.retire(this.currentPlaybackOwnerKey);
+        this.closeInlinePlayer();
+    }
+
     onVodPlay(item: VodDetailsItem, positionSeconds?: number): void {
         if (item.type === 'stalker') {
             void this.startStalkerVodPlayback(
@@ -327,10 +334,7 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
     private readonly positionWriter = createInlinePlaybackPositionWriter({
         playback: this.inlinePlayback,
         save: (playlistId, position) =>
-            void this.playbackPositions.savePlaybackPosition(
-                playlistId,
-                position
-            ),
+            this.playbackPositions.savePlaybackPosition(playlistId, position),
         onSaved: (position) => {
             this.vodPosition.position.set(position);
             this.catalog.applyPlaybackPosition(position);

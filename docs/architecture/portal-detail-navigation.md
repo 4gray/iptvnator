@@ -6,6 +6,26 @@ Related:
 
 - [Embedded Inline Playback](./embedded-inline-playback.md)
 
+## Random episode
+
+Xtream and Stalker share the season container's Shuffle button at the right
+of the Episodes header: a 32px kit ghost icon action, centered beside the
+grid/list control with an 8px gap. In detail panes up to 640px wide, the actions
+form a second row aligned with the left edge of the heading when the grid/list
+control is present. It appears when any episode is available or a lazy season
+remains unloaded, independently of episode artwork and grid/list mode.
+With all seasons loaded, it samples uniformly across all episodes. Each unloaded
+Stalker season instead receives the average episode count of nonempty loaded
+seasons as its weight, or weight 1 if none is loaded. This estimates unknown
+sizes; it does not guarantee equal episode probabilities across unknown seasons.
+A selected unloaded season loads first, then one of its episodes is sampled;
+an empty response draws again from the remaining seasons. Selecting another
+season, switching profiles or accepting a newer playback intent cancels a waiting
+shuffle. A lookup started before Shuffle may finish without cancelling it. A lazy
+hero Play yields to a Shuffle requested during its season load.
+This action starts one episode through ordinary playback; it does not randomize
+automatic Next.
+
 ## Detail Scroll and Focus
 
 `PortalDetailShellComponent` is the single scroll owner for portal, collection,
@@ -570,8 +590,26 @@ retry checks membership before saving. A failed membership read stops the
 operation before saving and leaves the dialog open for another attempt.
 Folder choice and multi-select are independent of the playing channel. Reordering
 a filtered folder places the reordered channels back into their slots in the
-source scope’s full list. The content-type toggle keeps keyboard focus when the
-header moves between the live channel list and the movies or series view.
-On phones, the header sits above the capped channel list to leave room for rows.
+source scope’s full list. The collection header stays mounted above its content
+when switching between Live TV, Movies and Series, so the content-type toggle
+keeps its keyboard focus. On phones the channel list is capped to leave room
+for the player.
 Desktop drops highlight the destination and confirm the move with a brief CSS
 effect that becomes a static highlight with reduced motion.
+
+## Global favorite movie and series lists
+
+`FavoriteVodListsService` keeps lists of favorite movies and series in its own
+versioned document (`global-favorite-vod-lists-v1`, suffixed per household
+profile), stored and locked like the folder document. Memberships map a title
+key to list ids, because a title can be in several lists. The key is the source
+kind, playlist ID, movie or series kind and the provider's own id (Stalker uses
+`stalkerFavoriteReference` and adds the series mode when it is embedded or
+lazy, since one id can serve several modes), with no credentials; M3U favorites are channels
+and have no list key. Lists are a label over favorites: removing or clearing
+favorites on the collection page forgets the removed titles' memberships, and
+the Xtream and Stalker favorite stores report detail-page adds and removals
+through `FavoriteChannelMembershipEvents` (title changes carry `contentType`;
+the folder service ignores them), which forget them too. Deleting a list
+clears it from every
+membership in the same write. Empty memberships are not stored.

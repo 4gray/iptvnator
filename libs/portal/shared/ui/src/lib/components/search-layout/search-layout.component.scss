@@ -24,33 +24,33 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    padding: 0 20px 0 20px;
+    padding: 0 var(--app-space-5) 0 var(--app-space-5);
 }
 
 .header {
     position: sticky;
     top: 0;
     z-index: 100;
-    padding: 20px 0 10px 0;
-    margin-bottom: 2px;
+    padding: var(--app-space-5) 0 var(--app-space-2-5) 0;
+    margin-bottom: var(--app-space-0-5);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
 
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
+    gap: var(--app-space-4);
 
     .header-top {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        gap: 20px;
+        gap: var(--app-space-5);
     }
 
     .header-left {
         display: flex;
         align-items: center;
-        gap: 32px;
+        gap: var(--app-space-8);
         flex: 1;
         flex-wrap: wrap;
 
@@ -64,7 +64,7 @@
 
         .type-filters {
             display: flex;
-            gap: 20px;
+            gap: var(--app-space-5);
             align-items: center;
 
             ::ng-deep mat-checkbox {
@@ -76,11 +76,11 @@
     .header-right {
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: var(--app-space-4);
 
         .results-count {
             font-size: var(--app-text-md);
-            padding: 6px 12px;
+            padding: var(--app-space-1-5) var(--app-space-3);
             white-space: nowrap;
             display: flex;
             align-items: center;
@@ -114,11 +114,11 @@
     .header .header-top {
         flex-direction: column;
         align-items: stretch;
-        gap: 12px;
+        gap: var(--app-space-3);
     }
 
     .header .header-left {
-        gap: 12px;
+        gap: var(--app-space-3);
     }
 
     .header .header-right {

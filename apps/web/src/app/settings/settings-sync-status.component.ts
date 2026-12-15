@@ -81,7 +81,9 @@ export class SettingsSyncStatusComponent {
     readonly icon = computed(() => {
         if (this.success()) return 'check_circle';
         if (this.error()) return 'error_outline';
-        return this.state() === 'stopped' ? 'remove_circle_outline' : 'sync';
+        return ['stopped', 'local'].includes(this.state())
+            ? 'remove_circle_outline'
+            : 'sync';
     });
     readonly isoTime = computed(() => {
         const value = this.lastSync();

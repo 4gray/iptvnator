@@ -12,8 +12,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import {
     XtreamAccountInfo,
     XtreamApiService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
 import {

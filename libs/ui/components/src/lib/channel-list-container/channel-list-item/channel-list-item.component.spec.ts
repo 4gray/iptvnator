@@ -34,6 +34,51 @@ describe('ChannelListItemComponent', () => {
         fixture = TestBed.createComponent(ChannelListItemComponent);
     });
 
+    it('disables only favorite edits while membership is unknown', () => {
+        fixture.componentRef.setInput('showFavoriteButton', true);
+        fixture.componentRef.setInput('canFavorite', false);
+        fixture.detectChanges();
+        const toggled = jest.fn();
+        fixture.componentInstance.favoriteToggled.subscribe(toggled);
+        const button = fixture.nativeElement.querySelector(
+            'button.favorite-button'
+        ) as HTMLButtonElement;
+        expect(button.disabled).toBe(true);
+        expect(
+            fixture.nativeElement.querySelector('button.channel-content')
+                .disabled
+        ).toBe(false);
+        button.click();
+        expect(toggled).not.toHaveBeenCalled();
+        fixture.componentRef.setInput('canFavorite', true);
+        fixture.detectChanges();
+        button.click();
+        expect(toggled).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the next logo again after a failed one, as a recycled row', () => {
+        fixture.componentRef.setInput('name', 'Synthetic One');
+        fixture.componentRef.setInput('logo', 'https://logos.invalid/one.png');
+        fixture.detectChanges();
+        const img = (): HTMLImageElement =>
+            fixture.nativeElement.querySelector('img.channel-logo');
+        img().dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(img().style.display).toBe('none');
+        expect(
+            fixture.nativeElement.querySelector('.channel-logo-fallback')
+        ).not.toBeNull();
+
+        fixture.componentRef.setInput('name', 'Synthetic Two');
+        fixture.componentRef.setInput('logo', 'https://logos.invalid/two.png');
+        fixture.detectChanges();
+
+        expect(img().style.display).toBe('');
+        expect(
+            fixture.nativeElement.querySelector('.channel-logo-fallback')
+        ).toBeNull();
+    });
+
     it('exposes a separate keyboard activation button without nesting row actions', () => {
         fixture.componentRef.setInput('name', 'News');
         fixture.componentRef.setInput('showFavoriteButton', true);
@@ -372,6 +417,49 @@ describe('ChannelListItemComponent', () => {
                     .querySelector('.channel-name')
                     .textContent.trim()
             ).toBe('CNN');
+        });
+    });
+    describe('EPG progress fill', () => {
+        const program: EpgProgram = {
+            start: '2026-04-05 05:30:00',
+            stop: '2026-04-05 06:00:00',
+            channel: 'channel-1',
+            title: 'Synthetic Show',
+            desc: '',
+            category: null,
+        };
+        const fill = (): HTMLElement =>
+            fixture.nativeElement.querySelector('.epg-progress-fill');
+
+        afterEach(() =>
+            localStorage.removeItem('m3u-channel-list:epg-fast-path')
+        );
+
+        it('scales the fill instead of resizing it', () => {
+            fixture.componentRef.setInput('showEpg', true);
+            fixture.componentRef.setInput('epgProgram', program);
+            fixture.componentRef.setInput('progressPercentage', 40);
+            fixture.detectChanges();
+
+            expect(fill().style.transform).toBe('scaleX(0.4)');
+            expect(fill().style.width).toBe('');
+
+            fixture.componentRef.setInput('progressPercentage', 140);
+            fixture.detectChanges();
+            expect(fill().style.transform).toBe('scaleX(1)');
+        });
+
+        it('keeps the width bar behind the fast-path kill switch', () => {
+            localStorage.setItem('m3u-channel-list:epg-fast-path', 'off');
+            fixture = TestBed.createComponent(ChannelListItemComponent);
+            fixture.componentRef.setInput('showEpg', true);
+            fixture.componentRef.setInput('epgProgram', program);
+            fixture.componentRef.setInput('progressPercentage', 40);
+            fixture.detectChanges();
+
+            expect(fill().style.width).toBe('40%');
+            expect(fill().style.transform).toBe('');
+            expect(fill().classList).toContain('epg-progress-fill--legacy');
         });
     });
 });

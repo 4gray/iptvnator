@@ -289,6 +289,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
     it('binds the channel select to the shared settings form', () => {
         const form = new FormGroup({
             updateChannel: new FormControl('stable'),
+            checkForUpdatesOnStartup: new FormControl(true),
         });
         configure({}, form);
 
@@ -301,6 +302,24 @@ describe('SettingsAboutSectionComponent update channel', () => {
         expect(query('app-update-channel-nightly-warning')).not.toBeNull();
     });
 
+    it('binds the startup update check toggle to the shared settings form', () => {
+        const form = new FormGroup({
+            updateChannel: new FormControl('stable'),
+            checkForUpdatesOnStartup: new FormControl(true),
+        });
+        configure({}, form);
+
+        const input = query(
+            'app-update-check-on-startup-toggle'
+        )?.querySelector('button[role="switch"]') as HTMLButtonElement | null;
+        expect(input?.getAttribute('aria-checked')).toBe('true');
+
+        input?.click();
+        fixture.detectChanges();
+
+        expect(form.controls.checkForUpdatesOnStartup.value).toBe(false);
+    });
+
     it('renders no channel control without a form to bind to', () => {
         configure({}, null);
 
@@ -310,6 +329,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
     it('explains that a nightly build on the stable channel waits for the next release', () => {
         const form = new FormGroup({
             updateChannel: new FormControl('stable'),
+            checkForUpdatesOnStartup: new FormControl(true),
         });
         configure(
             {
@@ -349,6 +369,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
         );
         const form = new FormGroup({
             updateChannel: new FormControl('stable'),
+            checkForUpdatesOnStartup: new FormControl(true),
         });
         configure(
             {
@@ -382,6 +403,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
     it('returns to the plain check once the saved channel matches the select', () => {
         const form = new FormGroup({
             updateChannel: new FormControl('nightly'),
+            checkForUpdatesOnStartup: new FormControl(true),
         });
         configure({ channel: 'stable' }, form);
 
@@ -410,6 +432,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
     it('keeps the plain check while a download of the previous channel is in flight or finished', () => {
         const form = new FormGroup({
             updateChannel: new FormControl('nightly'),
+            checkForUpdatesOnStartup: new FormControl(true),
         });
 
         for (const status of [
@@ -430,6 +453,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
     it('attributes a kept download to the channel it was found on, not the saved one', () => {
         const form = new FormGroup({
             updateChannel: new FormControl('nightly'),
+            checkForUpdatesOnStartup: new FormControl(true),
         });
         configure(
             {
@@ -467,6 +491,7 @@ describe('SettingsAboutSectionComponent update channel', () => {
     it('disables Save and check while the form cannot be saved', () => {
         const form = new FormGroup({
             updateChannel: new FormControl('nightly'),
+            checkForUpdatesOnStartup: new FormControl(true),
             broken: new FormControl('', () => ({ invalid: true })),
         });
         configure({ channel: 'stable' }, form);

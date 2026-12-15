@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
 import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls/web-player-controls.flag';
 import type { VjsPlayerComponent as VjsPlayerComponentInstance } from './vjs-player.component';
 import type {
@@ -10,7 +11,6 @@ import type {
 const videoJsMock = jest.fn();
 
 jest.unstable_mockModule('video.js', () => ({ default: videoJsMock }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 jest.unstable_mockModule('mpegts.js', () => ({
@@ -46,7 +46,7 @@ describe('VjsPlayerComponent caption preference without shared controls', () => 
                 }
             );
         await TestBed.configureTestingModule({
-            imports: [VjsPlayerComponent],
+            imports: [VjsPlayerComponent, TranslateModule.forRoot()],
             // "without shared controls" — pin the opt-out explicitly now that
             // shared controls default on.
             providers: [
@@ -264,7 +264,6 @@ function createHarness() {
         volume: jest.fn(() => 1),
         dispose: jest.fn(),
         qualitySelectorHls: jest.fn(),
-        aspectRatioPanel: jest.fn(),
     } as unknown as VideoJsPlayer;
     return harness;
 }

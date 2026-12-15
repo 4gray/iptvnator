@@ -15,6 +15,7 @@ function createForm(offset = 0): FormGroup {
             Validators.max(720),
         ]),
         preferUploadedEpgOverXtream: new FormControl(false),
+        preferEpgChannelLogos: new FormControl(false),
     });
 }
 

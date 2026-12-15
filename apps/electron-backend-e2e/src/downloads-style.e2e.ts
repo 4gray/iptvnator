@@ -23,10 +23,12 @@ test('@downloads @electron keeps download controls usable across themes and narr
         const output = process.env['DOWNLOADS_STYLE_CAPTURE'];
 
         for (const dark of [true, false]) {
-            await page.evaluate(
-                (dark) => document.body.classList.toggle('dark-theme', dark),
-                dark
-            );
+            // Swap both mode classes: with `light-theme` left on the body the
+            // app palette stays light while Material roles turn dark.
+            await page.evaluate((dark) => {
+                document.body.classList.toggle('dark-theme', dark);
+                document.body.classList.toggle('light-theme', !dark);
+            }, dark);
             for (const width of [1280, 620]) {
                 await page.setViewportSize({ width, height: 1000 });
                 await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -1,3 +1,4 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
@@ -7,7 +8,12 @@ import {
     SourceActivityService,
 } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
-import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
+import {
+    type ChangedFavoriteChannel,
+    type ChangedFavoriteTitle,
+    FavoriteChannelMembershipEvents,
+} from '@iptvnator/services/favorites-events';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
 import { DestroyRef, inject } from '@angular/core';
 import {
     type ContentMetadataPatch,
@@ -71,6 +77,14 @@ export const withFavorites = function () {
                     changed,
                     { signal: changes.signal }
                 );
+                window.addEventListener(
+                    'iptvnator-profile-switched',
+                    () => {
+                        patchState(store, { isFavorite: false });
+                        changed();
+                    },
+                    { signal: changes.signal }
+                );
                 inject(DestroyRef).onDestroy(() => changes.abort());
                 const resolveTarget = async (
                     id: number,
@@ -103,10 +117,12 @@ export const withFavorites = function () {
                     playlistId: string,
                     xtreamId: number
                 ) =>
-                    missingXtreamLiveFavoriteId(
-                        await db.getFavorites(playlistId),
-                        xtreamId
-                    );
+                    activePersonalScope() === 'shared'
+                        ? missingXtreamLiveFavoriteId(
+                              await db.getFavorites(playlistId),
+                              xtreamId
+                          )
+                        : undefined;
                 const methods = {
                     async toggleFavorite(
                         xtreamId: number | string,
@@ -225,15 +241,22 @@ export const withFavorites = function () {
                                             backdropUrl
                                         );
                                 }
-                                if (contentType === 'live' && current())
+                                // Folders forget channels, lists forget titles.
+                                if (current())
                                     favoriteMembership.notify({
                                         sourceType: 'xtream',
                                         playlistId,
+                                        contentType,
                                         xtreamId: normalizedXtreamId,
-                                    });
+                                    } as ChangedFavoriteChannel | ChangedFavoriteTitle);
                             } catch (error) {
                                 nextStatus = currentStatus;
-                                if (activeTarget === targetKey) {
+                                // A refused write already asked to turn sync on: a second
+                                // toast would replace that action.
+                                if (
+                                    activeTarget === targetKey &&
+                                    !(error instanceof ProfileStateUnavailableError)
+                                ) {
                                     const key =
                                         error instanceof Error &&
                                         error.message ===

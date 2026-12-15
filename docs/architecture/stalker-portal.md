@@ -353,8 +353,9 @@ share of users are on working reseller panels, and only probing can tell the
 two apart, so there is deliberately **no eager one-shot migration**. Instead
 `StalkerPortalRepairService` re-probes a portal only after a request
 actually failed with a shape that a wrong endpoint/mode produces (the
-plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`),
-HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
+plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`), the
+empty 200 body some reseller panels give a token-less request (simple-mode rows
+only), HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
 gate), and terminal handshake/profile errors — never timeouts or other
 network failures), at most once per SOURCE CONFIGURATION (endpoint + mode + MAC +
 identity fingerprint + credentials) per playlist per session — an edited configuration
@@ -475,6 +476,10 @@ Internal structure to preserve:
 
 The [category visibility contract](./category-management.md#stalker-category-visibility)
 explains how persisted genre IDs apply to navigation, All and search.
+
+Desktop and browser category requests accept the list directly in `js` or
+inside `js.data`. The nested form accepts empty error values. Reported errors
+and authorization refusals retain each section's existing failure behavior.
 
 Category arrays belong to `categoryPlaylistKey`, not just the content type.
 Every category reader checks that owner; a portal switch clears all four
@@ -1291,7 +1296,11 @@ A temporary link lives about 5 seconds (`tv_tmp_link_ttl` /
 so the rule is to resolve immediately before playback and never persist,
 cache or replay the result. The Android handoff uses the resolver's explicit
 fresh-link flag, including when `create_link` returns the same text as the
-catalog command. What each persisting path actually stores:
+catalog command. On Android TV Shell, a live handoff stops the web engine,
+mints a fresh ITV link through the active portal session and passes that
+result with its scoped headers to Media3. Returning to the web engine also
+resolves a new link. A late result belongs to the source, channel, profile
+and playback attempt that requested it. What each persisting path actually stores:
 
 | Path                                                                  | Stores                                                                             | Verdict                                                                                                                         |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -1463,6 +1472,33 @@ The mock server's `gated-stream` scenario (MAC `00:1A:79:00:00:09`) makes
 without the mac cookie and current Bearer token;
 `apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts` uses it to
 prove a built-in player's media requests really carry the credentials.
+
+### Stream servers that refuse the MAG browser User-Agent
+
+Some reseller stream servers answer HTTP 401 to the browser-style MAG UA
+(`… QtEmbedded … MAG250`) yet serve the same URL to the short STB form
+(`MAG200 stbapp ver: 2 rev: 250`), while other portals filter streams on the
+MAG UA, so neither can be the default. `mag-user-agent-retry.ts` (Electron
+main) handles both player families with one in-memory, per-origin memory of
+refusing stream origins:
+
+- **Built-in players:** the request-header override turns a 401 answering the
+  QtEmbedded UA into a 307 to the same URL; the repeat goes out with the short
+  UA. One retry per origin — a second 401 is the stream's real answer.
+- **MPV/VLC:** a launched player cannot be redirected, so `OPEN_MPV_PLAYER` /
+  `OPEN_VLC_PLAYER` call `adaptExternalStreamUserAgent()` before the player
+  session begins (no Stop can interleave). A known refusing origin gets the
+  short UA at once; otherwise one ranged probe (`Range: bytes=0-0`, 3 s
+  timeout, otherwise the player's own headers) checks for the 401 and a
+  second confirms the short UA. Only QtEmbedded UAs — portal-owned streams,
+  whose credentials may go to that host anyway — are probed; `play_token` must
+  tolerate the extra request, which holds for the panels seen so far.
+
+The memory is not persisted: it costs one retry or probe pair per origin and
+process, and a stale persisted choice could break a portal whose servers
+change. The mock `reseller-panel` scenario (MAC `00:1A:79:00:00:0C`) combines
+this with the empty-body auth failure; `stalker-playback-headers.e2e.ts` plays
+past its QtEmbedded 401.
 
 ## Live TV and Radio
 
@@ -1830,8 +1866,15 @@ The VOD-series contract is cross-surface:
 - `extractStalkerItemType()` normalizes those activity records to dashboard
   type `series`.
 - The dashboard resolves episode progress by the parent `seriesXtreamId` and
-  renders the saved season/episode metadata. It does not infer episode numbers
-  from provider payloads.
+  renders saved season/episode metadata for an in-progress episode. Continue
+  Watching and [Watched history](workspace-shell.md#watched-history) use the
+  same mapped episode lists and compatible saved positions for regular,
+  embedded VOD and lazy Ministra series. After a known episode finishes,
+  Continue Watching can show the next mapped episode, or omit a series whose
+  run has no next episode. If regular and VOD series share a parent ID, an
+  unscoped recent position missing from the current list can be skipped only
+  when another loaded catalog for that parent matches it. A remaining unlisted
+  latest position keeps the series eligible for a list refresh.
 - Episode downloads from regular series, embedded VOD `series[]`, and lazy
   Ministra VOD `is_series=1` capture the rendered parent/episode metadata and
   provider category in a versioned offline snapshot. The focused Download
@@ -1880,11 +1923,19 @@ Series (`StalkerSeriesViewComponent`, `stalker-series-launch-queue.ts`):
   (`StalkerSeriesLaunchQueue.hold`); the latest choice per series wins. On
   release it is dropped when the series is no longer shown. Otherwise
   `replacePlayer` closes what the launch opened before the choice starts, and
-  an unconfirmed close drops the choice.
+  an unconfirmed close drops the choice. A profile switch retires this launch queue
+  immediately; its eventual launch/close completion cannot drop or release the
+  incoming profile's choice or clear its pending launch count.
+- Lazy-series Quick Start captures the profile generation and series owner before
+  season hydration, and rechecks both before starting or recursing.
 - An episode chosen while a watched or reset batch runs is held in one slot
   tagged with its series; the last choice wins. When the batch settles it
   goes through the usual gates only if that series is still shown: episode
-  identities overlap across series.
+  identities overlap across series. A profile switch retires the outgoing batch's
+  UI gate and held choice immediately. Its late completion cannot release or clear
+  a newer profile's batch or swallow an episode chosen after the switch. The
+  held choice keeps its own series key: a batch for series A may release a choice
+  for series B now shown, provided the batch generation was not retired.
 
 Movies (`createStalkerVodDetailActions`, used by the catalog detail, the
 collection detail and search):
@@ -2151,15 +2202,32 @@ Covered scenarios include:
 `StalkerSourceHealthService` checks simple portals with `get_main_info` through
 `executeStalkerRequest`, without the optional repair dependency. Full portals
 reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
-checks never launch endpoint discovery or force renewal of a warm session.
+checks never launch endpoint discovery or force renewal of a warm session, but
+they check the mode a completed repair proved (`applyOverride`): a stale
+inventory row must not keep a repaired source "Not responding".
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
 Profile/account reads have request-owned cancellation. Outer profile challenge
 statuses are not subscription statuses. Missing account dates stay unknown.
+The source inventory reads the lightweight playlist metadata, so
+`getAppPlaylistMetas` must carry the payload-only connection fields
+(`isFullStalkerPortal`, serial, device IDs, signatures): without the flag a
+`portal.php` portal that needs a token falls back to the URL rule and is probed
+token-free after every restart.
 
 
 ## Optional shared favorites
+
+An open Live TV or Radio catalog reads membership when its route source becomes
+available or changes. It clears its membership map at profile commit,
+invalidates outgoing reads and keeps heart buttons disabled until the incoming
+membership read succeeds. A refused read remains unavailable until a later refresh;
+an outgoing toggle acknowledgement cannot repaint the incoming profile.
+The series/movie detail heart follows the same rule: a switch clears membership
+and disables both the button and edit methods until the incoming read succeeds.
+A failed read stays unavailable until a later refresh; late outgoing reads cannot
+restore readiness.
 
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 uses independent typed membership for live, radio, movie and series. Series
@@ -2235,6 +2303,10 @@ published as provider IDs.
 
 
 ## Optional shared viewing history
+
+Playback confirmation handles a refused non-Default history write locally, without
+falling back to the household archive or raising an unhandled RxJS error. Both the
+player confirmation path and the explicit recent-item recorder keep later writes usable.
 
 The [Recently Viewed opt-in](pwa-self-hosted.md#recently-viewed-synchronization)
 records only existing confirmed playback flows. Its portable references reuse

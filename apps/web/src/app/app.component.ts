@@ -75,9 +75,6 @@ import { SourceSyncStatusComponent } from './source-sync-status.component';
 })
 export class AppComponent implements OnInit {
     readonly routeReady = signal(false);
-    get isElectron() {
-        return this.runtime.isElectron;
-    }
     get usesCustomWindowControls() {
         return this.runtime.usesCustomWindowControls;
     }

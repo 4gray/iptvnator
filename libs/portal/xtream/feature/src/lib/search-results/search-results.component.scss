@@ -26,12 +26,12 @@
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 
     .global-search-controls {
         display: flex;
         align-items: center;
-        gap: 20px;
+        gap: var(--app-space-5);
         flex-wrap: wrap;
     }
 
@@ -39,12 +39,12 @@
     .global-search-options {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: var(--app-space-3);
         flex-wrap: wrap;
     }
 
     .global-search-options {
-        padding-inline-start: 20px;
+        padding-inline-start: var(--app-space-5);
         border-inline-start: 1px solid var(--mat-sys-outline-variant);
     }
 
@@ -56,7 +56,7 @@
 @media (max-width: 900px) {
     .global-search-subheader {
         .global-search-controls {
-            gap: 10px;
+            gap: var(--app-space-2-5);
         }
 
         .global-search-options {
@@ -74,9 +74,9 @@
     .playlist-title {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: var(--app-space-2);
         margin: 0 0 1rem 0;
-        padding: 8px;
+        padding: var(--app-space-2);
         background: rgba(0, 0, 0, 0.05);
         border-radius: 4px;
         font-size: 1rem;
@@ -106,7 +106,7 @@
         font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--mat-sys-on-surface);
-        padding: 0 8px;
+        padding: 0 var(--app-space-2);
     }
 }
 
@@ -114,7 +114,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     padding: 18px 0 22px;
     color: var(--mat-sys-on-surface-variant);
     font-size: var(--app-text-md);

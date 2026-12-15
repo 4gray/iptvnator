@@ -8,9 +8,21 @@
 #recent-list {
     flex: 1;
     min-height: 0;
+    overflow: hidden;
+}
+
+.recent-list__rows {
+    height: 100%;
     overflow-x: hidden;
 }
 
-.channel-list {
+.scroll-viewport {
+    height: 100%;
     overflow-x: hidden;
+    width: 100%;
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
 }

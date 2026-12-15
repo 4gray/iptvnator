@@ -241,3 +241,62 @@ test('@electron @stalker built-in audio player plays an auth-gated radio stream'
         await closeElectronApp(app);
     }
 });
+
+test('@electron @stalker reseller panel with an empty auth body imports and plays past a QtEmbedded-UA 401', async ({
+    dataDir,
+    request,
+}) => {
+    test.setTimeout(120_000);
+    await resetMockServers(request, ['stalker']);
+
+    // The mock's `reseller-panel` scenario mirrors a panel seen in the wild:
+    // token-less API requests get HTTP 200 with an EMPTY body, and its
+    // streamer refuses the browser-style MAG User-Agent with 401.
+    const refused = await request.get(
+        `${stalkerMockServer}/stream/mag-ua/video.mp4`,
+        { headers: { 'User-Agent': 'Mozilla/5.0 (QtEmbedded; U; Linux; C)' } }
+    );
+    expect(refused.status()).toBe(401);
+
+    const app = await launchElectronApp(dataDir);
+    try {
+        // The `/c` landing URL makes discovery probe `portal.php` first,
+        // where the empty body used to read as "not a portal".
+        await addStalkerPortal(app.mainWindow, {
+            macAddress: '00:1A:79:00:00:0C',
+            portalUrl: `${stalkerMockServer}/c/`,
+        });
+        await waitForStalkerCatalog(app.mainWindow);
+
+        await app.mainWindow.getByRole('link', { name: /live|itv/i }).click();
+        await app.mainWindow.waitForURL(/stalker.*itv/);
+        const categories = app.mainWindow.locator('.category-item');
+        await expect(categories.first()).toBeVisible({ timeout: 10_000 });
+        await categories.first().click();
+        const channels = app.mainWindow.locator(
+            '[data-test-id="channel-item"]'
+        );
+        await expect(channels.first()).toBeVisible({ timeout: 20_000 });
+        await channels.first().click();
+
+        // Advancing playback proves the 401 was retried with the short UA.
+        const video = app.mainWindow
+            .locator('app-web-player-view video')
+            .first();
+        await expect(video).toBeVisible({ timeout: 15_000 });
+        await expect
+            .poll(
+                () =>
+                    video.evaluate(
+                        (element: HTMLVideoElement) => element.currentTime
+                    ),
+                { timeout: 20_000 }
+            )
+            .toBeGreaterThan(0.5);
+        await expect(
+            app.mainWindow.getByTestId('playback-diagnostic-banner')
+        ).toBeHidden();
+    } finally {
+        await closeElectronApp(app);
+    }
+});

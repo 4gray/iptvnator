@@ -62,7 +62,7 @@ type PlaylistWithChannels = Playlist & {
 };
 
 interface StalkerCreateLinkResponse {
-    readonly js?: { readonly cmd?: string };
+    readonly js?: { readonly cmd?: string; readonly error?: string };
 }
 
 interface StalkerEpgEntry {
@@ -115,6 +115,10 @@ export class StreamResolverService {
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly epgSources = inject(EpgSourceSettingsService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly advertisedOutputFormats = new Map<
+        string,
+        Promise<string[] | undefined>
+    >();
 
     /**
      * One clock snapshot per EPG load: the wall instant, the display offset
@@ -207,6 +211,12 @@ export class StreamResolverService {
         item: UnifiedCollectionItem
     ): Promise<ResolvedLiveCollectionDetail> {
         return this.buildM3uDetail(item, false);
+    }
+
+    resolveFreshStalkerLivePlayback(
+        item: UnifiedCollectionItem
+    ): Promise<ResolvedPortalPlayback> {
+        return this.resolveStalker(item, true);
     }
 
     async loadM3uProgramsForItem(
@@ -431,12 +441,31 @@ export class StreamResolverService {
             throw new Error('Missing Xtream credentials');
         }
 
-        const streamUrl = this.xtreamUrl.constructLiveUrl(creds, item.xtreamId);
+        // The stored row never carries the account's advertised output
+        // formats; the Live page builds from them, and a panel that serves
+        // only TS answers an m3u8 request with an error.
+        const allowedOutputFormats = await this.advertisedOutputFormatsFor(
+            item.playlistId,
+            creds
+        );
+        const liveCreds = allowedOutputFormats
+            ? { ...creds, allowedOutputFormats }
+            : creds;
+        const streamUrl = this.xtreamUrl.constructLiveUrl(
+            liveCreds,
+            item.xtreamId
+        );
 
         // Catch-up from Favorites/Recent copies this descriptor, headers
         // included, and swaps in the archive URL.
         return {
             streamUrl,
+            // Same advertised TS alternative the Live page passes, so an
+            // m3u8 that fails to load from Favorites/Recent can retry as TS.
+            liveAutoTsUrl: this.xtreamUrl.constructAutoLiveTsUrl(
+                liveCreds,
+                item.xtreamId
+            ),
             title: item.name,
             thumbnail: item.logo ?? null,
             isLive: true,
@@ -452,7 +481,8 @@ export class StreamResolverService {
     }
 
     private async resolveStalker(
-        item: UnifiedCollectionItem
+        item: UnifiedCollectionItem,
+        freshLink = false
     ): Promise<ResolvedPortalPlayback> {
         const playlist = (await firstValueFrom(
             this.playlistsService.getPlaylistById(item.playlistId)
@@ -510,7 +540,7 @@ export class StreamResolverService {
             linkFlags,
             item.stalkerCmd ?? ''
         );
-        if (staticUrl) {
+        if (staticUrl && !freshLink) {
             // Skipping `create_link` also skips the only authenticated
             // request this route used to make, and it was what warmed the
             // session. Tokens live in memory only, so on a cold start from
@@ -583,6 +613,9 @@ export class StreamResolverService {
         }
 
         const rawCmd = response?.js?.cmd ?? '';
+        if (freshLink && (response?.js?.error || !rawCmd.trim())) {
+            throw new Error('nothing_to_play');
+        }
 
         // Re-read the override AFTER the request: a lazy repair may have
         // moved the endpoint during this very call, and both the relative
@@ -909,6 +942,50 @@ export class StreamResolverService {
             channelId,
             shortEpgWindowSize(clock.offsetMinutes, size)
         );
+    }
+
+    /**
+     * The account's advertised output formats, which only the portal's
+     * account info carries. Asked once per panel identity and bounded so
+     * playback never waits long on it; a failed lookup is retried later.
+     */
+    private advertisedOutputFormatsFor(
+        playlistId: string,
+        creds: { serverUrl: string; username: string; password: string }
+    ): Promise<string[] | undefined> {
+        const key = `${playlistId}|${creds.serverUrl}|${creds.username}`;
+        let formats = this.advertisedOutputFormats.get(key);
+        if (!formats) {
+            formats = this.fetchAdvertisedOutputFormats(creds);
+            this.advertisedOutputFormats.set(key, formats);
+            void formats.then((value) => {
+                if (!value) this.advertisedOutputFormats.delete(key);
+            });
+        }
+        return formats;
+    }
+
+    private async fetchAdvertisedOutputFormats(creds: {
+        serverUrl: string;
+        username: string;
+        password: string;
+    }): Promise<string[] | undefined> {
+        try {
+            const info = await Promise.race([
+                this.xtreamApi.getAccountInfo(creds, {
+                    suppressErrorLog: true,
+                }),
+                new Promise<null>((resolve) =>
+                    setTimeout(() => resolve(null), 2500)
+                ),
+            ]);
+            const formats = info?.user_info?.allowed_output_formats
+                ?.map((format) => format.trim())
+                .filter(Boolean);
+            return formats?.length ? formats : undefined;
+        } catch {
+            return undefined;
+        }
     }
 
     private async getXtreamCredentials(playlistId: string): Promise<{

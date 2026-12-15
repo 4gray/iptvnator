@@ -26,6 +26,7 @@ import {
     normalizeSystemTheme,
     normalizeThemeAccent,
     Settings,
+    CollectionScopeSetting,
     StartupBehavior,
     StartupWindowMode,
     StreamFormat,
@@ -104,6 +105,7 @@ export function createSettingsForm(
         startupBehavior: StartupBehavior.FirstView,
         startupWindowMode: 'normal' as StartupWindowMode,
         updateChannel: DEFAULT_APP_UPDATE_CHANNEL as AppUpdateChannel,
+        checkForUpdatesOnStartup: true,
         showExternalPlaybackBar: true,
         stripCountryPrefix: false,
         theme: Theme.SystemTheme,
@@ -129,11 +131,18 @@ export function createSettingsForm(
         recordingFolder: '',
         embeddedMpvFrameCopy: false,
         embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
+        embeddedMpvScreenResolution: false,
         embeddedMpvAutoReconnect: true,
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
-        ...(supportsEpg ? { preferUploadedEpgOverXtream: false } : {}),
+        collectionScope: 'switch' as CollectionScopeSetting,
+        ...(supportsEpg
+            ? {
+                  preferUploadedEpgOverXtream: false,
+                  preferEpgChannelLogos: false,
+              }
+            : {}),
         // View mode and offset shape every guide, a portal's own included.
         ...(supportsEpgDisplay
             ? {
@@ -164,6 +173,7 @@ export function createSettingsForm(
             'epgViewMode',
             'epgOffsetMinutes',
             'preferUploadedEpgOverXtream',
+            'preferEpgChannelLogos',
         ]) {
             const control = form.get(name);
             if (enabled) control?.enable({ emitEvent: false });
@@ -236,6 +246,26 @@ export function reconcileEpgFormArray(
     return formArray.getRawValue();
 }
 
+/** Desktop-only EPG toggles: absent controls keep the saved value. */
+function epgPreferenceFlags(
+    value: {
+        preferUploadedEpgOverXtream?: boolean | null;
+        preferEpgChannelLogos?: boolean | null;
+    },
+    current: Settings
+): Pick<Settings, 'preferUploadedEpgOverXtream' | 'preferEpgChannelLogos'> {
+    return {
+        preferUploadedEpgOverXtream:
+            value.preferUploadedEpgOverXtream ??
+            current.preferUploadedEpgOverXtream ??
+            false,
+        preferEpgChannelLogos:
+            value.preferEpgChannelLogos ??
+            current.preferEpgChannelLogos ??
+            false,
+    };
+}
+
 export function createSettingsFromFormValue(
     settingsForm: SettingsForm,
     currentSettings: Settings
@@ -266,6 +296,7 @@ export function createSettingsFromFormValue(
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
         updateChannel: normalizeAppUpdateChannel(value.updateChannel),
+        checkForUpdatesOnStartup: value.checkForUpdatesOnStartup !== false,
         showExternalPlaybackBar: value.showExternalPlaybackBar ?? true,
         stripCountryPrefix: value.stripCountryPrefix ?? false,
         theme: value.theme ?? Theme.SystemTheme,
@@ -289,16 +320,15 @@ export function createSettingsFromFormValue(
         embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
             value.embeddedMpvExtraOptions
         ),
+        embeddedMpvScreenResolution: value.embeddedMpvScreenResolution === true,
         embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
+        collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
         epgEnabled: value.epgEnabled ?? currentSettings.epgEnabled ?? true,
         epgUrl,
-        preferUploadedEpgOverXtream:
-            value.preferUploadedEpgOverXtream ??
-            currentSettings.preferUploadedEpgOverXtream ??
-            false,
+        ...epgPreferenceFlags(value, currentSettings),
         epgViewMode:
             value.epgViewMode ?? currentSettings.epgViewMode ?? 'timeline',
         epgOffsetMinutes: normalizeEpgOffsetMinutes(

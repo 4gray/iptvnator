@@ -412,6 +412,12 @@
                 "root": "apps/tv-setup",
                 "validationCommand": "pnpm nx build tv-setup",
                 "reason": "Small phone-only companion UI; browser pairing flows in tv-e2e validate its behavior. No Jest unit target."
+            },
+            {
+                "name": "tv-webos-service",
+                "root": "apps/tv-webos-service",
+                "validationCommand": "pnpm nx test tv-webos-service",
+                "reason": "The LG webOS provider service runs on the TV's Node 8. Its node:test specs and verify-runtime.mjs exercise the built bundle against local HTTP servers; percentage coverage is not integrated with the Jest-only Tier A collector."
             }
         ],
         "tierC": [

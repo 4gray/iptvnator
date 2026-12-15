@@ -12,7 +12,10 @@ import {
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
-import { XtreamVodStream } from '@iptvnator/shared/interfaces';
+import {
+    PlaybackPositionData,
+    XtreamVodStream,
+} from '@iptvnator/shared/interfaces';
 import {
     XTREAM_DATA_SOURCE,
     XtreamPlaylistData,
@@ -118,6 +121,52 @@ function configureStore(
 }
 
 describe('XtreamStore VOD details recovery', () => {
+    it('clears mounted progress and rejects old reads as soon as the profile moves', async () => {
+        const row: PlaybackPositionData = {
+            playlistId: PLAYLIST.id,
+            contentXtreamId: 42,
+            contentType: 'episode',
+            seriesXtreamId: 7,
+            positionSeconds: 100,
+            durationSeconds: 100,
+        };
+        const oldRead = createDeferred<PlaybackPositionData[]>();
+        const nextRead = createDeferred<PlaybackPositionData[]>();
+        const getAllPlaybackPositions = jest
+            .fn()
+            .mockResolvedValueOnce([row])
+            .mockReturnValueOnce(oldRead.promise)
+            .mockReturnValueOnce(nextRead.promise);
+        const dataSource = {
+            getAllCategories: jest.fn(),
+            getCategories: jest.fn(),
+            getAllPlaybackPositions,
+        };
+        const store = configureStore(
+            { getVodInfo: jest.fn(), getVodStream: jest.fn() },
+            dataSource
+        );
+        await store.loadAllPositions(PLAYLIST.id);
+        expect(store.isWatched(42, 'episode')).toBe(true);
+        const pending = store.loadAllPositions(PLAYLIST.id);
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(store.playbackPositions().size).toBe(0);
+        expect(store.seriesPositions().size).toBe(0);
+        expect(store.isWatched(42, 'episode')).toBe(false);
+        expect(getAllPlaybackPositions).toHaveBeenCalledTimes(3);
+
+        oldRead.resolve([row]);
+        await pending;
+        expect(store.playbackPositions().size).toBe(0);
+        const next = { ...row, positionSeconds: 20 };
+        nextRead.resolve([next]);
+        await nextRead.promise;
+        await Promise.resolve();
+        expect(store.playbackPositions().get('episode_42')).toEqual(next);
+        expect(store.currentPlaylist()?.id).toBe(PLAYLIST.id);
+    });
+
     afterEach(() => TestBed.resetTestingModule());
 
     it.each(['cancel', 'reset', 'playlist', 'newer'] as const)(

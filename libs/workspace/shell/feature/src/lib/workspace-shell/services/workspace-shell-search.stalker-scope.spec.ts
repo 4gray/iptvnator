@@ -2,11 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import {
-    type StalkerCategoryLabel,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { type StalkerCategoryLabel } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { parseWorkspaceShellRoute } from '@iptvnator/workspace/shell/util';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
@@ -22,7 +21,7 @@ describe('WorkspaceShellSearchService Stalker search scope', () => {
         labelKey: null,
     });
 
-    beforeEach(() => {
+    beforeEach(async () => {
         const route = parseWorkspaceShellRoute('/workspace/stalker/pl-1/vod');
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
@@ -66,6 +65,7 @@ describe('WorkspaceShellSearchService Stalker search scope', () => {
                 { provide: SettingsSearchService, useValue: {} },
             ],
         });
+        await loadProvidedPortalStores({ xtream: true, stalker: true });
         translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
             PORTALS: { ALL_CATEGORIES: 'All categories' },

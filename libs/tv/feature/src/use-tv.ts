@@ -2,6 +2,7 @@ import { createSourceSwitcher } from './source-selection';
 import { useNotice, connectionNotice } from './use-notice';
 import { useReconnect } from './use-reconnect';
 import { useLibrary } from './use-library';
+import { useFavoritesSync } from './use-favorites-sync';
 import { useBackend } from './use-backend';
 import { firstRoute, isSavedView, type View } from './navigation';
 import { useRouteHistory, type NavigationOrigin } from './use-route-history';
@@ -54,6 +55,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         pendingScroll.current = undefined;
     });
     const library = useLibrary(data, storageReady, !!playing, update);
+    const favoritesSync = useFavoritesSync(user, !!playing);
     const backend = useBackend(data, storageReady, update);
     const { provider, ready, providerFailed, busy, connectionKey, enabled } =
         useProvider(data, storageReady, retry, {
@@ -94,6 +96,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         enabled,
         failed: connectionFailed,
         busy,
+        loading: content.busy,
         playing: !!playing,
         ready,
         retry: () => setRetry((n) => n + 1),
@@ -320,7 +323,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     });
     async function saveSource(source: Source, address: string) {
         try {
-            if (!(await backend.connect(address))) return;
+            // An empty server address saves the source for this TV's own connection.
+            if (
+                !(await (address ? backend.connect(address) : backend.forget()))
+            )
+                return;
             await update((d) => ({
                 ...d,
                 sources: [
@@ -343,6 +350,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
     return {
         ...user,
         library,
+        favoritesSync,
+        ...favoritesSync.bindings,
         guideClient: ready ? provider.current : undefined,
         retryPlayback,
         retryConnection,
@@ -363,6 +372,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         providerFailed,
         ...content,
         busy: busy || content.busy,
+        connecting: busy,
+        connectionEnabled: enabled,
         selected,
         setSelected,
         playing,

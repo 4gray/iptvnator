@@ -135,6 +135,7 @@ export function runEpgFetch(
             totalPrograms: 0,
         };
         let lastCommittedPrograms = 0;
+        let savingStats: EpgProgressStats | undefined;
 
         const cancelIfRetired = (exited = false): boolean => {
             if (!isExternallyRetired()) return false;
@@ -248,11 +249,11 @@ export function runEpgFetch(
                         break;
 
                     case 'EPG_COMMIT_START':
-                        if (message.stats) recordProgress(message.stats);
+                        savingStats = message.stats ?? lastProgressStats;
                         scheduleFetchTimeout();
-                        emitProgress('loading', lastProgressStats, {
+                        emitProgress('loading', savingStats, {
                             phase: 'saving',
-                            ...(lastProgressStats.totalPrograms >= 10_000
+                            ...(savingStats.totalPrograms >= 10_000
                                 ? { committedPrograms: 0 }
                                 : {}),
                         });
@@ -263,10 +264,13 @@ export function runEpgFetch(
                             typeof message.committedPrograms === 'number' &&
                             message.committedPrograms > lastCommittedPrograms
                         ) {
-                            if (message.stats) recordProgress(message.stats);
+                            savingStats =
+                                message.stats ??
+                                savingStats ??
+                                lastProgressStats;
                             lastCommittedPrograms = message.committedPrograms;
                             scheduleFetchTimeout();
-                            emitProgress('loading', lastProgressStats, {
+                            emitProgress('loading', savingStats, {
                                 phase: 'saving',
                                 committedPrograms: message.committedPrograms,
                             });

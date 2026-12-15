@@ -24,8 +24,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 18px 0 6px;
+    gap: var(--app-space-3);
+    padding: 18px 0 var(--app-space-1-5);
     color: var(--mat-sys-error, inherit);
 }
 

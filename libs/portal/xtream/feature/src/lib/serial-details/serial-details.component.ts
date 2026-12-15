@@ -38,8 +38,8 @@ import {
 import {
     registerContentMetadataBackfill,
     xtreamDetailContentMetadata,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     buildUpNextRailItems,
     type PlaybackFallbackRequest,
@@ -157,6 +157,7 @@ export class SerialDetailsComponent implements OnDestroy {
     private readonly routeState = inject(SerialDetailsRouteService);
     private readonly routeParams = this.routeState.params;
     readonly providerOnly = this.routeState.providerOnly;
+    readonly detailsStalled = this.routeState.detailsStalled;
 
     // Episode playback state, re-exposed for the template.
     readonly inlinePlayback = this.playback.inlinePlayback;
@@ -380,6 +381,10 @@ export class SerialDetailsComponent implements OnDestroy {
 
     getBackdropUrl(info: XtreamSerieInfo): string | undefined {
         return info.backdrop_path?.[0];
+    }
+
+    retryDetails(): void {
+        this.routeState.retry();
     }
 
     goBack(): void {

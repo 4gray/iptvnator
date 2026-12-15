@@ -1,0 +1,193 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { CatalogTitleMatchService } from '@iptvnator/services';
+import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
+import {
+    createTitleScopeState,
+    type PortalTitleMatch,
+    type ScopedTitle,
+} from './title-scope.state';
+
+interface Title extends ScopedTitle {
+    originalTitle?: string;
+}
+
+const heat: Title = { mediaType: 'movie', title: 'Heat', year: 1995 };
+const fargo: Title = {
+    mediaType: 'tv',
+    title: 'Fargo TV',
+    originalTitle: 'Fargo',
+    year: 2014,
+};
+
+function match(
+    title: string,
+    overrides: Partial<CatalogTitleMatch> = {}
+): CatalogTitleMatch {
+    return {
+        queryTitle: title,
+        playlistId: 'xt-2',
+        playlistName: 'Second',
+        type: 'movie',
+        categoryId: 7,
+        xtreamId: 70,
+        trailingYear: null,
+        ...overrides,
+    };
+}
+
+describe('createTitleScopeState', () => {
+    const navigate = jest.fn();
+    let matchTitles: jest.Mock;
+    const titles = signal<readonly Title[]>([]);
+    const subject = signal<unknown>('a');
+
+    function create(
+        portalMatchFor?: (title: Title) => PortalTitleMatch | null,
+        playlistId: string | null = 'pl-1'
+    ) {
+        return TestBed.runInInjectionContext(() =>
+            createTitleScopeState<Title>({
+                portal: 'stalker',
+                playlistId: () => playlistId,
+                titles,
+                subject,
+                namesOf: (title) =>
+                    title.originalTitle
+                        ? [title.title, title.originalTitle]
+                        : [title.title],
+                portalMatchFor,
+            })
+        );
+    }
+
+    beforeEach(() => {
+        navigate.mockReset();
+        matchTitles = jest.fn().mockResolvedValue([match('Heat')]);
+        titles.set([heat, fargo]);
+        subject.set('a');
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: Router, useValue: { navigate } },
+                {
+                    provide: CatalogTitleMatchService,
+                    useValue: {
+                        isAvailable: true,
+                        matchTitles,
+                        visibleMatches: (matches: CatalogTitleMatch[]) =>
+                            matches,
+                    },
+                },
+            ],
+        });
+    });
+
+    it('marks nothing available in the portal scope without a portal matcher', () => {
+        const state = create();
+        expect(state.items().map((item) => item.available)).toEqual([
+            false,
+            false,
+        ]);
+        expect(state.showAvailabilityFilter()).toBe(false);
+    });
+
+    it('opens a portal match as a detail page and the rest as search', () => {
+        const state = create((title) =>
+            title.title === 'Heat' ? { categoryId: 3, id: 30 } : null
+        );
+        expect(state.items().map((item) => item.available)).toEqual([
+            true,
+            false,
+        ]);
+        expect(state.showAvailabilityFilter()).toBe(true);
+
+        state.openItem(heat);
+        expect(navigate).toHaveBeenLastCalledWith([
+            '/workspace',
+            'stalker',
+            'pl-1',
+            'vod',
+            3,
+            30,
+        ]);
+
+        state.openItem(fargo);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace', 'stalker', 'pl-1', 'search'],
+            { queryParams: { q: 'Fargo TV' } }
+        );
+    });
+
+    it('does nothing for a search without a playlist id', () => {
+        const state = create(undefined, null);
+        state.openItem(heat);
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('matches every name in all portals and navigates to the Xtream hit', async () => {
+        const state = create();
+        state.onScopeChanged('global');
+        expect(state.isMatchingGlobal()).toBe(true);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(matchTitles).toHaveBeenCalledWith(['Heat', 'Fargo TV', 'Fargo']);
+        expect(state.isMatchingGlobal()).toBe(false);
+        expect(state.items()[0]).toEqual(
+            expect.objectContaining({ available: true, availableIn: 'Second' })
+        );
+        expect(state.items()[1].available).toBe(false);
+        expect(state.showAvailabilityFilter()).toBe(true);
+
+        state.openItem(heat);
+        expect(navigate).toHaveBeenLastCalledWith([
+            '/workspace/xtreams',
+            'xt-2',
+            'vod',
+            7,
+            70,
+        ]);
+        // No global hit: the current portal's search
+        state.openItem(fargo);
+        expect(navigate).toHaveBeenLastCalledWith(
+            ['/workspace', 'stalker', 'pl-1', 'search'],
+            { queryParams: { q: 'Fargo TV' } }
+        );
+    });
+
+    it('drops matches that arrive for an older subject', async () => {
+        let resolve: (matches: CatalogTitleMatch[]) => void = () => undefined;
+        matchTitles.mockReturnValue(
+            new Promise<CatalogTitleMatch[]>((done) => (resolve = done))
+        );
+        const state = create();
+        state.onScopeChanged('global');
+        subject.set('b');
+        resolve([match('Heat')]);
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(state.items()[0].available).toBe(false);
+        expect(state.isMatchingGlobal()).toBe(false);
+    });
+
+    it('re-matches loaded titles only while all portals is shown', async () => {
+        const state = create();
+        state.titlesLoaded();
+        expect(matchTitles).not.toHaveBeenCalled();
+
+        state.onScopeChanged('global');
+        expect(matchTitles).toHaveBeenCalledTimes(1);
+        await Promise.resolve();
+        await Promise.resolve();
+        // Already matched: switching back and forth does not ask again
+        state.onScopeChanged('portal');
+        state.onScopeChanged('global');
+        expect(matchTitles).toHaveBeenCalledTimes(1);
+
+        state.resetMatches();
+        state.titlesLoaded();
+        expect(matchTitles).toHaveBeenCalledTimes(2);
+    });
+});

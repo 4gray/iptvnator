@@ -104,6 +104,10 @@ export async function addSource(
         username?: string;
         password?: string;
         mac?: string;
+        /** Home server address; empty saves the source for direct/device requests. */
+        backend?: string;
+        /** False when the provider is expected to refuse the account. */
+        connects?: boolean;
     } = {}
 ) {
     await page
@@ -113,7 +117,10 @@ export async function addSource(
     await page
         .getByRole('button', { name: type.toUpperCase(), exact: true })
         .click();
-    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await fillTvField(
+        page.getByLabel('IPTVnator backend URL'),
+        options.backend ?? backend
+    );
     await fillTvField(
         page.getByLabel('Name', { exact: true }),
         options.name ?? `TV ${type}`
@@ -145,7 +152,27 @@ export async function addSource(
     await page.getByRole('button', { name: 'Save and connect' }).click();
     await expect(page.locator('.source-form')).toHaveCount(0);
     await expect(page.locator('.loading')).toBeHidden({ timeout: 25000 });
-    await expect(page.locator('.error')).toBeHidden();
+    if (options.connects !== false)
+        await expect(page.locator('.error')).toBeHidden();
+}
+/** Deletes the lists the TV stored, so the next load downloads them again. */
+export async function forgetStoredLists(page: Page) {
+    await page.evaluate(async () => {
+        // The index naming the saved lists, and each list's own database.
+        const names = (await indexedDB.databases())
+            .map((database) => database.name ?? '')
+            .filter(
+                (name) =>
+                    name === 'iptvnator-tv-lists' ||
+                    name.startsWith('iptvnator-tv-list-')
+            );
+        for (const name of names)
+            await new Promise<void>((resolve, reject) => {
+                const request = indexedDB.deleteDatabase(name);
+                request.onsuccess = () => resolve();
+                request.onerror = () => reject(request.error);
+            });
+    });
 }
 export async function nav(page: Page, label: string, openAllChannels = true) {
     await page

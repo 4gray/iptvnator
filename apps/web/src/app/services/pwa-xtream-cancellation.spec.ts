@@ -10,10 +10,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 import {
     PwaXtreamDataSource,
-    withContent,
     XTREAM_DATA_SOURCE,
     XtreamApiService,
 } from '@iptvnator/portal/xtream/data-access';
+import { withContent } from '@iptvnator/portal/xtream/data-access/store';
 import {
     DataService,
     DatabaseService,
@@ -252,7 +252,9 @@ describe('PWA Xtream request cancellation', () => {
             status: 413,
             message: 'Provider response exceeds the configured size limit',
         };
-        http.expectOne((request) => request.url.endsWith('/xtream')).flush(error);
+        http.expectOne((request) => request.url.endsWith('/xtream')).flush(
+            error
+        );
 
         await expect(result).resolves.toEqual({ type: ERROR, ...error });
     });

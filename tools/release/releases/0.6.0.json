@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.6.0",
+  "date": "2021-04-10",
+  "tag": "v0.6.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "c0a3789f335acd5bda12135fb881e34d686ef63fcb52ad1bf417516fb9eca1b0"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:07a6c1954176f584",
+      "type": "fix",
+      "area": null,
+      "body": "quit application via window close icon ([24d5584](https://github.com/4gray/iptvnator/commit/24d558470251d479b611a22bfa7f1b7ba0c70a45)), closes [#33](https://github.com/4gray/iptvnator/issues/33)",
+      "issues": [
+        33
+      ],
+      "pullRequests": [],
+      "commits": [
+        "24d558470251d479b611a22bfa7f1b7ba0c70a45"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:044ff9d75000bac2",
+      "type": "feature",
+      "area": null,
+      "body": "add \"what is new\" dialog ([cc375a4](https://github.com/4gray/iptvnator/commit/cc375a4d4e068ec6cd23deeb83135fe8b773e517))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "cc375a4d4e068ec6cd23deeb83135fe8b773e517"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:3091961eb889a13e",
+      "type": "feature",
+      "area": null,
+      "body": "add dark theme ([0cf010a](https://github.com/4gray/iptvnator/commit/0cf010aba31b9e7b8a3344787b7c18bb67405ab7))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "0cf010aba31b9e7b8a3344787b7c18bb67405ab7"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:37efd68a8c47225b",
+      "type": "feature",
+      "area": null,
+      "body": "add dialog with detailed epg description ([96e93c5](https://github.com/4gray/iptvnator/commit/96e93c5b0cf1b8d9e703d93c66a1ad552ab44ed8))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "96e93c5b0cf1b8d9e703d93c66a1ad552ab44ed8"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:14:847c146e9b1d9e4e",
+      "type": "feature",
+      "area": null,
+      "body": "set custom user agent for a playlist ([a8167c4](https://github.com/4gray/iptvnator/commit/a8167c4b2ae625f9714c8bbe5cd6ffa3fcfa0140)), closes [#26](https://github.com/4gray/iptvnator/issues/26)",
+      "issues": [
+        26
+      ],
+      "pullRequests": [],
+      "commits": [
+        "a8167c4b2ae625f9714c8bbe5cd6ffa3fcfa0140"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 14,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:15:0d32e5d16f377ed9",
+      "type": "feature",
+      "area": null,
+      "body": "show channel logos in the list ([41998ff](https://github.com/4gray/iptvnator/commit/41998ff7a0800368ef64ba184e4bab1b02f509c0)), closes [#28](https://github.com/4gray/iptvnator/issues/28)",
+      "issues": [
+        28
+      ],
+      "pullRequests": [],
+      "commits": [
+        "41998ff7a0800368ef64ba184e4bab1b02f509c0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 15,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

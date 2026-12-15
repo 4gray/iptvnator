@@ -23,8 +23,8 @@ import { PortalRailSection } from '@iptvnator/portal/shared/util';
 import {
     XtreamCachedContentScope,
     PortalStatusType,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import {
@@ -432,10 +432,13 @@ export class XtreamWorkspaceRouteSession {
             return;
         }
 
-        const sectionLoadState =
+        const sectionType =
             section === 'live' || section === 'vod' || section === 'series'
-                ? this.xtreamStore.contentLoadStateByType()[section]
-                : null;
+                ? section
+                : undefined;
+        const sectionLoadState = sectionType
+            ? this.xtreamStore.contentLoadStateByType()[sectionType]
+            : null;
 
         if (
             isImportDrivenSection(section) &&
@@ -443,7 +446,7 @@ export class XtreamWorkspaceRouteSession {
                 !this.xtreamStore.isContentInitialized() ||
                 sectionLoadState !== 'ready')
         ) {
-            await this.xtreamStore.initializeContent();
+            await this.xtreamStore.initializeContent(sectionType);
         }
     }
 }

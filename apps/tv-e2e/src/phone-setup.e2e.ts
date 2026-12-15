@@ -225,6 +225,29 @@ test('automatic discovery verifies a candidate and manual edits retire its conne
         'not a compatible'
     );
 });
+test('a lost home server or TV network reads as advice, never a raw browser error', async ({
+    page,
+}) => {
+    await connect(page);
+    const status = page.locator('.connection-status');
+    const check = page.getByRole('button', { name: 'Check and connect' });
+    await page.route(`${backend}/tv/connection`, (route) =>
+        route.abort('connectionrefused')
+    );
+    await check.click();
+    await expect(status).toHaveText(
+        'Backend is unreachable. Check the address and that the server is running.'
+    );
+    await page.context().setOffline(true);
+    await check.click();
+    await expect(status).toHaveText(
+        'This TV is offline. Check its network connection, then retry.'
+    );
+    await page.context().setOffline(false);
+    await page.unroute(`${backend}/tv/connection`);
+    await check.click();
+    await expect(status).toHaveText('Connected');
+});
 test('multiple discovered backends require a choice and late checks cannot override edited addresses', async ({
     page,
 }) => {

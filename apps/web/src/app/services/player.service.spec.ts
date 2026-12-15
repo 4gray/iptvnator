@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { DataService } from '@iptvnator/services';
@@ -44,6 +45,35 @@ describe('PlayerService', () => {
         dataService.sendIpcEvent.mockReset();
         settingsStore.player.mockReset();
         settingsStore.player.mockReturnValue(VideoPlayer.VideoJs);
+    });
+
+    it('tags a native launch with its profile before sending IPC', async () => {
+        const scope = 'profile:11111111-1111-4111-8111-111111111111';
+        setActivePersonalScope(scope);
+        try {
+            await service.openExternalPlayback(
+                {
+                    streamUrl: 'https://media.example.test/movie',
+                    title: 'Synthetic movie',
+                    contentInfo: {
+                        playlistId: 'synthetic-source',
+                        contentXtreamId: 7,
+                        contentType: 'vod',
+                    },
+                },
+                'mpv'
+            );
+            expect(dataService.sendIpcEvent).toHaveBeenCalledWith(
+                'OPEN_MPV_PLAYER',
+                expect.objectContaining({
+                    contentInfo: expect.objectContaining({
+                        personalScope: scope,
+                    }),
+                })
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('identifies embedded players', () => {

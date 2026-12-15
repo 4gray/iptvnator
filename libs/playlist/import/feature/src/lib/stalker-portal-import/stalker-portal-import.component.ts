@@ -51,6 +51,7 @@ import {
     toStalkerImportFeedback,
     toStalkerPlaylistIdentityFields,
 } from './stalker-import-identity';
+import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 
@@ -136,6 +137,8 @@ export class StalkerPortalImportComponent {
 
     /** Stamps each derivation so a late one cannot overwrite a newer one. */
     private deriveGeneration = 0;
+
+    private readonly serialPrefill = new StalkerSerialPrefill();
 
     constructor() {
         this.destroyRef.onDestroy(() => this.cancelPendingImport());
@@ -252,6 +255,10 @@ export class StalkerPortalImportComponent {
         // import actually runs, so correcting a typo must correct the ID it
         // would otherwise bind the account to forever.
         const derived = await this.applyDerivedDeviceIds(macAddress);
+        // A requested serial prefill must land before the import snapshots
+        // the form, or discovery authenticates without it and the portal
+        // pins that.
+        if (this.serialPrefill.pending) await this.serialPrefill.pending;
 
         return {
             macAddress,
@@ -339,10 +346,16 @@ export class StalkerPortalImportComponent {
         return derived;
     }
 
+    /** Explicit prefill only; see `StalkerSerialPrefill`. */
+    deriveSerialNumber(): Promise<void> {
+        return this.serialPrefill.run(this.form.controls);
+    }
+
     clearForm(): void {
         // Same hazard as unticking the box: a digest still in flight would
         // resolve into the freshly cleared form.
         this.invalidatePendingDerivation();
+        this.serialPrefill.invalidate();
         this.derivesDeviceIds.set(false);
         this.feedback.set(null);
         // A cleared form is a fresh entry: the next password starts masked.

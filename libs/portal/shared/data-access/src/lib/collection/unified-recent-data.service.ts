@@ -1,3 +1,4 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     captureHistoryOwner,
@@ -296,11 +297,9 @@ export class UnifiedRecentDataService {
         playlistId?: string
     ): Promise<void> {
         const sourceId = scope === 'playlist' && playlistId ? playlistId : null;
-        if (!this.runtime.supportsXtreamSqliteDataSource)
-            return this.clearRecentHistory(sourceId);
-
         const current = captureRecentSource(sourceId ?? undefined);
         const clear = () => this.clearRecentHistory(sourceId, current);
+        if (!this.runtime.supportsXtreamSqliteDataSource) return clear();
         if (sourceId) return this.historyOrder.run(sourceId, clear, sourceId);
         return this.historyOrder.run(null, async () => {
             if (!current()) return;
@@ -313,7 +312,7 @@ export class UnifiedRecentDataService {
 
     private async clearRecentHistory(
         playlistId: string | null,
-        current = () => true
+        current: () => boolean
     ): Promise<void> {
         if (!current()) return;
         if (playlistId) {
@@ -322,6 +321,7 @@ export class UnifiedRecentDataService {
             } else {
                 await this.xtreamDataSource.clearRecentItems(playlistId);
             }
+            if (!current()) return;
             const updatedPlaylist = await firstValueFrom(
                 this.playlistsService.clearPlaylistRecentlyViewed(playlistId)
             );
@@ -499,7 +499,9 @@ export class UnifiedRecentDataService {
 
     private get hasPortalActivityStorage(): boolean {
         return (
-            this.runtime.supportsPortalActivityStorage && !this.history.active()
+            activePersonalScope() === 'shared' &&
+            this.runtime.supportsPortalActivityStorage &&
+            !this.history.active()
         );
     }
 
@@ -633,6 +635,7 @@ export class UnifiedRecentDataService {
                 );
             }
         } else if (this.isSqliteLive(item) && item.xtreamId != null) {
+            if (activePersonalScope() !== 'shared') return item;
             const retained = await this.dbService.deferLiveHistory(
                 item.playlistId,
                 {
@@ -676,6 +679,7 @@ export class UnifiedRecentDataService {
     ): Promise<ElectronBridgeRecentItemsBatchItem | null> {
         const contentId = await this.resolveRecentRowId(item);
         if (
+            activePersonalScope() === 'shared' &&
             this.isSqliteLive(item) &&
             this.runtime.supportsXtreamStartupRefresh &&
             item.xtreamId != null &&

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.9.0",
+  "date": "2021-10-14",
+  "tag": "v0.9.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "9ffb4aa45440e3da61a7556f3ca83962c6e477527c27bab571435408a4d7aa7e"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:08e5b76751836107",
+      "type": "fix",
+      "area": null,
+      "body": "search feature should not affect favorites list ([ef52f77](https://github.com/4gray/iptvnator/commit/ef52f77c117c644c2173d4b82783028a19f25011)), closes [#71](https://github.com/4gray/iptvnator/issues/71)",
+      "issues": [
+        71
+      ],
+      "pullRequests": [],
+      "commits": [
+        "ef52f77c117c644c2173d4b82783028a19f25011"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:b32352414c67a3ed",
+      "type": "feature",
+      "area": null,
+      "body": "add chinese translation ([a497f05](https://github.com/4gray/iptvnator/commit/a497f0570175618d7053b53fd47aa907e6361f17))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "a497f0570175618d7053b53fd47aa907e6361f17"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:0dda468f8da78105",
+      "type": "feature",
+      "area": null,
+      "body": "global subtitle display setting ([4d2e175](https://github.com/4gray/iptvnator/commit/4d2e17565d247c2a6bc9ae3d23ab37ff52033478))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4d2e17565d247c2a6bc9ae3d23ab37ff52033478"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:a85f002c169f6b90",
+      "type": "feature",
+      "area": null,
+      "body": "rearrange the display order of playlists ([757c739](https://github.com/4gray/iptvnator/commit/757c739d92d0a646f1927a4c3f2d3eb8425876df)), closes [#77](https://github.com/4gray/iptvnator/issues/77)",
+      "issues": [
+        77
+      ],
+      "pullRequests": [],
+      "commits": [
+        "757c739d92d0a646f1927a4c3f2d3eb8425876df"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

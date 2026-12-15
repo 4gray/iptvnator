@@ -1,0 +1,517 @@
+---
+title: v0.26 - Release Notes
+description: Watch up to four streams at once with multiview, give everyone in the household their own profile, sort favorites into folders and lists, see a programme timeline in fullscreen, and run the LG and Samsung TV apps without a home server.
+featured: true
+pubDate: 2026-12-10
+author: 4gray
+heroImage: /iptvnator/blog/v0-26/announce.png
+tags:
+    - release
+    - playback
+draft: false
+---
+
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ChangeTable from '../../components/blog/ChangeTable.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+import ReleaseMeta from '../../components/blog/ReleaseMeta.astro';
+import Spoiler from '../../components/blog/Spoiler.astro';
+import StatusPill from '../../components/blog/StatusPill.astro';
+
+IPTVnator **v0.26** is about watching more than one thing at a time and finding your way back to it. The desktop player can now show two to four streams together, everyone in the household can have their own profile, favorites can be sorted into folders and lists, the fullscreen channel list shows a programme timeline, and the TV apps connect to your sources without a home server in between.
+
+The changelog records **62 feature entries, 163 fixes and 19 performance improvements**. Over the same development period, [26 GitHub issues were closed as completed](https://github.com/4gray/iptvnator/issues?q=is%3Aissue+is%3Aclosed+reason%3Acompleted+closed%3A2026-11-08..2026-12-10).
+
+<ReleaseMeta
+    version="v0.26.0"
+    releaseDate="December 10, 2026"
+    channels={['Desktop', 'PWA']}
+/>
+
+## What changed
+
+<ChangeTable
+    rows={[
+        { area: 'Multiview', change: 'Two streams side by side or in a floating window, or up to four in Grid and Focus layouts with Embedded MPV.', impact: 'Follow several channels or a match and a film at once' },
+        { area: 'Profiles', change: 'Household profiles on an IPTVnator server, each with its own favorites, recently watched and progress, plus a kids profile.', impact: 'Share one library without mixing up what everyone watches' },
+        { area: 'Favorites', change: 'Folders for favorite channels from several sources, and your own lists for movies and series.', impact: 'Keep large favorites collections in order' },
+        { area: 'Live TV', change: 'A programme timeline in the fullscreen channel list, for M3U playlists with an EPG and for Xtream.', impact: 'See what is on next without leaving the picture' },
+        { area: 'Themes', change: 'A High Contrast theme, seven accent colors and any light/dark pair for System.', impact: 'Make the app easier to read, or simply yours' },
+        { area: 'TV apps', change: 'LG TVs connect to Xtream, Stalker and M3U sources without a home server; Samsung TVs connect to Xtream and M3U directly (Stalker still needs one).', impact: 'Set up a TV with nothing else running' },
+    ]}
+/>
+
+<Alert type="info" title="About the screenshots">
+All screenshots use fictional catalog data and synthetic test streams.
+</Alert>
+
+## Multiview: up to four streams at once
+
+<StatusPill type="new" />
+
+With **Embedded MPV** as the player on desktop, add a second stream from the player and keep both playing. Place them side by side, where the divider drags to give one window up to 70%, or keep the second one in a small floating window. **Grid** shows four streams in a 2×2 layout and **Focus** gives one large window with three smaller ones beside it.
+
+Click a window and both sound and controls move there. Pick streams from playlists, favorites or recently viewed, including movies and episodes.
+
+![Multiview Grid with four test channels in the Cream theme](/iptvnator/blog/v0-26/screenshots/multiview-grid-cream.webp)
+
+![Multiview Focus layout: one large window and three smaller ones, dark theme](/iptvnator/blog/v0-26/screenshots/multiview-focus-dark.webp)
+
+## Household profiles
+
+<StatusPill type="new" />
+
+When you use an IPTVnator server, turn on **Settings → Profiles** and give each person their own profile. Every profile keeps its own favorites, recently watched and playback progress, so Continue Watching shows what *you* were watching. A **kids profile** keeps the parental lock on.
+
+![Who is watching? screen with four profiles in the Mocha theme](/iptvnator/blog/v0-26/screenshots/profiles-who-is-watching-mocha.webp)
+
+<Spoiler title="More about profiles">
+
+Choose who is watching at start-up or switch from the rail. Give a profile a colour, an emoji or a light PIN. Each device decides whether to ask at start-up or open the last profile.
+
+![Profiles settings with household members, Mocha theme](/iptvnator/blog/v0-26/screenshots/settings-profiles-mocha.webp)
+
+</Spoiler>
+
+Thanks to [iacsha](https://github.com/iacsha) for designing and building this feature. ([#2369](https://github.com/4gray/iptvnator/pull/2369), closes [#2224](https://github.com/4gray/iptvnator/issues/2224))
+
+## Folders and lists for favorites
+
+<StatusPill type="new" />
+
+Global Favorites can now hold **folders for channels** from all your sources. Move channels one by one, in batches or by dragging. ([#2358](https://github.com/4gray/iptvnator/pull/2358), closes [#2267](https://github.com/4gray/iptvnator/issues/2267))
+
+![Channel folders in Global Favorites, dark theme](/iptvnator/blog/v0-26/screenshots/favorites-folders-dark.webp)
+
+Favorite movies and series get **lists** of your own, such as "Watch later" or "For the weekend". One title can be in several lists.
+
+![A Watch later list of movie posters, dark theme](/iptvnator/blog/v0-26/screenshots/favorites-lists-dark.webp)
+
+<Spoiler title="Details">
+
+- Right-click a folder to rename or delete it; its channels then appear under **Without folder**. Resize or fold the folder and channel panels.
+- Lists belong to the current profile. Use the bookmark button on a poster, then pick lists from the side rail.
+- Favorites, Recently Viewed and the new **Watched** tab now work alike: one ⋮ menu per poster with **Add to list** and remove, and **Clear** in the header's ⋮ menu.
+- A setting under **Settings → General** keeps the "This source / All sources" switch, or always shows every source. ([#2465](https://github.com/4gray/iptvnator/pull/2465))
+
+</Spoiler>
+
+## A programme timeline in fullscreen
+
+<StatusPill type="new" />
+
+In fullscreen, the channel list on the left edge can switch to a **timeline**: each channel gets a three-hour lane with what is on now and next. It works for M3U playlists with an EPG and for Xtream. ([#2469](https://github.com/4gray/iptvnator/pull/2469))
+
+![Programme timeline in the fullscreen channel list, dark theme](/iptvnator/blog/v0-26/screenshots/fullscreen-panel-timeline-dark.webp)
+
+## High Contrast theme and accent colors
+
+<StatusPill type="new" />
+
+**High Contrast** pairs pure black with white text, a yellow accent and a thicker focus ring, for low vision and for a TV across the room. Every theme can also take one of seven **accent colors**, and **System** can follow your device with any pair, for example Cream by day and Mocha at night.
+
+![High Contrast theme with yellow focus on a channel](/iptvnator/blog/v0-26/screenshots/high-contrast-theme-dark.webp)
+
+<Spoiler title="Accent colors in Settings">
+
+![Appearance settings with themes and seven accent colors](/iptvnator/blog/v0-26/screenshots/settings-appearance-accent-dark.webp)
+
+</Spoiler>
+
+## TV apps without a home server
+
+<StatusPill type="new" />
+
+LG TVs now connect to Xtream, Stalker and M3U sources with a service built into the app. Samsung TVs connect to Xtream and M3U directly; Stalker portals there still need a home server. The TV apps also keep lists on the TV, show an **Up next** card, and use larger text with one clear focus ring.
+
+## More in this release
+
+Everything else, grouped by area. Open a group for the details.
+
+### Downloads and recordings
+
+The Downloads page matches the rest of the app and keeps artwork for offline viewing.
+
+<Spoiler title="3 changes">
+
+- The Downloads page now looks like the rest of IPTVnator: a compact header, the same status colours, progress bars and poster cards as the dashboard, and correct colours in dark themes. A failed download shows a plain, translated reason instead of a raw system error. ([a304fbd](https://github.com/4gray/iptvnator/commit/a304fbdeba52a039307f5092abe089d2fceb702f))
+- Downloaded movies and series now keep their poster, backdrop, episode stills and a few cast photos on this computer, so the library and offline details look complete without an internet connection. Removing a download also removes its saved artwork. ([c2960ee](https://github.com/4gray/iptvnator/commit/c2960eeaaee9852428c8cf5b7eead8172e44d0cd))
+- Downloaded episodes now look like the series page: each one shows its still and description from the download, and you can switch between a list and a grid. The choice is the same one the series page uses. Click an episode, or its play button, to watch the file offline. ([ee83470](https://github.com/4gray/iptvnator/commit/ee834702782dfd1d7abf356a9f2f29a61dd0d728))
+
+</Spoiler>
+
+### Playback
+
+Autoplay into the next season, Shuffle, Fit/Fill/Stretch, jump-to-live in Embedded MPV, and a notice when a web player can't play a video's audio.
+
+<Spoiler title="12 changes">
+
+- With "Automatically play the next episode" on, the built-in Xtream and Stalker player now continues into the next season after a season's last episode instead of stopping. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2240](https://github.com/4gray/iptvnator/issues/2240))
+- Focus (3:1) in Embedded MPV Multiview gives the selected video a large window and keeps three smaller windows beside it. Switching focus keeps the chosen audio source. The Multiview bar is available in fullscreen Grid and Focus. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Embedded MPV has a jump-to-live button next to play for live channels streamed as MPEG-TS (stream format `ts`). It skips the backlog many providers send when a channel opens, so you watch a few seconds behind the broadcast instead of 20–30. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Watch two Embedded MPV streams side by side. Switch between equal panes and a floating window from the stream bar while both videos keep playing. In side-by-side view, choose which video to control and which to hear. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Multiview's stream picker shows small movie and series covers. Episode rows include available thumbnails and descriptions, unfinished viewing progress and a watched check, with compact fallbacks for missing provider details. Open channels, movies and episodes show their window number and cannot be added again. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The multiview stream picker is wider and calmer: source, Live TV / Movies / Series and search sit in one row, the side list drops its tinted background and is labelled "Playlists" with channel counts when you pick from favorites or recent items. ([710405c](https://github.com/4gray/iptvnator/commit/710405c4887eb459a92cc60fd1a81b5d3c191d8a))
+- Multiview has one active window: clicking a tile or its area in the bottom bar moves both sound and controls there, with a brief flash instead of a permanent frame. The bar lists streams as plain areas matching the guide bar, and in side-by-side the divider drags to give one window up to 70%. ([df035ca](https://github.com/4gray/iptvnator/commit/df035ca8287ad9d4f64b70fced27134dd634611a))
+- Turn off “Automatically play the next episode” in Playback settings to stop after the current episode in the built-in Xtream and Stalker player. The setting is on by default. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2197](https://github.com/4gray/iptvnator/issues/2197))
+- The built-in web players now tell you when a video plays without sound because its audio format (such as Dolby or DTS) isn't supported, instead of staying silent. On desktop the notice offers to play that video in Embedded MPV, which supports these formats, without changing your default player. ([2e6bb7d](https://github.com/4gray/iptvnator/commit/2e6bb7d7ae2bd815defffbe5e6c672333caa2138))
+- Add a second stream in Embedded MPV frame-copy mode. Browse playlists, favorites or history with channel EPG, or resume a film or an episode from Xtream or Stalker. Drag or resize the small video, swap views and sound, or close it. A strip under the video shows open streams and sound state. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Player settings offer Fit, Fill (crop) and Stretch image modes. Fit keeps the current framing by default and restores it after an override. The modes follow resizing and fullscreen without changing video proportions unless Stretch is selected. ([d9066d9](https://github.com/4gray/iptvnator/commit/d9066d983a6e6d3b53f2a778770bd577d72c7492))
+- The "Up next" card now shows a countdown ring while autoplay is on, and Esc hides it for the rest of the episode wherever focus is. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2240](https://github.com/4gray/iptvnator/issues/2240))
+
+</Spoiler>
+
+### Movies, series and the dashboard
+
+Shuffle for series and moving your TMDB key between devices with a short code.
+
+<Spoiler title="3 changes">
+
+- A shuffle button on Xtream and Stalker series plays a random episode across seasons. It can select a season that is not loaded yet, load its episodes and play one. A later Shuffle takes priority over an earlier Play still loading a season. ([d32d0e6](https://github.com/4gray/iptvnator/commit/d32d0e6c4d24c4a707fb3e2366353fbdd081109e), closes [#1222](https://github.com/4gray/iptvnator/issues/1222))
+- Transfer your saved TMDB key between the browser app and desktop when both are connected to the same IPTVnator server. A temporary code pairs the devices, and you confirm before the receiving device saves or replaces its key. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Transfer a saved TMDB key with a four-character code. Each character appears in its own large tile on the receiving device for easy reading on a TV. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+</Spoiler>
+
+### Xtream
+
+A programme guide across channels, hidden categories, and live refresh on start-up.
+
+<Spoiler title="3 changes">
+
+- Desktop users can enable startup refresh for live channels in each Xtream source’s settings. ([#2217](https://github.com/4gray/iptvnator/pull/2217))
+- Open the programme guide from Xtream Live TV to browse schedules across channels while keeping your stream playing. Switch channels from the grid, search for programmes, or filter by category, favorites and EPG availability. Replay eligible past programmes on desktop. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Hide Xtream categories in Live TV, Movies and Series with Manage Categories in the browser and Android/Fire TV Shell. Choices survive restart and apply to browsing and visible-only portal search. ([#2350](https://github.com/4gray/iptvnator/pull/2350))
+
+</Spoiler>
+
+### Stalker portals
+
+Hidden categories, Stalker results in global search, and similar titles.
+
+<Spoiler title="3 changes">
+
+- Hide Stalker categories in Live TV, Radio, Movies and Series from Manage Categories. Your choices survive a restart and apply to browsing and portal search on desktop, web and Android/Fire TV Shell. ([#2329](https://github.com/4gray/iptvnator/pull/2329))
+- Global search on desktop now includes movies and series from your Stalker portals alongside results from Xtream and M3U playlists. Search empty states match Favorites and Recently Viewed. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- With TMDB enabled, Stalker and Ministra movie and series details can show similar titles from the current portal. Select a recommendation to open its details and use Back to return to the original title. The Similar row appears below Cast & crew in movie and series details for both Stalker and Xtream. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+</Spoiler>
+
+### Live TV, EPG and M3U
+
+Cancelable guide imports, catch-up from the guide, and group sorting.
+
+<Spoiler title="4 changes">
+
+- The EPG import panel now shows distinct parsing and database-saving phases with a determinate progress bar during SQLite publication, and lets you cancel active or queued EPG imports without discarding previously saved guide data. ([#2374](https://github.com/4gray/iptvnator/pull/2374))
+- Past programmes on catch-up-enabled M3U channels can now be played directly from the multi-channel programme guide, respecting each channel's catch-up configuration and archive window. ([d87037c](https://github.com/4gray/iptvnator/commit/d87037ca7393b0e8e8f0639b48c485200011b608))
+- M3U groups follow playlist order by default. Choose A–Z or Z–A from the group sort menu; the app remembers your choice and uses the same order in Manage groups. ([9c4a543](https://github.com/4gray/iptvnator/commit/9c4a5435448341bac28b80d9ab0b720f237e5c70))
+- Use Show playing channel in M3U All channels and Groups to return to the current stream. The button reveals its row, switches back to its group, and clears search only when it hides the playing channel. ([d888729](https://github.com/4gray/iptvnator/commit/d888729620b963f6d029232d9347143dd5338d92))
+
+</Spoiler>
+
+### Settings, import and the desktop app
+
+Edit a playlist's URL, any light/dark pair for System, accent colors, and Inter as the one typeface.
+
+<Spoiler title="5 changes">
+
+- You can now change the URL of an M3U playlist, or the file path of one added from a file, in Show playlist details. Saving loads the playlist from the new source straight away and keeps your favorites and recently viewed channels, so a new provider token or a moved file no longer means adding the playlist again. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#1677](https://github.com/4gray/iptvnator/issues/1677))
+- The System theme can now follow your device with any theme, not only Light and Dark: pick a light-mode theme such as Cream and a dark-mode theme such as Mocha, Night Owl or Black OLED. The theme color swatch is now a ring, so it no longer looks like the blue accent. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Appearance settings add an accent color for selection, progress and focus, with seven colors to choose from on top of any theme. Each color adjusts its brightness to the theme, so text stays readable on light and dark backgrounds. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The app now uses Inter as its single typeface for Latin, Cyrillic and Greek. Channel names and titles that mix scripts, such as Cyrillic words with Latin letters and digits, render in one consistent font instead of two. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2022](https://github.com/4gray/iptvnator/issues/2022))
+- Open Watched in Recently Viewed to find completed movies and series from Xtream and Stalker. Continue Watching moves Stalker series to the next episode and drops them when there is nothing left to continue. ([915830c](https://github.com/4gray/iptvnator/commit/915830cc3ad3c7e4b30bf6620d7d990c92fcdeb7))
+
+</Spoiler>
+
+### Other changes
+
+Mostly the TV and Android apps, and QR pairing for the self-hosted server.
+
+<Spoiler title="21 changes">
+
+- Choose a saved screenshot or photo in the Android QR scanner to pair a device, connect to a library, or approve a TV. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Choose Home network, HTTPS, or Cloudflare Tunnel in the desktop server settings. Pair Android devices or browsers using a QR invitation. Cloudflare Tunnel supports a local HTTP origin without a certificate. If the bundled connector or secure storage becomes unavailable, switch to an external connector. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Connect each Cloudflare client from a one-time IPTVnator invitation. Registered devices appear on the host, where you can revoke them individually. A fresh invitation lets a browser reconnect to the library after a voluntary disconnect. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Choose local or HTTPS access before starting the desktop server. HTTPS works with an existing proxy or Cloudflare Tunnel, and supported builds can run a bundled connector. Stop HTTPS separately while home-network access stays available. Share an address with a URL-only QR code. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Pair an Android app or browser with your home server using a QR code and confirm the matching code on your computer. Each paired device remembers the server. Home network now requires pairing even if previously configured for open access. View paired devices and revoke an individual device under Connectivity. Saving the phone approval password leaves other settings edits pending. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- IPTVnator remembers the last server when you disconnect. Reconnect from Settings → Server using the saved address and any available access token, or choose Forget server to remove the saved connection. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Let a paired phone approve TVs by scanning their QR codes in IPTVnator. Grant or remove approval permission in Server settings. The same QR opens the approval page in a regular reader. Refreshing that browser tab keeps the pending request until it expires or is approved. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Start pairing in the TV app, then scan the TV's QR code with your phone to approve it securely. The TV remembers its own credential, and you can revoke the TV from Server settings. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- The TV app's Movies, Series and TV headers now show when the list was last updated, whether an update is running or failed and why, and an Update now button that refreshes the grid in place. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- The TV app has a Diagnostics page in Settings that lists recent connection, list and playback events, newest first, including the LG TV service's own log. It is kept after the app closes and never records addresses or sign-in details. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- On the TV app, Continue watching now starts on the first screen of Home. Movie and series pages keep one row of actions with rare ones in a ⋯ menu, and the watched and remaining time match the progress bar. Series show episodes as a horizontal rail under the actions, with progress and a watched check on each. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- In the TV app's fullscreen player, Space and a click on the picture now pause and resume playback, like the desktop and web player. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The TV app is easier to read from the sofa: text is larger throughout, and there is one clear focus ring. Selected tabs and categories show a bar, saved titles show a filled heart, and empty Favorites tabs are dimmed and skipped. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- TV can optionally sync favorites with the server’s Default profile. Choose whether to import local favorites, resolve conflicting edits explicitly, and switch back to local favorites without losing the saved archive. ([d786e52](https://github.com/4gray/iptvnator/commit/d786e5295e1a07bc207043bad45b5e96add45941))
+- The Android built-in player adds a back button and direct controls for audio, subtitles, video quality and picture size. Quality lists the variants offered by the source with an automatic option. Picture size and track choices survive screen rotation. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Android TV and Fire OS can try an experimental fullscreen player for HLS, TS and MKV. Enable it in the Android shell settings. Unmute directly from the player controls. It saves your position, marks completed episodes watched, and follows series autoplay. If both players fail, Android offers your external player when the prompt is enabled. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Android TV and Fire TV show playback recovery in the video area. Reconnect after a network failure, switch to the built-in player, or choose an installed external player for streams the web player cannot play, including HLS errors with an unknown cause. ([#2341](https://github.com/4gray/iptvnator/pull/2341))
+- Open the Android app settings from Settings → General on a tablet or other touch device. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Android TV Shell can open Stalker and Ministra live channels with temporary links in the built-in player. IPTVnator requests a fresh link when you switch players. ([263fa8e](https://github.com/4gray/iptvnator/commit/263fa8ef9a2fbe44f433ad7f5a6e7c1db1ee44d7))
+- The TV app now keeps Xtream lists and M3U playlists on the TV, even a large provider's, so Home, Movies, Series and TV open without downloading them again after you reopen or return to the app. Lists older than six hours refresh in the background, and leaving Home while a list loads no longer restarts its download. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- The TV app now shows an "Up next" card near the end of an episode, with a countdown, and plays the next episode when it ends. Turn autoplay or the card off in Settings → Playback on the TV or from the phone settings page. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2240](https://github.com/4gray/iptvnator/issues/2240))
+
+</Spoiler>
+
+### Performance
+
+Large playlists, favorites, history and guide imports are lighter; server sync drains less battery.
+
+<Spoiler title="19 changes">
+
+- Adding or removing a favorite in a very large M3U playlist is now instant on the desktop app. Playlists are converted once at the first start after the update. ([#2477](https://github.com/4gray/iptvnator/pull/2477))
+- Watching on a server now drains less battery: activity sync no longer piles up one queued update per five seconds of playback while the server is unreachable, and stops rewriting every saved position when nothing changed. Existing backlogs are compacted on the next start. ([#2474](https://github.com/4gray/iptvnator/pull/2474))
+- Switching channels in a large M3U playlist no longer pauses the window while the watch history is saved: the desktop app now stores just the history entry instead of rewriting the whole playlist. ([#2476](https://github.com/4gray/iptvnator/pull/2476))
+- Importing a large Xtream catalog uses less memory and hands the list to the database faster: the desktop app now passes only the details it stores. ([#2473](https://github.com/4gray/iptvnator/pull/2473))
+- Large channel lists no longer stutter while "now playing" titles load or refresh: the desktop app reads them in the background instead of pausing the window (about a third of a second for 10,000 channels before). ([#2470](https://github.com/4gray/iptvnator/pull/2470))
+- Channel lists now load "now playing" titles only for the rows on screen instead of the whole playlist, so opening and refreshing a list with thousands of channels is much lighter. Rows scrolled into view fill in a moment later. ([#2471](https://github.com/4gray/iptvnator/pull/2471))
+- Importing a TV guide now saves its programmes about twice as fast, and favorites or playback positions saved while a guide is importing wait for it instead of failing. ([ae07701](https://github.com/4gray/iptvnator/commit/ae077011df55d12e3dfd84830fe0163b2c5c7021))
+- Speeds up Xtream playlist search using the SQLite FTS5 title index, optimizes startup auto-update and favorites loading by avoiding full M3U payload reads, and reduces database writes during playback progress updates and category visibility edits. ([1e9251f](https://github.com/4gray/iptvnator/commit/1e9251fa23c800ffc11b5e2367b07cbf1d0c5324))
+- Upgrading from 0.22 or older with a large library no longer freezes the app on its first launch: the title search index is now rebuilt in the background after startup. ([#2323](https://github.com/4gray/iptvnator/pull/2323))
+- Opening and browsing very large M3U playlists (50k+ channels) no longer stalls the desktop app during background EPG and channel-mapping lookups. ([#2378](https://github.com/4gray/iptvnator/pull/2378))
+- Long M3U favorites lists (more than 60 channels) render only the rows on screen, so opening and scrolling them stays fast. Rows still reorder by drag within the visible part of the list. ([c87e3b1](https://github.com/4gray/iptvnator/commit/c87e3b12267a255c88513766d6f4fb1ed2f2d5e1))
+- Loading placeholders on the dashboard, Xtream "Recently added", detail pages and the EPG list and timeline share one shimmer that no longer repaints them on every frame. The live dots in the player and radio controls and the radio artwork glow stay still instead of pulsing. ([f3c7945](https://github.com/4gray/iptvnator/commit/f3c7945e6a524f6654c7ec4ed2e82892d15c6a4b))
+- M3U channel lists now skip background EPG polling, icon-map allocations, and full-list index rebuilds when EPG, recents, or favorites are unused. ([#2377](https://github.com/4gray/iptvnator/pull/2377))
+- Recently viewed channels in M3U playlists now render only the rows on screen, so long histories scroll smoothly. The channel list refreshes "now playing" when the earliest listed programme ends, instead of requesting the whole guide again every minute. Channel logos are no longer reloaded on each refresh. A programme that just ended no longer lingers for up to a minute after its end. ([e119167](https://github.com/4gray/iptvnator/commit/e1191673656986e22a71096a504f59bebbc8d405))
+- Adding, removing and reordering favorites in large local M3U playlists on desktop with the Default profile and synchronization disabled uses less processing and avoids transferring the whole channel catalog between the interface and database. ([765417f](https://github.com/4gray/iptvnator/commit/765417f584dcf9d716b8420eb45717ab9ddfdc27))
+- Built-in playback downloads less code. Only the configured web player is prepared in the background once the workspace has a source. ([7b8a13a](https://github.com/4gray/iptvnator/commit/7b8a13afbb58df872ccf058950e7390fe26f0dde))
+- Rail scroll arrows on the dashboard and content pages use a solid dark fill instead of blurring the posters behind them, so scrolling a page of rails composites less. Setting `localStorage["ui:rail-chevron-blur"] = "legacy"` brings the blur back for now. ([b6affa4](https://github.com/4gray/iptvnator/commit/b6affa46cc6da4758b00ee6bc265c85b751b1e66))
+- Global search responds faster on large M3U libraries and finds channels even when thousands of unrelated playlist URLs contain the search term. ([#2353](https://github.com/4gray/iptvnator/pull/2353))
+- Scrolling through large Xtream movie and series catalogs on TV is smoother because later pages reuse the catalog order. ([#2356](https://github.com/4gray/iptvnator/pull/2356))
+
+</Spoiler>
+
+## Everything else
+
+That is the part worth reading in one sitting. The remaining 163 fixes are below, one line each.
+
+<Spoiler title="Show the remaining fixes">
+
+**Downloads and recordings**
+
+- Episodes from providers that list their container in brackets, like "[mkv]", download again instead of failing with "The episode could not be added to downloads". ([#2446](https://github.com/4gray/iptvnator/pull/2446), closes [#2432](https://github.com/4gray/iptvnator/issues/2432))
+- Downloads can finish on filesystems that report EISDIR or UNKNOWN when hard links are unavailable. Finalization keeps the existing no-overwrite protection and retains the partial file if the fallback copy fails. ([#2327](https://github.com/4gray/iptvnator/pull/2327))
+- Adding Xtream series episodes to Downloads works again for providers that send the category id as a number. The download used to fail with "t?.trim is not a function". ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2223](https://github.com/4gray/iptvnator/issues/2223))
+- Deleting all playlists in Settings keeps your downloads library and files. Downloads whose title is very long, contains control characters or is a reserved Windows name can now be saved instead of failing on every retry. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+**Playback**
+
+- Live channels in Embedded MPV no longer stop after 15–20 seconds or keep loading on providers whose HLS streams are sent without a file size. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#1682](https://github.com/4gray/iptvnator/issues/1682))
+- When a stream fails, the player's own error message no longer shows through behind the diagnostic screen, and its recovery buttons now use the app font and your theme's button colours. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Embedded MPV's frame-copy engine keeps the previous video frame visible while preparing a resized frame, preventing black flashes when resizing the window or showing and hiding sidebars. Switching streams clears the previous image while waiting for the new stream. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The Video.js fullscreen button opens Safari’s native video fullscreen on iPhone. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- External MPV now opens its player window for radio stations and other audio-only streams, so the volume and playback controls stay reachable. If you set `--force-window` (or `--no-force-window`) in the MPV arguments yourself, your choice is kept. ([#2371](https://github.com/4gray/iptvnator/pull/2371), closes [#2332](https://github.com/4gray/iptvnator/issues/2332))
+- External MPV restores your saved HTTP settings when you switch from a stream with its own headers to one without them. Titles containing commas or opening brackets load correctly. ([ef9aa1d](https://github.com/4gray/iptvnator/commit/ef9aa1d68095ffb2fe95603473433fd5d5e9db23), closes [#1737](https://github.com/4gray/iptvnator/issues/1737))
+- Resume now continues exactly where you stopped. Closing the built-in player, pausing, or switching to another movie or episode saves the current position at once, so Resume no longer jumps back up to 15 seconds. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Live DASH streams are less likely to stall, and the built-in players are less likely to hang if you switch channels during loading. ([#2340](https://github.com/4gray/iptvnator/pull/2340))
+- The split-view stream picker now chooses its source (global favorites, recently viewed or a playlist) from a menu that matches the rest of the app, and screen readers announce it as the source picker instead of "Playlist". ([#2349](https://github.com/4gray/iptvnator/pull/2349))
+- The seek bar stays in place while you scrub. On devices without touch input, clicking lands on the timestamp shown in the hover tooltip, including on multi-hour catch-up archives. ([b4ebaab](https://github.com/4gray/iptvnator/commit/b4ebaab266654edb06d1e4d0203d33b68e520c60))
+- On phones and tablets, the player controls now hide again a few seconds after you tap the video, instead of staying on screen until the next tap. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Subtitles and playback speed are available from the player’s Settings button. Colored dots on the button show when playback preferences are active. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Copying a stream URL no longer intermittently fails with an error, and the main window no longer opens off-screen after a monitor is disconnected. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2113](https://github.com/4gray/iptvnator/issues/2113))
+- The inline player keeps its title, Copy Stream URL and Close player controls visible while the mouse is idle. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Radio mute works on iPhone, and unmute restores sound even if the volume was left at zero. The Live badge clears when playback pauses or fails, and Play retries a failed stream. Ctrl, Cmd and Alt shortcuts leave radio volume alone. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+**Movies, series and the dashboard**
+
+- Continue Watching uses TMDB posters when a movie or series has no usable provider cover and TMDB enrichment is enabled. Synced history can show posters even when its portal is unavailable. ([#2379](https://github.com/4gray/iptvnator/pull/2379))
+- On phones, the Dashboard's featured title now sits over the lower part of its artwork, which fades gently into the page and ends behind the first row, as on larger screens. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The dashboard hero and "Because you watched" now use the TMDB match you chose for a title, including "use the provider's data". The trending rail follows a language change and imported or deleted playlists, and the hero tries TMDB again after a failed lookup. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The Favorites selector stays in the same header when you switch between Live TV, Movies and Series. ([931034a](https://github.com/4gray/iptvnator/commit/931034af4d31a03640e5c4ac4ee9930a2507ef85), closes [#2397](https://github.com/4gray/iptvnator/issues/2397))
+- Favorites save locally when the home server is unavailable, even before a source has synchronized for the first time. Saved changes survive restart and synchronize when the connection returns. ([66aa925](https://github.com/4gray/iptvnator/commit/66aa925fd5a4e72973262239abeaaa2b1104d930))
+
+**Xtream**
+
+- With both side panels hidden, the Xtream Live TV "All items" title no longer sits on top of the show-panels button. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Xtream sources with a custom User-Agent, Referer or Origin now send them for catch-up, for live channels opened from Favorites and Recent, and keep them in backups. A failed archive check no longer locks catch-up to a URL format the provider may not serve. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The Xtream Live TV channel list shows the current programme as soon as a category opens. Opening another category of the same size, or a list that appeared while its channels were still loading, used to show "No program information available" until the next refresh a minute later. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Xtream Codes channels recover XMLTV programme information by channel name and alternate names when provider EPG IDs are missing or unmatched, preserving manual mappings and source priority. Weak name matches avoid unnecessary schedule reads. The channel list, guide, player and programme search retain the correct schedule for each channel copy. ([5320d46](https://github.com/4gray/iptvnator/commit/5320d46fe020698be1903cbc611de403fd0e2424))
+- Channel programme previews no longer show another Xtream playlist's guide after switching playlists, the Live TV "on now" summary moves to the next show when one ends, series episodes download when the password contains characters such as # or /, and the browser app names the right category in its header. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Xtream series episodes now queue for download when a provider returns episode metadata such as titles or plot text as numbers instead of strings. ([#2392](https://github.com/4gray/iptvnator/pull/2392), closes [#2390](https://github.com/4gray/iptvnator/issues/2390))
+- Series from Xtream providers that send the genre or other details as numbers open again instead of showing a blank page. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2188](https://github.com/4gray/iptvnator/issues/2188))
+- When an Xtream catalog exceeds the server's response limit, IPTVnator explains how to raise the limit and retry the sync. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2199](https://github.com/4gray/iptvnator/issues/2199))
+- Synced Xtream movies in Continue Watching show the catalog title and poster when the local catalog confirms the match. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+**Stalker portals**
+
+- Stalker movies show a default poster when the provider supplies no usable cover. The movie grid and sidebar tooltips keep working while you browse. ([#2393](https://github.com/4gray/iptvnator/pull/2393))
+- IPTVnator can load categories from Stalker portals that wrap the category list in a separate data field. ([99955f4](https://github.com/4gray/iptvnator/commit/99955f4facdacd0ab88b6eb8c4aea36e7b27316f))
+- When a Stalker address redirects to a portal page, IPTVnator also checks the API endpoints beside that page during import. ([#2279](https://github.com/4gray/iptvnator/pull/2279))
+- Stalker keeps different items with the same ID separate in Recently Viewed and preserves matching favorites and manual EPG mappings. Movies and episodes keep their saved position when you resume them. Live TV reloads when the source connection or portal authentication mode changes. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The Stalker season picker now shows every season, including seasons beyond the portal's first page. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2310](https://github.com/4gray/iptvnator/issues/2310))
+- Stalker series now load season progress when opening a show and point the next-episode button and season picker to where you left off, even when skipping ahead to a later season. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2123](https://github.com/4gray/iptvnator/issues/2123))
+- The Stalker movie grid stays in place while watch progress syncs in the background. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Stalker titles in Continue Watching use a saved favorite poster when the same title is in synced history without artwork. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+**Live TV, EPG and M3U**
+
+- EPG imports now drop any leftover legacy unique index even when the newer source-aware index is already present, preventing repeated `UNIQUE constraint` failures on startup, apply WAL cache tuning, skip redundant updates for unchanged archive programmes, and keep the inactivity timeout alive while committing large guides to SQLite. ([#2372](https://github.com/4gray/iptvnator/pull/2372))
+- Programme titles stay behind the pinned channel column when you scroll the programme guide horizontally. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- In the full-screen programme guide, the docked player is now a compact mini player with only play/pause, and the guide's buttons match the rest of the app. The ON NOW tag no longer overlaps the programme time, and titles stay clear of the catch-up button. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- IPTVnator skips invalid entries in saved TV guide settings so your sources load and working guides still appear in the channel list. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The Live buttons in the EPG list and timeline now use the app's live red in both themes, matching their label instead of a fixed pink tint. ([9387c6a](https://github.com/4gray/iptvnator/commit/9387c6a7695696a528fc2e5b6832f8925a8bf51b))
+- Keep the live EPG focused on the correct local day for programmes spanning midnight. Synchronize the live clock before channel auto-focus, and cover the late-night/just-after-midnight cases with regression tests. ([#2300](https://github.com/4gray/iptvnator/pull/2300))
+- The EPG import panel shows a single line above the queue when an import is in progress. ([#2395](https://github.com/4gray/iptvnator/pull/2395))
+- The programme panel of the playing channel now fills in as soon as an EPG import, refresh or channel mapping finishes. Channels with a long guide history show today again and keep their advertised catch-up days. The timeline's hour labels are correct on daylight-saving days, and the guide, timeline and list move on to the new day at midnight. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Refreshing an XMLTV guide waits for other database writes and replaces outdated listings where the incoming schedule covers the same time. Saved programmes and channel names stay available in gaps in the new guide, and name lookups prefer active channels. Equivalent timestamp formats now show as one listing per slot. ([4968243](https://github.com/4gray/iptvnator/commit/49682434ad02db9e182d1c3370c4f9b6c7aea331))
+- M3U movies opened from a collection use movie playback controls, including seeking when the stream supports it. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- M3U channels added to favorites now appear on the dashboard without reopening the playlist or restarting the app. ([c225994](https://github.com/4gray/iptvnator/commit/c225994ea5a9876fc0a8f546250570c12fced385), closes [#2224](https://github.com/4gray/iptvnator/issues/2224))
+- Hidden and parental-locked M3U groups stay out of All Channels, the programme guide and channel switching. The guide falls back to All when its selected group becomes unavailable. Favorites and Recent retain hidden groups while respecting parental locks. ([1c40e36](https://github.com/4gray/iptvnator/commit/1c40e3698cf0b4d35e1517bbdac4e42b63cc6e2b))
+- The web app confirms a playlist refresh after saving the updated channels, so you can reopen the playlist immediately and see the new catalog. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+**Settings, import and the desktop app**
+
+- Quitting IPTVnator no longer loses changes made just before it closes, such as the resume position of the video you were watching or a favorite you had just added. The app now waits briefly for these saves to finish before it exits. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- If the library database cannot be opened at startup, for example while an older IPTVnator is still closing, IPTVnator now retries, shows an error instead of failing silently, and opens the library again on the next action once the file is available, without a restart. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Desktop installs upgraded straight from 0.17 open their library again instead of failing to load any sources, favorites or history. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Desktop connections to an IPTVnator server now trust certificate authorities from the operating system, including the macOS Keychain. An unreachable server shows a connection error without an Electron crash dialog. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The programme strip under the live player is more compact. Its buttons match the rest of the app, and the "schedule only" notice is now an info button instead of a separate row. Labels are translated and easier to read, the channel name is no longer cut short in the collapsed bar, and the current programme's "On now" tag no longer covers its title. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Favorites hints now point to the heart icon instead of a star, and the channel list's logo tiles and EPG progress tracks keep their edge in the light theme. ([ce8752b](https://github.com/4gray/iptvnator/commit/ce8752b6b12b7ae5199c543ab37cf66ea9233595))
+- Polishes two Hungarian search messages for Stalker playlists: a playlist-specific search failure and the initial film/series search guidance. Preserves the remaining reviewed translations and all interpolation placeholders. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Hungarian playback, startup refresh, and favorite channel folder labels use clearer, consistent formal wording. ([#2389](https://github.com/4gray/iptvnator/pull/2389))
+- Hungarian settings and connection messages for Android, device pairing, hosted servers, Cloudflare and HTTPS now use clearer, consistent formal wording. Updated labels and warnings reflect current source text while preserving existing translations and placeholders. ([#2333](https://github.com/4gray/iptvnator/pull/2333))
+- Refine 21 of the 32 newly added Hungarian translations for playlist source updates, PWA checks, dialog subtitles and downloads, and correct the previously reviewed keyboard shortcut hint (22 focused changes total). Keep formal Hungarian address, precise domain terminology and unchanged interpolation placeholders. All other Hungarian strings remain untouched; this is a translation-only change. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Hungarian household profile settings, profile selection and PIN prompts use clearer, consistent wording, including accessible action labels and error messages. ([#2357](https://github.com/4gray/iptvnator/pull/2357))
+- Hungarian offline messages now clarify that saved sources remain usable when the server is unavailable. The dismiss button also explains that the server warning can be hidden until the next launch. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Hungarian text for TMDB key transfers, series autoplay, server connection recovery, and oversized Xtream catalogs now uses consistent formal address and clearer instructions. Labels and notices better explain the action or recovery step. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Hungarian localization for two-stream and multiview playback now uses consistent formal address, accurate video and audio terminology, clear 2x2 and focus layouts, accessible numbered window controls, and concise error recovery. Reviewed accent colors, keyboard instructions, Android app settings and playback diagnostics remain consistent with the interface. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The app now says "source" for any M3U playlist, Xtream account or Stalker portal, and uses "M3U playlist", "Xtream account" or "Stalker portal" only where the type matters. English buttons, menus, headings and dialog titles now use sentence case, as do the Turkish and Greek ones that had copied English Title Case. ([08caf7f](https://github.com/4gray/iptvnator/commit/08caf7f255b172189c907d28aea4798a94567ffd))
+- Live TV keeps a usable player on narrow windows. Below about 1100 px the categories panel folds into the channel list's category menu and the channel list narrows with the window, so the player keeps roughly half the width at the 900 px minimum. In the M3U Groups view a wide groups column no longer hides the channels. The header search no longer squeezes its scope chip or overlaps nearby buttons. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- M3U URL imports and manual refreshes give slow providers up to two minutes to start sending the playlist, including on standalone Android TV and Fire TV. Hosted imports through Docker or Cloudflare and TV clients allow extra time for downloading and parsing. TV offers a retry if the previous channel's playlist fails to load. Cancelling a URL import stops the PWA download. ([#2347](https://github.com/4gray/iptvnator/pull/2347))
+- Changing an M3U playlist's URL or file now waits for the new source to load before saying it worked. If it cannot be loaded, the dialog stays open and says the playlist still shows the channels from the previous source. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#1677](https://github.com/4gray/iptvnator/issues/1677))
+- The result of "Test HTTPS and HTTP" in the Xtream form now scrolls into view. Before, it could appear out of sight under the server address on a TV or with the on-screen keyboard open, so the test seemed to do nothing. ([159c960](https://github.com/4gray/iptvnator/commit/159c960ddcabe8ad885bb222aed899b65a73545a))
+- Saving Settings preserves outside changes and edits made during Save or backup import. EPG confirmations and retries use committed sources and keep explicit removals even after failures. Unrelated saves preserve the parental-lock switch. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Settings → Connectivity now uses the same headings, rows and spacing as the other Settings pages, including the server hosting, paired-device and Android library controls. ([#2343](https://github.com/4gray/iptvnator/pull/2343))
+- Enabling shared favorites no longer makes existing favorites seem to vanish: the import preview now opens automatically so you can choose which local favorites to upload, and declining leaves them untouched locally. ([d786e52](https://github.com/4gray/iptvnator/commit/d786e5295e1a07bc207043bad45b5e96add45941))
+- On Settings → Connection, the watch-progress, favorites and recently viewed sync blocks now look alike and match the server sections above them. Recently viewed also shows its sync status and last sync time. ([#2363](https://github.com/4gray/iptvnator/pull/2363))
+- The dashboard and other scrollable pages stop bouncing at the top and bottom in the installed web app and Android TV app. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Windows between 600 and 640px wide no longer mix layouts: the channel list, the audio and video players, series episode navigation and the add-source dialog switch to their phone layout together with the rest of the app. ([#2370](https://github.com/4gray/iptvnator/pull/2370))
+- You can select and copy text with the mouse when IPTVnator is open in a browser tab. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The "Removed" notice after deleting a playlist shows its message, Undo and close button on one row again, and error notices with an action keep the same layout. ([#2345](https://github.com/4gray/iptvnator/pull/2345))
+- Server connection notices use compact text consistent with the rest of the app, including offline and recovery messages. The connection bar appears at the bottom in both the desktop app and browser. PWA update cards leave its recovery controls reachable. ([058b922](https://github.com/4gray/iptvnator/commit/058b922a59ae05c90b6b43d22f2acdbfaa071df6))
+- Notifications now look and behave the same everywhere: confirmations, information and errors each have one style and one place at the bottom of the window. Errors are announced to screen readers right away and show a clear message instead of a server's raw text. The "EPG is up-to-date" notice is gone. ([#2331](https://github.com/4gray/iptvnator/pull/2331))
+- Every dialog header now shows an icon, a title and a short line that says what the dialog is for, such as the source, version or episode it is about, with the icon centred on the title. The programme details and EPG trust prompts use the same dialog frame as the rest of the app. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The button that opens the current channel in its playlist now uses the same compact filled style as other toolbar actions. ([#2365](https://github.com/4gray/iptvnator/pull/2365))
+- Favourites now use a heart everywhere: the channel-list toggle, the favourites views, the sidebar and the command palette. Stars appear only next to ratings. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Live TV can now hide the categories column while "All Items" is shown, with a button to bring it back. Keyboard focus follows that button when a view change removes the focused category control. The channel list header also shows the item count for "All Items". ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Pressing Enter to confirm Japanese, Chinese or Korean input now only confirms the text: the workspace search, command palette, playlist switcher and TMDB match search no longer submit or run a command on that key. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Tapping a search box or text field on iPhone keeps the page at its normal zoom. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Buttons across the app now share one look. Back, sort and hide-panel buttons, the favourite and programme-info buttons on channel rows, and the buttons in dialogs, empty states, Settings and error screens are no longer round, pill-shaped or outlined. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The sort and hide-list buttons above a group's channels and in the favorites and recent headers now match the rest of the app: compact square buttons with a soft hover. The cover size and guide layout choices in Settings use the same segmented control as the toolbars. ([#2321](https://github.com/4gray/iptvnator/pull/2321))
+- The last outlined and default-coloured buttons now match the rest of the app: Device settings and the phone password Save in Settings are plain filled buttons, and Retry in the Xtream and Stalker account dialogs uses the app's accent. ([#2346](https://github.com/4gray/iptvnator/pull/2346))
+- On phones, Refine stays beside the category title, and the installed app's top navigation sits clear of the status bar and swipes across its full height. Touch devices honor the cover-title setting. The Dashboard shows more featured artwork, and the compact Trailer button leaves room for the other detail actions. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Movie and series details in the installed web app stay in place when you drag past the top or bottom of the page. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Faint secondary text is easier to read in every theme: the "No program information available" line in channel lists, the details under each source on the Sources page, and the rating chip on movie and series pages over bright artwork. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The category panel no longer keeps a loading placeholder beside "Source unavailable". On phones the guide header shows the full channel and programme, and the top bar scrolls from a swipe that starts on an icon and shades the edge that has more sections behind it. Category hover is neutral, ratings use the gold star colour, and the Xtream form works with password managers. ([0b5bd5c](https://github.com/4gray/iptvnator/commit/0b5bd5c4381c61adca8cf97cf8e42077fb6ba771))
+- The empty Sources page scrolls on phones and short screens, keeping the welcome heading and every Add source button reachable. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Empty lists, searches with no results, loading errors and unavailable sources now look the same everywhere, and every error that can be retried offers Retry, including Stalker categories that fail to load. The first-run welcome is calmer, with one "Add source" button, links for each source type, and no animated effects. ([#2330](https://github.com/4gray/iptvnator/pull/2330))
+- Small text is easier to read: badges, time labels, chips and the TV guide's times are now at least 11px, and text sizes follow one shared scale across the app. ([#2342](https://github.com/4gray/iptvnator/pull/2342))
+- Favorites and Recently viewed no longer look empty when the selected playlist has nothing saved: the page now says so and offers a one-click switch to All playlists. The favorites hint now points to the heart icon instead of a star. ([d8276bc](https://github.com/4gray/iptvnator/commit/d8276bc5648e86604c71922364c79cfb73b65f9a))
+- Favorites and Recently viewed keep empty-playlist actions reachable on short screens and with the channel list hidden. Removing the last saved movie or series also shows the empty state. ([2182c23](https://github.com/4gray/iptvnator/commit/2182c234db30935eadb531b00aa8dbc6a3bca6b4))
+- The top bar now fits narrow windows and phones: when space runs out, less-used buttons move into a "More actions" menu. On the dashboard, the desktop app's search box now searches all playlists, and the web app hides the box instead of showing a disabled one. Keyboard shortcuts now open from the command palette, from Settings → General or with the ? key. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Recently viewed shows completed movies and series in a Watched tab beside Live TV, Movies and Series. The watched rail is removed, leaving more room for the live channel list and sidebar. ([e32dabd](https://github.com/4gray/iptvnator/commit/e32dabd8f5045378d2e2c02a1305245aa1d4de48))
+- On Windows and Linux, the window controls no longer cover the Settings button and the last navigation icons when a narrow or zoomed-in window switches to the compact top bar. A click on Settings there used to close the window. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+
+**Self-hosted web version**
+
+- Self-hosted Docker builds use an nginx version with fixes for the HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633. TV companion builds require the patched runtime too. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The web app checks for updates when you return to it. Open Settings → About to check your server manually and reload when a new build is ready. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The browser update notification sits closer to the bottom-right corner and moves up while the settings save bar or a toast is visible. You can dismiss a failed or ready notice until its status changes or you open the app again. Settings → About keeps update checks and Refresh available. ([#2328](https://github.com/4gray/iptvnator/pull/2328))
+
+**Other changes**
+
+- Load large Xtream catalogs through Cloudflare on Android while the server is still receiving data. Sync M3U playlists with JSON documents up to 64 MiB through the same connection. Saved sources with slashes or repeated dots in their IDs now open and sync through Cloudflare on Android. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- The Android web player can play plain HTTP channels from a library connected through Cloudflare Access. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Reloading a Cloudflare-connected library on Android now cancels unfinished transfers so the new page can load its sources. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Android directs users to the Cloudflare pairing QR from Connectivity or device settings when a server requires Access. Sign-in prefers a browser that returns directly to IPTVnator and resumes if Android restarts the app while that browser is open. Cloudflare login requests bypass the hosted player's cached pages. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Android includes the IPTVnator website in the Cloudflare consent request and explains when the tunnel is unavailable or the server does not match the pairing QR code. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- On Android phones and tablets, enter a NAS address to connect to a standard Docker installation, or enter another desktop server’s address to switch libraries. The app prompts for a token on protected NAS servers and requests fresh pairing if a desktop server revoked the device. You can also scan a pairing QR code or open the server’s web player from Advanced. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Phone and tablet controls now use IPTVnator’s Settings and player menus. Open Device settings from General, or hand an active stream to another Android player from playback. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Disconnect returns Android phones and TVs to the local library. After Disconnect or a server outage, the device can reconnect without pairing again. A separate source-sync server stays selected after a reload, and returning from Settings restores the channel list for playback. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Starting a new Android pairing cancels a previous Cloudflare sign-in, and approving ordinary pairing at the same address replaces the saved Cloudflare session. Leaving Settings, scanning an invitation or choosing another library cancels an unfinished connection check. Removing a pairing keeps it removed even if a credential refresh finishes afterward. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- On Android phones and tablets, find library pairing under Server, external-player preferences under Playback, and diagnostics and layout options under Android device. On Android TV and Fire TV with the Touch layout, these shortcuts open the full TV settings screen. Backup and update settings in Touch layout now show only the actions supported by the Android app. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Android checks the same library request used by the app after Cloudflare registration, with a retry that keeps the completed pairing. Expired Access sessions prompt for sign-in again. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Saving a different update channel during a check queues a check for the newly saved channel. Repeated clicks on Install start only one installation attempt. Leaving Settings and closing the window at the same time share one unsaved-changes prompt. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Returning from an Xtream title keeps your place in the catalog when the list resets its scroll position as the detail opens. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The running server shows its active mode and address, with an option to restart a computer-only server for paired Home network sharing. Pair a device opens a QR code, and pending requests show a large confirmation code beside the approval action. Optional phone approval settings stay collapsed. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Long names and roles wrap within the Cast & crew cards, keeping the cards evenly spaced on movie and series pages. ([#2365](https://github.com/4gray/iptvnator/pull/2365))
+- Clicking into a movie or series page hides the page outline while you seek with the arrow keys, even if you previously tabbed to the page. Tabbing to the page still shows the keyboard focus ring. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2170](https://github.com/4gray/iptvnator/issues/2170))
+- Browsers can pair with a desktop-hosted server on the home network or over Custom HTTPS, even when the TV pairing queue is full. Open the pairing link, compare the code, and approve the browser on the host. The browser stays paired after a restart, and you can revoke its access from the host. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Windows device pairing now shows confirmation codes more clearly beside each requesting device and its approval action. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Locking the app again closes MPV and VLC playback requested while unlocked from sources with locked categories, even if the player starts late or the app reloads, and playback affected by new category locks. Films in MPV, VLC and Embedded MPV keep the app unlocked while playing. Stalled streams let the screen sleep and the app lock again. ([#2256](https://github.com/4gray/iptvnator/pull/2256))
+- Opening or reloading the profile picker keeps the parental lock active for a kids profile. Switching to an adult or Default profile still requires the parental PIN when the ordinary parental-lock setting is off. ([07beef8](https://github.com/4gray/iptvnator/commit/07beef887a21cafc7454c3871bdb855d4e12a0f0))
+- When a profile becomes a kids profile on another device, devices without a parental PIN return to Default instead of getting stuck behind a lock they cannot unlock. A profile that becomes kids during a pending switch also stays blocked without a parental PIN, keeping the previous profile active. ([34f3760](https://github.com/4gray/iptvnator/commit/34f3760db0f28c6fab242c49df77d0ae0a666d4d))
+- Use Browse files to select the certificate and private key when setting up Custom HTTPS. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Android checks library access after Cloudflare pairing and opens the verified server. A phone with pairing approval can create a one-time invitation for another device. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Android clears the server address when you disconnect or when the host revokes the device. To restore access to a revoked device, scan a fresh Cloudflare pairing QR from the host. Android keeps you signed in when a connection check and a library request both need to renew the same Cloudflare session. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Cloudflare Tunnel connections can authenticate with a newly rotated signing key while the host's previous keys are still cached. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Multiple devices sharing a network address or Cloudflare Tunnel can wait for pairing approval at the same time without using up each other’s requests. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Hide the server connection notice until the next launch and keep using your saved sources. Check the connection again from Server settings, where Disconnect has a distinct warning style. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The Cloudflare pairing QR and copy-link button close when a device uses the invitation, including when a registered device reconnects. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- The desktop server defaults to Home network and shows a QR code for other devices. Choose Custom HTTPS or Cloudflare Tunnel when you need remote access. The server runs one mode at a time. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- The desktop-hosted server preserves the system environment it needs to start reliably on Windows. It keeps its own library when the desktop switches source profiles. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- When a server rejects your access token, the recovery banner opens Settings → Server so you can update it there. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Server modes keep separate settings. Switching modes or leaving Connectivity preserves your edits, and restarting IPTVnator restores the last configuration used for each mode. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Desktop server setup offers Home network, Custom HTTPS and Cloudflare Tunnel. Upgrading from External HTTPS proxy stops that mode and keeps your other saved profiles. Custom HTTPS can use the complete win-acme certificate chain when only its matching leaf file was selected. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- The server banner offers Retry connection during a network outage and asks for an access token only when the server rejects access. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- Deleting all sources, or editing and removing a shared source, no longer fails with a conflict when the self-hosted server runs behind the bundled Docker image or another proxy that compresses responses. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- When IPTVnator starts and the saved Home network address is unavailable, the server still runs on this computer. It keeps your network preference for the next launch. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- Cancelling the removal of a large Xtream source on desktop now keeps its favorites and playback progress, and the source reloads its full catalog the next time the app starts instead of showing a partly deleted one. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- The TV app now explains when it cannot reach the configured IPTVnator server, with retry and settings recovery while automatic reconnection continues. The warning also appears when the server refuses connections immediately. ([6bafa35](https://github.com/4gray/iptvnator/commit/6bafa35fc49314cc56702d5a263a1a96c9259438), closes [#2244](https://github.com/4gray/iptvnator/issues/2244))
+- The TV's home server status explains what went wrong, such as the TV being offline, the server not answering or an address without http://, instead of showing "Failed to fetch". ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- Running Test direct access in TV Settings keeps remote focus on the button while the check runs, instead of dropping it. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- When the TV's storage is full, saving a source, a setting, a favorite or viewing progress now makes room by removing the saved lists, which the TV downloads again when needed, instead of failing with "Free TV storage and retry". ([5f99bb1](https://github.com/4gray/iptvnator/commit/5f99bb1319d2eea48318100005ea6892e2ff52da))
+- Moving through TV forms keeps the on-screen keyboard closed. Press OK, click inside a field, or type on a physical keyboard to start editing. Clicking inside existing text keeps the cursor at the clicked position. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- LG TVs without a home server now load movie lists larger than 64 MB, such as a panel's 200,000 titles, instead of showing "Could not load titles". A reply cut short is now named as such, and a list or playlist over the TV service's or the home server's size limit is named instead of being retried automatically. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- Very large Xtream movie, series and channel lists no longer fail with "Could not load titles" when the provider needs more than 35 seconds to send them. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- The built-in Android player decodes AC-3 audio on devices without a compatible system decoder. ([#2322](https://github.com/4gray/iptvnator/pull/2322))
+- On Android TV and Fire TV the remote now behaves as expected: text fields wait for OK before opening the keyboard, the player controls work in fullscreen, and moving between the rail, categories, channels and the preview lands on the right entry. ([#2322](https://github.com/4gray/iptvnator/pull/2322), closes [#2136](https://github.com/4gray/iptvnator/issues/2136))
+- On Android TV and Fire TV, the remote now controls video in fullscreen: OK and the arrows reach the player instead of being ignored, so you no longer have to leave fullscreen to seek or open the controls. ([43cc51b](https://github.com/4gray/iptvnator/commit/43cc51bbc08297d1c3e34b7d91cd626b711877f8))
+- The Android app can start channels and open the built-in player when the home server uses plain HTTP. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- On Android TV the on-screen keyboard no longer hides the field you are typing in. The app now makes room above the keyboard, so forms such as Add playlist scroll the focused field into view. ([42e4a17](https://github.com/4gray/iptvnator/commit/42e4a1791a437005b0674956fd54401abf8fdb53))
+- Android playback offers an “Open in another player” menu even when video starts successfully. Open the built-in player or choose another Android app; if the built-in player is disabled, open its playback settings directly from the menu. ([02684e5](https://github.com/4gray/iptvnator/commit/02684e53cb17ed4c654b7e3b014616328fb55958))
+- On Android phones and tablets, the player fills the available screen. Open the settings gear and choose Playback → External player settings to enable the experimental built-in player. ([#2278](https://github.com/4gray/iptvnator/pull/2278))
+- On Android TV and Fire TV, the mouse pointer stays visible when you use a mouse or air mouse to navigate IPTVnator. ([214a05b](https://github.com/4gray/iptvnator/commit/214a05b678480555708e7f9bc5fbead6fa53e153))
+- Switching from a source with very large lists to another one now frees the first source's lists at once, even while they are still being saved, so TVs with little memory are less likely to close the app. A list that fails just as you leave its screen no longer starts a reconnect on the next screen. ([8fe99c4](https://github.com/4gray/iptvnator/commit/8fe99c4ca9addbbf9f61291c0b71f4c40efffe8d))
+- On the TV Sources screen, press Up from any button in the first saved source row to reach Add from phone when it’s available. Press Down to return to the first source. ([b35e332](https://github.com/4gray/iptvnator/commit/b35e332af0470ec0a4f714fb6e45ee337e943452), closes [#2243](https://github.com/4gray/iptvnator/issues/2243))
+- When an Xtream provider reports an expired subscription, a disabled account or a wrong username and password, the TV app says which one instead of counting down to automatic retries. Retry connection remains available. ([dac3a0d](https://github.com/4gray/iptvnator/commit/dac3a0dadb5d765b5a3d164717a67a3bad507fa0))
+- Hungarian playback, profile, favorites, downloads and source-management labels use clearer, consistent formal wording. ([#2475](https://github.com/4gray/iptvnator/pull/2475))
+
+</Spoiler>
+
+<Alert type="warning" title="Before updating">
+Please back up your playlists, credentials, URLs, and other important data before installing a new release. This release has no breaking changes. On first launch it adds an EPG channel-name table and new indexes to the local database, and moves each M3U playlist's channels into a separate table, which takes a moment for very large playlists. If you go back to 0.25 afterwards, those M3U playlists show no channels until you refresh them.
+</Alert>
+
+## Thanks
+
+Thanks to everyone who tested nightly builds, reported problems, translated the app and helped others in the [Telegram community](https://t.me/iptvnator). Thanks also to the people supporting the project through [GitHub Sponsors](https://github.com/sponsors/4gray) and [Ko-fi](https://ko-fi.com/4gray).
+
+## Download
+
+<LinkCards
+    links={[
+        {
+            label: 'Download v0.26.0',
+            href: 'https://github.com/4gray/iptvnator/releases/tag/v0.26.0',
+            hint: 'Official binaries for macOS, Windows and Linux.',
+            icon: 'download',
+        },
+        {
+            label: 'Full release notes',
+            href: 'https://github.com/4gray/iptvnator/releases/tag/v0.26.0',
+            hint: 'Every entry in full, on GitHub.',
+            icon: 'github',
+        },
+        {
+            label: 'All Releases',
+            href: 'https://github.com/4gray/iptvnator/releases',
+            hint: 'Browse every IPTVnator release.',
+            icon: 'github',
+        },
+    ]}
+/>
+

@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { SerialDetailsComponent } from './serial-details.component';
@@ -40,7 +41,69 @@ describe('SerialDetailsComponent watched toggles', () => {
     afterEach(() => {
         window.history.replaceState({}, '', window.location.href);
         fixture?.destroy();
+        setActivePersonalScope('shared');
     });
+
+    it.each(['episode mark', 'episode clear', 'batch mark', 'batch clear'])(
+        'ignores a late %s completion after switching profiles away and back',
+        async (mode) => {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const service = fixture.debugElement.injector.get(
+                SerialDetailsPlaybackService
+            );
+            let finish!: () => void;
+            const write =
+                mode === 'episode mark'
+                    ? savePlaybackPosition
+                    : mode === 'episode clear'
+                      ? clearPlaybackPosition
+                      : mode === 'batch mark'
+                        ? savePlaybackPositionsBatch
+                        : clearPlaybackPositionsBatch;
+            write.mockReturnValueOnce(
+                new Promise<void>((done) => (finish = done))
+            );
+            const item = {
+                contentXtreamId: 1001,
+                nextPosition: mode.endsWith('mark')
+                    ? {
+                          playlistId: 'xtream-1',
+                          contentXtreamId: 1001,
+                          contentType: 'episode',
+                          seriesXtreamId: 103,
+                          positionSeconds: 1200,
+                          durationSeconds: 1200,
+                      }
+                    : null,
+            };
+            const pending = mode.startsWith('episode')
+                ? service.handlePlaybackToggleRequested(item as never)
+                : service.handleWatchToggleRequested(
+                      {
+                          seasonKey: '1',
+                          markWatched: mode.endsWith('mark'),
+                          requests: [item],
+                      } as never,
+                      'season'
+                  );
+            setActivePersonalScope('shared');
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            loadAllPositions.mockClear();
+            finish();
+            await pending;
+            expect(service.episodePlaybackPositions().size).toBe(0);
+            expect(loadAllPositions).not.toHaveBeenCalled();
+            expect(TestBed.inject(LazySnackBar).open).not.toHaveBeenCalled();
+        }
+    );
 
     it('saves and clears positions for season-container toggle requests', async () => {
         fixture.detectChanges();

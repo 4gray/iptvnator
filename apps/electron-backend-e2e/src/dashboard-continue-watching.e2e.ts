@@ -7,12 +7,13 @@ import {
     defaultXtreamPassword,
     defaultXtreamUsername,
     expect,
-    expectVisibleContentCardTitle,
     goToDashboard,
     launchElectronApp,
     openGlobalRecent,
     openSources,
     resetMockServers,
+    switchUnifiedCollectionContent,
+    switchUnifiedCollectionScope,
     test,
     waitForXtreamWorkspaceReady,
     xtreamMockServer,
@@ -273,62 +274,73 @@ test.describe('Dashboard Continue Watching', () => {
         });
     }
 
-    test('@dashboard @persistence @electron leaves finished movies off Continue Watching and keeps them in the history', async ({
+    test('@dashboard @persistence @electron moves finished movies to watched history and preserves playlist scope through details', async ({
         dataDir,
         request,
     }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(180_000);
         await resetMockServers(request, ['xtream']);
         const vodFixture = await fetchXtreamVodFixture(request, {
             username: defaultXtreamUsername,
             password: defaultXtreamPassword,
         });
         const app = await launchElectronApp(dataDir);
-        await routePlayableStreams(app.mainWindow);
+        const page = app.mainWindow;
+        await routePlayableStreams(page);
+        const watchedRail = page.locator(
+            '[data-testid="workspace-recent-watched-rail"]'
+        );
+        const watchedView = page.locator(
+            '[data-testid="workspace-recent-watched-full"]'
+        );
+        const history = page.locator('app-unified-grid-tab');
 
         try {
-            await addXtreamPortal(app.mainWindow, {
+            await addXtreamPortal(page, {
                 name: 'Continue Watching Source',
             });
-            await waitForXtreamWorkspaceReady(app.mainWindow);
-            await app.mainWindow
+            await waitForXtreamWorkspaceReady(page);
+            await page
                 .getByRole('link', { name: 'Movies', exact: true })
                 .click();
-            await clickCategoryByNameExact(
-                app.mainWindow,
-                vodFixture.categoryName
-            );
-            const finished = await playMovieAt(app.mainWindow, 0);
-            const halfway = await playMovieAt(app.mainWindow, 1);
+            await clickCategoryByNameExact(page, vodFixture.categoryName);
+            const finished = await playMovieAt(page, 0);
+            const halfway = await playMovieAt(page, 1);
             expect(halfway.title).not.toBe(finished.title);
 
             // Stopped while the end credits rolled: 61 s of 59 min left.
-            await saveMoviePosition(app.mainWindow, finished, 3491, 3552);
-            await saveMoviePosition(app.mainWindow, halfway, 2700, 5400);
+            await saveMoviePosition(page, finished, 3491, 3552);
+            await saveMoviePosition(page, halfway, 2700, 5400);
 
-            await goToDashboard(app.mainWindow);
-            await expect(railCard(app.mainWindow, halfway.title)).toHaveCount(
-                1,
-                { timeout: 20_000 }
-            );
-            await expect(railCard(app.mainWindow, finished.title)).toHaveCount(
-                0
-            );
+            await openGlobalRecent(page);
+            await expect(watchedRail).toHaveCount(0);
+            await expect(
+                history.getByRole('button', {
+                    name: halfway.title,
+                    exact: true,
+                })
+            ).toBeVisible();
 
-            await railCard(app.mainWindow, halfway.title)
+            await goToDashboard(page);
+            await expect(railCard(page, halfway.title)).toHaveCount(1, {
+                timeout: 20_000,
+            });
+            await expect(railCard(page, finished.title)).toHaveCount(0);
+
+            await railCard(page, halfway.title)
                 .locator(`[data-test-id="${RAIL}-card-actions"]`)
                 .click();
-            await app.mainWindow
+            await page
                 .getByRole('menuitem', { name: /mark as watched/i })
                 .click();
 
             // Nothing unfinished is left, so the rail itself goes away.
-            await expect(
-                app.mainWindow.locator(`[data-test-id="${RAIL}"]`)
-            ).toHaveCount(0, { timeout: 20_000 });
+            await expect(page.getByTestId(RAIL)).toHaveCount(0, {
+                timeout: 20_000,
+            });
             await expect
                 .poll(() =>
-                    app.mainWindow.evaluate(
+                    page.evaluate(
                         async ({ playlistId, vodId }) =>
                             (
                                 await window.electron.dbGetAllPlaybackPositions(
@@ -347,10 +359,187 @@ test.describe('Dashboard Continue Watching', () => {
                     durationSeconds: 5400,
                 });
 
-            // The page lists only movies here, so it shows no content toggle.
-            await openGlobalRecent(app.mainWindow);
-            await expectVisibleContentCardTitle(app.mainWindow, finished.title);
-            await expectVisibleContentCardTitle(app.mainWindow, halfway.title);
+            const otherCredentials = {
+                username: 'minimal',
+                password: 'minimal',
+            };
+            const otherFixture = await fetchXtreamVodFixture(
+                request,
+                otherCredentials
+            );
+            await openSources(page);
+            await addXtreamPortal(page, {
+                ...otherCredentials,
+                name: 'Other Watching Source',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await page
+                .getByRole('link', { name: 'Movies', exact: true })
+                .click();
+            await clickCategoryByNameExact(page, otherFixture.categoryName);
+            const other = await playMovieAt(page, 0);
+            expect(other.playlistId).not.toBe(finished.playlistId);
+            expect([finished.title, halfway.title]).not.toContain(other.title);
+            await saveMoviePosition(page, other, 3491, 3552);
+            const liveTitle = await page.evaluate(async (id) => {
+                const [channel] = await window.electron.dbGetContent(
+                    id,
+                    'live'
+                );
+                await window.electron.dbAddRecentItem(channel.id, id);
+                return channel.title;
+            }, other.playlistId);
+
+            await openGlobalRecent(page);
+            await switchUnifiedCollectionContent(page, 'Movies');
+            const scope = page.locator('.scope-toggle');
+            const thisPlaylist = scope.getByRole('radio', {
+                name: 'This source',
+            });
+            await expect(
+                scope.getByRole('radio', { name: 'All sources' })
+            ).toBeChecked();
+            await expect(watchedRail).toHaveCount(0);
+            await switchUnifiedCollectionScope(page, 'This source');
+            await switchUnifiedCollectionContent(page, 'Live TV');
+            await expect(page.locator('app-unified-live-tab')).toContainText(
+                liveTitle
+            );
+            await switchUnifiedCollectionContent(page, 'Watched');
+            await expect(page).toHaveURL(
+                (url) =>
+                    url.searchParams.get('view') === 'watched' &&
+                    url.searchParams.get('scope') === 'playlist' &&
+                    url.searchParams.get('playlistId') === other.playlistId
+            );
+            const fullScope = scope.getByRole('radio', {
+                name: 'This source',
+                exact: true,
+            });
+            await expect(fullScope).toBeChecked();
+            await expect(watchedView).not.toContainText(finished.title);
+            await watchedView
+                .getByRole('button', { name: other.title, exact: true })
+                .click();
+            await expect(page.locator('app-content-hero')).toContainText(
+                other.title
+            );
+            await page.getByTestId('workspace-header-back').click();
+            await expect(watchedView).toContainText(other.title);
+            await expect(fullScope).toBeChecked();
+            await page.getByTestId('workspace-header-back').click();
+            await expect(page).toHaveURL(
+                (url) => !url.searchParams.has('view')
+            );
+            await expect(watchedRail).toHaveCount(0);
+            await expect(thisPlaylist).toBeChecked();
+            await expect(
+                page
+                    .locator('.content-toggle')
+                    .getByRole('radio', { name: 'Live TV' })
+            ).toBeChecked();
+
+            // Use the fixture catalog to exercise a real, scrollable Watched grid.
+            await page.evaluate(async (id) => {
+                const movies = (
+                    await window.electron.dbGetContent(id, 'movie')
+                ).slice(0, 30);
+                for (const movie of movies)
+                    await window.electron.dbAddRecentItem(movie.id, id);
+                await window.electron.dbSavePlaybackPositionsBatch(
+                    id,
+                    movies.map((movie) => ({
+                        contentXtreamId: movie.xtream_id,
+                        contentType: 'vod' as const,
+                        positionSeconds: 100,
+                        durationSeconds: 100,
+                    }))
+                );
+            }, finished.playlistId);
+            const completedSeries = await page.evaluate(async (id) => {
+                const [series] = await window.electron.dbGetContent(
+                    id,
+                    'series'
+                );
+                return series;
+            }, finished.playlistId);
+            const seriesResponse = await request.get(
+                `${xtreamMockServer}/player_api.php`,
+                {
+                    params: {
+                        action: 'get_series_info',
+                        username: defaultXtreamUsername,
+                        password: defaultXtreamPassword,
+                        series_id: completedSeries.xtream_id,
+                    },
+                }
+            );
+            expect(seriesResponse.ok()).toBeTruthy();
+            const seriesInfo = (await seriesResponse.json()) as {
+                episodes: Record<string, { id: string; episode_num: number }[]>;
+            };
+            await page.evaluate(
+                async ({ id, series, episodes }) => {
+                    await window.electron.dbAddRecentItem(series.id, id);
+                    await window.electron.dbSavePlaybackPositionsBatch(
+                        id,
+                        Object.entries(episodes).flatMap(([season, rows]) =>
+                            rows.map((episode) => ({
+                                contentXtreamId: Number(episode.id),
+                                contentType: 'episode' as const,
+                                seriesXtreamId: series.xtream_id,
+                                seasonNumber: Number(season),
+                                episodeNumber: episode.episode_num,
+                                positionSeconds: 100,
+                                durationSeconds: 100,
+                            }))
+                        )
+                    );
+                },
+                {
+                    id: finished.playlistId,
+                    series: completedSeries,
+                    episodes: seriesInfo.episodes,
+                }
+            );
+            await goToDashboard(page);
+            await openGlobalRecent(page);
+            await switchUnifiedCollectionScope(page, 'All sources');
+            for (const tab of ['Movies', 'Watched'] as const) {
+                await switchUnifiedCollectionContent(page, tab);
+                const view = tab === 'Watched' ? watchedView : history;
+                const scrollKey = tab === 'Watched' ? 'watched' : 'grid';
+                if (tab === 'Watched') {
+                    await expect(view).toContainText(completedSeries.title);
+                    await expect(view).toContainText(finished.title);
+                }
+                const scroller = view.locator(
+                    `[data-collection-scroll="${scrollKey}"]`
+                );
+                await expect
+                    .poll(() =>
+                        scroller.evaluate(
+                            (element) =>
+                                element.scrollHeight - element.clientHeight
+                        )
+                    )
+                    .toBeGreaterThan(100);
+                await view.locator('app-content-card').last().click();
+                const savedTop = await page.evaluate(
+                    (key) =>
+                        window.history.state.collectionScroll.positions[
+                            key
+                        ][1] as number,
+                    scrollKey
+                );
+                expect(savedTop).toBeGreaterThan(100);
+                await page.getByTestId('workspace-header-back').click();
+                await expect
+                    .poll(() =>
+                        scroller.evaluate((element) => element.scrollTop)
+                    )
+                    .toBeCloseTo(savedTop, 0);
+            }
         } finally {
             await closeElectronApp(app);
         }

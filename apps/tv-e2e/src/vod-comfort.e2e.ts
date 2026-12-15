@@ -4,6 +4,7 @@ import {
     cardAction,
     chooseTv,
     disableUpNextAndAutoplay,
+    forgetStoredLists,
     moreAction,
     nav,
     start,
@@ -686,6 +687,8 @@ test('TV VOD comfort Home finds the successor of an old unnamed episode when its
         return route.fallback();
     });
     try {
+        // Without a stored series list, the reloaded Home waits for its parent.
+        await forgetStoredLists(page);
         await page.reload({ waitUntil: 'domcontentloaded' });
         await expect.poll(() => held).toBe(true);
         await expect(page.locator('.resume-card')).toHaveCount(0);

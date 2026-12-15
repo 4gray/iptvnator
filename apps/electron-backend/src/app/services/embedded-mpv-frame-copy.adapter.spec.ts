@@ -46,6 +46,17 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
 
     const createSession = () => createFrameCopySession(adapter);
 
+    it.each(['original', 'crop', 'stretch'])(
+        'forwards %s fit to its helper session',
+        (mode) => {
+            const id = createSession();
+            adapter.setVideoFit(id, mode);
+            expect(child.stdin.written.at(-1)).toBe(
+                `video-fit\tvalue=${mode}\n`
+            );
+        }
+    );
+
     it('spawns the helper with device-pixel size and initial volume', () => {
         const sessionId = createSession();
         expect(sessionId).toMatch(/^impv-fc-/);
@@ -64,6 +75,39 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         ]);
         expect(child.stdin.written[0]).toBe('mpv-options\n');
     });
+
+    it.each([
+        [true, undefined, true],
+        [false, undefined, false],
+        [undefined, undefined, false],
+        [false, '1', true],
+        [true, '0', false],
+    ] as const)(
+        'video-size rendering: setting %s with env override %s -> flag %s',
+        (setting, override, expected) => {
+            if (override === undefined) {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            } else {
+                process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE =
+                    override;
+            }
+            try {
+                adapter.createSession(
+                    Buffer.alloc(0),
+                    { x: 0, y: 0, width: 640, height: 360 },
+                    'Title',
+                    0.8,
+                    [],
+                    setting
+                );
+            } finally {
+                delete process.env.IPTVNATOR_EMBEDDED_MPV_FRAME_COPY_VIDEO_SIZE;
+            }
+            expect(
+                spawnMock.mock.calls[0][1].includes('--render-at-video-size')
+            ).toBe(expected);
+        }
+    );
 
     it('waits for native completion before confirming a volume change', async () => {
         const id = createSession();
@@ -331,6 +375,18 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
         expect(child.stdin.written.at(-1)).toBe('seek-by\tseconds=-5\n');
     });
 
+    it('tells the helper to stop and resume producing frames', () => {
+        const sessionId = createSession();
+
+        adapter.setFrameVisible(sessionId, false);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=0\n');
+
+        adapter.setFrameVisible(sessionId, true);
+        expect(child.stdin.written.at(-1)).toBe('render\tvalue=1\n');
+
+        expect(() => adapter.setFrameVisible('ended', false)).not.toThrow();
+    });
+
     it('sends the subtitle protocol commands over stdin', () => {
         const sessionId = createSession();
 
@@ -357,6 +413,21 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             'sub-scale\tvalue=1\n',
             'sub-color\tvalue=#FFFFFF\n',
         ]);
+    });
+
+    it('sends all picture values in one video-eq command', () => {
+        const sessionId = createSession();
+
+        adapter.setPictureAdjustments(sessionId, {
+            brightness: 12,
+            contrast: -8,
+            saturation: 0,
+            gamma: 4,
+            hue: 0,
+        });
+        expect(child.stdin.written.at(-1)).toBe(
+            'video-eq\tbrightness=12\tcontrast=-8\tsaturation=0\tgamma=4\thue=0\n'
+        );
     });
 
     it('percent-escapes protocol-reserved characters in subtitle paths', () => {

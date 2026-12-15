@@ -1,6 +1,7 @@
 import { createServer } from 'http';
 import type { AddressInfo } from 'net';
 import type { Page } from '@playwright/test';
+import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import { expect, type LaunchedElectronApp } from './electron-test-fixtures';
 import {
     getStalkerTitle,
@@ -11,7 +12,9 @@ interface DownloadSeed {
     contentType: 'episode' | 'vod';
     downloadFolder: string;
     episodeNumber?: number;
+    metadataSnapshot?: DownloadMetadataSnapshot;
     playlistId: string;
+    posterUrl?: string;
     seasonNumber?: number;
     seriesXtreamId?: number;
     title: string;

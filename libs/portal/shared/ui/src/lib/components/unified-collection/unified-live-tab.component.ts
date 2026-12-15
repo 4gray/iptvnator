@@ -239,7 +239,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     });
     readonly epgMap = this.epgPrograms.programs;
 
-    private readonly selection = createUnifiedLiveSelection({
+    protected readonly selection = createUnifiedLiveSelection({
         activeUid: this.activeUid,
         activeItem: this.activeItem,
         activeDetail: this.activeDetail,

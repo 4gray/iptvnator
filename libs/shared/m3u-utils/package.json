@@ -2,11 +2,13 @@
     "name": "@iptvnator/shared/m3u-utils",
     "version": "0.0.1",
     "private": true,
+    "sideEffects": false,
     "type": "commonjs",
     "main": "./src/index.js",
     "types": "./src/index.d.ts",
     "dependencies": {
         "@iptvnator/shared/interfaces": "0.0.1",
+        "iptv-playlist-parser": "*",
         "tslib": "^2.3.0"
     }
 }

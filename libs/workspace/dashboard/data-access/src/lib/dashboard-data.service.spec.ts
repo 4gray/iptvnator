@@ -9,6 +9,7 @@ import {
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
 import { EMPTY, of, Subject } from 'rxjs';
+import type { M3uFavoriteChannel } from '@iptvnator/shared/interfaces';
 import {
     DatabaseService,
     PlaylistsService,
@@ -38,6 +39,7 @@ import {
 import {
     DashboardSeriesEpisodesService,
     dashboardSeriesEpisodesKey,
+    dashboardSeriesEpisodesRequestKey,
     type DashboardSeriesEpisodes,
     type DashboardSeriesEpisodesRequest,
 } from './dashboard-series-episodes.service';
@@ -198,15 +200,15 @@ describe('DashboardDataService', () => {
     >(new Map());
     const seriesEpisodeAnswers = new Map<string, DashboardSeriesEpisodes>();
     const seriesEpisodesMock = {
-        episodes: seriesEpisodeEntries.asReadonly(),
+        get: (request: DashboardSeriesEpisodesRequest) =>
+            seriesEpisodeEntries().get(
+                dashboardSeriesEpisodesRequestKey(request)
+            ),
         request: jest.fn((requests: DashboardSeriesEpisodesRequest[]) => {
             seriesEpisodeEntries.update((entries) => {
                 const next = new Map(entries);
-                for (const { playlistId, seriesId } of requests) {
-                    const key = dashboardSeriesEpisodesKey(
-                        playlistId,
-                        seriesId
-                    );
+                for (const request of requests) {
+                    const key = dashboardSeriesEpisodesRequestKey(request);
                     next.set(
                         key,
                         seriesEpisodeAnswers.get(key) ?? { status: 'loading' }
@@ -467,6 +469,71 @@ describe('DashboardDataService', () => {
                 }),
             ])
         );
+    });
+
+    it('retains current favorites when a previous profile read fails', async () => {
+        let fail!: (e: Error) => void;
+        dbServiceMock.getAllGlobalFavorites.mockReturnValueOnce(
+            new Promise((_, reject) => {
+                fail = reject;
+            })
+        );
+        const previous = service.reloadGlobalFavorites();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        dbServiceMock.getAllGlobalFavorites.mockResolvedValueOnce([
+            {
+                id: 501,
+                category_id: 19,
+                title: 'Synthetic favorite',
+                xtream_id: 501,
+                type: 'live',
+                playlist_id: 'xtream-1',
+            },
+        ]);
+        await service.reloadGlobalFavorites();
+        const loaded = () =>
+            service
+                .globalFavoriteLiveItems()
+                .some((item) => item.title === 'Synthetic favorite');
+        expect(loaded()).toBe(true);
+        fail(new Error('synthetic read failure'));
+        await previous;
+        expect(loaded()).toBe(true);
+    });
+
+    it('does not serve the next profile M3U favorites cached by a load from before the switch', async () => {
+        const stale = new Subject<M3uFavoriteChannel[] | null>();
+        playlistsServiceMock.getM3uFavoriteChannels.mockReturnValue(
+            stale.asObservable()
+        );
+        const staleLoad = service.reloadGlobalFavorites();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        stale.next([
+            {
+                favoriteId: 'channel-1',
+                favoriteIndex: 0,
+                channel: playlistMock.playlist.items[0],
+            },
+        ]);
+        stale.complete();
+        await staleLoad;
+
+        playlistsServiceMock.getM3uFavoriteChannels.mockReturnValue(
+            of([
+                {
+                    favoriteId: 'https://example.com/stream-2.m3u8',
+                    favoriteIndex: 0,
+                    channel: playlistMock.playlist.items[1],
+                },
+            ])
+        );
+        await service.reloadGlobalFavorites();
+
+        const m3uIds = service
+            .globalFavoriteItems()
+            .filter((item) => item.source === 'm3u')
+            .map((item) => item.id);
+        expect(m3uIds).toEqual(['https://example.com/stream-2.m3u8']);
     });
 
     it('keeps initial global favorites loading until playlist-backed favorites finish loading', async () => {
@@ -1263,6 +1330,10 @@ describe('DashboardDataService', () => {
                     : []
         );
 
+        playbackPositionsMock.getSeriesPlaybackPositions.mockImplementationOnce(
+            (playlistId: string) => playbackPositionsMock.getAllPlaybackPositions(playlistId)
+        );
+
         await service.reloadPlaybackPositions();
 
         const item = service
@@ -1992,6 +2063,54 @@ describe('DashboardDataService', () => {
 
                 expect(service.continueWatchingSettled()).toBe(true);
                 expect(titles()).toEqual(['The Penguin']);
+            });
+
+            it.each([100, CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS])(
+                'gives a new profile a full episode lookup timeout after %i ms on the old profile',
+                async (elapsed) => {
+                    jest.useFakeTimers();
+                    try {
+                        await loadDashboard();
+                        jest.advanceTimersByTime(elapsed);
+                        window.dispatchEvent(
+                            new Event('iptvnator-profile-switched')
+                        );
+                        await loadDashboard();
+                        expect(service.continueWatchingSettled()).toBe(false);
+                        jest.advanceTimersByTime(
+                            CONTINUE_WATCHING_SERIES_LOOKUP_WAIT_MS - 1
+                        );
+                        expect(service.continueWatchingSettled()).toBe(false);
+                        jest.advanceTimersByTime(1);
+                        expect(service.continueWatchingSettled()).toBe(true);
+                    } finally {
+                        jest.useRealTimers();
+                    }
+                }
+            );
+            it('settles afresh and drops the previous profile after a switch', async () => {
+                seriesEpisodeAnswers.set(
+                    dashboardSeriesEpisodesKey(PLAYLIST, 200),
+                    { status: 'failed' }
+                );
+                await loadDashboard();
+                expect(service.continueWatchingSettled()).toBe(true);
+                expect(titles()).toEqual(['The Penguin']);
+
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+
+                expect(service.continueWatchingSettled()).toBe(false);
+                expect(service.globalRecentLoaded()).toBe(false);
+                expect(service.globalFavoritesLoaded()).toBe(false);
+                expect(titles()).toEqual([]);
+            });
+
+            it('ignores the completion of a load that began before a switch', async () => {
+                await loadDashboard();
+                const stale = service.reloadGlobalRecentItems();
+                window.dispatchEvent(new Event('iptvnator-profile-switched'));
+                await stale;
+                expect(service.globalRecentLoaded()).toBe(false);
             });
 
             it('looks a failed list up again only when positions reload', async () => {

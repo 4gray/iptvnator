@@ -958,6 +958,10 @@ describe('EpgService', () => {
     });
 
     it('caches scoped batch current programs by EPG source URL scope', async () => {
+        // Cached answers last until their programme ends; keep it airing.
+        const now = jest
+            .spyOn(Date, 'now')
+            .mockReturnValue(Date.parse('2026-05-23T10:30:00.000Z'));
         epgBridge.supportsProgramLookup = true;
         epgBridge.supportsCurrentProgramBatch = true;
         epgBridge.getCurrentProgramsBatch = jest
@@ -990,6 +994,7 @@ describe('EpgService', () => {
             'Playlist Guide Bulletin'
         );
         expect(epgBridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
+        now.mockRestore();
     });
 
     it('clears cached null current programs after a successful EPG import', async () => {
@@ -1252,6 +1257,24 @@ describe('EpgService', () => {
             ['guide-sports'],
             { sourceUrls: ['https://global.example.com/guide.xml'] }
         );
+    });
+
+    it('answers an empty map, not a map of nulls, when the metadata read fails', async () => {
+        settingsStore.getSettings.mockReturnValue({
+            epgUrl: ['https://global.example.com/guide.xml'],
+            trustedPrivateNetworkEpgUrls: [],
+            trustedInsecureTlsHosts: [],
+        });
+        epgBridge.supportsChannelMetadata = true;
+        epgBridge.getChannelMetadata = jest.fn().mockResolvedValue({});
+
+        const result = await firstValueFrom(
+            service.getChannelMetadataForChannels(['guide-news'], {
+                sourceUrls: ['https://playlist.example.com/guide.xml'],
+            })
+        );
+
+        expect(result.size).toBe(0);
     });
 
     it('emits epgDataRefreshed$ when refreshEpgData invalidates cached EPG data', () => {

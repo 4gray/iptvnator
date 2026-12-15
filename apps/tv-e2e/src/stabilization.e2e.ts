@@ -133,6 +133,41 @@ test('temporary startup outage reconnects automatically without losing the saved
     await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('an expired or disabled Xtream account names the cause and gets no timed retries', async ({
+    page,
+}) => {
+    await start(page);
+    const alert = page.getByRole('alert');
+    const reconnecting = page
+        .getByRole('status')
+        .filter({ hasText: 'Reconnecting in' });
+    await addSource(page, 'xtream', {
+        name: 'Expired',
+        username: 'expired',
+        password: 'expired',
+        connects: false,
+    });
+    await expect(alert).toContainText(
+        'This Xtream subscription has expired. Renew it with your provider, then retry.'
+    );
+    // Past the first automatic retry (2 s), which an account refusal must not schedule.
+    await page.waitForTimeout(2500);
+    await expect(reconnecting).toHaveCount(0);
+    await expect(alert).toContainText('subscription has expired');
+    await addSource(page, 'xtream', {
+        name: 'Disabled',
+        username: 'inactive',
+        password: 'inactive',
+        connects: false,
+    });
+    await expect(alert).toContainText(
+        'Your provider has disabled this Xtream account. Contact them to reactivate it, then retry.'
+    );
+    await expect(reconnecting).toHaveCount(0);
+    await alert.getByRole('button', { name: 'Retry connection' }).click();
+    await expect(alert).toContainText('disabled this Xtream account');
+});
+
 test('settings write failure retries the save and never reconnects the provider', async ({
     page,
 }) => {
@@ -205,4 +240,43 @@ test('one home server address can explicitly connect its shared sources', async 
         page.getByRole('button', { name: 'Server sources connected' })
     ).toBeDisabled();
     expect(libraryReads).toBe(1);
+});
+
+test('fast backend refusals still show the initial timeout and recover', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await page.clock.install();
+    await page.route(`${backend}/tv/connection**`, (route) => route.abort());
+    let attempts = 0;
+    await page.route(`${backend}/provider-targets`, (route) => {
+        attempts++;
+        return route.abort();
+    });
+    await page.reload();
+    await expect.poll(() => attempts).toBeGreaterThan(0);
+    await expect(page.locator('.loading')).toBeHidden();
+    const warning = page
+        .getByRole('alert')
+        .filter({ hasText: "Can't reach the IPTVnator server at" });
+    // Initial attempt plus the 2s and 5s retries fail immediately. At 15s
+    // the 10s retry gap is still pending, but the original deadline expires.
+    for (const delay of [2200, 5200, 8000]) {
+        await page.clock.runFor(delay);
+        await expect(page.locator('.loading')).toBeHidden();
+    }
+    await expect(warning).toContainText(backend);
+    const beforeRetry = attempts;
+    await warning
+        .getByRole('button', { name: 'Try again', exact: true })
+        .click();
+    await expect.poll(() => attempts).toBeGreaterThan(beforeRetry);
+    await expect(warning).toHaveCount(0);
+    await page.unroute(`${backend}/provider-targets`);
+    await page.unroute(`${backend}/tv/connection**`);
+    await page.clock.runFor(2500);
+    await expect(page.locator('.loading')).toBeHidden();
+    await expect(page.locator('.hero')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 });

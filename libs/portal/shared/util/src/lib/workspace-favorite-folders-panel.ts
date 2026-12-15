@@ -8,6 +8,16 @@ export interface WorkspaceFavoriteFolderEntry {
 }
 
 export interface WorkspaceFavoriteFoldersPanelState {
+    /**
+     * `lists` for lists of favorite movies and series (a title can be in
+     * several); unset for channel folders (one folder per channel).
+     */
+    kind?: 'lists';
+    /**
+     * Translation keys for the phone drawer toggle; channel folders when unset.
+     * The state carries them so the startup shell holds no list-specific keys.
+     */
+    drawerLabels?: { aria: string; tooltip: string };
     entries: readonly WorkspaceFavoriteFolderEntry[];
     selectedId: string;
     onSelect(id: string): void;
@@ -20,7 +30,10 @@ export interface WorkspaceFavoriteFoldersPanelState {
     flashedId?: string | null;
 }
 
-/** The active Favorites Live page supplies the state for the shell's panel. */
+/**
+ * The active Favorites page supplies the state for the shell's panel: channel
+ * folders on the Live tab, movie and series lists on the other tabs.
+ */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceFavoriteFoldersPanel {
     private readonly panelState =
@@ -31,7 +44,8 @@ export class WorkspaceFavoriteFoldersPanel {
         this.panelState.set(state);
     }
 
-    clear(): void {
-        this.panelState.set(null);
+    /** Clears only the given kind's state (channel folders when unset). */
+    clear(kind?: 'lists'): void {
+        if (this.panelState()?.kind === kind) this.panelState.set(null);
     }
 }

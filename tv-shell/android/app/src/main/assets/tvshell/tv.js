@@ -94,7 +94,6 @@
             '.' + FOCUS_CLASS + ':fullscreen,:fullscreen video.' + FOCUS_CLASS + ',' +
             '.' + FOCUS_CLASS + ':-webkit-full-screen,:-webkit-full-screen video.' + FOCUS_CLASS +
             '{outline:none!important;box-shadow:none!important}' +
-            'body.tv-shell *{cursor:none!important}' +
             'body.tv-shell ::-webkit-scrollbar{width:0;height:0}' +
             (fullMotion() ? '' : LITE_MOTION_CSS);
         (document.head || document.documentElement).appendChild(style);
@@ -1018,9 +1017,15 @@
         if (active.tagName === 'VIDEO' || active.tagName === 'AUDIO') {
             var player = active.closest('[data-tv-inline-recovery]');
             var menu = player && player.querySelector('[data-tv-player-menu]');
-            if (menu && isVisible(menu)) {
-                setFocus(menu);
-                menu.click();
+            if (menu) {
+                revealPlayerControls(active);
+                // Shared chrome reveals on Angular's next render. Do not send
+                // a hidden menu's stream straight to the preferred external app.
+                requestAnimationFrame(function () {
+                    if (!menu.isConnected || !isVisible(menu)) return;
+                    setFocus(menu);
+                    menu.click();
+                });
                 return true;
             }
             return api.openExternal();

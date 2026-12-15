@@ -254,24 +254,27 @@ function base64ToHex(value: string): string | undefined {
     }
 }
 
+/**
+ * Node's Buffer, for a Node runtime without `atob`. Read through `typeof`
+ * rather than `globalThis`, which the TV's Chromium 68 target lacks.
+ */
+declare const Buffer:
+    | {
+          from(
+              data: string,
+              encoding: string
+          ): { toString(encoding: string): string };
+      }
+    | undefined;
+
 /** Works in both the browser (atob) and Node workers (Buffer). */
 function decodeBase64(base64: string): string {
     if (typeof atob === 'function') {
         return atob(base64);
     }
 
-    const nodeBuffer = (
-        globalThis as {
-            Buffer?: {
-                from(
-                    data: string,
-                    encoding: string
-                ): { toString(encoding: string): string };
-            };
-        }
-    ).Buffer;
-    if (!nodeBuffer) {
+    if (typeof Buffer === 'undefined' || !Buffer) {
         throw new Error('No base64 decoder available');
     }
-    return nodeBuffer.from(base64, 'base64').toString('binary');
+    return Buffer.from(base64, 'base64').toString('binary');
 }

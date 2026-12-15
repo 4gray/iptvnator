@@ -32,6 +32,8 @@ export interface DownloadItem {
     fileAvailability?: ElectronDownloadFileAvailability;
     posterUrl?: string;
     metadataSnapshot?: DownloadMetadataSnapshot;
+    /** Display-only map of remote artwork URL → cached local URL. */
+    offlineArtwork?: Readonly<Record<string, string>>;
     status: DownloadStatus;
     bytesDownloaded?: number;
     totalBytes?: number;

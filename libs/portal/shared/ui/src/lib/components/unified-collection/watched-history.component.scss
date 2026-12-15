@@ -1,0 +1,36 @@
+@use '../../../../../../../ui/styles/app-controls' as controls;
+@use '../../styles/content-grid' as grid;
+
+:host {
+    display: contents;
+}
+
+.watched-full {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.watched-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--app-space-4);
+}
+
+.watched-grid {
+    @include grid.content-grid;
+}
+
+.watched-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--app-space-2);
+    padding-block: var(--app-space-4);
+
+    button {
+        @include controls.secondary-button;
+    }
+}

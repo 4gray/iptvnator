@@ -1,0 +1,111 @@
+// ============================================================================
+// Episode layouts: grid cards and list rows of `app-episode-item`
+// ============================================================================
+//
+@use 'focus-ring';
+
+// Shared by the season container and the offline download detail, so a
+// downloaded season reads like the portal one. Include on the element whose
+// direct children are the `app-episode-item` hosts.
+
+@mixin grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    gap: 20px 16px;
+    width: 100%;
+}
+
+// Borderless rows separated by a hairline inset past the number column. The
+// hairline gives way around a hovered, focused or highlighted row, so the
+// row's fill never sits against a line.
+@mixin list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    > app-episode-item + app-episode-item::before {
+        content: '';
+        position: absolute;
+        top: -2px;
+        right: 12px;
+        left: 56px;
+        height: 1px;
+        background: color-mix(in srgb, var(--app-on-surface) 7%, transparent);
+        pointer-events: none;
+    }
+
+    > app-episode-item:hover::before,
+    > app-episode-item:focus-within::before,
+    > app-episode-item.episode-item--current::before,
+    > app-episode-item:hover + app-episode-item::before,
+    > app-episode-item:focus-within + app-episode-item::before,
+    > app-episode-item.episode-item--current + app-episode-item::before {
+        opacity: 0;
+    }
+}
+
+// Bare rows have no thumbnail: the hairline starts past the number.
+@mixin list-bare {
+    > app-episode-item + app-episode-item::before {
+        left: 48px;
+    }
+}
+
+// An icon action in the item's reserved slot. Also for actions a host
+// projects through `[episodeItemActions]`, which the item's own encapsulated
+// styles do not reach. Reads the item's `--ep-*` colours.
+@mixin action {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ep-text-secondary);
+    cursor: pointer;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+        line-height: 16px;
+    }
+
+    &:hover:not(:disabled) {
+        background: var(--ep-action-hover-bg);
+        color: var(--ep-text-primary);
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    &--success,
+    &.episode-item__watched-toggle--watched {
+        color: var(--ep-success);
+    }
+}
+
+// The same action inside a grid card's dark pill over the artwork.
+@mixin action-on-artwork {
+    width: 30px;
+    height: 30px;
+    color: rgba(242, 244, 248, 0.86);
+
+    &:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+    }
+
+    &--success,
+    &.episode-item__watched-toggle--watched {
+        color: #4ade80;
+    }
+}

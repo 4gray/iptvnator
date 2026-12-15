@@ -15,8 +15,8 @@
 .category-content-header {
     @include panel.standard-panel-header($sticky: true);
     flex-wrap: wrap;
-    gap: 8px;
-    padding-block: 8px;
+    gap: var(--app-space-2);
+    padding-block: var(--app-space-2);
 }
 
 .category-meta {
@@ -42,9 +42,9 @@
     color: var(--app-muted-color);
     display: flex;
     flex-shrink: 0;
-    padding: 8px 20px;
+    padding: var(--app-space-2) var(--app-space-5);
     font-size: var(--app-text-sm);
-    gap: 6px;
+    gap: var(--app-space-1-5);
 
     &__count {
         font-variant-numeric: tabular-nums;
@@ -57,7 +57,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 16px 20px 20px;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-5);
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--app-muted-color) 55%, transparent)
         transparent;
@@ -80,14 +80,14 @@
 .all-items-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     max-width: 960px;
     margin-inline: auto;
 }
 
 @include bp.width-below(phone) {
     .category-content-header {
-        padding-inline: 12px;
+        padding-inline: var(--app-space-3);
     }
 
     .category-subtitle {
@@ -103,7 +103,7 @@
     }
 
     .all-items-content {
-        padding: 12px;
+        padding: var(--app-space-3);
     }
 
     .all-items-grid {

@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.11.0",
+  "date": "2022-09-11",
+  "tag": "v0.11.0",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "f82b6ac7e54a11881995226f9008897658a742aea54fa7b78728b9d5876c873e"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:f97a5ca6bbadd37c",
+      "type": "fix",
+      "area": null,
+      "body": "set default value for video player ([ab1d0bf](https://github.com/4gray/iptvnator/commit/ab1d0bfec85dd8a43606c02a215c6654b809bb15))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ab1d0bfec85dd8a43606c02a215c6654b809bb15"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:26ae7d9f9ca10670",
+      "type": "fix",
+      "area": null,
+      "body": "show notification after playlist refresh (PWA) ([b18e537](https://github.com/4gray/iptvnator/commit/b18e537ccb25c49002577a7aedd810c81eb981ea))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "b18e537ccb25c49002577a7aedd810c81eb981ea"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:12:597bb5244a3e372a",
+      "type": "feature",
+      "area": null,
+      "body": "check for available updates in PWA ([17b265f](https://github.com/4gray/iptvnator/commit/17b265f5a6bc4cae5c66532ccda3af580b52779c))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "17b265f5a6bc4cae5c66532ccda3af580b52779c"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 12,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:13:ffd54452e86b33a2",
+      "type": "feature",
+      "area": null,
+      "body": "implement multi epg view ([b4db751](https://github.com/4gray/iptvnator/commit/b4db751fb66353700dbc9e2285232da28ee655cb))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "b4db751fb66353700dbc9e2285232da28ee655cb"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 13,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:14:986d7e3d11e1b8f9",
+      "type": "feature",
+      "area": null,
+      "body": "import playlist as text ([6676fa0](https://github.com/4gray/iptvnator/commit/6676fa0a4267a5cb56697b47f24954581873f3e1))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "6676fa0a4267a5cb56697b47f24954581873f3e1"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 14,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:15:237d2b43cf7cd52b",
+      "type": "feature",
+      "area": null,
+      "body": "support multiple epg sources ([f8c6874](https://github.com/4gray/iptvnator/commit/f8c6874ad3734ef74e5de25e83626c7e8e77c55a))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "f8c6874ad3734ef74e5de25e83626c7e8e77c55a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 15,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

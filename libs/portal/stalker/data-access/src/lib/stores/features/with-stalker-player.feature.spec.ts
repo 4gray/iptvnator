@@ -7,7 +7,8 @@ import { TranslateService } from '@ngx-translate/core';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import { DataService, PlaylistsService } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
-import { of } from 'rxjs';
+import { config, of, throwError } from 'rxjs';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import {
     PlaylistMeta,
     StalkerPortalActions,
@@ -76,6 +77,11 @@ const TestPlayerStore = signalStore(
         },
         setSelectedItem(item: SelectedTestItem) {
             patchState(store, { selectedItem: item });
+        },
+        setFullPortal() {
+            patchState(store, {
+                currentPlaylist: { ...PLAYLIST, isFullStalkerPortal: true },
+            });
         },
     })),
     withStalkerPlayer()
@@ -154,6 +160,34 @@ describe('withStalkerPlayer', () => {
         });
 
         store = TestBed.inject(TestPlayerStore);
+    });
+
+    it('handles refused confirmed playback history without an unhandled RxJS error', async () => {
+        const previous = config.onUnhandledError;
+        const unhandled = jest.fn();
+        config.onUnhandledError = unhandled;
+        playlistService.addPortalRecentlyViewed.mockReturnValueOnce(
+            throwError(() => new ProfileStateUnavailableError())
+        );
+        dataService.sendIpcEvent.mockResolvedValue({
+            js: { cmd: 'https://streams.example.test/synthetic-movie.mp4' },
+        });
+        try {
+            const playback = await store.resolveVodPlayback(
+                undefined,
+                'Synthetic movie',
+                ''
+            );
+            confirmPlayback(playback);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            expect(
+                playlistService.addPortalRecentlyViewed
+            ).toHaveBeenCalledTimes(1);
+            expect(ngrxStore.dispatch).not.toHaveBeenCalled();
+            expect(unhandled).not.toHaveBeenCalled();
+        } finally {
+            config.onUnhandledError = previous;
+        }
     });
 
     it('resolves a received VOD favorite locally when the play event has an empty command', async () => {
@@ -481,6 +515,59 @@ describe('withStalkerPlayer', () => {
             logo: 'static-tv.png',
             category_id: '1001',
         };
+
+        it.each([false, true])(
+            'mints a fresh ITV link on demand (authorized: %s)',
+            async (full) => {
+                store.setSelectedContentType('itv');
+                const session = TestBed.inject(StalkerSessionService);
+                const authorizedRequest = jest.mocked(
+                    session.makeAuthenticatedRequest
+                );
+                if (full) {
+                    store.setFullPortal();
+                    jest.mocked(session.getCachedToken).mockReturnValue(
+                        'synthetic-token'
+                    );
+                }
+                const response = {
+                    js: { cmd: '/streams/synthetic.m3u8?lease=new' },
+                };
+                const request = full
+                    ? authorizedRequest
+                    : dataService.sendIpcEvent;
+                request.mockResolvedValue(response);
+
+                const playback = await store.resolveItvPlayback(
+                    {
+                        ...CHANNEL,
+                        use_http_tmp_link: '0',
+                        use_load_balancing: '0',
+                    },
+                    { freshLink: true }
+                );
+
+                expect(playback).toMatchObject({
+                    streamUrl:
+                        'http://demo.example/stalker_portal/streams/synthetic.m3u8?lease=new',
+                    requiresFreshStreamUrl: true,
+                    isLive: true,
+                });
+                expect(playback.headers?.['Authorization']).toBe(
+                    full ? 'Bearer synthetic-token' : undefined
+                );
+                expect(request).toHaveBeenCalledTimes(1);
+                expect(request.mock.lastCall?.[1]).toMatchObject(
+                    full
+                        ? { action: 'create_link', type: 'itv' }
+                        : { params: { action: 'create_link', type: 'itv' } }
+                );
+                confirmPlayback(playback);
+                expect(
+                    playlistService.addPortalRecentlyViewed
+                ).not.toHaveBeenCalled();
+            }
+        );
 
         it('records a resolved channel only once its stream has played', async () => {
             store.setSelectedContentType('itv');

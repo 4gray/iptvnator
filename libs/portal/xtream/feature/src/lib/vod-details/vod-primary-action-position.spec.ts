@@ -80,6 +80,55 @@ function setup(
 }
 
 describe('createPrimaryActionPosition', () => {
+    it('clears and reloads the same pinned copy on profile switch', async () => {
+        let incoming!: (value: PlaybackPositionData | null) => void;
+        const load = jest
+            .fn()
+            .mockResolvedValueOnce(position(4200))
+            .mockImplementationOnce(
+                () =>
+                    new Promise<PlaybackPositionData | null>(
+                        (done) => (incoming = done)
+                    )
+            );
+        const { api } = setup([source(), ALT], null, load);
+        TestBed.tick();
+        await Promise.resolve();
+        TestBed.tick();
+        expect(api.position()?.positionSeconds).toBe(4200);
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(api.position()).toBeNull();
+        TestBed.tick();
+        expect(load).toHaveBeenCalledTimes(2);
+        incoming(position(60));
+        await Promise.resolve();
+        TestBed.tick();
+        expect(api.position()?.positionSeconds).toBe(60);
+    });
+
+    it('rejects a pending pinned lookup across a profile switch even if its pin stays the same', async () => {
+        let old!: (value: PlaybackPositionData | null) => void;
+        const load = jest
+            .fn()
+            .mockImplementationOnce(
+                () =>
+                    new Promise<PlaybackPositionData | null>(
+                        (done) => (old = done)
+                    )
+            )
+            .mockResolvedValue(null);
+        const { api } = setup([source(), ALT], null, load);
+        TestBed.tick();
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        TestBed.tick();
+        await Promise.resolve();
+        TestBed.tick();
+        old(position(4200));
+        await Promise.resolve();
+        TestBed.tick();
+        expect(api.position()).toBeNull();
+    });
+
     it('describes the route copy when nothing is pinned', () => {
         const load = jest.fn();
         const { api } = setup([source()], position(2538), load);

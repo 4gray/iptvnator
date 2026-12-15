@@ -50,8 +50,8 @@ runtime, navigation and local viewing state.
   Electron and Node; desktop player integrations are not available here.
 - Preserve Chromium 68 compatibility and packaged `file://` startup behavior.
 - Backend selection and optional shared server sources are explicit user choices.
-  Favorites, viewing history and resume positions currently remain local to TV;
-  server sources do not imply cross-device viewing-state synchronization.
+  Favorites can opt into the server’s Default profile independently of source sync.
+  Local favorites are retained; viewing history and resume positions stay local.
 - Xtream and Stalker supply programme guides. M3U XMLTV, archive playback and
   DRM are outside the current TV scope.
 - Focus and browsing must not start or replace playback. Preserve directional

@@ -12,6 +12,7 @@ import {
 } from './settings-navigation';
 import type { TvModel } from './use-tv';
 import { About, type TvBuildInfo } from './about';
+import { Diagnostics } from './diagnostics';
 
 export function Settings({
     tv,
@@ -114,6 +115,10 @@ export function Settings({
                             />
                         ) : id === 'about' ? (
                             <About build={buildInfo} />
+                        ) : id === 'diagnostics' ? (
+                            navigation.category === id ? (
+                                <Diagnostics tv={tv} />
+                            ) : null
                         ) : (
                             <>
                                 <h2>Your remote</h2>
@@ -133,9 +138,10 @@ export function Settings({
                                     Rewind and Fast Forward are supported.
                                 </p>
                                 <p class="muted">
-                                    Favorites and viewing progress stay on this
-                                    TV. Native media compatibility must be
-                                    checked on your device.
+                                    Favorites can stay on this TV or sync with
+                                    the server library. Viewing progress stays
+                                    on this TV. Native media compatibility must
+                                    be checked on your device.
                                 </p>
                             </>
                         )}

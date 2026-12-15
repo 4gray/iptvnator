@@ -6,6 +6,7 @@ import {
     signal,
     computed,
     effect,
+    inject,
     ViewEncapsulation,
     ChangeDetectionStrategy,
 } from '@angular/core';
@@ -19,11 +20,17 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
 import { getAndroidSettingsControls } from '@iptvnator/services';
+import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
     StreamFormat,
     VideoPlayer,
     reportsPlaybackFailures,
 } from '@iptvnator/shared/interfaces';
+import {
+    PICTURE_ADJUSTMENT_KEYS,
+    isDefaultPictureAdjustments,
+    readPictureAdjustmentsFromExtraOptions,
+} from '@iptvnator/shared/interfaces/picture-adjustments';
 import { SettingsPlayerOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
@@ -51,6 +58,16 @@ import { merge } from 'rxjs';
 })
 export class SettingsPlaybackSectionComponent {
     protected readonly androidSettingsControls = getAndroidSettingsControls();
+    /** App-wide picture adjustments; changed in the player, reset here. */
+    protected readonly picture = inject(PlayerPictureStore);
+    protected readonly pictureChanged = computed(
+        () => !isDefaultPictureAdjustments(this.picture.values())
+    );
+    protected readonly pictureSummary = computed(() =>
+        PICTURE_ADJUSTMENT_KEYS.filter(
+            (key) => this.picture.values()[key] !== 0
+        ).map((key) => ({ key, value: this.picture.values()[key] }))
+    );
     readonly mpvPlayerArgumentsPlaceholder = [
         '--ontop',
         '--autofit=640x360',
@@ -206,5 +223,24 @@ export class SettingsPlaybackSectionComponent {
 
     isEmbeddedMpvSelected(): boolean {
         return this.form().value.player === VideoPlayer.EmbeddedMpv;
+    }
+
+    /** The players with a picture UI: Embedded MPV and the shared web controls. */
+    supportsPictureAdjustments(): boolean {
+        const value = this.form().value;
+        return (
+            this.isEmbeddedMpvSelected() ||
+            (this.isWebPlayerSelected() &&
+                value.webPlayerSharedControls !== false)
+        );
+    }
+
+    /** Extra-options lines that the picture sliders override. */
+    extraOptionsSetPicture(): boolean {
+        return (
+            readPictureAdjustmentsFromExtraOptions(
+                this.form().value.embeddedMpvExtraOptions
+            ) !== null
+        );
     }
 }

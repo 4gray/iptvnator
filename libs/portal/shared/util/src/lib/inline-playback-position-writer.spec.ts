@@ -27,6 +27,187 @@ function setup(initial: ResolvedPortalPlayback | null = playbackWithInfo()) {
 }
 
 describe('createInlinePlaybackPositionWriter', () => {
+    it('does not publish an unavailable asynchronous checkpoint and handles its refusal', async () => {
+        const { writer, save, onSaved } = setup();
+        const refused = Promise.reject(
+            new Error('Synthetic profile state unavailable')
+        );
+        void refused.catch(() => undefined);
+        save.mockReturnValue(refused);
+        writer.handleTimeUpdate({ currentTime: 12, duration: 100 });
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(onSaved).not.toHaveBeenCalled();
+    });
+
+    it('publishes an asynchronous checkpoint only after success and while its playback is current', async () => {
+        const { playback, writer, save, onSaved } = setup();
+        let finish!: () => void;
+        save.mockImplementationOnce(
+            () => new Promise<void>((resolve) => (finish = resolve))
+        );
+        writer.handleTimeUpdate({ currentTime: 12, duration: 100 });
+        expect(onSaved).not.toHaveBeenCalled();
+        writer.reset();
+        playback.set({ ...playbackWithInfo(), startTime: 0 });
+        finish();
+        await Promise.resolve();
+        expect(onSaved).not.toHaveBeenCalled();
+        save.mockResolvedValue(undefined);
+        writer.handleTimeUpdate({ currentTime: 20, duration: 100 });
+        await Promise.resolve();
+        expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it('deduplicates paused reports until the asynchronous save is acknowledged', async () => {
+        jest.useFakeTimers();
+        const { writer, save, onSaved } = setup();
+        let finish!: () => void;
+        save.mockReturnValue(new Promise<void>((done) => (finish = done)));
+        const event = { currentTime: 42, duration: 100, playing: false };
+        writer.handleTimeUpdate(event);
+        writer.handleTimeUpdate(event);
+        jest.advanceTimersByTime(20_000);
+        writer.handleTimeUpdate(event);
+        writer.flush();
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(onSaved).not.toHaveBeenCalled();
+        finish();
+        await Promise.resolve();
+        expect(onSaved).toHaveBeenCalledTimes(1);
+        expect(onSaved).toHaveBeenCalledWith(
+            expect.objectContaining({ positionSeconds: 42 })
+        );
+    });
+
+    it('allows a failed paused checkpoint to retry and preserves a newer in-flight seek', async () => {
+        const { writer, save, onSaved } = setup();
+        let reject!: (reason: Error) => void;
+        let next!: () => void;
+        save.mockReturnValueOnce(
+            new Promise<void>((_done, fail) => (reject = fail))
+        );
+        save.mockReturnValueOnce(new Promise<void>((done) => (next = done)));
+        const event = { currentTime: 42, duration: 100, playing: false };
+        writer.handleTimeUpdate(event);
+        writer.handleTimeUpdate(event);
+        expect(save).toHaveBeenCalledTimes(1);
+        reject(new Error('Synthetic refused checkpoint'));
+        await Promise.resolve();
+        await Promise.resolve();
+        writer.handleTimeUpdate(event);
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(onSaved).not.toHaveBeenCalled();
+        next();
+        await Promise.resolve();
+        expect(onSaved).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a newer seek pending when an older save finishes', async () => {
+        const { writer, save, onSaved } = setup();
+        let old!: () => void;
+        let next!: () => void;
+        save.mockReturnValueOnce(new Promise<void>((done) => (old = done)));
+        save.mockReturnValueOnce(new Promise<void>((done) => (next = done)));
+        writer.handleTimeUpdate({
+            currentTime: 42,
+            duration: 100,
+            playing: false,
+        });
+        writer.handleTimeUpdate({
+            currentTime: 55,
+            duration: 100,
+            playing: false,
+        });
+        old();
+        await Promise.resolve();
+        writer.handleTimeUpdate({
+            currentTime: 55,
+            duration: 100,
+            playing: false,
+        });
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(onSaved).not.toHaveBeenCalled();
+        next();
+        await Promise.resolve();
+        expect(onSaved).toHaveBeenCalledWith(
+            expect.objectContaining({ positionSeconds: 55 })
+        );
+    });
+
+    it('does not deduplicate a changed duration or another profile playback', async () => {
+        const { writer, save, playback } = setup();
+        save.mockReturnValue(new Promise<void>(() => undefined));
+        writer.handleTimeUpdate({
+            currentTime: 42,
+            duration: 0,
+            playing: false,
+        });
+        writer.handleTimeUpdate({
+            currentTime: 42,
+            duration: 100,
+            checkpoint: true,
+        });
+        expect(save).toHaveBeenCalledTimes(2);
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        writer.reset();
+        playback.set({ ...playbackWithInfo() });
+        writer.handleTimeUpdate({
+            currentTime: 42,
+            duration: 100,
+            playing: false,
+        });
+        writer.handleTimeUpdate({
+            currentTime: 42,
+            duration: 100,
+            playing: false,
+        });
+        expect(save).toHaveBeenCalledTimes(3);
+    });
+
+    it('retires held progress before an earlier parent listener tears down playback', () => {
+        let reset!: () => void;
+        const close = () => reset();
+        window.addEventListener('iptvnator-profile-switched', close);
+        try {
+            const { writer, save, onSaved } = setup();
+            reset = () => writer.reset();
+            writer.handleTimeUpdate({ currentTime: 10, duration: 100 });
+            writer.handleTimeUpdate({ currentTime: 11, duration: 100 });
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(save).toHaveBeenCalledTimes(1);
+            expect(onSaved).toHaveBeenCalledTimes(1);
+        } finally {
+            window.removeEventListener('iptvnator-profile-switched', close);
+        }
+    });
+
+    it.each([false, true])(
+        'retires old profile ticks and pending saves, already ticking=%s',
+        (ticking) => {
+            const { writer, save, onSaved } = setup();
+            if (ticking) {
+                writer.handleTimeUpdate({ currentTime: 10, duration: 100 });
+                writer.handleTimeUpdate({ currentTime: 11, duration: 100 });
+            }
+            const saves = save.mock.calls.length;
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(
+                writer.handleTimeUpdate({
+                    currentTime: 12,
+                    duration: 100,
+                    checkpoint: true,
+                })
+            ).toBe(false);
+            writer.flush();
+            expect(save).toHaveBeenCalledTimes(saves);
+            expect(onSaved).toHaveBeenCalledTimes(saves);
+            writer.reset();
+            writer.handleTimeUpdate({ currentTime: 1, duration: 100 });
+            expect(save).toHaveBeenCalledTimes(saves + 1);
+        }
+    );
+
     afterEach(() => {
         jest.useRealTimers();
     });
@@ -113,7 +294,10 @@ describe('createInlinePlaybackPositionWriter', () => {
             jest.useFakeTimers();
             const { playback, writer, save } = setup();
             for (let second = 600; second <= 614; second++) {
-                writer.handleTimeUpdate({ currentTime: second, duration: 7200 });
+                writer.handleTimeUpdate({
+                    currentTime: second,
+                    duration: 7200,
+                });
                 jest.advanceTimersByTime(1000);
             }
             playback.set(null);

@@ -178,7 +178,7 @@ also rejects a mismatch between the patched and installed version.
 Native addon builds additionally require the root `node-gyp` devDependency;
 see [runtime staging](embedded-mpv-native.md#runtime-staging) before removing it.
 
-## mpegts.js loader abort patch
+## mpegts.js patch
 
 `mpegts.js` 1.8.2 is patched in `patches/mpegts.js@1.8.2.patch`. Its
 `FetchStreamLoader.abort()` skipped `AbortController.abort()` while buffering on
@@ -195,6 +195,16 @@ file carries that whole line twice.
 Run `pnpm run deps:mpegts:test` after mpegts.js updates; CI runs it too. It
 rejects a version with no patch entry and a bundle that still carries the
 buffering guard. Retire the patch once mpegts.js aborts a buffering fetch itself.
+
+The same patch also filters HEVC NAL units in `parseH265Payload`
+(`src/demux/ts-demuxer.ts` and the bundle): units with
+`nuh_temporal_id_plus1 == 0` or `nuh_layer_id != 0` are dropped before
+remuxing. Some restreamers append a stray `09 30` (an H.264 access unit
+delimiter) to every HEVC frame; ffmpeg ignores it, but Chromium's HEVC decoder
+fails the whole stream with `MEDIA_ERR_DECODE`. `deps:mpegts:test` checks the
+bundle keeps the filter, and `mpegts-hevc-stray-nal.e2e.ts` plays a synthetic
+fixture with such units (skipped where Chromium has no HEVC decoder). Retire
+this part once mpegts.js skips invalid NAL units itself.
 
 `apps/electron-backend-e2e/src/mpegts-stalled-stream.e2e.ts` also checks the
 behavior in the real Electron app: a local server sends valid MPEG-TS media,
@@ -288,7 +298,10 @@ proper owner instead of weakening a constraint.
 
 The independent TV application and its `tv-setup` phone companion use
 `scope:tv` and `domain:tv`. The companion has `type:app`; it is a build asset
-dependency of `web-backend`, not an imported application module. Its domain
+dependency of `web-backend`, not an imported application module. The
+`tv-webos-service` app (`scope:tv`, `domain:tv`, `type:app`) is the webOS JS
+service packed into the LG package; it runs on Node 8 and may use Node built-ins,
+so the TV runtime import restrictions do not apply to it. Its domain
 constraint permits TV, TMDB, provider, M3U and shared-contract libraries, while the
 same type constraints still apply. TV runtime imports additionally reject
 Angular, Electron and Node. The framework-free provider sub-entrypoints are
@@ -334,6 +347,24 @@ barrel.
 barrel. Downloads and Xtream details import it from their lazy routes so
 startup does not fetch code that runs only on a copy action.
 
+`@iptvnator/portal/xtream/data-access/data-sources` exposes the Xtream data
+source providers to app startup (`app.config.ts`, the sync providers, playback
+positions). Startup code must not import the `@iptvnator/portal/xtream/data-access`
+barrel: it re-exports `XtreamStore`, whose `signalStore()` call cannot be
+tree-shaken, so one eager import puts the whole Xtream store on the initial
+bundle. The app-wide parental lock reaches the store through
+`ParentalLockXtreamCatalogs`, where each `XtreamStore` registers itself.
+
+The Xtream and Stalker stores and their feature slices have entries of their
+own, `@iptvnator/portal/xtream/data-access/store` and
+`@iptvnator/portal/stalker/data-access/store`; the library barrels no longer
+re-export them. The dashboard and the shell import helpers and services from
+those barrels, and a module that a barrel re-exports is bundled into the
+chunks of every importer of the barrel as soon as any route uses it, even
+where the importer does not. Import the stores and the `with…` slices from
+the `store` entries. The shell reads them through `WorkspacePortalStoresService`,
+which loads a store when a route of its provider opens.
+
 `@iptvnator/services/xtream-catalog-refresh` keeps the edit-time catalog scanner
 with the lazy source editor. Do not re-export it from the eager services barrel;
 ordinary startup does not need the editor's network and recovery orchestration.
@@ -361,10 +392,23 @@ keeps the sync engine and the status panel's Material view off its initial path.
 conversion/validation to the server adapters and deferred client sync code,
 without re-exporting those functions from the eager interfaces barrel.
 
+`@iptvnator/shared/interfaces/xtream-catalog-timestamp` exposes the Xtream
+catalog recency parser to the lazy Xtream catalog code, the TV client and the
+Electron import, without re-exporting it from the eager interfaces barrel.
+
 `@iptvnator/shared/interfaces/provider-import` keeps provider-message detection
 and its scanners with the lazy auto-import form. The eager interfaces barrel
 re-exports only their types; re-exporting the functions shares their code with
 the initial bundle.
+
+`@iptvnator/shared/interfaces/provider-gateway` is the framework-free core of
+the `/xtream` and `/stalker` gateway routes, shared by every transport of those
+routes. It is a separate entry so a transport loads only that code, not the
+eager interfaces barrel. `@iptvnator/shared/m3u-utils/url-playlist` likewise
+keeps the `/parse` playlist builder, and with it `iptv-playlist-parser`, out of
+the eager utility barrel. The library manifest lists that parser as `*`: the
+root `package.json` pins the GitHub fork, and `@nx/dependency-checks` cannot
+match the installed tarball against any version range.
 
 `@iptvnator/services/pwa-xtream-backup-storage` exposes the framework-free browser
 backup persistence implementation without re-exporting it from the eager services
@@ -429,11 +473,13 @@ local dynamic imports for startup refresh and playlist effects.
 
 The lazy `/workspace` route is entered at every start, so the workspace shell
 follows the same rule: it imports `EmbeddedMpvOverlayVisibilityService` from
-`@iptvnator/ui/playback/embedded-mpv-player` and re-exports the global
+`@iptvnator/ui/playback/embedded-mpv-player`, warms the configured player
+through `@iptvnator/ui/playback/web-engines` and re-exports the global
 favourites list from `@iptvnator/portal/shared/ui/global-favorites-list`.
-Either barrel puts the web players (video.js, hls.js, mpegts.js, ArtPlayer,
-about 2.7 MB) on the first route; a `no-restricted-imports` block in
-`eslint.config.mjs` keeps both barrels out of `libs/workspace/shell/feature`.
+The engine loaders use dynamic imports of individual players so Angular can
+keep each engine behind its defer block. A `no-restricted-imports` block in
+`eslint.config.mjs` keeps the wider playback and portal UI barrels out of
+`libs/workspace/shell/feature`.
 
 A barrel the initial path imports also costs code it never runs itself:
 code splitting places a module in the chunk shared by every entry point

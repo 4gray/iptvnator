@@ -1,5 +1,7 @@
 import {
     computed,
+    DestroyRef,
+    ElementRef,
     inject,
     linkedSignal,
     Signal,
@@ -8,45 +10,54 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import {
     CollectionScope,
+    focusIfFocusLost,
     queryParamSignal,
-    ScopeToggleService,
+    routeParamSignal,
 } from '@iptvnator/portal/shared/util';
+import { SettingsStore } from '@iptvnator/services';
 
 export interface CollectionScopeState {
-    /** The toggle's value, even where the toggle itself is not offered. */
+    /** The scope in use, even where the collection is not source-bound. */
     readonly scope: WritableSignal<CollectionScope>;
-    /** Only a playlist-bound collection can narrow to one playlist. */
+    /** Only a source-bound collection can narrow to that one source. */
     readonly showToggle: Signal<boolean>;
-    /** The scope to load with: `all` wherever the toggle is absent. */
+    /** Whether the header shows "This source / All sources" (Settings). */
+    readonly switchVisible: Signal<boolean>;
+    /** The scope to load with: `all` wherever no source is open. */
     readonly effective: Signal<CollectionScope>;
-    /** The user picked a scope; remember it for the next visit. */
+    /**
+     * Widen or narrow this visit, as the empty "This source" state does.
+     * The default stays the Settings choice.
+     */
     select(value: CollectionScope): void;
 }
 
 /**
- * "This playlist" vs "All playlists" for a collection. The value is taken
- * from the first source that states one — the `scope` query param, the
- * history entry the user came back to, the route's own default — and falls
- * back to what this collection was last left on. Must run in an injection
- * context (the hosting component's field initializer or constructor).
+ * "This source" vs "All sources" for a collection. Settings (General >
+ * Favorites and history) either puts a "This source / All sources" switch in
+ * the header, the default, or always shows every source. The `scope` query
+ * param wins either way; the switch then starts on the history entry the user
+ * came back to, else the route's default, else the open source.
+ * Must run in an injection context (the hosting component's field
+ * initializer or constructor).
  */
 export function createCollectionScopeState(options: {
-    /** Keys the persisted scope: favorites and recent are remembered apart. */
-    scopeKey: Signal<string>;
     playlistId: Signal<string | undefined>;
+    /** The route's starting point for the switch. */
     defaultScope: Signal<CollectionScope | undefined>;
     historyScope: Signal<CollectionScope | undefined>;
 }): CollectionScopeState {
     const route = inject(ActivatedRoute);
-    const scopeService = inject(ScopeToggleService);
+    const settings = inject(SettingsStore);
+    const host = inject<ElementRef<HTMLElement>>(ElementRef, {
+        optional: true,
+    })?.nativeElement;
     const queryScope = queryParamSignal<CollectionScope | null>(
         route,
         'scope',
         (value) => (value === 'all' || value === 'playlist' ? value : null)
     );
-    const persistedScope = computed(() =>
-        scopeService.getScope(options.scopeKey())()
-    );
+    const switchable = computed(() => settings.collectionScope?.() !== 'all');
     const showToggle = computed(() => Boolean(options.playlistId()));
 
     const scope = linkedSignal<CollectionScope>(() => {
@@ -56,23 +67,85 @@ export function createCollectionScopeState(options: {
 
         return (
             queryScope() ??
-            options.historyScope() ??
-            options.defaultScope() ??
-            persistedScope()
+            (switchable()
+                ? (options.historyScope() ??
+                  options.defaultScope() ??
+                  'playlist')
+                : 'all')
         );
     });
+
+    // Widening an empty "This source" removes the empty state whose action
+    // had focus. Until focus moves on, hand it to the header switch, else the
+    // selected content tab, else the page menu.
+    // Watched through the DOM, not a render hook: a hook here would pull more
+    // of the framework into the startup bundle.
+    let origin: Element | null = null;
+    let observer: MutationObserver | undefined;
+    const stop = (): void => {
+        origin = null;
+        observer?.disconnect();
+        observer = undefined;
+    };
+    inject(DestroyRef).onDestroy(stop);
+    const settleScopeFocus = (root: HTMLElement): void => {
+        const active = document.activeElement;
+        if (origin?.isConnected) {
+            if (!origin.contains(active)) stop();
+            return;
+        }
+        // Focus already went somewhere on purpose.
+        if (active && active !== document.body) return stop();
+        // A reload can show the loading header first; wait for the real one.
+        const target =
+            root.querySelector<HTMLElement>(
+                `.scope-toggle [value="${scope()}"] button`
+            ) ??
+            root.querySelector<HTMLElement>(
+                '.collection-header-toggles:not([inert]) .mat-button-toggle-checked button'
+            ) ??
+            root.querySelector<HTMLElement>(
+                '[data-test-id="collection-more-actions"]'
+            );
+        if (!target) return;
+        stop();
+        focusIfFocusLost(target);
+    };
+    const keepScopeFocus = (group: Element, root: HTMLElement): void => {
+        origin = group;
+        observer ??= new MutationObserver(() => settleScopeFocus(root));
+        observer.observe(root, { childList: true, subtree: true });
+    };
 
     return {
         scope,
         showToggle,
+        switchVisible: computed(() => showToggle() && switchable()),
         effective: computed(() => (showToggle() ? scope() : 'all')),
         select(value: CollectionScope): void {
             if (!showToggle()) {
                 return;
             }
 
+            const group = host?.ownerDocument.activeElement?.closest(
+                '[data-scope-focus-origin]'
+            );
             scope.set(value);
-            scopeService.setScope(options.scopeKey(), value);
+            if (host && group && host.contains(group)) {
+                keepScopeFocus(group, host);
+            }
         },
     };
+}
+
+/** Resolve collection ownership from its explicit source or the routed portal. */
+export function injectCollectionPlaylistId(
+    explicit: Signal<string | undefined>
+) {
+    const routed = routeParamSignal(
+        inject(ActivatedRoute),
+        'id',
+        (value) => value ?? undefined
+    );
+    return computed(() => explicit() ?? routed());
 }

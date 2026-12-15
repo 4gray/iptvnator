@@ -8,10 +8,8 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { VIEW_IN_PORTAL_HANDOFF } from '@iptvnator/ui/components';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import {
-    XtreamPlaylistData,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { PlaylistsService } from '@iptvnator/services';
 import { Playlist } from '@iptvnator/shared/interfaces';
 import { Subject, firstValueFrom, of } from 'rxjs';

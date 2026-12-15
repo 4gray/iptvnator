@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { webcrypto } from 'node:crypto';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import { FavoritesSyncClient } from '@iptvnator/services/favorites-sync';
@@ -81,6 +82,36 @@ describe('M3U favorite URL index', () => {
         };
         expect((await adapter.project(changed)).favorites).toEqual([]);
         expect(digest).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops favorites when the profile changes during the catalog read', async () => {
+        const source = {
+            _id: 'source',
+            favorites: [],
+            items: [],
+        } as unknown as Playlist;
+        const client = {
+            scope: 'shared',
+            entries: async () => [],
+        } as unknown as FavoritesSyncClient;
+        const adapter = new FavoritesPlaylistAdapter(
+            client,
+            () => true,
+            async () => {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                return source;
+            },
+            { read: () => ['synthetic'] } as unknown as FavoritesLocalOrder
+        );
+        try {
+            await expect(adapter.project(source)).rejects.toBeInstanceOf(
+                FavoriteSupersededError
+            );
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('retries a failed index build instead of caching a rejected promise', async () => {

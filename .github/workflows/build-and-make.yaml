@@ -1,12 +1,14 @@
 name: Build and Make Electron App
 
 # The workflow keeps running on website PRs to verify the AppStream screenshots
-# in the built site. Ordinary renderer PRs skip packaging; Electron, native,
-# packaging, dependency and unknown build inputs select the full matrix.
+# in the built site. PRs skip packaging unless a maintainer adds the
+# `package-build` label (tools/packaging/pr-build-scope.mjs); the scope job
+# prints a notice when Electron, native, packaging, dependency or unknown
+# build inputs changed. Master pushes build the nightly either way.
 # Tag pushes always run the full build; path filters do not apply to tags.
 #
-# Known accepted edge case: if a PR built a test-pr-<n> draft and later
-# reverts its code changes so only non-packaging changes remain, new pushes
+# Known accepted edge case: if a PR built a test-pr-<n> draft and the label
+# is removed afterwards, new pushes
 # skip packaging and any existing draft keeps assets from the older commit. The
 # draft's title/body name the exact commit they were built from, and
 # cleanup-pr-draft.yml deletes the draft when the PR closes, so the stale
@@ -50,6 +52,16 @@ on:
 permissions:
     contents: read
 
+# Master pushes share one group without cancellation: GitHub keeps one
+# running and at most one pending run per group, so a burst of merges lets the
+# nightly in progress publish and then builds only the newest commit, instead
+# of queuing six packaging runners for each merge. A running nightly is never
+# interrupted. Every other run (PR, tag, dispatch) gets a unique group, so
+# this never cancels a rolling draft update or a release build.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && 'nightly' || github.run_id }}
+    cancel-in-progress: false
+
 jobs:
     # One version for the whole run. Computed here rather than in each build
     # job because the rule depends on whether the base tag exists on origin:
@@ -90,6 +102,10 @@ jobs:
         if: github.event_name == 'pull_request'
         runs-on: ubuntu-latest
         timeout-minutes: 15
+        # pull-requests: read lets the scope step read the PR's labels.
+        permissions:
+            contents: read
+            pull-requests: read
         concurrency:
             group: ${{ github.workflow }}-appstream-scope-${{ github.event.pull_request.number }}
             cancel-in-progress: true
@@ -104,9 +120,21 @@ jobs:
                   fetch-depth: 2
                   persist-credentials: false
 
+            # Labels are fetched live rather than read from the event payload,
+            # so adding `package-build` and re-running works without a push.
+            - name: Read PR labels
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+              run: |
+                  set -euo pipefail
+                  gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels?per_page=100" \
+                      --paginate --jq '[.[].name]' |
+                      jq -s 'add // []' > "${RUNNER_TEMP}/pr-labels.json"
+
             - name: Select PR packaging inputs
               id: scope
-              run: node tools/packaging/pr-build-scope.mjs
+              run: node tools/packaging/pr-build-scope.mjs --labels-file "${RUNNER_TEMP}/pr-labels.json"
 
             - name: Install pnpm
               if: steps.scope.outputs.check-website == 'true' || steps.scope.outputs.packaging == 'true'

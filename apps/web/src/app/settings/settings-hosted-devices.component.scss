@@ -41,3 +41,9 @@
     white-space: nowrap;
     user-select: text;
 }
+
+// The pairing steps start level with the top of the QR code, not halfway
+// down its height.
+.setting-item:has(> .setting-item__control > .hosted-qr) {
+    align-items: start;
+}

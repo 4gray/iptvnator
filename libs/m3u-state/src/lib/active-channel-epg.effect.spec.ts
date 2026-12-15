@@ -16,6 +16,7 @@ import {
 import {
     type Channel,
     OPEN_MPV_PLAYER,
+    OPEN_VLC_PLAYER,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { of, Subject } from 'rxjs';
@@ -137,5 +138,46 @@ describe('PlaylistEffects setActiveChannel$ programme panel', () => {
             OPEN_MPV_PLAYER,
             expect.objectContaining({ parentalLaunch })
         );
+    });
+
+    it('preserves the live URL and launch context for ordinary VLC selection', async () => {
+        const channel = {
+            url: 'https://streams.example.test/live.m3u8',
+            name: 'Synthetic Live',
+        } as Channel;
+        const parentalLaunch = { sourceId: 'synthetic-playlist' };
+        capture.mockReturnValueOnce(parentalLaunch);
+        actions$.next(ChannelActions.setActiveChannel({ channel }));
+        settings$.next({ player: VideoPlayer.VLC });
+        await Promise.resolve();
+        expect(sendIpcEvent).toHaveBeenCalledTimes(1);
+        expect(sendIpcEvent).toHaveBeenCalledWith(
+            OPEN_VLC_PLAYER,
+            expect.objectContaining({ url: channel.url, parentalLaunch })
+        );
+    });
+
+    it('skips external player auto-launch when skipExternalPlayback is set', async () => {
+        actions$.next(
+            ChannelActions.setActiveChannel({
+                channel: {
+                    url: 'https://streams.example.test/a.m3u8',
+                    name: 'Synthetic Channel',
+                    tvg: { id: 'catchup.example' },
+                    catchup: { type: 'shift', days: '7' },
+                } as Channel,
+                skipExternalPlayback: true,
+            })
+        );
+
+        settings$.next({ player: VideoPlayer.MPV });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(epgService.getChannelPrograms).toHaveBeenCalledWith(
+            'catchup.example',
+            7
+        );
+        expect(capture).not.toHaveBeenCalled();
+        expect(sendIpcEvent).not.toHaveBeenCalled();
     });
 });

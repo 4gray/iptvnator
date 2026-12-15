@@ -215,6 +215,12 @@
     min-width: 0;
 }
 
+// A row holding only an action spans both columns, so the action ends on
+// the card's right edge instead of short of the empty second column.
+.setting-item > .setting-item__control:only-child {
+    grid-column: 1 / -1;
+}
+
 .setting-item__control--stack {
     flex-direction: column;
     align-items: flex-end;

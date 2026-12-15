@@ -199,6 +199,58 @@ describe('source-owned XMLTV channel metadata', () => {
         );
     });
 
+    it('keeps an archived channel name through repeated refreshes without marking it fresh', () => {
+        expect(
+            runDatabaseScenario(`
+            importSource('A');
+            worker.insertChannels([], 'A', true);
+            worker.insertChannels([], 'A', true);
+            process.stdout.write(JSON.stringify(channel()));
+        `)
+        ).toEqual(
+            expect.objectContaining({
+                display_name: 'A News',
+                source_url: 'A',
+                updated_at: null,
+            })
+        );
+    });
+
+    it('restores an omitted source name after the last active source is removed', () => {
+        expect(
+            runDatabaseScenario(`
+            importSource('A');
+            importSource('B');
+            const refresh = worker.createImport('A');
+            refresh.insertChannels([{ id: 'other', displayName: [{ value: 'Other Channel' }] }]);
+            refresh.commit();
+            const active = channel();
+            const snapshot = sqlite.prepare(
+                "SELECT display_name, updated_at FROM epg_channel_sources WHERE source_url = 'A' AND channel_id = 'shared'"
+            ).get();
+            clear.run('B');
+            const restored = channel();
+            sqlite.exec("UPDATE epg_programs SET start = '2000-01-01T00:00:00Z' WHERE source_url = 'A'");
+            worker.insertChannels([], 'A', true);
+            process.stdout.write(JSON.stringify({
+                active, snapshot, restored, expired: channel() ?? null,
+            }));
+        `)
+        ).toEqual({
+            active: expect.objectContaining({
+                display_name: 'B News',
+                source_url: 'B',
+            }),
+            snapshot: { display_name: 'A News', updated_at: null },
+            restored: expect.objectContaining({
+                display_name: 'A News',
+                source_url: 'A',
+                updated_at: null,
+            }),
+            expired: null,
+        });
+    });
+
     it('neutralizes ambiguous legacy metadata while preserving surviving programmes', () => {
         expect(
             runDatabaseScenario(`
@@ -217,6 +269,37 @@ describe('source-owned XMLTV channel metadata', () => {
                 updated_at: null,
             })
         );
+    });
+
+    it('restores legacy channels whose last programme from the refreshed source expired', () => {
+        const legacyRows = `
+            UPDATE epg_channels SET display_name = 'Expired Archive',
+                icon_url = 'https://guide.example.com/expired.png'
+            WHERE id = 'shared';
+            INSERT INTO epg_programs (channel_id, start, stop, title, source_url)
+            VALUES ('shared', '2000-01-01T10:00:00Z', '2000-01-01T11:00:00Z',
+                'Expired Programme', 'A');
+        `;
+        expect(
+            runDatabaseScenario(`
+            importSource('B');
+            sqlite.exec(${JSON.stringify(legacyRows)});
+            const refresh = worker.createImport('A');
+            refresh.insertChannels([{ id: 'other' }]);
+            refresh.commit();
+            const programmes = sqlite.prepare(
+                "SELECT source_url FROM epg_programs WHERE channel_id = 'shared'"
+            ).pluck().all();
+            process.stdout.write(JSON.stringify({ channel: channel(), programmes }));
+        `)
+        ).toEqual({
+            channel: expect.objectContaining({
+                display_name: 'B News',
+                icon_url: 'B.png',
+                source_url: 'B',
+            }),
+            programmes: ['B'],
+        });
     });
 
     it('clears all metadata and permits a clean reimport', () => {

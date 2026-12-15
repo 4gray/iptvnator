@@ -12,7 +12,11 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import type { ErrorStateMatcher } from '@angular/material/core';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import {
+    MAT_DIALOG_DATA,
+    MatDialogRef,
+    MatDialogState,
+} from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -51,6 +55,7 @@ type Destination = string | typeof NEW_FOLDER | typeof WITHOUT_FOLDER;
         TranslatePipe,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '(window:iptvnator-profile-switched)': 'closeForProfileSwitch()' },
     templateUrl: './favorite-folder-dialog.component.html',
     styles: `
         :host,
@@ -146,20 +151,28 @@ export class FavoriteFolderDialogComponent {
         this.saveError.set(false);
     }
 
+    protected closeForProfileSwitch(): void {
+        this.ref.close();
+    }
+
     protected cancel(): void {
         if (!this.pending()) this.ref.close();
     }
 
     protected async submit(event: SubmitEvent): Promise<void> {
         event.preventDefault();
-        if (!this.canSubmit()) return;
+        if (this.ref.getState() !== MatDialogState.OPEN || !this.canSubmit())
+            return;
 
         this.clearErrors();
         this.pending.set(true);
         this.ref.disableClose = true;
         try {
-            this.ref.close(await this.save());
+            const result = await this.save();
+            if (this.ref.getState() === MatDialogState.OPEN)
+                this.ref.close(result);
         } catch (error) {
+            if (this.ref.getState() !== MatDialogState.OPEN) return;
             if (error instanceof FavoriteFolderNameError) {
                 this.nameError.set(NAME_ERRORS[error.reason]);
                 this.focusName();

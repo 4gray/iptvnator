@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.16.0",
+  "date": "2024-09-26",
+  "tag": "v0.16.0",
+  "publishedAt": "2024-09-26T17:01:39Z",
+  "source": {
+    "kind": "external",
+    "digest": "3c12e672efcb79f3bbb83755fbc5013281f087b33ec61416302e9adc72abd4fe",
+    "sources": [
+      {
+        "id": "github",
+        "kind": "github-release",
+        "url": "https://github.com/4gray/iptvnator/releases/tag/v0.16.0",
+        "publishedAt": "2024-09-26T17:01:39Z",
+        "retrievedOn": "2026-12-07"
+      }
+    ]
+  },
+  "limitations": [
+    "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
+    "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+  ],
+  "entries": [
+    {
+      "id": "history:1",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Introduce a new Xtream layout and EPG view.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:2",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Play YouTube trailers from Xtream content.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:3",
+      "type": "fix",
+      "area": "pwa",
+      "body": "Update the mobile layout.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:4",
+      "type": "fix",
+      "area": "stalker",
+      "body": "Fix category handling and search in Stalker portals.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:5",
+      "type": "feature",
+      "area": "portals",
+      "body": "Inspect playlist details from the Xtream or Stalker portal view.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:6",
+      "type": "feature",
+      "area": "portals",
+      "body": "Show IMDb rating information in the portal overview.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:7",
+      "type": "feature",
+      "area": "playback",
+      "body": "Show the stream URL in the built-in player dialog for Xtream and Stalker.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:8",
+      "type": "fix",
+      "area": "i18n",
+      "body": "Update Italian translations.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:9",
+      "type": "feature",
+      "area": "i18n",
+      "body": "Add Turkish interface translations.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:10",
+      "type": "feature",
+      "area": "ui",
+      "body": "Update the interface to Material 3.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "What's Changed"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    }
+  ]
+}

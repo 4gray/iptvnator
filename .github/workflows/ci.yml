@@ -54,6 +54,9 @@ jobs:
             # payload, so applying `no-release-note` or `cross-platform-e2e`
             # and re-running works without a new push. Policy lives in
             # unit-tested scripts, not in workflow bash.
+            # `cross-platform-e2e` is the only way a PR gets the macOS and
+            # Windows E2E shards; without it PR E2E stays on Ubuntu and the
+            # full matrix runs after the merge on master.
             - name: Require a release note for user-visible changes
               if: github.event_name == 'pull_request'
               env:
@@ -464,6 +467,16 @@ jobs:
             - name: Validate Nx dependency version policy
               run: pnpm run deps:nx:validate
 
+            # No unused files; unused exports only go down
+            # (tools/knip/check-unused-code.mjs, knip.json).
+            - name: Validate unused code
+              run: pnpm run code:unused:validate
+
+            # Functions over complexity 20 or 150 lines only shrink
+            # (tools/eslint/check-function-size.mjs).
+            - name: Validate function size
+              run: pnpm run code:function-size:validate
+
             - name: Validate Vite dev-server transform filter patch
               run: pnpm run deps:vite:test
 
@@ -475,6 +488,9 @@ jobs:
 
             - name: Validate mpegts.js loader abort patch
               run: pnpm run deps:mpegts:test
+
+            - name: Validate side-effect-free libraries
+              run: pnpm run libs:side-effects:validate
 
             - name: Validate the font weight scale
               run: pnpm run styles:font-weights:validate

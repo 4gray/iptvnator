@@ -1,5 +1,6 @@
 import { PhoneReview } from './phone-review';
 import { PhoneInstructions, PhoneSetupPanel } from './phone-setup-panel';
+import type { JSX, Ref } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import QRCode from 'qrcode';
 import {
@@ -22,11 +23,15 @@ export function PhoneSetup({
     purpose = 'source',
     compact = false,
     onSettingsApplied,
+    startButtonRef,
+    onStartKeyDown,
 }: {
     tv: TvModel;
     purpose?: SetupPurpose;
     compact?: boolean;
     onSettingsApplied?: () => void;
+    startButtonRef?: Ref<HTMLButtonElement>;
+    onStartKeyDown?: JSX.KeyboardEventHandler<HTMLButtonElement>;
 }) {
     const settings = purpose === 'settings';
     const [session, setSession] = useState<PairingSession>();
@@ -233,11 +238,13 @@ export function PhoneSetup({
             </div>
             {!session ? (
                 <button
+                    ref={startButtonRef}
                     type="button"
                     class="primary"
                     data-focus="phone-start"
                     disabled={!tv.backend.connected || busy}
                     onClick={() => void start()}
+                    onKeyDown={onStartKeyDown}
                 >
                     {busy
                         ? 'Preparing QR…'

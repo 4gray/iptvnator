@@ -185,21 +185,41 @@ the desktop to its hosted library and preview or import its local sources.
 For Custom HTTPS, choose **Pair a device** and approve the Android device on
 the desktop. For Cloudflare Tunnel, choose **Connect device** after the public
 route is verified. Scan the QR in IPTVnator on Android to start native sign-in.
-A regular browser uses its Cloudflare Access session.
+To register a browser, open a separate invitation in that browser, sign in
+through Cloudflare Access, then choose **Connect this browser**. Once
+registered, the browser opens the library as long as its Access session is
+valid and its device registration is active.
 
 See the [desktop hosting details](../docs/architecture/pwa-self-hosted.md#desktop-hosted-server)
 for certificate setup, Tunnel settings, TV approval and migration.
+
+### Upgrade an existing server connection
+
+The desktop host keeps the same shared library across hosting modes. Open
+**Settings → Connectivity** on the host to manage the upgrade.
+
+| Previous setup | After upgrading |
+| --- | --- |
+| Desktop Home network with an access code | Use **Pair a device** to pair each browser or Android device and approve the matching code on the host. If the saved network address is unavailable, choose **Share on home network**, select the current address, then choose **Restart and share**. |
+| Desktop External HTTPS proxy from an older Nightly | The old mode stops on upgrade. Choose **Home network**, **Custom HTTPS**, or **Cloudflare Tunnel** and start the server manually. Any settings saved for those modes are available. |
+| Desktop Cloudflare Tunnel set up before device registration | Use **Connect device** to create a fresh invitation for each client. Open it on that client and register through Cloudflare Access. |
+| Standalone Docker on a NAS or another host | Keep the `/data` volume. Reconnect using the Docker installation's existing app address and any configured access token. |
+
+If you used the host's LAN access code in the desktop app on another computer,
+open the host's invitation in that computer's browser and use the web player
+to access the shared library.
 
 ## Server Storage
 
 The image opens a server storage database on the `/data` volume
 (`IPTVNATOR_STORAGE=server`, `IPTVNATOR_DATA_DIR=/data`) and serves its API
 under `/api/v1`. Source definitions are shared between devices connected to
-that instance. Open the NAS web address on phones/tablets, or use Settings →
-Data → Server in Electron to enter the same app address. Names, connections
-and uploaded M3U text synchronize. Favorites and progress have separate opt-ins;
-Recently Viewed has a separate opt-in with explicit local-history import; EPG remains local. Visible source inventories refresh within a
-15-second polling interval.
+that instance. Open the NAS web address on phones/tablets, or use
+**Settings → Connectivity** in Electron to enter the same app address. Names,
+connections and uploaded M3U text synchronize. Favorites and progress have
+separate opt-ins. Recently Viewed has a separate opt-in with explicit
+local-history import. EPG remains local. Visible source inventories refresh
+within a 15-second polling interval.
 
 Settings → Connectivity can preview and import the device's original local sources.
 Matching connections are deduplicated; the original library is retained.

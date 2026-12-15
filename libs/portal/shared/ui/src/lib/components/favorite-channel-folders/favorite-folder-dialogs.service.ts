@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import { Injectable, inject } from '@angular/core';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
@@ -54,10 +55,16 @@ export class FavoriteFolderDialogs {
     }
 
     private async open(data: FavoriteFolderDialogData) {
+        const requireCurrentProfile = capturePersonalScopeGuard();
         const [dialog, { FavoriteFolderDialogComponent }] = await Promise.all([
             this.lazyDialog.resolve(),
             import('./favorite-folder-dialog.component'),
         ]);
+        try {
+            requireCurrentProfile();
+        } catch {
+            return;
+        }
         const ref = dialog.open<
             InstanceType<typeof FavoriteFolderDialogComponent>,
             FavoriteFolderDialogData,

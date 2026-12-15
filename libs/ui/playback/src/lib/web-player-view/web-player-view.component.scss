@@ -43,8 +43,15 @@ app-html-video-player {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--app-space-2);
     pointer-events: none;
+
+    &__status {
+        align-self: center;
+        padding: var(--app-space-2) var(--app-space-3);
+        background: var(--app-widget-bg);
+        color: var(--app-on-surface);
+    }
 
     // Kit secondary buttons on an opaque fill, so the video under them
     // cannot drop the label's contrast.
@@ -76,7 +83,7 @@ app-html-video-player {
     grid-template-rows: repeat(var(--multiview-rows), minmax(0, 1fr));
 
     &.embedded-mpv-pair--with-strip {
-        --second-stream-strip-height: 40px;
+        --second-stream-strip-height: 44px;
         grid-template-rows:
             repeat(var(--multiview-rows), minmax(0, 1fr))
             var(--second-stream-strip-height);
@@ -88,12 +95,20 @@ app-html-video-player {
         min-height: 0;
     }
 }
+// Tiles sit 1px apart on a dark graphite stage, so the gaps read as thin
+// dividers between black letterboxes (fixed stage colour, not a theme token).
 .embedded-mpv-pair--side-by-side,
 .embedded-mpv-pair--grid,
 .embedded-mpv-pair--focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 4px;
-    background: #000;
+    gap: 1px;
+    background: #2a2e36;
+}
+// The side-by-side divider can be dragged (30–70%, see SecondStreamSplit).
+.embedded-mpv-pair--side-by-side {
+    grid-template-columns:
+        minmax(0, calc(var(--multiview-split, 50%) - 0.5px))
+        minmax(0, 1fr);
 }
 .embedded-mpv-pair--grid {
     --multiview-rows: 2;
@@ -104,8 +119,6 @@ app-html-video-player {
 }
 .embedded-mpv-pair--grid,
 .embedded-mpv-pair--focus {
-    row-gap: 4px;
-
     &:focus-visible::after {
         content: '';
         position: absolute;
@@ -135,4 +148,9 @@ app-html-video-player {
 // show through behind the panel's title.
 .web-player-view:has(> app-playback-diagnostic-panel) .vjs-error-display {
     display: none;
+}
+
+.web-player-android-actions--hidden {
+    visibility: hidden;
+    pointer-events: none;
 }

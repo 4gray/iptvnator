@@ -8,6 +8,7 @@ import express, {
     type Request,
     type Response,
 } from 'express';
+import { installEngineSniffFixture } from './engine-sniff-fixture.js';
 import { installLiveFormatFixture } from './live-format-fixture.js';
 import { resolveXtreamMockPortString } from './mock-port.js';
 import { resetAccount, resetAll } from './data-store.js';
@@ -143,7 +144,10 @@ export function createXtreamMockApp(
             dispatchAction(request, response)
         );
     });
-    if (!controlEnabled) installLiveFormatFixture(app);
+    if (!controlEnabled) {
+        installLiveFormatFixture(app);
+        installEngineSniffFixture(app);
+    }
     installStreamRoutes(app, controlEnabled);
     app.get('/xtream', (request, response, next) => {
         dispatchWithControl(controller, request, response, next, 'proxy', () =>

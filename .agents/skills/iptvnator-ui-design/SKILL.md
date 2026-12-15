@@ -7,6 +7,8 @@ description: Use when changing user-visible Angular UI in IPTVnator, especially 
 
 ## Inspect First
 
+- Visual system summary (tokens, named rules, do's and don'ts):
+  `apps/web/DESIGN.md`; product context: `apps/web/PRODUCT.md`
 - Policy: `docs/architecture/iptvnator-ui-guidelines.md`
 - Theme and navigation: `apps/web/src/m3-theme.scss`,
   `libs/ui/styles/_nav-list.scss`

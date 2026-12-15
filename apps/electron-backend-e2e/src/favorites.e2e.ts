@@ -10,6 +10,7 @@ import {
     clickFirstGridListCard,
     closeElectronApp,
     contentCardByTitle,
+    removeCollectionCard,
     defaultXtreamPassword,
     defaultXtreamUsername,
     expectPathname,
@@ -137,7 +138,7 @@ test.describe('Electron Favorites', () => {
                     if (origin === 'favorites')
                         await openWorkspaceSection(page, 'Global favorites');
                     else await openGlobalRecent(page);
-                    await switchUnifiedCollectionScope(page, 'All playlists');
+                    await switchUnifiedCollectionScope(page, 'All sources');
                     await contentCardByTitle(page, title).first().click();
                 }
                 await expect(page.locator('app-content-hero')).toContainText(
@@ -240,7 +241,7 @@ test.describe('Electron Favorites', () => {
                 channelItemByTitle(app.mainWindow, 'M3U Favorite Two')
             ).toHaveCount(1);
 
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await expect(
                 channelItemByTitle(app.mainWindow, 'M3U Favorite One')
             ).toHaveCount(1);
@@ -258,7 +259,7 @@ test.describe('Electron Favorites', () => {
                 .click();
             await waitForM3uCatalog(app.mainWindow);
             await openPlaylistFavorites(app.mainWindow);
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await expect(
                 channelItemByTitle(app.mainWindow, 'M3U Favorite One')
             ).toHaveCount(1);
@@ -410,7 +411,7 @@ test.describe('Electron Favorites', () => {
             await switchUnifiedCollectionContent(app.mainWindow, 'Series');
             await expectVisibleContentCardTitle(app.mainWindow, seriesTitle);
 
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
             await expect(
                 channelItemByTitle(app.mainWindow, liveTitle)
@@ -428,7 +429,7 @@ test.describe('Electron Favorites', () => {
             await sourceRowByTitle(app.mainWindow, portalTitle).first().click();
             await waitForXtreamCatalog(app.mainWindow, { cached: true });
             await openPlaylistFavorites(app.mainWindow);
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
             await expect(
                 channelItemByTitle(app.mainWindow, liveTitle)
@@ -519,7 +520,7 @@ test.describe('Electron Favorites', () => {
                 );
                 await switchUnifiedCollectionScope(
                     app.mainWindow,
-                    'All playlists'
+                    'All sources'
                 );
                 await expect(
                     contentCardByTitle(app.mainWindow, titles[0])
@@ -646,9 +647,7 @@ test.describe('Electron Favorites', () => {
             }
 
             const removedCard = contentCardByTitle(app.mainWindow, titles[0]);
-            await removedCard
-                .getByRole('button', { name: /remove from favorites/i })
-                .click();
+            await removeCollectionCard(removedCard);
             await expect(removedCard).toHaveCount(0);
             const retained = original.filter((row) => row.title !== titles[0]);
             expect(
@@ -682,7 +681,7 @@ test.describe('Electron Favorites', () => {
                 ).toHaveCount(0);
                 await switchUnifiedCollectionScope(
                     app.mainWindow,
-                    'All playlists'
+                    'All sources'
                 );
                 await expect(
                     contentCardByTitle(app.mainWindow, titles[0])
@@ -779,7 +778,7 @@ test.describe('Electron Favorites', () => {
                 hostPortalTitle
             );
 
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await switchUnifiedCollectionContent(app.mainWindow, 'Movies');
             await expectVisibleContentCardTitle(app.mainWindow, movieTitle);
             await contentCardByTitle(app.mainWindow, movieTitle)
@@ -925,7 +924,7 @@ test.describe('Electron Favorites', () => {
                 contentCardByTitle(app.mainWindow, seriesTitle)
             ).toHaveCount(1);
 
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
             await expect(
                 channelItemByTitle(app.mainWindow, liveTitle)
@@ -947,7 +946,7 @@ test.describe('Electron Favorites', () => {
             await sourceRowByTitle(app.mainWindow, portalTitle).first().click();
             await waitForStalkerCatalog(app.mainWindow);
             await openPlaylistFavorites(app.mainWindow);
-            await switchUnifiedCollectionScope(app.mainWindow, 'All playlists');
+            await switchUnifiedCollectionScope(app.mainWindow, 'All sources');
             await switchUnifiedCollectionContent(app.mainWindow, 'Live TV');
             await expect(
                 channelItemByTitle(app.mainWindow, liveTitle)

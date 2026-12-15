@@ -1,3 +1,7 @@
+import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from '@iptvnator/services/profiles/active-scope';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
@@ -52,7 +56,11 @@ import {
     stalkerFavoriteRowIdentity,
 } from './stalker-favorite-identity';
 
-const GLOBAL_FAVORITES_ORDER_KEY = 'global-favorites-channel-order-v1';
+function favoritesOrderKey(): string {
+    const key = 'global-favorites-channel-order-v1';
+    const scope = activePersonalScope();
+    return scope === 'shared' ? key : `${key}:${scope}`;
+}
 
 type PlaylistWithChannels = Omit<Playlist, 'playlist'> & {
     readonly playlist?: { readonly items?: Channel[] };
@@ -428,6 +436,7 @@ export class UnifiedFavoritesDataService {
             return;
         }
 
+        const requireProfile = capturePersonalScopeGuard();
         const updates = this.buildXtreamPositionUpdates(items);
         const nativeSources = new Set<string>();
         let electron: Window['electron'] | undefined;
@@ -438,6 +447,7 @@ export class UnifiedFavoritesDataService {
                 electron = bridge;
             }
         }
+        requireProfile();
         const xtreamUpdates = updates.filter((update) =>
             nativeSources.has(update.playlist_id)
         );
@@ -456,6 +466,7 @@ export class UnifiedFavoritesDataService {
                 const merged = (await this.getSavedOrder()).map((uid) =>
                     subset.has(uid) ? reordered[index++] : uid
                 );
+                requireProfile();
                 await this.saveOrder([...merged, ...reordered.slice(index)]);
             }
             return;
@@ -896,7 +907,7 @@ export class UnifiedFavoritesDataService {
                     meta.title ||
                     meta.filename ||
                     this.translate.instant(
-                        'WORKSPACE.DASHBOARD.STALKER_PORTAL'
+                        'WORKSPACE.SHELL.STALKER_PORTAL'
                     ),
                 logo: ct === 'live' ? poster : null,
                 posterUrl: ct !== 'live' ? poster : null,
@@ -939,8 +950,8 @@ export class UnifiedFavoritesDataService {
         try {
             const raw =
                 this.runtime.supportsAppStateStorage && electron
-                    ? await electron.dbGetAppState(GLOBAL_FAVORITES_ORDER_KEY)
-                    : this.userDataStorage.getItem(GLOBAL_FAVORITES_ORDER_KEY);
+                    ? await electron.dbGetAppState(favoritesOrderKey())
+                    : this.userDataStorage.getItem(favoritesOrderKey());
             return raw ? (JSON.parse(raw) as string[]) : [];
         } catch {
             return [];
@@ -952,12 +963,12 @@ export class UnifiedFavoritesDataService {
         try {
             if (this.runtime.supportsAppStateStorage && electron)
                 await electron.dbSetAppState(
-                    GLOBAL_FAVORITES_ORDER_KEY,
+                    favoritesOrderKey(),
                     JSON.stringify(uidOrder)
                 );
             else
                 this.userDataStorage.setItem(
-                    GLOBAL_FAVORITES_ORDER_KEY,
+                    favoritesOrderKey(),
                     JSON.stringify(uidOrder)
                 );
         } catch {
@@ -1102,7 +1113,8 @@ export class UnifiedFavoritesDataService {
     }
 
     private get electronActivityBridge(): Window['electron'] | undefined {
-        return !this.favoriteSync.active() &&
+        return activePersonalScope() === 'shared' &&
+            !this.favoriteSync.active() &&
             this.runtime.supportsPortalActivityStorage
             ? window.electron
             : undefined;
@@ -1111,10 +1123,14 @@ export class UnifiedFavoritesDataService {
     private async xtreamFavoritesBridge(
         playlistId: string
     ): Promise<Window['electron'] | undefined> {
-        return this.runtime.supportsPortalActivityStorage &&
-            !(await this.xtreamDataSource.supportsPortableFavorites?.(
-                playlistId
-            ))
+        if (
+            activePersonalScope() !== 'shared' ||
+            !this.runtime.supportsPortalActivityStorage
+        )
+            return;
+        const portable =
+            await this.xtreamDataSource.supportsPortableFavorites?.(playlistId);
+        return !portable && activePersonalScope() === 'shared'
             ? window.electron
             : undefined;
     }

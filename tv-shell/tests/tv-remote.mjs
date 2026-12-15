@@ -82,8 +82,16 @@ console.log('  focused:', await focused());
 
 console.log('1b. real Material checkbox remains reachable and visibly focused');
 await page.goto(URL_ + '/workspace/sources', { waitUntil: 'networkidle' });
-await page.getByRole('button', { name: /Add Stalker/i }).click();
+const addStalker = page.getByRole('button', { name: /Add Stalker/i });
+await addStalker.hover();
+check(await addStalker.evaluate((button) => getComputedStyle(button).cursor !== 'none'),
+    'TV navigation leaves the mouse cursor visible over a source button');
+await addStalker.click();
 const materialDialog = page.locator('mat-dialog-container');
+const dialogHeading = materialDialog.getByRole('heading').first();
+await dialogHeading.hover();
+check(await dialogHeading.evaluate((heading) => getComputedStyle(heading).cursor !== 'none'),
+    'the mouse cursor stays visible after clicking to open a dialog');
 const materialCheckbox = materialDialog.locator('mat-checkbox input[type="checkbox"]').first();
 await materialCheckbox.waitFor({ state: 'attached' });
 const advancedSettings = materialDialog.locator('details').filter({ has: page.locator('mat-checkbox') });
@@ -118,8 +126,9 @@ const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
 // Past the last rail link, Down enters the welcome: its "Add source" action,
 // then the source types, one per row.
+// The header's add button has the same name, so scope to the welcome.
 await key('ArrowDown', 3);
-await expect(page.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
+await expect(page.locator('app-state-view').getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
 await key('ArrowDown');
 await expect(addM3u).toBeFocused();
 await key('ArrowDown');

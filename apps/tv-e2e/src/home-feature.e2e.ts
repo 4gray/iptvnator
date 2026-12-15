@@ -3,6 +3,7 @@ import { checkHorizontalRail } from './horizontal-rail';
 import {
     chooseTv,
     addSource,
+    forgetStoredLists,
     nav,
     start,
     xtream,
@@ -497,7 +498,10 @@ test('a retained series-details retry cannot reopen the previous source', async 
     await expect(page.locator('.hero')).toBeVisible();
     await expect(page.locator('.detail-hero')).toHaveCount(0);
     await expect(retry).toHaveCount(0);
-    await expect(page.locator('.error')).toBeHidden();
+    // The injected quota failure can leave an independent progress-save notice.
+    await expect(
+        page.locator('.error:not([data-progress-save-notice])')
+    ).toBeHidden();
 });
 
 test('Home retains saved series-wide artwork without using episode stills and prefers a current parent backdrop', async ({
@@ -632,6 +636,8 @@ test('Home retains saved series-wide artwork without using episode stills and pr
     );
     currentWide = 'https://artwork.test/current-parent-wide.jpg';
     currentPoster = 'https://artwork.test/current-parent-poster.jpg';
+    // The provider's changed series list is downloaded again, not read from the TV.
+    await forgetStoredLists(page);
     await page.reload();
     await expect(page.locator('.hero h1')).toHaveText(title);
     await expect(page.locator('.page-backdrop img')).toHaveAttribute(
@@ -698,6 +704,8 @@ test('browser Back on loading Home keeps its catalog requests alive', async ({
         await route.fulfill({ response });
     });
     try {
+        // Without stored lists, the reloaded Home waits for their downloads.
+        await forgetStoredLists(page);
         await page.reload();
         await expect.poll(() => held).toBeGreaterThan(0);
         await expect(page.locator('.loading')).toBeVisible();

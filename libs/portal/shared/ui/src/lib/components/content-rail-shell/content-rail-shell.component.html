@@ -9,7 +9,12 @@
             }
         </h3>
         @if (seeAllLink(); as link) {
-            <a class="rail__see-all" [routerLink]="link">
+            <a
+                class="rail__see-all"
+                [routerLink]="link"
+                [queryParams]="seeAllQueryParams()"
+                (click)="seeAllActivated.emit($event)"
+            >
                 <span class="rail__see-all-label">
                     @if (seeAllLabel()) {
                         {{ seeAllLabel() }}
@@ -26,6 +31,7 @@
         <button
             type="button"
             class="rail__chev rail__chev--left"
+            [class.rail__chev--legacy-blur]="legacyChevronBlur"
             [class.rail__chev--visible]="canScrollLeft()"
             (click)="scrollBy(-1)"
             [attr.aria-label]="'PORTALS.SCROLL_LEFT' | translate"
@@ -37,6 +43,7 @@
         <div
             #track
             class="rail__track"
+            data-collection-scroll="rail"
             (scroll)="onScroll()"
             role="list"
         >
@@ -46,6 +53,7 @@
         <button
             type="button"
             class="rail__chev rail__chev--right"
+            [class.rail__chev--legacy-blur]="legacyChevronBlur"
             [class.rail__chev--visible]="canScrollRight()"
             (click)="scrollBy(1)"
             [attr.aria-label]="'PORTALS.SCROLL_RIGHT' | translate"

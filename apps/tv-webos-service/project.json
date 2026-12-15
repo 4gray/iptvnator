@@ -1,0 +1,28 @@
+{
+    "name": "tv-webos-service",
+    "projectType": "application",
+    "sourceRoot": "apps/tv-webos-service/src",
+    "tags": ["scope:tv", "domain:tv", "type:app"],
+    "targets": {
+        "build": {
+            "cache": true,
+            "inputs": [
+                "production",
+                "^production",
+                "{workspaceRoot}/apps/tv/public/appinfo.json"
+            ],
+            "outputs": ["{workspaceRoot}/dist/apps/tv-webos-service"],
+            "command": "node apps/tv-webos-service/build.mjs"
+        },
+        "typecheck": {
+            "command": "tsc -p apps/tv-webos-service/tsconfig.app.json --noEmit"
+        },
+        "lint": {
+            "command": "eslint \"apps/tv-webos-service/**/*.{ts,js,mjs}\""
+        },
+        "test": {
+            "dependsOn": ["build"],
+            "command": "tsx --tsconfig apps/tv-webos-service/tsconfig.app.json --test \"apps/tv-webos-service/src/*.spec.ts\" && node apps/tv-webos-service/verify-runtime.mjs"
+        }
+    }
+}

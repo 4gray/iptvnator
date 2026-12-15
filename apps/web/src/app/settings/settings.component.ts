@@ -30,7 +30,7 @@ import {
     getAndroidSettingsControls,
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
-    SETTINGS_PROFILES_AVAILABLE,
+    SETTINGS_PROFILES_STATE,
     injectTranslationTick,
 } from '@iptvnator/services';
 import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access';
@@ -46,11 +46,11 @@ import { shouldEnableServiceWorker } from '../services/runtime-config';
 import { SettingsAboutSectionComponent } from './settings-about-section.component';
 import { SettingsAndroidDeviceSectionComponent } from './settings-android-device-section.component';
 import { SettingsAppUpdateFacade } from './settings-app-update.facade';
-import { SettingsBackupSectionComponent } from './settings-backup-section.component';
 import {
     sectionOfSettingsPath,
     SETTINGS_RESTART_CONTROLS,
 } from './settings-change-tracking';
+import { SETTINGS_DATA_SECTIONS } from './settings-data-sections';
 import { SettingsDashboardSectionComponent } from './settings-dashboard-section.component';
 import { SettingsEmbeddedMpvFacade } from './settings-embedded-mpv.facade';
 import { SettingsEpgFacade } from './settings-epg.facade';
@@ -78,7 +78,6 @@ import { SettingsParentalLockSectionComponent } from './settings-parental-sectio
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
 import { SettingsRemoteControlSectionComponent } from './settings-remote-control-section.component';
-import { SettingsServerSectionComponent } from './settings-server-section.component';
 import { SettingsSearchFacade } from './settings-search.facade';
 import { SettingsSearchResultsComponent } from './settings-search-results.component';
 import { SettingsTmdbSectionComponent } from './settings-tmdb-section.component';
@@ -89,6 +88,7 @@ import {
 import { SettingsLeaveConfirmation } from './settings-unsaved-changes.guard';
 import { SettingsUnloadGuardService } from './settings-unload-guard.service';
 import { waitForSettingsUiFeedbackFrame } from './settings-ui-feedback';
+import { settingsErrorState } from './settings-error-state';
 import { SettingsBackupFacade } from './settings-backup.facade';
 import { SettingsPlaylistResetFacade } from './settings-playlist-reset.facade';
 import { SettingsSnackbarService } from './settings-snackbar.service';
@@ -118,7 +118,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         TranslateModule,
         SettingsAboutSectionComponent,
         SettingsAndroidDeviceSectionComponent,
-        SettingsBackupSectionComponent,
+        SETTINGS_DATA_SECTIONS,
         SettingsDashboardSectionComponent,
         SettingsEpgSectionComponent,
         SettingsGeneralSectionComponent,
@@ -128,7 +128,6 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
-        SettingsServerSectionComponent,
         SettingsTmdbSectionComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -144,6 +143,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsSearchFacade,
         SettingsSnackbarService,
         SettingsUnloadGuardService,
+        settingsErrorState,
     ],
 })
 export class SettingsComponent
@@ -261,14 +261,15 @@ export class SettingsComponent
     readonly updateChannelOptions = SETTINGS_UPDATE_CHANNEL_OPTIONS;
     readonly epgViewModeOptions = SETTINGS_EPG_VIEW_MODE_OPTIONS;
 
-    private readonly supportsProfiles = inject(SETTINGS_PROFILES_AVAILABLE);
+    readonly profilesState = inject(SETTINGS_PROFILES_STATE);
     readonly sectionNavItems = computed<SettingsSection[]>(() =>
         buildSettingsSectionNavItems({
             supportsEpg: this.form.supportsEpgDisplay,
             supportsRemoteControl: this.supportsRemoteControl,
             supportsServerStorage: this.supportsServerStorage,
             supportsAndroidSettings: !!this.androidSettingsControls,
-            supportsProfiles: this.supportsProfiles(),
+            supportsProfiles: this.profilesState() !== 'unsupported',
+            supportsStorageUsage: this.runtime.supportsStorageUsage,
         })
     );
     get sectionNav(): SettingsSection[] {
@@ -307,7 +308,6 @@ export class SettingsComponent
                 );
             }
         });
-
 
         // Section pages share one scroll container (`main.workspace-content`);
         // without this, opening a long section, scrolling, and switching to a

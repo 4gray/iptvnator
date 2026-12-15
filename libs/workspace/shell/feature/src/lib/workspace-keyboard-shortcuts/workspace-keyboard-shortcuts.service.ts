@@ -14,7 +14,7 @@ import {
     WorkspaceBackGestureResult,
     WorkspaceBackGesturesService,
 } from '../workspace-back-gestures/workspace-back-gestures.service';
-import {
+import type {
     WorkspaceKeyboardShortcutsDialogComponent,
     WorkspaceKeyboardShortcutsDialogData,
 } from './workspace-keyboard-shortcuts-dialog.component';
@@ -48,6 +48,8 @@ export class WorkspaceKeyboardShortcutsService {
         WorkspaceKeyboardShortcutsDialogComponent,
         unknown
     > | null = null;
+    /** True while the dialog chunk loads, so a second press does not open two. */
+    private dialogLoading = false;
 
     constructor() {
         if (typeof document !== 'undefined') {
@@ -74,10 +76,22 @@ export class WorkspaceKeyboardShortcutsService {
         }
     }
 
-    openShortcutsDialog(): void {
-        if (this.dialogRef) {
+    /**
+     * The dialog is only ever opened by a key press or a menu item, so its
+     * component loads on first use instead of with the shell.
+     */
+    async openShortcutsDialog(): Promise<void> {
+        if (this.dialogRef || this.dialogLoading) {
             return;
         }
+
+        this.dialogLoading = true;
+        const { WorkspaceKeyboardShortcutsDialogComponent } =
+            await import('./workspace-keyboard-shortcuts-dialog.component').finally(
+                () => {
+                    this.dialogLoading = false;
+                }
+            );
 
         const platform = this.getShortcutPlatform();
         const dialogRef = this.dialog.open<
@@ -126,7 +140,7 @@ export class WorkspaceKeyboardShortcutsService {
         }
 
         event.preventDefault();
-        this.openShortcutsDialog();
+        void this.openShortcutsDialog();
     }
 
     /**

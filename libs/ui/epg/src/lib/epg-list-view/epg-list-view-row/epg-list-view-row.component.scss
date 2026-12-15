@@ -5,7 +5,7 @@
     box-sizing: border-box;
     display: grid;
     grid-template-columns: 92px 1fr auto;
-    gap: 16px;
+    gap: var(--app-space-4);
     align-items: center;
     padding: 11px 18px 11px 22px;
     position: relative;
@@ -76,7 +76,7 @@
     height: 3px;
     border-radius: 2px;
     background: var(--app-separator);
-    margin-top: 8px;
+    margin-top: var(--app-space-2);
     max-width: 320px;
     overflow: hidden;
 }
@@ -89,7 +89,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    margin-top: 8px;
+    margin-top: var(--app-space-2);
     font-family: $font-mono;
     font-size: var(--app-text-2xs);
     font-weight: 700;
@@ -106,12 +106,12 @@
 .aux {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 .nowtag {
     font-size: var(--app-text-xs);
     color: $text-tertiary;
-    padding-right: 4px;
+    padding-right: var(--app-space-1);
     white-space: nowrap;
 }
 .icbtn {

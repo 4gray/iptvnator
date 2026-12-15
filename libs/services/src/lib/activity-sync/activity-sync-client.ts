@@ -1,3 +1,4 @@
+import { dropMissingActivityScope } from './activity-scope-refusal';
 import {
     commitActivity,
     type FailedActivitySession,
@@ -17,9 +18,13 @@ import { ActivityDeliveryCoordinator } from './activity-delivery-coordinator';
 import { createRandomId } from '@iptvnator/shared/interfaces';
 import { beginActivity } from './activity-sync-sessions';
 import { saveActivity } from './activity-sync-sessions';
-import { resetActivity } from './activity-sync-sessions';
+import { resetActivity } from './activity-sync-reset';
+import { ActivityRequestError } from './activity-scope-refusal';
+import { scopeRefusalOf } from '../profiles/scope-refusal';
+import { readActivityPositions } from './activity-sync-positions';
 import { resolveActivity } from './activity-sync-resolution';
 import { sendPendingActivity } from './activity-sync-delivery';
+import { refreshActivity } from './activity-sync-refresh';
 import type {
     PlaybackPositionData,
     SourceServerRequest,
@@ -33,14 +38,16 @@ import {
     type ActivityLocalStore,
     type ActivityOperation,
     type ActivitySourceContext,
-    type ActivityListResponse,
 } from '@iptvnator/shared/interfaces/activity-sync';
 import {
     activityIdentityKey,
-    projectActivity,
     activityPositionMetadata as metadata,
     activityImportResume,
 } from './activity-projection';
+import {
+    DEFAULT_PERSONAL_SCOPE,
+    type PersonalScope,
+} from '@iptvnator/shared/interfaces/profiles';
 
 export interface ActivityClientOptions {
     instanceId: string;
@@ -66,6 +73,8 @@ export interface ActivityClientOptions {
     ): void;
     contexts?: ActivitySourceContext[];
     remember?(contexts: ActivitySourceContext[]): void;
+    /** Whose activity this client reads and writes; fixed for the client's life. */
+    scope?: PersonalScope;
 }
 
 /** All network work is secondary to the durable local mutation. */
@@ -85,8 +94,11 @@ export class ActivitySyncClient {
     readonly retiredSessions = new Set<string>();
     readonly localSessions = new Map<string, FailedActivitySession>();
     private flushing?: Promise<void>;
+    /** The one-time pass over queues written before checkpoints were coalesced. */
+    outboxCompaction?: Promise<void>;
     private readonly mutations = new ActivityMutationBarrier();
     readonly store: ActivityLocalStore;
+    readonly scope: PersonalScope;
     constructor(
         store: ActivityLocalStore,
         readonly options: ActivityClientOptions
@@ -98,6 +110,7 @@ export class ActivitySyncClient {
             mutate: (address, update) =>
                 this.mutations.track(store.mutate(address, update)),
         };
+        this.scope = options.scope ?? DEFAULT_PERSONAL_SCOPE;
         for (const context of options.contexts ?? [])
             this.contexts.set(context.sourceId, context);
     }
@@ -182,7 +195,7 @@ export class ActivitySyncClient {
             throw new Error('Activity identity unavailable');
         return {
             instanceId: this.options.instanceId,
-            scope: 'shared',
+            scope: this.scope,
             sourceId,
             sourceIncarnation: context.sourceIncarnation,
             content,
@@ -222,55 +235,7 @@ export class ActivitySyncClient {
     }
 
     async refresh(sourceId: string): Promise<void> {
-        if (!this.options.consent()) return;
-        try {
-            const context = await this.readContext(sourceId);
-            let cursor: string | undefined;
-            const seen = new Set<string>();
-            do {
-                const page = (await this.request({
-                    operation: 'activity-list',
-                    id: sourceId,
-                    cursor,
-                })) as ActivityListResponse;
-                for (const entry of page.entries) {
-                    if (
-                        entry.address.instanceId !== this.options.instanceId ||
-                        entry.address.sourceId !== sourceId ||
-                        entry.address.sourceIncarnation !==
-                            context.sourceIncarnation
-                    )
-                        throw new Error('Activity scope mismatch');
-                    await this.store.mutate(entry.address, (current) => {
-                        // An equal revision may omit a locally acknowledged capture time.
-                        if (
-                            current?.pending.length ||
-                            (current &&
-                                current.state.revision >= entry.state.revision)
-                        )
-                            return current;
-                        return {
-                            state: entry.state,
-                            position: projectActivity(
-                                entry.address,
-                                entry.state,
-                                this.alias(entry.address)
-                            ),
-                            pending: [],
-                        };
-                    });
-                }
-                cursor = page.cursor;
-                if (cursor && seen.has(cursor))
-                    throw new Error('Activity cursor repeated');
-                if (cursor) seen.add(cursor);
-            } while (cursor);
-            this.options.changed();
-            await this.flush();
-        } catch (error) {
-            if (error instanceof ActivitySupersededError) return;
-            this.options.status('offline');
-        }
+        return refreshActivity.call(this, sourceId);
     }
 
     async resolve(
@@ -278,6 +243,13 @@ export class ActivitySyncClient {
         useLocal: boolean,
         preserveLocal = false
     ): Promise<void> {
+        if (
+            address.scope !== this.scope ||
+            address.instanceId !== this.options.instanceId
+        )
+            throw new ActivitySupersededError(
+                'Activity conflict belongs to a different profile'
+            );
         return resolveActivity.call(this, address, useLocal, preserveLocal);
     }
 
@@ -342,38 +314,8 @@ export class ActivitySyncClient {
         await this.flush();
     }
 
-    async positions(
-        sourceId: string
-    ): Promise<
-        { position: PlaybackPositionData; reset: boolean; conflict: boolean }[]
-    > {
-        const incarnation = this.contexts.get(sourceId)?.sourceIncarnation;
-        return (await this.store.entries(sourceId))
-            .filter(
-                (entry) =>
-                    !incarnation ||
-                    entry.address.sourceIncarnation === incarnation
-            )
-            .map(({ address, record }) => ({
-                position: {
-                    ...(record.position ??
-                        projectActivity(address, record.state)),
-                    ...metadata(
-                        this.alias(address) ??
-                            record.position ??
-                            projectActivity(address, record.state)
-                    ),
-                    watched: record.position?.watched ?? record.state.watched,
-                },
-                reset:
-                    !record.state.resume &&
-                    !record.state.watched &&
-                    !record.state.owner &&
-                    (!record.pending.length ||
-                        record.pending[record.pending.length - 1]?.operation
-                            .kind === 'reset'),
-                conflict: !!record.conflict,
-            }));
+    positions(sourceId: string): ReturnType<typeof readActivityPositions> {
+        return readActivityPositions(this, sourceId);
     }
 
     async stopDelivery(): Promise<void> {
@@ -410,9 +352,17 @@ export class ActivitySyncClient {
             throw new Error('Activity consent disabled');
         const generation = this.consent();
         const response = await this.options.request(request);
+        const refusal = scopeRefusalOf(response.status, response.body);
+        if (refusal === 'profile_missing') {
+            await dropMissingActivityScope(
+                this,
+                request.activity?.address.scope ?? request.scope ?? this.scope
+            );
+            throw new ActivityRequestError(refusal);
+        }
         if (generation !== this.options.consent())
             throw new Error('Activity consent changed');
-        if (response.status !== 200) throw new Error('Activity request failed');
+        if (response.status !== 200) throw new ActivityRequestError(refusal);
         return response.body;
     }
 }

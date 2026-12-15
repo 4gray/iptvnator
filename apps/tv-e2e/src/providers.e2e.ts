@@ -4,6 +4,7 @@ import {
     chooseTv,
     addSource,
     backFromPlayback,
+    disableUpNextAndAutoplay,
     nav,
     start,
     stalker,
@@ -26,6 +27,9 @@ test('Xtream: source, live preview/fullscreen, movie, episode, favorites and rel
     page,
 }) => {
     await start(page);
+    // The 30-second fixture episode is inside the Up next lead from its first
+    // frame; the card would claim focus and Back would race it.
+    await disableUpNextAndAutoplay(page);
     await addSource(page, 'xtream');
     await expect(page.locator('.hero h1')).not.toHaveText(
         'Make yourself at home.'

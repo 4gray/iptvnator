@@ -45,6 +45,12 @@
             }
         }
 
+        @if (androidLinkStatus(); as status) {
+            <p aria-hidden="true" data-test-id="android-playback-link-status">
+                {{ status | translate }}
+            </p>
+        }
+
         <div
             class="web-player-diagnostic__recommendations"
             [class.web-player-diagnostic__recommendations--android]="android"
@@ -72,6 +78,14 @@
                         action === 'builtIn' ? '' : null
                     "
                     [attr.data-tv-recovery-action]="action"
+                    [attr.aria-disabled]="
+                        action === 'return' && android?.returnPending
+                            ? 'true'
+                            : null
+                    "
+                    [class.web-player-diagnostic__player-card--disabled]="
+                        action === 'return' && android?.returnPending
+                    "
                     (click)="activateAndroid(action)"
                 >
                     <mat-icon aria-hidden="true">{{
@@ -140,7 +154,9 @@
                         type="button"
                         class="web-player-diagnostic__player-card"
                         [class.web-player-diagnostic__android-action]="android"
-                        [class.web-player-diagnostic__android-action--wide]="android"
+                        [class.web-player-diagnostic__android-action--wide]="
+                            android
+                        "
                         [class.web-player-diagnostic__player-card--primary]="
                             !android && recommendation.priority === 'primary'
                         "

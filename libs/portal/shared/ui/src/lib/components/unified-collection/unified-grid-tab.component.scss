@@ -9,12 +9,12 @@
 }
 
 .search-panel {
-    margin-top: 10px;
+    margin-top: var(--app-space-2-5);
     display: flex;
     justify-content: center;
     margin-bottom: -10px;
     flex-shrink: 0;
-    padding: 0 16px;
+    padding: 0 var(--app-space-4);
 }
 
 .search-bar {
@@ -41,7 +41,7 @@
         auto-fill,
         minmax(var(--cover-grid-min-width, 148px), 1fr)
     );
-    gap: var(--cover-gap, 16px);
-    padding: 16px;
+    gap: var(--cover-gap, var(--app-space-4));
+    padding: var(--app-space-4);
     align-content: start;
 }

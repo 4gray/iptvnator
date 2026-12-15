@@ -481,6 +481,16 @@ test.describe('Electron EPG', () => {
                     )
                 )
                 .toEqual(['Updated Bulletin']);
+            const searchResults = await app.mainWindow.evaluate(() =>
+                window.electron.searchEpgPrograms('Updated Bulletin', 1)
+            );
+            expect(searchResults).toEqual([
+                expect.objectContaining({
+                    channel: 'guide-news',
+                    channelName: 'Guide News',
+                    title: 'Updated Bulletin',
+                }),
+            ]);
 
             await saveSettings(app.mainWindow);
 

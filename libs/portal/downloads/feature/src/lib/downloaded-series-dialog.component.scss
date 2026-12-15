@@ -1,5 +1,6 @@
 @use '../../../../../ui/styles/focus-ring';
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/scales';
 
 :host {
     display: block;
@@ -18,7 +19,7 @@
 
 .downloaded-series-dialog__list {
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -28,9 +29,10 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
     min-height: 64px;
-    padding: 8px 10px 8px 12px;
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-2)
+        var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 10px;
     transition:
@@ -48,24 +50,25 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 4px 10px;
+    gap: var(--app-space-1) var(--app-space-2-5);
     min-width: 0;
 }
 
 .downloaded-series-dialog__number {
     grid-row: 1 / span 2;
     min-width: 54px;
-    padding: 5px 7px;
-    border-radius: 6px;
+    padding: var(--app-space-1) var(--app-space-1-5);
+    border-radius: var(--app-radius-xs);
+    // The dashboard rail's episode chip.
     background: color-mix(
         in srgb,
-        var(--mat-sys-primary) 12%,
-        var(--app-widget-header-bg)
+        var(--app-selection-color) 14%,
+        transparent
     );
-    color: var(--mat-sys-primary);
-    font-family: var(--mat-sys-label-small-font);
+    color: var(--app-selection-color);
     font-size: var(--app-text-xs);
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
     text-align: center;
 }
 
@@ -81,9 +84,7 @@
 
 .downloaded-series-dialog__size {
     color: var(--app-body-color);
-    font-family:
-        'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
-        monospace;
+    @include scales.mono;
     font-size: var(--app-text-xs);
     font-variant-numeric: tabular-nums;
 }
@@ -108,7 +109,7 @@ button:disabled {
 @media (max-width: 620px) {
     .downloaded-series-dialog__episode {
         grid-template-columns: minmax(0, 1fr);
-        gap: 6px;
+        gap: var(--app-space-1-5);
     }
 
     .downloaded-series-dialog__actions {

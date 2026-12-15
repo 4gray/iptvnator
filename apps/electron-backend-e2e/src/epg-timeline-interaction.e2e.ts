@@ -494,17 +494,13 @@ test('@epg @stalker @theme @electron applies live themes to the shared Stalker g
     }
 });
 
-/** Title of the programme block holding keyboard focus, if any. */
-async function focusedTimelineBlockTitle(page: Page): Promise<string | null> {
+/** Absolute position identifies repeated shows across the whole ribbon. */
+async function focusedTimelineBlockPosition(page: Page): Promise<string | null> {
     return page.evaluate(() => {
         const block = document.activeElement?.closest(
             'app-epg-timeline .epg-timeline__block'
         );
-        return (
-            block
-                ?.querySelector('.epg-timeline__block-title')
-                ?.textContent?.trim() ?? null
-        );
+        return (block as HTMLElement | null)?.style.left ?? null;
     });
 }
 
@@ -524,8 +520,7 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
 }) => {
     // The ribbon renders only the programmes near the visible range; keyboard
     // focus scrolls a block into view, which renders its neighbours before
-    // the next key press. A generated schedule (240 half-hour slots) is far
-    // wider than that range.
+    // the next key press. The varied five-day schedule is wider than that range.
     test.setTimeout(180000);
     await resetMockServers(request, ['xtream']);
     const credentials = { username: 'minimal', password: 'minimal' };
@@ -553,9 +548,11 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
         const timeline = app.mainWindow.locator('app-epg-timeline');
         const nowBlock = timeline.locator('.epg-timeline__block.is-now');
         await expect(nowBlock).toBeVisible({ timeout: 20000 });
-        const titles = timeline.locator('.epg-timeline__block-title');
+        // Repeated show titles are normal; track each block's absolute position.
         const initial = new Set(
-            (await titles.allInnerTexts()).map((title) => title.trim())
+            await timeline.locator('.epg-timeline__block').evaluateAll(
+                (blocks) => blocks.map((block) => (block as HTMLElement).style.left)
+            )
         );
         expect(initial.size).toBeLessThan(120);
 
@@ -595,9 +592,11 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
                 expect(inRibbon, `${key} press ${press} left the ribbon`).toBe(
                     true
                 );
-                const title = await focusedTimelineBlockTitle(app.mainWindow);
-                if (title && !initial.has(title)) {
-                    reached.add(title);
+                const position = await focusedTimelineBlockPosition(
+                    app.mainWindow
+                );
+                if (position && !initial.has(position)) {
+                    reached.add(position);
                 }
             }
             expect(reached.size, `${key} programmes beyond the range`).toBe(10);

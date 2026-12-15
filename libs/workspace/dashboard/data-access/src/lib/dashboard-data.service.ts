@@ -1,5 +1,8 @@
 import { HISTORY_PLAYLIST_BRIDGE } from '@iptvnator/services/history-events';
-import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
+import {
+    FAVORITES_PLAYLIST_BRIDGE,
+    FavoriteChannelMembershipEvents,
+} from '@iptvnator/services/favorites-events';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
@@ -42,7 +45,6 @@ import {
     PortalActivityType,
     PortalFavoriteItem,
     PortalRecentItem,
-    resolvePortalActivityWatchKind,
 } from '@iptvnator/shared/interfaces';
 import {
     buildStalkerFavoriteItems,
@@ -75,10 +77,11 @@ import {
     type DashboardContentKind,
 } from './dashboard-navigation.util';
 import { createDashboardContinueWatching } from './dashboard-continue-watching';
+import { M3uFavoriteLoadCoalescer } from './dashboard-m3u-favorite-loads';
 import {
     emptyDashboardPlaybackPositionMaps,
     loadDashboardPlaybackPositions,
-    playbackPositionMapKey,
+    storedDashboardPlaybackPositionForItem,
     seriesPlaybackPositionMapKey,
 } from './dashboard-playback-positions';
 
@@ -137,6 +140,10 @@ export class DashboardDataService {
         string,
         { fingerprint: string; items: DashboardFavoriteItem[] }
     >();
+    private readonly m3uFavoriteRevisions = new Map<string, number>();
+    private readonly m3uFavoriteLoads = new M3uFavoriteLoadCoalescer<
+        DashboardFavoriteItem[]
+    >();
 
     private readonly m3uGlobalFavorites = computed<DashboardFavoriteItem[]>(
         () => {
@@ -150,6 +157,8 @@ export class DashboardDataService {
             return all;
         }
     );
+    /** Counts profile switches; a load that started before one is dropped. */
+    private readonly profileEpoch = signal(0);
     private readonly globalRecentLoadingState = signal(true);
     private readonly globalRecentLoadedState = signal(false);
     // The portal history read, from SQLite or (PWA) the Xtream data source;
@@ -225,7 +234,7 @@ export class DashboardDataService {
                 ),
                 {
                     stalker: this.translateText(
-                        'WORKSPACE.DASHBOARD.STALKER_PORTAL'
+                        'WORKSPACE.SHELL.STALKER_PORTAL'
                     ),
                     m3u: this.translateText('WORKSPACE.DASHBOARD.M3U'),
                 }
@@ -300,6 +309,7 @@ export class DashboardDataService {
             ),
         positionsLoadedFor: this.playbackPositionPlaylistIds,
         positionReloads: this.playbackPositionsReloads,
+        profileEpoch: this.profileEpoch,
     });
 
     readonly continueWatchingSettled = this.continueWatching.settled;
@@ -322,44 +332,10 @@ export class DashboardDataService {
     private storedPlaybackPositionForItem(
         item: PortalActivityItem
     ): PlaybackPositionData | null {
-        // The progress model, not the routing type: a Stalker embedded-VOD
-        // row routes as a movie but tracks episodes under its parent id,
-        // and a `vod` lookup for it finds nothing.
-        const watchKind = resolvePortalActivityWatchKind(item);
-        if (!watchKind) {
-            return null;
-        }
-        const xtreamId =
-            typeof item.xtream_id === 'number'
-                ? item.xtream_id
-                : Number(item.xtream_id);
-        if (!Number.isFinite(xtreamId)) {
-            return null;
-        }
-
-        if (watchKind === 'movie') {
-            const key = playbackPositionMapKey(
-                item.playlist_id,
-                xtreamId,
-                'vod'
-            );
-            return this.playbackPositionMaps().byContent.get(key) ?? null;
-        }
-
-        // Series recent_items rows carry either the series id (the series
-        // landing page writes the series itself) or, for direct-play flows,
-        // the episode id. Match both shapes through keyed maps so card renders
-        // do not scan every saved playback position.
-        const episodePosition =
-            this.playbackPositionMaps().byContent.get(
-                playbackPositionMapKey(item.playlist_id, xtreamId, 'episode')
-            ) ?? null;
-        const seriesPosition =
-            this.playbackPositionMaps().newestBySeries.get(
-                seriesPlaybackPositionMapKey(item.playlist_id, xtreamId)
-            ) ?? null;
-        // Episode and series ids can collide; parent ownership beats recency.
-        return seriesPosition ?? episodePosition;
+        return storedDashboardPlaybackPositionForItem(
+            this.playbackPositionMaps(),
+            item
+        );
     }
 
     /**
@@ -383,7 +359,8 @@ export class DashboardDataService {
                 ? emptyDashboardPlaybackPositionMaps()
                 : await loadDashboardPlaybackPositions(
                       this.playbackPositions,
-                      playlistIds
+                      playlistIds,
+                      this.globalRecentItems()
                   );
 
         if (generation !== this.playbackPositionsLoadGeneration) {
@@ -402,7 +379,7 @@ export class DashboardDataService {
             this.playlists().map((playlist) =>
                 this.stalkerMetadata.project(playlist)
             ),
-            this.translateText('WORKSPACE.DASHBOARD.STALKER_PORTAL')
+            this.translateText('WORKSPACE.SHELL.STALKER_PORTAL')
         );
     });
 
@@ -432,6 +409,26 @@ export class DashboardDataService {
     });
 
     constructor() {
+        const membership = inject(
+            FavoriteChannelMembershipEvents
+        ).changed$.subscribe((change) => {
+            if (change.sourceType !== 'm3u') return;
+            const id = change.playlistId;
+            this.m3uFavoriteRevisions.set(
+                id,
+                (this.m3uFavoriteRevisions.get(id) ?? 0) + 1
+            );
+            // The optimistic store update can precede the SQLite write.
+            // Its acknowledgement retires even an in-flight cached read.
+            if (this.favoritesAutoRefreshEnabled())
+                void this.reloadPlaylistBackedGlobalFavorites();
+        });
+        inject(DestroyRef).onDestroy(() => membership.unsubscribe());
+        const reset = () => this.resetForProfileSwitch();
+        window.addEventListener('iptvnator-profile-switched', reset);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', reset)
+        );
         const refreshHistory = () => void this.reloadGlobalRecentItems();
         window.addEventListener('iptvnator-history-changed', refreshHistory);
         inject(DestroyRef).onDestroy(() =>
@@ -521,7 +518,29 @@ export class DashboardDataService {
 
     readonly quickRecent = computed(() => this.recentPlaylists().slice(0, 4));
 
+    /** Nothing of the previous profile stays on screen, or counts as loaded, while the reloads run. */
+    private resetForProfileSwitch(): void {
+        this.profileEpoch.update((epoch) => epoch + 1);
+        this.xtreamGlobalRecentItems.set([]);
+        this.xtreamGlobalFavorites.set([]);
+        this.m3uPlaylistFavoritesMap.set(new Map());
+        this.m3uFavoritesCache.clear();
+        this.m3uFavoriteLoads.clear([]);
+        this.m3uFavoriteRevisions.clear();
+        this.playbackPositionsLoadGeneration++;
+        this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
+        this.playbackPositionPlaylistIds.set(null);
+        this.globalRecentLoadedState.set(false);
+        this.globalRecentDbLoadedState.set(false);
+        this.globalRecentLoadingState.set(true);
+        this.globalFavoritesLoadedState.set(false);
+        this.xtreamGlobalFavoritesLoadedState.set(false);
+        this.playlistBackedGlobalFavoritesLoadedState.set(false);
+        this.globalFavoritesLoadingState.set(true);
+    }
+
     async reloadGlobalRecentItems(): Promise<void> {
+        const epoch = this.profileEpoch();
         if (!this.globalRecentLoaded()) {
             this.globalRecentLoadingState.set(true);
         }
@@ -529,15 +548,15 @@ export class DashboardDataService {
         if (!this.hasPortalActivityStorage || this.history.active()) {
             try {
                 const recentItems = await this.loadPwaXtreamGlobalRecentItems();
-                this.xtreamGlobalRecentItems.set(recentItems);
+                if (epoch === this.profileEpoch())
+                    this.xtreamGlobalRecentItems.set(recentItems);
             } catch (err) {
                 console.warn(
                     '[DashboardData] Failed to reload PWA recent items',
                     err
                 );
             } finally {
-                this.globalRecentDbLoadedState.set(true);
-                this.finishInitialGlobalRecentLoadIfReady();
+                this.finishRecentLoad(epoch);
             }
             return;
         }
@@ -547,17 +566,25 @@ export class DashboardDataService {
             const normalized = recentItems.map((item) =>
                 mapDbRecentToItem(item)
             );
-            this.xtreamGlobalRecentItems.set(normalized);
+            if (epoch === this.profileEpoch())
+                this.xtreamGlobalRecentItems.set(normalized);
         } catch (err) {
+            if (epoch !== this.profileEpoch()) return;
             console.warn(
                 '[DashboardData] Failed to reload global recent items',
                 err
             );
             this.xtreamGlobalRecentItems.set([]);
         } finally {
-            this.globalRecentDbLoadedState.set(true);
-            this.finishInitialGlobalRecentLoadIfReady();
+            this.finishRecentLoad(epoch);
         }
+    }
+
+    /** A load that began before a profile switch must not mark the new profile's data as loaded. */
+    private finishRecentLoad(epoch: number): void {
+        if (epoch !== this.profileEpoch()) return;
+        this.globalRecentDbLoadedState.set(true);
+        this.finishInitialGlobalRecentLoadIfReady();
     }
 
     async reloadGlobalFavorites(): Promise<void> {
@@ -567,13 +594,16 @@ export class DashboardDataService {
             this.playlistBackedGlobalFavoritesLoadedState.set(false);
         }
 
+        const epoch = this.profileEpoch();
         const xtreamReload = this.reloadXtreamGlobalFavorites().finally(() => {
+            if (epoch !== this.profileEpoch()) return;
             this.xtreamGlobalFavoritesLoadedState.set(true);
             this.finishInitialGlobalFavoritesLoadIfReady();
         });
         const m3uReload = this.reloadPlaylistBackedGlobalFavorites();
 
         await Promise.all([xtreamReload, m3uReload]);
+        if (epoch !== this.profileEpoch()) return;
         if (
             this.playlistsLoaded() &&
             !this.playlistBackedGlobalFavoritesLoadedState()
@@ -643,9 +673,11 @@ export class DashboardDataService {
     }
 
     private async reloadXtreamGlobalFavorites(): Promise<void> {
+        const epoch = this.profileEpoch();
         if (this.favoriteSync.active() || !this.hasPortalActivityStorage) {
             const favorites = await this.loadPwaXtreamGlobalFavorites();
-            this.xtreamGlobalFavorites.set(favorites);
+            if (epoch === this.profileEpoch())
+                this.xtreamGlobalFavorites.set(favorites);
             return;
         }
 
@@ -654,8 +686,10 @@ export class DashboardDataService {
             const normalized = favorites.map((item) =>
                 mapDbFavoriteToItem(item)
             );
-            this.xtreamGlobalFavorites.set(normalized);
+            if (epoch === this.profileEpoch())
+                this.xtreamGlobalFavorites.set(normalized);
         } catch (err) {
+            if (epoch !== this.profileEpoch()) return;
             console.warn(
                 '[DashboardData] Failed to reload global favorites',
                 err
@@ -760,8 +794,9 @@ export class DashboardDataService {
     }
 
     private async reloadPlaylistBackedGlobalFavorites(): Promise<void> {
+        const epoch = this.profileEpoch();
         const loaded = await this.refreshPlaylistBackedGlobalFavorites();
-        if (!loaded) {
+        if (!loaded || epoch !== this.profileEpoch()) {
             return;
         }
 
@@ -779,6 +814,7 @@ export class DashboardDataService {
     }
 
     private async reloadM3uGlobalFavorites(): Promise<void> {
+        const epoch = this.profileEpoch();
         const m3uPlaylists = this.playlists().filter(
             (playlist) =>
                 !playlist.serverUrl &&
@@ -820,6 +856,7 @@ export class DashboardDataService {
         // longer pins the rest behind a Promise.all on the slowest one.
         await Promise.all(
             m3uPlaylists.map(async (playlist) => {
+                const revision = this.m3uFavoriteRevisions.get(playlist._id);
                 let items: DashboardFavoriteItem[];
                 try {
                     items = await this.loadM3uPlaylistFavorites(playlist);
@@ -832,6 +869,11 @@ export class DashboardDataService {
                     items = [];
                 }
 
+                if (
+                    epoch !== this.profileEpoch() ||
+                    revision !== this.m3uFavoriteRevisions.get(playlist._id)
+                )
+                    return;
                 this.m3uPlaylistFavoritesMap.update((prev) => {
                     const next = new Map(prev);
                     next.set(playlist._id, items);
@@ -1102,6 +1144,18 @@ export class DashboardDataService {
             return cached.items;
         }
 
+        return this.m3uFavoriteLoads.run(
+            playlistMeta._id,
+            fingerprint,
+            cached !== undefined,
+            () => this.readM3uPlaylistFavorites(playlistMeta, fingerprint)
+        );
+    }
+
+    private async readM3uPlaylistFavorites(
+        playlistMeta: PlaylistMeta,
+        fingerprint: string
+    ): Promise<DashboardFavoriteItem[]> {
         const fastPathItems =
             await this.loadM3uPlaylistFavoritesFromResolvedChannels(
                 playlistMeta,
@@ -1128,11 +1182,7 @@ export class DashboardDataService {
             : [];
 
         if (favorites.length === 0) {
-            this.m3uFavoritesCache.set(playlistMeta._id, {
-                fingerprint,
-                items: [],
-            });
-            return [];
+            return this.cacheM3uFavorites(playlistMeta, fingerprint, []);
         }
 
         const items: Channel[] = Array.isArray(playlist?.playlist?.items)
@@ -1183,17 +1233,16 @@ export class DashboardDataService {
             []
         );
 
-        this.m3uFavoritesCache.set(playlistMeta._id, {
-            fingerprint,
-            items: computedItems,
-        });
-        return computedItems;
+        return this.cacheM3uFavorites(playlistMeta, fingerprint, computedItems);
     }
 
     private async loadM3uPlaylistFavoritesFromResolvedChannels(
         playlistMeta: PlaylistMeta,
         fingerprint: string
     ): Promise<DashboardFavoriteItem[] | null> {
+        // SQLite membership belongs to Default; scoped projections must win.
+        if (this.favoriteSync.active()) return null;
+
         let resolvedChannels: M3uFavoriteChannel[] | null;
         try {
             resolvedChannels = await firstValueFrom(
@@ -1225,10 +1274,16 @@ export class DashboardDataService {
                 )
             );
 
-        this.m3uFavoritesCache.set(playlistMeta._id, {
-            fingerprint,
-            items,
-        });
+        return this.cacheM3uFavorites(playlistMeta, fingerprint, items);
+    }
+
+    private cacheM3uFavorites(
+        playlist: PlaylistMeta,
+        fingerprint: string,
+        items: DashboardFavoriteItem[]
+    ): DashboardFavoriteItem[] {
+        if (fingerprint === this.buildM3uFavoritesFingerprint(playlist))
+            this.m3uFavoritesCache.set(playlist._id, { fingerprint, items });
         return items;
     }
 
@@ -1266,12 +1321,14 @@ export class DashboardDataService {
     private buildM3uFavoritesFingerprint(playlist: PlaylistMeta): string {
         // updateDate changes on refresh (channel list may have changed);
         // favorites JSON changes on add/remove. Together they cover every
-        // way the result could differ.
+        // way the result could differ. The profile epoch keeps a load that
+        // began before a profile switch from serving the next profile.
         const favoritesPart = JSON.stringify(playlist.favorites ?? []);
         const updatePart = String(
             playlist.updateDate ?? playlist.importDate ?? ''
         );
-        return `${updatePart}::${favoritesPart}`;
+        const revision = this.m3uFavoriteRevisions.get(playlist._id) ?? 0;
+        return `${this.profileEpoch()}::${revision}::${updatePart}::${favoritesPart}`;
     }
 
     private getM3uFavoriteTimestamp(playlist: PlaylistMeta): string | null {

@@ -67,7 +67,6 @@ Core implementation:
 10. `libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-xtream-import.service.ts`
 11. `libs/portal/shared/util/src/lib/navigation/portal-route.utils.ts`
 12. `libs/portal/shared/util/src/lib/navigation/portal-rail-links.ts`
-13. `libs/portal/shared/ui/src/lib/navigation/portal-rail-links.component.ts`
 
 ## Route Contract
 
@@ -116,6 +115,40 @@ Provider route integration:
 4. Workspace routes no longer rely on nested provider shell components for
    hidden local chrome.
 
+### Watched history
+
+The global Recently Viewed page opens on All sources by default. Its source
+switcher scopes both history and Watched. Watched is a fourth content tab beside
+Live TV, Movies and Series; it replaces the list inside the existing collection
+frame instead of inserting a rail above it. The header and source switcher stay
+visible. Live TV retains its full-height channel sidebar.
+
+Selecting Watched uses `view=watched` on the same route; existing links still
+open this tab. The tab mixes completed movies and series and opens their existing
+detail views. Returning from a detail preserves the selected tab, source scope,
+search and scroll position. Selecting another content tab returns to history.
+The projection reads retained history and saved playback positions only while
+Watched is selected. A series qualifies when a complete provider episode list
+confirms its run is finished; skipped episodes or an empty main season keep
+completion unknown without hiding a known next episode. Empty extras do not
+block completion. Legacy Xtream episode-keyed history resolves to its parent
+series, with matching parent progress taking precedence over colliding IDs.
+
+The history reads positions in bulk for the relevant playlists and shares the
+dashboard's [series list cache](workspace-dashboard.md#data-flow). Lazy Stalker
+parents with saved episodes additionally use the existing reset-aware series
+read, so a synced reset takes precedence over a legacy watched alias. Reset
+barriers remain available for reconciliation but do not count as played activity.
+The tab checks series in batches of twenty. Unknown progress or episode lists
+stay out of Watched. Search filters candidates before the lookup budget is
+applied. Sibling Stalker catalogs needed to resolve ambiguous progress come from
+scoped history and count toward that budget even when their titles do not match
+or their own progress is still unfinished.
+Profile switches clear the projection and reject late progress reads from the
+previous profile. List offsets are restored after loading; a new search or user
+interaction cancels a pending restoration.
+Existing provider progress IDs and backup formats remain unchanged.
+
 ## Shell Structure
 
 The shell is intentionally split into four persistent regions:
@@ -133,7 +166,11 @@ The shell is intentionally split into four persistent regions:
     3. Settings remains a persistent footer shortcut in the rail. In
        [server storage mode](pwa-self-hosted.md#server-storage-mode) a server
        status shortcut sits above it: its dot shows online, offline or
-       sign-in needed, and it opens Settings → Server.
+       sign-in needed, and it opens Settings → Server. With household
+       profiles on, a profile switcher button (the active profile's avatar,
+       a `mat-menu` of the others and "Manage profiles") sits between the
+       two; the app provides it through `PROFILE_SWITCHER`, and other hosts
+       render nothing.
     4. No brand mark: it only repeated the first workspace link (Dashboard,
        or Sources when the dashboard is off).
 2. Top header:
@@ -339,6 +376,7 @@ label (else the translated "Back"), whether Escape on the page runs it, and
 | Page | Registered by | Back runs | ≤640 px |
 | --- | --- | --- | --- |
 | Portal, collection, offline and recording details | `PortalDetailShellComponent` while `backAvailable()` | the host's `backClicked` | replaces the drawer toggle |
+| Watched history | `GlobalCollectionRouteComponent` while the Watched grid is open | history Back, with Recently Viewed as the parent | replaces the drawer toggle |
 | Xtream and Stalker Discover and actor pages | `DiscoverViewComponent`, `ActorViewComponent` | the route's history Back; parent: the catalog section Discover lists (`vod` for movies, `series` for TV), the portal's default section for actor | (no drawer) |
 | In-portal search, Xtream and Stalker | `SearchLayoutComponent` while `backAvailable()` and no inline detail replaces the results | history Back; parent: the portal's default section | (no drawer) |
 | Settings | `WorkspaceSettingsContextPanelComponent`, which exists exactly while the settings route shows | history Back; parent: the first workspace view (`WorkspaceStartupPreferencesService.resolveDashboardPath()`: the dashboard, or sources when it is hidden) | beside the drawer toggle |
@@ -496,27 +534,43 @@ The shell decides which secondary panel to show from the current route:
     1. `WorkspaceSettingsContextPanelComponent`
 5. Downloads sections
     1. `WorkspaceCollectionContextPanelComponent`
-6. `/workspace/global-favorites` on Live TV, once a folder exists
+6. `/workspace/global-favorites` on Live TV, once a folder exists, and on
+   Movies or Series, once a list exists
     1. `WorkspaceFavoriteFoldersPanelComponent`
 
 Favorite channel folders use the same context drawer on phones. The first folder
 action lives above the flat channel list and moves to the folder panel when it
 opens. All channels and Without folder use the same source and search filters
 as the list. The folder filter changes the rows available for browsing without
-changing the mounted player or its selection. Movies and Series have no folder
-panel, and returning to Live TV restores its folder within the page.
+changing the mounted player or its selection. Returning to Live TV restores its
+folder within the page.
+
+Movies and Series use the same panel for lists of favorite titles
+(`kind: 'lists'`). A title can be in several lists, so the panel filters the
+grid and never moves a title: All movies or All series, Not in a list, then the
+user's lists, with counts for the tab on screen. The grid's bookmark button
+opens a menu of checkboxes that save on click, plus New list. The view belongs
+to the grid tab and clears only its own kind of panel state, so the Live TV
+folders and the lists never remove each other's panel. Both kinds share the
+panel's fold state.
 
 Right-clicking a user-created folder opens its rename and delete actions. The
 menu targets that folder without selecting it. If a deleted folder was active,
 the list switches to Without folder, or returns to the flat list if it was the
 last folder. The deleted folder's channels stay in Favorites.
 
-On global Favorites Live TV, the expanded channel list owns the collection
-title, actions, and content tabs, so playback starts at the top of its own
-pane. The folder panel and channel toolbar align their title rows. Channel
-rows stack the favorite and overflow actions. The list's overflow menu
-enters bulk selection, and finishing selection restores focus to that menu.
-When the list is collapsed, the collection header carries the restore button.
+The global Favorites header sits above the content and keeps its title,
+actions, and content tabs in place when switching tabs or folding the
+channel list. The desktop filters align to the right and use the viewport
+width for their row layout, irrespective of the folders panel's width.
+The header carries the list's restore button. Channel rows
+stack the favorite and overflow actions. The list's overflow menu enters
+bulk selection, and finishing selection restores focus to that menu.
+An empty This playlist scope offers All playlists in Favorites and Recently
+viewed. This also applies after removing the last saved movie or series while
+favorite folders are enabled. The actions remain available with the channel
+rail collapsed; the header keeps its restore button. On short screens the
+empty pane scrolls so both actions stay reachable.
 On desktop, the folders header has the same hide chevron as a portal's
 category panel. The show-folders chevron is at the start of the collection
 header, even while the channel list is folded. The two states are saved

@@ -20,6 +20,7 @@ import type {
     DownloadItemActionType,
 } from './download-actions';
 import type { DownloadListItemViewModel } from './download-manager.viewmodel';
+import { downloadErrorReasonKey } from './download-error-reason';
 import { DownloadSourceMenuHeaderComponent } from './download-source-menu-header.component';
 
 type DownloadProgressMode = 'determinate' | 'indeterminate';
@@ -218,5 +219,10 @@ export class DownloadQueueComponent {
 
     formatBytes(bytes: number | undefined): string {
         return formatDownloadBytes(bytes);
+    }
+
+    /** A translated reason; the stored failure text is never rendered. */
+    errorReasonKey(item: DownloadItem): string | null {
+        return downloadErrorReasonKey(item.errorMessage);
     }
 }

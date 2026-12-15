@@ -1,6 +1,6 @@
 import { MonoTypeOperatorFunction, Observable, of } from 'rxjs';
 import { finalize, shareReplay, tap } from 'rxjs/operators';
-import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { EpgProgram, epgProviderClockMs } from '@iptvnator/shared/interfaces';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 
 export interface CachedProgram {
@@ -11,6 +11,20 @@ export interface CachedProgram {
 }
 
 const CACHE_TTL_MS = 60000;
+
+/**
+ * Fresh: inside the TTL, and its programme has not ended yet on the provider
+ * clock. A list that refreshes at a programme boundary must not get the
+ * programme that just ended back from an entry stored seconds before it.
+ */
+function isFresh(cached: CachedProgram, now: number): boolean {
+    if (now - cached.timestamp >= CACHE_TTL_MS) return false;
+    const stop = cached.program ? Date.parse(cached.program.stop) : NaN;
+    return (
+        !Number.isFinite(stop) ||
+        stop > epgProviderClockMs(now, cached.offsetMinutes)
+    );
+}
 
 /**
  * The 60 s "currently airing" memory behind every lookup in `EpgService`,
@@ -75,7 +89,7 @@ export class EpgProgramCache {
         }
 
         if (
-            Date.now() - cached.timestamp >= CACHE_TTL_MS ||
+            !isFresh(cached, Date.now()) ||
             cached.offsetMinutes !== this.offsetMinutes()
         ) {
             this.programs.delete(cacheKey);
@@ -101,9 +115,7 @@ export class EpgProgramCache {
     /** Unexpired entry without the scope/offset checks `get` applies. */
     getFresh(cacheKey: string, now: number): CachedProgram | undefined {
         const cached = this.programs.get(cacheKey);
-        return cached && now - cached.timestamp < CACHE_TTL_MS
-            ? cached
-            : undefined;
+        return cached && isFresh(cached, now) ? cached : undefined;
     }
 
     /** The cached answer, an in-flight one, else one started from `fetch`. */

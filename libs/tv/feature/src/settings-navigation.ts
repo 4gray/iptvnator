@@ -11,6 +11,7 @@ export const settingsCategories = [
     ['playback', 'Playback', 'Autoplay next episode'],
     ['metadata', 'Metadata · TMDB', 'Artwork & descriptions'],
     ['remote', 'Your remote', 'Buttons & navigation'],
+    ['diagnostics', 'Diagnostics', 'Activity log'],
     ['about', 'About', 'Version & device information'],
 ] as const;
 export type SettingsCategory = (typeof settingsCategories)[number][0];

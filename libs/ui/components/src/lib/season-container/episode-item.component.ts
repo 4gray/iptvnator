@@ -8,7 +8,7 @@ import {
     signal,
 } from '@angular/core';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, type MatMenuPanel } from '@angular/material/menu';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -38,6 +38,13 @@ export type EpisodeItemLayout = 'list' | 'grid';
  * ones a progress bar and the time left; there is no bar on a watched one.
  * A season without any stills or plots renders `bare` rows: no thumbnail,
  * no description, the check or a 72px bar inline after the meta.
+ *
+ * Hosts other than the season container (the offline download detail)
+ * reuse it: they hide the watch actions, project
+ * facts after the meta (`[episodeItemMeta]`) and actions before "…"
+ * (`[episodeItemActions]`), and may hand over their own "…" menu, declared
+ * inside the item (`[episodeItemMenu]`) so list rows stay adjacent. Without
+ * a provided `SeasonDownloadPresenter` the download action is absent.
  */
 @Component({
     selector: 'app-episode-item',
@@ -66,7 +73,9 @@ export type EpisodeItemLayout = 'list' | 'grid';
 })
 export class EpisodeItemComponent {
     private readonly translate = inject(TranslateService);
-    readonly downloadPresenter = inject(SeasonDownloadPresenter);
+    readonly downloadPresenter = inject(SeasonDownloadPresenter, {
+        optional: true,
+    });
 
     readonly episode = input.required<XtreamSerieEpisode>();
     readonly layout = input<EpisodeItemLayout>('list');
@@ -83,6 +92,14 @@ export class EpisodeItemComponent {
      * thumbnail or description, the watched check or progress inline.
      */
     readonly bare = input(false);
+    /** Mark watched / unwatched; off where no watch progress is kept. */
+    readonly showWatchedToggle = input(true);
+    /** The "Episode info" menu entry. */
+    readonly showInfoAction = input(true);
+    /** Shown instead of `episode_num`, e.g. for an unknown number. */
+    readonly numberLabel = input<string | null>(null);
+    /** Replaces the built-in "…" menu (play from start, info). */
+    readonly moreMenu = input<MatMenuPanel | null>(null);
 
     readonly played = output<void>();
     readonly restartRequested = output<void>();
@@ -100,6 +117,10 @@ export class EpisodeItemComponent {
     );
     readonly timeLabel = computed(() =>
         episodeTimeLabel(this.info(), this.position())
+    );
+
+    readonly displayNumber = computed(
+        () => this.numberLabel() ?? String(this.episode().episode_num)
     );
 
     private readonly failedStill = signal<string | null>(null);

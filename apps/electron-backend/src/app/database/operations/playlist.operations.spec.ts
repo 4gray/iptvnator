@@ -13,7 +13,8 @@ import type { AppDatabase } from '../database.types';
 function createPlaylistFavoriteChannelsDbMock(row: unknown | null) {
     const limit = jest.fn().mockResolvedValue(row ? [row] : []);
     const where = jest.fn().mockReturnValue({ limit });
-    const from = jest.fn().mockReturnValue({ where });
+    const leftJoin = jest.fn().mockReturnValue({ where });
+    const from = jest.fn().mockReturnValue({ leftJoin, where });
     const select = jest.fn().mockReturnValue({ from });
 
     return {
@@ -53,7 +54,7 @@ function runPlaylistUpdateScenario(scenario: string): unknown {
         const statements = [
             ...__databaseConnectionTestHooks.createTableStatements,
             ...__databaseConnectionTestHooks.columnMigrationStatements,
-        ].filter((statement) => /TABLE IF NOT EXISTS playlists\\b|ALTER TABLE playlists\\b/.test(statement));
+        ].filter((statement) => /TABLE IF NOT EXISTS playlist(s|_payloads|_document_meta)\\b|ALTER TABLE playlists\\b/.test(statement));
         for (const statement of statements) {
             try { sqlite.exec(statement); } catch { /* column already in the base table */ }
         }
@@ -475,6 +476,70 @@ describe('playlist.operations', () => {
         ]);
     });
 
+    it('maps the extracted Stalker connection fields onto metadata', async () => {
+        const stalkerRow = (id: string, stalkerConnection: string | null) => ({
+            id,
+            name: id,
+            type: 'stalker',
+            macAddress: '00:1A:79:00:00:01',
+            portalUrl: 'http://portal.example.com/portal.php',
+            stalkerConnection,
+        });
+        const from = jest.fn().mockResolvedValue([
+            stalkerRow(
+                'token',
+                JSON.stringify({
+                    isFullStalkerPortal: 'true',
+                    stalkerSerialNumber: 'SYNTHETICSN01',
+                    stalkerDeviceId1: null,
+                })
+            ),
+            stalkerRow(
+                'token-free',
+                JSON.stringify({ isFullStalkerPortal: 'false' })
+            ),
+            stalkerRow('legacy', JSON.stringify({ isFullStalkerPortal: null })),
+            stalkerRow('unreadable', null),
+        ]);
+        const db = {
+            select: jest.fn().mockReturnValue({ from }),
+        } as unknown as AppDatabase;
+
+        const metas = (await getAppPlaylistMetas(db)) as Record<
+            string,
+            unknown
+        >[];
+
+        expect(metas[0]).toMatchObject({
+            isFullStalkerPortal: true,
+            stalkerSerialNumber: 'SYNTHETICSN01',
+        });
+        expect(metas[0]).not.toHaveProperty('stalkerDeviceId1');
+        expect(metas[1]).toMatchObject({ isFullStalkerPortal: false });
+        expect(metas[2]).not.toHaveProperty('isFullStalkerPortal');
+        expect(metas[3]).not.toHaveProperty('isFullStalkerPortal');
+    });
+
+    it('keeps the Stalker portal mode and device identity in metadata', () => {
+        const result = runPlaylistUpdateScenario(`
+            await upsertAppPlaylist(db, { _id: 'token-panel', macAddress: '00:1A:79:00:00:01', portalUrl: 'http://portal.example.com/portal.php', isFullStalkerPortal: true, stalkerSerialNumber: 'SYNTHETICSN01', stalkerDeviceId1: 'synthetic-device', stalkerToken: 'synthetic-session' });
+            await upsertAppPlaylist(db, { _id: 'token-free-panel', macAddress: '00:1A:79:00:00:02', portalUrl: 'http://portal.example.com/stalker_portal/c/', isFullStalkerPortal: false });
+            await upsertAppPlaylist(db, { _id: 'legacy-panel', macAddress: '00:1A:79:00:00:03', portalUrl: 'http://portal.example.com/portal.php' });
+            const metas = await getAppPlaylistMetas(db);
+            process.stdout.write(JSON.stringify(metas.map(row => ({ id: row._id, full: row.isFullStalkerPortal, serial: row.stalkerSerialNumber, device: row.stalkerDeviceId1, device2: row.stalkerDeviceId2, token: row.stalkerToken }))));
+        `);
+        expect(result).toEqual([
+            {
+                id: 'token-panel',
+                full: true,
+                serial: 'SYNTHETICSN01',
+                device: 'synthetic-device',
+            },
+            { id: 'token-free-panel', full: false },
+            { id: 'legacy-panel' },
+        ]);
+    });
+
     it('resolves M3U favorite channels in the worker without returning the full playlist payload', async () => {
         const firstChannel = {
             id: 'channel-1',
@@ -522,6 +587,57 @@ describe('playlist.operations', () => {
                 favoriteId: 'channel-1',
                 favoriteIndex: 1,
                 channel: firstChannel,
+            },
+        ]);
+    });
+
+    it('resolves all distinct favorites even when earlier entries share a favorited URL', async () => {
+        const firstCopy = {
+            id: 'ch-a-1',
+            name: 'Channel A Primary',
+            url: 'https://example.com/stream-a.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'a', name: 'Channel A', logo: '' },
+        };
+        const secondCopy = {
+            id: 'ch-a-2',
+            name: 'Channel A Backup',
+            url: 'https://example.com/stream-a.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'a', name: 'Channel A', logo: '' },
+        };
+        const secondFavorite = {
+            id: 'ch-b',
+            name: 'Channel B',
+            url: 'https://example.com/stream-b.m3u8',
+            group: { title: 'Live' },
+            tvg: { id: 'b', name: 'Channel B', logo: '' },
+        };
+        const { db } = createPlaylistFavoriteChannelsDbMock({
+            id: 'playlist-dup',
+            favorites: JSON.stringify([
+                'https://example.com/stream-a.m3u8',
+                'https://example.com/stream-b.m3u8',
+            ]),
+            payload: JSON.stringify({
+                playlist: {
+                    items: [firstCopy, secondCopy, secondFavorite],
+                },
+            }),
+        });
+
+        await expect(
+            getAppPlaylistFavoriteChannels(db, 'playlist-dup')
+        ).resolves.toEqual([
+            {
+                favoriteId: 'https://example.com/stream-a.m3u8',
+                favoriteIndex: 0,
+                channel: firstCopy,
+            },
+            {
+                favoriteId: 'https://example.com/stream-b.m3u8',
+                favoriteIndex: 1,
+                channel: secondFavorite,
             },
         ]);
     });

@@ -19,7 +19,7 @@
     max-width: 56%;
     max-height: 76px;
     object-fit: contain;
-    padding: 8px 12px;
+    padding: var(--app-space-2) var(--app-space-3);
     border-radius: 10px;
     background: $surface-1;
 }
@@ -28,11 +28,11 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
     font-family: $font-mono;
     font-size: var(--app-text-xs);
     color: $text-tertiary;
-    margin-bottom: 10px;
+    margin-bottom: var(--app-space-2-5);
 }
 
 .epg-dialog__dot {
@@ -54,14 +54,14 @@
 .epg-dialog__tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin: 0 0 20px;
+    gap: var(--app-space-2);
+    margin: 0 0 var(--app-space-5);
 }
 
 .epg-dialog__tag {
     display: inline-flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     padding: 7px 11px;
     border-radius: 8px;
     background: $surface-2;
@@ -92,11 +92,11 @@
 .epg-dialog__tools {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--app-space-2-5);
 }
 
 .epg-dialog__note {
-    margin: 0 0 12px;
+    margin: 0 0 var(--app-space-3);
     font-size: var(--app-text-sm);
     color: $text-tertiary;
 }
@@ -119,7 +119,7 @@
         .mat-mdc-button-base {
             height: auto;
             min-height: 40px;
-            padding-block: 8px;
+            padding-block: var(--app-space-2);
             white-space: normal;
         }
     }

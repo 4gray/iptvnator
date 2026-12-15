@@ -50,7 +50,7 @@ const labels = 'WORKSPACE.FAVORITE_FOLDERS.';
         <button data-favorite-folder-create>Create folder</button>
         <button data-favorite-folder-drawer-toggle>Open folder drawer</button>
         <button data-favorite-folder-hide>Hide folders</button>
-        <button data-test-id="favorite-show-folders">Show folders</button>
+        <button data-favorite-folder-show>Show folders</button>
         <button data-test-id="favorite-folder-heading">Channel list</button>
         <button data-test-id="favorite-folder-actions">Folder actions</button>
         <button data-favorite-folder-row="news">News</button>
@@ -116,9 +116,7 @@ describe('favorite folders view', () => {
     const originalElementFromPoint = document.elementFromPoint;
     const originalCss = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
     const desktopQuery = '(min-width: 641px) and (pointer: fine)';
-    const phoneQuery = '(max-width: 640px)';
     let desktopMedia: MediaQueryList;
-    let phoneMedia: MediaQueryList;
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -126,10 +124,7 @@ describe('favorite folders view', () => {
         assignments.set({});
         folded.set(false);
         desktopMedia = mediaQuery(true, desktopQuery);
-        phoneMedia = mediaQuery(false, phoneQuery);
-        window.matchMedia = jest.fn((query) =>
-            query === desktopQuery ? desktopMedia : phoneMedia
-        );
+        window.matchMedia = jest.fn(() => desktopMedia);
         document.elementFromPoint = jest.fn();
         Object.defineProperty(globalThis, 'CSS', {
             configurable: true,
@@ -475,7 +470,7 @@ describe('favorite folders view', () => {
     it('focuses the folder rail controls after toggling the panel', () => {
         folders.set([news]);
         fixture.detectChanges();
-        const show = focusable('[data-test-id="favorite-show-folders"]');
+        const show = focusable('[data-favorite-folder-show]');
         const hide = focusable('[data-favorite-folder-hide]');
         const sidebarToggle = focusable('.collection-sidebar-toggle');
 
@@ -559,9 +554,8 @@ describe('favorite folders view', () => {
         expect(store.move).toHaveBeenCalledTimes(1);
     });
 
-    it('updates drag eligibility and phone layout when the media queries change', () => {
+    it('updates drag eligibility when the desktop media query changes', () => {
         const stopDesktop = jest.spyOn(desktopMedia, 'removeEventListener');
-        const stopPhone = jest.spyOn(phoneMedia, 'removeEventListener');
         folders.set([news]);
         fixture.detectChanges();
         const event = new MouseEvent('mousemove');
@@ -569,15 +563,10 @@ describe('favorite folders view', () => {
         view.startDrag(evening);
         expect(view.destinationAt(event)).toBe(news.id);
         expect(view.canDragToFolder()).toBe(true);
-        expect(view.phoneLayout()).toBe(false);
 
         desktopMedia.dispatchEvent(
             Object.assign(new Event('change'), { matches: false })
         );
-        phoneMedia.dispatchEvent(
-            Object.assign(new Event('change'), { matches: true })
-        );
-        expect(view.phoneLayout()).toBe(true);
         expect(view.canDragToFolder()).toBe(false);
         expect(view.destinationAt(event)).toBeNull();
 
@@ -586,7 +575,6 @@ describe('favorite folders view', () => {
             'change',
             expect.any(Function)
         );
-        expect(stopPhone).toHaveBeenCalledWith('change', expect.any(Function));
     });
 
     it('keeps channels outside a reordered folder in their original positions', () => {
@@ -603,6 +591,31 @@ describe('favorite folders view', () => {
             unavailable,
         ]);
         expect(host.items()).toEqual(favorites);
+    });
+
+    it('drops the folder selection and ignores the outgoing profile’s pending load', async () => {
+        folders.set([news]);
+        fixture.detectChanges();
+        panelState().onSelect(news.id);
+        view.beginSelection();
+        view.toggleSelected(morning.uid);
+        let rejectOld!: (reason: Error) => void;
+        store.load.mockReturnValueOnce(
+            new Promise((_, reject) => (rejectOld = reject))
+        );
+        const pending = view.load();
+        await Promise.resolve();
+
+        view.resetForProfile();
+        expect(view.currentFolder()).toBeUndefined();
+        expect(view.selectionMode()).toBe(false);
+        expect(view.selectedUids().size).toBe(0);
+        rejectOld(new Error('Outgoing load failed'));
+        await pending;
+        expect(error).not.toHaveBeenCalled();
+        expect(view.isLoading()).toBe(true);
+        await view.load();
+        expect(view.isLoading()).toBe(false);
     });
 
     it('reports folder-load failures and skips the store on the disabled surface', async () => {

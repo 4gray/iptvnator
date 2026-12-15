@@ -11,6 +11,7 @@ export function localActivityPosition(
             : undefined,
     };
     delete local.activitySessionId;
+    delete local.personalScope;
     delete local.activityAction;
     if (local.watched) {
         const duration =

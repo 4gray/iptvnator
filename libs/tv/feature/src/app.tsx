@@ -27,6 +27,8 @@ import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
 import { NativePlayerView } from './native-player-view';
 import { useTvRemote } from './use-tv-remote';
+import { useBackendUnavailable } from './use-backend-unavailable';
+import { ConnectionAlerts } from './connection-alerts';
 import { PersonPage } from './person-page';
 import type { FilmographyMemory } from './use-filmography-search';
 export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
@@ -38,6 +40,14 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     });
     const video = useRef<HTMLVideoElement>(null);
     const tv = useTv(video);
+    const backendUnavailable = useBackendUnavailable({
+        enabled: tv.connectionEnabled,
+        connecting: tv.connecting,
+        backendConnected: tv.backend.connected,
+        providerReady: tv.ready > 0,
+        server: tv.data.backend,
+        retry: tv.retryConnection,
+    });
     const detailSeason = useDetailSeason(tv.route);
     const seriesDetails = useSeriesDetails(tv);
     const homeActions = useSourceActions(tv, seriesDetails);
@@ -116,6 +126,10 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
         tv.fullscreen,
         !!overlay.panel || (element?.paused ?? true)
     );
+    const openSources = () => {
+        homeActions.leave();
+        tv.navigate('sources');
+    };
     return (
         <div
             class={`tv-app ${tv.data.layout}`}
@@ -199,25 +213,16 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                         <button onClick={metadata.retry}>Retry metadata</button>
                     </div>
                 ) : null}
-                {tv.error ? (
-                    <div role="alert" class="error">
-                        <span>{tv.error}</span>
-                        {tv.errorRetry ? (
-                            <button onClick={tv.errorRetry}>
-                                {tv.errorRetryLabel}
-                            </button>
-                        ) : null}
-                        <button onClick={() => tv.setError('')}>Dismiss</button>
-                        <button
-                            onClick={() => {
-                                homeActions.leave();
-                                tv.navigate('sources');
-                            }}
-                        >
-                            Edit sources
-                        </button>
-                    </div>
-                ) : null}
+                <ConnectionAlerts
+                    backendError={backendUnavailable.error}
+                    retryBackend={backendUnavailable.tryAgain}
+                    openBackendSources={openSources}
+                    error={tv.error}
+                    retryError={tv.errorRetry}
+                    retryErrorLabel={tv.errorRetryLabel}
+                    dismissError={() => tv.setError('')}
+                    editSources={openSources}
+                />
                 {!tv.fullscreen ? (
                     <ProgressSaveNotice
                         notice={tv.progressSaveNotice}

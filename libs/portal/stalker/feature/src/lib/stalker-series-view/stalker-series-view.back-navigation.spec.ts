@@ -11,9 +11,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     buildStalkerSelectedVodItem,
-    StalkerStore,
     StalkerEpisodeResolver,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { TmdbEnrichmentService } from '@iptvnator/services';
 import { EMPTY, of } from 'rxjs';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';

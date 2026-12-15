@@ -12,18 +12,24 @@ import androidx.media3.common.util.Util;
 
 import org.tvshell.iptvnator.backend.Json;
 
+import java.io.IOException;
+import java.net.ProtocolException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
+import okhttp3.Call;
+import okhttp3.ConnectionPool;
 import okhttp3.Cookie;
 import okhttp3.CookieJar;
+import okhttp3.EventListener;
 import okhttp3.Headers;
 import okhttp3.HttpUrl;
+import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -69,6 +75,7 @@ final class NativePlaybackRequest {
             .putExtra("url", stream.toString())
             .putExtra("hls", hls)
             .putExtra("live", Boolean.TRUE.equals(request.get("live")))
+            .putExtra("requiresFreshStreamUrl", Boolean.TRUE.equals(request.get("requiresFreshStreamUrl")))
             .putExtra("captions", Boolean.TRUE.equals(request.get("captions")))
             .putExtra("position", positionMs(request.get("startTime")))
             .putExtra("volume", volume(request.get("volume"), 1f))
@@ -76,7 +83,7 @@ final class NativePlaybackRequest {
             .putExtra("headers", headers);
     }
 
-    static OkHttpClient client(HttpUrl stream, Bundle headers) {
+    static OkHttpClient client(HttpUrl stream, Bundle headers, TemporaryEntry entry) {
         Headers.Builder builder = new Headers.Builder();
         if (headers != null) {
             for (String name : headers.keySet()) {
@@ -87,7 +94,20 @@ final class NativePlaybackRequest {
         // The network interceptor runs for each redirect, segment and HLS key request.
         // Provider headers never become part of OkHttp's request for another origin.
         String initialCookies = headers == null ? null : headers.getString("cookie");
-        return HTTP.newBuilder().cookieJar(new PlaybackCookies(stream, initialCookies)).addNetworkInterceptor(chain -> {
+        OkHttpClient.Builder client = HTTP.newBuilder()
+            .cookieJar(new PlaybackCookies(stream, initialCookies));
+        if (entry != null) {
+            // Start the lease on a connection that did not outlive another playback.
+            client.connectionPool(new ConnectionPool())
+                .addInterceptor(entry).addNetworkInterceptor(entry::interceptNetwork)
+                .eventListener(new EventListener() {
+                    @Override
+                    public void requestHeadersEnd(Call call, Request request) {
+                        entry.recordSent(request);
+                    }
+                });
+        }
+        return client.addNetworkInterceptor(chain -> {
             Request request = chain.request();
             if (!sameOrigin(stream, request.url())) return chain.proceed(request);
             Request.Builder scoped = request.newBuilder();
@@ -96,6 +116,115 @@ final class NativePlaybackRequest {
             }
             return chain.proceed(scoped.build());
         }).build();
+    }
+
+    static final class TemporaryEntry implements Interceptor {
+        private static final long MANIFEST_LIMIT = 512 * 1024;
+        private final HttpUrl original;
+        private final boolean detectHls;
+        private final AtomicReference<Response> bufferedManifest = new AtomicReference<>();
+        private volatile boolean entrySent;
+        private volatile HttpUrl redirected;
+        private volatile boolean replayManifest;
+        private volatile boolean reopenRejected;
+
+        TemporaryEntry(HttpUrl original, boolean detectHls) {
+            this.original = withoutFragment(original);
+            this.detectHls = detectHls;
+        }
+
+        boolean wouldReopen(Uri requested) {
+            HttpUrl url = HttpUrl.parse(requested.toString());
+            return entrySent && redirected == null && url != null && isOriginal(url);
+        }
+
+        private boolean isOriginal(HttpUrl url) {
+            return original.equals(withoutFragment(url));
+        }
+
+        private static HttpUrl withoutFragment(HttpUrl url) {
+            return url.fragment() == null ? url : url.newBuilder().fragment(null).build();
+        }
+
+        private static final class EntryAttempt {
+            private boolean sent;
+        }
+
+        private void recordSent(Request request) {
+            if (isOriginal(request.url())) {
+                entrySent = true;
+                EntryAttempt attempt = request.tag(EntryAttempt.class);
+                if (attempt != null) attempt.sent = true;
+            }
+        }
+
+        private Response interceptNetwork(Chain chain) throws IOException {
+            Request request = chain.request();
+            EntryAttempt attempt = request.tag(EntryAttempt.class);
+            if (isOriginal(request.url()) && (redirected != null
+                || (attempt != null ? attempt.sent : entrySent))) {
+                reopenRejected = true;
+                // Only a new call starting at a direct entry may make another range read.
+                throw new ProtocolException("Cannot resend temporary playback entry");
+            }
+            return chain.proceed(request);
+        }
+
+        boolean reopenRejected() {
+            return reopenRejected;
+        }
+
+        HttpUrl prepareHlsManifest() {
+            replayManifest = true;
+            HttpUrl knownDestination = redirected;
+            if (knownDestination != null) return knownDestination;
+            if (bufferedManifest.get() == null) return null;
+            return original;
+        }
+
+        @Override
+        public Response intercept(Chain chain) throws IOException {
+            Request request = chain.request();
+            if (replayManifest) {
+                Response manifest = bufferedManifest.get();
+                if (manifest != null && withoutFragment(manifest.request().url()).equals(withoutFragment(request.url()))
+                    && bufferedManifest.compareAndSet(manifest, null)) {
+                    return manifest.newBuilder().request(request).build();
+                }
+            }
+            if (!isOriginal(request.url())) return chain.proceed(request);
+            HttpUrl knownDestination = redirected;
+            Request.Builder outgoing = request.newBuilder();
+            if (knownDestination == null) outgoing.tag(EntryAttempt.class, new EntryAttempt());
+            else outgoing.url(knownDestination);
+            Response response = chain.proceed(outgoing.build());
+            HttpUrl destination = withoutFragment(response.request().url());
+            if (response.isSuccessful() && !original.equals(destination)
+                && destination.username().isEmpty() && destination.password().isEmpty()) {
+                // Subsequent Media3 range requests still use the entry as their source URI.
+                redirected = destination;
+            }
+            if (detectHls && !replayManifest && response.code() == 200
+                && (original.equals(destination) || destination.equals(redirected))
+                && response.body() != null) {
+                try {
+                    bufferManifest(response);
+                } catch (IOException error) {
+                    response.close();
+                    throw error;
+                }
+            }
+            return response;
+        }
+
+        private void bufferManifest(Response response) throws IOException {
+            String prefix = response.peekBody(10).string();
+            if (!prefix.startsWith("#EXTM3U")) return;
+            ResponseBody body = response.peekBody(MANIFEST_LIMIT + 1);
+            if (body.contentLength() <= MANIFEST_LIMIT) {
+                bufferedManifest.set(response.newBuilder().body(body).build());
+            }
+        }
     }
 
     private static boolean sameOrigin(HttpUrl origin, HttpUrl url) {
@@ -149,12 +278,8 @@ final class NativePlaybackRequest {
         // Called only for a validated request. Keep the stream URL and headers out of saved state here.
         Object checkpoint = ((Map<?, ?>) payload).get("checkpoint");
         if (!(checkpoint instanceof Map<?, ?>)) return null;
-        Map<?, ?> raw = (Map<?, ?>) checkpoint;
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        for (String key : Arrays.asList("profile", "playlistId", "contentXtreamId", "contentType",
-            "seriesXtreamId", "seasonNumber", "seasonGroup", "episodeNumber", "activitySessionId", "activityIdentity")) {
-            if (raw.containsKey(key)) metadata.put(key, raw.get(key));
-        }
+        Map<String, Object> metadata = NativeCheckpointMetadata.copy((Map<?, ?>) checkpoint);
+        if (metadata == null) return null;
         String content = Json.write(metadata);
         if (content.length() > 8192) return null;
         Bundle saved = new Bundle();

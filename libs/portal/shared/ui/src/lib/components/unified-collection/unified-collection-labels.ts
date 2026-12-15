@@ -8,6 +8,9 @@ export interface CollectionModeLabels {
     readonly emptyStateIcon: Signal<string>;
     readonly emptyStateTitleKey: Signal<string>;
     readonly emptyStateBodyKey: Signal<string>;
+    /** "This playlist" is empty; other sources may not be. */
+    readonly playlistEmptyTitleKey: Signal<string>;
+    readonly playlistEmptyBodyKey: Signal<string>;
 }
 
 /**
@@ -37,6 +40,14 @@ export function createCollectionModeLabels(
         emptyStateBodyKey: byMode(
             'WORKSPACE.GLOBAL_FAVORITES.NO_ITEMS_BODY',
             'WORKSPACE.GLOBAL_RECENT.NO_ITEMS_BODY'
+        ),
+        playlistEmptyTitleKey: byMode(
+            'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_TITLE',
+            'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_TITLE'
+        ),
+        playlistEmptyBodyKey: byMode(
+            'WORKSPACE.GLOBAL_FAVORITES.PLAYLIST_EMPTY_BODY',
+            'WORKSPACE.GLOBAL_RECENT.PLAYLIST_EMPTY_BODY'
         ),
     };
 }

@@ -1,0 +1,914 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.22.0",
+  "date": "2026-07-05",
+  "tag": "v0.22.0",
+  "publishedAt": "2026-07-05T14:33:38Z",
+  "source": {
+    "kind": "external",
+    "digest": "23967daeb48cf237c3022eac458fa8f5487ee532910828f364727f958cb9b587",
+    "sources": [
+      {
+        "id": "github",
+        "kind": "github-release",
+        "url": "https://github.com/4gray/iptvnator/releases/tag/v0.22.0",
+        "publishedAt": "2026-07-05T14:33:38Z",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "blog",
+        "kind": "website-post",
+        "url": "https://4gray.github.io/iptvnator/blog/v0-22-release-notes/",
+        "path": "apps/website/src/content/blog/v0-22-release-notes.mdx",
+        "revision": "812ec69fd4a41d0e384c789dcab023e42a46bb52",
+        "contentDigest": "7f912d7f341b2522128f450b4a148d412615fe8187ba75890c5654951312a6ac",
+        "retrievedOn": "2026-12-07"
+      },
+      {
+        "id": "tagged-code",
+        "kind": "tagged-file",
+        "url": "https://github.com/4gray/iptvnator/blob/c55acfb1d99111d6249aaffaef3571ee5380155f/docs/architecture/electron-security.md",
+        "path": "docs/architecture/electron-security.md",
+        "revision": "c55acfb1d99111d6249aaffaef3571ee5380155f",
+        "contentDigest": "7173f56700745532b499120bfdf3a3b63dad60d0d298237fc9dc9df1a0e77e40",
+        "retrievedOn": "2026-12-07"
+      }
+    ]
+  },
+  "limitations": [
+    "Curated change descriptions from published announcements, not an exhaustive commit history. Repeated features may describe improvements or documentation rather than their first implementation.",
+    "The date is the GitHub publication date. Website posts may include later clarifications; source links and repository revisions identify the material consulted.",
+    "Original note metadata is unavailable. Related issue references are not proof that every requirement was completed."
+  ],
+  "entries": [
+    {
+      "id": "history:1",
+      "type": "feature",
+      "area": "playback",
+      "body": "Extend experimental Embedded MPV to Windows with bundled libmpv. Linux uses system MPV on PATH through X11/XWayland; at this release it is x64-only and unavailable in Snap and Flatpak.",
+      "issues": [],
+      "pullRequests": [
+        1031,
+        1122
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Embedded MPV Player — now on Windows & Linux (Experimental)"
+        },
+        {
+          "source": "blog",
+          "section": "Embedded MPV — now on Windows & Linux"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:2",
+      "type": "feature",
+      "area": "playback",
+      "body": "Navigate to the next or previous episode inside Embedded MPV and select the player from the command palette.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Embedded MPV Player — now on Windows & Linux (Experimental)"
+        },
+        {
+          "source": "blog",
+          "section": "Embedded MPV — now on Windows & Linux"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:3",
+      "type": "fix",
+      "area": "playback",
+      "body": "Harden Embedded MPV EOF detection, polling and error display, and hold a power-save blocker during video playback.",
+      "issues": [
+        1095
+      ],
+      "pullRequests": [
+        1122
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Embedded MPV Player — now on Windows & Linux (Experimental)"
+        },
+        {
+          "source": "blog",
+          "section": "Embedded MPV — now on Windows & Linux"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:4",
+      "type": "fix",
+      "area": "playback",
+      "body": "Polish macOS Embedded MPV after feedback on 0.21.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Embedded MPV Player — now on Windows & Linux (Experimental)"
+        },
+        {
+          "source": "blog",
+          "section": "Embedded MPV — now on Windows & Linux"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:5",
+      "type": "feature",
+      "area": "tmdb",
+      "body": "Optionally enrich Xtream and Stalker movies and series with plot, genres, ratings, director, cast, artwork and trailers. Enrichment is off by default and requires the viewer's TMDB API key.",
+      "issues": [],
+      "pullRequests": [
+        1123,
+        1126,
+        1132
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "TMDB Metadata Enrichment (opt-in)"
+        },
+        {
+          "source": "blog",
+          "section": "TMDB metadata enrichment (opt-in)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:6",
+      "type": "feature",
+      "area": "tmdb",
+      "body": "Match Similar recommendations across portals and show trending content on the dashboard.",
+      "issues": [],
+      "pullRequests": [
+        1123,
+        1126,
+        1132
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "TMDB Metadata Enrichment (opt-in)"
+        },
+        {
+          "source": "blog",
+          "section": "TMDB metadata enrichment (opt-in)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:7",
+      "type": "feature",
+      "area": "tmdb",
+      "body": "Load real episode names, descriptions and stills, and browse actor biographies and filmographies linked to catalog search.",
+      "issues": [],
+      "pullRequests": [
+        1123,
+        1126,
+        1132
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "TMDB Metadata Enrichment (opt-in)"
+        },
+        {
+          "source": "blog",
+          "section": "TMDB metadata enrichment (opt-in)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:8",
+      "type": "feature",
+      "area": "tmdb",
+      "body": "Cache enrichment locally and prefer the app language, falling back to the original language when translations are unavailable.",
+      "issues": [],
+      "pullRequests": [
+        1123,
+        1126,
+        1132
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "TMDB Metadata Enrichment (opt-in)"
+        },
+        {
+          "source": "blog",
+          "section": "TMDB metadata enrichment (opt-in)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:9",
+      "type": "feature",
+      "area": "portals",
+      "body": "Redesign movie and series detail pages into Browse and Watch states. Closing the inline player restores the browse position.",
+      "issues": [],
+      "pullRequests": [
+        1127
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Redesigned Movie & Series Detail Pages"
+        },
+        {
+          "source": "blog",
+          "section": "Redesigned movie & series pages"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:10",
+      "type": "feature",
+      "area": "portals",
+      "body": "Add season tabs with automatic selection and a remembered grid/list episode view.",
+      "issues": [],
+      "pullRequests": [
+        1127
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Redesigned Movie & Series Detail Pages"
+        },
+        {
+          "source": "blog",
+          "section": "Redesigned movie & series pages"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:11",
+      "type": "feature",
+      "area": "updates",
+      "body": "Check GitHub releases and show release notes in Settings. Packaged macOS, Windows NSIS and Linux AppImage builds support user-requested download and installation; other Linux packages offer a browser handoff to GitHub.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Desktop Auto-Updater"
+        },
+        {
+          "source": "blog",
+          "section": "Desktop auto-updater"
+        },
+        {
+          "source": "tagged-code",
+          "section": "Application updater, lines 69–83"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:12",
+      "type": "fix",
+      "area": "updates",
+      "body": "Fix a crash caused by a missing packaged-updater dependency.",
+      "issues": [
+        1103
+      ],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Desktop Auto-Updater"
+        },
+        {
+          "source": "blog",
+          "section": "Desktop auto-updater"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:13",
+      "type": "feature",
+      "area": "search",
+      "body": "Search across Xtream, Stalker and M3U sources from the workspace.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Global Search"
+        },
+        {
+          "source": "blog",
+          "section": "Global search"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:14",
+      "type": "fix",
+      "area": "search",
+      "body": "Fix live search opening the wrong channel or category.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Global Search"
+        },
+        {
+          "source": "blog",
+          "section": "Global search"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:15",
+      "type": "feature",
+      "area": "epg",
+      "body": "Replace the live EPG drawer with a horizontal timeline and offer an optional vertical list.",
+      "issues": [],
+      "pullRequests": [
+        1102,
+        1115
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "EPG & Catch-up"
+        },
+        {
+          "source": "blog",
+          "section": "Live EPG timeline"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:16",
+      "type": "feature",
+      "area": "epg",
+      "body": "Scope EPG sources per playlist.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "EPG & Catch-up"
+        },
+        {
+          "source": "blog",
+          "section": "Live EPG timeline"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:17",
+      "type": "fix",
+      "area": "epg",
+      "body": "Decode compressed XMLTV responses correctly.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "EPG & Catch-up"
+        },
+        {
+          "source": "blog",
+          "section": "Live EPG timeline"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:18",
+      "type": "feature",
+      "area": "xtream",
+      "body": "Show active archive playback in the EPG, resolve timeshift URL variants and select the archive output format automatically.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "EPG & Catch-up"
+        },
+        {
+          "source": "blog",
+          "section": "Catch-up & archive (Xtream)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:19",
+      "type": "fix",
+      "area": "xtream",
+      "body": "Make Catch-up Watch work from the unified live tab and show clear stream-resolution errors.",
+      "issues": [],
+      "pullRequests": [
+        1133
+      ],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "EPG & Catch-up"
+        },
+        {
+          "source": "blog",
+          "section": "Catch-up & archive (Xtream)"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit"
+      ]
+    },
+    {
+      "id": "history:20",
+      "type": "feature",
+      "area": "dashboard",
+      "body": "Configure visible rails and show Recently Added live channels.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Dashboard"
+        },
+        {
+          "source": "blog",
+          "section": "Dashboard"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:21",
+      "type": "perf",
+      "area": "dashboard",
+      "body": "Improve startup and rail loading.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Dashboard"
+        },
+        {
+          "source": "blog",
+          "section": "Dashboard"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:22",
+      "type": "feature",
+      "area": "portals",
+      "body": "Sort and filter movie and series catalogs by IMDb rating and browse an All Channels live grid.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream & Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream & Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:23",
+      "type": "fix",
+      "area": "portals",
+      "body": "Improve portal compatibility, fully load authenticated Stalker playlists, and persist Xtream connection details in PWA.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Xtream & Stalker"
+        },
+        {
+          "source": "blog",
+          "section": "Xtream & Stalker"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:24",
+      "type": "feature",
+      "area": "ui",
+      "body": "Add custom window controls on Windows and Linux and separate live-channel sidebar width from the navigation panel.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "UI & Desktop"
+        },
+        {
+          "source": "blog",
+          "section": "UI & desktop"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:25",
+      "type": "fix",
+      "area": "ui",
+      "body": "Polish the Sources page.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "UI & Desktop"
+        },
+        {
+          "source": "blog",
+          "section": "UI & desktop"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:26",
+      "type": "fix",
+      "area": "security",
+      "body": "Harden Electron isolation and navigation, scope EPG trust and block private-network redirects from portal probes.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Security"
+        },
+        {
+          "source": "blog",
+          "section": "Security & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:27",
+      "type": "internal",
+      "area": "testing",
+      "body": "Expand unit and E2E coverage and enforce lint and file-size limits in CI.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Under the Hood"
+        },
+        {
+          "source": "blog",
+          "section": "Security & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:28",
+      "type": "internal",
+      "area": "architecture",
+      "body": "Introduce a typed Electron bridge contract, split EPG and player services, and remove dead code.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Under the Hood"
+        },
+        {
+          "source": "blog",
+          "section": "Security & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:29",
+      "type": "internal",
+      "area": "deps",
+      "body": "Update Angular to 21.2.17 and axios to 1.16.0.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Under the Hood"
+        },
+        {
+          "source": "blog",
+          "section": "Security & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    },
+    {
+      "id": "history:30",
+      "type": "fix",
+      "area": "remote-control",
+      "body": "Apply remote-control volume commands to built-in M3U players.",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [],
+      "highlight": null,
+      "screenshot": null,
+      "evidence": [
+        {
+          "source": "github",
+          "section": "Under the Hood"
+        },
+        {
+          "source": "blog",
+          "section": "Security & internals"
+        }
+      ],
+      "unavailableFields": [
+        "notePath",
+        "highlight",
+        "screenshot",
+        "commit",
+        "pullRequest"
+      ]
+    }
+  ]
+}

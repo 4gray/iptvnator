@@ -1,8 +1,14 @@
+import type {
+    FavoriteAddress,
+    FavoriteLocalRecord,
+    FavoriteSourceContext,
+} from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     CatalogSort,
     CatalogSortPreferences,
     normalizeCatalogSort,
 } from './catalog-sort';
+import type { CatalogSync } from './catalog-sync';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
 export type Provider = 'xtream' | 'stalker' | 'm3u';
 export interface Source {
@@ -103,6 +109,16 @@ export interface ProviderClient {
         epg: boolean;
     };
     connect(signal: AbortSignal): Promise<Source>;
+    /** Changes when a refreshed whole list replaced the one a shown grid came from. */
+    revision?(kind: Kind): number;
+    /** Download state of the whole list behind a kind; absent for paged providers. */
+    sync?(kind: Kind): CatalogSync | undefined;
+    /** Downloads that list now and shows it; true when the next first page has it. */
+    update?(kind: Kind): Promise<boolean>;
+    /** Lets the next request for that list download it again after a size refusal. */
+    forgetRefusal?(kind: Kind): void;
+    /** Calls `listener` whenever any list's {@link CatalogSync} changes. */
+    watch?(listener: () => void): () => void;
     catalog(
         kind: Kind,
         category: string,
@@ -137,6 +153,15 @@ export interface LibrarySettings {
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
 }
+/** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
+export interface SharedFavoriteEntry {
+    address: FavoriteAddress;
+    record: FavoriteLocalRecord;
+    /** Resolved TV item for display/playback; absent until resolvable. */
+    media?: Media;
+    /** Import never overwrites a concurrent explicit server choice. */
+    importOnly?: boolean;
+}
 export interface UserData {
     library?: LibrarySettings;
     sources: Source[];
@@ -145,6 +170,15 @@ export interface UserData {
     backendToken: string;
     favorites: Media[];
     favoriteScope: 'all' | 'current';
+    /** Local favorites stay untouched in every mode; switching never merges or deletes them. */
+    favoritesMode: 'local' | 'shared';
+    /** Consent generation of the current shared opt-in; empty while local-only. */
+    favoritesConsent: string;
+    /** Stable device identity attached to shared favorite operations. */
+    favoritesDeviceId: string;
+    sharedFavorites: Record<string, SharedFavoriteEntry>;
+    /** Verified source contexts keyed by server playlist id. */
+    sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
     history: Progress[];
     positions: Record<string, Progress>;
     catalogSort: CatalogSortPreferences;
@@ -163,6 +197,11 @@ export const initialData = (): UserData => ({
     backendToken: '',
     favorites: [],
     favoriteScope: 'all',
+    favoritesMode: 'local',
+    favoritesConsent: '',
+    favoritesDeviceId: '',
+    sharedFavorites: {},
+    sharedFavoriteContexts: {},
     history: [],
     positions: {},
     catalogSort: { movie: 'recent', series: 'recent' },
@@ -244,6 +283,24 @@ export function recordProgress(data: UserData, progress: Progress): UserData {
 export function hydrateUserData(saved: Partial<UserData>): UserData {
     const data = { ...initialData(), ...saved };
     data.favoriteScope = saved.favoriteScope === 'current' ? 'current' : 'all';
+    data.favoritesConsent =
+        typeof saved.favoritesConsent === 'string'
+            ? saved.favoritesConsent
+            : '';
+    data.favoritesMode =
+        saved.favoritesMode === 'shared' && data.favoritesConsent
+            ? 'shared'
+            : 'local';
+    if (data.favoritesMode !== 'shared') data.favoritesConsent = '';
+    if (typeof saved.favoritesDeviceId !== 'string')
+        data.favoritesDeviceId = '';
+    if (!saved.sharedFavorites || typeof saved.sharedFavorites !== 'object')
+        data.sharedFavorites = {};
+    if (
+        !saved.sharedFavoriteContexts ||
+        typeof saved.sharedFavoriteContexts !== 'object'
+    )
+        data.sharedFavoriteContexts = {};
     data.catalogSort = {
         movie: normalizeCatalogSort(saved.catalogSort?.movie),
         series: normalizeCatalogSort(saved.catalogSort?.series),
@@ -278,6 +335,8 @@ export * from './settings-draft';
 
 export * from './catalog-sort';
 export * from './catalog-query';
+export * from './catalog-sync';
+export { scrubLogText } from './log-text';
 export { continueWatching } from './continue-watching';
 export * from './series-context';
 export * from './programme-guide';
@@ -290,3 +349,4 @@ export * from './up-next';
 export * from './recent-channels';
 export * from './confirmed-live-channels';
 export * from './platform';
+export * from './backend-unavailable';

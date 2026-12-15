@@ -1,3 +1,4 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import { Injectable, inject } from '@angular/core';
 import { DataService } from '@iptvnator/services';
@@ -120,7 +121,11 @@ export class PlayerService {
         playback: ResolvedPortalPlayback,
         player: ExternalPlayerName
     ): Promise<ExternalPlayerSession | void> {
-        if (playback.contentInfo)
+        if (playback.contentInfo) {
+            const scope = activePersonalScope();
+            // Default keeps its historic payload; the native echo carries other launch owners.
+            if (scope === 'shared') delete playback.contentInfo.personalScope;
+            else playback.contentInfo.personalScope = scope;
             void this.activity
                 ?.begin(
                     playback.contentInfo,
@@ -128,6 +133,7 @@ export class PlayerService {
                     playback.title
                 )
                 .catch(() => undefined);
+        }
         const ipcEvent = player === 'mpv' ? OPEN_MPV_PLAYER : OPEN_VLC_PLAYER;
 
         return await this.dataService.sendIpcEvent<ExternalPlayerSession>(

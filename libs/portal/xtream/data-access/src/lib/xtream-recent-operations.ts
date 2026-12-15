@@ -1,3 +1,4 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import type { RecentlyViewedItem } from './with-recent-items';
 import {
     type ContentMetadataPatch,
@@ -52,7 +53,8 @@ export async function saveXtreamRecent(
             : null);
     if (!current()) return false;
     if (contentId == null) {
-        if (contentType !== 'live') return false;
+        if (contentType !== 'live' || activePersonalScope() !== 'shared')
+            return false;
         const retained = await dataSource.deferLiveHistory?.(playlistId, {
             xtreamId,
             viewedAt: item.viewedAt ?? new Date().toISOString(),

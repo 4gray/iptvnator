@@ -1,4 +1,14 @@
 import { session } from 'electron';
+import {
+    applyPlaybackCorsHeaders,
+    forgetPlaybackCorsRequest,
+    notePlaybackCorsRequest,
+} from './playback-cors-scope.service';
+import {
+    handleMagUserAgentRejection,
+    selectStreamUserAgent,
+    trackMagUserAgentRequest,
+} from './mag-user-agent-retry';
 
 export type StreamCredentialHeaders = {
     authorization?: string | null;
@@ -128,6 +138,8 @@ function handleBeforeSendHeaders(
     details: Electron.OnBeforeSendHeadersListenerDetails,
     callback: (beforeSendResponse: Electron.BeforeSendResponse) => void
 ): void {
+    // Read the browser's own Origin before any override below rewrites it.
+    notePlaybackCorsRequest(details, details.requestHeaders);
     const requestHeaders = { ...details.requestHeaders };
     applyYoutubeEmbedRefererShim(details.url, requestHeaders);
     const overrides = [activeHeaderOverride, activeScopedHeaderOverride].filter(
@@ -144,7 +156,12 @@ function handleBeforeSendHeaders(
 
     for (const override of overrides) {
         if (override.userAgent) {
-            setRequestHeader(requestHeaders, 'User-Agent', override.userAgent);
+            const userAgent = selectStreamUserAgent(
+                requestOrigin,
+                override.userAgent
+            );
+            setRequestHeader(requestHeaders, 'User-Agent', userAgent);
+            trackMagUserAgentRequest(details.id, requestOrigin, userAgent);
         }
 
         if (override.referer) {
@@ -183,9 +200,33 @@ function ensureHeaderOverrideListener(): void {
         return;
     }
 
-    session.defaultSession.webRequest.onBeforeSendHeaders(
+    const { webRequest } = session.defaultSession;
+    webRequest.onBeforeSendHeaders(
         headerOverrideUrlFilter,
         handleBeforeSendHeaders
+    );
+    // Electron keeps one listener per webRequest event, so these are the
+    // only registrations; they serve the playback CORS scope (#622) and the
+    // MAG User-Agent retry, whose redirect keeps the CORS-adjusted headers.
+    webRequest.onHeadersReceived(
+        headerOverrideUrlFilter,
+        (details, callback) => {
+            const responseHeaders = applyPlaybackCorsHeaders(details);
+            const retry = handleMagUserAgentRejection(
+                responseHeaders ? { ...details, responseHeaders } : details
+            );
+            if (retry.statusLine) {
+                callback(retry);
+                return;
+            }
+            callback(responseHeaders ? { responseHeaders } : {});
+        }
+    );
+    webRequest.onCompleted(headerOverrideUrlFilter, (details) =>
+        forgetPlaybackCorsRequest(details.id)
+    );
+    webRequest.onErrorOccurred(headerOverrideUrlFilter, (details) =>
+        forgetPlaybackCorsRequest(details.id)
     );
     listenerRegistered = true;
 }

@@ -7,7 +7,7 @@
     min-height: 0;
     overflow-y: auto;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     justify-content: center;
 }
 
@@ -25,12 +25,12 @@
 
 mat-card-content {
     overflow-wrap: break-word;
-    padding: 12px;
+    padding: var(--app-space-3);
 }
 
 @include bp.width-below(tablet) {
     .category-item {
         width: 100%;
-        margin: 4px;
+        margin: var(--app-space-1);
     }
 }

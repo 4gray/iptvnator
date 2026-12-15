@@ -81,6 +81,7 @@ describe('accepted refresh publication', () => {
                 PlaylistActions.hydrateSharedPlaylist({
                     playlistId: accepted._id,
                     playlist: accepted,
+                    catalogOnly: true,
                 })
             );
             subscription.unsubscribe();

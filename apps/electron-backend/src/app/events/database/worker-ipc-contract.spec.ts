@@ -1,6 +1,7 @@
 import {
     DB_WORKER_OPERATIONS,
     DbOperationEvent,
+    MAIN_DISPATCHED_DB_WORKER_OPERATIONS,
 } from '../../workers/database-worker.types';
 import {
     operationId,
@@ -23,6 +24,7 @@ const mockRegisteredHandlers = new Map<string, IpcHandler>();
 const mockWorkerRequest = jest.fn();
 const mockWorkerCancel = jest.fn();
 const mockGetDatabase = jest.fn();
+const epgDatabasePath = '/synthetic/profile/iptvnator.db';
 
 jest.mock('electron', () => ({
     ipcMain: {
@@ -33,6 +35,9 @@ jest.mock('electron', () => ({
 }));
 
 jest.mock('../../services/database-worker-client', () => ({
+    epgSearchWorkerClient: {
+        request: (...args: unknown[]) => mockWorkerRequest(...args),
+    },
     databaseWorkerClient: {
         request: (...args: unknown[]) => mockWorkerRequest(...args),
         cancel: (...args: unknown[]) => mockWorkerCancel(...args),
@@ -50,6 +55,7 @@ jest.mock('../../database/connection', () => ({
 async function importDatabaseEventModules(): Promise<void> {
     await import('./category.events');
     await import('./content.events');
+    await import('./epg-db.events');
     await import('./favorites.events');
     await import('./playback-position.events');
     await import('./playlist.events');
@@ -84,6 +90,10 @@ function getLastWorkerRequestCall(): unknown[] {
         mockWorkerRequest.mock.calls.length - 1
     ];
 }
+
+const rendererOperations = DB_WORKER_OPERATIONS.filter(
+    (operation) => !MAIN_DISPATCHED_DB_WORKER_OPERATIONS.includes(operation)
+);
 
 describe('database worker IPC contract', () => {
     it('flushes parked DOM recovery before native catalog deletion', async () => {
@@ -187,7 +197,9 @@ describe('database worker IPC contract', () => {
         mockRegisteredHandlers.clear();
         mockWorkerRequest.mockReset().mockResolvedValue({ success: true });
         mockWorkerCancel.mockReset().mockResolvedValue({ success: true });
-        mockGetDatabase.mockReset().mockResolvedValue({});
+        mockGetDatabase.mockReset().mockResolvedValue({
+            $client: { name: epgDatabasePath },
+        });
 
         await importDatabaseEventModules();
     });
@@ -203,7 +215,7 @@ describe('database worker IPC contract', () => {
             )
             .sort();
 
-        expect(registeredDbChannels).toEqual([...DB_WORKER_OPERATIONS].sort());
+        expect(registeredDbChannels).toEqual([...rendererOperations].sort());
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
@@ -218,7 +230,13 @@ describe('database worker IPC contract', () => {
 
             await handler(ipcEvent, ...args);
 
-            if (forwardsEvents) {
+            if (operation === 'DB_SEARCH_EPG_PROGRAMS') {
+                expect(mockWorkerRequest).toHaveBeenLastCalledWith(
+                    operation,
+                    payload,
+                    { epgDatabasePath }
+                );
+            } else if (forwardsEvents) {
                 expect(mockWorkerRequest).toHaveBeenLastCalledWith(
                     operation,
                     payload,
@@ -271,7 +289,7 @@ describe('database worker IPC contract', () => {
     it('covers every worker operation in the payload contract cases', () => {
         expect(
             new Set(workerIpcContractCases.map(({ operation }) => operation))
-        ).toEqual(new Set(DB_WORKER_OPERATIONS));
+        ).toEqual(new Set(rendererOperations));
     });
 
     it('forwards request-scoped worker events only while the renderer exists', async () => {

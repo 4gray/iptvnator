@@ -12,7 +12,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { stageTizenPackage, verifyTizenPackage } from './tizen-package.mjs';
+import {
+    stageTizenPackage,
+    tizenPackageName,
+    verifyTizenPackage,
+} from './tizen-package.mjs';
 
 function fixture(t) {
     const root = mkdtempSync(join(tmpdir(), 'tv-tizen-package-'));
@@ -88,6 +92,14 @@ test('Tizen staging reuses the verified bundle/version/icon and leaves LG files 
     );
     stageTizenPackage(root);
     assert.equal(existsSync(join(input, 'obsolete.wgt')), false);
+});
+
+test('the signed package is named by application ID and version, without spaces', (t) => {
+    const { root } = fixture(t);
+    assert.equal(
+        tizenPackageName(stageTizenPackage(root)),
+        'IPTVnatorT.TV_0.1.25.wgt'
+    );
 });
 
 for (const [name, change] of [

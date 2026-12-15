@@ -29,9 +29,33 @@ export function installImeGuard() {
     const guarded = new WeakSet<TextField>();
     const invalidFields = new Set<TextField>();
     let activating = false;
+    let installed = true;
     const release = (element: TextField) => {
         if (guarded.delete(element)) element.readOnly = false;
     };
+    // Fields are read-only before they are focused: webOS 5 opens its
+    // keyboard for a field that becomes read-only only once it has focus.
+    // App-owned read-only fields and the field being edited stay as they are.
+    const lock = (element: TextField) => {
+        if (
+            !installed ||
+            element.readOnly ||
+            element === element.ownerDocument.activeElement ||
+            !element.matches(editable)
+        )
+            return;
+        guarded.add(element);
+        element.readOnly = true;
+    };
+    const lockWithin = (root: ParentNode) => {
+        if ((root as Element).matches?.(editable)) lock(root as TextField);
+        root.querySelectorAll<TextField>(editable).forEach(lock);
+    };
+    // After the blur, not during it: webOS 5 keeps its keyboard attached to a
+    // field made read-only while losing focus and then reopens it for every
+    // OK, whichever control has focus.
+    const lockLater = (element: TextField) =>
+        setTimeout(() => lock(element), 0);
     const activate = (element: TextField, selectText: boolean) => {
         activating = true;
         try {
@@ -54,10 +78,15 @@ export function installImeGuard() {
     const onFocus = (event: FocusEvent) => {
         const element = targetOf(event);
         if (!element || element.readOnly || activating) return;
-        if (event.type === 'focusin' && invalidFields.has(element)) {
+        if (event.type === 'focusout') {
+            lockLater(element);
+            return;
+        }
+        if (invalidFields.has(element)) {
             invalidFields.clear();
             return;
         }
+        // A field added and focused before the observer saw it.
         guarded.add(element);
         element.readOnly = true;
     };
@@ -70,11 +99,14 @@ export function installImeGuard() {
     };
     // Read-only controls are barred from constraint validation: before a
     // form can submit, its required fields must be editable again so the
-    // browser can still refuse empty values.
+    // browser can still refuse empty values. Once the attempt is over, the
+    // fields that did not receive focus are locked again.
     const unlockForm = (element: HTMLElement | null) => {
         const form = element?.closest?.('form');
-        for (const field of form?.querySelectorAll<TextField>(editable) ?? [])
+        if (!form) return;
+        for (const field of form.querySelectorAll<TextField>(editable))
             release(field);
+        setTimeout(() => lockWithin(form), 0);
     };
     const onClick = (event: MouseEvent) => {
         const element = targetOf(event);
@@ -106,12 +138,25 @@ export function installImeGuard() {
             unlockForm(element);
         }
     };
+    const Observer = document.defaultView?.MutationObserver;
+    const observer =
+        Observer &&
+        new Observer((records) => {
+            for (const record of records)
+                record.addedNodes.forEach((node) => {
+                    if (node.nodeType === 1) lockWithin(node as Element);
+                });
+        });
+    observer?.observe(document, { childList: true, subtree: true });
+    lockWithin(document);
     document.addEventListener('focusin', onFocus, true);
     document.addEventListener('focusout', onFocus, true);
     document.addEventListener('invalid', onInvalid, true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
+        installed = false;
+        observer?.disconnect();
         document.removeEventListener('focusin', onFocus, true);
         document.removeEventListener('focusout', onFocus, true);
         document.removeEventListener('invalid', onInvalid, true);
