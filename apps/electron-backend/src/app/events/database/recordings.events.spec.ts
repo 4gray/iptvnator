@@ -286,9 +286,7 @@ describe('recordings events', () => {
 
     describe('RECORDINGS_STOP', () => {
         it('stops through the embedded MPV service for an active row', async () => {
-            mockRowDb(
-                recordingRow({ status: 'recording', endedAt: null })
-            );
+            mockRowDb(recordingRow({ status: 'recording', endedAt: null }));
             await expect(
                 getHandler('RECORDINGS_STOP')(null, 42)
             ).resolves.toEqual({ success: true });
@@ -304,9 +302,7 @@ describe('recordings events', () => {
                 success: false,
             });
 
-            mockRowDb(
-                recordingRow({ status: 'recording', sessionId: null })
-            );
+            mockRowDb(recordingRow({ status: 'recording', sessionId: null }));
             await expect(
                 getHandler('RECORDINGS_STOP')(null, 42)
             ).resolves.toMatchObject({ success: false });
@@ -605,5 +601,52 @@ describe('recordings events', () => {
                 '/rec/News-20260815-210000.ts'
             );
         });
+    });
+
+    describe('failures', () => {
+        let consoleError: jest.SpyInstance;
+
+        beforeEach(() => {
+            consoleError = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => undefined);
+            mockGetDatabase.mockRejectedValue(new Error('db broke'));
+        });
+
+        afterEach(() => {
+            consoleError.mockRestore();
+        });
+
+        it.each([
+            ['RECORDINGS_GET_LIST', 'Error getting recording list:'],
+            ['RECORDINGS_GET', 'Error getting recording:'],
+        ])('%s logs a scoped error and rethrows', async (channel, message) => {
+            await expect(getHandler(channel)(null, 42)).rejects.toThrow(
+                'db broke'
+            );
+            expect(consoleError).toHaveBeenCalledWith(
+                '[Recordings]',
+                message,
+                expect.objectContaining({ message: 'db broke' })
+            );
+        });
+
+        it.each([
+            ['RECORDINGS_STOP', 'Error stopping recording:'],
+            ['RECORDINGS_REMOVE', 'Error removing recording:'],
+        ])(
+            '%s logs a scoped error and answers with it',
+            async (channel, message) => {
+                await expect(getHandler(channel)(null, 42)).resolves.toEqual({
+                    error: 'db broke',
+                    success: false,
+                });
+                expect(consoleError).toHaveBeenCalledWith(
+                    '[Recordings]',
+                    message,
+                    expect.objectContaining({ message: 'db broke' })
+                );
+            }
+        );
     });
 });

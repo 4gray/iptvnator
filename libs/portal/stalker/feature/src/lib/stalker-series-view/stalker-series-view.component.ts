@@ -26,7 +26,7 @@ import {
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
 import {
-    AgeRatingChipComponent,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionSkeletonComponent,
@@ -34,7 +34,6 @@ import {
     DetailCreditsComponent,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -151,7 +150,7 @@ interface StalkerSeriesPlaybackRequestContext {
     styleUrls: ['../styles/detail-view.scss'],
     imports: [
         FavoritesButtonComponent,
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionSkeletonComponent,
@@ -159,7 +158,6 @@ interface StalkerSeriesPlaybackRequestContext {
         DetailCreditsComponent,
         DetailMetaTemplateDirective,
         DetailTagsTemplateDirective,
-        MetaChipComponent,
         PortalDetailShellComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,

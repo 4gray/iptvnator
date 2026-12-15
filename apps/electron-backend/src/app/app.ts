@@ -47,6 +47,9 @@ import {
 } from './services/native-fullscreen-transitions';
 import { attachWindowBackGestures } from './services/window-back-gestures';
 import { resolveVisibleWindowBounds } from './services/window-bounds';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App');
 
 const externalBrowserProtocols = new Set(['http:', 'https:']);
 const trustedDevRendererHosts = new Set([
@@ -152,7 +155,7 @@ export async function clearElectronServiceWorkerStorage(
 
         traceStartupPhase('electron-service-worker-storage:cleared');
     } catch (error) {
-        console.warn('Failed to clear Electron service worker storage:', error);
+        logger.warn('Failed to clear Electron service worker storage:', error);
 
         traceStartupPhase(
             'electron-service-worker-storage:clear-failed',
@@ -293,7 +296,7 @@ export default class App {
 
     private static startMainWindowLoad(): void {
         void App.loadMainWindow().catch((error) => {
-            console.error('Failed to load main window:', error);
+            logger.error('Failed to load main window:', error);
         });
     }
 

@@ -167,6 +167,62 @@ beforeAll(() =>
         value: webcrypto,
     })
 );
+describe('favorites polling', () => {
+    it('announces a change only when a polled entry or the source moved', async () => {
+        const f = fixture();
+        const key = favoriteAddressKey(address);
+        f.states.set(key, { revision: 1, member: true });
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalled();
+        expect((await f.local.read(address))?.state).toEqual({
+            revision: 1,
+            member: true,
+        });
+
+        // Idle polls: the server returns what the store already mirrors.
+        f.options.changed.mockClear();
+        await f.client.refresh('source');
+        await f.client.refresh('source', false);
+        await f.client.flush();
+        expect(f.options.changed).not.toHaveBeenCalled();
+
+        f.states.set(key, { revision: 2, member: false });
+        await f.client.refresh('source');
+        expect(f.options.changed).toHaveBeenCalledTimes(1);
+    });
+    it('stays silent while the only queued intents are parked', async () => {
+        const f = fixture();
+        f.online(false);
+        await f.client.set('source', ref, true).catch(() => undefined);
+        expect(await f.local.pending()).toHaveLength(1);
+        f.online(true);
+        f.consent('consent-2');
+        f.options.changed.mockClear();
+        await f.client.flush();
+        await f.client.flush();
+        expect(f.options.changed).not.toHaveBeenCalled();
+        expect(await f.local.pending()).toHaveLength(1);
+    });
+    it('still invalidates a second window whose shared store another window already updated', async () => {
+        const f = fixture();
+        const key = favoriteAddressKey(address);
+        f.states.set(key, { revision: 1, member: true });
+        const second = new FavoritesSyncClient(f.local, {
+            ...f.options,
+            changed: jest.fn(),
+        });
+        await f.client.refresh('source');
+        await second.refresh('source');
+        (second.options.changed as jest.Mock).mockClear();
+
+        f.states.set(key, { revision: 2, member: false });
+        await f.client.refresh('source');
+        await second.refresh('source');
+        expect(second.options.changed).toHaveBeenCalledTimes(1);
+        await second.refresh('source');
+        expect(second.options.changed).toHaveBeenCalledTimes(1);
+    });
+});
 describe('favorites delivery and consent boundaries', () => {
     it.each([
         { ...source, sourceId: 'synthetic-other' },

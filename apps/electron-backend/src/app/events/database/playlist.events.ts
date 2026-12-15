@@ -15,6 +15,9 @@ import {
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 
 ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => recoverLegacyProfile());
 handleWorkerRequest(
@@ -122,7 +125,7 @@ ipcMain.handle(
                 operationId,
             });
         } catch (error) {
-            console.error('Error handling DB_DELETE_PLAYLIST:', error);
+            logger.error('Error handling DB_DELETE_PLAYLIST:', error);
             throw error;
         }
     }
@@ -138,7 +141,7 @@ ipcMain.handle(
                 { operationId }
             );
         } catch (error) {
-            console.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
+            logger.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
             throw error;
         }
     }
@@ -148,7 +151,7 @@ ipcMain.handle('DB_CANCEL_OPERATION', async (_event, operationId: string) => {
     try {
         return await databaseWorkerClient.cancel(operationId);
     } catch (error) {
-        console.error('Error handling DB_CANCEL_OPERATION:', error);
+        logger.error('Error handling DB_CANCEL_OPERATION:', error);
         throw error;
     }
 });

@@ -172,7 +172,7 @@ the limit, regenerate the list with
 `node tools/eslint/generate-max-lines-baseline.mjs`. Never add new files to
 the baseline.
 
-Two ratchets run in the CI checks job next to the style guards:
+Three ratchets run in the CI checks job next to the style guards:
 
 - `pnpm run code:function-size:validate` caps production functions at
   complexity 20 and 150 lines (`tools/eslint/check-function-size.mjs`). The
@@ -189,6 +189,15 @@ Two ratchets run in the CI checks job next to the style guards:
   guard are listed in `tools/knip/unused-code-baseline.json` and only go down:
   a fixed entry fails until `pnpm run code:unused:update` drops it. A file loaded by path rather than imported
   goes into `entry` in `knip.json`.
+- `pnpm run code:console:validate` holds production code to `no-console`
+  (`tools/eslint/check-console-usage.mjs`, scope in
+  `tools/eslint/console-usage-config.mjs`). New code logs through
+  `createLogger(scope)` from `@iptvnator/shared/logging`, which redacts every
+  argument. Files that predate the rule are listed in
+  `tools/eslint/console-usage-baseline.json` with their call count; a file may
+  not gain a call, and one that lost calls fails until
+  `pnpm run code:console:update` lowers it. A call that must bypass the logger
+  takes `eslint-disable-next-line no-console -- <why>`.
 
 ## Coverage Tiers
 

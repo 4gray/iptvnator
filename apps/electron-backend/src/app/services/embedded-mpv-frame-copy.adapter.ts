@@ -27,6 +27,9 @@ import type {
     NativeEmbeddedMpvAddon,
     NativeEmbeddedMpvSessionSnapshot,
 } from './embedded-mpv-native.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('embedded-mpv-fc');
 
 /**
  * Frame-copy engine adapter: implements the same surface as the native
@@ -119,8 +122,8 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             ...(plan.env ? { env: plan.env } : {}),
         });
 
-        console.log(
-            `[embedded-mpv-fc][${sessionId}] spawn ${plan.width}x${plan.height} (pid pending)`
+        logger.info(
+            `[${sessionId}] spawn ${plan.width}x${plan.height} (pid pending)`
         );
         const session: FrameCopyRuntimeSession = {
             id: sessionId,
@@ -145,9 +148,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             this.consumeStdout(session, chunk)
         );
         child.stderr.on('data', (chunk: Buffer) => {
-            console.error(
-                `[embedded-mpv-fc][${sessionId}] ${chunk.toString().trim()}`
-            );
+            logger.error(`[${sessionId}] ${chunk.toString().trim()}`);
         });
         child.on('error', (error) => {
             session.snapshot.status = 'error';
@@ -156,8 +157,8 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         });
         child.on('exit', (code, signal) => {
             session.acknowledgements.close();
-            console.log(
-                `[embedded-mpv-fc][${sessionId}] exit code=${code} signal=${signal} disposed=${session.disposed}`
+            logger.info(
+                `[${sessionId}] exit code=${code} signal=${signal} disposed=${session.disposed}`
             );
             session.killTimers.forEach((timer) => clearTimeout(timer));
             session.killTimers = [];
@@ -342,7 +343,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             return;
         }
         session.disposed = true;
-        console.log(`[embedded-mpv-fc][${sessionId}] dispose`);
+        logger.info(`[${sessionId}] dispose`);
         this.send(sessionId, 'quit');
         const child = session.child;
         // Belt and braces: the helper also exits on stdin EOF, so closing
@@ -425,9 +426,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
                         this.options.onFrameSourceChanged(id, source),
                 });
             } catch {
-                console.error(
-                    `[embedded-mpv-fc][${session.id}] unparseable event: ${line}`
-                );
+                logger.error(`[${session.id}] unparseable event: ${line}`);
             }
         }
     }

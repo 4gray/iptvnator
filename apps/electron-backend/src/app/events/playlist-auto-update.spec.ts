@@ -61,7 +61,7 @@ describe('autoUpdatePlaylists', () => {
         mockFetchPlaylistFromFile.mockReset();
         mockFetchPlaylistFromUrl.mockReset();
         consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
-        consoleLogSpy = jest.spyOn(console, 'log').mockImplementation();
+        consoleLogSpy = jest.spyOn(console, 'info').mockImplementation();
         consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation();
     });
 
@@ -130,6 +130,7 @@ describe('autoUpdatePlaylists', () => {
             { playlistId: 'reachable', status: 'updated', title: 'reachable' },
         ]);
         expect(consoleErrorSpy).toHaveBeenCalledWith(
+            '[Playlists]',
             'Failed to update playlist "broken":',
             expect.objectContaining({
                 message: 'timeout of 30000ms exceeded',
@@ -258,6 +259,7 @@ describe('autoUpdatePlaylists', () => {
             { playlistId: 'reachable', status: 'updated', title: 'reachable' },
         ]);
         expect(consoleWarnSpy).toHaveBeenCalledWith(
+            '[Playlists]',
             'Skipping playlist "No source": no URL or file path found'
         );
         expect(mockFetchPlaylistFromUrl).toHaveBeenCalledWith(
@@ -277,8 +279,8 @@ describe('autoUpdatePlaylists', () => {
             ),
         ]);
 
-        const loggedMessages = consoleLogSpy.mock.calls.map(([message]) =>
-            String(message)
+        const loggedMessages = consoleLogSpy.mock.calls.map((args) =>
+            args.map(String).join(' ')
         );
         expect(
             loggedMessages.some((message) => message.includes('hunter2'))

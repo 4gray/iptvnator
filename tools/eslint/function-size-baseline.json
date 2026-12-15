@@ -52,7 +52,7 @@
             "Async function 'startDownloadRequest'": [34]
         },
         "max-lines-per-function": {
-            "Async function 'startDownloadRequest'": [218]
+            "Async function 'startDownloadRequest'": [213]
         }
     },
     "apps/electron-backend/src/app/events/database/download-transfer.ts": {
@@ -185,8 +185,8 @@
             "Async function 'openVlcPlayer'": [52]
         },
         "max-lines-per-function": {
-            "Arrow function": [353, 333],
-            "Async function 'openVlcPlayer'": [572]
+            "Arrow function": [351, 331],
+            "Async function 'openVlcPlayer'": [570]
         }
     },
     "apps/electron-backend/src/app/events/xtream.events.ts": {
@@ -933,11 +933,6 @@
         },
         "max-lines-per-function": {
             "Async function 'saveActivity'": [195]
-        }
-    },
-    "libs/services/src/lib/favorites-sync/favorites-sync-delivery.ts": {
-        "complexity": {
-            "Async function 'deliverFavorites'": [22]
         }
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {
