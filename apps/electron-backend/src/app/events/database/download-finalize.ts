@@ -27,6 +27,9 @@ import {
     InterruptedTransferError,
     TruncatedTransferError,
 } from './download-transfer';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /**
  * Persistence for a failed startDownload() attempt, after its cancel/pause
@@ -88,10 +91,7 @@ export async function handleDownloadFailure(
         return;
     }
 
-    console.error(
-        `[Downloads] Error downloading ${task.fileName}:`,
-        describeError(error)
-    );
+    logger.error(`Error downloading ${task.fileName}:`, describeError(error));
     const removed = task.catchup
         ? await cleanupStoredCatchupPartial(db, task.id, task.filePath, true)
         : removePartialFile(task.filePath);
@@ -165,7 +165,7 @@ export async function persistCompletion(
     fileSize: number,
     totalBytes: number | null
 ): Promise<void> {
-    console.log(`[Downloads] Completed: ${fileName}`);
+    logger.info(`Completed: ${fileName}`);
     await db
         .update(schema.downloads)
         .set({
@@ -235,7 +235,7 @@ async function persistRetainedPartialFailure(
     logMessage: string,
     fallbackTotalToBytes: boolean
 ): Promise<void> {
-    console.error(logMessage, describeError(error));
+    logger.error(logMessage, describeError(error));
     const totalBytes =
         progress.totalBytes ??
         (fallbackTotalToBytes ? progress.bytesDownloaded : null);
@@ -282,7 +282,7 @@ export async function getExistingCompletedFileProgress(
         };
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-            console.error('[Downloads] Failed to inspect target file:', error);
+            logger.error('Failed to inspect target file:', error);
         }
         return null;
     }
@@ -315,7 +315,7 @@ export function getCompletedPartialProgress(
             totalBytes: task.totalBytes,
         };
     } catch (error) {
-        console.error('[Downloads] Failed to inspect partial file:', error);
+        logger.error('Failed to inspect partial file:', error);
         return null;
     }
 }

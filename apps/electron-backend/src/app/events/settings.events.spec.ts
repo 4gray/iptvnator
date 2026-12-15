@@ -99,7 +99,7 @@ describe('SETTINGS_UPDATE', () => {
             (_key: string, fallbackValue: unknown): unknown => fallbackValue
         );
         consoleLogSpy = jest
-            .spyOn(console, 'log')
+            .spyOn(console, 'info')
             .mockImplementation(() => undefined);
 
         await import('./settings.events');

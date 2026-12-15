@@ -3,7 +3,7 @@ import type {
     AutoUpdatePlaylistsResult,
     Playlist,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     BACKGROUND_PLAYLIST_FETCH_TIMEOUT_MS,
     fetchPlaylistFromFile,
@@ -11,6 +11,8 @@ import {
     preserveAutoUpdatedPlaylistFields,
     type PlaylistFetchOptions,
 } from './playlist-source';
+
+const logger = createLogger('Playlists');
 
 /**
  * How many playlists the startup auto-update refreshes at the same time.
@@ -31,7 +33,7 @@ async function refreshPlaylist(
     let playlistObject: Playlist;
 
     if (playlist.importDate && playlist.url) {
-        console.log(
+        logger.info(
             `Updating playlist "${playlist.title}" from URL: ${redactSensitiveData(playlist.url)}`
         );
         playlistObject = await fetchPlaylistFromUrl(
@@ -44,7 +46,7 @@ async function refreshPlaylist(
             }
         );
     } else if (playlist.filePath) {
-        console.log(
+        logger.info(
             `Updating playlist "${playlist.title}" from file: ${playlist.filePath}`
         );
         playlistObject = await fetchPlaylistFromFile(
@@ -52,13 +54,13 @@ async function refreshPlaylist(
             playlist.title
         );
     } else {
-        console.warn(
+        logger.warn(
             `Skipping playlist "${playlist.title}": no URL or file path found`
         );
         return null;
     }
 
-    console.log(`Successfully updated playlist "${playlist.title}"`);
+    logger.info(`Successfully updated playlist "${playlist.title}"`);
     return preserveAutoUpdatedPlaylistFields(playlistObject, playlist);
 }
 
@@ -94,7 +96,7 @@ export async function autoUpdatePlaylists(
                 results[index] = refreshed;
                 statuses[index] = refreshed ? 'updated' : 'skipped';
             } catch (error) {
-                console.error(
+                logger.error(
                     `Failed to update playlist "${playlist.title}":`,
                     redactSensitiveData(error)
                 );

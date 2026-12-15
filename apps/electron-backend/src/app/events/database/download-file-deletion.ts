@@ -10,6 +10,9 @@ import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { removeDownloadRequest } from './download-removal-requests';
 import { hasRuntimeDownload, isDownloadCommitting } from './download-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 type DeletionResult = { success: true } | { success: false; error: string };
 
@@ -55,7 +58,7 @@ export async function deleteDownloadWithFileRequest(
     if (row.filePath) {
         const error = await unlinkRegularFile(row.filePath);
         if (error) {
-            console.error('[Downloads] Deleting the file failed:', error);
+            logger.error('Deleting the file failed:', error);
             return { success: false, error };
         }
     }

@@ -336,8 +336,8 @@ describe('EmbeddedMpvFrameCopyAdapter', () => {
             });
 
             expect(warn).toHaveBeenCalledTimes(1);
-            expect(warn.mock.calls[0][0]).toContain(sessionId);
-            expect(warn.mock.calls[0][0]).toContain(
+            expect(warn.mock.calls[0][1]).toContain(sessionId);
+            expect(warn.mock.calls[0][1]).toContain(
                 'rejected session option nonexistent-option'
             );
         } finally {

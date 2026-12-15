@@ -478,8 +478,9 @@ describe('EmbeddedMpvEvents IPC handlers', () => {
 
             await expect(handler({})).rejects.toThrow('addon failed to load');
             expect(consoleErrorSpy).toHaveBeenCalledWith(
+                '[Embedded MPV]',
                 expect.stringContaining(EMBEDDED_MPV_SUPPORT),
-                expect.any(Error)
+                expect.objectContaining({ message: 'addon failed to load' })
             );
         } finally {
             consoleErrorSpy.mockRestore();
