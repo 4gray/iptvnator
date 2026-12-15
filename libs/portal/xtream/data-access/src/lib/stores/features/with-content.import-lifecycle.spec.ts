@@ -85,6 +85,22 @@ describe('Xtream import session lifecycle', () => {
         expect(store.isLoadingCategories()).toBe(false);
     });
 
+    it('reads the open section first and keeps loading until every type is in', async () => {
+        const loadingAtRead: boolean[] = [];
+        dataSource.getContent.mockImplementation(async () => {
+            loadingAtRead.push(store.isLoadingContent());
+            return [];
+        });
+
+        await store.initializeContent('series');
+
+        expect(dataSource.getContent.mock.calls.map((call) => call[2])).toEqual(
+            ['series', 'live', 'movie']
+        );
+        expect(loadingAtRead).toEqual([true, true, true]);
+        expect(store.isLoadingContent()).toBe(false);
+    });
+
     it('publishes each type only after completion is persisted and before starting the next type', async () => {
         const completed = createDeferred<boolean>();
         const live = [{ stream_id: 1, name: 'Synthetic live' }];
