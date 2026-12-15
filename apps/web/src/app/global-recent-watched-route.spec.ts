@@ -184,7 +184,12 @@ describe('Global watched history route', () => {
                 '[data-testid="workspace-recent-watched-rail"]'
             )
         ).toBeNull();
-        expect(getPlaybackPositions).not.toHaveBeenCalled();
+        // Only the Movies grid's watch marks read positions; the Watched
+        // history waits for its tab.
+        expect(getPlaybackPositions).toHaveBeenCalledTimes(1);
+        expect(
+            root().querySelector('app-unified-grid-tab .progress-capsule')
+        ).not.toBeNull();
         (
             root().querySelector(
                 '.content-toggle mat-button-toggle[value="watched"] button'

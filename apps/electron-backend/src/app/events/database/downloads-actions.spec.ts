@@ -240,6 +240,7 @@ describe('downloads events: pause, resume, and reveal', () => {
                 });
                 expect(consoleError).toHaveBeenCalledTimes(1);
                 expect(consoleError).toHaveBeenCalledWith(
+                    '[Downloads]',
                     'Error verifying managed download path:',
                     expect.objectContaining({
                         message: 'database unavailable',

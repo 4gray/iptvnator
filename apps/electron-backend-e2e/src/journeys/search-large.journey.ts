@@ -1,10 +1,7 @@
-import { execFile } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { join } from 'node:path';
-
 import { workspaceRoot } from '@nx/devkit';
 import { test } from '@playwright/test';
 
+import { runElectronNodeScript } from '../performance/electron-node-script';
 import type { JourneyIterationRecord } from '../performance/journey-summary';
 import {
     SEARCH_JOURNEY_UNAVAILABLE_COUNTERS,
@@ -126,42 +123,11 @@ async function buildSearchIndex(
     if (process.env[SEARCH_INDEX_KILL_SWITCH] === '1') {
         return { disabled: true };
     }
-    const electronPath = createRequire(join(workspaceRoot, 'package.json'))(
-        'electron'
-    ) as string;
-    const stdout = await new Promise<string>((resolve, reject) => {
-        execFile(
-            electronPath,
-            [
-                '--import',
-                'tsx',
-                join(workspaceRoot, SEED_SCRIPT),
-                workspaceRoot,
-                profileDirectory,
-            ],
-            {
-                cwd: workspaceRoot,
-                encoding: 'utf8',
-                env: {
-                    ...process.env,
-                    ELECTRON_RUN_AS_NODE: '1',
-                    TSX_TSCONFIG_PATH: join(
-                        workspaceRoot,
-                        'tsconfig.base.json'
-                    ),
-                },
-                timeout: 300_000,
-            },
-            (error, out, err) =>
-                error
-                    ? reject(
-                          new Error(
-                              `search-large-index-seed-failed: ${error.message}\n${err}`
-                          )
-                      )
-                    : resolve(out)
-        );
-    });
+    const stdout = await runElectronNodeScript(
+        SEED_SCRIPT,
+        [workspaceRoot, profileDirectory],
+        'search-large-index-seed-failed'
+    );
     const line = stdout
         .split('\n')
         .reverse()

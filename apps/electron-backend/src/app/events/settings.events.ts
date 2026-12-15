@@ -5,7 +5,7 @@ import {
     normalizeStartupWindowMode,
     type Settings,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
@@ -27,6 +27,8 @@ import {
     persistAppUpdateChannel,
     persistAppUpdateCheckOnStartup,
 } from '../services/app-update-channel';
+
+const logger = createLogger('Settings');
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
@@ -63,7 +65,7 @@ function mirrorEmbeddedMpvSettings(arg: Partial<Settings>): void {
 }
 
 ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
-    console.log(
+    logger.info(
         'Received SETTINGS_UPDATE with data:',
         redactSensitiveData(arg)
     );

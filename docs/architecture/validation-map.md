@@ -172,7 +172,7 @@ the limit, regenerate the list with
 `node tools/eslint/generate-max-lines-baseline.mjs`. Never add new files to
 the baseline.
 
-Two ratchets run in the CI checks job next to the style guards:
+Three ratchets run in the CI checks job next to the style guards:
 
 - `pnpm run code:function-size:validate` caps production functions at
   complexity 20 and 150 lines (`tools/eslint/check-function-size.mjs`). The
@@ -189,6 +189,15 @@ Two ratchets run in the CI checks job next to the style guards:
   guard are listed in `tools/knip/unused-code-baseline.json` and only go down:
   a fixed entry fails until `pnpm run code:unused:update` drops it. A file loaded by path rather than imported
   goes into `entry` in `knip.json`.
+- `pnpm run code:console:validate` holds production code to `no-console`
+  (`tools/eslint/check-console-usage.mjs`, scope in
+  `tools/eslint/console-usage-config.mjs`). New code logs through
+  `createLogger(scope)` from `@iptvnator/shared/logging`, which redacts every
+  argument. Files that predate the rule are listed in
+  `tools/eslint/console-usage-baseline.json` with their call count; a file may
+  not gain a call, and one that lost calls fails until
+  `pnpm run code:console:update` lowers it. A call that must bypass the logger
+  takes `eslint-disable-next-line no-console -- <why>`.
 
 ## Coverage Tiers
 
@@ -577,6 +586,7 @@ pnpm nx test performance-tools
 pnpm run perf:journeys              # J1 launch, J2 open-source and J3 playback journeys, one dist/performance/journeys/<timestamp>/summary.json
 pnpm nx run electron-backend-e2e:journeys-large-library   # J1 on the large-library profile (launch-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_LARGE_LIBRARY=1
 pnpm nx run electron-backend-e2e:journeys-search-large    # J4 on the large-library profile (search-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_SEARCH_LARGE=1
+pnpm nx run electron-backend-e2e:journeys-open-source-large # J2 on the large-library profile (open-source-large); skipped by perf:journeys unless IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE=1
 pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-m3u-favorites # opt-in M3U add/remove baseline; 1k/10k/50k/100k; not default CI
 pnpm nx run electron-backend-e2e:large-library-profile    # build or find that profile (cached by content hash under node_modules/.cache)
 pnpm run perf:compositing           # tile memory and composited layers per route, dist/performance/compositing/<timestamp>/summary.json

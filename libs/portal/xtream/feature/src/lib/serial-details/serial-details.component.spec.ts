@@ -225,6 +225,31 @@ describe('SerialDetailsComponent', () => {
         ).toHaveLength(3);
     });
 
+    it('retries a dropped request once, then offers Retry (#2517)', () => {
+        selectedItem.set(null);
+        fetchSerialDetailsWithMetadata.mockImplementation(() =>
+            stubs.isLoadingDetails.set(true)
+        );
+        fixture.detectChanges();
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(1);
+
+        // resetStore(same playlist) drops the request twice in a row
+        stubs.isLoadingDetails.set(false);
+        fixture.detectChanges();
+        stubs.isLoadingDetails.set(false);
+        fixture.detectChanges();
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(2);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.textContent).toContain('PORTALS.DETAILS_LOAD_FAILED');
+        host.querySelector<HTMLElement>(
+            '[data-testid="details-retry"]'
+        )?.click();
+        fixture.detectChanges();
+        expect(fetchSerialDetailsWithMetadata).toHaveBeenCalledTimes(3);
+        fetchSerialDetailsWithMetadata.mockReset();
+    });
+
     it('invalidates an in-flight detail request on teardown', () => {
         fixture.componentInstance.ngOnDestroy();
 

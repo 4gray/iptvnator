@@ -477,6 +477,11 @@ jobs:
             - name: Validate function size
               run: pnpm run code:function-size:validate
 
+            # Raw console.* calls in production code only go down; new code
+            # logs through createLogger() (tools/eslint/check-console-usage.mjs).
+            - name: Validate console usage
+              run: pnpm run code:console:validate
+
             - name: Validate Vite dev-server transform filter patch
               run: pnpm run deps:vite:test
 

@@ -4,6 +4,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { joinMpvHeaderFields } from '../util/mpv-string-list.util';
 import type { NativeEmbeddedMpvSessionSnapshot } from './embedded-mpv-native.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('embedded-mpv-fc');
 
 /**
  * Wire protocol for the `iptvnator_mpv_helper` frame-copy process:
@@ -152,8 +155,8 @@ export function applyHelperEvent(
             break;
         case 'log':
             if (event.level === 'error' || event.level === 'fatal') {
-                console.error(
-                    `[embedded-mpv-fc][${session.id}][mpv/${String(
+                logger.error(
+                    `[${session.id}][mpv/${String(
                         event.prefix ?? ''
                     )}] ${String(event.text ?? '').trim()}`
                 );
@@ -162,10 +165,8 @@ export function applyHelperEvent(
                 // rejected) must reach the main-process log like the
                 // native-view trace does; mpv's warn-level chatter stays
                 // filtered.
-                console.warn(
-                    `[embedded-mpv-fc][${session.id}] ${String(
-                        event.text ?? ''
-                    ).trim()}`
+                logger.warn(
+                    `[${session.id}] ${String(event.text ?? '').trim()}`
                 );
             }
             break;

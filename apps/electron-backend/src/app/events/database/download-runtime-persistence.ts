@@ -3,12 +3,15 @@ import * as schema from '../../database/schema';
 import { cleanupStoredCatchupPartial } from './download-catchup-removal';
 import { getPausedByteCount, removePartialFile } from './download-finalize';
 import type { DownloadsDatabase, DownloadTask } from './download-task';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export async function persistCancellation(
     db: DownloadsDatabase,
     task: DownloadTask
 ): Promise<void> {
-    console.log(`[Downloads] Canceled: ${task.fileName}`);
+    logger.info(`Canceled: ${task.fileName}`);
     const removed = task.catchup
         ? await cleanupStoredCatchupPartial(db, task.id, task.filePath, true)
         : removePartialFile(task.filePath);
@@ -26,7 +29,7 @@ export async function persistCancellation(
             })
             .where(eq(schema.downloads.id, task.id));
     } catch (error) {
-        console.error('[Downloads] Failed to persist cancellation:', error);
+        logger.error('Failed to persist cancellation:', error);
     }
 }
 
@@ -34,7 +37,7 @@ export async function persistPause(
     db: DownloadsDatabase,
     task: DownloadTask
 ): Promise<void> {
-    console.log(`[Downloads] Paused: ${task.fileName}`);
+    logger.info(`Paused: ${task.fileName}`);
     const bytesDownloaded = getPausedByteCount(task);
     try {
         await db
@@ -53,7 +56,7 @@ export async function persistPause(
             })
             .where(eq(schema.downloads.id, task.id));
     } catch (error) {
-        console.error('[Downloads] Failed to persist pause:', error);
+        logger.error('Failed to persist pause:', error);
     }
 }
 export async function persistQueuedCancellation(

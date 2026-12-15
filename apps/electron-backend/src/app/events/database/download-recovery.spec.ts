@@ -349,9 +349,10 @@ describe('resetStaleDownloads', () => {
             );
             expect(failedUpdate).not.toHaveProperty('filePath');
             expect(consoleError).toHaveBeenCalledWith(
-                '[Downloads] Failed to delete interrupted partial file:',
+                '[Downloads]',
+                'Failed to delete interrupted partial file:',
                 '/downloads/locked.mp4',
-                deleteError
+                expect.objectContaining({ message: deleteError.message })
             );
         } finally {
             consoleError.mockRestore();
@@ -448,9 +449,10 @@ describe('resetStaleDownloads', () => {
             );
             expect(set).not.toHaveBeenCalled();
             expect(consoleError).toHaveBeenCalledWith(
-                '[Downloads] Failed to delete completed partial file:',
+                '[Downloads]',
+                'Failed to delete completed partial file:',
                 '/downloads/movie.mp4',
-                cleanupError
+                expect.objectContaining({ message: cleanupError.message })
             );
         } finally {
             consoleError.mockRestore();

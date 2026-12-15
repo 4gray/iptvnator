@@ -1,4 +1,5 @@
 import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import { syncChangeFlag } from './sync-change-flag';
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import type {
     FavoriteEntry,
@@ -198,6 +199,7 @@ it('rejects context responses started before retirement and renews the runtime b
         capabilities,
         locks,
         sourceNames: new Map(),
+        changes: syncChangeFlag('synthetic-favorites-changed'),
         error: signal(false),
         playlists: { getPlaylistById: () => of(playlist) },
     });
