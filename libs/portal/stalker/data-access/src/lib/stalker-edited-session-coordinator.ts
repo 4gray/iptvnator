@@ -305,15 +305,16 @@ export class StalkerEditedSessionCoordinator {
 
         const runtimeFingerprint = runtimeSessionFingerprint(playlist);
         this.tokens.bind(playlistId, portalKey, runtimeFingerprint);
-        this.tokens.set(
-            portalKey,
-            sessionPatch.stalkerToken,
-            runtimeFingerprint
-        );
-        this.watchdog.applyProfileTiming(playlistId, {
+        const timing = {
             watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
             timeslotSeconds: playlist.stalkerTimeslot,
-        });
+        };
+        this.tokens.set(
+            portalKey,
+            { token: sessionPatch.stalkerToken, timing },
+            runtimeFingerprint
+        );
+        this.watchdog.applyProfileTiming(playlistId, timing);
         return persistedPlaylist;
     }
 

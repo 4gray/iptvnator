@@ -3,6 +3,7 @@ import { DataService, PlaylistsService } from '@iptvnator/services';
 import { Playlist } from '@iptvnator/shared/interfaces';
 import { of } from 'rxjs';
 import { StalkerSessionService } from './stalker-session.service';
+import { StalkerWatchdogController } from './stalker-watchdog.controller';
 
 describe('StalkerSessionService portal identity', () => {
     const playlistA = {
@@ -119,6 +120,42 @@ describe('StalkerSessionService portal identity', () => {
         expect(service.getCachedToken(playlistA._id)).toBeNull();
         expect(service.getCachedToken(playlistB._id)).toBe('second-account');
     });
+
+    it.each(['cached', 'pending'] as const)(
+        'applies shared watchdog timing when reusing a %s session',
+        async (reuse) => {
+            const applyTiming = jest.spyOn(
+                StalkerWatchdogController.prototype,
+                'applyProfileTiming'
+            );
+            try {
+                sendIpcEvent.mockImplementation(async (_, { params }) =>
+                    params.action === 'handshake'
+                        ? { js: { token: 'shared-token', random: 'r' } }
+                        : { js: { watchdog_timeout: 60, timeslot: 7 } }
+                );
+                const first = service.ensureToken(playlistA);
+                if (reuse === 'cached') {
+                    await first;
+                }
+                await Promise.all([first, service.ensureToken(playlistB)]);
+
+                const timing = {
+                    watchdogTimeoutSeconds: 60,
+                    timeslotSeconds: 7,
+                };
+                expect(applyTiming).toHaveBeenCalledWith(playlistA._id, timing);
+                expect(applyTiming).toHaveBeenCalledWith(playlistB._id, timing);
+                expect(
+                    sendIpcEvent.mock.calls.map(
+                        ([, { params }]) => params.action
+                    )
+                ).toEqual(['handshake', 'get_profile']);
+            } finally {
+                applyTiming.mockRestore();
+            }
+        }
+    );
 
     it('retires a failed token for both playlist rows on a no-retry request', async () => {
         service.setCachedToken(playlistA._id, 'expired-token', playlistA);

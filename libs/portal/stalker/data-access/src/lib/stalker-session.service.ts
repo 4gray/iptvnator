@@ -30,16 +30,16 @@ import {
     StalkerPortalRepairDiscoveryCoordinator,
     type StalkerPortalRepairDiscoveryFence,
 } from './stalker-portal-repair-discovery-coordinator';
-import {
-    StalkerSessionStore,
-    type PersistedStalkerSession,
-} from './stalker-session-store';
+import { StalkerSessionStore } from './stalker-session-store';
 import {
     runtimeSessionFingerprint,
     stalkerPortalKey,
     StalkerTokenCache,
 } from './stalker-token-cache';
-import { StalkerWatchdogController } from './stalker-watchdog.controller';
+import {
+    StalkerWatchdogController,
+    type StalkerWatchdogProfileTiming,
+} from './stalker-watchdog.controller';
 
 export {
     getStalkerPortalIdentityFromPlaylist,
@@ -147,12 +147,13 @@ export class StalkerSessionService {
     setCachedToken(
         playlistId: string,
         token: string,
-        identitySource: PlaylistMeta
+        identitySource: PlaylistMeta,
+        timing?: StalkerWatchdogProfileTiming
     ): void {
         const portalKey = stalkerPortalKey(identitySource);
         const fingerprint = runtimeSessionFingerprint(identitySource);
         this.tokens.bind(playlistId, portalKey, fingerprint);
-        this.tokens.set(portalKey, token, fingerprint);
+        this.tokens.set(portalKey, { token, timing }, fingerprint);
     }
 
     /**
@@ -224,8 +225,7 @@ export class StalkerSessionService {
     ): void {
         const fingerprint =
             this.editedSessions.markAuthoritative(identitySource);
-        this.setCachedToken(playlistId, session.token, identitySource);
-        this.applySessionOutcome(
+        const timing = this.sessionStore.applyAuthenticationOutcome(
             playlistId,
             {
                 token: session.token,
@@ -239,8 +239,10 @@ export class StalkerSessionService {
                 watchdogTimeoutSeconds: identitySource.stalkerWatchdogTimeout,
                 timeslotSeconds: identitySource.stalkerTimeslot,
             },
-            fingerprint
+            fingerprint,
+            this.watchdog
         );
+        this.setCachedToken(playlistId, session.token, identitySource, timing);
     }
 
     /** Retires a full-portal session after discovery proves a simple portal. */
@@ -334,33 +336,32 @@ export class StalkerSessionService {
         this.editedSessions.assertCurrent(playlist, fingerprint);
         this.tokens.bind(playlist._id, portalKey, runtimeFingerprint);
         const pendingEntry = this.tokens.getPending(portalKey);
+        let session = this.tokens.get(portalKey, runtimeFingerprint);
         if (pendingEntry) {
             if (pendingEntry.identityFingerprint === runtimeFingerprint) {
                 this.logger.debug('Waiting for pending authentication...');
-                const session = await pendingEntry.promise;
+                session = await pendingEntry.promise;
                 this.portalRepairDiscoveries.assertAvailable(playlist._id);
                 this.editedSessions.assertCurrent(playlist, fingerprint);
-                return {
-                    token: session.token,
-                    serialNumber: identity.serialNumber,
-                };
+            } else {
+                // A competing handshake could strand the in-flight session
+                // with a dead token even though this identity can't reuse it.
+                this.logger.debug(
+                    'Waiting out an authentication for a different identity...'
+                );
+                await pendingEntry.promise.catch(() => undefined);
+                return this.ensureToken(playlist, options);
             }
-
-            // An authentication for a different identity is in
-            // flight. Its result must not be adopted, but starting a
-            // competing handshake would strand it with a dead token on
-            // strict portals — wait for it to settle, then re-enter and
-            // authenticate as the current identity.
-            this.logger.debug(
-                'Waiting out an authentication for a different identity...'
-            );
-            await pendingEntry.promise.catch(() => undefined);
-            return this.ensureToken(playlist, options);
         }
 
-        const cachedToken = this.tokens.get(portalKey, runtimeFingerprint);
-        if (cachedToken) {
-            return { token: cachedToken, serialNumber: identity.serialNumber };
+        if (session) {
+            if (session.timing) {
+                this.watchdog.applyProfileTiming(playlist._id, session.timing);
+            }
+            return {
+                token: session.token,
+                serialNumber: identity.serialNumber,
+            };
         }
 
         if (!playlist.portalUrl || !playlist.macAddress) {
@@ -370,7 +371,7 @@ export class StalkerSessionService {
         const portalUrl = playlist.portalUrl;
         const macAddress = playlist.macAddress;
 
-        return this.tokens.authenticate(
+        const { token } = await this.tokens.authenticate(
             portalKey,
             runtimeFingerprint,
             async () => {
@@ -408,19 +409,21 @@ export class StalkerSessionService {
                 );
                 this.portalRepairDiscoveries.assertAvailable(playlist._id);
                 this.editedSessions.assertCurrent(playlist, fingerprint);
-                this.tokens.set(portalKey, result.token, runtimeFingerprint);
-                this.applySessionOutcome(
+                const timing = this.sessionStore.applyAuthenticationOutcome(
                     playlist._id,
                     result,
                     stored,
-                    fingerprint
+                    fingerprint,
+                    this.watchdog
                 );
-                return {
-                    token: result.token,
-                    serialNumber: identity.serialNumber,
-                };
+                return this.tokens.set(
+                    portalKey,
+                    { token: result.token, timing },
+                    runtimeFingerprint
+                );
             }
         );
+        return { token, serialNumber: identity.serialNumber };
     }
 
     /**
@@ -489,11 +492,10 @@ export class StalkerSessionService {
                 );
                 this.portalRepairDiscoveries.assertAvailable(playlist._id);
                 this.editedSessions.assertCurrent(playlist, fingerprint);
-                this.tokens.set(portalKey, result.token, runtimeFingerprint);
                 // This path always ran a real get_profile, so the decoded cadence
                 // is authoritative; the previous values are only the write-back
                 // comparison baseline.
-                this.applySessionOutcome(
+                const timing = this.sessionStore.applyAuthenticationOutcome(
                     playlist._id,
                     result,
                     {
@@ -502,32 +504,22 @@ export class StalkerSessionService {
                         watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
                         timeslotSeconds: playlist.stalkerTimeslot,
                     },
-                    fingerprint
+                    fingerprint,
+                    this.watchdog
+                );
+                this.tokens.set(
+                    portalKey,
+                    { token: result.token, timing },
+                    runtimeFingerprint
                 );
                 return {
                     token: result.token,
-                    serialNumber: identity.serialNumber,
+                    timing,
                     accountInfo: result.accountInfo,
                 };
             }
         );
         return session.accountInfo;
-    }
-
-    /** Delegates the watchdog + write-back half of an authentication. */
-    private applySessionOutcome(
-        playlistId: string,
-        result: StalkerAuthenticationResult,
-        stored: PersistedStalkerSession,
-        fingerprint: string
-    ): void {
-        this.sessionStore.applyAuthenticationOutcome(
-            playlistId,
-            result,
-            stored,
-            fingerprint,
-            this.watchdog
-        );
     }
 
     /**
