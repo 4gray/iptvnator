@@ -106,20 +106,27 @@ export function indexPlaylistPositions(
  */
 export function collectionItemProgress(
     item: UnifiedCollectionItem,
-    positions: PlaylistPositions | undefined
+    positions: PlaylistPositions | undefined,
+    /**
+     * Recently viewed only: older Xtream history rows name an episode rather
+     * than its series. A favorite names its series, and an episode id can
+     * equal another show's series id, so Favorites never take this fallback.
+     */
+    historyRows = false
 ): PortalCatalogItemProgress {
     const id = collectionItemNumericId(item);
     if (!positions || id === null || item.contentType === 'live')
         return NO_PROGRESS;
     if (isSeriesItem(item)) {
-        // Older Xtream history rows name an episode rather than its series.
         const modes = positions.series.get(id);
         const started =
             (modes !== undefined &&
                 (item.sourceType !== 'stalker' ||
                     modes.has(null) ||
                     modes.has(stalkerSeriesMode(item)))) ||
-            (item.sourceType === 'xtream' && positions.episodes.has(id));
+            (historyRows &&
+                item.sourceType === 'xtream' &&
+                positions.episodes.has(id));
         return started
             ? { watchState: resolvePortalSeriesWatchState(true) }
             : NO_PROGRESS;
@@ -139,7 +146,8 @@ export function collectionItemProgress(
  * profile switches. A playlist whose read fails shows its titles bare.
  */
 export function createCollectionWatchProgress(
-    items: Signal<readonly UnifiedCollectionItem[]>
+    items: Signal<readonly UnifiedCollectionItem[]>,
+    mode: Signal<'favorites' | 'recent'>
 ) {
     const source = inject(PORTAL_PLAYBACK_POSITIONS, { optional: true });
     const playlistIds = computed(
@@ -217,7 +225,11 @@ export function createCollectionWatchProgress(
 
     return {
         progressFor(item: UnifiedCollectionItem): PortalCatalogItemProgress {
-            return collectionItemProgress(item, loaded().get(item.playlistId));
+            return collectionItemProgress(
+                item,
+                loaded().get(item.playlistId),
+                mode() === 'recent'
+            );
         },
         refresh,
     };

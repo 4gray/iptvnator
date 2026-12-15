@@ -70,7 +70,8 @@ export class UnifiedGridTabComponent implements OnInit {
     });
     /** The catalog's progress bar and watched marks on each poster. */
     protected readonly watchProgress = createCollectionWatchProgress(
-        this.items
+        this.items,
+        this.mode
     );
     /** Null hides every list control. */
     readonly lists = computed(() =>

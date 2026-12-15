@@ -75,9 +75,19 @@ describe('collectionItemProgress', () => {
         expect(
             collectionItemProgress(
                 item({ contentType: 'series', xtreamId: 501 }),
-                positions
+                positions,
+                true
             )
         ).toEqual({ watchState: 'in-progress' });
+    });
+
+    it('never matches a favorite series by an episode id', () => {
+        expect(
+            collectionItemProgress(
+                item({ contentType: 'series', xtreamId: 501 }),
+                positions
+            )
+        ).toEqual({});
     });
 
     it('reads Stalker ids and its is_series movies', () => {
@@ -158,7 +168,7 @@ describe('createCollectionWatchProgress', () => {
             item({ uid: 'd', contentType: 'live', playlistId: 'pl-2' }),
         ]);
         const progress = TestBed.runInInjectionContext(() =>
-            createCollectionWatchProgress(items)
+            createCollectionWatchProgress(items, signal('favorites' as const))
         );
         TestBed.tick();
         await flush();
@@ -194,7 +204,10 @@ describe('createCollectionWatchProgress', () => {
             ],
         });
         const progress = TestBed.runInInjectionContext(() =>
-            createCollectionWatchProgress(signal([item({})]))
+            createCollectionWatchProgress(
+                signal([item({})]),
+                signal('favorites' as const)
+            )
         );
         TestBed.tick();
         await flush();
