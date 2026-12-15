@@ -63,12 +63,17 @@ export function catalogGenreLabelKey(key: CatalogGenreKey): string {
     return `PORTALS.GENRES.${key.toUpperCase()}`;
 }
 
-const LOOKUP = new Map<string, CatalogGenreKey>();
-for (const key of CATALOG_GENRE_KEYS) {
-    for (const name of CATALOG_GENRE_NAMES[key].split('|')) {
-        LOOKUP.set(normalizeGenreName(name), key);
-    }
-}
+// No `for` at import time (side-effect-free libs) and no `.flatMap` (the web
+// dev-serve target compiles against a pre-es2019 lib).
+const LOOKUP = new Map<string, CatalogGenreKey>(
+    ([] as (readonly [string, CatalogGenreKey])[]).concat(
+        ...CATALOG_GENRE_KEYS.map((key) =>
+            CATALOG_GENRE_NAMES[key]
+                .split('|')
+                .map((name) => [normalizeGenreName(name), key] as const)
+        )
+    )
+);
 
 const STEMS = CATALOG_GENRE_STEMS.split('|').map((pair) => {
     const [stem, key] = pair.split(':');
