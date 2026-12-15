@@ -13,7 +13,7 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    AgeRatingChipComponent,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionsTemplateDirective,
@@ -23,7 +23,6 @@ import {
     DetailSectionHeaderComponent,
     DetailTagsTemplateDirective,
     EpisodeSkeletonComponent,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -94,7 +93,7 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionsTemplateDirective,
@@ -104,7 +103,6 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
         DetailSectionHeaderComponent,
         DetailTagsTemplateDirective,
         EpisodeSkeletonComponent,
-        MetaChipComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,

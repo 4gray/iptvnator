@@ -1,0 +1,73 @@
+@let state = hero();
+@if (state.seasonChip(); as season) {
+    <app-meta-chip data-test-id="series-season-chip">
+        {{ 'PORTALS.SEASON_TAB' | translate: { number: season } }}
+    </app-meta-chip>
+}
+@if (state.statusLabel(); as status) {
+    <app-meta-chip variant="status" data-test-id="series-status-chip">
+        {{ status }}
+    </app-meta-chip>
+}
+@if (state.year(); as year) {
+    <app-meta-chip>
+        @if (releaseDate() && discover().canOpenYear(releaseDate())) {
+            <button
+                type="button"
+                class="meta-chip__facet"
+                (click)="discover().openYear(releaseDate())"
+            >
+                {{ year }}
+            </button>
+        } @else {
+            {{ year }}
+        }
+    </app-meta-chip>
+}
+<app-age-rating-chip [certifications]="certifications()" />
+@if (state.genreChips().length) {
+    <app-meta-chip>
+        @for (genre of state.genreChips(); track genre.label) {
+            @if (!$first) {
+                <span class="meta-chip__sep" aria-hidden="true">·</span>
+            }
+            @if (genre.facet; as facet) {
+                <button
+                    type="button"
+                    class="meta-chip__facet"
+                    (click)="discover().openGenre(facet)"
+                >
+                    {{ genre.label }}
+                </button>
+            } @else {
+                {{ genre.label }}
+            }
+        }
+    </app-meta-chip>
+}
+@if (runTimeMinutes(); as minutes) {
+    <app-meta-chip>{{
+        'XTREAM.EPISODE_RUN_TIME_MINUTES' | translate: { minutes }
+    }}</app-meta-chip>
+}
+@for (country of state.countryChips(); track country.label) {
+    <app-meta-chip>
+        @if (country.facet; as facet) {
+            <button
+                type="button"
+                class="meta-chip__facet"
+                (click)="discover().openCountry(facet)"
+            >
+                {{ country.label }}
+            </button>
+        } @else {
+            {{ country.label }}
+        }
+    </app-meta-chip>
+}
+@if (rating(); as value) {
+    <app-meta-chip variant="rating">★ {{ value }}</app-meta-chip>
+}
+@if (kinopoiskRating(); as value) {
+    <app-meta-chip>KP {{ value }}</app-meta-chip>
+}
