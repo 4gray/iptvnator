@@ -148,25 +148,25 @@ const jsonLd = buildFeaturePageSchema({
     }}
   />
 
-  <DownloadSection id="library" eyebrow="The library" title="Built for" accent="big playlists" lead="Provider playlists are long. The list, the groups and the search are designed around that.">
+  <DownloadSection id="library" title="Built for" accent="big playlists" lead="Provider playlists are long. The list, the groups and the search are designed around that.">
     <FeatureList items={library} />
   </DownloadSection>
 
-  <DownloadSection id="attributes" eyebrow="Playlist attributes" title="Everything the playlist" accent="declares" lead="IPTVnator reads the extended M3U attributes providers use, so logos, guide ids, catch-up windows and radio flags all mean something.">
+  <DownloadSection id="attributes" title="Everything the playlist" accent="declares" lead="IPTVnator reads the extended M3U attributes providers use, so logos, guide ids, catch-up windows and radio flags all mean something.">
     <SpecList items={declared} />
   </DownloadSection>
 
-  <DownloadSection id="playback" eyebrow="Playback" title="Engines for" accent="every stream" lead="Most streams play in the built-in players. The rest go to MPV or VLC without leaving the app.">
+  <DownloadSection id="playback" title="Engines for" accent="every stream" lead="Most streams play in the built-in players. The rest go to MPV or VLC without leaving the app.">
     <FeatureList items={playback} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="M3U playlists">
+  <DownloadSection id="faq" title="Questions about" accent="M3U playlists">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'epg-guide', 'why-external-players-help']} />
     <div class="mt-10">
       <OfficialSourcesNote />
