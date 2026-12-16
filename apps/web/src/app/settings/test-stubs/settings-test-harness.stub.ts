@@ -53,8 +53,10 @@ import { NgxIndexedDBService } from 'ngx-indexed-db';
 import { BehaviorSubject, of } from 'rxjs';
 import { ElectronServiceStub } from '../../services/electron.service.stub';
 import { SettingsStorageFailure } from '@iptvnator/services';
-import { SettingsStore } from '../../services/settings-store.service';
-import { SettingsService } from '../../services/settings.service';
+import {
+    SettingsStore,
+    SettingsService,
+} from '@iptvnator/workspace/runtime/data-access';
 import { SettingsComponent } from '../settings.component';
 
 /**

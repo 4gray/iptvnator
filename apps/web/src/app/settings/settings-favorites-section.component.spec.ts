@@ -3,7 +3,7 @@ import { SettingsFavoritesSectionComponent } from './settings-favorites-section.
 import type {
     FavoritesSyncRuntime,
     FavoritesImportPreview,
-} from '../services/favorites-sync-runtime';
+} from '@iptvnator/workspace/runtime/data-access';
 function fixture() {
     const component = new SettingsFavoritesSectionComponent();
     const preview: FavoritesImportPreview = {

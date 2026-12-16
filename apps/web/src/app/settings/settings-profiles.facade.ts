@@ -21,11 +21,11 @@ import {
     type ProfileErrorMessage,
 } from '../profiles/profile-error-message';
 import { ProfilePinDialogComponent } from '../profiles/profile-pin-dialog.component';
-import type { ProfilesRuntime } from '../services/profiles-runtime';
 import {
+    type ProfilesRuntime,
     writeProfilesStart,
     type ProfilesStartPreference,
-} from '../services/profiles-preferences';
+} from '@iptvnator/workspace/runtime/data-access';
 import {
     SettingsProfileDialogComponent,
     type SettingsProfileDialogData,

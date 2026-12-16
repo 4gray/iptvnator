@@ -5,9 +5,11 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
-import { ProfileSwitchService } from '../services/profile-switch.service';
-import { ProfilesRuntime } from '../services/profiles-runtime';
-import { ProfilesKidsLock } from '../services/profiles-kids-lock';
+import {
+    ProfileSwitchService,
+    ProfilesRuntime,
+    ProfilesKidsLock,
+} from '@iptvnator/workspace/runtime/data-access';
 import { ProfilePickerComponent } from './profile-picker.component';
 import {
     profilePickedThisSession,
@@ -20,7 +22,7 @@ import {
     KIDS_ID,
     ok,
     PIN_ID,
-} from './profiles.stub';
+} from '@iptvnator/workspace/runtime/data-access/testing';
 
 const kidsLockBuilt = jest.fn(() => ({}));
 

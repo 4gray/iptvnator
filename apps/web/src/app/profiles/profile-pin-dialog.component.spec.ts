@@ -5,7 +5,7 @@ import {
     ProfilePinDialogComponent,
     type ProfilePinDialogData,
 } from './profile-pin-dialog.component';
-import { fail, ok } from './profiles.stub';
+import { fail, ok } from '@iptvnator/workspace/runtime/data-access/testing';
 
 function setup(submit: ProfilePinDialogData['submit']) {
     const close = jest.fn();

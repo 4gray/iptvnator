@@ -307,6 +307,13 @@
                 "e2eTags": ["@dashboard", "@persistence"]
             },
             {
+                "name": "workspace-runtime-data-access",
+                "root": "libs/workspace/runtime/data-access",
+                "sourceRoot": "libs/workspace/runtime/data-access/src",
+                "validationCommand": "pnpm nx test workspace-runtime-data-access",
+                "e2eTags": ["@settings", "@persistence", "@pwa"]
+            },
+            {
                 "name": "workspace-dashboard-feature",
                 "root": "libs/workspace/dashboard/feature",
                 "sourceRoot": "libs/workspace/dashboard/feature/src",

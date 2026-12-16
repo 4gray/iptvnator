@@ -7,7 +7,7 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { SwUpdate } from '@angular/service-worker';
 import { PwaUpdateNotificationComponent } from './pwa-update-notification.component';
-import { PwaUpdateService } from './services/pwa-update.service';
+import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import {

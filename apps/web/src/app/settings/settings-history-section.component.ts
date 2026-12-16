@@ -10,11 +10,11 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
-import { loadHistoryRuntime } from '../services/history-sync.providers';
-import type {
-    HistorySyncRuntime,
-    HistoryPreview,
-} from '../services/history-sync-runtime';
+import {
+    loadHistoryRuntime,
+    type HistorySyncRuntime,
+    type HistoryPreview,
+} from '@iptvnator/workspace/runtime/data-access';
 @Component({
     selector: 'app-settings-history-section',
     changeDetection: ChangeDetectionStrategy.OnPush,

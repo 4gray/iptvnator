@@ -2282,7 +2282,7 @@ the worker at once, before the settings have loaded (the first catalog read is f
 It is never persisted and never mirrored into the settings or electron-conf. While it is
 on, Settings > Parental lock disables the switch with an explanation, replacing the PIN
 needs the current one (`setupPin` verifies it), and turning the lock off still needs the
-PIN. `ProfilesKidsLock` (`services/profiles-kids-lock.ts`) drives it: forced while the
+PIN. `ProfilesKidsLock` (`libs/workspace/runtime/data-access/src/lib/profiles-kids-lock.ts`) drives it: forced while the
 active profile is kids, or while the device cannot tell yet.
 
 **Slow start.** The device remembers per server instance that the last profile was kids

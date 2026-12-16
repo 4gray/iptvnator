@@ -4,8 +4,8 @@ import { SettingsHistorySectionComponent } from './settings-history-section.comp
 import {
     HistorySyncRuntime,
     type HistoryPreview,
-} from '../services/history-sync-runtime';
-import { loadHistoryRuntime } from '../services/history-sync.providers';
+    loadHistoryRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 
 async function fixture() {
     const preview: HistoryPreview = {
@@ -129,8 +129,7 @@ it('reports lazy runtime initialization failures', async () => {
     const component = TestBed.runInInjectionContext(
         () => new SettingsHistorySectionComponent()
     );
-    await import('../services/history-sync-runtime');
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
     expect(component.failed()).toBe(true);
     expect(component.runtime()).toBeNull();
 });

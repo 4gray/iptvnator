@@ -2,7 +2,7 @@ import {
     DEFAULT_PROFILE_ID,
     isProfileId,
 } from '@iptvnator/shared/interfaces/profiles';
-import { isAndroidShellRuntime } from './runtime-config';
+import { isAndroidShellRuntime } from './android-shell-runtime';
 
 export type ProfilesStartPreference = 'ask' | 'last';
 

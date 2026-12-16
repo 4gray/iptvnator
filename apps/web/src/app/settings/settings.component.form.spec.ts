@@ -10,8 +10,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { SettingsContextService } from '@iptvnator/workspace/shell/util/settings-context';
-import { SettingsStore } from '../services/settings-store.service';
-import { SettingsService } from '../services/settings.service';
+import {
+    SettingsStore,
+    SettingsService,
+} from '@iptvnator/workspace/runtime/data-access';
 import { AppDateLocaleService } from '../app-date-locales';
 import { SettingsComponent } from './settings.component';
 import {

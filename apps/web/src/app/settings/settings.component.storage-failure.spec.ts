@@ -4,7 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { EpgSourceReconciliationError } from '@iptvnator/services';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
-import { SettingsStore } from '../services/settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { SettingsComponent } from './settings.component';
 import {
     configureSettingsComponentTestBed,

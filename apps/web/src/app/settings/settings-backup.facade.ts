@@ -1,10 +1,12 @@
-import { isAndroidShellRuntime } from '../services/runtime-config';
-import { historyProfileUsed } from '../services/history-consent';
-import { loadHistoryRuntime } from '../services/history-sync.providers';
-import { favoritesProfileUsed } from '../services/favorites-consent';
-import { loadFavoritesRuntime } from '../services/favorites-sync.providers';
-import { activityEnabled } from '../services/activity-consent';
-import { loadActivityRuntime } from '../services/activity-sync.providers';
+import {
+    isAndroidShellRuntime,
+    historyProfileUsed,
+    loadHistoryRuntime,
+    favoritesProfileUsed,
+    loadFavoritesRuntime,
+    activityEnabled,
+    loadActivityRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 import {
     afterNextRender,
     computed,

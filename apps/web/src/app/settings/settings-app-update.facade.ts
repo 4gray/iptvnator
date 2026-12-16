@@ -11,7 +11,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { TranslateService } from '@ngx-translate/core';
 import { take } from 'rxjs';
-import { AppUpdateInstallService } from '../services/app-update-install.service';
+import { AppUpdateInstallService } from '@iptvnator/workspace/runtime/data-access';
 import { AppUpdateReleaseNotesDialogComponent } from './app-update-release-notes-dialog.component';
 import { SettingsAppVersionService } from './settings-app-version.service';
 import { createLogger } from '@iptvnator/shared/logging';

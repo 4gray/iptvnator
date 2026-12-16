@@ -24,8 +24,10 @@ import {
     type Settings,
 } from '@iptvnator/shared/interfaces';
 import { SettingsSnackbarService } from './settings-snackbar.service';
-import { SettingsStore } from '../services/settings-store.service';
-import { SettingsService } from '../services/settings.service';
+import {
+    SettingsStore,
+    SettingsService,
+} from '@iptvnator/workspace/runtime/data-access';
 import { AppDateLocaleService } from '../app-date-locales';
 import {
     diffSettingsValues,
