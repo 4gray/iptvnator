@@ -9,7 +9,7 @@ interface Props {
 
 const { download, primary = false } = Astro.props;
 const size = formatAssetSize(download.size);
-const detail = size ? `${download.detail} · ${size}` : download.detail;
+const detail = size ? `${download.detail} ·\u00a0${size.replace(" ", "\u00a0")}` : download.detail;
 
 ---
 

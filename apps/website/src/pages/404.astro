@@ -20,7 +20,7 @@ const testCard = ['#e6eaf2', '#ffcf5c', '#78adff', '#3fd0c4', '#a99bff', '#ff6b6
   <section class="relative flex min-h-[100svh] items-end overflow-hidden" data-no-signal>
     <canvas class="noise absolute inset-0 h-full w-full" width="160" height="90" aria-hidden="true"></canvas>
     <div class="band" aria-hidden="true"></div>
-    <div class="test-card absolute inset-0 hidden" aria-hidden="true" data-test-card>
+    <div class="test-card absolute inset-x-0 bottom-0 top-16 hidden" aria-hidden="true" data-test-card>
       {testCard.map((color) => <span class="flex-1" style={`background:${color}`} />)}
     </div>
     <div class="scrim absolute inset-0" aria-hidden="true"></div>

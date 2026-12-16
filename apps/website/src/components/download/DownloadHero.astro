@@ -30,7 +30,7 @@ const releaseDate = formatReleaseDate(release.publishedAt);
 >
   <Fragment slot="actions">
     {/* Equal columns: two builds of one app are a choice, not a main action and a spare. */}
-    <div class:list={['grid gap-3', downloads.length > 1 && 'sm:grid-cols-2']}>
+    <div class:list={['grid gap-3', downloads.length > 1 && 'sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2']}>
       {downloads.map((download) => <DownloadButton download={download} primary={download.recommended === true} />)}
       {downloads.length === 0 && (
         <a href={LATEST_RELEASE_URL} class="btn-primary">Download from GitHub releases</a>
