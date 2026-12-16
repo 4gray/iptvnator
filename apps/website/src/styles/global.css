@@ -17,6 +17,9 @@ h1.font-display,
 h2.font-display {
   text-wrap: balance;
 }
+p {
+  text-wrap: pretty;
+}
 
 @tailwind components;
 @tailwind utilities;
