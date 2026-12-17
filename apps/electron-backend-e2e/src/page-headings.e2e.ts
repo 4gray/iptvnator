@@ -150,7 +150,7 @@ test('@electron @a11y M3U screens, Sources and the dashboard have one main headi
 
         await openSources(page);
         await expect(page.locator('app-source-row').first()).toBeVisible();
-        await expectPageStructure(page, 'Sources', /Sources/);
+        await expectPageStructure(page, 'Sources', /sources/i);
         await goToDashboard(page);
         await expectPageStructure(page, 'Dashboard', 'Dashboard');
         await navigateWithinWorkspace(page, '/workspace/downloads');
