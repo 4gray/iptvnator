@@ -158,13 +158,19 @@ export class EpgGuideRowComponent {
     }
 
     /**
-     * The grid's keyboard controller answers Enter by switching and closing.
-     * Space does the same: left to the button, it would click, and the two
-     * keys would run different actions on one control.
+     * Space does what Enter does on the grid. Each host runs Enter through its
+     * own keyboard controller, so Space is handed over as that key: left to
+     * the button it would click, and the two keys would act differently.
      */
     onCardSpace(event: Event): void {
         event.preventDefault();
-        this.channelCommitted.emit(true);
+        (event.currentTarget as HTMLElement).dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            })
+        );
     }
 
     private activateGesture(event: MouseEvent): void {
