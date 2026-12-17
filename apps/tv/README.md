@@ -58,9 +58,13 @@ directly on the TV.
 
 For Samsung, follow the [Tizen guide](tizen/README.md) to build, sign and install
 a `.wgt` package in Developer Mode. The steps below cover LG webOS and its
-locally built `.ipk` package. The TV application has its own package version,
-declared in [`public/appinfo.json`](public/appinfo.json), independently of the
-desktop app.
+locally built `.ipk` package. The TV package version follows the IPTVnator release:
+[`public/appinfo.json`](public/appinfo.json) holds the root `package.json`
+version (a release cut updates both with `node tools/release/tv-version.mjs --apply`,
+and CI checks that they match), and every build replaces the patch with the build
+number, the commit count of the checkout (or `TV_BUILD_NUMBER`), for example
+`0.26.4190`. Each build therefore installs over the previous one. A shallow clone
+without `TV_BUILD_NUMBER` keeps the plain `appinfo.json` version.
 
 ### 1. Optional: prepare the backend
 
@@ -117,8 +121,9 @@ pnpm nx run tv:package
 
 The command builds and verifies the TV app and its webOS provider service, then
 writes one package containing both to `dist/tv-package/`. With the current app
-manifest, the filename is `com.iptvnator.tv.prototype_0.1.25_all.ipk`. Use the
-filename printed by your build if its version differs.
+manifest, the filename is `com.iptvnator.tv.prototype_<version>_all.ipk`, where
+`<version>` is the build's version (for example `0.26.4190`). Use the
+filename printed by your build.
 
 ### 3. Enable Developer Mode and connect your TV
 
@@ -145,7 +150,7 @@ Enter the passphrase shown on your TV when prompted. The example device name
 From the repository root, install the generated package and launch it:
 
 ```sh
-pnpm exec ares-install --device living-room-tv dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-install --device living-room-tv dist/tv-package/com.iptvnator.tv.prototype_*_all.ipk
 pnpm exec ares-launch --device living-room-tv com.iptvnator.tv.prototype
 ```
 

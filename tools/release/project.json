@@ -48,10 +48,14 @@
                 "{workspaceRoot}/tools/release/screenshot-guards.test.mjs",
                 "{workspaceRoot}/tools/release/nightly-version.test.mjs",
                 "{workspaceRoot}/tools/release/generate-theme-preview.mjs",
-                "{workspaceRoot}/tools/release/theme-preview.test.mjs"
+                "{workspaceRoot}/tools/release/theme-preview.test.mjs",
+                "{workspaceRoot}/tools/release/tv-version.mjs",
+                "{workspaceRoot}/tools/release/tv-version.test.mjs",
+                "{workspaceRoot}/package.json",
+                "{workspaceRoot}/apps/tv/public/appinfo.json"
             ],
             "options": {
-                "command": "node --test tools/release/release-notes.test.mjs tools/release/release-note-gate.test.mjs tools/release/build-release-notes.test.mjs tools/release/release-index.test.mjs tools/release/release-index-consumers.test.mjs tools/release/release-index-store.test.mjs tools/release/release-announcements.test.mjs tools/release/verify-draft-release.test.mjs tools/release/highlight-cards.test.mjs tools/release/screenshot-guards.test.mjs tools/release/nightly-version.test.mjs tools/release/theme-preview.test.mjs",
+                "command": "node --test tools/release/release-notes.test.mjs tools/release/release-note-gate.test.mjs tools/release/build-release-notes.test.mjs tools/release/release-index.test.mjs tools/release/release-index-consumers.test.mjs tools/release/release-index-store.test.mjs tools/release/release-announcements.test.mjs tools/release/verify-draft-release.test.mjs tools/release/highlight-cards.test.mjs tools/release/screenshot-guards.test.mjs tools/release/nightly-version.test.mjs tools/release/theme-preview.test.mjs tools/release/tv-version.test.mjs",
                 "cwd": "{workspaceRoot}"
             },
             "dependsOn": ["test-cinematic"]

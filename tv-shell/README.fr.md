@@ -20,7 +20,7 @@ cette page résume l'installation, les touches et le dépannage.
 3. **ADB** (depuis un PC sur le même réseau) :
    ```bash
    adb connect 192.168.x.x        # IP du Stick : Paramètres → Mon Fire TV → À propos → Réseau
-   adb install -r iptvnator-tv-shell-0.1.0-xxxxxxx.apk
+   adb install -r iptvnator-tv-shell-<version>-xxxxxxx.apk
    ```
 4. Lancez *IPTVnator*. Ajoutez une source : **Sources → Add M3U /
    Add Xtream / Add Stalker** ; OK sur un champ texte ouvre le clavier Fire TV.
@@ -88,7 +88,8 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 - **« Application non installée » / `INSTALL_FAILED_UPDATE_INCOMPATIBLE`** :
   l'APK installé est signé avec une autre clé (build local, autre fork).
   Désinstallez-le d'abord (Paramètres → Applications, ou
-  `adb uninstall org.tvshell.iptvnator`) ; les builds de ce dépôt partagent une
+  `adb uninstall com.fourgray.iptvnator`, ou `org.tvshell.iptvnator` pour les
+  builds antérieurs à 0.27) ; les builds de ce dépôt partagent une
   clé et se mettent à jour avec `adb install -r`.
 - **Downloader refuse d'installer** : activez *Applications de sources
   inconnues* dans Options pour les développeurs, puis utilisez l'URL directe du

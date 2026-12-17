@@ -72,7 +72,7 @@ export async function checkNativeControls({ adb, dumpLayout, page, origin, topAc
             window.TvShell.postMessage(JSON.stringify(['playNative', crypto.randomUUID(), { url }]));
         }, origin + path);
         await expect.poll(topActivity).toContain(native);
-        const pid = adb('shell', 'pidof', 'org.tvshell.iptvnator').trim();
+        const pid = adb('shell', 'pidof', 'com.fourgray.iptvnator').trim();
         await expect.poll(() => adb('shell', 'dumpsys', 'audio').split('\n').some((line) =>
             line.includes('type:android.media.AudioTrack') && line.includes(`/${pid} state:started`)
         ), { timeout: 10000 }).toBe(true);

@@ -33,10 +33,10 @@ function tap(label) {
 const temp = mkdtempSync(join(tmpdir(), 'iptvnator-picker-'));
 let device;
 try {
-    adb('shell', 'am', 'start', '-n', 'org.tvshell.iptvnator/.ui.MainActivity');
+    adb('shell', 'am', 'start', '-n', 'com.fourgray.iptvnator/org.tvshell.iptvnator.ui.MainActivity');
     device = (await _android.devices({ omitDriverInstall: true })).find((device) => device.serial() === serial);
     assert.ok(device, 'Emulator was not found by Playwright.');
-    const page = await (await device.webView({ pkg: 'org.tvshell.iptvnator' })).page();
+    const page = await (await device.webView({ pkg: 'com.fourgray.iptvnator' })).page();
     await page.waitForLoadState('domcontentloaded');
     async function open(accept) {
         await page.evaluate((accept) => {
