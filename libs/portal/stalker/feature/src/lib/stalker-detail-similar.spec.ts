@@ -8,11 +8,8 @@ import {
     type StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
 import { STALKER_SIMILAR_ORIGIN } from '@iptvnator/portal/shared/util';
-import {
-    ParentalLockService,
-    PlaylistsService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { of } from 'rxjs';
 import { StalkerDetailSimilar } from './stalker-detail-similar';
 

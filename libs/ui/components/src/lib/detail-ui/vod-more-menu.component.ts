@@ -17,7 +17,10 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { TmdbRuntimeService, type TmdbMatchContext } from '@iptvnator/services';
+import {
+    TmdbRuntimeService,
+    type TmdbMatchContext,
+} from '@iptvnator/shared/tmdb-runtime';
 import { LazyMatDialog } from '../lazy-dialog/lazy-mat-dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import type {

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { SettingsStore } from '../settings-store.service';
+import { SettingsStore } from '@iptvnator/services';
 import { DEFAULT_TMDB_API_KEY, toTmdbLanguage } from './tmdb-config';
 
 /**

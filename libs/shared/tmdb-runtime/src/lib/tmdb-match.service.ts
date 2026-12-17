@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { TmdbMediaType } from '@iptvnator/shared/interfaces';
-import { createBrowserUserDataStorage } from '../user-data-storage';
+import { createBrowserUserDataStorage } from '@iptvnator/services';
 
 export interface TmdbMatchIdentity {
     provider: 'stalker' | 'xtream';

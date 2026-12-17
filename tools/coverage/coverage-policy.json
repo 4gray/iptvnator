@@ -97,6 +97,13 @@
                 "e2eTags": ["@m3u", "@persistence", "@settings"]
             },
             {
+                "name": "shared-tmdb-runtime",
+                "root": "libs/shared/tmdb-runtime",
+                "sourceRoot": "libs/shared/tmdb-runtime/src",
+                "validationCommand": "pnpm nx test shared-tmdb-runtime",
+                "e2eTags": ["@tmdb"]
+            },
+            {
                 "name": "epg-data-access",
                 "root": "libs/epg/data-access",
                 "sourceRoot": "libs/epg/data-access/src",

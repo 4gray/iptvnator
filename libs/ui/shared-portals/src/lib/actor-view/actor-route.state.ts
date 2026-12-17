@@ -7,7 +7,7 @@ import {
     TmdbEnrichmentService,
     mapPersonFilmography,
     mapPersonProfile,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { workspacePortalCommands } from '@iptvnator/portal/shared/util';
 import {

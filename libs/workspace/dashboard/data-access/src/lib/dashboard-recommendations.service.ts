@@ -1,11 +1,11 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
+import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
-    CatalogTitleMatchService,
     TmdbEnrichmentService,
     type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,

@@ -1,4 +1,4 @@
-import { TMDB_DETAILS_CACHE_TTL_MS } from '@iptvnator/services';
+import { TMDB_DETAILS_CACHE_TTL_MS } from '@iptvnator/shared/tmdb-runtime';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 
 export const TMDB_REFRESH_STATE = {

@@ -52,10 +52,12 @@ import {
     DownloadsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
     injectTranslationTick,
-    type TmdbMatchContext,
 } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    type TmdbMatchContext,
+} from '@iptvnator/shared/tmdb-runtime';
 import { VOD_DETAILS_MENU_ACTION } from './vod-details-presentation';
 import { createVodDetailsHeroState } from './vod-details-hero.state';
 import {

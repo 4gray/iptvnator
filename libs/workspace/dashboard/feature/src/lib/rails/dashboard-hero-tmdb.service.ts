@@ -2,13 +2,13 @@ import { Injectable, inject, linkedSignal, signal } from '@angular/core';
 import {
     TmdbEnrichmentService,
     TmdbRuntimeService,
-    extractYear,
     tmdbBackdropUrl,
     tmdbPosterUrl,
     type TmdbMatchChoice,
     type TmdbMatchIdentity,
     type TmdbMatchService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {
     DashboardTmdbMatchItem,

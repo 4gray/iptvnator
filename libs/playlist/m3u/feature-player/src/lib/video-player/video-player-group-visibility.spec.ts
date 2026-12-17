@@ -14,8 +14,8 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     Channel,
     PlaylistMeta,

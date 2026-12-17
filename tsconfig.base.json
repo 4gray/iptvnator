@@ -34,6 +34,9 @@
                 "libs/services/src/history-events.ts"
             ],
             "@iptvnator/shared/tmdb": ["libs/shared/tmdb/src/index.ts"],
+            "@iptvnator/shared/tmdb-runtime": [
+                "libs/shared/tmdb-runtime/src/index.ts"
+            ],
             "@iptvnator/shared/tmdb/credits": [
                 "libs/shared/tmdb/src/lib/tmdb-credits.ts"
             ],
@@ -238,8 +241,8 @@
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
-            "@iptvnator/services/tmdb-match": [
-                "libs/services/src/lib/tmdb/tmdb-match.service.ts"
+            "@iptvnator/shared/tmdb-runtime/match": [
+                "libs/shared/tmdb-runtime/src/lib/tmdb-match.service.ts"
             ],
             "@iptvnator/services/lazy-snack-bar": [
                 "libs/services/src/lib/lazy-snack-bar/lazy-snack-bar.ts"
@@ -364,8 +367,8 @@
             "@iptvnator/services/age-rating": [
                 "libs/services/src/lib/age-rating/age-rating-presentation.service.ts"
             ],
-            "@iptvnator/services/tmdb-merge": [
-                "libs/services/src/lib/tmdb/tmdb-merge.ts"
+            "@iptvnator/shared/tmdb-runtime/merge": [
+                "libs/shared/tmdb-runtime/src/lib/tmdb-merge.ts"
             ],
             "@iptvnator/shared/database/activity-sync": [
                 "libs/shared/database/src/activity-sync.ts"

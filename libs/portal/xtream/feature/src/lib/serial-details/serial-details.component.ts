@@ -1,4 +1,4 @@
-import type { TmdbMatchContext } from '@iptvnator/services';
+import type { TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import {
     Component,
     computed,

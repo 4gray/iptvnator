@@ -126,8 +126,8 @@ import {
     RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     Channel,

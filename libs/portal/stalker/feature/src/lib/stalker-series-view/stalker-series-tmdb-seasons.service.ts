@@ -4,7 +4,7 @@ import {
     mergeEpisodesWithTmdb,
     tmdbSeasonPosterUrl,
     type TmdbEpisode,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     XtreamSerieEpisode,
     resolveEnrichmentSeasonNumber,
