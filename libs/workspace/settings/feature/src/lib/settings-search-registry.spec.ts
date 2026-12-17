@@ -30,7 +30,8 @@ const EN = JSON.parse(
 /**
  * Reveal anchors: any element carrying `data-setting-id` (rows, but also
  * the About cards and footer), plus every `setting-item` row so a titled
- * row without an anchor is caught too.
+ * row without an anchor is caught too. A row's label is its
+ * `setting-item__title`; the support card's is its `<h3>`.
  */
 function readTemplateRows(): TemplateRow[] {
     const rows: TemplateRow[] = [];
@@ -56,7 +57,7 @@ function readTemplateRows(): TemplateRow[] {
                 id: tag.match(/data-setting-id="([^"]+)"/)?.[1] ?? null,
                 labelKey:
                     chunk.match(
-                        /<div class="setting-item__title"[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
+                        /<(?:div\b[^>]*\bclass="setting-item__title"|h3)[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
                     )?.[1] ?? null,
                 descriptionKey:
                     meta.match(
@@ -99,7 +100,7 @@ describe('settings search registry', () => {
     });
 
     it('finds the settings rows in the section templates', () => {
-        expect(titledRows.length).toBeGreaterThan(40);
+        expect(titledRows.length).toBeGreaterThan(70);
     });
 
     it('anchors every titled settings row with a registered id', () => {

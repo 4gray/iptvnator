@@ -224,8 +224,8 @@ export function collisionCollectionItem(page: Page, item: CollisionItem) {
           })
         : page.locator('app-content-card').filter({
               has: page
-                  .locator('.card-title')
-                  .getByText(item.title, { exact: true }),
+                  .getByText(item.title, { exact: true })
+                  .and(page.locator('.card-title')),
           });
 }
 
