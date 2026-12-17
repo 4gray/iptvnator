@@ -33,6 +33,9 @@
             }}</span>
         </button>
     } @else {
+        <!-- A container, never a control: the main action is a real button
+             beside Watch and Details. Its click bubbles up to the block, so
+             the pointer can still use the whole card. -->
         <div
             class="epg-timeline__block"
             [attr.data-tier]="item.tier"
@@ -46,14 +49,10 @@
                 'left:' + item.leftPx + 'px;width:' + item.widthPx + 'px'
             "
             (click)="blockClick.emit(item.block)"
-            (keydown.enter)="onBlockActivate($event, item.block)"
             (mouseenter)="onBlockEnter(item, $event)"
             (mouseleave)="onBlockLeave()"
             (focusin)="onBlockEnter(item, $event)"
             (focusout)="onBlockLeave()"
-            tabindex="0"
-            role="button"
-            [attr.aria-label]="item.block.program.title"
         >
             @if (item.block.when === 'now') {
                 <div
@@ -62,10 +61,17 @@
                 ></div>
             }
 
-            <div class="epg-timeline__block-top">
+            <!-- Named by its visible text; a micro block shows none. -->
+            <button
+                type="button"
+                class="epg-timeline__block-main"
+                [attr.aria-label]="
+                    item.tier === 'micro' ? item.block.program.title : null
+                "
+            >
                 <!-- time and state tag share a row that wraps, so a long
                      translated tag takes a line of its own, never the title's -->
-                <div class="epg-timeline__block-meta">
+                <span class="epg-timeline__block-meta">
                     <span class="epg-timeline__block-time">
                         {{ item.block.startMs | date: 'HH:mm' }} –
                         {{ item.block.stopMs | date: 'HH:mm' }}
@@ -79,21 +85,23 @@
                             'EPG.TIMELINE.FROM_ARCHIVE' | translate
                         }}</span>
                     }
-                </div>
-                <div
+                </span>
+                <span
                     class="epg-timeline__block-title"
                     [attr.data-upright]="
                         hasVerticalTitleScript(item.block.program.title) ? '' : null
                     "
                 >
                     {{ item.block.program.title }}
-                </div>
+                </span>
                 @if (item.tier === 'wide' && item.block.program.desc) {
-                    <p class="epg-timeline__block-desc">
+                    <!-- A preview, kept out of the button's name; Details
+                         has the full text. -->
+                    <span class="epg-timeline__block-desc" aria-hidden="true">
                         {{ item.block.program.desc }}
-                    </p>
+                    </span>
                 }
-            </div>
+            </button>
 
             <div class="epg-timeline__block-foot">
                 @if (item.block.when === 'now') {

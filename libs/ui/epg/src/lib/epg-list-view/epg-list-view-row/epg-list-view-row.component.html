@@ -1,32 +1,39 @@
 @let r = row();
 
-<div class="time">
-    <span class="time-range"
-        >{{ r.startMs | date: 'HH:mm' }} – {{ r.stopMs | date: 'HH:mm' }}</span
-    >
-    @if (r.when === 'now') {
-        <span class="time-now">{{ 'EPG.TIMELINE.ON_NOW' | translate }}</span>
-    }
-</div>
+<!-- The main action is a real button beside Watch and Details, never the row
+     itself. Its click bubbles up to the row, so the pointer can use all of it. -->
+<button type="button" class="main">
+    <span class="time">
+        <span class="time-range"
+            >{{ r.startMs | date: 'HH:mm' }} –
+            {{ r.stopMs | date: 'HH:mm' }}</span
+        >
+        @if (r.when === 'now') {
+            <span class="time-now">{{
+                'EPG.TIMELINE.ON_NOW' | translate
+            }}</span>
+        }
+    </span>
 
-<div class="body">
-    <div class="title">{{ r.program.title }}</div>
-    @if (r.program.desc) {
-        <div class="desc">{{ r.program.desc }}</div>
-    }
+    <span class="body">
+        <span class="title">{{ r.program.title }}</span>
+        @if (r.program.desc) {
+            <span class="desc">{{ r.program.desc }}</span>
+        }
 
-    @if (r.when === 'now' && r.progress !== null) {
-        <div class="g-now-bar" aria-hidden="true">
-            <i [style.width.%]="r.progress"></i>
-        </div>
-    }
-    @if (isPlaying()) {
-        <div class="playtag">
-            <mat-icon>play_arrow</mat-icon>
-            {{ 'EPG.TIMELINE.FROM_ARCHIVE' | translate }}
-        </div>
-    }
-</div>
+        @if (r.when === 'now' && r.progress !== null) {
+            <span class="g-now-bar" aria-hidden="true">
+                <i [style.width.%]="r.progress"></i>
+            </span>
+        }
+        @if (isPlaying()) {
+            <span class="playtag">
+                <mat-icon>play_arrow</mat-icon>
+                {{ 'EPG.TIMELINE.FROM_ARCHIVE' | translate }}
+            </span>
+        }
+    </span>
+</button>
 
 <div class="aux">
     @if (r.when === 'now') {

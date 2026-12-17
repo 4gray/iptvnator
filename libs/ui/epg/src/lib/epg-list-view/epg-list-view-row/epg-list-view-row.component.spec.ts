@@ -57,37 +57,58 @@ describe('EpgListViewRowComponent', () => {
         expect(component.minutesLeft()).toBeLessThanOrEqual(25);
     });
 
-    it('activates on keyboard only when the row itself is the target', () => {
-        fixture.componentRef.setInput('row', row());
+    it('keeps the row\'s actions beside its main button', () => {
+        fixture.componentRef.setInput(
+            'row',
+            row({ when: 'past', canCatchUp: true, program: program('Recap') })
+        );
+        fixture.detectChanges();
         const events: string[] = [];
         component.activate.subscribe(() => events.push('activate'));
+        component.watch.subscribe(() => events.push('watch'));
+        component.info.subscribe(() => events.push('info'));
 
         const host = fixture.nativeElement as HTMLElement;
-        const nested = document.createElement('button');
+        expect(host.hasAttribute('role')).toBe(false);
+        expect(host.hasAttribute('tabindex')).toBe(false);
+        const buttons = [...host.querySelectorAll('button')];
+        expect(buttons.map((button) => button.className)).toEqual([
+            'main',
+            'watch',
+            'icbtn',
+        ]);
+        expect(buttons[0].textContent).toContain('Recap');
+        for (const button of buttons) {
+            expect(button.querySelector('button, [tabindex]')).toBeNull();
+            button.click();
+        }
+        expect(events).toEqual(['activate', 'watch', 'info']);
 
-        // Enter bubbling up from a nested watch/info button must NOT activate
-        // the row (and must not preventDefault, which would suppress the
-        // button's own native click).
-        const fromButton = {
-            target: nested,
-            currentTarget: host,
-            preventDefault: jest.fn(),
-        } as unknown as Event;
-        component.onKeydown(fromButton);
-        expect(events).toEqual([]);
-        expect(
-            (fromButton as unknown as { preventDefault: jest.Mock })
-                .preventDefault
-        ).not.toHaveBeenCalled();
+        // The pointer can still use the rest of the row.
+        host.click();
+        expect(events).toEqual(['activate', 'watch', 'info', 'activate']);
+    });
 
-        // Enter on the focused row itself activates it.
-        const fromRow = {
-            target: host,
-            currentTarget: host,
-            preventDefault: jest.fn(),
-        } as unknown as Event;
-        component.onKeydown(fromRow);
-        expect(events).toEqual(['activate']);
+    it('leaves Enter and Space to the focused button', () => {
+        fixture.componentRef.setInput('row', row());
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const onParent = jest.fn();
+        host.parentElement?.addEventListener('keydown', onParent);
+        for (const key of ['Enter', ' ']) {
+            const event = new KeyboardEvent('keydown', {
+                key,
+                bubbles: true,
+                cancelable: true,
+            });
+            host.querySelector('.main')?.dispatchEvent(event);
+            // A prevented keydown would stop the browser's own click.
+            expect(event.defaultPrevented).toBe(false);
+        }
+        // Space stays here: the player's document shortcuts would pause.
+        expect(onParent.mock.calls.map(([event]) => event.key)).toEqual([
+            'Enter',
+        ]);
     });
 
     it('emits activate on row click and stops propagation on watch/info', () => {

@@ -47,6 +47,11 @@ interface PopoverState {
     styleUrl: './epg-timeline-track.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DatePipe, MatIcon, TranslatePipe],
+    host: {
+        // Space presses the focused button. The embedded MPV shortcuts listen
+        // on the document and would turn it into play/pause.
+        '(keydown.space)': '$event.stopPropagation()',
+    },
 })
 export class EpgTimelineTrackComponent {
     readonly items = input<TimelineRenderItem[]>([]);
@@ -107,18 +112,6 @@ export class EpgTimelineTrackComponent {
 
     hasVerticalTitleScript(title: string): boolean {
         return VERTICAL_TITLE_SCRIPT.test(title);
-    }
-
-    /**
-     * Emit block activation for keyboard Enter only when the block itself is
-     * focused. Enter on a nested watch/info button bubbles here too — ignore it
-     * so keyboard users get the button's own action, matching mouse clicks
-     * (which `stopPropagation()` on those buttons).
-     */
-    onBlockActivate(event: Event, block: TimelineBlock): void {
-        if (event.target === event.currentTarget) {
-            this.blockClick.emit(block);
-        }
     }
 
     onBlockEnter(item: TimelineRenderBlock, event: Event): void {

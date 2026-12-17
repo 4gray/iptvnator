@@ -270,6 +270,35 @@ describe('EpgGuideRowComponent', () => {
             fixture.debugElement.queryAll(By.css('[data-epg-guide-grid]'))
         ).toHaveLength(2);
     });
+
+    it('puts the catch-up button beside the card button, never inside it', () => {
+        render([program('Earlier', -60, -30), program('Current', -10, 20)], {
+            catchUpAvailable: true,
+        });
+        const details = jest.fn();
+        const activated = jest.fn();
+        component.detailsRequested.subscribe(details);
+        component.channelActivated.subscribe(activated);
+        const [past, now] = fixture.debugElement
+            .queryAll(By.css('.epg-guide-row__card'))
+            .map((card) => card.nativeElement as HTMLButtonElement);
+
+        expect(past.tagName).toBe('BUTTON');
+        expect(past.querySelector('button, [tabindex]')).toBeNull();
+        expect(past.closest('[role="button"]')).toBeNull();
+        expect(
+            past.parentElement?.querySelector('.epg-guide-row__watch')
+        ).not.toBeNull();
+        // Named by what it shows, so the name carries the time too.
+        expect(past.hasAttribute('aria-label')).toBe(false);
+        expect(past.textContent).toContain('Earlier');
+
+        past.click();
+        expect(details).toHaveBeenCalledTimes(1);
+        now.click();
+        expect(activated).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the ON NOW tag on the time line and marks catch-up blocks', () => {
         render([program('Earlier', -60, -30), program('Current', -10, 20)], {
             catchUpAvailable: true,

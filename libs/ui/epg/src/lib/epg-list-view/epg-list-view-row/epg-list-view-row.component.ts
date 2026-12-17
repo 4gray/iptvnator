@@ -24,14 +24,13 @@ import { EpgListRow } from '../epg-list-view.utils';
     imports: [DatePipe, MatIcon, TranslatePipe],
     host: {
         class: 'g-row',
-        role: 'button',
-        tabindex: '0',
         '[attr.data-when]': 'row().when',
         '[class.sel]': 'selected()',
         '[class.playing]': 'isPlaying()',
         '(click)': 'onRowClick()',
-        '(keydown.enter)': 'onKeydown($event)',
-        '(keydown.space)': 'onKeydown($event)',
+        // Space presses the focused button. The embedded MPV shortcuts listen
+        // on the document and would turn it into play/pause.
+        '(keydown.space)': '$event.stopPropagation()',
     },
 })
 export class EpgListViewRowComponent {
@@ -61,20 +60,6 @@ export class EpgListViewRowComponent {
     });
 
     onRowClick(): void {
-        this.activate.emit();
-    }
-
-    /**
-     * Keyboard Enter/Space activates the row only when the event target is the
-     * row itself — keydown from the nested watch/info buttons bubbles up here,
-     * and hijacking it would swap the button's action for row activation (the
-     * `preventDefault()` would also suppress the button's native click).
-     */
-    onKeydown(event: Event): void {
-        if (event.target !== event.currentTarget) {
-            return;
-        }
-        event.preventDefault();
         this.activate.emit();
     }
 

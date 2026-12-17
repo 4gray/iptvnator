@@ -99,7 +99,8 @@ test('@epg @xtream @electron opens the multi-channel guide without remounting th
         await expect(firstRow).toBeVisible();
         await expect(secondRow).toBeVisible();
         await expect(
-            guide.getByRole('button', { name: currentTitle, exact: true })
+            // The card's name is its visible text: the time, then the title.
+            guide.locator('.epg-guide-row__card', { hasText: currentTitle })
         ).toBeVisible();
         await expect(player).toHaveAttribute(
             'data-guide-test-player',
