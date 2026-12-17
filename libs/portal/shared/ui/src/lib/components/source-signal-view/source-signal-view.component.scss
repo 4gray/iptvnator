@@ -35,7 +35,7 @@
 :host([data-signal='scrambled']) {
     --signal-lamp: #a99bff;
     --signal-picture-opacity: 0.5;
-    --signal-picture-filter: blur(0.6px) brightness(0.8);
+    --signal-picture-filter: brightness(0.8);
 }
 
 :host([data-signal='interference']) {

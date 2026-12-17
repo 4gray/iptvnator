@@ -34,15 +34,19 @@ const CASTELLATIONS = [
 export const SOURCE_SIGNAL_FPS: Readonly<Record<SourceSignalKind, number>> = {
     'no-signal': 24,
     'off-air': 8,
-    scrambled: 24,
+    scrambled: 15,
     interference: 24,
 };
 
 export type SignalRandom = () => number;
 
+// Frames are read back for grain, so keep the pixels on the CPU side.
 function context(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
-    return canvas.getContext('2d');
+    return canvas.getContext('2d', { willReadFrequently: true });
 }
+
+/** The clean test card each scrambled canvas slices from, drawn once. */
+const scrambleSources = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 
 function paintNoise(
     ctx: CanvasRenderingContext2D,
@@ -63,11 +67,10 @@ function paintNoise(
     ctx.putImageData(frame, 0, 0);
 }
 
-function paintBars(
+function paintCard(
     ctx: CanvasRenderingContext2D,
     width: number,
-    height: number,
-    random: SignalRandom
+    height: number
 ): void {
     const barWidth = width / BARS.length;
     BARS.forEach((color, index) => {
@@ -93,11 +96,29 @@ function paintBars(
     ramp.addColorStop(1, '#e6eaf2');
     ctx.fillStyle = ramp;
     ctx.fillRect(0, height * 0.8, width, height * 0.2);
+}
 
+function paintBars(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    random: SignalRandom
+): void {
+    paintCard(ctx, width, height);
+    addGrain(ctx, width, height, random, 38);
+}
+
+function addGrain(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    random: SignalRandom,
+    amount: number
+): void {
     const frame = ctx.getImageData(0, 0, width, height);
     const data = frame.data;
     for (let i = 0; i < data.length; i += 4) {
-        const grain = (random() - 0.5) * 38;
+        const grain = (random() - 0.5) * amount;
         data[i] += grain;
         data[i + 1] += grain;
         data[i + 2] += grain;
@@ -112,24 +133,28 @@ function paintScrambled(
     time: number
 ): void {
     const { width, height } = canvas;
-    const source = canvas.ownerDocument.createElement('canvas');
-    source.width = width;
-    source.height = height;
-    const sourceCtx = context(source);
-    if (!sourceCtx) return;
-    paintBars(sourceCtx, width, height, random);
+    let source = scrambleSources.get(canvas);
+    if (!source || source.width !== width || source.height !== height) {
+        source = canvas.ownerDocument.createElement('canvas');
+        source.width = width;
+        source.height = height;
+        const sourceCtx = source.getContext('2d');
+        if (!sourceCtx) return;
+        paintCard(sourceCtx, width, height);
+        scrambleSources.set(canvas, source);
+    }
 
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
     // Each line slides sideways by its own amount, as a scrambled analogue
-    // channel does; the copies on both sides keep the line full.
+    // channel does; a second copy fills the side the line slid away from.
     for (let y = 0; y < height; y += 2) {
         const shift =
             Math.sin(y * 0.11 + time * 0.9) * width * 0.28 +
             (random() - 0.5) * width * 0.18;
-        for (const offset of [shift - width, shift, shift + width]) {
-            ctx.drawImage(source, 0, y, width, 2, offset, y, width, 2);
-        }
+        const wrap = shift > 0 ? shift - width : shift + width;
+        ctx.drawImage(source, 0, y, width, 2, shift, y, width, 2);
+        ctx.drawImage(source, 0, y, width, 2, wrap, y, width, 2);
     }
 
     const frame = ctx.getImageData(0, 0, width, height);
