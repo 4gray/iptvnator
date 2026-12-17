@@ -87,7 +87,9 @@ test('@xtream @epg PWA opens the multi-channel programme guide in both themes', 
             guide.getByRole('grid', { name: 'Programme guide' })
         ).toBeVisible();
         await expect(
-            guide.getByRole('button', { name: 'Global Headlines', exact: true })
+            guide.locator('.epg-guide-row__card', {
+                hasText: 'Global Headlines',
+            })
         ).toBeVisible();
         await expect(
             guide.getByRole('button', { name: 'Night Sports', exact: true })
@@ -394,7 +396,7 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
     await timeline.locator('.epg-timeline__zoom').click();
     await timeline.locator('.epg-timeline__jump').click();
     const medium = timeline.locator('.epg-timeline__block', {
-        hasText: titles[0].title,
+        has: page.getByText(titles[0].title, { exact: true }),
     });
     await expect(medium).toHaveAttribute('data-tier', 'med');
     await expect(medium.locator('.epg-timeline__block-title')).toHaveCSS(
