@@ -274,16 +274,21 @@
     }
 
     /* No room for Details beside the title, so the pointer never gets it, but
-       the keyboard and assistive tech do: it covers the title on focus. */
+       the keyboard and assistive tech do: it covers the title only while it
+       has the focus itself, its ring drawn inside the narrow card. */
     .epg-timeline__info {
         left: 0;
         right: 0;
         margin: 0 auto;
-    }
 
-    &:not(:has(:focus-visible)) .epg-timeline__info {
-        opacity: 0;
-        pointer-events: none;
+        &:focus-visible {
+            outline-offset: -3px;
+        }
+
+        &:not(:focus-visible) {
+            opacity: 0;
+            pointer-events: none;
+        }
     }
 
     .epg-timeline__block-main {

@@ -250,6 +250,8 @@ test('@a11y @epg @xtream @electron timeline programmes expose every action', asy
         await page.mouse.move(0, 0);
         await collapse.focus();
         await tabTo(page, narrow.locator('.epg-timeline__block-main'), 80);
+        // Focus on the main action leaves the card's pointer action alone.
+        await expect(narrowDetails).toHaveCSS('pointer-events', 'none');
         await page.keyboard.press('Tab');
         await expect(narrowDetails).toBeFocused();
         await expect(narrowDetails).toHaveCSS('opacity', '1');
