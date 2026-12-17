@@ -55,6 +55,7 @@ describe('XtreamContentGateComponent', () => {
         'active' | 'inactive' | 'expired' | 'unavailable'
     >('active');
     const portalExpiresAtSeconds = signal<number | null>(null);
+    const playlistId = signal<string | null>('demo-a');
     const retryContentInitialization = jest.fn().mockResolvedValue(undefined);
 
     beforeEach(async () => {
@@ -64,6 +65,7 @@ describe('XtreamContentGateComponent', () => {
         isPendingRestoreBlocked.set(false);
         portalStatus.set('active');
         portalExpiresAtSeconds.set(null);
+        playlistId.set('demo-a');
         retryContentInitialization.mockClear();
 
         await TestBed.configureTestingModule({
@@ -104,6 +106,7 @@ describe('XtreamContentGateComponent', () => {
                         isPendingRestoreBlocked,
                         portalStatus,
                         portalExpiresAtSeconds,
+                        playlistId,
                         retryContentInitialization,
                     },
                 },
@@ -275,6 +278,12 @@ describe('XtreamContentGateComponent', () => {
             expect(retryContentInitialization).toHaveBeenCalledTimes(1);
             // Still unreachable: the next wait is longer.
             expect(note()).toContain('1:00');
+
+            // Another unreachable source starts again at the first step.
+            playlistId.set('demo-b');
+            TestBed.tick();
+            fixture.detectChanges();
+            expect(note()).toContain('0:30');
         } finally {
             jest.useRealTimers();
         }

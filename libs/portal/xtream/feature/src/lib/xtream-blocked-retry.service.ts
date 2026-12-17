@@ -49,17 +49,27 @@ export class XtreamBlockedRetryService {
     /**
      * While `active()` holds, counts down and calls `retry` at zero; each
      * failed retry waits longer. A retry briefly leaves the state while it
-     * loads, so only `healthy()` (the catalog came back) resets the schedule.
+     * loads, so only `healthy()` (the catalog came back) or a different
+     * `source()` resets the schedule.
      */
     watch(
         active: () => boolean,
         retry: () => void,
-        healthy: () => boolean
+        healthy: () => boolean,
+        source: () => string | null
     ): void {
+        let lastSource: string | null | undefined;
         effect(() => {
             const isActive = active();
             const isHealthy = healthy();
+            const current = source();
             untracked(() => {
+                // Another source starts its own schedule at the first step.
+                if (current !== lastSource) {
+                    lastSource = current;
+                    this.attempt = 0;
+                    this.stop();
+                }
                 if (isHealthy) this.attempt = 0;
                 if (!isActive) {
                     this.stop();

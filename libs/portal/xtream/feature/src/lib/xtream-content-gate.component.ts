@@ -117,7 +117,8 @@ export class XtreamContentGateComponent {
         this.autoRetry.watch(
             () => this.effectiveBlockReason() === 'unavailable',
             () => this.retryContentInitialization(),
-            () => this.catalogReady()
+            () => this.catalogReady(),
+            () => this.xtreamStore.playlistId()
         );
     }
 
