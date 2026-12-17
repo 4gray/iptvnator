@@ -52,7 +52,7 @@
             "Async function 'startDownloadRequest'": [34]
         },
         "max-lines-per-function": {
-            "Async function 'startDownloadRequest'": [218]
+            "Async function 'startDownloadRequest'": [213]
         }
     },
     "apps/electron-backend/src/app/events/database/download-transfer.ts": {
@@ -185,8 +185,8 @@
             "Async function 'openVlcPlayer'": [52]
         },
         "max-lines-per-function": {
-            "Arrow function": [353, 333],
-            "Async function 'openVlcPlayer'": [572]
+            "Arrow function": [351, 331],
+            "Async function 'openVlcPlayer'": [570]
         }
     },
     "apps/electron-backend/src/app/events/xtream.events.ts": {
@@ -241,14 +241,6 @@
     "apps/electron-backend/src/app/util/validated-axios.ts": {
         "complexity": {
             "Async function 'requestWithValidatedRedirects'": [41]
-        }
-    },
-    "apps/electron-backend/src/app/workers/database.worker.ts": {
-        "complexity": {
-            "Async function 'executeRequest'": [87]
-        },
-        "max-lines-per-function": {
-            "Async function 'executeRequest'": [880]
         }
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
@@ -340,26 +332,6 @@
             "Async function 'start'": [220]
         }
     },
-    "apps/web/src/app/services/activity-consent-transition.ts": {
-        "complexity": {
-            "Async function 'changeActivityConsent'": [40]
-        }
-    },
-    "apps/web/src/app/services/activity-local-only-positions.ts": {
-        "complexity": {
-            "Method 'read'": [21]
-        }
-    },
-    "apps/web/src/app/services/activity-position-adapter.ts": {
-        "complexity": {
-            "Async method 'invoke'": [37]
-        }
-    },
-    "apps/web/src/app/services/activity-position-clear.ts": {
-        "complexity": {
-            "Async function 'clearActivityPositions'": [21]
-        }
-    },
     "apps/web/src/app/services/android-playback-checkpoint.ts": {
         "complexity": {
             "Function 'readCheckpoint'": [28]
@@ -368,90 +340,6 @@
     "apps/web/src/app/services/electron.service.ts": {
         "complexity": {
             "Async method 'sendIpcEvent'": [21]
-        }
-    },
-    "apps/web/src/app/services/favorites-backup-projection.ts": {
-        "complexity": {
-            "Async function 'projectFavoriteBackup'": [30]
-        }
-    },
-    "apps/web/src/app/services/favorites-reference-adapters.ts": {
-        "complexity": {
-            "Async function 'playlistFavorite'": [31],
-            "Function 'stalkerFavorite'": [21]
-        }
-    },
-    "apps/web/src/app/services/favorites-xtream-adapter.ts": {
-        "complexity": {
-            "Async method 'invoke'": [26],
-            "Async method 'project'": [67]
-        },
-        "max-lines-per-function": {
-            "Async method 'project'": [174]
-        }
-    },
-    "apps/web/src/app/services/history-backup.ts": {
-        "complexity": {
-            "Async function 'projectHistoryBackup'": [29]
-        }
-    },
-    "apps/web/src/app/services/history-playlist-adapter.ts": {
-        "complexity": {
-            "Async method 'project'": [35]
-        }
-    },
-    "apps/web/src/app/services/history-xtream-adapter.ts": {
-        "complexity": {
-            "Async method 'invoke'": [25],
-            "Async method 'project'": [60]
-        },
-        "max-lines-per-function": {
-            "Async method 'project'": [181]
-        }
-    },
-    "apps/web/src/app/services/profiles-kids-lock.ts": {
-        "complexity": {
-            "Method 'apply'": [22]
-        }
-    },
-    "apps/web/src/app/services/profiles-runtime.ts": {
-        "complexity": {
-            "Method 'reconcile'": [26]
-        }
-    },
-    "apps/web/src/app/services/test-stubs/history-runtime-fixture.stub.ts": {
-        "max-lines-per-function": {
-            "Async function 'historyRuntimeFixture'": [194]
-        }
-    },
-    "apps/web/src/app/settings/android-server-inspection.ts": {
-        "complexity": {
-            "Async function 'inspectAndroidServer'": [24]
-        }
-    },
-    "apps/web/src/app/settings/settings-form.facade.ts": {
-        "complexity": {
-            "Async method 'save'": [24]
-        }
-    },
-    "apps/web/src/app/settings/settings-form.utils.ts": {
-        "complexity": {
-            "Function 'createSettingsFromFormValue'": [44]
-        }
-    },
-    "apps/web/src/app/settings/settings-hosted-server.component.ts": {
-        "complexity": {
-            "Method 'showMode'": [42]
-        }
-    },
-    "apps/web/src/app/settings/settings-server-section.component.ts": {
-        "complexity": {
-            "Async method 'connect'": [40]
-        }
-    },
-    "apps/web/src/app/settings/settings-unload-guard.service.ts": {
-        "complexity": {
-            "Async method 'handleCloseRequest'": [21]
         }
     },
     "apps/xtream-mock-server/src/app/tmdb-fixtures.ts": {
@@ -780,9 +668,9 @@
             "Async arrow function": [30]
         },
         "max-lines-per-function": {
-            "Arrow function": [1298],
+            "Arrow function": [1297],
             "Async arrow function": [207],
-            "Function 'withContent'": [1350]
+            "Function 'withContent'": [1349]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts": {
@@ -943,11 +831,6 @@
             "Async function 'saveActivity'": [195]
         }
     },
-    "libs/services/src/lib/favorites-sync/favorites-sync-delivery.ts": {
-        "complexity": {
-            "Async function 'deliverFavorites'": [22]
-        }
-    },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
             "Function 'hasValidBackupEntryData'": [39]
@@ -1027,11 +910,6 @@
     "libs/services/src/lib/source-sync/source-materializer.ts": {
         "complexity": {
             "Async function 'materializeSource'": [21]
-        }
-    },
-    "libs/services/src/lib/source-sync/source-request-route.ts": {
-        "complexity": {
-            "Function 'sourceRequestRoute'": [27]
         }
     },
     "libs/services/src/lib/source-sync/source-sync.service.ts": {
@@ -1453,14 +1331,113 @@
             "Method 'getExtras'": [22]
         }
     },
+    "libs/workspace/runtime/data-access/src/lib/activity-consent-transition.ts": {
+        "complexity": {
+            "Async function 'changeActivityConsent'": [40]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/activity-local-only-positions.ts": {
+        "complexity": {
+            "Method 'read'": [21]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/activity-position-adapter.ts": {
+        "complexity": {
+            "Async method 'invoke'": [37]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/activity-position-clear.ts": {
+        "complexity": {
+            "Async function 'clearActivityPositions'": [21]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/favorites-backup-projection.ts": {
+        "complexity": {
+            "Async function 'projectFavoriteBackup'": [30]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/favorites-reference-adapters.ts": {
+        "complexity": {
+            "Async function 'playlistFavorite'": [31],
+            "Function 'stalkerFavorite'": [21]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/favorites-xtream-adapter.ts": {
+        "complexity": {
+            "Async method 'invoke'": [26],
+            "Async method 'project'": [67]
+        },
+        "max-lines-per-function": {
+            "Async method 'project'": [174]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/history-backup.ts": {
+        "complexity": {
+            "Async function 'projectHistoryBackup'": [29]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/history-playlist-adapter.ts": {
+        "complexity": {
+            "Async method 'project'": [35]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/history-xtream-adapter.ts": {
+        "complexity": {
+            "Async method 'invoke'": [25],
+            "Async method 'project'": [60]
+        },
+        "max-lines-per-function": {
+            "Async method 'project'": [181]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/profiles-kids-lock.ts": {
+        "complexity": {
+            "Method 'apply'": [22]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/profiles-runtime.ts": {
+        "complexity": {
+            "Method 'reconcile'": [26]
+        }
+    },
+    "libs/workspace/runtime/data-access/src/lib/test-stubs/history-runtime-fixture.stub.ts": {
+        "max-lines-per-function": {
+            "Async function 'historyRuntimeFixture'": [194]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/android-server-inspection.ts": {
+        "complexity": {
+            "Async function 'inspectAndroidServer'": [24]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-form.facade.ts": {
+        "complexity": {
+            "Async method 'save'": [24]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-form.utils.ts": {
+        "complexity": {
+            "Function 'createSettingsFromFormValue'": [42]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-hosted-server.component.ts": {
+        "complexity": {
+            "Method 'showMode'": [42]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-server-section.component.ts": {
+        "complexity": {
+            "Async method 'connect'": [40]
+        }
+    },
+    "libs/workspace/settings/feature/src/lib/settings-unload-guard.service.ts": {
+        "complexity": {
+            "Async method 'handleCloseRequest'": [21]
+        }
+    },
     "libs/workspace/shell/feature/src/lib/workspace-shell/services/helpers/workspace-shell-command-builders.ts": {
         "max-lines-per-function": {
             "Function 'getGlobalCommandDefinitions'": [173]
-        }
-    },
-    "libs/workspace/shell/feature/src/lib/workspace-shell/services/workspace-shell-search.service.ts": {
-        "complexity": {
-            "Arrow function": [21]
         }
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {

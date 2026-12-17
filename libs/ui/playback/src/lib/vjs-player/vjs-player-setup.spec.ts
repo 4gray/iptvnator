@@ -218,8 +218,9 @@ describe('Video.js player setup', () => {
             displayCurrentQuality: true,
         });
         expect(warn).toHaveBeenCalledWith(
+            '[VideoPlayer]',
             'qualitySelectorHls plugin failed to initialize:',
-            expect.any(Error)
+            expect.objectContaining({ message: 'quality failed' })
         );
         warn.mockRestore();
     });

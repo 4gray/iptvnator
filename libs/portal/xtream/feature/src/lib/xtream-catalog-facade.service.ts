@@ -10,7 +10,7 @@ import {
     watchStateFromProgressPercent,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
 

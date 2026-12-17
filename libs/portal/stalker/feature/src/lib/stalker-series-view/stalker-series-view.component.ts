@@ -26,7 +26,7 @@ import {
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
 import {
-    AgeRatingChipComponent,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionSkeletonComponent,
@@ -34,7 +34,6 @@ import {
     DetailCreditsComponent,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -82,10 +81,10 @@ import {
     normalizeStalkerEntityId,
     normalizeStalkerVodDetailsItem,
     StalkerSelectedVodItem,
-    StalkerStore,
     StalkerEpisodeResolver,
     StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     AutoplayStreakService,
     buildUpNextRailItems,
@@ -151,7 +150,7 @@ interface StalkerSeriesPlaybackRequestContext {
     styleUrls: ['../styles/detail-view.scss'],
     imports: [
         FavoritesButtonComponent,
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionSkeletonComponent,
@@ -159,7 +158,6 @@ interface StalkerSeriesPlaybackRequestContext {
         DetailCreditsComponent,
         DetailMetaTemplateDirective,
         DetailTagsTemplateDirective,
-        MetaChipComponent,
         PortalDetailShellComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,

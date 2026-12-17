@@ -41,6 +41,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('XtreamImport');
 
 function xtreamServerUrlValidator(
     control: AbstractControl
@@ -202,7 +205,7 @@ export class XtreamCodeImportComponent {
             this.form.get('username')?.setValue(credentials.username);
             this.form.get('password')?.setValue(credentials.password);
         } catch (error) {
-            console.error('Invalid URL', error);
+            logger.error('Invalid URL', error);
         }
     }
 

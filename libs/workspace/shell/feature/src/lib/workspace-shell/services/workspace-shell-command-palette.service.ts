@@ -6,19 +6,26 @@ import {
     WorkspaceResolvedCommandItem,
     WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
-import {
+import type {
     WorkspaceCommandPaletteComponent,
     WorkspaceCommandPaletteData,
 } from '../../workspace-command-palette/workspace-command-palette.component';
 import { RecentCommandsService } from '../../recent-commands';
 import { WorkspacePlayerCommandsContributor } from '../../workspace-player-commands';
 import { SettingsSearchService } from '@iptvnator/workspace/shell/util/settings-search';
-import { buildSettingsPaletteCommands } from './helpers/workspace-settings-commands';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
-import {
-    buildCommandPaletteItems,
-    CommandBuilderContext,
-} from './helpers/workspace-shell-command-builders';
+import type { CommandBuilderContext } from './helpers/workspace-shell-command-builders';
+
+type PaletteChunk = typeof import('./helpers/workspace-command-palette-chunk');
+
+export interface CommandPaletteRequest {
+    readonly ctx: CommandBuilderContext;
+    readonly query: string;
+}
+
+function loadPaletteChunk(): Promise<PaletteChunk> {
+    return import('./helpers/workspace-command-palette-chunk');
+}
 
 @Injectable()
 export class WorkspaceShellCommandPaletteService {
@@ -38,16 +45,28 @@ export class WorkspaceShellCommandPaletteService {
     > | null = null;
     private commandPaletteOpening = false;
 
-    buildPaletteCommands(
+    /** The commands the palette would show now, for specs and diagnostics. */
+    async buildPaletteCommands(
         ctx: CommandBuilderContext
-    ): WorkspaceResolvedCommandItem[] {
+    ): Promise<WorkspaceResolvedCommandItem[]> {
+        const { buildCommandPaletteItems } = await loadPaletteChunk();
         return buildCommandPaletteItems(
             ctx,
             this.viewCommands.commands(this.header.headerShortcut())
         );
     }
 
-    openCommandPalette(ctx: CommandBuilderContext, initialQuery: string): void {
+    /**
+     * Opens the palette, or closes it when it is open. The dialog and the
+     * command builders load on first use, together with the embedded MPV
+     * probes that decide which player commands are shown. `request` is read
+     * once they are there, so the palette shows the route the user is on
+     * when it opens; it returns `null` when the palette must not open now
+     * (for example, a modal drawer opened meanwhile).
+     */
+    async openCommandPalette(
+        request: () => CommandPaletteRequest | null
+    ): Promise<void> {
         if (this.commandPaletteRef) {
             this.commandPaletteRef.close();
             return;
@@ -57,28 +76,42 @@ export class WorkspaceShellCommandPaletteService {
             return;
         }
 
+        this.commandPaletteOpening = true;
         const embeddedMpvSupportLoads = [
             this.playerCommands.ensureEmbeddedMpvSupportLoaded(),
             this.settingsSearch.ensureEmbeddedMpvSupportLoaded(),
         ].filter((load): load is Promise<void> => load !== undefined);
-        if (embeddedMpvSupportLoads.length > 0) {
-            this.commandPaletteOpening = true;
-            // A failed probe only hides its commands; it must not block opening.
-            void Promise.all(
-                embeddedMpvSupportLoads.map((load) =>
+        try {
+            const [chunk] = await Promise.all([
+                loadPaletteChunk(),
+                // A failed probe only hides its commands; it must not block
+                // opening.
+                ...embeddedMpvSupportLoads.map((load) =>
                     load.catch(() => undefined)
-                )
-            ).finally(() => {
-                this.commandPaletteOpening = false;
-                this.openResolvedCommandPalette(ctx, initialQuery);
-            });
-            return;
+                ),
+            ]);
+            const current = request();
+            if (current) {
+                this.openResolvedCommandPalette(
+                    chunk,
+                    current.ctx,
+                    current.query
+                );
+            }
+        } catch {
+            // A failed chunk fetch leaves the palette closed, like the other
+            // dialogs that load on first use; the next press retries.
+        } finally {
+            this.commandPaletteOpening = false;
         }
-
-        this.openResolvedCommandPalette(ctx, initialQuery);
     }
 
     private openResolvedCommandPalette(
+        {
+            WorkspaceCommandPaletteComponent,
+            buildCommandPaletteItems,
+            buildSettingsPaletteCommands,
+        }: PaletteChunk,
         ctx: CommandBuilderContext,
         initialQuery: string
     ): void {
@@ -91,7 +124,10 @@ export class WorkspaceShellCommandPaletteService {
             ctx.translate
         );
         const commands = [
-            ...this.buildPaletteCommands(ctx),
+            ...buildCommandPaletteItems(
+                ctx,
+                this.viewCommands.commands(this.header.headerShortcut())
+            ),
             ...settings.commands,
         ];
         const recentIds = this.recentCommands

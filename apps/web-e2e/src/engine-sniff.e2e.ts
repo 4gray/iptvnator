@@ -123,6 +123,10 @@ for (const [player, channel] of CASES) {
             // whose seek bar would otherwise poll every 30 ms.
             await expect(page.locator('.vjs-control-bar')).toHaveCount(0);
         }
+        if (player === 'artplayer') {
+            // Its loading icon animates through SMIL even while hidden.
+            await expect(page.locator('.art-loading animate')).toHaveCount(0);
+        }
         if (!recovers) {
             // A stream that plays today is never probed or restarted.
             expect(streamRequests).toHaveLength(1);

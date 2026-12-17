@@ -15,6 +15,9 @@ import { removePartialDownloadFile } from './download-file-path';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { assertDownloadMediaFile } from './download-media-file';
 import { enqueueDownload } from './download-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export interface RedownloadMissingResult {
     error?: string;
@@ -82,8 +85,8 @@ export async function redownloadMissingRequest(
             });
         } else removePartialDownloadFile(item.filePath);
     } catch (error) {
-        console.error(
-            '[Downloads] Failed to delete partial before missing-file recovery:',
+        logger.error(
+            'Failed to delete partial before missing-file recovery:',
             error
         );
         return {

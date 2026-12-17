@@ -1,7 +1,13 @@
 import { HISTORY_PLAYLIST_BRIDGE } from '@iptvnator/services/history-events';
-import { historyPlaylistBridgeFactory } from './services/history-sync.providers';
+import {
+    historyPlaylistBridgeFactory,
+    favoritesPlaylistBridgeFactory,
+    activityDataSourceFactory,
+    activityEventsFactory,
+    getInitialLanguage,
+    APP_BUILD_INFO,
+} from '@iptvnator/workspace/runtime/data-access';
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
-import { favoritesPlaylistBridgeFactory } from './services/favorites-sync.providers';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import {
     HttpClient,
@@ -43,23 +49,19 @@ import {
     SETTINGS_PROFILES_STATE,
 } from '@iptvnator/services';
 import { dbConfig } from '@iptvnator/shared/interfaces';
-import { getInitialLanguage } from './app-language-preference';
 import { storeDevtoolsProviders } from '../environments/store-devtools.providers';
 import { routes } from './app.routes';
 import { ElectronService } from './services/electron.service';
 import { ExternalPlaybackService } from './services/external-playback.service';
 import { PlayerService } from './services/player.service';
 import { provideParentalLockPrompt } from './services/parental-lock-prompt.service';
-import {
-    activityDataSourceFactory,
-    activityEventsFactory,
-} from './services/activity-sync.providers';
 import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
 import { provideAndroidPlaybackCheckpoint } from './services/android-playback-checkpoint.providers';
 import { PwaService } from './services/pwa.service';
 import { shouldEnableServiceWorker } from './services/runtime-config';
+import { BUILD_COMMIT } from '../environments/build-commit';
 import { LazyStalkerPlaylistConnectionEditor } from './services/lazy-stalker-playlist-connection-editor';
 import { provideWorkspaceShellActions } from './services/workspace-shell-actions.service';
 import {
@@ -84,7 +86,7 @@ export function HttpLoaderFactory(http: HttpClient): TranslateHttpLoader {
 export {
     getInitialLanguage,
     PREFERRED_LANGUAGE_STORAGE_KEY,
-} from './app-language-preference';
+} from '@iptvnator/workspace/runtime/data-access';
 
 /**
  * Conditionally provides the necessary service based on the current environment
@@ -98,6 +100,13 @@ export function DataFactory() {
 
 export const appConfig: ApplicationConfig = {
     providers: [
+        {
+            provide: APP_BUILD_INFO,
+            useValue: {
+                commit: BUILD_COMMIT,
+                serviceWorkerEnabled: () => shouldEnableServiceWorker(),
+            },
+        },
         provideZonelessChangeDetection(),
         provideRouter(routes, withComponentInputBinding()),
         // No provideAnimations(): nothing declares an Angular animation

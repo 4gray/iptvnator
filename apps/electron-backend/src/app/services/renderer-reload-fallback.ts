@@ -30,6 +30,9 @@ import { RENDERER_RESTORE_ROUTE_QUERY_PARAM } from '@iptvnator/shared/interfaces
 import { dirname, isAbsolute, relative, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 import { isWindowTraceEnabled, trace } from './debug-trace';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App');
 
 /** Chromium net error for a `file://` URL with no file behind it. */
 export const ERR_FILE_NOT_FOUND = -6;
@@ -157,7 +160,7 @@ export function restoreRendererRoute(
             query: { [RENDERER_RESTORE_ROUTE_QUERY_PARAM]: route },
         })
         .catch((error) => {
-            console.error(
+            logger.error(
                 'Failed to restore the renderer after a reload:',
                 error
             );

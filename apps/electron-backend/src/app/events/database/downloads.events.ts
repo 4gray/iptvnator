@@ -36,6 +36,9 @@ import {
     pauseDownload,
     setMainWindow,
 } from './download-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 function getDownloadAuthorizationPath(): string {
     return join(
@@ -56,10 +59,7 @@ const downloadDirectoryAuthorizer = new DownloadDirectoryAuthorizer({
                 : null;
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-                console.warn(
-                    '[Downloads] Ignoring invalid folder authorization:',
-                    error
-                );
+                logger.warn('Ignoring invalid folder authorization:', error);
             }
             return null;
         }
@@ -90,7 +90,7 @@ async function isManagedDownloadFile(filePath: string): Promise<boolean> {
             .limit(1);
         return rows.length > 0;
     } catch (error) {
-        console.error('Error verifying managed download path:', error);
+        logger.error('Error verifying managed download path:', error);
         return false;
     }
 }
@@ -104,7 +104,7 @@ ipcMain.handle(
                 downloadDirectoryAuthorizer
             );
         } catch (error) {
-            console.error('[Downloads] Error enqueuing download:', error);
+            logger.error('Error enqueuing download:', error);
             throw error;
         }
     }
@@ -112,24 +112,24 @@ ipcMain.handle(
 
 ipcMain.handle('DOWNLOADS_CANCEL', async (_event, downloadId: number) => {
     try {
-        console.log('[Downloads] Cancel download:', downloadId);
+        logger.info('Cancel download:', downloadId);
         return (await cancelDownload(downloadId))
             ? { success: true }
             : { error: 'Download not found in queue', success: false };
     } catch (error) {
-        console.error('[Downloads] Error canceling download:', error);
+        logger.error('Error canceling download:', error);
         throw error;
     }
 });
 
 ipcMain.handle('DOWNLOADS_PAUSE', async (_event, downloadId: number) => {
     try {
-        console.log('[Downloads] Pause download:', downloadId);
+        logger.info('Pause download:', downloadId);
         return (await pauseDownload(downloadId))
             ? { success: true }
             : { error: 'Download not found in queue', success: false };
     } catch (error) {
-        console.error('[Downloads] Error pausing download:', error);
+        logger.error('Error pausing download:', error);
         throw error;
     }
 });
@@ -144,7 +144,7 @@ ipcMain.handle(
                 downloadDirectoryAuthorizer
             );
         } catch (error) {
-            console.error('[Downloads] Error resuming download:', error);
+            logger.error('Error resuming download:', error);
             throw error;
         }
     }
@@ -160,7 +160,7 @@ ipcMain.handle(
                 downloadDirectoryAuthorizer
             );
         } catch (error) {
-            console.error('[Downloads] Error retrying download:', error);
+            logger.error('Error retrying download:', error);
             throw error;
         }
     }
@@ -217,7 +217,7 @@ ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
             )
         );
     } catch (error) {
-        console.error('[Downloads] Error getting download list:', error);
+        logger.error('Error getting download list:', error);
         throw error;
     }
 });
@@ -236,7 +236,7 @@ ipcMain.handle('DOWNLOADS_GET', async (_event, downloadId: number) => {
               )
             : null;
     } catch (error) {
-        console.error('[Downloads] Error getting download:', error);
+        logger.error('Error getting download:', error);
         throw error;
     }
 });

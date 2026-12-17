@@ -5,6 +5,9 @@ import {
     titleYearsCompatible,
 } from '@iptvnator/shared/interfaces';
 import { ParentalLockService } from './parental-lock/parental-lock.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Title match');
 
 /** What one caller is looking for, in catalog-match terms */
 export interface CatalogTitleLookup {
@@ -184,7 +187,7 @@ export class CatalogTitleMatchService {
             } catch (error) {
                 // All or nothing, as with one request: callers treat an
                 // empty answer as a failed lookup they may run again.
-                console.warn('Cross-playlist title matching failed:', error);
+                logger.warn('Cross-playlist title matching failed:', error);
                 return [];
             }
             // The lock can close while a request runs, the last one too.

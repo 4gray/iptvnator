@@ -17,8 +17,10 @@ import {
     WorkspaceHeaderContextService,
     WorkspaceViewCommandService,
 } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 import {
     DownloadsService,
     RuntimeCapabilitiesService,
@@ -121,6 +123,8 @@ describe('WorkspaceShellFacade', () => {
     });
 
     let facade: WorkspaceShellFacade;
+    const paletteIds = async () =>
+        (await facade.loadCommandPaletteCommands()).map(({ id }) => id);
     let searchSync: WorkspaceShellSearchSyncService;
     let recentCommands: {
         entries: jest.Mock;
@@ -175,7 +179,7 @@ describe('WorkspaceShellFacade', () => {
         supportsDownloads: boolean;
     };
 
-    beforeEach(() => {
+    beforeEach(async () => {
         navigationTrigger = 'imperative';
         showDashboardSignal = signal(true);
         runtime = {
@@ -399,6 +403,7 @@ describe('WorkspaceShellFacade', () => {
                 },
             ],
         });
+        await loadProvidedPortalStores({ xtream: true, stalker: true });
 
         facade = TestBed.inject(WorkspaceShellFacade);
         searchSync = TestBed.inject(WorkspaceShellSearchSyncService);
@@ -430,7 +435,7 @@ describe('WorkspaceShellFacade', () => {
         expect(facade.hasActiveDownloads()).toBe(false);
     });
 
-    it('routes dashboard search Enter into the active Xtream playlist search', () => {
+    it('routes dashboard search Enter into the active Xtream playlist search', async () => {
         const xtreamStore = TestBed.inject(
             XtreamStore
         ) as unknown as MockXtreamStore;
@@ -439,6 +444,8 @@ describe('WorkspaceShellFacade', () => {
         router.navigate.mockClear();
 
         facade.onSearchEnter('Matrix');
+        // The term reaches the store once it has loaded.
+        await TestBed.inject(WorkspacePortalStoresService).loadXtream();
 
         expect(xtreamStore.setSearchTerm).toHaveBeenCalledWith('Matrix');
         expect(router.navigate).toHaveBeenCalledWith(
@@ -864,12 +871,12 @@ describe('WorkspaceShellFacade', () => {
         expect(facade.searchScopeLabel()).toBe('PORTALS.RECENTLY_VIEWED');
     });
 
-    it('shows only actionable global commands on an empty dashboard', () => {
+    it('shows only actionable global commands on an empty dashboard', async () => {
         activePlaylistSignal.set(null);
         playlistsSignal.set([]);
         facade.currentUrl.set('/workspace/dashboard');
 
-        const commands = facade.commandPaletteCommands();
+        const commands = await facade.loadCommandPaletteCommands();
 
         expect(commands.map((command) => command.id)).toEqual([
             'open-global-favorites',
@@ -889,22 +896,21 @@ describe('WorkspaceShellFacade', () => {
         expect(commands.every((command) => command.enabled)).toBe(true);
     });
 
-    it('opens the keyboard shortcuts from the palette', () => {
+    it('opens the keyboard shortcuts from the palette', async () => {
         const open = jest.mocked(
             TestBed.inject(WorkspaceKeyboardShortcutsService)
                 .openShortcutsDialog
         );
         facade.currentUrl.set('/workspace/dashboard');
 
-        facade
-            .commandPaletteCommands()
+        (await facade.loadCommandPaletteCommands())
             .find((command) => command.id === 'keyboard-shortcuts')
             ?.run({ query: '' });
 
         expect(open).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the global search command for M3U-only sources', () => {
+    it('shows the global search command for M3U-only sources', async () => {
         activePlaylistSignal.set({
             _id: 'pl-m3u',
             title: 'Playlist M3U',
@@ -923,12 +929,10 @@ describe('WorkspaceShellFacade', () => {
         ]);
         facade.currentUrl.set('/workspace/dashboard');
 
-        expect(
-            facade.commandPaletteCommands().map((command) => command.id)
-        ).toContain('global-search');
+        expect(await paletteIds()).toContain('global-search');
     });
 
-    it('enables the global search command and input for a Stalker-only library', () => {
+    it('enables the global search command and input for a Stalker-only library', async () => {
         playlistsSignal.set([
             {
                 _id: 'portal-a',
@@ -941,15 +945,13 @@ describe('WorkspaceShellFacade', () => {
             },
         ]);
         facade.currentUrl.set('/workspace/dashboard');
-        expect(
-            facade.commandPaletteCommands().map((command) => command.id)
-        ).toContain('global-search');
+        expect(await paletteIds()).toContain('global-search');
 
         facade.currentUrl.set('/workspace/search');
         expect(facade.canUseSearch()).toBe(true);
     });
 
-    it('does not enable global search for empty invalid playlist metadata', () => {
+    it('does not enable global search for empty invalid playlist metadata', async () => {
         activePlaylistSignal.set(null);
         playlistsSignal.set([
             {
@@ -960,12 +962,10 @@ describe('WorkspaceShellFacade', () => {
         facade.currentUrl.set('/workspace/search');
 
         expect(facade.canUseSearch()).toBe(false);
-        expect(
-            facade.commandPaletteCommands().map((command) => command.id)
-        ).not.toContain('global-search');
+        expect(await paletteIds()).not.toContain('global-search');
     });
 
-    it('hides the global search command and header capability in the web runtime', () => {
+    it('hides the global search command and header capability in the web runtime', async () => {
         runtime.isElectron = false;
         playlistsSignal.set([
             {
@@ -977,25 +977,23 @@ describe('WorkspaceShellFacade', () => {
         facade.currentUrl.set('/workspace/search');
 
         expect(facade.canUseSearch()).toBe(false);
-        expect(
-            facade.commandPaletteCommands().map((command) => command.id)
-        ).not.toContain('global-search');
+        expect(await paletteIds()).not.toContain('global-search');
     });
 
-    it('hides the downloads command when downloads are unsupported', () => {
+    it('hides the downloads command when downloads are unsupported', async () => {
         runtime.supportsDownloads = false;
         activePlaylistSignal.set(null);
         playlistsSignal.set([]);
         facade.currentUrl.set('/workspace/dashboard');
 
-        const commands = facade.commandPaletteCommands();
+        const commands = await facade.loadCommandPaletteCommands();
 
         expect(commands.map((command) => command.id)).not.toContain(
             'open-downloads'
         );
     });
 
-    it('includes M3U navigation, playlist actions, and the programme guide on playlist routes', () => {
+    it('includes M3U navigation, playlist actions, and the programme guide on playlist routes', async () => {
         const headerContext = TestBed.inject(WorkspaceHeaderContextService);
 
         activePlaylistSignal.set({
@@ -1021,7 +1019,7 @@ describe('WorkspaceShellFacade', () => {
             run: jest.fn(),
         });
 
-        const commands = facade.commandPaletteCommands();
+        const commands = await facade.loadCommandPaletteCommands();
 
         expect(commands.map((command) => command.id)).toEqual(
             expect.arrayContaining([
@@ -1040,7 +1038,7 @@ describe('WorkspaceShellFacade', () => {
         );
     });
 
-    it('shows a portal guide action only for its owning live route and folds the category panel while it is open', () => {
+    it('shows a portal guide action only for its owning live route and folds the category panel while it is open', async () => {
         const headerContext = TestBed.inject(WorkspaceHeaderContextService);
         const open = signal(false);
         const id = 'xtream-epg-guide';
@@ -1058,24 +1056,23 @@ describe('WorkspaceShellFacade', () => {
             palette: { labelKey: 'TOP_MENU.OPEN_EPG_GUIDE' },
             run: jest.fn(),
         });
-        const commands = () =>
-            facade.commandPaletteCommands().map((command) => command.id);
+        const commands = async () => await paletteIds();
         facade.currentUrl.set('/workspace/xtreams/synthetic-portal/live/1');
         expect(facade.headerShortcut()?.id).toBe(id);
-        expect(commands()).toContain(id);
+        expect(await commands()).toContain(id);
         expect(facade.showContextPanel()).toBe(true);
         open.set(true);
         expect(facade.showContextPanel()).toBe(false);
         expect(facade.headerSidebarToggle()).toBeNull();
         facade.currentUrl.set('/workspace/xtreams/another-portal/live/1');
         expect(facade.headerShortcut()).toBeNull();
-        expect(commands()).not.toContain(id);
+        expect(await commands()).not.toContain(id);
         expect(facade.showContextPanel()).toBe(true);
         facade.currentUrl.set('/workspace/xtreams/synthetic-portal/vod');
         expect(facade.headerShortcut()).toBeNull();
     });
 
-    it('disables the programme guide command while the header action reports disabled', () => {
+    it('disables the programme guide command while the header action reports disabled', async () => {
         const headerContext = TestBed.inject(WorkspaceHeaderContextService);
 
         activePlaylistSignal.set({
@@ -1086,10 +1083,10 @@ describe('WorkspaceShellFacade', () => {
             autoRefresh: false,
         });
         facade.currentUrl.set('/workspace/playlists/pl-m3u/groups');
-        const guideCommandEnabled = () =>
-            facade
-                .commandPaletteCommands()
-                .find((command) => command.id === 'm3u-epg-guide')?.enabled;
+        const guideCommandEnabled = async () =>
+            (await facade.loadCommandPaletteCommands()).find(
+                (command) => command.id === 'm3u-epg-guide'
+            )?.enabled;
         const registerGuideAction = (disabled: () => boolean) =>
             headerContext.setAction({
                 id: 'm3u-epg-guide',
@@ -1102,10 +1099,10 @@ describe('WorkspaceShellFacade', () => {
             });
 
         registerGuideAction(() => true);
-        expect(guideCommandEnabled()).toBe(false);
+        expect(await guideCommandEnabled()).toBe(false);
 
         registerGuideAction(() => false);
-        expect(guideCommandEnabled()).toBe(true);
+        expect(await guideCommandEnabled()).toBe(true);
     });
 
     it('opens the Xtream account dialog with credentials and session counts for the active playlist', () => {
@@ -1178,7 +1175,7 @@ describe('WorkspaceShellFacade', () => {
         });
     });
 
-    it('offers the account-info command with a Stalker description on stalker routes', () => {
+    it('offers the account-info command with a Stalker description on stalker routes', async () => {
         activePlaylistSignal.set({
             _id: 'pl-stalker',
             title: 'Stalker Portal',
@@ -1190,9 +1187,9 @@ describe('WorkspaceShellFacade', () => {
         } as PlaylistSignalMeta);
         facade.currentUrl.set('/workspace/stalker/pl-stalker/itv');
 
-        const accountCommand = facade
-            .commandPaletteCommands()
-            .find((command) => command.id === 'account-info');
+        const accountCommand = (await facade.loadCommandPaletteCommands()).find(
+            (command) => command.id === 'account-info'
+        );
 
         expect(accountCommand).toBeDefined();
         // TranslateModule.forRoot() has no catalog, so the resolved
@@ -1202,7 +1199,7 @@ describe('WorkspaceShellFacade', () => {
         );
     });
 
-    it('places registered current-view commands ahead of globals on global favorites routes', () => {
+    it('places registered current-view commands ahead of globals on global favorites routes', async () => {
         const viewCommands = TestBed.inject(WorkspaceViewCommandService);
         const clearCurrent = jest.fn();
         const unregister = viewCommands.registerCommand({
@@ -1220,7 +1217,7 @@ describe('WorkspaceShellFacade', () => {
 
         facade.currentUrl.set('/workspace/global-favorites');
 
-        const commands = facade.commandPaletteCommands();
+        const commands = await facade.loadCommandPaletteCommands();
 
         expect(commands[0]?.id).toBe('clear-current-favorites');
         expect(commands[0]?.group).toBe('view');
@@ -1245,14 +1242,14 @@ describe('WorkspaceShellFacade', () => {
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'k', metaKey: true })
         );
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve));
         expect(dialog.open).not.toHaveBeenCalled();
 
         contextDrawer.isOpen.mockReturnValue(false);
         document.dispatchEvent(
             new KeyboardEvent('keydown', { key: 'k', metaKey: true })
         );
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve));
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });
 
@@ -1293,7 +1290,7 @@ describe('WorkspaceShellFacade', () => {
         subscription.unsubscribe();
     });
 
-    it('records the executed command id after the palette closes with a selection', () => {
+    it('records the executed command id after the palette closes with a selection', async () => {
         const dialog = TestBed.inject(MatDialog) as unknown as {
             open: jest.Mock;
         };
@@ -1301,7 +1298,7 @@ describe('WorkspaceShellFacade', () => {
             afterClosed: () => of({ commandId: 'open-settings', query: '' }),
         });
 
-        facade.openCommandPalette();
+        await facade.openCommandPalette();
 
         expect(recentCommands.record).toHaveBeenCalledWith('open-settings');
     });
@@ -1337,17 +1334,18 @@ describe('WorkspaceShellFacade', () => {
             })
         );
 
-        facade.openCommandPalette();
+        const opening = facade.openCommandPalette();
+        await new Promise((resolve) => setTimeout(resolve));
 
         expect(dialog.open).not.toHaveBeenCalled();
 
         resolveSupport();
-        await new Promise((resolve) => setTimeout(resolve));
+        await opening;
 
         expect(dialog.open).toHaveBeenCalledTimes(1);
     });
 
-    it('does not record when the palette closes without a selection', () => {
+    it('does not record when the palette closes without a selection', async () => {
         const dialog = TestBed.inject(MatDialog) as unknown as {
             open: jest.Mock;
         };
@@ -1355,12 +1353,12 @@ describe('WorkspaceShellFacade', () => {
             afterClosed: () => of(undefined),
         });
 
-        facade.openCommandPalette();
+        await facade.openCommandPalette();
 
         expect(recentCommands.record).not.toHaveBeenCalled();
     });
 
-    it('does not prune recent ids whose commands are temporarily invisible (e.g. on the same route)', () => {
+    it('does not prune recent ids whose commands are temporarily invisible (e.g. on the same route)', async () => {
         const dialog = TestBed.inject(MatDialog) as unknown as {
             open: jest.Mock;
         };
@@ -1368,7 +1366,7 @@ describe('WorkspaceShellFacade', () => {
             afterClosed: () => of(undefined),
         });
 
-        facade.openCommandPalette();
+        await facade.openCommandPalette();
 
         expect(recentCommands.prune).not.toHaveBeenCalled();
     });

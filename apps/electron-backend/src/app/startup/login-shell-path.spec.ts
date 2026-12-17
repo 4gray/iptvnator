@@ -170,8 +170,9 @@ describe('login shell PATH', () => {
 
         expect(process.env.PATH).toBe('/usr/bin:/bin');
         expect(warn).toHaveBeenCalledWith(
+            '[Startup]',
             'Login shell PATH lookup failed:',
-            expect.any(Error)
+            expect.objectContaining({ name: 'Error' })
         );
         warn.mockRestore();
     });

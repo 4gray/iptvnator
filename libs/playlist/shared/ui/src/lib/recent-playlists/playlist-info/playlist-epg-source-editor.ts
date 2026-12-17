@@ -15,6 +15,9 @@ import {
     resolvePlaylistEpgSourceState,
 } from '@iptvnator/shared/m3u-utils';
 import { createPlaylistEpgSourceControl } from './playlist-info-form';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist info');
 
 /** Playlist-local EPG operations; independent Save remains scoped to EPG. */
 export class PlaylistEpgSourceEditor {
@@ -207,7 +210,7 @@ export class PlaylistEpgSourceEditor {
                     throw new Error('Clear EPG source returned false');
                 }
             } catch (error) {
-                console.error(
+                logger.error(
                     'Failed to clear playlist EPG source data:',
                     error
                 );

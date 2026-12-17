@@ -5,6 +5,9 @@ import type {
     ConfirmDialogComponent,
     ConfirmDialogData,
 } from './confirm-dialog.component';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Dialogs');
 
 @Injectable({
     providedIn: 'root',
@@ -35,7 +38,7 @@ export class DialogService {
                 this.loadConfirmDialog(),
             ]);
         } catch (error) {
-            console.error('Could not open the confirmation dialog:', error);
+            logger.error('Could not open the confirmation dialog:', error);
             return;
         }
         const dialogRef = dialog.open<

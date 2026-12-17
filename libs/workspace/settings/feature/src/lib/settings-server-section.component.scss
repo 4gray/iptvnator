@@ -1,0 +1,211 @@
+// Settings → Server is built from the shared settings rows in
+// `settings.component.scss` (group header, sections, cards, setting-item).
+// Every block on the Connection page shares this file: server, hosted-server,
+// hosted-devices and the activity, favorites and history sync sections. Each
+// rule below covers something those shared classes cannot express.
+
+// The group header carries the About action beside its h2; the shared
+// group header has no trailing action slot.
+.server-group__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--app-space-1) var(--app-space-4);
+}
+
+// Each Connectivity card names itself: title, status, help link and the
+// main action share its first row, instead of a heading above the card and
+// a status row inside it.
+.settings-card__head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-2) var(--app-space-3);
+    min-height: 60px;
+    padding: var(--app-space-2-5) var(--app-space-3) var(--app-space-2-5)
+        var(--app-space-4);
+
+    h3 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-lg);
+        font-weight: 600;
+    }
+
+    + .setting-item {
+        border-top: 1px solid var(--settings-item-border);
+    }
+}
+
+// Pushes itself and the action after it to the end of the head row.
+.settings-card__help {
+    margin-inline-start: auto;
+    color: var(--settings-muted);
+}
+
+.settings-card__note {
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+}
+
+// Paired devices live inside the host card, after its rows.
+.hosted-devices__head,
+.hosted-devices__body {
+    border-top: 1px solid var(--settings-item-border);
+}
+
+// Server mode and network address share one row and wrap together.
+.setting-item__control:has(> .theme-switcher) {
+    flex-wrap: wrap;
+}
+
+// Server address and access token share a row; the restart note sits
+// beside the Connect button instead of in a row of its own.
+.server-connect-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--app-space-2) var(--app-space-3);
+
+    > .inline-actions {
+        grid-column: 1 / -1;
+        align-items: center;
+    }
+}
+
+.server-connect-form__hint {
+    flex: 1 1 16rem;
+    margin: 0;
+    color: var(--settings-muted);
+    font-size: var(--app-text-sm);
+    line-height: 1.5;
+}
+
+@container (max-width: 600px) {
+    .server-connect-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+// Addresses are read-only values people copy: mono and selectable even
+// where the shell suppresses text selection.
+.server-value {
+    color: var(--app-heading-color);
+    font-family: var(--app-font-mono);
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+// Shared meta paragraphs are muted; a failure reads in the danger colour.
+.server-message--error {
+    color: var(--app-danger-text);
+}
+
+// Advanced options (Android connection, LAN sharing, phone approval) fold
+// into a disclosure inside a full-width row. The settings kit has no
+// disclosure, so its summary and spacing live here.
+.server-disclosure {
+    min-width: 0;
+
+    // Reads as a row title (`setting-item__meta h4`), not body text.
+    // The browser's triangle marker matches nothing else in Settings; a
+    // chevron drawn from the text colour turns down when the panel opens.
+    > summary {
+        display: flex;
+        align-items: center;
+        gap: var(--app-space-2);
+        list-style: none;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-md);
+        font-weight: 500;
+        cursor: pointer;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::before {
+            content: '';
+            flex-shrink: 0;
+            width: 6px;
+            height: 6px;
+            margin-inline: var(--app-space-0-5);
+            border-inline-end: 2px solid currentColor;
+            border-block-end: 2px solid currentColor;
+            transform: rotate(-45deg);
+        }
+    }
+
+    &[open] > summary::before {
+        transform: rotate(45deg);
+    }
+
+    > * + * {
+        margin-block-start: var(--app-space-3);
+    }
+}
+
+// The import preview lists source titles under the shared meta text, which
+// only styles paragraphs.
+.server-import-list {
+    margin: var(--app-space-1) 0 0;
+    padding-inline-start: var(--app-space-5);
+    color: var(--settings-muted);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+// Lists of rows (pairing requests, paired devices) keep list semantics;
+// the shared `setting-item--list` row does not reset list margins.
+.server-list {
+    margin: 0;
+    list-style: none;
+}
+
+// Row text here carries unbroken strings: server addresses, provider ids
+// and titles in sync conflicts. Break them inside the row on narrow panes.
+.setting-item__meta > h4,
+.setting-item__meta > p {
+    overflow-wrap: anywhere;
+}
+
+// Notes with no control beside them (restart hints, pairing steps, errors)
+// take the whole row; the shared 56ch measure leaves half the card empty.
+.setting-item--full-control > .setting-item__meta > p,
+.setting-item__sub > p,
+.server-disclosure > .setting-item__meta > p,
+.setting-item__meta:only-child > p {
+    max-width: none;
+}
+
+// A sync section whose runtime never loads (no consent yet) renders no rows;
+// Angular leaves only comment nodes, so the empty frame disappears.
+.settings-card:empty {
+    display: none;
+}
+
+// A sync consent checkbox heads its row: its label reads like a row title
+// (`setting-item__meta h4`), and the box lines up with the row's text edge
+// instead of the checkbox's touch-target padding.
+.sync-toggle {
+    display: block;
+    // (40px state layer - 18px box) / 2 of padding on each side.
+    margin-inline-start: -11px;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+}
+
+// The hints under a consent checkbox are separate paragraphs; the shared
+// 3px meta gap would run them together.
+.sync-toggle ~ p + p {
+    margin-block-start: var(--app-space-2);
+}
+
+button,
+input,
+a,
+mat-checkbox {
+    app-region: no-drag;
+}

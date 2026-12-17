@@ -54,7 +54,7 @@ import {
     restoreEpgGuideDockCollapsed,
     shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
-import { EpgService } from '@iptvnator/epg/data-access';
+import { EpgService, pickChannelLogo } from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
@@ -155,6 +155,9 @@ import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.componen
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
 import { createM3uPanelTimeline } from './m3u-panel-timeline';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player');
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -534,8 +537,12 @@ export class VideoPlayerComponent
         ),
         { initialValue: '' }
     );
-    readonly timelineChannelLogo = computed(
-        () => this.activeChannel()?.tvg?.logo?.trim() || this.epgChannelLogo()
+    readonly timelineChannelLogo = computed(() =>
+        pickChannelLogo(
+            this.activeChannel()?.tvg?.logo,
+            this.epgChannelLogo(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        )
     );
     private readonly epgNowMs = signal(Date.now());
     readonly playbackChannel = computed<Channel | null>(() => {
@@ -1169,7 +1176,7 @@ export class VideoPlayerComponent
                     );
                 },
                 error: (err) => {
-                    console.error('Error changing channel:', err);
+                    logger.error('Error changing channel:', err);
                 },
             });
     }

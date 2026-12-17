@@ -1,9 +1,7 @@
 import type { EnvironmentInjector } from '@angular/core';
 import { Router } from '@angular/router';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ParentalLockService,
     SourceActivityService,

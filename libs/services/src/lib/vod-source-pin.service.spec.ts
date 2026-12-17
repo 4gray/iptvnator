@@ -69,3 +69,49 @@ describe('VodSourcePinService listing', () => {
         await expect(service.listForPlaylistOrThrow('p1')).resolves.toEqual([]);
     });
 });
+
+describe('VodSourcePinService bridge failures', () => {
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+        const reject = () =>
+            jest.fn().mockRejectedValue(new Error('synthetic failure'));
+        electronWindow.electron = {
+            dbGetVodSourcePin: reject(),
+            dbClearVodSourcePinsForPlaylist: reject(),
+            dbListVodSourcePins: reject(),
+            dbSetVodSourcePin: reject(),
+            dbReplaceVodSourcePins: reject(),
+            dbClearVodSourcePin: reject(),
+        };
+        warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        delete electronWindow.electron;
+        warn.mockRestore();
+    });
+
+    it('logs every failed call under the VOD sources scope and degrades', async () => {
+        const service = new VodSourcePinService();
+        const pin = {
+            matchKey: 'tmdb:603',
+            playlistId: 'p1',
+            contentId: 501,
+        } as Parameters<VodSourcePinService['set']>[0];
+
+        await expect(service.get(['tmdb:603'])).resolves.toBeNull();
+        await expect(service.clearForPlaylist('p1')).resolves.toBe(false);
+        await expect(service.listForPlaylist('p1')).resolves.toEqual([]);
+        await expect(service.set(pin)).resolves.toBe(false);
+        await expect(service.replaceForPlaylist('p1', [pin])).resolves.toBe(
+            false
+        );
+        await expect(service.clear(['tmdb:603'])).resolves.toBe(false);
+
+        expect(warn).toHaveBeenCalledTimes(6);
+        for (const call of warn.mock.calls) {
+            expect(call[0]).toBe('[VOD sources]');
+        }
+    });
+});

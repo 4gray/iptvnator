@@ -5,6 +5,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import { downloadPinnedSource } from './download-pinned-source.mjs';
 import { applySourcePatches } from './macos-source-patches.mjs';
+import { assertNoUnresolvedRuntimeSymbols } from './macos-runtime-symbols.mjs';
 
 const rawArgs = process.argv.slice(2);
 const args = rawArgs[0] === '--' ? rawArgs.slice(1) : rawArgs;
@@ -153,6 +154,9 @@ const mpvMesonFlags = [
     '-Dmacos-cocoa-cb=disabled',
     '-Dswift-build=disabled',
     '-Dplain-gl=enabled',
+    // mpv defaults to b_lundef=false, which links unresolved symbols as
+    // flat-namespace lookups that resolve to NULL at run time (#2487).
+    '-Db_lundef=true',
 ];
 
 function log(message) {
@@ -543,6 +547,14 @@ function validateRuntimeLinks() {
     }
 }
 
+function validateRuntimeSymbols() {
+    if (!commandExists('nm')) {
+        log('Skipping symbol validation because nm is unavailable.');
+        return;
+    }
+    assertNoUnresolvedRuntimeSymbols(listDylibs(path.join(prefix, 'lib')));
+}
+
 function sourceMetadata(packageId) {
     const sourcePackage = packageById.get(packageId);
     return {
@@ -642,6 +654,7 @@ try {
     }
     buildRuntime();
     validateRuntimeLinks();
+    validateRuntimeSymbols();
     writeManifest();
     log(`Built LGPL-compatible runtime prefix at ${prefix}`);
 } catch (error) {

@@ -236,7 +236,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
         request: this.requests.requested,
-        load: (params) => this.data.load(params),
+        load: (params, options) => this.data.load(params, options),
         loadFolders: () => this.folderView.load(),
         onLoaded: (items) => {
             this.autoSelectContentType();
@@ -327,7 +327,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('window:iptvnator-history-changed')
     @HostListener('window:iptvnator-favorites-changed')
     onFavoritesChanged(): void {
-        void this.loadCurrentScope();
+        // Sync polls and other windows land here: refresh quietly in place.
+        void this.loadCurrentScope({ background: true });
     }
 
     goToDashboard(): void {

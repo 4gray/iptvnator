@@ -11,6 +11,9 @@ import {
     type DownloadArtworkReference,
     type DownloadArtworkRow,
 } from './download-artwork-references';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /** A failed image is not retried before this, so offline reconciles stay quiet. */
 export const DOWNLOAD_ARTWORK_RETRY_MS = 10 * 60 * 1000;
@@ -95,8 +98,8 @@ export class DownloadArtworkCache {
             try {
                 if (await this.reconcile()) this.deps.onChanged();
             } catch (error) {
-                console.warn(
-                    '[Downloads] Offline artwork reconcile failed:',
+                logger.warn(
+                    'Offline artwork reconcile failed:',
                     error instanceof Error ? error.name : 'Error'
                 );
             }
@@ -158,8 +161,8 @@ export class DownloadArtworkCache {
         } catch (error) {
             // Never log the URL: provider artwork paths can identify accounts.
             this.failures.set(key, this.now() + DOWNLOAD_ARTWORK_RETRY_MS);
-            console.warn(
-                '[Downloads] Offline artwork unavailable; keeping the remote image:',
+            logger.warn(
+                'Offline artwork unavailable; keeping the remote image:',
                 error instanceof Error ? error.message : 'Error'
             );
             return false;

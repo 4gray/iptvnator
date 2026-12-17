@@ -392,11 +392,7 @@ export class GroupsViewComponent {
                     return;
                 }
                 appliedReveal = request.sequence;
-                scrollChannelViewportToIndex(
-                    viewport,
-                    index,
-                    this.itemSize()
-                );
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
                 this.revealRequest.set(null);
             });
             onCleanup(() => cancelAnimationFrame(frame));
@@ -537,7 +533,11 @@ export class GroupsViewComponent {
 
     /** Resolves the channel logo. Called per visible row from the template. */
     getLogoForChannel(channel: Channel): string {
-        return resolveChannelLogo(channel, this.channelIconMap());
+        return resolveChannelLogo(
+            channel,
+            this.channelIconMap(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        );
     }
 
     private readonly groupKeyByChannelUrl = computed(() => {

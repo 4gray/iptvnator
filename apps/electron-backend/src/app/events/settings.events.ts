@@ -5,7 +5,7 @@ import {
     normalizeStartupWindowMode,
     type Settings,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
@@ -23,7 +23,12 @@ import {
 import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { applyParentalLockState } from './parental-lock.events';
-import { persistAppUpdateChannel } from '../services/app-update-channel';
+import {
+    persistAppUpdateChannel,
+    persistAppUpdateCheckOnStartup,
+} from '../services/app-update-channel';
+
+const logger = createLogger('Settings');
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
@@ -60,7 +65,7 @@ function mirrorEmbeddedMpvSettings(arg: Partial<Settings>): void {
 }
 
 ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
-    console.log(
+    logger.info(
         'Received SETTINGS_UPDATE with data:',
         redactSensitiveData(arg)
     );
@@ -126,6 +131,11 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
     // exists; a change re-points the running updater immediately.
     if (arg.updateChannel !== undefined) {
         persistAppUpdateChannel(arg.updateChannel);
+    }
+
+    // Read on the next launch, before the renderer exists.
+    if (arg.checkForUpdatesOnStartup !== undefined) {
+        persistAppUpdateCheckOnStartup(arg.checkForUpdatesOnStartup);
     }
 
     // Handle remote control settings

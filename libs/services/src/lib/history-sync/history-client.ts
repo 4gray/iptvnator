@@ -52,6 +52,8 @@ export class HistorySyncClient {
     private readonly reads = new Map<string, number>();
     private readonly sending = new Map<string, Promise<void>>();
     private readonly writes = new Map<string, Promise<void>>();
+    /** Server reads this renderer has shown; another tab may share the store. */
+    private readonly observed = new Map<string, string>();
     readonly personalScope: PersonalScope;
     constructor(
         readonly store: HistoryStore,
@@ -127,6 +129,11 @@ export class HistorySyncClient {
                 this.personalScope
         )
             throw new Error('History response scope mismatch');
+        // A poll that returns what this renderer already saw changes nothing
+        // on screen. Compared per client, not against the store: another
+        // window sharing it may have mirrored the change first.
+        const seen = JSON.stringify([scope, body.state]);
+        let changed = this.observed.get(sourceId) !== seen;
         this.contexts.set(sourceId, scope);
         this.rememberContexts();
         await this.store.mutate(scope, (current) => {
@@ -134,11 +141,16 @@ export class HistorySyncClient {
             if (this.options.consent() !== generation)
                 throw new Error('History consent changed');
             const record = current ?? emptyHistoryRecord();
-            return body.state.revision >= record.base.revision
-                ? { ...record, base: body.state }
-                : record;
+            if (body.state.revision < record.base.revision) return record;
+            if (
+                !current ||
+                JSON.stringify(body.state) !== JSON.stringify(record.base)
+            )
+                changed = true;
+            return { ...record, base: body.state };
         });
-        this.options.changed();
+        this.observed.set(sourceId, seen);
+        if (changed) this.options.changed();
         return scope;
     }
     async scope(sourceId: string): Promise<HistoryScope> {

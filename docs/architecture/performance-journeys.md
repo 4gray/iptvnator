@@ -1597,6 +1597,39 @@ bundler drops that module with its registration when none of its exports is
 used. A declaration whose initializer changes shared state needs the same
 exported function.
 
+### Click-only code off the first screen
+
+The renderer counter does not see the lazy shell and dashboard chunks, but
+the browser fetches them before the first dashboard card. Code that only a
+click, a key or a later route needs stays out of them: dialogs open through
+a local function that imports the component (`openPlaylistInfoDialog()`, the
+shortcuts dialog), and shell regions that are empty on the dashboard sit in
+`@defer` blocks (the source switcher list, the import overlay, the external
+playback dock). The context sidebar is the exception: its `<aside>` renders
+with the route, so the layout width is there in the first frame, and only
+the panel inside it is deferred. Deferring the whole sidebar shifted the
+sources page when the chunk arrived (`layoutShiftScore` 0.657 in the
+open-source journey). The route context panel of the portal routes is not a
+`@defer` block either: a deferred block renders one async turn after it is
+created, which added a change-detection tick to the open-source journey.
+The Xtream and Stalker routes await `WorkspaceContextPanelLoader` and the
+chunk of their store (`WorkspacePortalStoresService.preloadXtream()` /
+`preloadStalker()`) next to their own chunk (`withPortalShell()` in the web
+app routes), and the sidebar renders the panel through `NgComponentOutlet`,
+so both are there before the portal route renders and it paints in one pass.
+The store is created only during that pass: creating it while the route was
+still resolving set a signal the shell reads and cost one more tick, and
+loading it after the route context resolved cost the same tick and about
+80 ms to the first page.
+
+Two traps undo that. A component or pipe used only inside `@defer` is loaded
+through a dynamic import of its import path: from a library barrel that pulls
+the whole library into one chunk, from a package such as `@ngx-translate/core`
+it keeps the whole package in the initial files. Import such a component
+through a file-level entry (`@iptvnator/ui/components/external-playback-dock`)
+and use such a pipe outside the block. And `prefetch on idle` fires before the
+first card, so it does not keep anything off the first screen.
+
 `--summary` writes the journey summary shape (`journeys.<journey>.counters`)
 that the ratchet checker consumes. `--dist <dir>` points the script at another
 build output, for example the `electron-performance` configuration.
@@ -2160,6 +2193,46 @@ The weekly `performance-ratchet.yml` run measures `master` three times and
 opens the tightening PR ([Weekly tightening](#weekly-tightening)). The idle
 audit is repeated after any change that adds a timer, an animation or a
 periodic sync; its findings are threads, not fixes in the auditing PR.
+
+## J2 on a large library (opt-in)
+
+`pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-open-source-large`
+runs `open-source-large`: J2's click, probe and record
+(`measureOpenSourceJourney`, `toOpenSourceIterationRecord`) on the
+large-library profile of `launch-large`, whose first Xtream portal holds
+20,000 saved items (4,000 live, 12,000 movies, 4,000 series). J2's own
+profile holds a few hundred, so it cannot see what reading the saved
+catalog costs.
+
+The profile's portals refuse every connection, which would open the
+cached-offline view and hydrate only the open section. Before the
+iterations `open-source-large-seed.ts` (under Electron as Node, like the
+profile generator) points the first portal's `serverUrl` at the mock
+request ledger, so the account check answers "active" and the click takes
+the path of a working account: one `get_account_info` request, then the
+saved catalog from SQLite.
+
+The numbers to read are `clickToFirstPageMs` and
+`renderer.ipcCallsToFirstPage`. The journey is skipped by the default
+`journeys` target unless `IPTVNATOR_JOURNEY_OPEN_SOURCE_LARGE=1`; it is not
+in PR CI or the ratchet.
+
+Local measurement, 2026-12-15 (same Mac, one warm-up and five measured
+iterations per build, load average 4 to 10), `master ca2847e1e` against the
+branch that reads the open section's type first:
+
+| Journey             | Metric                         | `master`      | Open section first |
+| ------------------- | ------------------------------ | ------------- | ------------------ |
+| `open-source-large` | `clickToFirstPageMs` P50 / P90 | 450.1 / 457.1 | 410.3 / 415.8      |
+| `open-source-large` | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
+| `open-source`       | `clickToFirstPageMs` P50 / P90 | 82.7 / 88.7   | 75.2 / 77.2        |
+| `open-source`       | `renderer.ipcCallsToFirstPage` | 17            | 14                 |
+
+What the click still waits on, from the bridge timeline of one large
+iteration: about 60 ms until the account check and the three category
+reads are back, then the movie read (`dbGetContent`, 12,000 rows) for
+about 310 ms. The first page shows 50 cards, so that read is the next
+bottleneck (a paged first read, stage 3c of the roadmap).
 
 ## J4 on a large library (opt-in)
 

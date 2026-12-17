@@ -45,11 +45,18 @@
     (detach)="close()"
     (overlayKeydown)="onOverlayKeydown($event)"
 >
-    <app-playlist-switcher-panel
-        [style.--playlist-switcher-max-height]="maxHeight()"
-        (closeRequested)="close()"
-        (playlistSelected)="playlistSelected.emit($event)"
-        (addPlaylistRequested)="addPlaylistRequested.emit()"
-        (accountInfoRequested)="accountInfoForPlaylistRequested.emit($event)"
-    />
+    <!-- The overlay renders this template on the first open, so the panel
+         (source rows, drag and drop, the scope toggle) is fetched then and
+         not with the header on every launch. -->
+    @defer (on immediate) {
+        <app-playlist-switcher-panel
+            [style.--playlist-switcher-max-height]="maxHeight()"
+            (closeRequested)="close()"
+            (playlistSelected)="playlistSelected.emit($event)"
+            (addPlaylistRequested)="addPlaylistRequested.emit()"
+            (accountInfoRequested)="
+                accountInfoForPlaylistRequested.emit($event)
+            "
+        />
+    }
 </ng-template>

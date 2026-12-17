@@ -26,9 +26,7 @@
             "@iptvnator/services/history-sync": [
                 "libs/services/src/history-sync.ts"
             ],
-            "@iptvnator/services/profiles": [
-                "libs/services/src/profiles.ts"
-            ],
+            "@iptvnator/services/profiles": ["libs/services/src/profiles.ts"],
             "@iptvnator/services/profiles/active-scope": [
                 "libs/services/src/lib/profiles/active-scope.ts"
             ],
@@ -122,6 +120,9 @@
             "@iptvnator/portal/stalker/feature": [
                 "libs/portal/stalker/feature/src/index.ts"
             ],
+            "@iptvnator/portal/stalker/data-access/store": [
+                "libs/portal/stalker/data-access/src/store.ts"
+            ],
             "@iptvnator/portal/stalker/data-access": [
                 "libs/portal/stalker/data-access/src/index.ts"
             ],
@@ -134,11 +135,41 @@
             "@iptvnator/portal/xtream/data-access/data-sources": [
                 "libs/portal/xtream/data-access/src/lib/data-sources/index.ts"
             ],
+            "@iptvnator/portal/xtream/data-access/store": [
+                "libs/portal/xtream/data-access/src/lib/stores/index.ts"
+            ],
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"
             ],
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/context-panel-loader": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-context-panel-loader.service.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/portal-stores": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/services/portal-stores/workspace-portal-stores.service.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/sources": [
+                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+            ],
+            "@iptvnator/workspace/profiles/ui": [
+                "libs/workspace/profiles/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/profiles/util": [
+                "libs/workspace/profiles/util/src/index.ts"
+            ],
+            "@iptvnator/workspace/release-notes/ui": [
+                "libs/workspace/release-notes/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/settings/feature": [
+                "libs/workspace/settings/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access": [
+                "libs/workspace/runtime/data-access/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access/testing": [
+                "libs/workspace/runtime/data-access/src/testing.ts"
             ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
@@ -163,6 +194,9 @@
             "@iptvnator/ui/dialog": ["libs/ui/dialog/src/index.ts"],
             "@iptvnator/ui/dialog/dialog-size": [
                 "libs/ui/dialog/src/lib/dialog-shell/dialog-size.ts"
+            ],
+            "@iptvnator/ui/components/external-playback-dock": [
+                "libs/ui/components/src/lib/external-playback-dock/external-playback-dock.component.ts"
             ],
             "@iptvnator/ui/components/form-field-defaults": [
                 "libs/ui/components/src/lib/form-field-defaults/form-field-defaults.ts"
@@ -272,6 +306,9 @@
             ],
             "@iptvnator/shared/interfaces/picture-adjustments": [
                 "libs/shared/interfaces/src/lib/picture-adjustments.util.ts"
+            ],
+            "@iptvnator/shared/interfaces/source-request-route": [
+                "libs/shared/interfaces/src/lib/source-request-route.ts"
             ],
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"

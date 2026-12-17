@@ -1,10 +1,8 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { formatSeriesEpisodeCode } from '@iptvnator/portal/shared/util';
-import {
-    StalkerStore,
-    type StalkerSelectedVodItem,
-} from '@iptvnator/portal/stalker/data-access';
+import { type StalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     SettingsStore,
     type CrossPortalSimilarItem,

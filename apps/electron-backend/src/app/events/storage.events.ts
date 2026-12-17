@@ -15,6 +15,9 @@ import { statfs } from 'node:fs/promises';
 import { getDatabase } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { browserCacheBytes, clearBrowserCache } from './storage-browser-cache';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Storage');
 
 async function freeDiskBytes(directory: string): Promise<number | null> {
     try {
@@ -73,10 +76,7 @@ ipcMain.handle(
             await clearBrowserCache();
             return { success: true };
         } catch (error) {
-            console.error(
-                '[Storage] Clearing the browser cache failed:',
-                error
-            );
+            logger.error('Clearing the browser cache failed:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),

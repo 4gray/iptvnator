@@ -6,7 +6,7 @@ import {
     ExternalPlayerSession,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
-import { SettingsStore } from './settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
 import { PlayerService } from './player.service';
 
 describe('PlayerService', () => {

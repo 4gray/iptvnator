@@ -25,7 +25,7 @@ describe('activity outbox in real browser IndexedDB', () => {
                     contents: 'import { IndexedDbActivityLocalStore } from "@iptvnator/services/activity-sync"; import { appendActivityIntent, emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; window.activityTest = { IndexedDbActivityLocalStore, appendActivityIntent, emptyActivityState };',
                     resolveDir: process.cwd(), loader: 'ts',
                 },
-                bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-activity-local[.]ts$/)],
+                bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-(activity-local|sync-record-store)[.]ts$/)],
             })).outputFiles[0].text;
             const snapshots = [];
             const capture = async page => snapshots.push(await page.evaluate(() => globalThis.__coverage__ ?? {}));

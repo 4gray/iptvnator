@@ -25,6 +25,9 @@ import {
     normalizeLookupSourceUrls,
 } from './epg-lookup-normalization.util';
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 @Injectable({
     providedIn: 'root',
@@ -162,7 +165,7 @@ export class EpgService {
                     }
                 }),
                 catchError((err) => {
-                    console.error('EPG fetch error:', err);
+                    logger.error('EPG fetch error:', err);
                     this.epgAvailable.next(false);
                     this.showErrorSnackbar();
                     return of(null);

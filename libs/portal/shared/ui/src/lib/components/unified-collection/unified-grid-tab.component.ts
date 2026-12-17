@@ -19,6 +19,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { createFavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-lists-view';
+import { createCollectionWatchProgress } from './unified-collection-watch-progress';
 
 @Component({
     selector: 'app-unified-grid-tab',
@@ -67,6 +68,11 @@ export class UnifiedGridTabComponent implements OnInit {
         contentType: this.contentType,
         items: this.items,
     });
+    /** The catalog's progress bar and watched marks on each poster. */
+    protected readonly watchProgress = createCollectionWatchProgress(
+        this.items,
+        this.mode
+    );
     /** Null hides every list control. */
     readonly lists = computed(() =>
         this.enableLists() ? this.listsView : null

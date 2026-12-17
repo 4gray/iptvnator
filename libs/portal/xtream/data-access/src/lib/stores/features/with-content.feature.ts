@@ -162,6 +162,23 @@ const initialContentState: ContentState = {
  * - Fetching content/streams (live, movies, series)
  * - Import progress tracking
  */
+const PUBLISH_PHASE = {
+    live: RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_LIVE,
+    vod: RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_VOD,
+    series: RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_SERIES,
+} as const;
+
+/**
+ * The open section is read first: its first page waits only for its own
+ * type, not for the ones declared before it.
+ */
+function openSectionFirst(
+    types: readonly ContentType[],
+    first: ContentType | undefined
+): ContentType[] {
+    return [...types].sort((a, b) => Number(b === first) - Number(a === first));
+}
+
 export function withContent() {
     const logger = createLogger('withContent');
     type ParentPortalStoreLike = {
@@ -277,6 +294,8 @@ export function withContent() {
             const sourceActivity = inject(SourceActivityService);
             const xtreamApiService = inject(XtreamApiService);
             const importTypes: ContentType[] = ['live', 'vod', 'series'];
+            /** The section on screen when content initialization was asked for. */
+            let firstType: ContentType | undefined;
             let activeInitializationPromise: Promise<void> | null = null;
             let activeImportAbortController: AbortController | null = null;
             // Types that actually contacted the provider (or saved remote
@@ -1306,7 +1325,10 @@ export function withContent() {
                     };
 
                     try {
-                        for (const type of importTypes) {
+                        for (const type of openSectionFirst(
+                            importTypes,
+                            firstType
+                        )) {
                             throwIfImportCancelled(options?.importSessionId);
                             if (!isEnabled(type)) continue;
                             setActiveImportProgress(type);
@@ -1347,12 +1369,7 @@ export function withContent() {
                                 'completed'
                             );
                             options?.completedTypes?.add(type);
-                            const phase =
-                                type === 'live'
-                                    ? RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_LIVE
-                                    : type === 'vod'
-                                      ? RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_VOD
-                                      : RENDERER_PERFORMANCE_PHASE.XTREAM_PUBLISH_SERIES;
+                            const phase = PUBLISH_PHASE[type];
                             measureRendererPerformancePhase(
                                 phase,
                                 () => {
@@ -1381,7 +1398,6 @@ export function withContent() {
                                                     reloadAfterInitialization
                                                         ? []
                                                         : (content as XtreamSerieItem[]),
-                                                isLoadingContent: false,
                                             });
                                     }
                                 },
@@ -1400,9 +1416,11 @@ export function withContent() {
                 },
 
                 /**
-                 * Initialize content (fetch categories and content)
+                 * Initialize content (fetch categories and content).
+                 * `firstType` is the section on screen; it is read first.
                  */
-                async initializeContent(): Promise<void> {
+                async initializeContent(type?: ContentType): Promise<void> {
+                    firstType = type;
                     await runContentInitialization();
                 },
 

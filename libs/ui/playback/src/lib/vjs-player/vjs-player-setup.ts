@@ -3,6 +3,9 @@ import type {
     VideoPlayerOptions,
     VideoPlayerSource,
 } from './vjs-player.types';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('VideoPlayer');
 
 /**
  * Set to `off` in localStorage to keep Video.js's own control bar, live
@@ -120,7 +123,7 @@ export function initializeVjsQualitySelector(
     try {
         player.qualitySelectorHls?.({ displayCurrentQuality: true });
     } catch (error) {
-        console.warn('qualitySelectorHls plugin failed to initialize:', error);
+        logger.warn('qualitySelectorHls plugin failed to initialize:', error);
     }
 }
 

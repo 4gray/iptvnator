@@ -111,6 +111,8 @@ export class RecentViewComponent {
         const recentItems = this.filteredRecentItems();
         const epgMap = this.channelEpgMap();
         const iconMap = this.channelIconMap();
+        const preferEpgLogos =
+            this.settingsStore.preferEpgChannelLogos?.() ?? false;
         this.progressTick();
         // Progress is measured in the provider's EPG clock: the rows keep the
         // raw programme and the item shifts its times for display.
@@ -127,7 +129,7 @@ export class RecentViewComponent {
                 viewedAt,
                 epgKey: resolveChannelEpgLookupKey(channel) ?? '',
                 epgProgram,
-                logo: resolveChannelLogo(channel, iconMap),
+                logo: resolveChannelLogo(channel, iconMap, preferEpgLogos),
                 progressPercentage: calculateEpgProgress(
                     epgProgram,
                     epgClockMs

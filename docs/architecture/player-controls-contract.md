@@ -74,13 +74,26 @@ live stream, paused included. Kill switch: `localStorage` key
 When the host token resolves to false, Video.js keeps its existing skin and
 legacy series navigation.
 
+HTML5 and ArtPlayer stop hls.js loading 30 s into a pause of a live stream
+(`stopHlsLoadWhileLivePaused`, `web-video-support/hls-paused-live-load.ts`).
+hls.js otherwise refreshes the playlist and fetches segments for as long as the
+pause lasts. A shorter pause keeps loading, so it resumes where it stopped.
+Play or a seek restarts loading from the paused position; once that position
+has left the playlist window, hls.js moves the playhead to the live edge.
+Video on demand is not affected. Kill switch: `localStorage` key
+`iptvnator.hlsPausedLiveStopLoad` set to `off`; remove it by 2027-03.
+
 ArtPlayer is the fourth consumer. Its source session owns HLS, MPEG-TS, native
 source selection, and delayed `customType` callbacks, while the neutral
 web-video source bridge exposes HLS/Shaka/native tracks, caption preference, and
 MPEG-TS VOD duration to the adapter. Its video session owns native media and
 ArtPlayer event listeners. Shared mode uses authoritative live/VOD metadata,
 reapplies the app volume directly to the media element after ArtPlayer restores
-its own stored volume, disables vendor chrome/hotkeys, and places a transparent
+its own stored volume, disables vendor chrome/hotkeys, replaces the vendor
+loading icon with an empty one (its SVG repeats SMIL `<animate>` elements
+forever, even in the hidden loading layer, restyling the page every display
+frame; kill switch: `localStorage` key `artplayer:shared-controls-lean` set to
+`off`, remove within two releases), and places a transparent
 event-capture layer over ArtPlayer so shared controls exclusively own surface
 clicks and double-clicks. Playback diagnostics gate shared interaction and exit
 only the shared controls' resolved fullscreen owner (the host-supplied

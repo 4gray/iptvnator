@@ -126,7 +126,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     verdict="Use VLC when you have a handful of streams and want them to play. Use IPTVnator when the source is an account or a large playlist and you want a catalog, a programme guide, favorites and catch-up around it — and keep VLC installed either way, because IPTVnator can hand it a stream that will not decode."
   />
 
-  <DownloadSection id="sources" eyebrow="The source" title="What each one can" accent="connect to" lead="This is the first fork in the road, and it is decided by your provider, not by preference.">
+  <DownloadSection id="sources" title="What each one can" accent="connect to" lead="This is the first fork in the road, and it is decided by your provider, not by preference.">
     <ComparisonTable
       columns={columns}
       rows={sourceRows}
@@ -135,7 +135,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="library" eyebrow="Around the video" title="What a playlist file" accent="cannot carry" lead="Names and addresses are all an M3U holds. Everything below has to come from somewhere else.">
+  <DownloadSection id="library" title="What a playlist file" accent="cannot carry" lead="Names and addresses are all an M3U holds. Everything below has to come from somewhere else.">
     <ComparisonTable
       columns={columns}
       rows={libraryRows}
@@ -144,7 +144,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="practical" eyebrow="In practice" title="Decoding, headers" accent="and platforms">
+  <DownloadSection id="practical" title="Decoding, headers" accent="and platforms">
     <ComparisonTable
       columns={columns}
       rows={practicalRows}
@@ -153,18 +153,18 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="together" eyebrow="Not either/or" title="They work" accent="together" lead="The two are complementary by design: IPTVnator treats VLC as one of the players it can send a stream to.">
+  <DownloadSection id="together" title="They work" accent="together" lead="The two are complementary by design: IPTVnator treats VLC as one of the players it can send a stream to.">
     <FeatureList items={together} />
     <ThirdPartyNote names={['VLC']} checked="September 2026" />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="VLC and IPTV">
+  <DownloadSection id="faq" title="Questions about" accent="VLC and IPTV">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'why-external-players-help', 'xtream-codes-setup-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

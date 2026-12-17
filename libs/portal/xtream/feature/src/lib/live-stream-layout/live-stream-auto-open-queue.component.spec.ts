@@ -13,9 +13,9 @@ import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
     XTREAM_DATA_SOURCE,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     RecordingsService,
     RuntimeCapabilitiesService,

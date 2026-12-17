@@ -7,10 +7,8 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
     stampPlaybackPositionNow,
 } from '@iptvnator/portal/shared/util';
-import {
-    StalkerStore,
-    type StalkerSelectedVodItem,
-} from '@iptvnator/portal/stalker/data-access';
+import { type StalkerSelectedVodItem } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type {
     PlaybackPositionData,
     XtreamSerieEpisode,

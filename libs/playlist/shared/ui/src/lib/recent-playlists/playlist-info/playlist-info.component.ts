@@ -59,6 +59,9 @@ import { PlaylistEpgSourceEditor } from './playlist-epg-source-editor';
 import { PlaylistInfoFileActions } from './playlist-info-file-actions';
 import { PlaylistInfoSaver } from './playlist-info-saver';
 import { XtreamSelectionProgressComponent } from '../../xtream-selection-progress.component';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist info');
 
 @Component({
     selector: 'app-playlist-info',
@@ -316,7 +319,7 @@ export class PlaylistInfoComponent {
                 createXtreamConnectionTestState(this.playlistDetails)
             );
         } catch (error) {
-            console.error('Failed to load complete Stalker playlist:', error);
+            logger.error('Failed to load complete Stalker playlist:', error);
             this.stalkerPlaylistHydrationFailed.set(true);
             this.notifications.error('HOME.PLAYLISTS.PLAYLIST_UPDATE_FAILED');
         } finally {

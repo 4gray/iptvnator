@@ -142,12 +142,12 @@ runtimes.
 
 ## Vite Dev-Server Patch
 
-Angular's development builder (`@angular/build` 22.2.5) resolves Vite `8.3.5`.
+Angular's development builder (`@angular/build` 22.3.1) resolves Vite `8.3.8`.
 It contains upstream precise asset/worker URL matchers, but also uses them as
 raw-code prefilters. Those prefilters reject valid expressions containing
 comments before the handlers can strip the comments and apply the precise matchers.
 
-`patches/vite@8.3.5.patch` adds bounded asset/worker prefilters and uses the asset
+`patches/vite@8.3.8.patch` adds bounded asset/worker prefilters and uses the asset
 prefilter for bundled URL rewriting too. The precise handler matchers remain
 unchanged. This preserves the earlier protection against expensive scanning of
 large false-positive chunks and retains comment-bearing expressions. Remove the
@@ -354,6 +354,16 @@ barrel: it re-exports `XtreamStore`, whose `signalStore()` call cannot be
 tree-shaken, so one eager import puts the whole Xtream store on the initial
 bundle. The app-wide parental lock reaches the store through
 `ParentalLockXtreamCatalogs`, where each `XtreamStore` registers itself.
+
+The Xtream and Stalker stores and their feature slices have entries of their
+own, `@iptvnator/portal/xtream/data-access/store` and
+`@iptvnator/portal/stalker/data-access/store`; the library barrels no longer
+re-export them. The dashboard and the shell import helpers and services from
+those barrels, and a module that a barrel re-exports is bundled into the
+chunks of every importer of the barrel as soon as any route uses it, even
+where the importer does not. Import the stores and the `with…` slices from
+the `store` entries. The shell reads them through `WorkspacePortalStoresService`,
+which loads a store when a route of its provider opens.
 
 `@iptvnator/services/xtream-catalog-refresh` keeps the edit-time catalog scanner
 with the lazy source editor. Do not re-export it from the eager services barrel;

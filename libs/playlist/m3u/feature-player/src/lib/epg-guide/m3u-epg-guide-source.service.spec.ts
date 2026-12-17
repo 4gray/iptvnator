@@ -3,7 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { EMPTY, Subject } from 'rxjs';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
+import {
+    EpgChannelLogoService,
+    EpgRuntimeBridgeService,
+} from '@iptvnator/epg/data-access';
 import { ChannelActions, EpgActions } from '@iptvnator/m3u-state';
 import { SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
@@ -83,6 +87,17 @@ describe('M3uEpgGuideSourceService', () => {
         TestBed.configureTestingModule({
             providers: [
                 M3uEpgGuideSourceService,
+                {
+                    provide: PlaylistContextFacade,
+                    useValue: { activePlaylist: signal(null) },
+                },
+                {
+                    provide: EpgChannelLogoService,
+                    useValue: {
+                        logoFor: (own: string | null) => own ?? '',
+                        requestFor: jest.fn(),
+                    },
+                },
                 { provide: Store, useValue: { dispatch } },
                 {
                     provide: NotificationService,

@@ -35,10 +35,10 @@ import {
     createStalkerInlineDetailState,
     normalizeStalkerEntityId,
     StalkerSelectedVodItem,
-    StalkerStore,
     StalkerCollectionMetadataService,
     mergeStalkerDisplayInfo,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
     PlaybackPositionRuntimeBridgeService,

@@ -1,5 +1,7 @@
 export * from './lib/models';
-export * from './lib/stores';
+// The store and its feature slices are `@iptvnator/portal/stalker/data-access/store`.
+export * from './lib/stores/stalker-store.contracts';
+export * from './lib/stores/utils';
 export * from './lib/stalker-account-info.service';
 export * from './lib/stalker-category-label';
 export * from './lib/stalker-content-types';
@@ -18,7 +20,6 @@ export * from './lib/stalker-series-load-state';
 export { IncompleteStalkerSeriesCatalogError } from './lib/stalker-series-pagination';
 export * from './lib/stalker-session.service';
 export * from './lib/stalker-vod.utils';
-export * from './lib/stalker.store';
 
 export * from './lib/stalker-source-health.service';
 export * from './lib/stalker-episode-resolver.service';

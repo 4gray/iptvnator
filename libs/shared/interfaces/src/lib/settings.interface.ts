@@ -216,6 +216,13 @@ export interface Settings {
      * stable release exists.
      */
     updateChannel?: AppUpdateChannel;
+    /**
+     * Desktop: look for a new release once at launch. Electron only; a
+     * missing value means `true`. Mirrored into the main-process config on
+     * Save because the startup check runs before any renderer exists. The
+     * manual check in Settings → About keeps working when this is off.
+     */
+    checkForUpdatesOnStartup?: boolean;
     /** Show the desktop footer bar for external playback status */
     showExternalPlaybackBar?: boolean;
     /** Strip country/group prefixes like "US | " or "UK - " from channel names */
@@ -323,6 +330,13 @@ export interface Settings {
      * Only meaningful for Xtream playlists in Electron.
      */
     preferUploadedEpgOverXtream?: boolean;
+    /**
+     * When true, a channel logo from the XMLTV guide (`<channel><icon>`)
+     * replaces the logo the playlist or provider supplies. When false
+     * (default), the guide's logo only fills channels that have none.
+     * Applies to M3U playlists and Xtream live channels.
+     */
+    preferEpgChannelLogos?: boolean;
     /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF

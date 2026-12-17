@@ -15,6 +15,9 @@ import {
     decodeRecordingPrograms,
     sanitizeRecordingPrograms,
 } from './recording-programs';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Recordings');
 
 type RecordingRow = schema.Recording;
 
@@ -137,7 +140,7 @@ async function isManagedRecordingFile(filePath: string): Promise<boolean> {
             .limit(1);
         return rows.length > 0;
     } catch (error) {
-        console.error('Error verifying managed recording path:', error);
+        logger.error('Error verifying managed recording path:', error);
         return false;
     }
 }
@@ -153,7 +156,7 @@ ipcMain.handle('RECORDINGS_GET_LIST', async (_event, playlistId?: string) => {
             : query.orderBy(desc(schema.recordings.startedAt)));
         return Promise.all(rows.map((row) => decorateRecordingItem(row)));
     } catch (error) {
-        console.error('[Recordings] Error getting recording list:', error);
+        logger.error('Error getting recording list:', error);
         throw error;
     }
 });
@@ -168,7 +171,7 @@ ipcMain.handle('RECORDINGS_GET', async (_event, recordingId: number) => {
             .limit(1);
         return result[0] ? await decorateRecordingItem(result[0]) : null;
     } catch (error) {
-        console.error('[Recordings] Error getting recording:', error);
+        logger.error('Error getting recording:', error);
         throw error;
     }
 });
@@ -205,7 +208,7 @@ ipcMain.handle('RECORDINGS_STOP', async (_event, recordingId: number) => {
         embeddedMpvNativeService.stopRecording(row.sessionId);
         return { success: true };
     } catch (error) {
-        console.error('[Recordings] Error stopping recording:', error);
+        logger.error('Error stopping recording:', error);
         return {
             error: error instanceof Error ? error.message : 'Stop failed',
             success: false,
@@ -273,7 +276,7 @@ ipcMain.handle('RECORDINGS_REMOVE', async (_event, recordingId: number) => {
         broadcastRecordingsUpdate();
         return { success: true };
     } catch (error) {
-        console.error('[Recordings] Error removing recording:', error);
+        logger.error('Error removing recording:', error);
         return {
             error: error instanceof Error ? error.message : 'Remove failed',
             success: false,
@@ -336,7 +339,7 @@ ipcMain.handle(
             broadcastRecordingsUpdate();
             return { success: true };
         } catch (error) {
-            console.error('[Recordings] Error updating programs:', error);
+            logger.error('Error updating programs:', error);
             return {
                 error: error instanceof Error ? error.message : 'Update failed',
                 success: false,

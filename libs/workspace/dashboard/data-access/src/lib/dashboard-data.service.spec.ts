@@ -8,7 +8,7 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import type { M3uFavoriteChannel } from '@iptvnator/shared/interfaces';
 import {
     DatabaseService,
@@ -469,6 +469,39 @@ describe('DashboardDataService', () => {
                 }),
             ])
         );
+    });
+
+    it('logs failed dashboard reads under the DashboardData scope', async () => {
+        const warn = jest
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
+        const failure = new Error('synthetic read failure');
+        dbServiceMock.getGlobalRecentlyViewed.mockRejectedValueOnce(failure);
+        dbServiceMock.getAllGlobalFavorites.mockRejectedValueOnce(failure);
+        dbServiceMock.getGlobalRecentlyAdded.mockRejectedValueOnce(failure);
+        playlistsServiceMock.getM3uFavoriteChannels.mockReturnValue(
+            throwError(() => failure)
+        );
+        playlistsServiceMock.getPlaylistById.mockReturnValue(
+            throwError(() => failure)
+        );
+
+        await service.reloadGlobalRecentItems();
+        await service.reloadGlobalFavorites();
+        await service.reloadXtreamRecentlyAddedItems();
+
+        const messages = warn.mock.calls.map((call) => call.slice(0, 2));
+        expect(messages).toEqual(
+            expect.arrayContaining([
+                ['[DashboardData]', 'Failed to reload global recent items'],
+                ['[DashboardData]', 'Failed to reload global favorites'],
+                [
+                    '[DashboardData]',
+                    'Failed to reload Xtream recently added items',
+                ],
+            ])
+        );
+        warn.mockRestore();
     });
 
     it('retains current favorites when a previous profile read fails', async () => {

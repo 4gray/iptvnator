@@ -4,10 +4,13 @@ import {
     sendPlayerErrorNotification,
     traceExternalPlayer,
 } from './external-player-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('MPV');
 
 export function markMpvExitFailure(sessionId: string, code: number): void {
     const message = `MPV player closed unexpectedly (exit code: ${code})`;
-    console.error(message);
+    logger.error(message);
     sendPlayerErrorNotification('MPV', message, 'closed-unexpectedly');
     externalPlayerSessions.markError(sessionId, message, {
         code: 'closed-unexpectedly',
@@ -47,7 +50,7 @@ export function attachMpvOutputHandlers(proc: ChildProcess): void {
                     output.includes('403') ||
                     output.includes('404')
                 ) {
-                    console.error('[MPV ERROR from stdout]:', output);
+                    logger.error('ERROR from stdout:', output);
                     sendPlayerErrorNotification('MPV', output);
                 }
             }
@@ -58,7 +61,7 @@ export function attachMpvOutputHandlers(proc: ChildProcess): void {
         proc.stderr.on('data', (data) => {
             const output = data.toString().trim();
             if (output) {
-                console.error('[MPV stderr]:', output);
+                logger.error('stderr:', output);
 
                 if (
                     output.includes('Failed to open') ||
@@ -70,7 +73,7 @@ export function attachMpvOutputHandlers(proc: ChildProcess): void {
                     output.includes('403') ||
                     output.includes('404')
                 ) {
-                    console.error('[MPV ERROR]:', output);
+                    logger.error('ERROR:', output);
                     sendPlayerErrorNotification('MPV', output);
                 }
             }

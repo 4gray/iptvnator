@@ -14,8 +14,7 @@ import {
     invalidateSourceVerification,
     pairedBrowserTokenKey,
 } from './source-connection';
-import { sourceRequestRoute } from './source-request-route';
-export { sourceRequestRoute } from './source-request-route';
+import { sourceRequestRoute } from '@iptvnator/shared/interfaces/source-request-route';
 
 export async function requestSourceServer(
     request: SourceServerRequest
