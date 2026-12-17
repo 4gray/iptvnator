@@ -1239,7 +1239,7 @@ and scroll ownership described below.
 ### Reload with content on screen: non-destructive indicator
 
 A reload of a list that is already rendered (the collection page's
-"This playlist ↔ All playlists" scope switch, a favorites reload) must never
+"This source ↔ All sources" scope switch, a favorites reload) must never
 swap back to the skeleton: that unmounts a playing channel, drops focus from
 the toggle the user just clicked, and flashes on fast IndexedDB/SQLite answers.
 Instead keep everything mounted and layer feedback on top:

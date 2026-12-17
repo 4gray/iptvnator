@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Lejátszási pozíciók",
             "PART_SEPARATE": "Külön",
             "PART_SHARED": "Közös (a szinkronizálás ki van kapcsolva)",
-            "HOUSEHOLD_NOTE": "A lejátszási listák, a források és a beállítások minden profilban közösek.",
+            "HOUSEHOLD_NOTE": "A források és a beállítások minden profilban közösek.",
             "KIDS_PARENTAL_NOTE": "Az első gyermekprofil mentésekor szülői PIN-kódot kell beállítania, ha ezen az eszközön még nincs ilyen kód."
         },
         "STORAGE": {

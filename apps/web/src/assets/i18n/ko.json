@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "재생 진행 상황",
             "PART_SEPARATE": "분리됨",
             "PART_SHARED": "공유됨(동기화 꺼짐)",
-            "HOUSEHOLD_NOTE": "재생목록, 소스, 설정은 모두가 함께 사용합니다.",
+            "HOUSEHOLD_NOTE": "소스와 설정은 모두가 함께 사용합니다.",
             "KIDS_PARENTAL_NOTE": "이 기기에 PIN이 없으면 첫 어린이 프로필을 저장할 때 자녀 보호 PIN을 설정합니다."
         },
         "STORAGE": {
@@ -2538,8 +2538,8 @@
             "NO_PLAYLISTS_BODY": "소스를 추가하면 라이브 채널, 영화, 시리즈에서 즐겨찾기를 모을 수 있습니다.",
             "NO_ITEMS_TITLE": "아직 즐겨찾기가 없습니다",
             "NO_ITEMS_BODY": "채널, 영화 또는 시리즈의 하트 아이콘을 누르면 여기에 저장됩니다.",
-            "PLAYLIST_EMPTY_TITLE": "이 재생목록에 즐겨찾기가 없습니다",
-            "PLAYLIST_EMPTY_BODY": "다른 재생목록에 있을 수 있습니다. 모든 재생목록으로 전환해 확인하세요.",
+            "PLAYLIST_EMPTY_TITLE": "이 소스에 즐겨찾기가 없습니다",
+            "PLAYLIST_EMPTY_BODY": "다른 소스에 있을 수 있습니다. 모든 소스로 전환해 확인하세요.",
             "UNKNOWN_CHANNEL": "알 수 없는 채널",
             "ITEM_ACTIONS": "{{name}} 추가 작업"
         },
@@ -2552,8 +2552,8 @@
             "NO_PLAYLISTS_BODY": "소스를 추가하면 시청 기록이 여기에 표시됩니다.",
             "NO_ITEMS_TITLE": "아직 시청 기록이 없습니다",
             "NO_ITEMS_BODY": "라이브러리의 콘텐츠를 시청하기 시작하면 여기에 표시됩니다.",
-            "PLAYLIST_EMPTY_TITLE": "이 재생목록에서 시청한 항목이 없습니다",
-            "PLAYLIST_EMPTY_BODY": "다른 재생목록에 기록이 있을 수 있습니다. 모든 재생목록으로 전환해 확인하세요."
+            "PLAYLIST_EMPTY_TITLE": "이 소스에서 시청한 항목이 없습니다",
+            "PLAYLIST_EMPTY_BODY": "다른 소스에 기록이 있을 수 있습니다. 모든 소스로 전환해 확인하세요."
         },
         "SWITCHER": {
             "SEARCH": "소스 찾기…",

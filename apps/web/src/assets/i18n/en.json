@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Playback progress",
             "PART_SEPARATE": "Separate",
             "PART_SHARED": "Shared (sync is off)",
-            "HOUSEHOLD_NOTE": "Playlists, sources and settings are shared by everyone.",
+            "HOUSEHOLD_NOTE": "Sources and settings are shared by everyone.",
             "KIDS_PARENTAL_NOTE": "A parental PIN is set up when you save the first kids profile, if this device has none."
         },
         "STORAGE": {
@@ -2538,8 +2538,8 @@
             "NO_PLAYLISTS_BODY": "Add a source to start collecting favorites from live channels, movies, and series.",
             "NO_ITEMS_TITLE": "No favorites yet",
             "NO_ITEMS_BODY": "Tap the heart icon on any channel, movie, or series to save it here.",
-            "PLAYLIST_EMPTY_TITLE": "No favorites in this playlist",
-            "PLAYLIST_EMPTY_BODY": "Your other playlists may have some. Switch to All playlists to see them.",
+            "PLAYLIST_EMPTY_TITLE": "No favorites in this source",
+            "PLAYLIST_EMPTY_BODY": "Your other sources may have some. Switch to All sources to see them.",
             "UNKNOWN_CHANNEL": "Unknown",
             "ITEM_ACTIONS": "More actions for {{name}}"
         },
@@ -2552,8 +2552,8 @@
             "NO_PLAYLISTS_BODY": "Add a source and your watching history will appear here.",
             "NO_ITEMS_TITLE": "Nothing watched yet",
             "NO_ITEMS_BODY": "Start watching anything from your library and it will show up here.",
-            "PLAYLIST_EMPTY_TITLE": "Nothing watched in this playlist",
-            "PLAYLIST_EMPTY_BODY": "Your other playlists may have history. Switch to All playlists to see it."
+            "PLAYLIST_EMPTY_TITLE": "Nothing watched in this source",
+            "PLAYLIST_EMPTY_BODY": "Your other sources may have history. Switch to All sources to see it."
         },
         "SWITCHER": {
             "SEARCH": "Find a source…",
