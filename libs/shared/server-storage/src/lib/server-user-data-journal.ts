@@ -1,4 +1,4 @@
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 import { keepPages } from './server-page-pointer';
 import {
     hasRecord,

@@ -1,4 +1,4 @@
-import { XTREAM_RESTORE_RECEIPTS } from '../xtream-user-data-keys';
+import { XTREAM_RESTORE_RECEIPTS } from '@iptvnator/services/server-storage-support';
 import {
     SERVER_USER_STATE_NAMESPACES,
     type ServerUserStateNamespace,

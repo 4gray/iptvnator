@@ -12,8 +12,8 @@ import { TestBed } from '@angular/core/testing';
 import {
     SERVER_ACCESS_TOKEN_STORAGE_KEY,
     writeServerAccessToken,
-} from '../server-access-token';
-import { ServerStorageStatusService } from '../server-storage-status.service';
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import {
     isBackendUrl,
     ServerAccessTokenInterceptor,

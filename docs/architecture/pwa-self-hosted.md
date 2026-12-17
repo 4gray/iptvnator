@@ -761,7 +761,7 @@ an empty browser library. Until that reload it sends no writes
 is null for an unverified instance): the address may lead to another
 server or database by then, which the reload's probe finds out. An answer without server storage, or a 404 from
 an older backend, forgets it (`server-storage-start.ts`). Everything else of the
-client lives behind the `@iptvnator/services/server-storage` sub-entry, so
+client lives behind the `@iptvnator/shared/server-storage` sub-entry, so
 other builds never load it; `ServerStorageStatusService` and the token
 helpers stay in the main `@iptvnator/services` barrel because the rail,
 settings and guards read them in every build.

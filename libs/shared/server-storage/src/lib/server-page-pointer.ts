@@ -1,4 +1,4 @@
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 
 /**
  * The tab's pointer to its page load, in `sessionStorage` (one per tab,

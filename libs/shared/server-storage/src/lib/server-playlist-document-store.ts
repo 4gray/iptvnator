@@ -8,7 +8,7 @@ import {
 import {
     type PlaylistDocumentStore,
     PlaylistWriteConflict,
-} from '../playlist-storage-backend';
+} from '@iptvnator/services';
 import { ServerApiError, type ServerApiClient } from './server-api-client';
 
 /** The version a served copy came from; JSON never sends it. */

@@ -9,7 +9,7 @@ import {
 } from './server-user-data-entries';
 import { replaySteps } from './server-user-data-edit';
 import type { UserDataWriteQueue } from './server-user-data-queue';
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 import type { DeferredEdit } from './server-user-data-edit';
 import { othersUnconfirmed } from './server-page-registry';
 import { readDeferredEdits, readUnsentWrites } from './server-unsent-writes';

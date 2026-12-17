@@ -1,13 +1,13 @@
 import {
     forgetXtreamRestoreReceipt,
     XTREAM_RESTORE_RECEIPTS,
-} from '../xtream-user-data-keys';
+} from '@iptvnator/services/server-storage-support';
 import { retainServerRestoreReceipts } from './server-user-data-receipts';
 import {
     SERVER_USER_STATE_NAMESPACES,
     type ServerUserStateNamespace,
 } from '@iptvnator/shared/interfaces';
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 import { changedEntries } from './server-user-data-edit';
 import { parseMap } from './server-user-data-entries';
 

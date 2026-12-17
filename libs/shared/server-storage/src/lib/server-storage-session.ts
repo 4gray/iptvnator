@@ -4,21 +4,17 @@ import type {
     ServerInstanceInfo,
     ServerStorageStatusResponse,
 } from '@iptvnator/shared/interfaces';
-import { PlaylistStorageBackend } from '../playlist-storage-backend';
 import {
+    PlaylistStorageBackend,
     clearServerAccessToken,
     readServerAccessToken,
-} from '../server-access-token';
-import {
     SERVER_SIGN_IN_PATH,
     ServerStorageStatusService,
-} from '../server-storage-status.service';
-import {
     createBrowserSessionStorage,
     createBrowserUserDataStorage,
-} from '../user-data-storage';
-import { NotificationService } from '../notifications/notification.service';
-import { markSlowStart } from '../server-slow-start';
+    NotificationService,
+    markSlowStart,
+} from '@iptvnator/services';
 import { ServerApiClient, type ServerApiError } from './server-api-client';
 import { ServerPlaylistDocumentStore } from './server-playlist-document-store';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';

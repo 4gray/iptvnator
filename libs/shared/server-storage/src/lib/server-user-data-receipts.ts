@@ -1,7 +1,7 @@
 import {
     XTREAM_RESTORE_RECEIPTS,
     XTREAM_USER_DATA_KEYS,
-} from '../xtream-user-data-keys';
+} from '@iptvnator/services/server-storage-support';
 
 const record = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object' && !Array.isArray(value);

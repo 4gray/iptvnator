@@ -11,12 +11,12 @@ import {
     isBackendUrl,
     isGatewayOutage,
     isServerAccessChallenge,
-} from '../server-access-token';
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 
 // Lives with the token helpers so the startup bundle can check URLs
 // without loading the server storage code.
-export { isBackendUrl } from '../server-access-token';
-import { ServerStorageStatusService } from '../server-storage-status.service';
+export { isBackendUrl } from '@iptvnator/services';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';
 
 /**

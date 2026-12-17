@@ -2,11 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { provideRouter, Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { PlaylistStorageBackend } from '../playlist-storage-backend';
-import { RuntimeCapabilitiesService } from '../runtime-capabilities.service';
-import { writeServerAccessToken } from '../server-access-token';
-import { takeSlowStart } from '../server-slow-start';
-import { ServerStorageStatusService } from '../server-storage-status.service';
+import {
+    PlaylistStorageBackend,
+    RuntimeCapabilitiesService,
+    writeServerAccessToken,
+    takeSlowStart,
+    ServerStorageStatusService,
+} from '@iptvnator/services';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';
 import { ServerStorageSession } from './server-storage-session';
 

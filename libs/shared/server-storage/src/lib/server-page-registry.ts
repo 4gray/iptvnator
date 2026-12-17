@@ -1,4 +1,4 @@
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 
 /**
  * Which entries each page load has not had confirmed yet, so a re-read in

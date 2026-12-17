@@ -25,7 +25,7 @@ import {
     typeLegacyXtreamRefs,
     type XtreamUserData,
 } from './server-migration-xtream';
-import { ParentalLockService } from '../parental-lock/parental-lock.service';
+import { ParentalLockService } from '@iptvnator/services';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';
 import { ServerStorageSession } from './server-storage-session';
 

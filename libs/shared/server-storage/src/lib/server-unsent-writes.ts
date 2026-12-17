@@ -3,7 +3,7 @@ import {
     SERVER_USER_STATE_NAMESPACES,
     type ServerUserStateNamespace,
 } from '@iptvnator/shared/interfaces';
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 import {
     markUnconfirmed,
     pagesUnder,

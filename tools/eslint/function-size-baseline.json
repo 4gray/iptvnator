@@ -866,12 +866,12 @@
             "Function 'parseServerProfile'": [21]
         }
     },
-    "libs/services/src/lib/server-storage/server-migration.service.ts": {
+    "libs/shared/server-storage/src/lib/server-migration.service.ts": {
         "complexity": {
             "Async method 'copyXtreamUserData'": [21]
         }
     },
-    "libs/services/src/lib/server-storage/server-user-data-edit.ts": {
+    "libs/shared/server-storage/src/lib/server-user-data-edit.ts": {
         "complexity": {
             "Function 'applyEdit'": [27]
         }

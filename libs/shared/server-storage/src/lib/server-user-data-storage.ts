@@ -3,7 +3,7 @@ import {
     type ServerUserStateNamespace,
     type ServerUserStateResponse,
 } from '@iptvnator/shared/interfaces';
-import type { UserDataStorage } from '../user-data-storage';
+import type { UserDataStorage } from '@iptvnator/services';
 import type { ServerApiClient } from './server-api-client';
 import { addStep, parseMap, splitEditKey } from './server-user-data-entries';
 import {

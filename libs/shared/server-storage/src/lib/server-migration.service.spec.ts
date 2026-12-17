@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NgxIndexedDBService } from 'ngx-indexed-db';
 import { of } from 'rxjs';
 import { getXtreamPendingRestoreStorageKey } from '@iptvnator/shared/interfaces';
-import { ParentalLockService } from '../parental-lock/parental-lock.service';
+import { ParentalLockService } from '@iptvnator/services';
 import { SERVER_STORAGE_CONFIG } from './server-storage.config';
 import { ServerStorageSession } from './server-storage-session';
 import { ServerMigrationService } from './server-migration.service';

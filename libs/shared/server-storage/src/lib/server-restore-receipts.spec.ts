@@ -1,5 +1,5 @@
-import { PwaXtreamRestoreProgress } from '../pwa-xtream-restore-progress';
-import { XTREAM_RESTORE_RECEIPTS } from '../xtream-user-data-keys';
+import { PwaXtreamRestoreProgress } from '@iptvnator/services/server-storage-support';
+import { XTREAM_RESTORE_RECEIPTS } from '@iptvnator/services/server-storage-support';
 import { ServerUserDataStorage } from './server-user-data-storage';
 import { fakeServer, memoryStorage } from './server-user-data.test-helpers';
 

@@ -3,7 +3,7 @@ import type {
     ServerUserStateCurrent,
     ServerUserStateWriteResponse,
 } from '@iptvnator/shared/interfaces';
-import type { ServerStorageStatusService } from '../server-storage-status.service';
+import type { ServerStorageStatusService } from '@iptvnator/services';
 
 const REQUEST_TIMEOUT_MS = 20_000;
 

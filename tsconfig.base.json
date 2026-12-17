@@ -280,8 +280,11 @@
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
             ],
-            "@iptvnator/services/server-storage": [
-                "libs/services/src/lib/server-storage/index.ts"
+            "@iptvnator/shared/server-storage": [
+                "libs/shared/server-storage/src/index.ts"
+            ],
+            "@iptvnator/services/server-storage-support": [
+                "libs/services/src/server-storage-support.ts"
             ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
