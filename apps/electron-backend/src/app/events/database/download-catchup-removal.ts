@@ -19,6 +19,9 @@ import {
     sameArchiveFileIdentity,
     type ArchiveFileIdentity,
 } from './download-catchup-output';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /** IPC removal stays synchronous after its runtime guard, like VOD cleanup. */
 export function removeJournaledCatchupPartial(
@@ -96,10 +99,7 @@ export async function cleanupStoredCatchupPartial(
         );
         return true;
     } catch (error) {
-        console.error(
-            '[Downloads] Failed to clean canceled archive partial:',
-            error
-        );
+        logger.error('Failed to clean canceled archive partial:', error);
         return false;
     }
 }
@@ -132,7 +132,7 @@ export async function cleanupStoredCatchupFinal(
         );
         return true;
     } catch (error) {
-        console.error('[Downloads] Failed to clean archive promotion:', error);
+        logger.error('Failed to clean archive promotion:', error);
         return false;
     }
 }

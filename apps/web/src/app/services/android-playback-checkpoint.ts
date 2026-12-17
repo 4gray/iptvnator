@@ -1,4 +1,4 @@
-import { activityEnabled } from './activity-consent';
+import { activityEnabled } from '@iptvnator/workspace/runtime/data-access';
 import { playbackTimestamp } from '@iptvnator/shared/interfaces';
 import { inject } from '@angular/core';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util/tokens';
@@ -9,7 +9,7 @@ import {
     nativePlaybackResetKey,
 } from '@iptvnator/services/pwa-native-playback-resets';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
-import { activePersonalScope } from '@iptvnator/services/profiles';
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import {
     DEFAULT_PERSONAL_SCOPE,
     parsePersonalScope,

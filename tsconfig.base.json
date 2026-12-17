@@ -26,9 +26,7 @@
             "@iptvnator/services/history-sync": [
                 "libs/services/src/history-sync.ts"
             ],
-            "@iptvnator/services/profiles": [
-                "libs/services/src/profiles.ts"
-            ],
+            "@iptvnator/services/profiles": ["libs/services/src/profiles.ts"],
             "@iptvnator/services/profiles/active-scope": [
                 "libs/services/src/lib/profiles/active-scope.ts"
             ],
@@ -81,6 +79,9 @@
                 "libs/playback/data-access/src/index.ts"
             ],
             "@iptvnator/playback/util": ["libs/playback/util/src/index.ts"],
+            "@iptvnator/playback/util/hls-diagnostics": [
+                "libs/playback/util/src/lib/diagnostics/hls-playback-evidence.util.ts"
+            ],
             "@iptvnator/playlist/shared/ui": [
                 "libs/playlist/shared/ui/src/index.ts"
             ],
@@ -106,6 +107,9 @@
             "@iptvnator/ui/playback/embedded-mpv-player": [
                 "libs/ui/playback/src/lib/embedded-mpv-player/index.ts"
             ],
+            "@iptvnator/ui/playback/web-engines": [
+                "libs/ui/playback/src/lib/web-player-view/load-web-engines.ts"
+            ],
             "@iptvnator/ui/playback": ["libs/ui/playback/src/index.ts"],
             "@iptvnator/playlist/import/feature": [
                 "libs/playlist/import/feature/src/index.ts"
@@ -116,6 +120,9 @@
             "@iptvnator/portal/stalker/feature": [
                 "libs/portal/stalker/feature/src/index.ts"
             ],
+            "@iptvnator/portal/stalker/data-access/store": [
+                "libs/portal/stalker/data-access/src/store.ts"
+            ],
             "@iptvnator/portal/stalker/data-access": [
                 "libs/portal/stalker/data-access/src/index.ts"
             ],
@@ -125,11 +132,44 @@
             "@iptvnator/portal/xtream/data-access/android-playback-resets": [
                 "libs/portal/xtream/data-access/src/lib/data-sources/pwa-android-playback-resets.ts"
             ],
+            "@iptvnator/portal/xtream/data-access/data-sources": [
+                "libs/portal/xtream/data-access/src/lib/data-sources/index.ts"
+            ],
+            "@iptvnator/portal/xtream/data-access/store": [
+                "libs/portal/xtream/data-access/src/lib/stores/index.ts"
+            ],
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"
             ],
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/context-panel-loader": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-context-panel-loader.service.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/portal-stores": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/services/portal-stores/workspace-portal-stores.service.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/sources": [
+                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+            ],
+            "@iptvnator/workspace/profiles/ui": [
+                "libs/workspace/profiles/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/profiles/util": [
+                "libs/workspace/profiles/util/src/index.ts"
+            ],
+            "@iptvnator/workspace/release-notes/ui": [
+                "libs/workspace/release-notes/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/settings/feature": [
+                "libs/workspace/settings/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access": [
+                "libs/workspace/runtime/data-access/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access/testing": [
+                "libs/workspace/runtime/data-access/src/testing.ts"
             ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
@@ -154,6 +194,9 @@
             "@iptvnator/ui/dialog": ["libs/ui/dialog/src/index.ts"],
             "@iptvnator/ui/dialog/dialog-size": [
                 "libs/ui/dialog/src/lib/dialog-shell/dialog-size.ts"
+            ],
+            "@iptvnator/ui/components/external-playback-dock": [
+                "libs/ui/components/src/lib/external-playback-dock/external-playback-dock.component.ts"
             ],
             "@iptvnator/ui/components/form-field-defaults": [
                 "libs/ui/components/src/lib/form-field-defaults/form-field-defaults.ts"
@@ -189,6 +232,9 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/player-picture": [
+                "libs/services/src/lib/player-picture.store.ts"
+            ],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
@@ -240,6 +286,9 @@
             "@iptvnator/shared/interfaces/stalker-session": [
                 "libs/shared/interfaces/src/lib/stalker-session-fingerprint.util.ts"
             ],
+            "@iptvnator/shared/interfaces/xtream-catalog-timestamp": [
+                "libs/shared/interfaces/src/lib/xtream-catalog-timestamp.ts"
+            ],
             "@iptvnator/shared/interfaces/source-definition": [
                 "libs/shared/interfaces/src/lib/source-definition.util.ts"
             ],
@@ -254,6 +303,12 @@
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
+            ],
+            "@iptvnator/shared/interfaces/picture-adjustments": [
+                "libs/shared/interfaces/src/lib/picture-adjustments.util.ts"
+            ],
+            "@iptvnator/shared/interfaces/source-request-route": [
+                "libs/shared/interfaces/src/lib/source-request-route.ts"
             ],
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"

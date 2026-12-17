@@ -245,6 +245,37 @@ the previous override. The Electron e2e
 end-to-end contract against a mock stream that answers 403 without the portal
 credentials.
 
+### Playback CORS compatibility
+
+hls.js and mpegts.js load streams with CORS, and many IPTV panels answer with
+a `302` or a final response without `Access-Control-Allow-Origin`, so Chromium
+blocked live playback that VLC and MPV handle (#622).
+`playback-cors-scope.service.ts` adds only that header, only to responses that
+belong to the selected stream, with `webSecurity` left on:
+
+- the scope is set by every `set-user-agent` call that carries a stream URL,
+  owned by the calling `webContents`, and replaced, with all grants, by the
+  next one; `ElectronStreamHeadersService.clear()` passes an explicit
+  `release` flag (a release has no headers, just like a playback without
+  custom headers), which drops the grant when it still belongs to that URL
+- a request is admitted only when it is a `GET` with an `Origin` header and
+  resource type `xhr`, `media` or `other`, and its URL equals the stream URL
+  or sits in the directory of an HLS playlist an admitted request loaded
+  (playlist, segment, key and subtitle extensions only, same origin)
+- an admitted request keeps its grant across redirect hops (Electron keeps
+  the request id); the browser's own `Origin` is read before any header
+  override rewrites it, including the opaque `null` after a cross-origin
+  redirect, and it is the value echoed back
+- an existing `Access-Control-Allow-Origin` is never replaced, and
+  `Access-Control-Allow-Credentials` is never added; Cookie/Authorization
+  forwarding keeps its own exact-origin rule above
+- `onHeadersReceived`, `onCompleted` and `onErrorOccurred` are registered once
+  next to the single `onBeforeSendHeaders` listener, because Electron keeps one
+  listener per event
+
+The PWA has no main process: browser CORS rules and mixed-content blocking
+apply there unchanged.
+
 ## Main-Process Remote Requests
 
 Source synchronization uses a narrow typed preload surface and a persisted
@@ -316,9 +347,12 @@ certificates when the host-scoped UI path is not available.
 Settings, portal requests/responses, IPC trace payloads, and remote-request
 errors can contain provider credentials. Code at those boundaries must pass
 structured values through `redactSensitiveData` from
-`@iptvnator/shared/logging`, or through the portal `createLogger`/portal-debug
-helpers that apply it. Do not send a raw settings object, request params,
-response, or `Error` directly to `console.*`.
+`@iptvnator/shared/logging`, or log through `createLogger(scope)` from the same
+library (re-exported by portal shared util) and the portal-debug helpers, which
+apply it to every argument. Do not send a raw settings object, request params,
+response, or `Error` directly to `console.*`; `no-console` enforces this for
+production code (see the console ratchet in
+[validation map](validation-map.md)).
 
 The redactor preserves non-sensitive diagnostic fields while replacing
 credential fields case-insensitively, including usernames, passwords, tokens,
@@ -351,3 +385,8 @@ Renderer IPC payloads are not filesystem authorization.
   endpoints without a media extension use `.mp4`.
 - Reveal and playback handlers accept only file paths recorded in IPTVnator's
   downloads database.
+- Offline download artwork is served through the `iptvnator-artwork:` scheme,
+  which accepts only `iptvnator-artwork://image/<sha256>` keys present in the
+  app-owned `userData/download-artwork` index. It never maps a renderer-supplied
+  path to the filesystem, and is allowed by the renderer CSP for `img-src` only.
+  Contract: [Offline artwork](./download-manager.md#offline-artwork).

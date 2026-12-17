@@ -155,6 +155,8 @@ export class FavoriteVodListDialogComponent {
         const data = this.data;
         switch (data.action) {
             case 'create':
+                if (data.beforeSave && !(await data.beforeSave()))
+                    throw new Error('List items could not be prepared');
                 return this.store.create(this.name.value, data.items);
             case 'rename':
                 await this.store.rename(data.list.id, this.name.value);

@@ -3,6 +3,7 @@ import type {
     PlayerControlsState,
     PlayerPreset,
 } from './player-controls.model';
+import { DEFAULT_PICTURE_ADJUSTMENTS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 
 export const DEFAULT_PLAYER_CAPABILITIES: PlayerControlsCapabilities = {
@@ -16,12 +17,14 @@ export const DEFAULT_PLAYER_CAPABILITIES: PlayerControlsCapabilities = {
     qualityLevels: false,
     playbackSpeed: false,
     aspectRatio: false,
+    videoFit: false,
     recording: false,
     pictureInPicture: false,
     fullscreen: false,
     seriesNavigation: false,
     streamStats: false,
     liveEdge: false,
+    pictureAdjust: false,
 };
 
 export const DEFAULT_SPEED_PRESETS: ReadonlyArray<PlayerPreset<number>> = [
@@ -60,6 +63,7 @@ export function createEmptyControlsState(): PlayerControlsState {
         qualityAutoEnabled: true,
         playbackSpeed: 1,
         speedPresets: DEFAULT_SPEED_PRESETS,
+        videoFit: 'original',
         aspectRatio: 'no',
         aspectPresets: DEFAULT_ASPECT_PRESETS,
         recording: { active: false, elapsedSeconds: 0, message: null },
@@ -67,5 +71,6 @@ export function createEmptyControlsState(): PlayerControlsState {
         canPictureInPicture: false,
         canPreviousEpisode: false,
         canNextEpisode: false,
+        picture: { ...DEFAULT_PICTURE_ADJUSTMENTS },
     };
 }

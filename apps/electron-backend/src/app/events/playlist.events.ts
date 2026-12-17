@@ -4,7 +4,7 @@
  */
 
 import { app, dialog, ipcMain, WebContents } from 'electron';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
@@ -38,6 +38,8 @@ import {
 import { PlaylistWriteAuthorizer } from './playlist-write-authorization';
 import { createM3uImportPerformanceCapture } from './playlist-import-performance';
 import { isPerformanceCaptureEnabled } from '../services/debug-trace';
+
+const logger = createLogger('Playlists');
 
 export default class PlaylistEvents {
     static bootstrapPlaylistEvents(): Electron.IpcMain {
@@ -117,7 +119,7 @@ ipcMain.handle(
                         : undefined,
             });
         } catch (error) {
-            console.error(
+            logger.error(
                 'Error fetching playlist:',
                 redactSensitiveData(error)
             );
@@ -132,7 +134,7 @@ ipcMain.handle(
         try {
             return await fetchPlaylistFromFile(filePath, title);
         } catch (error) {
-            console.error('Error reading playlist from file:', error);
+            logger.error('Error reading playlist from file:', error);
             throw error;
         }
     }
@@ -148,7 +150,7 @@ ipcMain.handle('open-playlist-from-file', async () => {
     });
 
     if (canceled || filePaths.length === 0) {
-        console.log('User canceled file open dialog.');
+        logger.info('User canceled file open dialog.');
         return null;
     }
 
@@ -159,7 +161,7 @@ ipcMain.handle('open-playlist-from-file', async () => {
 
         return await fetchPlaylistFromFile(filePath, title);
     } catch (error) {
-        console.error('Error reading or parsing the file:', error);
+        logger.error('Error reading or parsing the file:', error);
         throw new Error('Failed to process the selected file.');
     }
 });
@@ -171,14 +173,14 @@ ipcMain.handle(
         playlists: Playlist[],
         options?: ElectronBridgeTrustOptions
     ) => {
-        console.log(`Auto-updating ${playlists.length} playlist(s)...`);
+        logger.info(`Auto-updating ${playlists.length} playlist(s)...`);
 
         const result = await autoUpdatePlaylists(playlists, {
             trustedInsecureTlsHosts: options?.trustedInsecureTlsHosts,
         });
         const summary = summarizeAutoUpdateOutcomes(result.outcomes);
 
-        console.log(
+        logger.info(
             `Auto-update completed: ${summary.updated} updated, ${summary.failed} failed, ${summary.skipped} skipped`
         );
         return result;
@@ -341,7 +343,7 @@ ipcMain.handle('save-file-dialog', async (event, defaultPath, filters) => {
         playlistWriteAuthorizer.authorize(event.sender.id, filePath);
         return filePath;
     } catch (error) {
-        console.error('Error showing save dialog:', error);
+        logger.error('Error showing save dialog:', error);
         throw error;
     }
 });
@@ -354,14 +356,14 @@ ipcMain.handle('write-file', async (event, filePath, content) => {
             filePath
         );
     } catch (error) {
-        console.error('Blocked unauthorized write-file path:', filePath);
+        logger.error('Blocked unauthorized write-file path:', filePath);
         throw error;
     }
     try {
         await writeFile(normalizedPath, content, 'utf-8');
         return { success: true };
     } catch (error) {
-        console.error('Error writing file:', error);
+        logger.error('Error writing file:', error);
         throw error;
     }
 });

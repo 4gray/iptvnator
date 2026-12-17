@@ -6,15 +6,18 @@ import type { ChannelDrm } from '@iptvnator/shared/interfaces';
 import {
     InlinePlaybackPlayer,
     type PlaybackDiagnostic,
-    classifyHlsPlaybackIssue,
     classifyMpegTsPlaybackIssue,
     classifyUnsupportedHlsManifestCodecs,
-    createHlsPlaybackEvidence,
     createMpegTsPlaybackEvidence,
     createPlaybackSourceMetadata,
     collectPlaybackCodecs,
 } from '@iptvnator/playback/util';
+import {
+    classifyHlsPlaybackIssue,
+    createHlsPlaybackEvidence,
+} from '@iptvnator/playback/util/hls-diagnostics';
 import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-type-support';
+import { stopHlsLoadWhileLivePaused } from '../web-video-support/hls-paused-live-load';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import type { WebVideoControlsAdapter } from '../player-controls';
 import type { ShakaModuleLoader } from '../shaka-engine/shaka-module.types';
@@ -161,6 +164,7 @@ export class ArtPlayerSourceSession {
             hls.on(Hls.Events.MANIFEST_PARSED, this.hlsManifestListener);
             hls.on(Hls.Events.ERROR, this.hlsErrorListener);
             hls.attachMedia(video);
+            stopHlsLoadWhileLivePaused(hls, video);
             this.bindControlsSource({ kind: 'hls', hls });
             hls.loadSource(url);
             if (!this.config.sharedControls) {

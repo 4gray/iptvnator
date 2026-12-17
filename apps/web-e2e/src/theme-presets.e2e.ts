@@ -9,7 +9,30 @@ const presets = [
     'night-owl',
     'black-oled',
     'high-contrast',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+    'catppuccin-mocha',
+    'tokyo-night',
+    'dracula',
+    'nord',
+    'gruvbox-dark',
+    'rose-pine',
+    'monokai',
+    'catppuccin-macchiato',
+    'catppuccin-frappe',
+    'tokyo-night-storm',
+    'rose-pine-moon',
+    'everforest',
+    'kanagawa',
 ] as const;
+const LIGHT_PRESETS: readonly string[] = [
+    'light',
+    'cream',
+    'catppuccin-latte',
+    'gruvbox-light',
+    'rose-pine-dawn',
+];
 type Preset = (typeof presets)[number];
 
 function themeOption(page: Page, theme: Preset | 'system') {
@@ -20,7 +43,7 @@ function themeOption(page: Page, theme: Preset | 'system') {
 
 async function expectTheme(page: Page, theme: Preset) {
     const body = page.locator('body');
-    const dark = theme !== 'light' && theme !== 'cream';
+    const dark = !LIGHT_PRESETS.includes(theme);
     await expect(body).toHaveAttribute('data-app-theme', theme);
     await expect(body).toHaveClass(dark ? /dark-theme/ : /light-theme/);
     await expect(body).not.toHaveClass(dark ? /light-theme/ : /dark-theme/);
@@ -199,12 +222,31 @@ test.describe('PWA theme presets', () => {
         }
     });
 
+    test('@theme @settings @pwa @web keeps the selected tile highlighted after the pointer leaves', async ({
+        page,
+    }) => {
+        const tile = themeOption(page, 'dracula');
+        await tile.click();
+        await page.mouse.move(0, 0);
+        const { border, ring } = await tile.evaluate((element) => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(--app-selection-text-color)';
+            element.append(probe);
+            const ring = getComputedStyle(probe).color;
+            probe.remove();
+            return { border: getComputedStyle(element).borderTopColor, ring };
+        });
+        expect(border).toBe(ring);
+    });
+
     for (const preset of [
         'cream',
         'mocha',
         'night-owl',
         'black-oled',
         'high-contrast',
+        'catppuccin-latte',
+        'dracula',
     ] as const) {
         test(`@theme @settings @persistence @pwa @web saves ${preset} across reload`, async ({
             page,
@@ -286,16 +328,14 @@ test.describe('PWA theme presets', () => {
 
         await themeOption(page, 'system').focus();
         for (const [key, selected] of [
-            ['Home', 'light'],
-            ['ArrowRight', 'dark'],
-            ['ArrowDown', 'cream'],
-            ['ArrowRight', 'mocha'],
-            ['ArrowRight', 'night-owl'],
-            ['ArrowDown', 'black-oled'],
-            ['ArrowRight', 'high-contrast'],
-            ['End', 'system'],
+            // System leads; then light, dark and special presets.
             ['ArrowRight', 'light'],
-            ['ArrowLeft', 'system'],
+            ['ArrowDown', 'cream'],
+            ['End', 'high-contrast'],
+            ['ArrowRight', 'system'],
+            ['ArrowLeft', 'high-contrast'],
+            ['ArrowLeft', 'black-oled'],
+            ['Home', 'system'],
         ] as const) {
             await page.keyboard.press(key);
             await expect(themeOption(page, selected)).toBeFocused();

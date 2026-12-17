@@ -1,0 +1,336 @@
+<section class="settings-group" id="general" [formGroup]="form()">
+    <header class="settings-group__header">
+        <h2>{{ 'SETTINGS.GENERAL' | translate }}</h2>
+        <p>{{ 'SETTINGS.GENERAL_SUBTITLE' | translate }}</p>
+        @if (canOpenAndroidSettings) {
+            <button
+                mat-flat-button
+                type="button"
+                class="android-shell-settings"
+                data-test-id="open-android-shell-settings"
+                (click)="openAndroidSettings()"
+            >
+                {{ 'SETTINGS.OPEN_ANDROID_APP_SETTINGS' | translate }}
+            </button>
+        }
+    </header>
+
+    @if (legacyAndroidShellControls; as controls) {
+        <div class="settings-card">
+            <div class="setting-item">
+                <div class="setting-item__meta">
+                    <p id="android-device-settings-description">
+                        {{ 'SETTINGS.DEVICE_SETTINGS_DESCRIPTION' | translate }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <button
+                        type="button"
+                        mat-flat-button
+                        data-test-id="android-device-settings"
+                        aria-haspopup="dialog"
+                        aria-describedby="android-device-settings-description"
+                        (click)="controls.openDeviceSettings()"
+                    >
+                        {{ 'SETTINGS.DEVICE_SETTINGS' | translate }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.LANGUAGE' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="language">
+                <div class="setting-item__meta">
+                    <h4 id="language-label">
+                        {{ 'SETTINGS.LANGUAGE' | translate }}
+                    </h4>
+                    <p>{{ 'SETTINGS.LANGUAGE_DESCRIPTION' | translate }}</p>
+                </div>
+                <div class="setting-item__control">
+                    <mat-form-field
+                        class="settings-select"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                    >
+                        <mat-select
+                            formControlName="language"
+                            aria-labelledby="language-label"
+                            data-test-id="select-language"
+                        >
+                            @for (
+                                language of languageEnum() | keyvalue;
+                                track language
+                            ) {
+                                <mat-option
+                                    [value]="language.value"
+                                    [attr.data-test-id]="language.value"
+                                    >{{
+                                        'LANGUAGES.' + language.key | translate
+                                    }}</mat-option
+                                >
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_STARTUP' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="startup-behavior">
+                <div class="setting-item__meta">
+                    <h4 id="startup-behavior-label">
+                        {{ 'SETTINGS.STARTUP_BEHAVIOR' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.STARTUP_BEHAVIOR_DESCRIPTION' | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <mat-form-field
+                        class="settings-select"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                    >
+                        <mat-select
+                            formControlName="startupBehavior"
+                            aria-labelledby="startup-behavior-label"
+                            data-test-id="select-startup-behavior"
+                        >
+                            @for (
+                                option of startupBehaviorOptions();
+                                track option.value
+                            ) {
+                                <mat-option
+                                    [value]="option.value"
+                                    [attr.data-test-id]="option.value"
+                                >
+                                    {{ option.labelKey | translate }}
+                                </mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </div>
+
+            @if (supportsStartupWindowMode()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="startup-window-mode"
+                    data-test-id="startup-window-mode-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="startup-window-mode-label">
+                            {{ 'SETTINGS.STARTUP_WINDOW_MODE' | translate }}
+                            <span class="settings-chip">{{
+                                'SETTINGS.CHIP_RESTART' | translate
+                            }}</span>
+                        </h4>
+                        <p>
+                            {{
+                                'SETTINGS.STARTUP_WINDOW_MODE_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <mat-select
+                                formControlName="startupWindowMode"
+                                aria-labelledby="startup-window-mode-label"
+                                data-test-id="select-startup-window-mode"
+                            >
+                                @for (
+                                    option of startupWindowModeOptions();
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'startup-window-mode-' +
+                                            option.value
+                                        "
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_CHANNELS' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="strip-country-prefix">
+                <div class="setting-item__meta">
+                    <h4 id="strip-country-prefix-label">
+                        {{ 'SETTINGS.STRIP_COUNTRY_PREFIX' | translate }}
+                    </h4>
+                    <p id="strip-country-prefix-description">
+                        {{
+                            'SETTINGS.STRIP_COUNTRY_PREFIX_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        formControlName="stripCountryPrefix"
+                        aria-labelledby="strip-country-prefix-label"
+                        aria-describedby="strip-country-prefix-description"
+                        data-test-id="strip-country-prefix-toggle"
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_COLLECTIONS' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="collection-scope">
+                <div class="setting-item__meta">
+                    <h4 id="collection-scope-label">
+                        {{ 'SETTINGS.COLLECTION_SCOPE' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.COLLECTION_SCOPE_DESCRIPTION' | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <mat-form-field
+                        class="settings-select"
+                        appearance="outline"
+                        subscriptSizing="dynamic"
+                    >
+                        <mat-select
+                            formControlName="collectionScope"
+                            aria-labelledby="collection-scope-label"
+                            data-test-id="select-collection-scope"
+                        >
+                            @for (
+                                option of collectionScopeOptions;
+                                track option.value
+                            ) {
+                                <mat-option
+                                    [value]="option.value"
+                                    [attr.data-test-id]="
+                                        'collection-scope-' + option.value
+                                    "
+                                >
+                                    {{ option.labelKey | translate }}
+                                </mat-option>
+                            }
+                        </mat-select>
+                    </mat-form-field>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (supportsPortalConnectivityGuard()) {
+        <section
+            class="settings-section"
+            data-test-id="portal-connectivity-setting"
+        >
+            <div class="settings-section__header">
+                <h3>{{ 'SETTINGS.PORTAL_CONNECTIONS' | translate }}</h3>
+            </div>
+            <div class="settings-card">
+                <div
+                    class="setting-item"
+                    data-setting-id="portal-connectivity-guard"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="portal-connectivity-label">
+                            {{
+                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD' | translate
+                            }}
+                        </h4>
+                        <p id="portal-connectivity-description">
+                            {{
+                                'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                        @if (
+                            form().get('portalConnectivityGuard')?.value ===
+                            false
+                        ) {
+                            <p>
+                                {{
+                                    'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DISABLED'
+                                        | translate
+                                }}
+                            </p>
+                        }
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="portalConnectivityGuard"
+                            aria-labelledby="portal-connectivity-label"
+                            aria-describedby="portal-connectivity-description"
+                            data-test-id="portal-connectivity-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+    <section class="settings-section">
+        <div class="settings-section__header">
+            <h3>{{ 'SETTINGS.CARD_HELP' | translate }}</h3>
+        </div>
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="keyboard-shortcuts">
+                <div class="setting-item__meta">
+                    <h4 id="keyboard-shortcuts-label">
+                        {{ 'SETTINGS.KEYBOARD_SHORTCUTS' | translate }}
+                    </h4>
+                    <p>
+                        {{
+                            'SETTINGS.KEYBOARD_SHORTCUTS_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <button
+                        type="button"
+                        mat-flat-button
+                        data-test-id="settings-open-keyboard-shortcuts"
+                        aria-describedby="keyboard-shortcuts-label"
+                        (click)="openKeyboardShortcuts()"
+                    >
+                        {{ 'SETTINGS.KEYBOARD_SHORTCUTS_OPEN' | translate }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

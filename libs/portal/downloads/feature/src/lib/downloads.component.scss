@@ -1,5 +1,8 @@
 @use '../../../../../ui/styles/focus-ring';
 @use '../../../../../ui/styles/app-controls' as controls;
+@use '../../../../../ui/styles/scales';
+@use '../../../../../ui/styles/skeleton-shimmer' as shimmer;
+@use 'download-status-tag' as status-tag;
 
 :host {
     display: flex;
@@ -18,11 +21,13 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    color: var(--app-body-color, var(--mat-sys-on-surface));
-    background: var(--app-content-bg, var(--mat-sys-surface));
+    color: var(--app-body-color);
+    background: var(--app-content-bg);
     container-type: inline-size;
 }
 
+// Same chrome as the collection pages' header (`.collection-header`):
+// transparent, one hairline, compact title; content owns the colour.
 .downloads__header {
     position: relative;
     z-index: 2;
@@ -30,46 +35,37 @@
     flex: none;
     align-items: center;
     justify-content: space-between;
-    gap: var(--app-space-5);
-    padding: clamp(18px, 2.2vw, 28px) clamp(16px, 2.6vw, 34px) 16px;
-    border-bottom: 1px solid
-        var(--app-separator, var(--mat-sys-outline-variant));
-    background: var(--app-widget-bg);
+    flex-wrap: wrap;
+    gap: var(--app-space-2) var(--app-space-4);
+    min-height: 52px;
+    padding: var(--app-space-2-5) var(--app-space-4);
+    border-bottom: 1px solid var(--app-separator);
 }
 
 .downloads__heading {
-    display: grid;
-    gap: 7px;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--app-space-1) var(--app-space-3);
     min-width: 0;
 }
 
 .downloads__title-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--app-space-2-5);
+    gap: var(--app-space-2);
     min-width: 0;
 
     h1 {
         margin: 0;
-        font-size: clamp(1.25rem, 1.8vw, 1.6rem);
-        font-weight: 600;
-        line-height: 1.15;
-        letter-spacing: -0.035em;
+        color: var(--app-heading-color);
+        @include scales.section-title(1.3);
+        letter-spacing: -0.01em;
     }
 }
 
 .downloads__active-count {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-    padding: var(--app-space-0-5) 9px;
-    border-radius: 999px;
-    color: var(--app-list-selected-fg);
-    background: var(--app-list-selected-bg);
-    font-size: var(--app-text-xs);
-    font-weight: 700;
-    white-space: nowrap;
+    @include status-tag.tag(var(--app-status-info));
 }
 
 .downloads__tracked {
@@ -77,16 +73,13 @@
     align-items: baseline;
     gap: var(--app-space-1-5);
     min-width: 0;
-    color: var(--app-body-color, var(--mat-sys-on-surface-variant));
+    color: var(--app-muted-color);
     font-size: var(--app-text-xs);
 
     strong {
-        color: var(--app-heading-color, var(--mat-sys-on-surface));
-        font-family:
-            'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
-            monospace;
+        color: var(--app-body-color);
+        @include scales.mono(500);
         font-variant-numeric: tabular-nums;
-        font-weight: 500;
     }
 }
 
@@ -106,28 +99,25 @@
     }
 }
 
+// The destination folder is information, not a field: muted mono text.
 .downloads__folder {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: var(--app-space-1-5);
     min-width: 0;
     max-width: min(32vw, 360px);
-    padding: var(--app-space-2) var(--app-space-2-5);
-    border: 1px solid var(--app-separator, var(--mat-sys-outline-variant));
-    border-radius: 10px;
-    color: var(--app-body-color, var(--mat-sys-on-surface-variant));
-    background: var(--app-widget-bg, var(--mat-sys-surface-container-low));
+    padding-inline: var(--app-space-1);
+    color: var(--app-muted-color);
 
     mat-icon {
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
         flex: none;
-        color: var(--mat-sys-primary);
-        font-size: 18px;
+        font-size: 16px;
     }
 
     > span {
-        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        @include scales.mono;
         font-size: var(--app-text-xs);
     }
 }
@@ -165,13 +155,8 @@
     display: flex;
     flex: none;
     gap: var(--app-space-2);
-    padding: 12px clamp(16px, 2.6vw, 34px);
-    border-bottom: 1px solid
-        color-mix(
-            in srgb,
-            var(--app-separator, var(--mat-sys-outline-variant)) 74%,
-            transparent
-        );
+    padding: var(--app-space-2) var(--app-space-4);
+    border-bottom: 1px solid var(--app-separator);
 }
 
 .downloads__filter-track {
@@ -193,11 +178,11 @@
 
 .downloads__filter-count {
     display: inline-grid;
-    min-width: 19px;
-    min-height: 19px;
+    min-width: 18px;
+    min-height: 18px;
     place-items: center;
-    padding: 0 5px;
-    border-radius: 999px;
+    padding: 0 var(--app-space-1);
+    border-radius: var(--app-radius-full);
     color: inherit;
     background: color-mix(in srgb, currentColor 10%, transparent);
     font-size: var(--app-text-2xs);
@@ -208,88 +193,70 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: clamp(24px, 3vw, 38px);
+    gap: var(--app-space-8);
     min-width: 0;
     min-height: 0;
-    padding: clamp(18px, 2.5vw, 32px) clamp(16px, 2.6vw, 34px)
-        clamp(28px, 4vw, 48px);
+    padding: var(--app-space-5) var(--app-space-4) var(--app-space-8);
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-x: contain;
     overscroll-behavior-y: var(--app-overscroll-y, contain);
 }
 
+@include shimmer.keyframes;
+
+// Placeholders share the queue row and ready-card geometry, so the page
+// does not jump when the list replaces them.
 .downloads__skeleton {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-    gap: var(--app-space-2-5);
+    gap: var(--app-space-8);
+}
+
+.downloads__skeleton-rows {
+    display: grid;
+    overflow: hidden;
+    border: 1px solid var(--app-separator);
+    border-radius: var(--app-radius-xl);
+    background: var(--app-widget-bg);
 }
 
 .downloads__skeleton-row {
     display: grid;
-    grid-template-columns: 46px minmax(0, 1fr) 32px;
+    grid-template-columns: 58px minmax(0, 1fr) 32px;
     align-items: center;
-    gap: 13px;
-    min-height: 78px;
-    padding: 11px 13px;
-    border: 1px solid var(--app-separator, var(--mat-sys-outline-variant));
-    border-radius: 12px;
-    background: var(--app-widget-bg, var(--mat-sys-surface-container-low));
-}
+    gap: var(--app-space-3);
+    padding: var(--app-space-3);
 
-.downloads__skeleton-poster,
-.downloads__skeleton-copy,
-.downloads__skeleton-action,
-.downloads__skeleton-heading,
-.downloads__skeleton-card-artwork,
-.downloads__skeleton-card-copy {
-    position: relative;
-    display: block;
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(
-        --app-widget-header-bg,
-        var(--mat-sys-surface-container-high)
-    );
-
-    &::after {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(
-            105deg,
-            transparent 20%,
-            color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent) 48%,
-            transparent 76%
-        );
-        transform: translateX(-110%);
-        animation: downloads-shimmer 1.2s ease-in-out infinite;
-        content: '';
+    & + & {
+        border-top: 1px solid var(--app-separator);
     }
 }
 
 .downloads__skeleton-poster {
-    width: 46px;
-    height: 62px;
+    @include shimmer.block(var(--app-radius-md));
+    width: 58px;
+    height: 80px;
 }
 
 .downloads__skeleton-copy {
+    @include shimmer.block;
     width: min(78%, 260px);
     height: 12px;
 }
 
 .downloads__skeleton-action {
+    @include shimmer.block(var(--app-radius-md));
     width: 32px;
     height: 32px;
 }
 
 .downloads__skeleton-library {
     display: grid;
-    grid-column: 1 / -1;
     gap: var(--app-space-3);
-    margin-top: 18px;
 }
 
 .downloads__skeleton-heading {
+    @include shimmer.block;
     width: 142px;
     height: 18px;
 }
@@ -305,21 +272,21 @@
 
 .downloads__skeleton-card {
     display: grid;
-    gap: var(--app-space-2-5);
+    gap: var(--app-space-2);
     min-width: 0;
-    padding-bottom: var(--app-space-3);
 }
 
 .downloads__skeleton-card-artwork {
+    @include shimmer.block(var(--app-radius-xl));
     width: 100%;
     aspect-ratio: 2 / 3;
-    border-radius: 14px;
 }
 
 .downloads__skeleton-card-copy {
+    @include shimmer.block;
     width: 76%;
     height: 12px;
-    margin-inline: var(--app-space-2);
+    margin-inline: var(--app-space-0-5);
 }
 
 .downloads__sr-only {
@@ -331,17 +298,11 @@
     white-space: nowrap;
 }
 
-@keyframes downloads-shimmer {
-    to {
-        transform: translateX(110%);
-    }
-}
-
 @container (max-width: 760px) {
     .downloads__header {
         align-items: stretch;
         flex-direction: column;
-        gap: 14px;
+        gap: var(--app-space-2);
     }
 
     .downloads__header-actions {
@@ -366,13 +327,5 @@
 
     .downloads__filters {
         padding-inline: var(--app-space-3);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .downloads__skeleton-poster::after,
-    .downloads__skeleton-copy::after,
-    .downloads__skeleton-action::after {
-        animation: none;
     }
 }

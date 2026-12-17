@@ -10,7 +10,7 @@ import {
     shortCountryName,
     type RemainingTimeLabel,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     youtubeEmbedUrl,
     type PlaybackPositionData,

@@ -16,6 +16,8 @@ describe('database initialization across skipped releases (#1580)', () => {
         '0.19.0-duplicates',
         '0.19.0-orphans',
         '0.24.0-orphans',
+        '0.24.0-epg-alias-preserve',
+        'pre-catalog-date',
         'fresh',
         'rollback',
     ])(
@@ -25,14 +27,15 @@ describe('database initialization across skipped releases (#1580)', () => {
             const electronPath = createRequire(__filename)(
                 'electron'
             ) as string;
-            const fixture =
-                version === 'fresh' || version === 'rollback'
-                    ? version
-                    : resolve(
-                          __dirname,
-                          'testing/fixtures',
-                          `v${version.replace(/-(duplicates|orphans)$/, '')}-schema.sql`
-                      );
+            const fixture = ['fresh', 'rollback', 'pre-catalog-date'].includes(
+                version
+            )
+                ? version
+                : resolve(
+                      __dirname,
+                      'testing/fixtures',
+                      `v${version.replace(/-(duplicates|orphans|epg-alias-preserve)$/, '')}-schema.sql`
+                  );
             try {
                 const output = execFileSync(
                     electronPath,
@@ -45,7 +48,9 @@ describe('database initialization across skipped releases (#1580)', () => {
                             ? 'deduplicate'
                             : version.endsWith('-orphans')
                               ? 'orphans'
-                              : '',
+                              : version.endsWith('-epg-alias-preserve')
+                                ? 'epg-alias-preserve'
+                                : '',
                     ],
                     {
                         cwd: process.cwd(),

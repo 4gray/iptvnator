@@ -112,7 +112,7 @@ async function main() {
     const indexed = kind === 'indexed';
     const warnings: unknown[][] = [];
     console.warn = (...args) => warnings.push(args);
-    console.log = () => undefined;
+    console.log = console.info = () => undefined;
     countRebuilds();
 
     const legacy = new Database(getDatabasePath());

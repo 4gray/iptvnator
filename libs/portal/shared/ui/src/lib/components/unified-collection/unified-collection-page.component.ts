@@ -2,10 +2,7 @@ import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import {
-    isCatalogUnavailable,
-    XTREAM_FAVORITE_IDENTITY_CONFLICT,
-} from '@iptvnator/shared/interfaces';
+import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import { NgTemplateOutlet } from '@angular/common';
 import {
     AfterContentInit,
@@ -17,11 +14,14 @@ import {
     HostListener,
     inject,
     input,
+    output,
     signal,
     TemplateRef,
+    viewChild,
 } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconButton } from '@angular/material/button';
+import { MatDivider } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBar } from '@angular/material/progress-bar';
@@ -36,8 +36,9 @@ import {
     PortalDetailShellComponent,
 } from '@iptvnator/ui/components';
 import {
-    clearNavigationStateKeys,
     CollectionScope,
+    clearNavigationStateKeys,
+    CollectionContentType,
     isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
@@ -48,6 +49,7 @@ import {
     CollectionMode,
     UnifiedCollectionDataService,
 } from '@iptvnator/portal/shared/data-access';
+import { favoriteSaveFailureKey } from './unified-collection-favorite-error';
 import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 import { UnifiedGridTabComponent } from './unified-grid-tab.component';
 import {
@@ -67,6 +69,7 @@ import {
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
+import { createCollectionHeaderState } from './unified-collection-header';
 import { createCollectionModeLabels } from './unified-collection-labels';
 import {
     setupCollectionLoad,
@@ -94,6 +97,7 @@ import { StateViewComponent } from '@iptvnator/ui/state';
         ChannelListSkeletonComponent,
         NgTemplateOutlet,
         MatButtonToggleModule,
+        MatDivider,
         MatIconButton,
         MatIconModule,
         MatMenuModule,
@@ -114,8 +118,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly playlistIdInput = input<string | undefined>(undefined, {
         alias: 'playlistId',
     });
+    /** Where the header switch starts (Settings: switch in the header). */
     readonly defaultScope = input<CollectionScope>();
-    readonly headerContent = input<TemplateRef<unknown> | null>(null);
+    readonly showWatchedTab = input(false);
+    readonly watchedTabSelected = output<boolean>();
     readonly alternateContent = input<TemplateRef<unknown> | null>(null);
 
     private readonly route = inject(ActivatedRoute);
@@ -155,7 +161,10 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         }
     );
     readonly selectedContentType = this.contentType.selected;
-    readonly onContentTypeChange = this.contentType.select;
+    onContentTypeChange(type: CollectionContentType | 'watched'): void {
+        if (type !== 'watched') this.contentType.select(type);
+        this.watchedTabSelected.emit(type === 'watched');
+    }
     readonly liveItems = this.contentType.liveItems;
     readonly movieItems = this.contentType.movieItems;
     readonly seriesItems = this.contentType.seriesItems;
@@ -171,7 +180,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly currentTypeLabelKey = this.contentType.currentTypeLabelKey;
 
     private readonly scopeState = createCollectionScopeState({
-        scopeKey: this.mode,
         playlistId: this.playlistId,
         defaultScope: this.defaultScope,
         historyScope: computed(() => this.viewStateHistory.current()?.scope),
@@ -179,6 +187,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly scope = this.scopeState.scope;
     readonly onScopeChange = this.scopeState.select;
     readonly showScopeToggle = this.scopeState.showToggle;
+    readonly showScopeSwitch = this.scopeState.switchVisible;
     readonly effectiveScope = this.scopeState.effective;
     private readonly requests = createCollectionRequests({
         scope: this.effectiveScope,
@@ -215,16 +224,11 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly favSortLabelKey = this.favoritesSort.labelKey;
     readonly favSortOptions = this.favoritesSort.options;
     readonly setFavSortMode = this.favoritesSort.setMode;
-    readonly showFavSortButton = computed(
-        () =>
-            this.mode() === 'favorites' &&
-            this.selectedContentType() === 'live' &&
-            this.hasLive()
-    );
     readonly isSidebarCollapsed =
         this.liveSidebarStateService.isCollapsedFor('collection');
     readonly showSidebarToggle = computed(
         () =>
+            !this.alternateContent() &&
             this.selectedContentType() === 'live' &&
             (this.hasLive() || this.enableFavoriteFolders())
     );
@@ -232,7 +236,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
         request: this.requests.requested,
-        load: (params) => this.data.load(params),
+        load: (params, options) => this.data.load(params, options),
         loadFolders: () => this.folderView.load(),
         onLoaded: (items) => {
             this.autoSelectContentType();
@@ -287,6 +291,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         search: this.workspaceSearchTerm,
     });
 
+    readonly gridTab = viewChild(UnifiedGridTabComponent);
+    readonly header = createCollectionHeaderState(this);
+
     constructor() {
         setupCollectionProfileSwitch({
             resetFolders: () => this.folderView.resetForProfile(),
@@ -320,7 +327,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('window:iptvnator-history-changed')
     @HostListener('window:iptvnator-favorites-changed')
     onFavoritesChanged(): void {
-        void this.loadCurrentScope();
+        // Sync polls and other windows land here: refresh quietly in place.
+        void this.loadCurrentScope({ background: true });
     }
 
     goToDashboard(): void {
@@ -343,7 +351,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
         if (
-            !this.alternateContent() &&
             this.showSidebarToggle() &&
             (event.metaKey || event.ctrlKey) &&
             event.key.toLowerCase() === 'b' &&
@@ -361,9 +368,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     onGridItemSelected(item: UnifiedCollectionItem): void {
         if (isCatalogUnavailable(item)) return;
         this.viewStateSync.commitCurrent();
-        if (this.headerContent() || this.alternateContent()) {
+        if (this.showWatchedTab() || this.alternateContent())
             this.rememberScroll();
-        }
 
         if (this.detailState.canOpen(item)) {
             pushOpenCollectionDetailState(item);
@@ -374,9 +380,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         const navigation =
             buildCollectionDetailNavigation(this.mode(), item) ??
             buildCollectionPortalNavigation(item, this.router.url);
-        if (!navigation) {
-            return;
-        }
+        if (!navigation) return;
 
         void this.router.navigate(navigation.link, {
             state: navigation.state,
@@ -397,12 +401,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         try {
             await this.data.toggleFavorite(item);
         } catch (error) {
-            const key =
-                error instanceof Error &&
-                error.message === XTREAM_FAVORITE_IDENTITY_CONFLICT
-                    ? 'PORTALS.FAVORITE_IDENTITY_CONFLICT'
-                    : 'PORTALS.FAVORITE_SAVE_FAILED';
-            this.notifications.error(key);
+            const key = favoriteSaveFailureKey(error);
+            if (key) this.notifications.error(key);
         }
     }
 
@@ -430,11 +430,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
 
     /** Never moves off the tab an open inline detail belongs to. */
     private autoSelectContentType(): void {
-        if (this.selectedDetailItem()) {
-            return;
-        }
-
-        this.contentType.autoSelect();
+        if (!this.selectedDetailItem()) this.contentType.autoSelect();
     }
 }
 

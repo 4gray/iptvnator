@@ -46,7 +46,9 @@
         </div>
         <div class="channel-details">
             <div class="channel-name-row">
-                <div class="channel-name">{{ displayName() }}</div>
+                <div class="channel-name" [attr.title]="displayName()">
+                    {{ displayName() }}
+                </div>
                 @if (showEpg() && catchupAvailable()) {
                     <mat-icon
                         class="catchup-badge"
@@ -89,9 +91,19 @@
                         <div class="epg-progress-track">
                             <div
                                 class="epg-progress-fill"
-                                [ngStyle]="{
-                                    width: progressPercentage() + '%',
-                                }"
+                                [class.epg-progress-fill--legacy]="
+                                    legacyProgressWidth
+                                "
+                                [style.width.%]="
+                                    legacyProgressWidth
+                                        ? progressPercentage()
+                                        : null
+                                "
+                                [style.transform]="
+                                    legacyProgressWidth
+                                        ? null
+                                        : progressTransform()
+                                "
                             ></div>
                         </div>
                         <span class="epg-time">{{

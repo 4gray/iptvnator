@@ -2,6 +2,7 @@ import { setSourceStateWriteFailure } from './source-sync-sqlite-fault';
 import { verifySharedStalkerSessionEditing } from './source-sync-stalker-session';
 import { verifyDelayedSharedM3uRefresh } from './source-sync-m3u-refresh';
 import { verifySourceRestartStopsPlayer } from './source-sync-player-restart';
+import { expectSourceNoticeTypography } from './source-sync-typography';
 import { test, expect, type Page } from '@playwright/test';
 import {
     mkdtempSync,
@@ -592,6 +593,10 @@ test('hides the Electron server outage until restart without leaving the shared 
         await page.evaluate(() => window.dispatchEvent(new Event('online')));
         const notice = page.getByTestId('source-sync-status');
         await expect(notice).toContainText('Saved sources are available.');
+        await expect(notice.locator('.server-status__message')).toHaveCSS(
+            'font-size',
+            '13px'
+        );
         await notice
             .getByRole('button', {
                 name: 'Hide server notice until next launch',
@@ -621,7 +626,7 @@ test('hides the Electron server outage until restart without leaving the shared 
 
 test('authenticates the PWA and retains its isolated source cache while NAS is offline @web @m3u', async ({
     browser,
-}) => {
+}, testInfo) => {
     const token = 'synthetic-instance-token';
     const server = await startSourceSyncServer(token);
     const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -650,6 +655,7 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         await expect(settings).toHaveCount(0);
         await expect(status).not.toContainText('token');
         await expect(status.locator('input')).toHaveCount(0);
+        await expectSourceNoticeTypography(page, status, testInfo, 'uncached');
         await page.unroute(discovery);
         await retry.click();
         await settings.click();
@@ -693,6 +699,7 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         await expect(notice).toContainText('Saved sources are available.', {
             timeout: 25000,
         });
+        await expectSourceNoticeTypography(page, notice, testInfo, 'cached');
         await expect(retry).toBeVisible();
         await expect(settings).toHaveCount(0);
         await expect(notice).not.toContainText('token');

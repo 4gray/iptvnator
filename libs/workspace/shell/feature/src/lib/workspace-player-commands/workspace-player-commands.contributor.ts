@@ -7,6 +7,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player commands');
 
 type PlayerCommandRequirement = 'none' | 'managed-external' | 'embedded-mpv';
 
@@ -128,7 +131,7 @@ export class WorkspacePlayerCommandsContributor {
             this.embeddedMpvSupported.set(!!support?.supported);
             final = !support?.inconclusive;
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Failed to verify embedded MPV support for the command palette.',
                 error
             );

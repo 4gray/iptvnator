@@ -35,11 +35,12 @@ export function setupCollectionLoad(options: {
     mode: Signal<CollectionMode>;
     request: Signal<CollectionLoadRequest>;
     load: (
-        request: CollectionLoadRequest & { mode: CollectionMode }
+        request: CollectionLoadRequest & { mode: CollectionMode },
+        options?: { background?: boolean }
     ) => Promise<UnifiedCollectionItem[] | null>;
     loadFolders: () => Promise<unknown>;
     onLoaded: (items: UnifiedCollectionItem[]) => void;
-}): () => Promise<void> {
+}): (options?: { background?: boolean }) => Promise<void> {
     const store = inject(Store);
     const data = inject(UnifiedCollectionDataService);
     const playlists = store.selectSignal(selectAllPlaylistsMeta);
@@ -69,21 +70,33 @@ export function setupCollectionLoad(options: {
             .join('|');
     });
 
-    const reload = async () => {
+    /**
+     * `background` marks a reload the user did not ask for (sync or another
+     * window changed the stored data): it refreshes the rows in place
+     * without the reload indicator.
+     */
+    const reload = async (reloadOptions?: { background?: boolean }) => {
         const stillCurrent = data.captureProfile();
         const [items] = await Promise.all([
-            options.load({ mode: options.mode(), ...options.request() }),
+            options.load(
+                { mode: options.mode(), ...options.request() },
+                reloadOptions
+            ),
             options.loadFolders(),
         ]);
         if (items && stillCurrent() && data.allItems() === items)
             options.onLoaded(items);
     };
 
+    let previousView: string | undefined;
     effect(() => {
-        options.mode();
-        options.request();
+        const view = JSON.stringify([options.mode(), options.request()]);
         favoritesReloadKey();
-        untracked(() => void reload());
+        // Only the playlist rows moved (a heart toggled elsewhere, a sync
+        // pull): the user is still looking at the same view.
+        const background = view === previousView;
+        previousView = view;
+        untracked(() => void reload({ background }));
     });
     return reload;
 }

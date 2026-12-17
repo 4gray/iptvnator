@@ -7,10 +7,10 @@ import {
     untracked,
 } from '@angular/core';
 import {
-    StalkerStore,
     StalkerVodSource,
     isStalkerSeriesFlag,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import {

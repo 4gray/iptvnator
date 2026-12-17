@@ -45,6 +45,73 @@ async function expectAbove(notice: Locator, lowerPanel: Locator) {
         .toBe(true);
 }
 
+test('keeps connection recovery reachable below PWA update cards @pwa @critical', async ({
+    page,
+}, info) => {
+    const fixture = await servePwaUpdateFixture();
+    try {
+        await page.addInitScript(() => {
+            localStorage.setItem(
+                'iptvnator:source-server',
+                JSON.stringify({
+                    apiUrl: 'https://connection.example.test/api',
+                    instanceId: 'connection-update-fixture',
+                })
+            );
+        });
+        await page.route('https://connection.example.test/**', (route) =>
+            route.abort('connectionrefused')
+        );
+        await page.goto(fixture.origin + '/workspace/settings');
+        await page.locator('[data-test-id="settings-section-about"]').click();
+        const connection = page.locator('[data-test-id="source-sync-status"]');
+        await expect(connection).toContainText('Server unavailable');
+        await expect
+            .poll(() =>
+                page.evaluate(() => !!navigator.serviceWorker.controller)
+            )
+            .toBe(true);
+        fixture.state.failManifest = true;
+        await page.locator('[data-test-id="pwa-update-check"]').click();
+        const notice = page.locator('[data-test-id="pwa-update-notification"]');
+        await expect(notice).toContainText('could not be downloaded');
+        for (const theme of ['light', 'dark']) {
+            await page.evaluate((theme) => {
+                document.body.dataset['appTheme'] = theme;
+                document.body.classList.toggle('dark-theme', theme === 'dark');
+                document.body.classList.toggle(
+                    'light-theme',
+                    theme === 'light'
+                );
+            }, theme);
+            for (const width of [1280, 390]) {
+                await page.setViewportSize({ width, height: 844 });
+                await expectAbove(notice, connection);
+                await connection
+                    .getByRole('button', {
+                        name: 'Retry connection',
+                        exact: true,
+                    })
+                    .click({ trial: true });
+                await connection.getByRole('link').click({ trial: true });
+                await page.screenshot({
+                    path: info.outputPath(
+                        `connection-update-${theme}-${width}.png`
+                    ),
+                    animations: 'disabled',
+                });
+            }
+        }
+        await notice
+            .getByRole('button', { name: 'Close', exact: true })
+            .click();
+        await expect(notice).toBeHidden();
+        await expect(connection).toBeVisible();
+    } finally {
+        await fixture.close();
+    }
+});
+
 test('checks for PWA updates on startup, in About and on resume @pwa @critical', async ({
     page,
 }) => {

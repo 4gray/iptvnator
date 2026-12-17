@@ -6,6 +6,9 @@ import { getDatabase } from '../../database/connection';
 import * as schema from '../../database/schema';
 import { embeddedMpvRecordingTracker } from '../../services/embedded-mpv-recording-tracker';
 import { broadcastRecordingsUpdate } from './recording-broadcast';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Recordings');
 
 const RECOVERY_STAT_TIMEOUT_MS = 3_000;
 
@@ -314,6 +317,6 @@ export async function reconcileStaleRecordings(): Promise<void> {
             broadcastRecordingsUpdate();
         }
     } catch (error) {
-        console.error('[Recordings] Stale-recording repair failed:', error);
+        logger.error('Stale-recording repair failed:', error);
     }
 }

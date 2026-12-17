@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -17,6 +18,7 @@ import {
 } from '@angular/core';
 import Hls, { type ErrorData, type ManifestParsedData } from 'hls.js';
 import mpegts from 'mpegts.js';
+import { stopHlsLoadWhileLivePaused } from '../web-video-support/hls-paused-live-load';
 import { hlsWorkerConfig } from '../web-video-support/hls-worker-config';
 import { type Channel, createDevLogger } from '@iptvnator/shared/interfaces';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
@@ -57,6 +59,7 @@ import {
     type HtmlVideoControlsSource,
 } from './html-video-player-controls.bridge';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import { injectWebVideoControls } from '../player-controls/web-video-picture.connect';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -68,6 +71,7 @@ const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
     templateUrl: './html-video-player.component.html',
     styleUrls: ['./html-video-player.component.scss'],
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
     ],
@@ -100,7 +104,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
     @Output() nextEpisodeRequested = new EventEmitter<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
     private readonly seriesNavigationSignal =
         signal<SeriesPlaybackNavigation | null>(null);
 
@@ -131,6 +135,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (this.sharedControls) {
             this.seriesNavigationSignal.set(this.seriesNavigation);
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
             this.controlsBridge = new HtmlVideoPlayerControlsBridge({
@@ -209,7 +214,10 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
         if (channel.url) {
             this.playbackIssue.emit(null);
             const url = channel.url + (channel.epgParams ?? '');
-            const sourceKind = resolvePlaybackUrlSourceKind(channel.url);
+            const sourceKind = resolvePlaybackUrlSourceKind(
+                channel.url,
+                channel.sourceKind
+            );
 
             // The scoped Electron header override is owned by
             // WebPlayerViewComponent, which configures the full header set
@@ -288,6 +296,7 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
                     this.handleHlsError(url, data);
                 });
                 hls.attachMedia(this.videoPlayer.nativeElement);
+                stopHlsLoadWhileLivePaused(hls, this.videoPlayer.nativeElement);
                 this.bindControlsSource({ kind: 'hls', hls });
                 hls.loadSource(url);
                 this.handlePlayOperation();

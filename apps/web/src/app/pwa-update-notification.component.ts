@@ -8,7 +8,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
-import { PwaUpdateService } from './services/pwa-update.service';
+import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 
 @Component({
     selector: 'app-pwa-update-notification',

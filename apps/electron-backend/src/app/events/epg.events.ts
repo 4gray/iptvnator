@@ -13,7 +13,9 @@ import {
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
-import { epgQueryService } from './epg-query.service';
+import { readCurrentProgramsBatch } from './epg-current-programs-read';
+import { epgQueryService } from './epg-query.main';
+import { epgLogger } from '../util/epg-logger';
 import { epgGuideQueryService } from './epg-guide-query.service';
 import { epgWorkerService } from './epg-worker.service';
 import { checkEpgFreshness, handleFetchEpg } from './epg-fetch.service';
@@ -305,7 +307,7 @@ export default class EpgEvents {
         options?: ElectronBridgeCurrentProgramsOptions
     ): Promise<Record<string, EpgProgram | null>> {
         return queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-            epgQueryService.getCurrentProgramsBatch(resolvedIds, options)
+            readCurrentProgramsBatch(resolvedIds, options)
         );
     }
 
@@ -320,9 +322,21 @@ export default class EpgEvents {
         channelIds: string[],
         options?: { sourceUrls?: string[] }
     ): Promise<Record<string, EpgChannelMetadata | null>> {
-        return queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-            epgQueryService.getChannelMetadata(resolvedIds, options)
-        );
+        // A failed read answers `{}`, never a record of nulls: the remap
+        // below would turn `{}` into "no match" for every id, and renderer
+        // caches could not tell it from a guide without those channels.
+        try {
+            return await queryByResolvedChannelIds(channelIds, (resolvedIds) =>
+                epgQueryService.resolveChannelMetadata(resolvedIds, options)
+            );
+        } catch (error) {
+            epgLogger.error(
+                'EpgEvents',
+                'Error getting channel metadata:',
+                error
+            );
+            return {};
+        }
     }
 
     /**

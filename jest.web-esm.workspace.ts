@@ -43,6 +43,8 @@ export default {
             '<rootDir>/apps/web/src/test-stubs/iptv-playlist-parser.mjs',
         '^@package$': '<rootDir>/apps/web/src/test-stubs/package.mjs',
         '^shaka-player$': '<rootDir>/apps/web/src/test-stubs/shaka-player.js',
+        '^video\\.js/dist/video-js\\.min\\.css$':
+            '<rootDir>/apps/web/src/test-stubs/video-js-styles.mjs',
         '^rxjs': '<rootDir>/node_modules/rxjs/dist/bundles/rxjs.umd.js',
         '^uuid$': '<rootDir>/node_modules/uuid/wrapper.mjs',
     },

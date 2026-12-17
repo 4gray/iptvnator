@@ -158,6 +158,17 @@ describe('StalkerPortalRepairService', () => {
             ).toBe(true);
         });
 
+        it('triggers on the empty body a reseller panel gives a token-less request', () => {
+            expect(service.shouldAttemptRepair(MISCLASSIFIED, '')).toBe(true);
+            // A full portal's request carried a token: no mode to correct.
+            expect(
+                service.shouldAttemptRepair(
+                    { ...MISCLASSIFIED, isFullStalkerPortal: true },
+                    ''
+                )
+            ).toBe(false);
+        });
+
         it('triggers on HTTP 404 — the persisted endpoint does not exist', () => {
             expect(
                 service.shouldAttemptRepair(MISCLASSIFIED, {

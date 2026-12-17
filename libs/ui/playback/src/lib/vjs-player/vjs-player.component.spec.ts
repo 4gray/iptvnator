@@ -13,7 +13,6 @@ const mpegTsIsSupportedMock = jest.fn(() => false);
 jest.unstable_mockModule('video.js', () => ({
     default: videoJsMock,
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 jest.unstable_mockModule('mpegts.js', () => ({
@@ -506,7 +505,6 @@ function createPlayerHarness() {
         volume: harness.volume,
         dispose: jest.fn(),
         qualitySelectorHls: jest.fn(),
-        aspectRatioPanel: jest.fn(),
     } as unknown as VideoJsPlayer;
     return harness;
 }

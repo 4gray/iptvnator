@@ -2,11 +2,17 @@ import { verifyFavoriteMigrationRollback } from './favorites-migration-rollback'
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { getTableConfig } from 'drizzle-orm/sqlite-core';
 import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
 import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
-import * as currentSchema from '../schema';
+import {
+    assertEpgAliasUpgradePreservesRows,
+    captureEpgAliasRows,
+} from './epg-alias-upgrade-assertions';
+import { assertCatalogDateUpgrade } from './catalog-date-upgrade-assertions';
+import { assertEpgProgrammeFtsRemoved } from './epg-programme-fts-removal-assertions';
+import { verifyCurrentSchema } from './current-schema-verification';
+import { assertPlaylistPayloadMove } from './playlist-payload-move-assertions';
 
 const tables = [
     'playlists',
@@ -169,38 +175,6 @@ function foreignKeyViolations(sqlite: Database.Database) {
     ).map(({ table, rowid, parent }) => ({ table, rowid, parent }));
 }
 
-function verifyCurrentSchema(sqlite: Database.Database) {
-    for (const table of Object.values(currentSchema)) {
-        const { name, columns, indexes } = getTableConfig(table);
-        const actualColumns = sqlite.pragma(`table_info(${name})`) as {
-            name: string;
-            type: string;
-        }[];
-        assert(actualColumns.length > 0, `Missing current table: ${name}`);
-        for (const column of columns) {
-            const actual = actualColumns.find(
-                (item) => item.name === column.name
-            );
-            assert(actual, `Missing current column: ${name}.${column.name}`);
-            assert.equal(
-                actual.type.toLowerCase(),
-                column.getSQLType().toLowerCase()
-            );
-        }
-        const actualIndexes = sqlite.pragma(`index_list(${name})`) as {
-            name: string;
-            unique: number;
-        }[];
-        for (const { config } of indexes) {
-            const actual = actualIndexes.find(
-                (item) => item.name === config.name
-            );
-            assert(actual, `Missing current index: ${config.name}`);
-            assert.equal(actual.unique, Number(config.unique), config.name);
-        }
-    }
-}
-
 async function main() {
     const fixture = process.argv[2];
     if (fixture === 'rollback') {
@@ -214,18 +188,24 @@ async function main() {
     );
     const warnings: unknown[][] = [];
     console.warn = (...args) => warnings.push(args);
-    console.log = () => undefined;
+    console.log = console.info = () => undefined;
     const databasePath = getDatabasePath();
     const execBatches = requireSingleStatementExec();
 
-    if (fixture === 'fresh') {
+    const preCatalogDate = fixture === 'pre-catalog-date';
+    const currentSchema = fixture === 'fresh' || preCatalogDate;
+    if (currentSchema) {
         await initDatabase();
         closeDatabase();
     }
     const legacy = new Database(databasePath);
 
     legacy.pragma('foreign_keys = ON');
-    if (fixture !== 'fresh') legacy.exec(readFileSync(fixture, 'utf8'));
+    if (preCatalogDate) {
+        legacy.exec('ALTER TABLE content DROP COLUMN catalog_added');
+    } else if (fixture !== 'fresh') {
+        legacy.exec(readFileSync(fixture, 'utf8'));
+    }
     seed(legacy);
     if (process.argv[3] === 'orphans') {
         legacy.pragma('foreign_keys = OFF');
@@ -233,6 +213,28 @@ async function main() {
             VALUES (43, 1, 'deleted-playlist', '2024-01-01')`);
         legacy.pragma('foreign_keys = ON');
     }
+    if (process.argv[3] === 'epg-alias-preserve') {
+        legacy.exec(`
+            INSERT INTO epg_channels (id, display_name, source_url)
+            VALUES ('legacy.epg', 'Legacy primary name', 'legacy-source');
+            INSERT INTO epg_channel_sources
+                (channel_id, source_url, display_name)
+            VALUES ('legacy.epg', 'legacy-source', 'Legacy primary name');
+            INSERT INTO epg_programs
+                (channel_id, start, stop, title, source_url)
+            VALUES (
+                'legacy.epg',
+                '2026-01-01T10:00:00.000Z',
+                '2026-01-01T11:00:00.000Z',
+                'Legacy guide programme',
+                'legacy-source'
+            );
+        `);
+    }
+    const existingEpgRows =
+        process.argv[3] === 'epg-alias-preserve'
+            ? captureEpgAliasRows(legacy)
+            : null;
     const before = snapshot(legacy);
     const originalViolations = foreignKeyViolations(legacy);
     if (process.argv[3] === 'deduplicate') {
@@ -253,33 +255,51 @@ async function main() {
 
             try {
                 verifyCurrentSchema(sqlite);
+                assertCatalogDateUpgrade(sqlite, preCatalogDate, startup);
+                assertEpgProgrammeFtsRemoved(sqlite);
+                if (existingEpgRows) {
+                    assertEpgAliasUpgradePreservesRows(sqlite, existingEpgRows);
+                }
+                const expectedProgrammes = [
+                    {
+                        title: 'Saved compact programme',
+                        start: '202606211230 UTC',
+                    },
+                    {
+                        title: 'Saved UTC programme',
+                        start: '2026-06-21T13:00:00Z',
+                    },
+                ];
+                if (existingEpgRows) {
+                    expectedProgrammes.push({
+                        title: 'Legacy guide programme',
+                        start: '2026-01-01T10:00:00.000Z',
+                    });
+                }
                 assert.deepEqual(
                     sqlite
                         .prepare(
                             `SELECT title, start FROM epg_programs ORDER BY id`
                         )
                         .all(),
-                    [
-                        {
-                            title: 'Saved compact programme',
-                            start: '202606211230 UTC',
-                        },
-                        {
-                            title: 'Saved UTC programme',
-                            start: '2026-06-21T13:00:00Z',
-                        },
-                    ]
+                    expectedProgrammes
                 );
+                const expectedGuideEpochs = [
+                    { epoch: Date.parse('2026-06-21T13:00:00Z') / 1000 },
+                    { epoch: Date.parse('2026-06-21T12:30:00Z') / 1000 },
+                ];
+                if (existingEpgRows) {
+                    expectedGuideEpochs.push({
+                        epoch: Date.parse('2026-01-01T10:00:00Z') / 1000,
+                    });
+                }
                 assert.deepEqual(
                     sqlite
                         .prepare(
                             `SELECT ${epgStartInstant('start')} AS epoch FROM epg_programs INDEXED BY ${EPG_START_INSTANT_INDEX} ORDER BY ${epgStartInstant('start')} DESC`
                         )
                         .all(),
-                    [
-                        { epoch: Date.parse('2026-06-21T13:00:00Z') / 1000 },
-                        { epoch: Date.parse('2026-06-21T12:30:00Z') / 1000 },
-                    ]
+                    expectedGuideEpochs
                 );
                 const policy = sqlite
                     .prepare(
@@ -289,10 +309,10 @@ async function main() {
                 if (policy) {
                     assert.equal(
                         policy.value,
-                        startup === 0 || process.argv[2] === 'fresh' ? null : 0,
+                        startup === 0 || currentSchema ? null : 0,
                         'EPG preference survives upgrade and repeated startup'
                     );
-                    if (startup === 0 && process.argv[2] !== 'fresh')
+                    if (startup === 0 && !currentSchema)
                         sqlite
                             .prepare(
                                 "UPDATE playlists SET auto_import_epg = 0 WHERE id = 'saved'"
@@ -372,6 +392,17 @@ async function main() {
             closeDatabase();
         }
     }
+    await assertPlaylistPayloadMove(
+        () => {
+            const sqlite = new Database(databasePath);
+            sqlite.pragma('foreign_keys = ON');
+            return sqlite;
+        },
+        async () => {
+            await initDatabase();
+            closeDatabase();
+        }
+    );
     assert.deepEqual(
         warnings,
         [],

@@ -15,6 +15,9 @@ import {
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 
 ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => recoverLegacyProfile());
 handleWorkerRequest(
@@ -33,6 +36,20 @@ handleWorkerRequest(
     'DB_UPSERT_APP_PLAYLISTS',
     (playlists: Record<string, unknown>[]) => playlists
 );
+handleWorkerRequest(
+    'DB_MUTATE_M3U_FAVORITES',
+    (playlistId: string, mutation: unknown) => ({ playlistId, mutation })
+);
+handleWorkerRequest(
+    'DB_TOUCH_M3U_HISTORY',
+    (playlistId: string, item: unknown) => ({ playlistId, item })
+);
+handleWorkerRequest('DB_GET_M3U_DOCUMENT_META', (playlistId: string) => ({
+    playlistId,
+}));
+handleWorkerRequest('DB_SAVE_M3U_DOCUMENT_META', (playlist: unknown) => ({
+    playlist,
+}));
 handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
 handleWorkerRequest('DB_GET_STANDALONE_SOURCES', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
@@ -108,7 +125,7 @@ ipcMain.handle(
                 operationId,
             });
         } catch (error) {
-            console.error('Error handling DB_DELETE_PLAYLIST:', error);
+            logger.error('Error handling DB_DELETE_PLAYLIST:', error);
             throw error;
         }
     }
@@ -124,7 +141,7 @@ ipcMain.handle(
                 { operationId }
             );
         } catch (error) {
-            console.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
+            logger.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
             throw error;
         }
     }
@@ -134,7 +151,7 @@ ipcMain.handle('DB_CANCEL_OPERATION', async (_event, operationId: string) => {
     try {
         return await databaseWorkerClient.cancel(operationId);
     } catch (error) {
-        console.error('Error handling DB_CANCEL_OPERATION:', error);
+        logger.error('Error handling DB_CANCEL_OPERATION:', error);
         throw error;
     }
 });

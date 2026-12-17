@@ -1,12 +1,24 @@
+import { readFileSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import nx from '@nx/eslint-plugin';
 import { maxLinesBaseline } from './tools/eslint/max-lines-baseline.mjs';
+import {
+    CONSOLE_ALLOWED_GLOBS,
+    CONSOLE_SCAN_ROOTS,
+} from './tools/eslint/console-usage-config.mjs';
 import {
     MAX_LINES_OPTIONS,
     MAX_LINES_PROD,
     MAX_LINES_TEST,
     TEST_FILE_GLOBS,
 } from './tools/eslint/max-lines-config.mjs';
+
+const consoleUsageBaseline = JSON.parse(
+    readFileSync(
+        new URL('./tools/eslint/console-usage-baseline.json', import.meta.url),
+        'utf8'
+    )
+);
 
 const legacyBareAliases = [
     'components',
@@ -274,8 +286,8 @@ export default [
         },
     },
     {
-        // The lazy /workspace route is entered at every start: these barrels would
-        // put the web players (video.js, hls.js, mpegts.js, ArtPlayer, ~2.7 MB) on it.
+        // The lazy /workspace route is entered at every start. Keep its imports
+        // limited to the playback and portal entry points it uses directly.
         files: ['libs/workspace/shell/feature/src/**/*.ts'],
         ignores: ['**/*.spec.ts'],
         rules: {
@@ -291,7 +303,7 @@ export default [
                         {
                             name: '@iptvnator/ui/playback',
                             message:
-                                'The workspace shell loads at every start: import @iptvnator/ui/playback/embedded-mpv-player; the barrel adds the web players.',
+                                'The workspace shell loads at every start: use a narrow playback entry point such as @iptvnator/ui/playback/embedded-mpv-player.',
                         },
                         {
                             name: '@iptvnator/portal/shared/ui',
@@ -365,14 +377,24 @@ export default [
         },
     },
     {
-        files: [
-            'apps/web/src/app/app.component.ts',
-            'apps/electron-backend/src/app/events/player.events.ts',
-            'libs/epg/data-access/**/*.ts',
-            'libs/ui/playback/**/*.ts',
-        ],
+        // Production code logs through createLogger() from
+        // @iptvnator/shared/logging, which redacts credentials first. Files
+        // that predate the rule are ratcheted by call count in
+        // tools/eslint/console-usage-baseline.json
+        // (pnpm run code:console:validate).
+        files: CONSOLE_SCAN_ROOTS.flatMap((root) => [
+            `${root}/**/*.ts`,
+            `${root}/**/*.tsx`,
+        ]),
+        ignores: [...TEST_FILE_GLOBS, ...CONSOLE_ALLOWED_GLOBS],
         rules: {
-            'no-console': ['warn', { allow: ['debug', 'warn', 'error'] }],
+            'no-console': 'error',
+        },
+    },
+    {
+        files: Object.keys(consoleUsageBaseline),
+        rules: {
+            'no-console': 'off',
         },
     },
 ].map((config) => ({ basePath: import.meta.dirname, ...config }));

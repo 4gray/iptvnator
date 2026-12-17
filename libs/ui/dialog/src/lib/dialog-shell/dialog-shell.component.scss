@@ -206,8 +206,10 @@ app-dialog-shell {
 // A dialog without a footer has no such footer to protect and keeps its
 // header in place with the body scrolling: the header close is its only
 // in-dialog dismissal, and a scrolling surface would carry it away.
+// A browse dialog keeps its header and toolbar in place too: its list is
+// the scroll owner, and its footer is one short line.
 @include bp.height-below(compact) {
-    app-dialog-shell:not(.app-dialog--footerless) {
+    app-dialog-shell:not(.app-dialog--footerless):not(.app-dialog--browse) {
         max-height: none;
         // Not shrunk by the surface either: it scrolls the whole shell.
         flex-shrink: 0;
@@ -276,4 +278,42 @@ app-dialog-shell {
         gap: 14px;
         padding-top: 10px;
     }
+}
+
+// The browse variant (`DialogVariant`): the heading alone on one line, the
+// body edge to edge (the content draws its own toolbar, side list and
+// hairlines), and a slim footer led by the subtitle as a quiet hint.
+app-dialog-shell.app-dialog--browse {
+    --app-dialog-close-top: 11px;
+
+    @include mat.dialog-overrides(
+        (
+            content-padding: 0,
+            with-actions-content-padding: 0,
+            actions-padding: 8px 20px,
+        )
+    );
+
+    .app-dialog__header {
+        padding: 16px 56px 12px 20px;
+        border-bottom: 0;
+    }
+
+    .app-dialog__footer {
+        min-height: 40px;
+        color: var(--app-body-color);
+        font-size: var(--app-text-xs);
+    }
+}
+
+.app-dialog__hint {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-body-color);
+    font-size: var(--app-text-xs);
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

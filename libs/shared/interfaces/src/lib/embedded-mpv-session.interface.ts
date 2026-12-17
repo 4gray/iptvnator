@@ -15,6 +15,8 @@ export interface EmbeddedMpvCapabilities {
     subtitles: boolean;
     playbackSpeed: boolean;
     aspectOverride: boolean;
+    /** Requires rebuilt addon/helper; older runtimes hide the fit menu. */
+    videoFit?: boolean;
     screenshot: boolean;
     recording: boolean;
     /** Loading an external subtitle file via `sub-add` (frame-copy engine). */
@@ -23,6 +25,11 @@ export interface EmbeddedMpvCapabilities {
     subtitleDelay?: boolean;
     /** Adjusting `sub-scale`/`sub-color` at runtime (frame-copy engine). */
     subtitleStyle?: boolean;
+    /**
+     * Live `brightness`/`contrast`/`saturation`/`gamma`/`hue` (video
+     * equalizer). Requires a rebuilt addon/helper; older runtimes hide it.
+     */
+    pictureAdjust?: boolean;
 }
 
 /**

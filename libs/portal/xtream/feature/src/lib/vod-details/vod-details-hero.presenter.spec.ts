@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SettingsStore } from '@iptvnator/services';
 import { TrailerDialogService } from '@iptvnator/ui/components';
 import { VodDetailsHeroPresenter } from './vod-details-hero.presenter';

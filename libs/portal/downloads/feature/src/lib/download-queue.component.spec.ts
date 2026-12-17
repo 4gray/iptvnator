@@ -581,7 +581,11 @@ describe('DownloadQueueComponent', () => {
         const error = row(21).querySelector<HTMLElement>(
             '.download-queue__error'
         );
-        expect(error?.textContent?.trim()).toBe(longError);
+        // The stored failure text (here a URL) never reaches the row.
+        expect(error?.textContent?.trim()).toBe(
+            'DOWNLOADS.ERROR_REASON.GENERIC'
+        );
+        expect(row(21).textContent).not.toContain('downloads.example.test');
         expect(row(22).querySelector('.download-queue__source')).toBeNull();
         expect(
             row(22).querySelector('.download-queue__bytes')?.textContent

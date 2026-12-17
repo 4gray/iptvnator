@@ -2,6 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { firstValueFrom } from 'rxjs';
 import { STORE_KEY } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Recent commands');
 
 export interface RecentCommandEntry {
     id: string;
@@ -55,7 +58,7 @@ export class RecentCommandsService {
                 this._entries.set(parsed);
             }
         } catch (error) {
-            console.error('Failed to load recent commands:', error);
+            logger.error('Failed to load recent commands:', error);
         }
     }
 
@@ -67,7 +70,7 @@ export class RecentCommandsService {
                 this.storage.set(STORE_KEY.RecentCommands, entries)
             );
         } catch (error) {
-            console.error('Failed to persist recent commands:', error);
+            logger.error('Failed to persist recent commands:', error);
         }
     }
 

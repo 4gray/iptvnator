@@ -932,7 +932,7 @@ test('@m3u @collections keeps the favorite content selector in place when the fo
     );
     await page.goto(`/workspace/playlists/${firstId}/all`);
     await globalFavorites(page).click();
-    const allPlaylists = page.getByRole('radio', { name: 'All playlists' });
+    const allPlaylists = page.getByRole('radio', { name: 'All sources' });
     await allPlaylists.click();
     await expect(allPlaylists).toHaveAttribute('aria-checked', 'true');
 

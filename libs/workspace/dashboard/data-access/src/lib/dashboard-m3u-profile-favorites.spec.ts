@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import type { Channel, Playlist } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
+import { M3uFavoriteLoadCoalescer } from './dashboard-m3u-favorite-loads';
 
 const household = {
     id: 'synthetic-household',
@@ -46,6 +47,7 @@ function setup(projected: string[] | null, resolved = true) {
             profileEpoch: signal(0),
             m3uFavoritesCache: new Map(),
             m3uFavoriteRevisions: new Map(),
+            m3uFavoriteLoads: new M3uFavoriteLoadCoalescer(),
             playlistsService: {
                 getM3uFavoriteChannels: raw,
                 getPlaylistById: read,

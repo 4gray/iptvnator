@@ -419,6 +419,49 @@ describe('ChannelListItemComponent', () => {
             ).toBe('CNN');
         });
     });
+    describe('EPG progress fill', () => {
+        const program: EpgProgram = {
+            start: '2026-04-05 05:30:00',
+            stop: '2026-04-05 06:00:00',
+            channel: 'channel-1',
+            title: 'Synthetic Show',
+            desc: '',
+            category: null,
+        };
+        const fill = (): HTMLElement =>
+            fixture.nativeElement.querySelector('.epg-progress-fill');
+
+        afterEach(() =>
+            localStorage.removeItem('m3u-channel-list:epg-fast-path')
+        );
+
+        it('scales the fill instead of resizing it', () => {
+            fixture.componentRef.setInput('showEpg', true);
+            fixture.componentRef.setInput('epgProgram', program);
+            fixture.componentRef.setInput('progressPercentage', 40);
+            fixture.detectChanges();
+
+            expect(fill().style.transform).toBe('scaleX(0.4)');
+            expect(fill().style.width).toBe('');
+
+            fixture.componentRef.setInput('progressPercentage', 140);
+            fixture.detectChanges();
+            expect(fill().style.transform).toBe('scaleX(1)');
+        });
+
+        it('keeps the width bar behind the fast-path kill switch', () => {
+            localStorage.setItem('m3u-channel-list:epg-fast-path', 'off');
+            fixture = TestBed.createComponent(ChannelListItemComponent);
+            fixture.componentRef.setInput('showEpg', true);
+            fixture.componentRef.setInput('epgProgram', program);
+            fixture.componentRef.setInput('progressPercentage', 40);
+            fixture.detectChanges();
+
+            expect(fill().style.width).toBe('40%');
+            expect(fill().style.transform).toBe('');
+            expect(fill().classList).toContain('epg-progress-fill--legacy');
+        });
+    });
 });
 
 describe('ChannelListItemComponent with an EPG display offset', () => {

@@ -8,10 +8,6 @@ import { EpgQueryService } from './epg-query.service';
 
 const getDatabase = jest.fn();
 
-jest.mock('../database/connection', () => ({
-    getDatabase: (...args: unknown[]) => getDatabase(...args),
-}));
-
 function flattenSql(value: unknown, seen = new Set<unknown>()): string {
     if (
         value === null ||
@@ -116,7 +112,7 @@ describe('EpgQueryService', () => {
 
     beforeEach(() => {
         getDatabase.mockReset();
-        service = new EpgQueryService('[Test EPG]');
+        service = new EpgQueryService('[Test EPG]', undefined, getDatabase);
     });
 
     it.each(['unscoped', 'snapshot', 'legacy owner'])(
@@ -212,6 +208,41 @@ describe('EpgQueryService', () => {
                 rejectOnError: true,
             })
         ).rejects.toThrow('XMLTV schedule unavailable');
+    });
+
+    it('returns each primary XMLTV name and each distinct source alias to the renderer', async () => {
+        const primaryRows = [
+            { id: 'guide.synthetic1', displayName: 'Sample League 2' },
+            { id: 'single.name', displayName: 'Single Name' },
+        ];
+        const aliasRows = [
+            { id: 'guide.synthetic1', displayName: 'Sample League 2 HD' },
+            { id: 'guide.synthetic1', displayName: 'Sample League 2' },
+            { id: 'guide.synthetic2', displayName: 'Sample League 2 HD' },
+        ];
+        const select = jest
+            .fn()
+            .mockReturnValueOnce({
+                from: jest.fn(() => ({
+                    orderBy: jest.fn().mockResolvedValue(primaryRows),
+                })),
+            })
+            .mockReturnValueOnce({
+                from: jest.fn(() => ({
+                    orderBy: jest.fn().mockResolvedValue(aliasRows),
+                })),
+            });
+        getDatabase.mockResolvedValue({ select });
+
+        await expect(service.getAllChannels()).resolves.toEqual({
+            channels: [
+                { id: 'guide.synthetic1', displayName: 'Sample League 2' },
+                { id: 'guide.synthetic1', displayName: 'Sample League 2 HD' },
+                { id: 'guide.synthetic2', displayName: 'Sample League 2 HD' },
+                { id: 'single.name', displayName: 'Single Name' },
+            ],
+            programs: [],
+        });
     });
 
     it('scopes display-name current program fallback by program source ownership for shared channels', async () => {
@@ -796,7 +827,7 @@ describe('EpgQueryService', () => {
         const whereCalls: unknown[] = [];
         const joinLimit = jest
             .fn()
-            .mockResolvedValue([{ epgChannelId: 'BBC.MAPPED' }]);
+            .mockResolvedValue([{ epgChannelId: 'SAMPLE.MAPPED' }]);
         let innerJoinCount = 0;
         const joinChain: Record<string, jest.Mock> = {};
         joinChain.innerJoin = jest.fn(() => {
@@ -811,7 +842,7 @@ describe('EpgQueryService', () => {
         // Program lookup for the resolved (mapped) channel id.
         const programRow = {
             id: 1,
-            channelId: 'BBC.MAPPED',
+            channelId: 'SAMPLE.MAPPED',
             start: '2026-06-21T17:00:00.000Z',
             stop: '2026-06-21T18:00:00.000Z',
             title: 'Mapped Programme',
@@ -848,7 +879,7 @@ describe('EpgQueryService', () => {
         const whereCalls: unknown[] = [];
         const dupRow = {
             id: 1,
-            channelId: 'bbc.one.uk',
+            channelId: 'sample.guide.one',
             start: '2026-06-21T20:00:00.000Z',
             stop: '2026-06-21T21:00:00.000Z',
             title: 'News',
@@ -888,7 +919,7 @@ describe('EpgQueryService', () => {
 
         getDatabase.mockResolvedValue({ select });
 
-        const result = await service.getChannelPrograms('bbc.one.uk');
+        const result = await service.getChannelPrograms('sample.guide.one');
 
         expect(result).toHaveLength(1);
         expect(result[0].title).toBe('News');

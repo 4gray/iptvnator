@@ -103,7 +103,7 @@ for (const provider of providers) {
             '[data-test-id="collection-playlist-scope-empty"]'
         );
         const allPlaylists = empty.getByRole('button', {
-            name: 'All playlists',
+            name: 'All sources',
             exact: true,
         });
         await expect(allPlaylists).toBeVisible();

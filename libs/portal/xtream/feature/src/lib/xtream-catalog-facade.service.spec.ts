@@ -4,10 +4,8 @@ import {
     PortalCatalogSortMode,
     PortalWatchStateFilter,
 } from '@iptvnator/portal/shared/util';
-import {
-    XtreamPlaylistData,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
 
 const PLAYLIST_ONE: XtreamPlaylistData = {
@@ -294,6 +292,26 @@ describe('XtreamCatalogFacadeService', () => {
         expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
             'name-desc'
         );
+    });
+
+    it('restores provider order for Xtream movies and series only', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'provider');
+        contentType.set('live');
+
+        service.initialize();
+
+        expect(service.supportsProviderOrder).toBe(false);
+        expect(service.contentSortMode()).toBe('date-desc');
+
+        contentType.set('series');
+        service.initialize();
+
+        expect(service.supportsProviderOrder).toBe(true);
+        expect(service.contentSortMode()).toBe('provider');
+
+        contentType.set('live');
+
+        expect(service.contentSortMode()).toBe('date-desc');
     });
 
     it('keeps rating sort modes out of live content', () => {

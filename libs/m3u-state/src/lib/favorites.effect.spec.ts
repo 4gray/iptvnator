@@ -1,3 +1,7 @@
+import {
+    applyM3uFavoriteMutation,
+    type M3uFavoriteMutation,
+} from '@iptvnator/shared/interfaces';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
 import { Injector, runInInjectionContext } from '@angular/core';
@@ -26,7 +30,7 @@ describe('PlaylistEffects persistFavorites$', () => {
     let dispatch: jest.Mock;
     let getProjectedPlaylist: jest.Mock;
     let actions$: Subject<unknown>;
-    let transformPlaylistFavorites: jest.Mock;
+    let mutateM3uFavorites: jest.Mock;
     let storedFavorites: string[];
     let notifications: { success: jest.Mock; error: jest.Mock };
     let favoriteMembership: FavoriteChannelMembershipEvents;
@@ -43,9 +47,12 @@ describe('PlaylistEffects persistFavorites$', () => {
         getProjectedPlaylist = jest.fn(() => of({ _id: 'p1', favorites: [] }));
         notifications = { success: jest.fn(), error: jest.fn() };
         favoriteMembership = new FavoriteChannelMembershipEvents();
-        transformPlaylistFavorites = jest.fn(
-            (_id: string, transform: (current: string[]) => string[]) => {
-                storedFavorites = transform(storedFavorites);
+        mutateM3uFavorites = jest.fn(
+            (_id: string, mutation: M3uFavoriteMutation) => {
+                storedFavorites = applyM3uFavoriteMutation(
+                    storedFavorites,
+                    mutation
+                ) as string[];
                 return of({ _id: 'p1', favorites: storedFavorites });
             }
         );
@@ -70,7 +77,7 @@ describe('PlaylistEffects persistFavorites$', () => {
                 {
                     provide: PlaylistsService,
                     useValue: {
-                        transformPlaylistFavorites,
+                        mutateM3uFavorites,
                         getProjectedPlaylist,
                     },
                 },
@@ -106,12 +113,12 @@ describe('PlaylistEffects persistFavorites$', () => {
         ready.next(false);
         actions$.next(FavoritesActions.updateFavorites({ channel }));
         await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(transformPlaylistFavorites).not.toHaveBeenCalled();
+        expect(mutateM3uFavorites).not.toHaveBeenCalled();
         expect(dispatch).not.toHaveBeenCalled();
         ready.next(true);
         actions$.next(FavoritesActions.updateFavorites({ channel }));
         await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(transformPlaylistFavorites).toHaveBeenCalledTimes(1);
+        expect(mutateM3uFavorites).toHaveBeenCalledTimes(1);
     });
 
     it.each(['toggle', 'reorder'])(
@@ -122,7 +129,7 @@ describe('PlaylistEffects persistFavorites$', () => {
             );
             storedFavorites = [];
             setup([channel.url]);
-            transformPlaylistFavorites.mockReturnValueOnce(
+            mutateM3uFavorites.mockReturnValueOnce(
                 throwError(() => new ProfileStateUnavailableError())
             );
             const action =
@@ -145,7 +152,7 @@ describe('PlaylistEffects persistFavorites$', () => {
             expect(notifications.success).not.toHaveBeenCalled();
             actions$.next(action);
             await new Promise((done) => setTimeout(done, 0));
-            expect(transformPlaylistFavorites).toHaveBeenCalledTimes(2);
+            expect(mutateM3uFavorites).toHaveBeenCalledTimes(2);
         }
     );
 
@@ -158,7 +165,7 @@ describe('PlaylistEffects persistFavorites$', () => {
             storedFavorites = [];
             setup([channel.url]);
             const write = new Subject<void>();
-            transformPlaylistFavorites.mockReturnValueOnce(write);
+            mutateM3uFavorites.mockReturnValueOnce(write);
             actions$.next(FavoritesActions.updateFavorites({ channel }));
             if (stage === 'during persistence')
                 await new Promise((done) => setTimeout(done, 0));
@@ -172,7 +179,7 @@ describe('PlaylistEffects persistFavorites$', () => {
             expect(notifications.error).not.toHaveBeenCalled();
             expect(notifications.success).not.toHaveBeenCalled();
             if (stage === 'before lazy load')
-                expect(transformPlaylistFavorites).not.toHaveBeenCalled();
+                expect(mutateM3uFavorites).not.toHaveBeenCalled();
         }
     );
 
@@ -182,7 +189,7 @@ describe('PlaylistEffects persistFavorites$', () => {
         const first = new Subject<{ _id: string; favorites: string[] }>();
         const second = new Subject<{ _id: string; favorites: string[] }>();
         const third = new Subject<{ _id: string; favorites: string[] }>();
-        transformPlaylistFavorites
+        mutateM3uFavorites
             .mockReturnValueOnce(first)
             .mockReturnValueOnce(second)
             .mockReturnValueOnce(third);
@@ -210,8 +217,10 @@ describe('PlaylistEffects persistFavorites$', () => {
         expect(dispatch).not.toHaveBeenCalled();
         toggle(other);
         await new Promise((resolve) => setTimeout(resolve, 0));
-        const undo = transformPlaylistFavorites.mock.calls[2][1];
-        expect(undo([channel.url, other.url])).toEqual([channel.url]);
+        const undo = mutateM3uFavorites.mock.calls[2][1];
+        expect(
+            applyM3uFavoriteMutation([channel.url, other.url], undo)
+        ).toEqual([channel.url]);
         second.next({ _id: 'p1', favorites: [channel.url, other.url] });
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(optimistic.value).toEqual([channel.url]);
@@ -226,7 +235,7 @@ describe('PlaylistEffects persistFavorites$', () => {
         setup([channel.url]);
         const first = new Subject<{ _id: string; favorites: string[] }>();
         const second = new Subject<{ _id: string; favorites: string[] }>();
-        transformPlaylistFavorites
+        mutateM3uFavorites
             .mockReturnValueOnce(first)
             .mockReturnValueOnce(second);
         actions$.next(FavoritesActions.updateFavorites({ channel }));
@@ -248,13 +257,13 @@ describe('PlaylistEffects persistFavorites$', () => {
         setup([channel.url]);
         const recovery = new Subject<{ _id: string; favorites: string[] }>();
         getProjectedPlaylist.mockReturnValueOnce(recovery);
-        transformPlaylistFavorites.mockReturnValueOnce(
+        mutateM3uFavorites.mockReturnValueOnce(
             throwError(() => new Error('offline'))
         );
         actions$.next(FavoritesActions.updateFavorites({ channel }));
         await new Promise((done) => setTimeout(done, 0));
         const newer = new Subject<{ _id: string; favorites: string[] }>();
-        transformPlaylistFavorites.mockReturnValueOnce(newer);
+        mutateM3uFavorites.mockReturnValueOnce(newer);
         actions$.next(
             FavoritesActions.setFavorites({
                 channelIds: ['https://streams.example/newer'],
@@ -278,7 +287,7 @@ describe('PlaylistEffects persistFavorites$', () => {
     it('skips missing-playlist recovery and keeps accepting favorite edits for another source', async () => {
         storedFavorites = [];
         setup([channel.url]);
-        transformPlaylistFavorites.mockReturnValueOnce(
+        mutateM3uFavorites.mockReturnValueOnce(
             throwError(() => new Error('source deleted'))
         );
         getProjectedPlaylist.mockReturnValueOnce(of(undefined));
@@ -286,12 +295,12 @@ describe('PlaylistEffects persistFavorites$', () => {
         await new Promise((done) => setTimeout(done, 0));
         expect(dispatch).not.toHaveBeenCalled();
         activePlaylist.next('p2');
-        transformPlaylistFavorites.mockReturnValueOnce(
+        mutateM3uFavorites.mockReturnValueOnce(
             of({ _id: 'p2', favorites: [channel.url] })
         );
         actions$.next(FavoritesActions.updateFavorites({ channel }));
         await new Promise((done) => setTimeout(done, 0));
-        expect(transformPlaylistFavorites).toHaveBeenCalledTimes(2);
+        expect(mutateM3uFavorites).toHaveBeenCalledTimes(2);
         expect(dispatch).toHaveBeenLastCalledWith(
             FavoritesActions.hydrateFavorites({
                 playlistId: 'p2',
@@ -313,10 +322,11 @@ describe('PlaylistEffects persistFavorites$', () => {
         actions$.next(FavoritesActions.updateFavorites({ channel }));
         await new Promise((done) => setTimeout(done, 0));
 
-        expect(transformPlaylistFavorites).toHaveBeenCalledWith(
-            'p1',
-            expect.any(Function)
-        );
+        expect(mutateM3uFavorites).toHaveBeenCalledWith('p1', {
+            kind: 'add',
+            url: channel.url,
+            channelId: channel.id,
+        });
         expect(storedFavorites).toEqual([
             'https://streams.example/live-b',
             channel.url,

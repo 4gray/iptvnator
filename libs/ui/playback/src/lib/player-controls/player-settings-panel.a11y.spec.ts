@@ -41,6 +41,7 @@ function createFakeController() {
         setAudioTrack: jest.fn(),
         setSubtitleTrack: jest.fn(),
         setPlaybackSpeed: jest.fn(),
+        setVideoFit: jest.fn(),
         setAspectRatio: jest.fn(),
     } as unknown as jest.Mocked<PlayerControlsCommands>;
     const controller: PlayerController = { capabilities, state, commands };
@@ -298,6 +299,39 @@ describe('PlayerSettingsPanelComponent accessibility', () => {
         expect(document.activeElement).toBe(speed[3]);
         press(speed[3], 'ArrowRight');
         expect(document.activeElement).toBe(speed[2]);
+    });
+
+    it('drills into the picture view, applies slider moves and comes back', async () => {
+        fake.capabilities.update((caps) => ({ ...caps, pictureAdjust: true }));
+        const setPicture = jest.fn();
+        (
+            fake.commands as unknown as Record<string, jest.Mock>
+        )['setPictureAdjustments'] = setPicture;
+        fixture.detectChanges();
+        openPanel();
+
+        query('[data-test-id="player-settings-picture-open"]')?.click();
+        fixture.detectChanges();
+        expect(query('app-player-picture-settings')).not.toBeNull();
+        expect(query('[role="radiogroup"]')).toBeNull();
+
+        const slider = query('input[type="range"]') as HTMLInputElement;
+        slider.value = '15';
+        slider.dispatchEvent(new Event('input'));
+        expect(setPicture).toHaveBeenLastCalledWith(
+            expect.objectContaining({ brightness: 15 }),
+            false
+        );
+
+        const back = query('[data-test-id="player-picture-back"]');
+        back?.focus();
+        back?.click();
+        fixture.detectChanges();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(query('app-player-picture-settings')).toBeNull();
+        expect(document.activeElement).toBe(
+            query('[data-test-id="player-settings-picture-open"]')
+        );
     });
 
     it('announces that the tune button opens a dialog', () => {

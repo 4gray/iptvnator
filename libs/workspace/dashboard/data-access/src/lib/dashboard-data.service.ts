@@ -77,12 +77,16 @@ import {
     type DashboardContentKind,
 } from './dashboard-navigation.util';
 import { createDashboardContinueWatching } from './dashboard-continue-watching';
+import { M3uFavoriteLoadCoalescer } from './dashboard-m3u-favorite-loads';
 import {
     emptyDashboardPlaybackPositionMaps,
     loadDashboardPlaybackPositions,
     storedDashboardPlaybackPositionForItem,
     seriesPlaybackPositionMapKey,
 } from './dashboard-playback-positions';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 export type { DashboardContentKind };
 
@@ -140,6 +144,9 @@ export class DashboardDataService {
         { fingerprint: string; items: DashboardFavoriteItem[] }
     >();
     private readonly m3uFavoriteRevisions = new Map<string, number>();
+    private readonly m3uFavoriteLoads = new M3uFavoriteLoadCoalescer<
+        DashboardFavoriteItem[]
+    >();
 
     private readonly m3uGlobalFavorites = computed<DashboardFavoriteItem[]>(
         () => {
@@ -521,6 +528,7 @@ export class DashboardDataService {
         this.xtreamGlobalFavorites.set([]);
         this.m3uPlaylistFavoritesMap.set(new Map());
         this.m3uFavoritesCache.clear();
+        this.m3uFavoriteLoads.clear([]);
         this.m3uFavoriteRevisions.clear();
         this.playbackPositionsLoadGeneration++;
         this.playbackPositionMaps.set(emptyDashboardPlaybackPositionMaps());
@@ -546,10 +554,7 @@ export class DashboardDataService {
                 if (epoch === this.profileEpoch())
                     this.xtreamGlobalRecentItems.set(recentItems);
             } catch (err) {
-                console.warn(
-                    '[DashboardData] Failed to reload PWA recent items',
-                    err
-                );
+                logger.warn('Failed to reload PWA recent items', err);
             } finally {
                 this.finishRecentLoad(epoch);
             }
@@ -565,10 +570,7 @@ export class DashboardDataService {
                 this.xtreamGlobalRecentItems.set(normalized);
         } catch (err) {
             if (epoch !== this.profileEpoch()) return;
-            console.warn(
-                '[DashboardData] Failed to reload global recent items',
-                err
-            );
+            logger.warn('Failed to reload global recent items', err);
             this.xtreamGlobalRecentItems.set([]);
         } finally {
             this.finishRecentLoad(epoch);
@@ -656,10 +658,7 @@ export class DashboardDataService {
             const items = await this.getXtreamRecentlyAddedItems(limit);
             this.xtreamRecentlyAddedItemsState.set(items);
         } catch (err) {
-            console.warn(
-                '[DashboardData] Failed to reload Xtream recently added items',
-                err
-            );
+            logger.warn('Failed to reload Xtream recently added items', err);
             this.xtreamRecentlyAddedItemsState.set([]);
         } finally {
             this.xtreamRecentlyAddedLoadingState.set(false);
@@ -685,10 +684,7 @@ export class DashboardDataService {
                 this.xtreamGlobalFavorites.set(normalized);
         } catch (err) {
             if (epoch !== this.profileEpoch()) return;
-            console.warn(
-                '[DashboardData] Failed to reload global favorites',
-                err
-            );
+            logger.warn('Failed to reload global favorites', err);
             this.xtreamGlobalFavorites.set([]);
         }
     }
@@ -856,8 +852,8 @@ export class DashboardDataService {
                 try {
                     items = await this.loadM3uPlaylistFavorites(playlist);
                 } catch (err) {
-                    console.warn(
-                        '[DashboardData] Failed to load M3U favorites for playlist',
+                    logger.warn(
+                        'Failed to load M3U favorites for playlist',
                         playlist._id,
                         err
                     );
@@ -1139,6 +1135,18 @@ export class DashboardDataService {
             return cached.items;
         }
 
+        return this.m3uFavoriteLoads.run(
+            playlistMeta._id,
+            fingerprint,
+            cached !== undefined,
+            () => this.readM3uPlaylistFavorites(playlistMeta, fingerprint)
+        );
+    }
+
+    private async readM3uPlaylistFavorites(
+        playlistMeta: PlaylistMeta,
+        fingerprint: string
+    ): Promise<DashboardFavoriteItem[]> {
         const fastPathItems =
             await this.loadM3uPlaylistFavoritesFromResolvedChannels(
                 playlistMeta,
@@ -1232,8 +1240,8 @@ export class DashboardDataService {
                 this.playlistsService.getM3uFavoriteChannels(playlistMeta._id)
             );
         } catch (err) {
-            console.warn(
-                '[DashboardData] Failed to load resolved M3U favorites, falling back to full playlist payload',
+            logger.warn(
+                'Failed to load resolved M3U favorites, falling back to full playlist payload',
                 err
             );
             return null;

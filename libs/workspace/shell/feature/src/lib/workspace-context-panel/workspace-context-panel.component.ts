@@ -20,17 +20,15 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-    StalkerStore,
-    asStalkerPortalError,
-} from '@iptvnator/portal/stalker/data-access';
+import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
     PortalCategorySortMode,
     PortalCategorySortStateService,
     sortPortalCategoryItems,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ParentalLockService,
     RuntimeCapabilitiesService,
@@ -54,6 +52,7 @@ import {
     CategoryLockTarget,
     WorkspaceCategoryLockActionService,
 } from './workspace-category-lock-action.service';
+import { isCategorySkeletonVisible } from './workspace-context-panel-loading.utils';
 import {
     clearCategoryScope,
     hasActiveLiveCategoryRoute,
@@ -207,11 +206,13 @@ export class WorkspaceContextPanelComponent {
         this.xtreamStore.selectedTypeCountsReady;
     readonly isXtreamImporting = this.xtreamStore.isImporting;
     readonly xtreamImportPhase = this.xtreamStore.currentImportPhase;
-    readonly isXtreamCategoryLoading = computed(
-        () =>
-            this.isXtreamCategories() &&
-            this.xtreamStore.isLoadingCategories() &&
-            this.xtreamCategories().length === 0
+    readonly isXtreamCategoryLoading = computed(() =>
+        isCategorySkeletonVisible({
+            active: this.isXtreamCategories(),
+            loading: this.xtreamStore.isLoadingCategories(),
+            blocked: this.xtreamStore.isContentBlocked(),
+            categoryCount: this.xtreamCategories().length,
+        })
     );
     readonly isXtreamCategoryInteractionEnabled = computed(
         () =>

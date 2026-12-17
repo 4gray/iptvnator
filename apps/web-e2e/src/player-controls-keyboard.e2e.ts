@@ -239,13 +239,14 @@ test('@web @playback keyboard reaches the dock and the settings radios with a vi
             panelStops.map(() => RING_COLOR)
         );
         const radioStops = panelStops.filter((stop) => stop.role === 'radio');
-        // Subtitle size, subtitle colour and speed: one stop each, checked.
+        // Image fit, subtitle size, subtitle colour and speed: one checked stop each.
         expect(radioStops.map((stop) => stop.checked)).toEqual([
             'true',
             'true',
             'true',
+            'true',
         ]);
-        expect(new Set(radioStops.map((stop) => stop.group)).size).toBe(3);
+        expect(new Set(radioStops.map((stop) => stop.group)).size).toBe(4);
 
         // --- Arrows move focus and apply the option they reach. ----------
         const speedGroup = panel.locator(

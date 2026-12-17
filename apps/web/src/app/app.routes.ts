@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { inject, Injector } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 import {
     ParentalLockService,
@@ -14,7 +14,37 @@ import {
     profilePickerGuard,
     profilePickerRouteGuard,
 } from './profiles/profile-picker.guard';
-import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
+import { settingsUnsavedChangesGuard } from '@iptvnator/workspace/shell/util';
+
+// Portal routes open with the category panel in the shell sidebar and read
+// their store through the shell. Both load with the route's own chunk, so
+// the route renders with them in the same pass instead of one change
+// detection later. A failed load leaves it to the shell's own fallback.
+function withPortalShell<T>(
+    routes: Promise<T>,
+    provider: 'xtreams' | 'stalker'
+): Promise<T> {
+    const injector = inject(Injector);
+    const panel =
+        import('@iptvnator/workspace/shell/feature/context-panel-loader').then(
+            ({ WorkspaceContextPanelLoader }) =>
+                injector.get(WorkspaceContextPanelLoader).load()
+        );
+    const store =
+        import('@iptvnator/workspace/shell/feature/portal-stores').then(
+            ({ WorkspacePortalStoresService }): Promise<void> => {
+                // Only the chunk: the store itself is created by the shell
+                // during the route's first render, in the same pass.
+                const stores = injector.get(WorkspacePortalStoresService);
+                return provider === 'xtreams'
+                    ? stores.preloadXtream()
+                    : stores.preloadStalker();
+            }
+        );
+    return Promise.all([routes, panel, store.catch(() => undefined)]).then(
+        ([loaded]) => loaded
+    );
+}
 
 // The workspace activates only once settings AND the parental lock state
 // (PIN, lock store) are known: before that the lock reads as off and a
@@ -110,7 +140,7 @@ export const routes: Routes = [
             {
                 path: 'sources',
                 loadComponent: () =>
-                    import('@iptvnator/workspace/shell/feature').then(
+                    import('@iptvnator/workspace/shell/feature/sources').then(
                         (c) => c.WorkspaceSourcesComponent
                     ),
             },
@@ -179,15 +209,21 @@ export const routes: Routes = [
             {
                 path: '',
                 loadChildren: () =>
-                    import('@iptvnator/portal/xtream/feature').then((m) =>
-                        m.createXtreamRoutes()
+                    withPortalShell(
+                        import('@iptvnator/portal/xtream/feature').then((m) =>
+                            m.createXtreamRoutes()
+                        ),
+                        'xtreams'
                     ),
             },
             {
                 path: '',
                 loadChildren: () =>
-                    import('@iptvnator/portal/stalker/feature').then((m) =>
-                        m.createStalkerRoutes()
+                    withPortalShell(
+                        import('@iptvnator/portal/stalker/feature').then((m) =>
+                            m.createStalkerRoutes()
+                        ),
+                        'stalker'
                     ),
             },
             {
@@ -208,7 +244,7 @@ export const routes: Routes = [
                         path: ':section',
                         canDeactivate: [settingsUnsavedChangesGuard],
                         loadComponent: () =>
-                            import('./settings/settings.component').then(
+                            import('@iptvnator/workspace/settings/feature').then(
                                 (c) => c.SettingsComponent
                             ),
                     },

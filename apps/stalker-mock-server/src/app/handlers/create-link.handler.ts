@@ -33,11 +33,13 @@ export function handleCreateLink(req: Request, res: Response): void {
     const gatedFile = req.query['type'] === 'radio' ? 'audio.mp4' : 'video.mp4';
     const streamUrl = getScenario(mac).tvLazySeriesFixture
         ? `${requestOrigin}/stream/tv-video.webm`
-        : getScenario(mac).gatedStream
-          ? `${requestOrigin}/stream/gated/${gatedFile}`
-          : req.query['type'] === 'radio'
-            ? `${requestOrigin}/stream/audio.mp4`
-            : resolveStreamUrl(cmd, itemIndex);
+        : getScenario(mac).rejectsQtEmbeddedStreamUa
+          ? `${requestOrigin}/stream/mag-ua/video.mp4`
+          : getScenario(mac).gatedStream
+            ? `${requestOrigin}/stream/gated/${gatedFile}`
+            : req.query['type'] === 'radio'
+              ? `${requestOrigin}/stream/audio.mp4`
+              : resolveStreamUrl(cmd, itemIndex);
 
     console.log(`[create_link] MAC=${mac} cmd=${cmd} → ${streamUrl}`);
 

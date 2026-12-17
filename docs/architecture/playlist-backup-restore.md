@@ -12,9 +12,9 @@ scope below; it is not the source-sync wire format. See
 
 ## Entry Points
 
-- UI: `apps/web/src/app/settings/settings-backup-section.component.ts`
+- UI: `libs/workspace/settings/feature/src/lib/settings-backup-section.component.ts`
   (embedded in `settings.component.html`), with the file read/handoff in
-  `apps/web/src/app/settings/settings-backup.facade.ts`
+  `libs/workspace/settings/feature/src/lib/settings-backup.facade.ts`
 - Backup service: `libs/services/src/lib/playlist-backup.service.ts`
 - Manifest types: `libs/shared/interfaces/src/lib/playlist-backup.interface.ts`
 - Xtream pending restore storage:

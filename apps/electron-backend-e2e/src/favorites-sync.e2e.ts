@@ -21,6 +21,7 @@ import {
     openGlobalFavorites,
     switchUnifiedCollectionContent,
     contentCardByTitle,
+    removeCollectionCard,
     clearCurrentUnifiedCollection,
 } from './electron-test-fixtures';
 import { applyTheme } from './theme-contrast';
@@ -658,9 +659,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     'Synthetic local unlinked favorite'
                 );
                 await expect(card).toBeVisible();
-                await card
-                    .getByRole('button', { name: /remove from favorites/i })
-                    .click();
+                await removeCollectionCard(card);
                 await expect(card).toHaveCount(0);
                 expect(
                     await native.evaluate(

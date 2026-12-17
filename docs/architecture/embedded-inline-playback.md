@@ -115,6 +115,7 @@ Current contract:
 - Linux controls that out-of-process MPV instance through a private JSON IPC socket so duration, position, pause, volume, and seek state come from MPV instead of renderer guesses
 - Linux starts that MPV process with `WAYLAND_DISPLAY` removed, `XDG_SESSION_TYPE=x11`, and X11 video output options; otherwise MPV can pick Wayland inside a Wayland desktop session, ignore `--wid`, and open a separate window instead of embedding
 - macOS/Windows default to libmpv's OpenGL render backend with `hwdec=auto-safe`
+- Linux passes `--hwdec=auto-safe` to its out-of-process MPV (it runs with `--no-config`, so `mpv.conf` is not read); a `hwdec` line in "Extra embedded MPV options" overrides it
 - keeps the previous software renderer as a debug fallback via `IPTVNATOR_EMBEDDED_MPV_RENDERER=sw`
 - emits lightweight native diagnostics when `IPTVNATOR_TRACE_EMBEDDED_MPV=1` is set; Linux also writes MPV's own trace log to `/tmp/iptvnator-embedded-mpv.log`
 - exposes an IPTVnator-owned fullscreen button that uses the renderer fullscreen API and resyncs the native MPV view bounds after fullscreen transitions
@@ -693,7 +694,8 @@ M3U, Xtream, and Stalker inline playback, including live streams opened from
 favorites and recently viewed collections.
 
 The mounted engine resolves in a fixed order: temporary recovery override →
-host `playerOverride` input → the saved player read from the live
+the silent-audio notice's per-video Embedded MPV choice → host
+`playerOverride` input → the saved player read from the live
 `SettingsStore` signal (Video.js as the last-resort default). The saved player
 is deliberately NOT a mount-time storage snapshot: persisting a different
 player — from the settings page or the command palette — re-applies to every
@@ -785,10 +787,11 @@ available only through the pre-existing playback metadata used by Retry, Copy
 URL, and explicit external-player actions; it is never copied from VHS error
 metadata.
 
-HLS.js errors cross one shared sanitizer boundary before HTML5 or ArtPlayer can
-emit a diagnostic. The boundary retains only allowlisted engine `type` and
-`details` identifiers, the final fatal/recoverable disposition, a stage derived
-from exact details (`manifest`, `level`, `segment`, `key`, `media`, or
+HLS.js errors cross the `@iptvnator/playback/util/hls-diagnostics` entry point
+before HTML5 or ArtPlayer can emit a diagnostic. The shared playback utility
+stays independent of the hls.js runtime. The sanitizer retains only allowlisted
+engine `type` and `details` identifiers, the final fatal/recoverable disposition,
+a stage derived from exact details (`manifest`, `level`, `segment`, `key`, `media`, or
 `unknown`), a structured failure kind, and a validated `response.code`.
 Recoverable events return no terminal diagnostic. Exact codec, decrypt/key
 system, network/timeout/HTTP, and media/mux evidence select the corresponding
@@ -988,6 +991,58 @@ action still copies the original stream URL and may include access credentials.
 Copy success/failure is announced accessibly; changing diagnostics refreshes the
 report and clears the prior result. The report contains source facts, not proof
 that a license, codec or stream is playable.
+
+### Silent audio notice
+
+Chromium has no AC-3, E-AC-3 or DTS decoder, and for native files (MKV, MP4)
+it drops such a track without an error: the picture plays and the sound is
+missing. That is not a terminal failure, so it gets no diagnostic and no
+overlay. `AudioDecodeNoticeDirective` (`appAudioDecodeNotice` on the Video.js,
+HTML5 and ArtPlayer engines in `WebPlayerViewComponent`) samples the engine's
+`<video>` once a second through `AudioDecodeWatch` and reads Chromium's
+`webkitAudioDecodedByteCount` / `webkitVideoDecodedByteCount`. The pure
+`evaluateAudioDecode()` in `@iptvnator/playback/util` reports missing audio
+after four seconds of advancing playback (paused time and seek jumps do not
+count) in which video bytes were decoded and not a single audio byte was.
+
+- One verdict per source: `currentSrc` identifies it, so a channel change on
+  the same element starts over, and a decoded audio byte settles it silently.
+- The counters keep counting on a muted element or at volume zero, so the
+  check reports decoding, not audibility; it never reads the volume.
+- A source with no audio track at all is indistinguishable from an
+  undecodable one. The message is therefore conditional ("if this video
+  should have sound").
+- Browsers without the counters (Firefox, Safari) stop the watch on the first
+  sample. Embedded MPV, external players and the Android TV native path are
+  not watched.
+
+The notice is an info toast from `NotificationService`. It is sticky and
+offers **Switch to Embedded MPV** only when three things hold:
+`RuntimeCapabilitiesService.supportsEmbeddedMpv`, a `supported` answer from
+`getEmbeddedMpvSupport()`, and `WebPlayerEmbeddedMpvMove.canMove()` for the
+view's playback. The last one fails for DASH and DRM sources, which hosts keep
+on Shaka engines, and while a host's `playerOverride` pins a player other
+than the saved one.
+The action switches this video only and leaves the saved `player` setting
+untouched: `WebPlayerEmbeddedMpvMove.selected` names Embedded MPV, which the
+view's engine choice reads ahead of the host `playerOverride`, until the
+playback session key changes (the next video, or a return to this one later)
+or the user saves a different player. In the same turn it clears a recovery
+switch's temporary player, so the mounted view swaps straight to Embedded
+MPV. A VOD continues from the engine's current time: the move hands that
+position to Embedded MPV as the `startTime` of this exact playback object,
+for the one Embedded MPV run the move starts. A later source never inherits
+it, and once the view has left Embedded MPV again a return through the
+settings starts like any other run; live playback starts at the live edge.
+Otherwise the toast suggests MPV or VLC and has no action; it shows in
+fullscreen too, since the app's `FullscreenOverlayContainer` hosts overlays.
+The toast is tied to its source through the `signal` notification option: a
+source change on the element or the engine's teardown aborts it, which
+dismisses the toast and disarms its action, so a later channel never shows a
+stale notice. The signal is checked again after the snack-bar chunk loads, so
+a notice aborted during that load never opens.
+`apps/web-e2e/src/web-player-audio-decode.e2e.ts` plays VP9 fixtures with
+E-AC-3 and with Opus audio and checks that only the first raises the notice.
 
 ## Recovery Recommendation Policy
 
@@ -1324,6 +1379,26 @@ The arguments apply only when IPTVnator spawns a new external player process. If
 MPV or VLC instance reuse is active and an existing process is reused, subsequent
 streams are loaded through MPV IPC or VLC RC commands and new process arguments
 are not re-applied until a fresh process starts.
+
+A fresh MPV process also gets `--hwdec=auto-safe` (`external-mpv-hwdec.ts`),
+because mpv's own default `hwdec=no` decodes in software: 100–330 mW more CPU
+per HD stream on Apple Silicon. The user's choice wins, since the command line
+would override the config file. IPTVnator adds nothing when:
+
+- the custom arguments carry `--hwdec`, `--hwdec=…` or `--no-hwdec`;
+- the `mpv.conf` mpv will read has a `hwdec`, `hwdec=…` or `no-hwdec` line.
+  That is the one in the `--config-dir=…` directory when the arguments give
+  one. Otherwise it is any of mpv's config locations: `MPV_HOME`,
+  `XDG_CONFIG_HOME/mpv` or `~/.config/mpv`, `~/.mpv`, `/etc/mpv`; on Windows,
+  `portable_config` beside `mpv.exe` and `%APPDATA%\mpv`;
+- the config cannot be read: under Flatpak, where mpv runs with the host's
+  config, or on Windows when a bare `mpv` is not found on `PATH`.
+
+`--no-config` reads no `mpv.conf`, so the default applies. Any `hwdec` line
+counts, a profile's included; `include`d files and configs under mpv's install
+prefix are not read. Kill switch: `IPTVNATOR_DISABLE_EXTERNAL_MPV_HWDEC=1` keeps
+mpv's default; remove it by 2027-03.
+
 If a private VLC RC command would exceed the `oldrc` input buffer, IPTVnator
 skips the queue commands and waits for the old process to exit before launching
 the full input in a new process.

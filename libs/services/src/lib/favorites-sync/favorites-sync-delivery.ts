@@ -1,6 +1,7 @@
 import { latestFavoriteBase } from './favorites-client-state';
 import {
     assertFavoriteState,
+    type FavoritePending,
     type FavoriteResult,
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import type { FavoritesSyncClient } from './favorites-sync-client';
@@ -25,14 +26,12 @@ export async function deliverFavorites(
     const generation = this.generation();
     const refused = new Set<string>();
     let failure: { error: unknown } | undefined;
+    let delivered = false;
     for (const intent of await this.store.pending()) {
         this.current(generation);
         if (
             refused.has(intent.address.scope) ||
-            intent.address.instanceId !== this.options.instanceId ||
-            intent.consentGeneration !== generation ||
-            this.contexts.get(intent.address.sourceId)?.sourceIncarnation !==
-                intent.address.sourceIncarnation
+            !deliverable(this, intent, generation)
         )
             continue;
         const before = await this.store.read(intent.address);
@@ -48,7 +47,13 @@ export async function deliverFavorites(
                 {
                     operation: 'favorites-apply',
                     favorite: {
-                        address: intent.address,
+                        address: {
+                            ...intent.address,
+                            sourceIncarnation:
+                                this.contexts.get(intent.address.sourceId)!
+                                    .serverIncarnation ??
+                                intent.address.sourceIncarnation,
+                        },
                         operation: intent.operation,
                     },
                 },
@@ -95,7 +100,24 @@ export async function deliverFavorites(
                 conflict: undefined,
             };
         });
+        delivered = true;
     }
-    this.options.changed();
+    // Only a receipt moves a record; skipped or parked intents show nothing new.
+    if (delivered) this.options.changed();
     if (failure) throw failure.error;
+}
+
+/** An intent this client may send now: same server, consent and source link. */
+function deliverable(
+    client: FavoritesSyncClient,
+    intent: FavoritePending,
+    generation: string
+): boolean {
+    const context = client.contexts.get(intent.address.sourceId);
+    return (
+        intent.address.instanceId === client.options.instanceId &&
+        !context?.unverified &&
+        intent.consentGeneration === generation &&
+        context?.sourceIncarnation === intent.address.sourceIncarnation
+    );
 }

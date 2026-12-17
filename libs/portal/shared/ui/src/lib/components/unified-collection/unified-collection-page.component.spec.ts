@@ -19,7 +19,6 @@ import {
     CollectionScope,
     FavoritesChannelSortMode,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
-    ScopeToggleService,
     UnifiedCollectionItem,
     WorkspaceViewCommandService,
     LiveLayoutSidebarStateService,
@@ -34,7 +33,7 @@ import {
     selectAllPlaylistsMeta,
     selectPlaylistsLoadingFlag,
 } from '@iptvnator/m3u-state';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { BehaviorSubject } from 'rxjs';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { COLLECTION_RELOAD_INDICATOR_DELAY_MS } from '@iptvnator/portal/shared/data-access';
@@ -288,11 +287,8 @@ describe('UnifiedCollectionPageComponent', () => {
                     },
                 },
                 {
-                    provide: ScopeToggleService,
-                    useValue: {
-                        getScope: jest.fn(() => signal<CollectionScope>('all')),
-                        setScope: jest.fn(),
-                    },
+                    provide: SettingsStore,
+                    useValue: { collectionScope: signal('switch') },
                 },
                 {
                     provide: UnifiedFavoritesDataService,

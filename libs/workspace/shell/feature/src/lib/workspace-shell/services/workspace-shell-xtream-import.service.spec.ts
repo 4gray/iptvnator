@@ -2,14 +2,15 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 
 describe('WorkspaceShellXtreamImportService', () => {
-    it('re-words the import overlay after a runtime language switch', () => {
+    it('re-words the import overlay after a runtime language switch', async () => {
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -34,6 +35,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                 { provide: WorkspaceShellRouteStateService, useValue: {} },
             ],
         });
+        await loadProvidedPortalStores({ xtream: true });
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
             WORKSPACE: { SHELL: { XTREAM_IMPORT_TITLE: 'Importing' } },
@@ -54,14 +56,13 @@ describe('WorkspaceShellXtreamImportService', () => {
     });
 
     describe('import overlay visibility', () => {
+        let preloadStore = true;
         const activeImportSessionId = signal<string | null>(null);
         const isImporting = signal(false);
-        const refreshPreparation = signal<{ playlistId: string } | null>(
-            null
-        );
+        const refreshPreparation = signal<{ playlistId: string } | null>(null);
         let service: WorkspaceShellXtreamImportService;
 
-        beforeEach(() => {
+        beforeEach(async () => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
             isImporting.set(false);
@@ -96,6 +97,9 @@ describe('WorkspaceShellXtreamImportService', () => {
                     },
                 ],
             });
+            if (preloadStore) {
+                await loadProvidedPortalStores({ xtream: true });
+            }
             service = TestBed.inject(WorkspaceShellXtreamImportService);
         });
 
@@ -109,6 +113,28 @@ describe('WorkspaceShellXtreamImportService', () => {
             jest.advanceTimersByTime(ms);
             TestBed.tick();
         }
+
+        describe('before the Xtream store has loaded', () => {
+            beforeAll(() => {
+                preloadStore = false;
+            });
+            afterAll(() => {
+                preloadStore = true;
+            });
+
+            it('shows nothing, then follows the store once it loads', async () => {
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+                advance(XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS);
+                expect(service.showXtreamImportOverlay()).toBe(false);
+                expect(service.isSourceBusy('portal-1')).toBe(false);
+
+                await loadProvidedPortalStores({ xtream: true });
+                advance(0);
+
+                expect(service.showXtreamImportOverlay()).toBe(true);
+            });
+        });
 
         it('never shows the overlay for a saved-catalog load that finishes quickly', () => {
             // A warm open: the session starts and only reads SQLite

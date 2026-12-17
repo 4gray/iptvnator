@@ -5,16 +5,12 @@ import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
-import {
-    StalkerPortalError,
-    StalkerStore,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerPortalError } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { WORKSPACE_CATEGORY_SORT_STORAGE_KEY } from '@iptvnator/portal/shared/util';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import {
-    XtreamContentLoadState,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XtreamContentLoadState } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import {
     ParentalLockService,

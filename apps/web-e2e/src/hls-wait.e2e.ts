@@ -49,6 +49,9 @@ for (const recovery of ['automatic', 'retry', 'legacy-fullscreen']) {
             .click();
         await page.locator('[data-test-id="channel-item"]').first().click();
         if (recovery === 'legacy-fullscreen') {
+            await expect(
+                page.locator('app-vjs-player .vjs-control-bar')
+            ).toHaveCSS('position', 'absolute');
             await page.locator('app-vjs-player .video-js').hover();
             await page.locator('.vjs-fullscreen-control').click();
         }

@@ -192,3 +192,48 @@ describe('TmdbCacheService (Electron bridge)', () => {
         await expect(service.clear()).resolves.toBeNull();
     });
 });
+
+describe('TmdbCacheService (Electron bridge failures)', () => {
+    const testWindow = window as unknown as { electron?: unknown };
+    const originalElectron = testWindow.electron;
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+        const reject = () =>
+            jest.fn().mockRejectedValue(new Error('synthetic failure'));
+        testWindow.electron = {
+            dbGetTmdbMetadata: reject(),
+            dbSetTmdbMetadata: reject(),
+            dbGetTmdbCacheStats: reject(),
+            dbClearTmdbMetadata: reject(),
+        };
+        warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        testWindow.electron = originalElectron;
+        warn.mockRestore();
+    });
+
+    it('logs every failed call under the TMDB scope and degrades', async () => {
+        const service = new TmdbCacheService();
+
+        await expect(service.get('movie', 'id:1', 'en-US')).resolves.toBeNull();
+        await expect(
+            service.set({
+                mediaType: 'movie',
+                lookupKey: 'id:1',
+                language: 'en-US',
+                tmdbId: 1,
+                payload: '{}',
+            })
+        ).resolves.toBeUndefined();
+        await expect(service.getStats()).resolves.toBeNull();
+        await expect(service.clear()).resolves.toBeNull();
+
+        expect(warn).toHaveBeenCalledTimes(4);
+        for (const call of warn.mock.calls) {
+            expect(call[0]).toBe('[TMDB]');
+        }
+    });
+});

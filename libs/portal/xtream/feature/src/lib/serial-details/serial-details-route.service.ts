@@ -2,7 +2,11 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { isProviderOnlyDetailState } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    createXtreamDetailsInitGate,
+    isXtreamDetailsIdle,
+} from '../xtream-details-init-gate';
 import { SerialDetailsPlaybackService } from './serial-details-playback.service';
 
 /**
@@ -15,8 +19,10 @@ export class SerialDetailsRouteService {
     private readonly route = inject(ActivatedRoute);
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(SerialDetailsPlaybackService);
-    /** `playlistId:categoryId:serialId` of the last initialized view */
-    private readonly lastInitKey = signal<string | null>(null);
+    /** Gates (re)init on `playlistId:categoryId:serialId`. */
+    private readonly shouldInit = createXtreamDetailsInitGate();
+    /** The retry also ended without details: show an error, not the skeleton. */
+    readonly detailsStalled = signal(false);
 
     /**
      * Reactive route params: the component is reused when navigating
@@ -43,12 +49,27 @@ export class SerialDetailsRouteService {
         }
 
         const initKey = `${playlistId}:${categoryId}:${serialId}`;
-        if (this.lastInitKey() === initKey) {
+        const decision = this.shouldInit(
+            initKey,
+            isXtreamDetailsIdle(this.xtreamStore)
+        );
+        this.detailsStalled.set(decision === 'stalled');
+        if (decision !== 'init') {
             return;
         }
-        this.lastInitKey.set(initKey);
 
         this.playback.resetForNewSeries();
+        this.initializeSerialDetails(playlistId, categoryId, serialId);
+    }
+
+    /** Requests the addressed series again from the error state. */
+    retry(): void {
+        const playlistId = this.xtreamStore.currentPlaylist()?.id;
+        const { categoryId, serialId } = this.params();
+        if (!playlistId || !serialId) {
+            return;
+        }
+        this.detailsStalled.set(false);
         this.initializeSerialDetails(playlistId, categoryId, serialId);
     }
 

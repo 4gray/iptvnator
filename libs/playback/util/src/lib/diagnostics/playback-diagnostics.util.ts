@@ -12,7 +12,6 @@ import type {
     VhsPlaybackEvidence,
 } from './playback-diagnostics.model';
 import { PlaybackDiagnosticCode as DiagnosticCode } from './playback-diagnostics.model';
-import { HlsPlaybackDisposition } from './playback-diagnostics.model';
 import {
     MpegTsPlaybackEngineDetails,
     MpegTsPlaybackFailure,
@@ -22,13 +21,11 @@ import {
     VhsPlaybackEngineType,
     VhsPlaybackMediaErrorCode,
 } from './playback-diagnostics.model';
-import { getHlsPlaybackDiagnosticCode } from './hls-playback-evidence.util';
 import { isBrowserAccessFailure } from './playback-error-patterns.util';
 import { isLikelyContainerIssue } from './playback-media-source.util';
 import { createVhsPlaybackEvidence } from './vhs-playback-evidence.util';
 
 export * from './playback-diagnostics.model';
-export { createHlsPlaybackEvidence } from './hls-playback-evidence.util';
 export { createMpegTsPlaybackEvidence } from './mpegts-playback-evidence.util';
 export { createVhsPlaybackEvidence } from './vhs-playback-evidence.util';
 export {
@@ -139,23 +136,6 @@ export function classifyVhsPlaybackIssue(
                 : undefined,
         httpStatus: evidence.httpStatus,
         vhs: evidence,
-    });
-}
-
-export function classifyHlsPlaybackIssue(
-    evidence: HlsPlaybackEvidence,
-    metadata: PlaybackSourceMetadata
-): PlaybackDiagnostic | null {
-    if (evidence.disposition === HlsPlaybackDisposition.Recoverable) {
-        return null;
-    }
-
-    return createPlaybackDiagnostic({
-        code: getHlsPlaybackDiagnosticCode(evidence),
-        source: DiagnosticSource.Hls,
-        metadata,
-        httpStatus: evidence.httpStatus,
-        hls: evidence,
     });
 }
 

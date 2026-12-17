@@ -80,7 +80,9 @@ publishes the results together. A failed session waits for every sibling
 category request to settle before releasing its busy hold and cleaning up.
 
 Content initialization runs one sequential import sequence for enabled live,
-VOD and series types, in that order. Each type persists completion before
+VOD and series types, in that order, except that the route session passes the
+section on screen (`initializeContent(firstType)`) and that type goes first, so
+its first page does not wait for the others. Each type persists completion before
 publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
@@ -1049,7 +1051,9 @@ playing channel replaces that entry in the saved queue and preserves its order.
 
 Xtream supplies full schedules per stream. The guide starts with the rendered
 rows, shares in-flight work and a bounded five-minute in-memory cache, and
-limits request concurrency. Switching channels from the guide uses that
+limits request concurrency. Schedule identity includes the name used for XMLTV
+recovery, so category copies with different recovery names keep separate cached
+schedules and search attempts. Switching channels from the guide uses that
 same schedule for the player panel. The grid releases rows outside its rendered range
 and buffer. Rendered rows and the playing stream's dock revalidate after their
 schedules expire, even if the playing row is outside the current scope. The
@@ -1526,14 +1530,21 @@ duplicate guard, queued choice), `serial-details-playback.service.spec.ts`
 while a launch is pending) and, for the external-player and reset rows,
 `libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts`.
 
-## Framework-free TV catalog recency
+## Catalog order and recency
 
-The provider client entrypoint exports `xtreamCatalogTimestamp` for the TV
-adapter. It uses the shared recently-added epoch validator, accepts ISO provider
-dates, and falls back to `last_modified` for series without a usable `added`
-value. It does not infer addition time from release dates or IDs. TV applies
-this timestamp before client pagination; see [TV application](tv-application.md).
-The Angular selection store's sort behavior is unchanged.
+Desktop, web, and TV Xtream movie and series catalogs offer Provider order
+and default to Date added (latest first). The API-backed catalogs keep response
+order. The desktop SQLite importer writes rows in that order, so the desktop
+catalog can recover it from local row IDs even when the cache is read by date.
+Titles with the same date keep the provider order.
+
+The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
+and falls back to `last_modified` for series without a usable `added` value.
+TV applies it before client pagination. Desktop and web catalog rows keep
+the timestamp in milliseconds as `catalog_added`, with zero for an undated
+item. The dashboard continues to rank by its legacy `added` field. Desktop
+caches from before the change use the existing date until a catalog refresh.
+See [TV application](tv-application.md).
 
 
 ## Optional shared favorites

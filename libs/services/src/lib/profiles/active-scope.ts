@@ -15,6 +15,26 @@ export class ProfileStateUnavailableError extends Error {
     }
 }
 
+const refusalListeners = new Set<() => void>();
+
+/** Tells `listener` whenever a profile's state is refused for lack of its sync (the app turns it into a prompt). */
+export function onProfileStateRefused(listener: () => void): () => void {
+    refusalListeners.add(listener);
+    return () => refusalListeners.delete(listener);
+}
+
+/** The error to throw when a write has nowhere to go, after telling the listeners. */
+export function refuseProfileState(): ProfileStateUnavailableError {
+    for (const listener of refusalListeners) {
+        try {
+            listener();
+        } catch {
+            // A broken prompt must not turn a refused write into a crash.
+        }
+    }
+    return new ProfileStateUnavailableError();
+}
+
 /** Whose personal state this device reads and writes; `'shared'` until a profile is chosen. */
 export const activePersonalScope = (): PersonalScope => untracked(active);
 export const setActivePersonalScope = (scope: PersonalScope): void => {

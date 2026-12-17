@@ -80,6 +80,14 @@ export interface EpgGuideSource {
     readonly scopes: Signal<EpgGuideScope[]>;
     readonly scopeId: Signal<string>;
     setScope(id: string): void;
+    /**
+     * Logo to render for a row, when it can change after `channels()` was
+     * built (e.g. guide icons that arrive with the visible window). Reads
+     * signals, so the row re-renders alone; `channels()` keeps its
+     * identity and the loaded programmes stay valid. Falls back to
+     * `EpgGuideChannel.logoUrl` when absent.
+     */
+    channelLogo?(channel: EpgGuideChannel): string | null;
     /** Programmes overlapping the window, keyed by `EpgGuideChannel.id`. */
     loadPrograms(range: EpgGuideWindow): Promise<Map<string, EpgProgram[]>>;
     /** An already fetched schedule for the active row when its own read failed. */

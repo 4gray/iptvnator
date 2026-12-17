@@ -1,8 +1,12 @@
 import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
-import { historyEnabled } from './history-consent';
-import { loadHistoryRuntime } from './history-sync.providers';
-import { favoritesEnabled } from './favorites-consent';
-import { loadFavoritesRuntime } from './favorites-sync.providers';
+import {
+    historyEnabled,
+    loadHistoryRuntime,
+    favoritesEnabled,
+    loadFavoritesRuntime,
+    activityEnabled,
+    loadActivityRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 import { EnvironmentInjector, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { Router } from '@angular/router';
@@ -10,8 +14,6 @@ import { firstValueFrom } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistsService } from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
-import { activityEnabled } from './activity-consent';
-import { loadActivityRuntime } from './activity-sync.providers';
 
 export function initializeSourceSync(): Promise<void> {
     const store = inject(Store);

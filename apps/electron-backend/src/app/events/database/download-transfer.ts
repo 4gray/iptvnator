@@ -43,6 +43,9 @@ import {
     isRetainableNetworkCode,
     TruncatedTransferError,
 } from './download-transfer-errors';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export {
     describeError,
@@ -109,15 +112,15 @@ export async function transferToPartialFile(
     const restartFromScratch = async (
         reason: string
     ): Promise<TransferProgress> => {
-        console.warn(
-            `[Downloads] Restarting ${reservation.filename} from the beginning (${reason})`
+        logger.warn(
+            `Restarting ${reservation.filename} from the beginning (${reason})`
         );
         task.transferRestarts = (task.transferRestarts ?? 0) + 1;
         await truncate(reservation.partialPath, 0);
         return transferToPartialFile(db, task, reservation, false);
     };
 
-    console.log(`[Downloads] Started: ${reservation.filename}`);
+    logger.info(`Started: ${reservation.filename}`);
     let response: Awaited<
         ReturnType<typeof requestWithValidatedRedirects<Readable>>
     >;
@@ -321,7 +324,7 @@ export async function transferToPartialFile(
             bytesDownloaded: Math.max(bytesDownloaded, progressFloor),
             totalBytes: provenTotal(),
         }).catch((error) => {
-            console.error('[Downloads] Failed to persist progress:', error);
+            logger.error('Failed to persist progress:', error);
         });
     });
 

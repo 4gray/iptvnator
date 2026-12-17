@@ -30,7 +30,7 @@
                     templateCacheSize: 0
                 "
                 [name]="item.title || item.name || ''"
-                [logo]="item.stream_icon ?? item.poster_url"
+                [logo]="logoFor(item)"
                 [selected]="
                     xtreamStore.selectedItem()?.xtream_id === item.xtream_id
                 "

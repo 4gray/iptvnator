@@ -26,7 +26,7 @@ import {
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
 import {
-    AgeRatingChipComponent,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionSkeletonComponent,
@@ -34,7 +34,6 @@ import {
     DetailCreditsComponent,
     DetailMetaTemplateDirective,
     DetailTagsTemplateDirective,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -82,10 +81,10 @@ import {
     normalizeStalkerEntityId,
     normalizeStalkerVodDetailsItem,
     StalkerSelectedVodItem,
-    StalkerStore,
     StalkerEpisodeResolver,
     StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     AutoplayStreakService,
     buildUpNextRailItems,
@@ -151,7 +150,7 @@ interface StalkerSeriesPlaybackRequestContext {
     styleUrls: ['../styles/detail-view.scss'],
     imports: [
         FavoritesButtonComponent,
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionSkeletonComponent,
@@ -159,7 +158,6 @@ interface StalkerSeriesPlaybackRequestContext {
         DetailCreditsComponent,
         DetailMetaTemplateDirective,
         DetailTagsTemplateDirective,
-        MetaChipComponent,
         PortalDetailShellComponent,
         SimilarRailComponent,
         VodMoreMenuComponent,
@@ -411,6 +409,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     readonly isSerialSeasonsLoading = this.stalkerStore.isSerialSeasonsLoading;
 
     private readonly profileSwitched = () => {
+        this.seasonContainerRef()?.cancelRandomEpisode();
         this.launchQueue.retire();
         this.closeInlinePlayer();
         this.pendingStart.set(null);
@@ -962,6 +961,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
     }
 
+    onEpisodePanelSeasonSelected(seasonKey: string): void {
+        this.seasonContainerRef()?.cancelRandomEpisode();
+        this.onSeasonSelected(seasonKey);
+    }
+
     private readonly vodSeasonLoader = new StalkerVodSeasonEpisodeLoader({
         seasons: this.vodSeriesSeasons,
         ownerKey: () => this.seriesPlaybackOwnerKey(),
@@ -1008,6 +1012,8 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         autoplaySignal?: AbortSignal
     ) {
         if (autoplaySignal?.aborted) return;
+        // A newer playback intent wins before any queued start or hydration.
+        this.seasonContainerRef()?.cancelRandomEpisode();
         if (this.startPending()) this.autoplayStreak.cancelAutoplay();
         if (this.seasonWatchBatchRunning()) {
             // The batch rewrites the very rows a start resumes from: the
@@ -1102,7 +1108,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         }
 
         if (quickStart.lazySeason) {
+            this.seasonContainerRef()?.cancelRandomEpisode();
             const owner = this.seriesPlaybackOwnerKey();
+            const shuffleVersion =
+                this.seasonContainerRef()?.randomEpisode.requestVersion() ?? 0;
             const profile = capturePersonalScopeGuard();
             const current = () => {
                 try {
@@ -1110,7 +1119,11 @@ export class StalkerSeriesViewComponent implements OnDestroy {
                 } catch {
                     return false;
                 }
-                return this.seriesPlaybackOwnerKey() === owner;
+                return (
+                    this.seriesPlaybackOwnerKey() === owner &&
+                    (this.seasonContainerRef()?.randomEpisode.requestVersion() ??
+                        0) === shuffleVersion
+                );
             };
             await this.loadAndPlayVodSeriesSeason(
                 quickStart.lazySeason,

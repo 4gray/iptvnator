@@ -8,6 +8,9 @@ import {
 } from './download-catchup-journal';
 import { removeJournaledCatchupPartial } from './download-catchup-removal';
 import type { DownloadsDatabase } from './download-task';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /** Restore a proven final before a user request can detach it or transfer again. */
 export async function recoverStoredCatchupCompletion(
@@ -29,10 +32,7 @@ export async function recoverStoredCatchupCompletion(
             if (proof) recordArchiveCleanupPath(db, item.id, proof, path);
         });
     } catch (error) {
-        console.error(
-            '[Downloads] Retaining recovered archive cleanup for retry:',
-            error
-        );
+        logger.error('Retaining recovered archive cleanup for retry:', error);
     }
     if (verifiedArchiveSize(item.filePath, proof) !== size) return false;
     const result = await db

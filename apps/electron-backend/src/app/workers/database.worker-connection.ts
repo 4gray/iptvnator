@@ -1,8 +1,12 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import * as schema from '@iptvnator/shared/database/schema';
-import { registerEpgTimestampFunction } from '@iptvnator/shared/database/epg-time';
+import {
+    registerEpgChannelKeyFoldFunction,
+    registerEpgTimestampFunction,
+} from '@iptvnator/shared/database/epg-time';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import { parentPort, workerData } from 'worker_threads';
+import { resolveWorkerBusyTimeoutMs } from './database-worker-busy-timeout';
 import type { AppDatabase } from '../database/database.types';
 import {
     getNativeModuleSearchPaths,
@@ -71,6 +75,23 @@ export function getWorkerSqlite(): BetterSqlite3.Database {
     return sqlite;
 }
 
+/**
+ * Refreshes SQLite's query-planner statistics after bulk catalog mutations so
+ * queries on freshly imported portals pick category-driven plans immediately
+ * instead of waiting for app shutdown. Advisory only — never fails the caller.
+ */
+export function optimizeWorkerDatabase(): void {
+    if (!sqlite || isEpgSearchWorker) {
+        return;
+    }
+
+    try {
+        sqlite.pragma('optimize');
+    } catch {
+        // Advisory only; never block or fail a completed catalog mutation.
+    }
+}
+
 // IPTVNATOR_PERF_CAPTURE=1 with IPTVNATOR_PERF_COUNT_SQL=1 only: the main
 // process keeps the running total.
 const sqlStatementCount = isSqlStatementCountEnabled()
@@ -106,12 +127,15 @@ export async function getWorkerDatabase(): Promise<AppDatabase> {
         countSqlStatementExecutions(sqlite, sqlStatementCount.record);
     }
     registerEpgTimestampFunction(sqlite);
+    registerEpgChannelKeyFoldFunction(sqlite);
     sqlite.pragma('foreign_keys = ON');
     if (!isEpgSearchWorker) {
         sqlite.pragma('journal_mode = WAL');
         sqlite.pragma('synchronous = NORMAL');
     }
-    sqlite.pragma('busy_timeout = 5000');
+    sqlite.pragma(
+        `busy_timeout = ${resolveWorkerBusyTimeoutMs(isEpgSearchWorker)}`
+    );
     sqlite.pragma('cache_size = -64000');
     sqlite.pragma(isEpgSearchWorker ? 'temp_store = FILE' : 'temp_store = MEMORY');
     sqlite.pragma('mmap_size = 268435456');

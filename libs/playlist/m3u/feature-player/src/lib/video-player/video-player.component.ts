@@ -46,6 +46,7 @@ import {
     EpgGuideNowPlayingComponent,
     EpgListViewComponent,
     EpgProgramActivationEvent,
+    EpgPanelTimelineComponent,
     EpgTimelineComponent,
     EpgTimelineEmptyReason,
     getTodayEpgDateKey,
@@ -53,7 +54,7 @@ import {
     restoreEpgGuideDockCollapsed,
     shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
-import { EpgService } from '@iptvnator/epg/data-access';
+import { EpgService, pickChannelLogo } from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
@@ -153,6 +154,10 @@ import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.serv
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
+import { createM3uPanelTimeline } from './m3u-panel-timeline';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player');
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -211,6 +216,7 @@ function isInsideScrollableRegion(
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
+        EpgPanelTimelineComponent,
         EpgTimelineComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
@@ -336,6 +342,29 @@ export class VideoPlayerComponent
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly guideSource = inject(M3uEpgGuideSourceService);
+    private readonly fullscreenTimelineTemplate =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>(
+            'fullscreenTimeline'
+        );
+    readonly panelTimeline = createM3uPanelTimeline({
+        // The list removes locked and hidden groups itself; the timeline
+        // gets the same rows so a locked group never shows up here.
+        channels: computed(() =>
+            this.filterVisibleChannels(this.fullscreenPanelChannels())
+        ),
+        activeChannel: computed(() => this.activeChannel()),
+        stripCountryPrefix: computed(() =>
+            this.settingsStore.stripCountryPrefix?.()
+        ),
+        guideSource: this.guideSource,
+        store: this.store,
+    });
+    /** FULLSCREEN_CHANNEL_PANEL: the panel's channels as a programme timeline. */
+    readonly timelineTemplate = computed(() =>
+        this.panelTemplate() && this.supportsEpg
+            ? (this.fullscreenTimelineTemplate() ?? null)
+            : null
+    );
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
@@ -343,11 +372,14 @@ export class VideoPlayerComponent
         () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
     );
     private readonly visibilityRevision$ = toObservable(
-        computed(() => [
-            this.parentalLock.version?.() ?? 0,
-            this.parentalLock.withholdsEverything?.() ?? false,
-            this.hiddenGroupTitleSet(),
-        ] as const)
+        computed(
+            () =>
+                [
+                    this.parentalLock.version?.() ?? 0,
+                    this.parentalLock.withholdsEverything?.() ?? false,
+                    this.hiddenGroupTitleSet(),
+                ] as const
+        )
     );
 
     /** Rows the guide may show: live channels outside locked or hidden groups. */
@@ -505,8 +537,12 @@ export class VideoPlayerComponent
         ),
         { initialValue: '' }
     );
-    readonly timelineChannelLogo = computed(
-        () => this.activeChannel()?.tvg?.logo?.trim() || this.epgChannelLogo()
+    readonly timelineChannelLogo = computed(() =>
+        pickChannelLogo(
+            this.activeChannel()?.tvg?.logo,
+            this.epgChannelLogo(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        )
     );
     private readonly epgNowMs = signal(Date.now());
     readonly playbackChannel = computed<Channel | null>(() => {
@@ -1140,7 +1176,7 @@ export class VideoPlayerComponent
                     );
                 },
                 error: (err) => {
-                    console.error('Error changing channel:', err);
+                    logger.error('Error changing channel:', err);
                 },
             });
     }

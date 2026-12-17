@@ -122,11 +122,16 @@ export function emitAndroidPlaybackUpdates(
 }
 
 /** Parse, settle and emit one native result while retaining its current launch owner. */
+export type AndroidPlaybackEvents = Omit<
+    Parameters<typeof emitAndroidPlaybackUpdates>[2],
+    'isCurrent'
+>;
+
 export function createAndroidPlaybackResultListener(
     current: () => AndroidPlaybackSession | null,
     update: (session: AndroidPlaybackSession) => void,
     unavailable: () => void,
-    events: Omit<Parameters<typeof emitAndroidPlaybackUpdates>[2], 'isCurrent'>
+    events: AndroidPlaybackEvents
 ): (event: Event) => void {
     return (event) => {
         const session = current();

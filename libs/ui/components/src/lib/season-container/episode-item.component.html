@@ -7,7 +7,7 @@
     class="episode-item__target"
     data-testid="episode-play-target"
     [attr.aria-label]="
-        ('XTREAM.PLAY_EPISODE' | translate: { episode: item.episode_num }) +
+        ('XTREAM.PLAY_EPISODE' | translate: { episode: displayNumber() }) +
         ': ' +
         item.title
     "
@@ -23,7 +23,7 @@
         } @else if (bare() && playing()) {
             <mat-icon class="episode-item__number-icon">equalizer</mat-icon>
         } @else {
-            {{ item.episode_num }}
+            {{ displayNumber() }}
         }
     </span>
 }
@@ -43,7 +43,7 @@
             />
         }
         @if (layout() === 'grid') {
-            <span class="episode-item__chip">{{ item.episode_num }}</span>
+            <span class="episode-item__chip">{{ displayNumber() }}</span>
         }
         @if (watched()) {
             <span
@@ -100,6 +100,7 @@
                 </span>
             }
         }
+        <ng-content select="[episodeItemMeta]" />
     </div>
     @if (!bare() && details?.plot) {
         <p class="episode-item__description">{{ details?.plot }}</p>
@@ -107,29 +108,31 @@
 </div>
 
 <div class="episode-item__actions">
-    <button
-        type="button"
-        class="episode-item__action episode-item__watched-toggle"
-        data-testid="episode-watched-toggle"
-        [class.episode-item__watched-toggle--watched]="watched()"
-        [class.episode-card__watched-toggle--watched]="watched()"
-        [attr.aria-pressed]="watched()"
-        [attr.aria-label]="
-            (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
-                | translate
-        "
-        [matTooltip]="
-            (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
-                | translate
-        "
-        (click)="watchedToggled.emit($event)"
-    >
-        <mat-icon>{{
-            watched() ? 'check_circle' : 'check_circle_outline'
-        }}</mat-icon>
-    </button>
-    @if (downloadPresenter.presentationVisible()) {
-        @let download = downloadPresenter.rowFor(item).presentation;
+    @if (showWatchedToggle()) {
+        <button
+            type="button"
+            class="episode-item__action episode-item__watched-toggle"
+            data-testid="episode-watched-toggle"
+            [class.episode-item__watched-toggle--watched]="watched()"
+            [class.episode-card__watched-toggle--watched]="watched()"
+            [attr.aria-pressed]="watched()"
+            [attr.aria-label]="
+                (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
+                    | translate
+            "
+            [matTooltip]="
+                (watched() ? 'XTREAM.MARK_UNWATCHED' : 'XTREAM.MARK_WATCHED')
+                    | translate
+            "
+            (click)="watchedToggled.emit($event)"
+        >
+            <mat-icon>{{
+                watched() ? 'check_circle' : 'check_circle_outline'
+            }}</mat-icon>
+        </button>
+    }
+    @if (downloadPresenter?.presentationVisible()) {
+        @let download = downloadPresenter!.rowFor(item).presentation;
         @let downloadLabel =
             download.action === 'play'
                 ? ('DOWNLOADS.PLAY_LOCAL' | translate) + ': ' + item.title
@@ -145,18 +148,19 @@
             [attr.data-test-id]="'episode-download-' + item.id"
             [attr.aria-label]="downloadLabel"
             [matTooltip]="downloadLabel"
-            (click)="downloadPresenter.runEpisodeAction($event, item)"
+            (click)="downloadPresenter!.runEpisodeAction($event, item)"
         >
             <mat-icon>{{ download.icon }}</mat-icon>
         </button>
     }
+    <ng-content select="[episodeItemActions]" />
     <button
         type="button"
         class="episode-item__action"
         data-testid="episode-more-button"
         [attr.aria-label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
         [matTooltip]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
-        [matMenuTriggerFor]="episodeMenu"
+        [matMenuTriggerFor]="moreMenu() ?? episodeMenu"
         (click)="$event.stopPropagation()"
     >
         <mat-icon>more_horiz</mat-icon>
@@ -174,13 +178,18 @@
                 }}</span>
             </button>
         }
-        <button
-            mat-menu-item
-            data-testid="episode-info-button"
-            (click)="infoRequested.emit($event)"
-        >
-            <mat-icon>info_outline</mat-icon>
-            <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>
-        </button>
+        @if (showInfoAction()) {
+            <button
+                mat-menu-item
+                data-testid="episode-info-button"
+                (click)="infoRequested.emit($event)"
+            >
+                <mat-icon>info_outline</mat-icon>
+                <span>{{ 'PORTALS.EPISODE_INFO' | translate }}</span>
+            </button>
+        }
     </mat-menu>
+    <!-- A host's own "…" menu (see moreMenu): kept inside the item so the
+         list's sibling selectors still see adjacent items. -->
+    <ng-content select="[episodeItemMenu]" />
 </div>

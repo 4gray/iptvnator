@@ -99,7 +99,6 @@ export type VideoJsPlayer = Omit<
     }) => void;
     /** Registered by the videojs-contrib-quality-levels plugin import. */
     qualityLevels?: () => VideoJsQualityLevelList | null;
-    aspectRatioPanel?: () => void;
     audioTracks: () => VideoJsAudioTrackList | null;
     textTracks: () => VideoJsTextTrackList | null;
     tech: (options?: unknown) => VideoJsTech | null;

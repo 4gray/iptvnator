@@ -4,7 +4,7 @@ import {
     PlayerContentInfo,
     readExternalPlayerErrorCode,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     externalPlayerProcessTeardownGate,
     hasExited,
@@ -16,6 +16,8 @@ import {
 import { sendMpvCommand, type MpvIpcCommandOptions } from './mpv-ipc-command';
 import { markMpvOpened, publishMpvMediaOutcome } from './mpv-ipc-playback';
 import { MpvHttpOverrides, type MpvHttpOptions } from './mpv-http-options';
+
+const logger = createLogger('MPV');
 
 /**
  * The per-file start of a reuse load: the requested offset, else zero. A
@@ -370,7 +372,7 @@ export class MpvReusableProcess {
                 return current;
             }
             if (httpOverrides) {
-                console.error(
+                logger.error(
                     'Failed to send command to existing MPV:',
                     redactSensitiveData(error)
                 );

@@ -75,8 +75,8 @@ export class SecondStreamPickerRequest {
                 SecondStreamSelection
             >(SecondStreamPickerComponent, {
                 ...dialogSize('lg'),
-                width: '820px',
-                height: 'min(780px, calc(100dvh - 32px))',
+                width: '1040px',
+                height: 'min(760px, calc(100dvh - 32px))',
                 ariaModal: true,
                 autoFocus: 'input[type="search"]',
                 restoreFocus: false,

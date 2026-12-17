@@ -1,4 +1,7 @@
 import type { ReservedPartialDownloadFile } from './download-file-path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /**
  * Validates the response to a resume request. Returns the offset the transfer
@@ -20,8 +23,8 @@ export function validateResumeResponse(
         // Either the server ignored Range or If-Range detected that the
         // remote entity changed. The retained partial is unusable either way,
         // so restart from byte zero instead of failing the download.
-        console.warn(
-            `[Downloads] Restarting ${reservation.filename} from the beginning (resume request answered with HTTP ${status})`
+        logger.warn(
+            `Restarting ${reservation.filename} from the beginning (resume request answered with HTTP ${status})`
         );
         return 0;
     }

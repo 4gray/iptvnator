@@ -67,6 +67,37 @@ interface HistoryCandidate {
     readonly series?: HistorySeries;
 }
 
+/** Episode-keyed history rows shown under their series, by shown item. */
+const historyRows = new WeakMap<UnifiedCollectionItem, UnifiedCollectionItem>();
+
+/**
+ * The history row behind a Watched title. An old row that names an episode
+ * shows under its series' identity; removing it must name the row itself.
+ */
+export function watchedHistoryRow(
+    item: UnifiedCollectionItem
+): UnifiedCollectionItem {
+    return historyRows.get(item) ?? item;
+}
+
+function seriesShownAs(
+    item: UnifiedCollectionItem,
+    parentId: number
+): UnifiedCollectionItem {
+    // The row's content ID and identity name the episode; drop them so a
+    // favorite or list resolves the parent series by its provider ID.
+    const shown: UnifiedCollectionItem = {
+        ...item,
+        contentId: undefined,
+        favoriteId: undefined,
+        xtreamIdentity: undefined,
+        xtreamId: parentId,
+        uid: buildXtreamCollectionUid(item.playlistId, 'series', parentId),
+    };
+    historyRows.set(shown, item);
+    return shown;
+}
+
 function watchedCandidates(
     items: readonly UnifiedCollectionItem[],
     playback: DashboardPlaybackPositionMaps,
@@ -152,15 +183,7 @@ function watchedCandidates(
         candidates.push({
             item:
                 item.sourceType === 'xtream' && parentId !== id
-                    ? {
-                          ...item,
-                          xtreamId: parentId,
-                          uid: buildXtreamCollectionUid(
-                              item.playlistId,
-                              'series',
-                              parentId
-                          ),
-                      }
+                    ? seriesShownAs(item, parentId)
                     : item,
             series: { request, newest, positions, checkOtherCatalogs },
         });

@@ -3,11 +3,11 @@ import {
     Component,
     computed,
     input,
+    OnInit,
     output,
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { Params, RouterLink } from '@angular/router';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     foldSearchText,
@@ -15,8 +15,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { SPINNER_DIAMETERS, StateViewComponent } from '@iptvnator/ui/state';
 import { TranslatePipe } from '@ngx-translate/core';
+import { CollectionItemActionsComponent } from '../collection-item-actions/collection-item-actions.component';
 import { ContentCardComponent } from '../content-card/content-card.component';
-import { ContentRailShellComponent } from '../content-rail-shell/content-rail-shell.component';
+import { createFavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-lists-view';
 
 @Component({
     selector: 'app-watched-history',
@@ -25,30 +26,43 @@ import { ContentRailShellComponent } from '../content-rail-shell/content-rail-sh
     styleUrl: './watched-history.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        CollectionItemActionsComponent,
         ContentCardComponent,
-        ContentRailShellComponent,
         MatButton,
         MatProgressSpinner,
-        RouterLink,
         StateViewComponent,
         TranslatePipe,
     ],
 })
-export class WatchedHistoryComponent {
-    readonly expanded = input(false);
+export class WatchedHistoryComponent implements OnInit {
     readonly items = input.required<readonly UnifiedCollectionItem[]>();
     readonly searchTerm = input('');
     readonly loading = input(false);
     readonly hasMore = input(false);
-    readonly scopeLabel = input('');
-    readonly seeAllQueryParams = input<Params | null>(null);
+    /** Favorite state and the favorite-first step for the poster menu. */
+    readonly favoriteUids = input<ReadonlySet<string>>(new Set());
+    readonly ensureFavorite = input<
+        ((item: UnifiedCollectionItem) => Promise<boolean>) | null
+    >(null);
 
     readonly itemSelected = output<UnifiedCollectionItem>();
-    readonly seeAllActivated = output<void>();
     readonly loadMoreRequested = output<void>();
+    readonly removeItem = output<UnifiedCollectionItem>();
+    readonly favoriteToggled = output<UnifiedCollectionItem>();
 
-    protected readonly historyLink = ['/workspace', 'global-recent'];
     protected readonly SPINNER_DIAMETERS = SPINNER_DIAMETERS;
+    /** "Add to list" in the poster menu, as on Recently viewed. */
+    protected readonly lists = createFavoriteVodListsView({
+        enabled: computed(() => true),
+        rail: computed(() => false),
+        contentType: computed(() => 'movie' as const),
+        items: computed(() => [...this.items()]),
+    });
+
+    ngOnInit(): void {
+        void this.lists.load();
+    }
+
     protected readonly normalizedSearch = computed(() =>
         foldSearchText(this.searchTerm().trim())
     );
@@ -70,17 +84,5 @@ export class WatchedHistoryComponent {
             )
             ? 'series'
             : item.contentType;
-    }
-
-    protected onSeeAll(event: MouseEvent): void {
-        if (
-            event.button === 0 &&
-            !event.ctrlKey &&
-            !event.metaKey &&
-            !event.shiftKey &&
-            !event.altKey
-        ) {
-            this.seeAllActivated.emit();
-        }
     }
 }

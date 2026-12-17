@@ -1,3 +1,4 @@
+import type { VideoFitMode } from './video-fit';
 import type { PlayerControlsCommands } from './player-controls.model';
 
 export interface MenuSelectionDeps {
@@ -34,6 +35,10 @@ export class ControlsMenuSelection {
 
     speed(value: number): void {
         this.apply((c) => c.setPlaybackSpeed(value));
+    }
+
+    videoFit(mode: VideoFitMode): void {
+        this.apply((c) => c.setVideoFit(mode));
     }
 
     aspect(value: string): void {

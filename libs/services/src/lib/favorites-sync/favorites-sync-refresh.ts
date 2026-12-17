@@ -24,6 +24,11 @@ export async function refreshFavorites(
     const source = await client.context(sourceId, generation);
     let cursor: string | undefined;
     const seen = new Set<string>();
+    // A poll that returns what this renderer already saw stays silent.
+    // Compared per client, not against the store: another window sharing
+    // it may have mirrored the change first.
+    const polled: unknown[] = [source];
+    let changed = false;
     do {
         const page = (await client.request(
             {
@@ -36,14 +41,21 @@ export async function refreshFavorites(
         )) as FavoriteList;
         if (!Array.isArray(page.entries))
             throw new Error('Invalid favorite list');
+        polled.push(page.entries);
         for (const entry of page.entries) {
-            const address = parseFavoriteAddress(entry.address);
+            const remote = parseFavoriteAddress(entry.address);
+            const address = {
+                ...remote,
+                sourceIncarnation: source.sourceIncarnation,
+            };
             assertFavoriteState(entry.state);
             if (
                 address.instanceId !== client.options.instanceId ||
                 address.scope !== client.scope ||
                 address.sourceId !== sourceId ||
-                address.sourceIncarnation !== source.sourceIncarnation ||
+                source.unverified ||
+                remote.sourceIncarnation !==
+                    (source.serverIncarnation ?? source.sourceIncarnation) ||
                 address.content.provider !== source.provider
             )
                 throw new Error('Favorite scope mismatch');
@@ -56,18 +68,23 @@ export async function refreshFavorites(
                     throw new FavoriteSupersededError();
                 if (current && current.base.revision > entry.state.revision)
                     return current;
-                if (current?.pending.length)
-                    return {
-                        ...current,
-                        base: entry.state,
-                        ...(current.conflict ? { conflict: entry.state } : {}),
-                    };
-                return {
-                    ...current,
-                    state: entry.state,
-                    base: entry.state,
-                    pending: [],
-                };
+                const next = current?.pending.length
+                    ? {
+                          ...current,
+                          base: entry.state,
+                          ...(current.conflict
+                              ? { conflict: entry.state }
+                              : {}),
+                      }
+                    : {
+                          ...current,
+                          state: entry.state,
+                          base: entry.state,
+                          pending: [],
+                      };
+                if (JSON.stringify(next) !== JSON.stringify(current))
+                    changed = true;
+                return next;
             });
         }
         cursor = page.cursor;
@@ -75,6 +92,9 @@ export async function refreshFavorites(
             throw new Error('Invalid favorite cursor');
         if (cursor) seen.add(cursor);
     } while (cursor);
+    const fingerprint = JSON.stringify(polled);
+    if (client.observed.get(sourceId) !== fingerprint) changed = true;
+    client.observed.set(sourceId, fingerprint);
     if (deliver) await client.flush();
-    client.options.changed();
+    if (changed) client.options.changed();
 }

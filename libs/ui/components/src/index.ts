@@ -25,7 +25,10 @@ export * from './lib/parental-lock-pin-dialog/parental-lock-pin-dialog.component
 export * from './lib/password-visibility-toggle/password-visibility-toggle.directive';
 export * from './lib/progress-capsule/progress-capsule.component';
 export * from './lib/resizable/resizable.directive';
+export * from './lib/season-container/episode-item.component';
 export * from './lib/season-container/episode-skeleton.component';
+export * from './lib/season-container/episode-view-mode';
+export * from './lib/season-container/episode-view-toggle.component';
 export * from './lib/season-container/season-container.component';
 export * from './lib/season-container/season-tabs.component';
 export * from './lib/season-container/season-watch-presenter';
@@ -61,6 +64,7 @@ export * from './lib/detail-ui/trailer-dialog-state';
 export * from './lib/detail-ui/vod-more-menu.component';
 export * from './lib/detail-ui/vod-more-menu.model';
 export * from './lib/detail-ui/series-hero.state';
+export * from './lib/detail-ui/series-detail-tags.component';
 export * from './lib/detail-ui/hero-trailer-backdrop.component';
 // The dialog shell lives in @iptvnator/ui/dialog so lower UI libraries
 // (the EPG dialogs) can use it; re-exported here for existing consumers.
@@ -68,3 +72,4 @@ export * from '@iptvnator/ui/dialog';
 export * from './lib/app-icons/app-icons';
 
 export * from './lib/detail-ui/age-rating-chip.component';
+export * from './lib/rail-chevron/rail-chevron-blur';

@@ -5,6 +5,9 @@
 
 import { ipcMain } from 'electron';
 import { requestWorkerWithEvents } from './worker-events.utils';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Database');
 
 ipcMain.handle(
     'DB_DELETE_XTREAM_CONTENT',
@@ -32,7 +35,7 @@ ipcMain.handle(
                 }
             );
         } catch (error) {
-            console.error('Error handling DB_DELETE_XTREAM_CONTENT:', error);
+            logger.error('Error handling DB_DELETE_XTREAM_CONTENT:', error);
             throw error;
         }
     }
@@ -59,7 +62,7 @@ ipcMain.handle(
                 }
             );
         } catch (error) {
-            console.error('Error handling DB_RESTORE_XTREAM_USER_DATA:', error);
+            logger.error('Error handling DB_RESTORE_XTREAM_USER_DATA:', error);
             throw error;
         }
     }

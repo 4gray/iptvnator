@@ -124,7 +124,7 @@
 
     /* short programmes get a faint amber wash so they read as "brief" */
     &.is-short:not(.is-now):not(.is-playing) {
-        background: rgba(255, 210, 74, 0.06);
+        background: color-mix(in srgb, var(--app-status-warning) 8%, transparent);
     }
 }
 

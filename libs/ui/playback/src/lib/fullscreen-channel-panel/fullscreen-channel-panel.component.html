@@ -45,6 +45,7 @@
         #panel
         class="fullscreen-channel-panel dark-theme"
         [class.fullscreen-channel-panel--open]="state.open()"
+        [class.fullscreen-channel-panel--wide]="view() === 'timeline'"
         role="dialog"
         tabindex="-1"
         [attr.aria-label]="panelTitle() || (listLabelKey | translate)"
@@ -104,6 +105,30 @@
                         </button>
                     }
                 </label>
+            }
+            @if (timelineTemplate()) {
+                <button
+                    mat-icon-button
+                    type="button"
+                    class="fullscreen-channel-panel__view-toggle"
+                    data-test-id="fullscreen-channel-panel-view-toggle"
+                    [class.fullscreen-channel-panel__view-toggle--active]="
+                        view() === 'timeline'
+                    "
+                    [attr.aria-pressed]="view() === 'timeline'"
+                    [attr.aria-label]="
+                        'EMBEDDED_MPV.PLAYER.SHOW_TIMELINE' | translate
+                    "
+                    [matTooltip]="
+                        (view() === 'timeline'
+                            ? 'EMBEDDED_MPV.PLAYER.SHOW_LIST'
+                            : 'EMBEDDED_MPV.PLAYER.SHOW_TIMELINE'
+                        ) | translate
+                    "
+                    (click)="toggleView()"
+                >
+                    <mat-icon>view_timeline</mat-icon>
+                </button>
             }
             <button
                 mat-icon-button

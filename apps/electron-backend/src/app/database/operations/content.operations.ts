@@ -4,9 +4,9 @@ import { enabledXtreamCatalogCondition } from './xtream-content-selection';
 export { getContentByXtreamId } from './content-identity-lookup';
 import { reconcileFavoriteIdentity } from './favorite-catalog';
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { CONTENT_TITLE_FTS_MIGRATION_KEY } from '@iptvnator/shared/database/content-title-fts';
 import * as schema from '@iptvnator/shared/database/schema';
 import {
-    Channel,
     GLOBAL_SEARCH_CONTENT_TYPES,
     GLOBAL_SEARCH_RESULT_SOURCES,
     GlobalSearchContentType,
@@ -19,6 +19,7 @@ import {
     toXtreamRecentlyAddedEpochSeconds,
     XtreamGlobalSearchResult,
 } from '@iptvnator/shared/interfaces';
+import { xtreamCatalogTimestamp } from '@iptvnator/shared/interfaces/xtream-catalog-timestamp';
 import type { AppDatabase } from '../database.types';
 import {
     unlockedCategoryCondition,
@@ -43,10 +44,9 @@ import {
     shouldUseContentTitleFts,
     shouldUseContentTitlePrefixIndex,
 } from './content-search.util';
-import {
-    scanM3uSearchCandidates,
-    type M3uPlaylistSearchRow,
-} from './m3u-global-search';
+import type { M3uPlaylistSearchRow } from './m3u-global-search';
+import { buildScoredM3uGlobalSearchResults } from './m3u-search-channels';
+import { searchM3uChannels } from './m3u-search-index.operations';
 import type { OperationControl } from './operation-control';
 import type { DatabaseOperationPerformancePhaseCapture } from './performance-phase-capture';
 import {
@@ -90,20 +90,6 @@ interface XtreamGlobalSearchCandidate {
     type: string;
     playlist_id: string;
     playlist_name: string;
-}
-
-interface ParsedM3uPlaylistItems {
-    items?: unknown;
-}
-
-interface ParsedM3uPlaylistPayload {
-    hiddenGroupTitles?: unknown;
-    playlist?: ParsedM3uPlaylistItems;
-    items?: unknown;
-}
-
-function normalizeSearchText(value: unknown): string {
-    return typeof value === 'string' ? value.trim() : '';
 }
 
 function normalizeGlobalSearchPagination(
@@ -416,162 +402,11 @@ async function selectXtreamGlobalSearchCandidatesWithContentScan(
         .limit(candidateLimit);
 }
 
-function asStringArray(value: unknown): string[] {
-    if (!Array.isArray(value)) {
-        return [];
-    }
-
-    return value
-        .map((item) => normalizeSearchText(item))
-        .filter((item) => item.length > 0);
-}
-
 function hasGlobalSearchSource(
     sources: readonly GlobalSearchResultSource[] | undefined,
     source: GlobalSearchResultSource
 ): boolean {
     return !sources || sources.length === 0 || sources.includes(source);
-}
-
-function parseM3uPlaylistPayload(
-    payload: string | null
-): ParsedM3uPlaylistPayload | null {
-    if (!payload) {
-        return null;
-    }
-
-    try {
-        const parsed = JSON.parse(payload) as unknown;
-        return parsed && typeof parsed === 'object'
-            ? (parsed as ParsedM3uPlaylistPayload)
-            : null;
-    } catch {
-        return null;
-    }
-}
-
-function normalizeM3uChannel(value: unknown): Channel | null {
-    if (!value || typeof value !== 'object') {
-        return null;
-    }
-
-    const source = value as Partial<Channel>;
-    const url = normalizeSearchText(source.url);
-    const name = normalizeSearchText(source.name);
-    if (!url || !name) {
-        return null;
-    }
-
-    return {
-        id: normalizeSearchText(source.id) || url,
-        url,
-        name,
-        group: {
-            title: normalizeSearchText(source.group?.title),
-        },
-        tvg: {
-            id: normalizeSearchText(source.tvg?.id),
-            name: normalizeSearchText(source.tvg?.name),
-            url: normalizeSearchText(source.tvg?.url),
-            logo: normalizeSearchText(source.tvg?.logo),
-            rec: normalizeSearchText(source.tvg?.rec),
-        },
-        epgParams: source.epgParams,
-        timeshift: source.timeshift,
-        catchup: source.catchup,
-        http: {
-            referrer: normalizeSearchText(source.http?.referrer),
-            'user-agent': normalizeSearchText(source.http?.['user-agent']),
-            origin: normalizeSearchText(source.http?.origin),
-        },
-        radio: normalizeSearchText(source.radio),
-    };
-}
-
-function getM3uPayloadChannels(payload: ParsedM3uPlaylistPayload): Channel[] {
-    const items = Array.isArray(payload.playlist?.items)
-        ? payload.playlist?.items
-        : Array.isArray(payload.items)
-          ? payload.items
-          : [];
-
-    return items
-        .map((item) => normalizeM3uChannel(item))
-        .filter((item): item is Channel => item !== null);
-}
-
-function scoreM3uChannel(channel: Channel, searchTerm: string): number | null {
-    const scores = [
-        scoreSearchTextMatch(channel.name, searchTerm),
-        scoreSearchTextMatch(channel.tvg.name, searchTerm),
-        scoreSearchTextMatch(channel.group.title, searchTerm),
-    ].filter((score): score is number => score !== null);
-
-    return scores.length > 0 ? Math.min(...scores) : null;
-}
-
-function toM3uGlobalSearchResult(
-    row: M3uPlaylistSearchRow,
-    channel: Channel
-): M3uGlobalSearchResult {
-    return {
-        source_type: GLOBAL_SEARCH_RESULT_SOURCES.M3u,
-        content_type: GLOBAL_SEARCH_CONTENT_TYPES.Live,
-        playlist_id: row.id,
-        playlist_name: row.name,
-        channel_id: channel.id,
-        stream_url: channel.url,
-        group_title: channel.group.title,
-        radio: channel.radio,
-        poster_url: channel.tvg.logo || null,
-        channel,
-        id: `${row.id}::${channel.id || channel.url}`,
-        category_id: 'm3u',
-        title: channel.name || channel.tvg.name || channel.url,
-        rating: null,
-        added: null,
-        xtream_id: -1,
-        type: GLOBAL_SEARCH_CONTENT_TYPES.Live,
-    };
-}
-
-function buildScoredM3uGlobalSearchResults(
-    rows: readonly M3uPlaylistSearchRow[],
-    searchTerm: string,
-    excludeHidden = false,
-    maxResults = MAX_GLOBAL_SEARCH_CANDIDATE_LIMIT
-): ScoredGlobalSearchResult<M3uGlobalSearchResult>[] {
-    const results: ScoredGlobalSearchResult<M3uGlobalSearchResult>[] = [];
-
-    for (const row of rows) {
-        const payload = parseM3uPlaylistPayload(row.payload);
-        if (!payload) {
-            continue;
-        }
-
-        const hiddenGroups = new Set(asStringArray(payload.hiddenGroupTitles));
-        for (const channel of getM3uPayloadChannels(payload)) {
-            if (excludeHidden && hiddenGroups.has(channel.group.title)) {
-                continue;
-            }
-
-            const score = scoreM3uChannel(channel, searchTerm);
-            if (score === null) {
-                continue;
-            }
-
-            results.push({
-                result: toM3uGlobalSearchResult(row, channel),
-                score,
-            });
-
-            if (results.length >= maxResults) {
-                return results;
-            }
-        }
-    }
-
-    return results;
 }
 
 export function buildM3uGlobalSearchResults(
@@ -581,7 +416,12 @@ export function buildM3uGlobalSearchResults(
     options?: GlobalSearchPaginationOptions | number
 ): M3uGlobalSearchResult[] {
     return paginateScoredResults(
-        buildScoredM3uGlobalSearchResults(rows, searchTerm, excludeHidden),
+        buildScoredM3uGlobalSearchResults(
+            rows,
+            searchTerm,
+            excludeHidden,
+            MAX_GLOBAL_SEARCH_CANDIDATE_LIMIT
+        ),
         normalizeGlobalSearchPagination(options)
     );
 }
@@ -630,8 +470,13 @@ export async function getContent(
     type: 'live' | 'movie' | 'series',
     capturePhase?: DatabaseOperationPerformancePhaseCapture
 ) {
+    const fields = selectContentFields();
     const baseQuery = db
-        .select(selectContentFields())
+        .select(
+            type === 'live'
+                ? fields
+                : { ...fields, catalog_added: schema.content.catalogAdded }
+        )
         .from(schema.content)
         .innerJoin(
             schema.categories,
@@ -813,6 +658,10 @@ function toXtreamContentValue(
                 ? source.last_modified || source.added
                 : source.added || source.last_modified
         ),
+        catalogAdded:
+            type === 'live'
+                ? undefined
+                : xtreamCatalogTimestamp(source, type === 'series'),
         posterUrl: String(
             source.stream_icon || source.poster || source.cover || ''
         ),
@@ -987,6 +836,99 @@ export async function clearXtreamImportCache(
         : deleteXtreamCacheRows(db, contentRowCounts, categoryIds);
 }
 
+/**
+ * Contains-mode LIKE conditions for short (<3 char) search token groups that
+ * trigram FTS cannot index, applied in SQL before LIMIT so multi-word queries
+ * like `Arena HD` do not fill the candidate window with non-HD matches.
+ */
+function buildShortTokenResidualTitleSql(searchTerm: string): SQL[] {
+    return getSqlSearchTokenGroups(searchTerm)
+        .filter((tokens) => isShortSearchTokenGroup(tokens))
+        .map(
+            (tokens) =>
+                sql`(${sql.join(
+                    tokens.flatMap((token) =>
+                        buildLikePatterns(token).map(
+                            (pattern) =>
+                                sql`c.title LIKE ${pattern} ESCAPE '\\'`
+                        )
+                    ),
+                    sql` OR `
+                )})`
+        );
+}
+
+function isPlaylistFtsSearchEnabled(): boolean {
+    return process.env['IPTVNATOR_DISABLE_PLAYLIST_FTS_SEARCH'] !== '1';
+}
+
+async function isContentTitleFtsReady(db: AppDatabase): Promise<boolean> {
+    const rows = (await db.all(sql`
+        SELECT value FROM app_state
+        WHERE key = ${CONTENT_TITLE_FTS_MIGRATION_KEY}
+        LIMIT 1
+    `)) as Array<{ value?: string }>;
+    return rows[0]?.value === 'done';
+}
+
+async function selectPlaylistSearchCandidatesWithFts(
+    db: AppDatabase,
+    playlistId: string,
+    matchQuery: string,
+    types: string[],
+    excludeHidden: boolean,
+    candidateLimit: number,
+    residualTitleConditions: SQL[] = []
+) {
+    return (await db.all(sql`
+        SELECT
+            c.id AS id,
+            c.category_id AS category_id,
+            c.title AS title,
+            c.rating AS rating,
+            c.added AS added,
+            c.poster_url AS poster_url,
+            c.epg_channel_id AS epg_channel_id,
+            c.tv_archive AS tv_archive,
+            c.tv_archive_duration AS tv_archive_duration,
+            c.direct_source AS direct_source,
+            c.xtream_id AS xtream_id,
+            c.type AS type
+        FROM content_title_fts
+        INNER JOIN content AS c ON c.id = content_title_fts.rowid
+        INNER JOIN categories AS cat ON c.category_id = cat.id
+        WHERE content_title_fts MATCH ${matchQuery}
+        AND cat.playlist_id = ${playlistId}
+        AND ${enabledXtreamCatalogCondition(sql`cat.playlist_id`, sql`c.type`)}
+        AND c.type IN (${sql.join(
+            types.map((type) => sql`${type}`),
+            sql`, `
+        )})
+        ${
+            residualTitleConditions.length > 0
+                ? sql`AND ${sql.join(residualTitleConditions, sql` AND `)}`
+                : sql``
+        }
+        ${excludeHidden ? sql`AND cat.hidden = 0` : sql``}
+        ${unlockedCategorySql()}
+        ORDER BY rank, c.title
+        LIMIT ${candidateLimit}
+    `)) as Array<{
+        id: number;
+        category_id: number;
+        title: string;
+        rating: string | null;
+        added: string | null;
+        poster_url: string | null;
+        epg_channel_id: string | null;
+        tv_archive: number | null;
+        tv_archive_duration: number | null;
+        direct_source: string | null;
+        xtream_id: number;
+        type: 'live' | 'movie' | 'series';
+    }>;
+}
+
 export async function searchContent(
     db: AppDatabase,
     playlistId: string,
@@ -999,41 +941,68 @@ export async function searchContent(
         return [];
     }
 
-    const conditions = [
-        enabledXtreamCatalogCondition(),
-        eq(schema.categories.playlistId, playlistId),
-        inArray(
-            schema.content.type,
-            types as Array<'live' | 'movie' | 'series'>
-        ),
-        ...buildContentTitleSearchConditions(searchTerm),
-    ];
+    const executeContentScan = () => {
+        const conditions = [
+            enabledXtreamCatalogCondition(),
+            eq(schema.categories.playlistId, playlistId),
+            inArray(
+                schema.content.type,
+                types as Array<'live' | 'movie' | 'series'>
+            ),
+            ...buildContentTitleSearchConditions(searchTerm),
+        ];
 
-    if (excludeHidden) {
-        conditions.push(eq(schema.categories.hidden, false));
-    }
-    const unlockedCondition = unlockedCategoryCondition();
-    if (unlockedCondition) {
-        conditions.push(unlockedCondition);
-    }
+        if (excludeHidden) {
+            conditions.push(eq(schema.categories.hidden, false));
+        }
+        const unlockedCondition = unlockedCategoryCondition();
+        if (unlockedCondition) {
+            conditions.push(unlockedCondition);
+        }
 
-    const query = db
-        .select(selectContentFields())
-        .from(schema.content)
-        .innerJoin(
-            schema.categories,
-            eq(schema.content.categoryId, schema.categories.id)
-        )
-        .where(and(...conditions))
-        .limit(200);
+        return db
+            .select(selectContentFields())
+            .from(schema.content)
+            .innerJoin(
+                schema.categories,
+                eq(schema.content.categoryId, schema.categories.id)
+            )
+            .where(and(...conditions))
+            .limit(200);
+    };
+
+    const runQuery = async () => {
+        if (
+            isPlaylistFtsSearchEnabled() &&
+            shouldUseContentTitleFts(searchTerm) &&
+            typeof db.all === 'function'
+        ) {
+            try {
+                if (await isContentTitleFtsReady(db)) {
+                    return await selectPlaylistSearchCandidatesWithFts(
+                        db,
+                        playlistId,
+                        buildContentTitleFtsMatchQuery(searchTerm),
+                        types,
+                        excludeHidden,
+                        200,
+                        buildShortTokenResidualTitleSql(searchTerm)
+                    );
+                }
+            } catch {
+                return executeContentScan();
+            }
+        }
+        return executeContentScan();
+    };
 
     const candidates = capturePhase
         ? await capturePhase.captureAsync(
               XTREAM_DATABASE_PERFORMANCE_PHASE.SQLITE_SEARCH_QUERY,
-              async () => query,
+              runQuery,
               (rows) => ({ itemCount: rows.length })
           )
-        : await query;
+        : await runQuery();
 
     return capturePhase
         ? capturePhase.captureSync(
@@ -1175,24 +1144,9 @@ export async function globalSearch(
         types.includes(GLOBAL_SEARCH_CONTENT_TYPES.Live) &&
         hasGlobalSearchSource(sources, GLOBAL_SEARCH_RESULT_SOURCES.M3u)
     ) {
-        let remaining = candidateLimit;
-        for await (const rows of scanM3uSearchCandidates(
-            db,
-            searchTerm,
-            candidateLimit
-        )) {
-            const matches = buildScoredM3uGlobalSearchResults(
-                rows,
-                searchTerm,
-                excludeHidden,
-                remaining
-            );
-            results.push(...matches);
-            remaining -= matches.length;
-            if (remaining === 0) {
-                break;
-            }
-        }
+        results.push(
+            ...searchM3uChannels(db, searchTerm, excludeHidden, candidateLimit)
+        );
     }
 
     return paginateScoredResults(results, pagination);

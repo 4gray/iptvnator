@@ -14,6 +14,9 @@
     </button>
 </div>
 
+<!-- The aside (and so the layout width) renders with the route; the panel
+     inside loads its code on first use, which keeps the lists, filters and
+     their Material modules out of the dashboard's first screen. -->
 @if (variant() === 'sources' && hasPlaylists()) {
     <aside
         tabindex="-1"
@@ -25,7 +28,9 @@
         [defaultWidth]="290"
         storageKey="sidebar-width"
     >
-        <app-workspace-sources-filters-panel />
+        @defer (on immediate) {
+            <app-workspace-sources-filters-panel />
+        }
     </aside>
 } @else if (variant() === 'category') {
     @if (context(); as context) {
@@ -43,11 +48,14 @@
                 [defaultWidth]="300"
                 storageKey="sidebar-width"
             >
-                <app-workspace-context-panel
-                    #contextPanel
-                    [context]="context"
-                    [section]="section"
-                />
+                @if (contextPanelComponent(); as panel) {
+                    <ng-container
+                        *ngComponentOutlet="
+                            panel;
+                            inputs: { context: context, section: section }
+                        "
+                    />
+                }
             </aside>
         }
     }
@@ -62,7 +70,9 @@
         [defaultWidth]="260"
         storageKey="sidebar-width"
     >
-        <app-workspace-settings-context-panel />
+        @defer (on immediate) {
+            <app-workspace-settings-context-panel />
+        }
     </aside>
 } @else if (variant() === 'collection') {
     <aside
@@ -75,7 +85,9 @@
         [defaultWidth]="260"
         storageKey="sidebar-width"
     >
-        <app-workspace-collection-context-panel />
+        @defer (on immediate) {
+            <app-workspace-collection-context-panel />
+        }
     </aside>
 } @else if (variant() === 'favorite-folders') {
     @if (favoriteFolders(); as panel) {
@@ -93,7 +105,9 @@
             [defaultWidth]="232"
             storageKey="favorite-folders-panel-width"
         >
-            <app-workspace-favorite-folders-panel [panel]="panel" />
+            @defer (on immediate) {
+                <app-workspace-favorite-folders-panel [panel]="panel" />
+            }
         </aside>
     }
 }

@@ -1,4 +1,7 @@
-import { CdkFixedSizeVirtualScroll } from '@angular/cdk/scrolling';
+import {
+    CdkFixedSizeVirtualScroll,
+    CdkVirtualScrollViewport,
+} from '@angular/cdk/scrolling';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -1136,5 +1139,125 @@ describe('GroupsViewComponent', () => {
         expect(layout).not.toBeNull();
         expect(emptyState?.textContent).toContain('CHANNELS.NO_VISIBLE_GROUPS');
         expect(manageButton).not.toBeNull();
+    });
+
+    describe('reveal playing channel', () => {
+        it('shows the button only when the playing channel belongs to a visible group', () => {
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.groups-reveal-playing-button'
+                )
+            ).toBeNull();
+
+            setInputs({ activeChannelUrl: worldUpdate.url });
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.groups-reveal-playing-button'
+                )
+            ).not.toBeNull();
+
+            setInputs({
+                activeChannelUrl: worldUpdate.url,
+                hiddenGroupTitles: ['News'],
+            });
+            expect(
+                fixture.nativeElement.querySelector(
+                    '.groups-reveal-playing-button'
+                )
+            ).toBeNull();
+        });
+
+        it('switches back to the playing group, clears search filters, and scrolls to the channel', async () => {
+            setInputs({ activeChannelUrl: dailyBulletin.url });
+            component.selectGroup('Sports');
+            fixture.detectChanges();
+            expect(component.selectedGroupKey()).toBe('Sports');
+
+            setInputs({
+                activeChannelUrl: dailyBulletin.url,
+                searchTerm: 'Sports',
+            });
+            component.toggleGroupSearch();
+            component.updateGroupSearchTerm('Sports');
+            fixture.detectChanges();
+
+            const clearSearch = jest.fn();
+            component.clearSearchRequested.subscribe(clearSearch);
+
+            const scrollToIndexSpy = jest
+                .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToIndex')
+                .mockImplementation(() => undefined);
+            const scrollToOffsetSpy = jest
+                .spyOn(CdkVirtualScrollViewport.prototype, 'scrollToOffset')
+                .mockImplementation(() => undefined);
+
+            try {
+                const button = fixture.nativeElement.querySelector(
+                    '.groups-reveal-playing-button'
+                ) as HTMLButtonElement;
+                button.click();
+
+                expect(clearSearch).toHaveBeenCalledTimes(1);
+                expect(component.isGroupSearchOpen()).toBe(false);
+                expect(component.localGroupSearchTerm()).toBe('');
+
+                // Simulate intermediate render while router.navigate clears ?q= asynchronously
+                fixture.detectChanges();
+                await fixture.whenStable();
+
+                setInputs({
+                    activeChannelUrl: dailyBulletin.url,
+                    searchTerm: '',
+                });
+                await fixture.whenStable();
+                await new Promise((resolve) => setTimeout(resolve, 30));
+
+                expect(component.selectedGroupKey()).toBe('News');
+                expect(
+                    scrollToOffsetSpy.mock.calls.length +
+                        scrollToIndexSpy.mock.calls.length
+                ).toBeGreaterThan(0);
+            } finally {
+                scrollToOffsetSpy.mockRestore();
+                scrollToIndexSpy.mockRestore();
+            }
+        });
+
+        it.each(['', '   '])(
+            'closes an empty local group search when revealing (%j)',
+            (localSearch) => {
+                setInputs({ activeChannelUrl: dailyBulletin.url });
+                component.toggleGroupSearch();
+                component.updateGroupSearchTerm(localSearch);
+                fixture.detectChanges();
+                expect(component.isGroupSearchOpen()).toBe(true);
+
+                component.revealPlayingChannel();
+
+                expect(component.isGroupSearchOpen()).toBe(false);
+                expect(component.localGroupSearchTerm()).toBe('');
+            }
+        );
+
+        it('keeps the search term when the target group already matches the playing channel', () => {
+            // Both 'Daily Bulletin' (News) and 'Match Night' (Sports) match 'i'.
+            setInputs({
+                activeChannelUrl: dailyBulletin.url,
+                searchTerm: 'i',
+            });
+            component.selectGroup('Sports');
+            fixture.detectChanges();
+
+            const clearSearch = jest.fn();
+            component.clearSearchRequested.subscribe(clearSearch);
+
+            const button = fixture.nativeElement.querySelector(
+                '.groups-reveal-playing-button'
+            ) as HTMLButtonElement;
+            button.click();
+
+            expect(clearSearch).not.toHaveBeenCalled();
+            expect(component.selectedGroupKey()).toBe('News');
+        });
     });
 });

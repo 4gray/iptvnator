@@ -353,8 +353,9 @@ share of users are on working reseller panels, and only probing can tell the
 two apart, so there is deliberately **no eager one-shot migration**. Instead
 `StalkerPortalRepairService` re-probes a portal only after a request
 actually failed with a shape that a wrong endpoint/mode produces (the
-plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`),
-HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
+plain-text auth bodies AND their JSON envelopes (`js.error`/`js.msg`), the
+empty 200 body some reseller panels give a token-less request (simple-mode rows
+only), HTTP 404 (endpoint absent), HTTP 401/403 (endpoint behind an HTTP auth
 gate), and terminal handshake/profile errors — never timeouts or other
 network failures), at most once per SOURCE CONFIGURATION (endpoint + mode + MAC +
 identity fingerprint + credentials) per playlist per session — an edited configuration
@@ -1472,6 +1473,33 @@ without the mac cookie and current Bearer token;
 `apps/electron-backend-e2e/src/stalker-playback-headers.e2e.ts` uses it to
 prove a built-in player's media requests really carry the credentials.
 
+### Stream servers that refuse the MAG browser User-Agent
+
+Some reseller stream servers answer HTTP 401 to the browser-style MAG UA
+(`… QtEmbedded … MAG250`) yet serve the same URL to the short STB form
+(`MAG200 stbapp ver: 2 rev: 250`), while other portals filter streams on the
+MAG UA, so neither can be the default. `mag-user-agent-retry.ts` (Electron
+main) handles both player families with one in-memory, per-origin memory of
+refusing stream origins:
+
+- **Built-in players:** the request-header override turns a 401 answering the
+  QtEmbedded UA into a 307 to the same URL; the repeat goes out with the short
+  UA. One retry per origin — a second 401 is the stream's real answer.
+- **MPV/VLC:** a launched player cannot be redirected, so `OPEN_MPV_PLAYER` /
+  `OPEN_VLC_PLAYER` call `adaptExternalStreamUserAgent()` before the player
+  session begins (no Stop can interleave). A known refusing origin gets the
+  short UA at once; otherwise one ranged probe (`Range: bytes=0-0`, 3 s
+  timeout, otherwise the player's own headers) checks for the 401 and a
+  second confirms the short UA. Only QtEmbedded UAs — portal-owned streams,
+  whose credentials may go to that host anyway — are probed; `play_token` must
+  tolerate the extra request, which holds for the panels seen so far.
+
+The memory is not persisted: it costs one retry or probe pair per origin and
+process, and a stale persisted choice could break a portal whose servers
+change. The mock `reseller-panel` scenario (MAC `00:1A:79:00:00:0C`) combines
+this with the empty-body auth failure; `stalker-playback-headers.e2e.ts` plays
+past its QtEmbedded 401.
+
 ## Live TV and Radio
 
 The Stalker live route and radio route intentionally share
@@ -2169,12 +2197,19 @@ Covered scenarios include:
 `StalkerSourceHealthService` checks simple portals with `get_main_info` through
 `executeStalkerRequest`, without the optional repair dependency. Full portals
 reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
-checks never launch endpoint discovery or force renewal of a warm session.
+checks never launch endpoint discovery or force renewal of a warm session, but
+they check the mode a completed repair proved (`applyOverride`): a stale
+inventory row must not keep a repaired source "Not responding".
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.
 Profile/account reads have request-owned cancellation. Outer profile challenge
 statuses are not subscription statuses. Missing account dates stay unknown.
+The source inventory reads the lightweight playlist metadata, so
+`getAppPlaylistMetas` must carry the payload-only connection fields
+(`isFullStalkerPortal`, serial, device IDs, signatures): without the flag a
+`portal.php` portal that needs a token falls back to the URL rule and is probed
+token-free after every restart.
 
 
 ## Optional shared favorites

@@ -3,12 +3,14 @@ import {
     normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeStartupWindowMode,
+    type Settings,
 } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_SCREEN_RESOLUTION,
     MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE,
     PARENTAL_LOCK_ENABLED,
@@ -21,7 +23,12 @@ import {
 import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { applyParentalLockState } from './parental-lock.events';
-import { persistAppUpdateChannel } from '../services/app-update-channel';
+import {
+    persistAppUpdateChannel,
+    persistAppUpdateCheckOnStartup,
+} from '../services/app-update-channel';
+
+const logger = createLogger('Settings');
 
 export default class SettingsEvents {
     static bootstrapSettingsEvents(): Electron.IpcMain {
@@ -32,8 +39,33 @@ export default class SettingsEvents {
     }
 }
 
+function mirrorEmbeddedMpvSettings(arg: Partial<Settings>): void {
+    // Applied on the next app start (window sandbox is fixed at creation).
+    if (arg.embeddedMpvFrameCopy !== undefined) {
+        store.set(EMBEDDED_MPV_FRAME_COPY, !!arg.embeddedMpvFrameCopy);
+    }
+    if (arg.embeddedMpvExtraOptions !== undefined) {
+        store.set(
+            EMBEDDED_MPV_EXTRA_OPTIONS,
+            normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
+        );
+    }
+    if (arg.embeddedMpvScreenResolution !== undefined) {
+        store.set(
+            EMBEDDED_MPV_SCREEN_RESOLUTION,
+            arg.embeddedMpvScreenResolution === true
+        );
+    }
+    if (arg.embeddedMpvAutoReconnect !== undefined) {
+        store.set(
+            EMBEDDED_MPV_AUTO_RECONNECT,
+            arg.embeddedMpvAutoReconnect !== false
+        );
+    }
+}
+
 ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
-    console.log(
+    logger.info(
         'Received SETTINGS_UPDATE with data:',
         redactSensitiveData(arg)
     );
@@ -79,22 +111,7 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         store.set(MPV_REUSE_INSTANCE, arg.mpvReuseInstance);
     }
 
-    // Applied on the next app start (window sandbox is fixed at creation).
-    if (arg.embeddedMpvFrameCopy !== undefined) {
-        store.set(EMBEDDED_MPV_FRAME_COPY, !!arg.embeddedMpvFrameCopy);
-    }
-    if (arg.embeddedMpvExtraOptions !== undefined) {
-        store.set(
-            EMBEDDED_MPV_EXTRA_OPTIONS,
-            normalizeEmbeddedMpvExtraOptions(arg.embeddedMpvExtraOptions)
-        );
-    }
-    if (arg.embeddedMpvAutoReconnect !== undefined) {
-        store.set(
-            EMBEDDED_MPV_AUTO_RECONNECT,
-            arg.embeddedMpvAutoReconnect !== false
-        );
-    }
+    mirrorEmbeddedMpvSettings(arg);
 
     // Read by initMainWindow before any renderer exists, so it applies on
     // the next launch. Normalized here so a junk value never reaches the
@@ -114,6 +131,11 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
     // exists; a change re-points the running updater immediately.
     if (arg.updateChannel !== undefined) {
         persistAppUpdateChannel(arg.updateChannel);
+    }
+
+    // Read on the next launch, before the renderer exists.
+    if (arg.checkForUpdatesOnStartup !== undefined) {
+        persistAppUpdateCheckOnStartup(arg.checkForUpdatesOnStartup);
     }
 
     // Handle remote control settings

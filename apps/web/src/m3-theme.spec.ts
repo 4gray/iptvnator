@@ -27,7 +27,9 @@ const compiledThemes = new Map<string, string>();
 
 /** Read actual emitted roles from the mode boundary and preset overrides. */
 function themeContexts(preview = false, theme = THEME): Record<string, string> {
-    const source = preview ? '@use "app/settings/theme-picker";' : theme;
+    const source = preview
+        ? '@use "../../../libs/workspace/settings/feature/src/lib/theme-picker";'
+        : theme;
     let css = compiledThemes.get(source);
     if (!css) {
         css = compileString(source, {
@@ -199,16 +201,18 @@ describe('theme preset text palettes', () => {
         }
     });
 
-    it('keeps new dark preset text readable over the strongest composited selection tint', () => {
+    it('keeps newer preset text readable over the strongest composited selection tint', () => {
+        const original = ['light', 'dark', 'cream', 'mocha'];
         for (const [name, context] of Object.entries(themeContexts()).filter(
-            ([name]) =>
-                name === 'night-owl' ||
-                name === 'black-oled' ||
-                name === 'high-contrast'
+            ([name]) => !original.includes(name)
         )) {
             const selection = hexToken(context, '--app-selection-color');
             const text = hexToken(context, '--app-selection-text-color');
-            const tint = 28;
+            const tint =
+                THEME_PRESETS.find((preset) => preset.id === name)?.mode ===
+                'light'
+                    ? 22
+                    : 28;
             for (const surface of [
                 '--app-content-bg',
                 '--app-widget-bg',

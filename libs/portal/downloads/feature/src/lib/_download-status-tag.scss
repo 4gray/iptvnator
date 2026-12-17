@@ -1,0 +1,36 @@
+@use '../../../../../ui/styles/scales';
+
+// Status tags shared by download and recording rows (UI guidelines,
+// Downloads): one tag per status token, tinted from the token itself so the
+// text keeps its contrast in every preset. Neutral states use the app's
+// neutral tag surface instead of a hue.
+
+@mixin base {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-height: 22px;
+    padding: 0 var(--app-space-2);
+    border-radius: var(--app-radius-full);
+    @include scales.label(1);
+    white-space: nowrap;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        font-size: 14px;
+    }
+}
+
+@mixin tag($token) {
+    @include base;
+    color: $token;
+    background: color-mix(in srgb, #{$token} 12%, transparent);
+}
+
+@mixin neutral {
+    @include base;
+    color: var(--app-body-color);
+    background: var(--app-neutral-tag-surface);
+}

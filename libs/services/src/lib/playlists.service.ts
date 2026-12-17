@@ -1,4 +1,13 @@
-import { capturePersonalScopeGuard } from './profiles/active-scope';
+import {
+    activePersonalScope,
+    capturePersonalScopeGuard,
+} from './profiles/active-scope';
+import {
+    applyM3uFavoriteMutation,
+    type M3uFavoriteMutation,
+    type M3uFavoriteState,
+    type M3uHistoryState,
+} from '@iptvnator/shared/interfaces';
 import {
     HISTORY_PLAYLIST_BRIDGE,
     type HistoryPlaylistAction,
@@ -63,6 +72,9 @@ const STALKER_PLAYLIST_METADATA_MIGRATION_FLAG =
     'm3u-playlists-stalker-metadata-v1';
 
 import type { PortalFavoriteItem } from './playlist-favorites';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlists');
 
 type PlaylistRawItem = {
     raw?: string;
@@ -257,23 +269,17 @@ export class PlaylistsService {
         } as Playlist;
     }
 
-    private withExplicitLegacyStalkerPortalFlag(playlist: Playlist): Playlist {
-        return withExplicitStalkerPortalFlag(playlist);
-    }
-
     private collectStalkerMetadataMigrationUpdates(
         playlists: Playlist[]
     ): Playlist[] {
-        return playlists.reduce<Playlist[]>((updates, playlist) => {
-            const migratedPlaylist =
-                this.withExplicitLegacyStalkerPortalFlag(playlist);
-
-            if (migratedPlaylist !== playlist) {
-                updates.push(migratedPlaylist);
+        const updates: Playlist[] = [];
+        for (const playlist of playlists) {
+            const migrated = withExplicitStalkerPortalFlag(playlist);
+            if (migrated !== playlist) {
+                updates.push(migrated);
             }
-
-            return updates;
-        }, []);
+        }
+        return updates;
     }
 
     private readIndexedDbMigrationFlag(key: string): string | null {
@@ -307,23 +313,34 @@ export class PlaylistsService {
                 return;
             }
 
-            const storedPlaylists =
-                (await store.dbGetAppPlaylists()) as Playlist[];
-            const updates =
-                this.collectStalkerMetadataMigrationUpdates(storedPlaylists);
+            // Read lightweight metadata first so large M3U payloads are never
+            // deserialized during startup migration when no Stalker sources
+            // need updating; fall back to full rows if metas API is absent.
+            const isServer = this.storageBackend.kind() === 'server';
+            const rows = (
+                store.dbGetAppPlaylistMetas
+                    ? await store.dbGetAppPlaylistMetas()
+                    : await store.dbGetAppPlaylists()
+            ) as Playlist[];
+            const updates = this.collectStalkerMetadataMigrationUpdates(rows);
 
-            if (this.storageBackend.kind() === 'server') {
-                // Shared with other devices: each row is read again and
-                // written on that version, never over a newer copy. A
-                // conflict leaves the flag unset, so the next start retries.
+            if (isServer || store.dbGetAppPlaylistMetas) {
+                const toSave: Playlist[] = [];
                 for (const { _id } of updates) {
                     const fresh = await store.dbGetAppPlaylist(_id);
-                    const [update] = fresh
-                        ? this.collectStalkerMetadataMigrationUpdates([fresh])
-                        : [];
-                    if (update) {
-                        await store.dbUpsertAppPlaylist(update);
+                    const migrated =
+                        fresh && withExplicitStalkerPortalFlag(fresh);
+                    if (!migrated || migrated === fresh) {
+                        continue;
                     }
+                    if (isServer) {
+                        await store.dbUpsertAppPlaylist(migrated);
+                    } else {
+                        toSave.push(migrated);
+                    }
+                }
+                if (toSave.length > 0) {
+                    await store.dbUpsertAppPlaylists(toSave);
                 }
             } else if (updates.length > 0) {
                 await store.dbUpsertAppPlaylists(updates);
@@ -334,7 +351,7 @@ export class PlaylistsService {
                 '1'
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in SQLite:',
                 error
             );
@@ -361,9 +378,7 @@ export class PlaylistsService {
                         next: (cursor) => {
                             try {
                                 const migratedPlaylist =
-                                    this.withExplicitLegacyStalkerPortalFlag(
-                                        cursor.value
-                                    );
+                                    withExplicitStalkerPortalFlag(cursor.value);
                                 if (migratedPlaylist !== cursor.value) {
                                     cursor.update(migratedPlaylist);
                                 }
@@ -382,7 +397,7 @@ export class PlaylistsService {
                 STALKER_PLAYLIST_METADATA_MIGRATION_FLAG
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in IndexedDB:',
                 error
             );
@@ -469,10 +484,75 @@ export class PlaylistsService {
         });
     }
 
+    /**
+     * The playlist for a settings, favorites or history change, and how to
+     * save it. On the desktop an M3U playlist comes without its channels
+     * (`playlist.items`) and only its other fields are written back, so a
+     * large playlist never crosses IPC for such a change. `save` must be
+     * the only way a playlist read here is persisted.
+     */
+    private async openForMetaWrite(
+        id: string,
+        eligible = true
+    ): Promise<{
+        playlist: Playlist;
+        save: (row: Playlist) => Promise<Playlist>;
+    }> {
+        const store =
+            eligible && this.usesElectronStorage
+                ? this.storageBackend.compactM3uDocumentStore()
+                : null;
+        const read = store?.dbGetM3uDocumentMeta;
+        const write = store?.dbSaveM3uDocumentMeta;
+        if (read && write) {
+            await this.ensureElectronPlaylistMigrations();
+            const fields = await read(id);
+            if (fields) {
+                const playlist = await this.prepareHistory(
+                    this.createSqliteFallbackPlaylist(fields)
+                );
+                return {
+                    playlist,
+                    save: (row) => this.saveDocumentMeta(row, write),
+                };
+            }
+        }
+        return {
+            playlist: await firstValueFrom(this.getPlaylistById(id)),
+            save: (row) => this.persistPlaylistMutation(row),
+        };
+    }
+
+    private async saveDocumentMeta(
+        row: Playlist,
+        write: NonNullable<PlaylistDocumentStore['dbSaveM3uDocumentMeta']>
+    ): Promise<Playlist> {
+        this.startupMetas = null;
+        if (!(await write(row))) {
+            // No longer covered (its document moved back into the row):
+            // the whole-document write needs the channels.
+            const stored = await firstValueFrom(this.getPlaylistById(row._id));
+            if (!stored) throw new Error('Playlist not found');
+            return this.persistPlaylistMutation({
+                ...row,
+                playlist: stored.playlist,
+            });
+        }
+        this.healthEvidence?.connections.next({ id: row._id, playlist: row });
+        return row;
+    }
+
     private persistPlaylistMutation(
         nextPlaylist: Playlist,
         operationId?: string
     ) {
+        const document = nextPlaylist?.playlist as
+            { items?: unknown } | undefined;
+        if (document && !Array.isArray(document.items)) {
+            // A playlist from `openForMetaWrite` reached a whole-document
+            // write: storing it would delete the playlist's channels.
+            throw new Error('Playlist document has no channel list');
+        }
         if (this.usesDocumentStore) {
             return firstValueFrom(
                 this.upsertSqlitePlaylist(nextPlaylist, operationId)
@@ -697,7 +777,7 @@ export class PlaylistsService {
         ).filter((error) => error !== null);
 
         for (const failure of failures) {
-            console.warn(
+            logger.warn(
                 'Playlist cleanup failed after playlist deletion:',
                 failure
             );
@@ -833,15 +913,13 @@ export class PlaylistsService {
                 );
             }
 
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(updatedPlaylist._id)
+            const { playlist, save } = await this.openForMetaWrite(
+                updatedPlaylist._id
             );
             if (isCurrent && !isCurrent(playlist)) {
                 return null;
             }
-            return this.persistPlaylistMutation(
-                this.mergePlaylistMeta(playlist, updatedPlaylist)
-            );
+            return save(this.mergePlaylistMeta(playlist, updatedPlaylist));
         });
     }
 
@@ -1038,7 +1116,11 @@ export class PlaylistsService {
         requireScope = capturePersonalScopeGuard()
     ): Observable<Playlist> {
         return this.serializePlaylistWrite(id, async () => {
-            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            // A synced projection resolves favorites against the channels.
+            const { playlist, save } = await this.openForMetaWrite(
+                id,
+                !this.favoriteSync.active()
+            );
             requireScope();
             const result = await mutateFavoritePlaylist(
                 playlist,
@@ -1046,11 +1128,54 @@ export class PlaylistsService {
                 this.favoriteSync,
                 (row) => {
                     requireScope();
-                    return this.persistPlaylistMutation(row);
+                    return save(row);
                 }
             );
             requireScope();
             return result;
+        });
+    }
+
+    /** Compact standalone/native intent; all other authorities keep their projection/outbox path. */
+    mutateM3uFavorites(
+        id: string,
+        mutation: M3uFavoriteMutation
+    ): Observable<M3uFavoriteState> {
+        if (!id) throw new Error('Playlist ID is required');
+        const requireScope = capturePersonalScopeGuard();
+        return this.serializePlaylistWrite(id, async () => {
+            requireScope();
+            const eligible = () =>
+                activePersonalScope() === 'shared' &&
+                !this.favoriteSync.active();
+            if (eligible() && this.storageBackend.compactM3uFavoritesStore()) {
+                await this.ensureElectronPlaylistMigrations();
+                requireScope();
+                const store = eligible()
+                    ? this.storageBackend.compactM3uFavoritesStore()
+                    : null;
+                if (store?.dbMutateM3uFavorites) {
+                    const result = await store.dbMutateM3uFavorites(
+                        id,
+                        mutation
+                    );
+                    requireScope();
+                    return result;
+                }
+            }
+            const playlist = await firstValueFrom(this.getPlaylistById(id));
+            requireScope();
+            const result = await mutateFavoritePlaylist(
+                playlist,
+                (current) => applyM3uFavoriteMutation(current, mutation),
+                this.favoriteSync,
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
+            );
+            requireScope();
+            return { _id: result._id, favorites: result.favorites };
         });
     }
 
@@ -1353,7 +1478,7 @@ export class PlaylistsService {
     }
 
     getPlaylistsForAutoUpdate() {
-        return this.getAllData().pipe(
+        return this.getAllPlaylists().pipe(
             map((playlists: Playlist[]) => {
                 return playlists
                     .filter((item) => item.autoRefresh)
@@ -1435,8 +1560,9 @@ export class PlaylistsService {
         return this.serializePlaylistWrite(playlistId, async () => {
             const { mutatePlaylistHistory } =
                 await import('./playlist-history');
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
+            const { playlist, save } = await this.openForMetaWrite(
+                playlistId,
+                !this.historySync.active()
             );
             requireScope();
             const result = await mutatePlaylistHistory(
@@ -1445,7 +1571,7 @@ export class PlaylistsService {
                 this.historySync,
                 (row) => {
                     requireScope();
-                    return this.persistPlaylistMutation(row);
+                    return save(row);
                 }
             );
             requireScope();
@@ -1532,8 +1658,54 @@ export class PlaylistsService {
         return this.addPlaylistRecentlyViewed(portalId, item);
     }
 
-    addM3uRecentlyViewed(playlistId: string, item: M3uRecentlyViewedItem) {
-        return this.addPlaylistRecentlyViewed(playlistId, item);
+    /**
+     * Records a watched channel. Standalone Electron in the Default scope
+     * writes the history column alone and answers with `_id` and
+     * `recentlyViewed`; every other authority keeps the full
+     * read/transform/persist or sync path. See "Compact native M3U history".
+     */
+    addM3uRecentlyViewed(
+        playlistId: string,
+        item: M3uRecentlyViewedItem
+    ): Observable<M3uHistoryState> {
+        if (!playlistId) throw new Error('Playlist ID is required');
+        const requireScope = capturePersonalScopeGuard();
+        const eligible = () =>
+            activePersonalScope() === 'shared' && !this.historySync.active();
+        if (!eligible() || !this.storageBackend.compactM3uHistoryStore()) {
+            return this.addPlaylistRecentlyViewed(playlistId, item);
+        }
+        return this.serializePlaylistWrite(playlistId, async () => {
+            requireScope();
+            await this.ensureElectronPlaylistMigrations();
+            requireScope();
+            const store = eligible()
+                ? this.storageBackend.compactM3uHistoryStore()
+                : null;
+            if (store?.dbTouchM3uHistory) {
+                const result = await store.dbTouchM3uHistory(playlistId, item);
+                requireScope();
+                return result;
+            }
+            // The authority changed while this write waited in the queue.
+            const { mutatePlaylistHistory } =
+                await import('./playlist-history');
+            const playlist = await firstValueFrom(
+                this.getPlaylistById(playlistId)
+            );
+            requireScope();
+            const result = await mutatePlaylistHistory(
+                playlist,
+                { kind: 'touch', item },
+                this.historySync,
+                (row) => {
+                    requireScope();
+                    return this.persistPlaylistMutation(row);
+                }
+            );
+            requireScope();
+            return result;
+        });
     }
 
     removeFromPortalRecentlyViewed(

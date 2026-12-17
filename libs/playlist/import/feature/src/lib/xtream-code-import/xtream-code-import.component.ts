@@ -1,4 +1,5 @@
 import {
+    afterRenderEffect,
     Component,
     EventEmitter,
     Output,
@@ -40,6 +41,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('XtreamImport');
 
 function xtreamServerUrlValidator(
     control: AbstractControl
@@ -116,11 +120,25 @@ export class XtreamCodeImportComponent {
     });
     readonly runtime = inject(RuntimeCapabilitiesService);
     readonly connectionTest = createXtreamConnectionTestState(this.form);
+    private readonly testStatus =
+        viewChild<ElementRef<HTMLElement>>('testStatus');
     private readonly passwordToggle = viewChild(
         PasswordVisibilityToggleDirective
     );
     private readonly titleInput =
         viewChild<ElementRef<HTMLInputElement>>('titleInput');
+
+    constructor() {
+        // The result renders under the server URL while Test sits in the
+        // dialog footer, so on a short window (a TV, or with the on-screen
+        // keyboard up) it lands out of view. Same as the Stalker feedback.
+        afterRenderEffect(() => {
+            const status = this.testStatus();
+            if (this.connectionTest.result() && status) {
+                status.nativeElement.scrollIntoView?.({ block: 'nearest' });
+            }
+        });
+    }
 
     focusTitle(): void {
         this.titleInput()?.nativeElement.focus();
@@ -187,7 +205,7 @@ export class XtreamCodeImportComponent {
             this.form.get('username')?.setValue(credentials.username);
             this.form.get('password')?.setValue(credentials.password);
         } catch (error) {
-            console.error('Invalid URL', error);
+            logger.error('Invalid URL', error);
         }
     }
 

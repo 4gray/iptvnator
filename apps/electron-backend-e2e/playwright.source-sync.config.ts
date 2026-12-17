@@ -34,6 +34,7 @@ export default defineConfig({
         '**/profiles-ipc.e2e.ts',
         '**/history-provider-sync.e2e.ts',
         '**/favorites-offline-first-edit.e2e.ts',
+        '**/favorites-uncached-offline.e2e.ts',
     ],
     timeout: 180000,
     webServer: [

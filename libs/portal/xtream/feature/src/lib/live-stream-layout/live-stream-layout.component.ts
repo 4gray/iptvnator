@@ -1,3 +1,4 @@
+import { createXtreamPanelTimeline, lazyInject } from './xtream-panel-timeline';
 import {
     activateXtreamArchiveAction,
     getProgramTimestampSeconds,
@@ -58,11 +59,14 @@ import {
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
 import {
-    findCurrentEpgItem,
+    EpgQueueService,
     XTREAM_DATA_SOURCE,
     XtreamUrlService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    findCurrentEpgItem,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access/store';
 import {
     EPG_GUIDE_SOURCE,
     EpgGuideComponent,
@@ -70,6 +74,7 @@ import {
     EpgArchiveCopyService,
     EpgDateNavigationDirection,
     EpgListViewComponent,
+    EpgPanelTimelineComponent,
     EpgProgramActivationEvent,
     EpgTimelineComponent,
     getTodayEpgDateKey,
@@ -136,6 +141,7 @@ import { retainXtreamPlayingSchedule } from './xtream-guide-now-playing';
 import { XtreamTuneRequests } from './xtream-tune-requests.service';
 import { readRefreshedLivePlayback } from './xtream-refreshed-live-playback';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
+import { EpgRefreshCoordinator } from '../portal-channels-list/epg-refresh-coordinator.service';
 
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 
@@ -169,6 +175,7 @@ interface LiveTune {
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
         EpgListViewComponent,
+        EpgPanelTimelineComponent,
         EpgTimelineComponent,
         MatButtonModule,
         MatIcon,
@@ -296,6 +303,34 @@ export class LiveStreamLayoutComponent
         const item = selectedItem as XtreamLiveChannelItem;
         return item.xtream_id ? item : null;
     });
+    private readonly fullscreenTimelineTemplate =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>(
+            'fullscreenTimeline'
+        );
+    private readonly epgRefreshCoordinator = lazyInject(EpgRefreshCoordinator);
+    readonly panelTimeline = createXtreamPanelTimeline({
+        items: this.fullscreenPanelChannels,
+        sortMode: this.liveChannelSortMode,
+        activeItem: this.selectedLiveItem,
+        stripCountryPrefix: computed(() =>
+            this.settingsStore.stripCountryPrefix?.()
+        ),
+        playlist: this.xtreamStore.currentPlaylist,
+        offsetMinutes: () => this.epgOffsetMinutes(),
+        supportsCatchUp: this.runtime.supportsProviderCatchUp,
+        queue: lazyInject(EpgQueueService),
+        joinRefresh: (participant) =>
+            this.epgRefreshCoordinator().register(participant),
+        tune: (item, displayed) => this.playLive(item, undefined, displayed),
+        playArchive: (program, item, displayed) =>
+            void this.playCatchup(program, item, displayed),
+    });
+    /** FULLSCREEN_CHANNEL_PANEL: the category as a short-EPG timeline. */
+    readonly timelineTemplate = computed(() =>
+        this.panelTemplate() && this.supportsProviderEpg
+            ? (this.fullscreenTimelineTemplate() ?? null)
+            : null
+    );
     readonly controlledEpgPrograms = computed<EpgProgram[]>(() =>
         this.epgItems().map(toSharedEpgProgram)
     );
@@ -1099,7 +1134,8 @@ export class LiveStreamLayoutComponent
                 ? crypto.randomUUID()
                 : undefined;
         if (startPlayback && streamUrl) {
-            const providerCategoryId = this.runtime.supportsXtreamSqliteDataSource
+            const providerCategoryId = this.runtime
+                .supportsXtreamSqliteDataSource
                 ? this.readLiveProviderCategoryId(item)
                 : null;
             this.recordRecentItem(

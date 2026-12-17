@@ -293,7 +293,7 @@ for (const tmdb of [false, true]) {
                 app.mainWindow.locator('.offline-detail__season-tab')
             ).toHaveCount(1);
             await expect(
-                app.mainWindow.locator('.offline-detail__episode')
+                app.mainWindow.locator('[data-testid^="offline-episode-"]')
             ).toHaveCount(2);
         } finally {
             await closeElectronApp(app);

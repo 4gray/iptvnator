@@ -9,6 +9,9 @@ import {
 import type { EpgLookupContext } from './epg-lookup-context';
 import { EpgSingleProgramLookup } from './epg-single-program.lookup';
 import { EpgScopedBatchLookup } from './epg-scoped-batch.lookup';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * "What is on air right now" for a batch of channels.
@@ -222,7 +225,7 @@ export class EpgCurrentProgramsLookup {
                     return resultMap;
                 }),
                 catchError((err) => {
-                    console.error('EPG batch current programs error:', err);
+                    logger.error('EPG batch current programs error:', err);
                     return of(resultMap);
                 })
             );

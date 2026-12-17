@@ -105,11 +105,9 @@ describe('playback-position.operations', () => {
             expect(insert).toHaveBeenCalledWith(schema.playbackPositions);
         });
 
-        it('updates the existing row instead of inserting a duplicate position', async () => {
-            const { db, insert, update, updateSet } = createDbMock([
-                [{ id: 'playlist-1' }],
-                [{ id: 33, positionSeconds: 15 }],
-            ]);
+        it('upserts the playback position in a single ON CONFLICT query', async () => {
+            const { db, insert, insertValues, update, onConflictDoUpdate } =
+                createBatchUpsertDbMock([[{ id: 'playlist-1' }]]);
 
             const result = await savePlaybackPosition(db, 'playlist-1', {
                 contentXtreamId: 500,
@@ -121,19 +119,34 @@ describe('playback-position.operations', () => {
             });
 
             expect(result).toEqual({ success: true });
-            expect(insert).not.toHaveBeenCalled();
-            expect(update).toHaveBeenCalledWith(schema.playbackPositions);
-            expect(updateSet).toHaveBeenCalledWith(
+            expect(update).not.toHaveBeenCalled();
+            expect(insert).toHaveBeenCalledTimes(1);
+            expect(insert).toHaveBeenCalledWith(schema.playbackPositions);
+            expect(insertValues).toHaveBeenCalledWith(
                 expect.objectContaining({
+                    playlistId: 'playlist-1',
+                    contentXtreamId: 500,
+                    contentType: 'episode',
                     seriesXtreamId: 42,
                     seasonNumber: 2,
                     episodeNumber: 5,
                     positionSeconds: 480,
                 })
             );
-            expect(mockDrizzle.eq).toHaveBeenCalledWith(
-                schema.playbackPositions.id,
-                33
+            expect(onConflictDoUpdate).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    target: [
+                        schema.playbackPositions.contentXtreamId,
+                        schema.playbackPositions.playlistId,
+                        schema.playbackPositions.contentType,
+                    ],
+                    set: expect.objectContaining({
+                        seriesXtreamId: 42,
+                        seasonNumber: 2,
+                        episodeNumber: 5,
+                        positionSeconds: 480,
+                    }),
+                })
             );
         });
 

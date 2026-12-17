@@ -5,8 +5,10 @@ import path from 'path';
 import {
     EmbeddedMpvBounds,
     EmbeddedMpvFrameSource,
+    type PlayerPictureAdjustments,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
+import { PICTURE_ADJUSTMENT_KEYS } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isFrameCopyPlatformSupported } from './embedded-mpv-frame-copy-platform.util';
 import {
     applyHelperEvent,
@@ -25,6 +27,9 @@ import type {
     NativeEmbeddedMpvAddon,
     NativeEmbeddedMpvSessionSnapshot,
 } from './embedded-mpv-native.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('embedded-mpv-fc');
 
 /**
  * Frame-copy engine adapter: implements the same surface as the native
@@ -89,7 +94,8 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         bounds: EmbeddedMpvBounds,
         _title?: string,
         initialVolume?: number,
-        extraOptions?: string[]
+        extraOptions?: string[],
+        renderAtVideoSize?: boolean
     ): string {
         const helperPath = this.options.resolveHelperPath();
         if (!helperPath) {
@@ -105,6 +111,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             helperLaunchFileSystem: this.options.helperLaunchFileSystem,
             helperPath,
             initialVolume,
+            renderAtVideoSize: renderAtVideoSize === true,
             resolveRuntimeMode: this.options.resolveRuntimeMode,
             scale: this.options.getScaleFactor(),
             sessionId,
@@ -115,8 +122,8 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             ...(plan.env ? { env: plan.env } : {}),
         });
 
-        console.log(
-            `[embedded-mpv-fc][${sessionId}] spawn ${plan.width}x${plan.height} (pid pending)`
+        logger.info(
+            `[${sessionId}] spawn ${plan.width}x${plan.height} (pid pending)`
         );
         const session: FrameCopyRuntimeSession = {
             id: sessionId,
@@ -141,9 +148,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             this.consumeStdout(session, chunk)
         );
         child.stderr.on('data', (chunk: Buffer) => {
-            console.error(
-                `[embedded-mpv-fc][${sessionId}] ${chunk.toString().trim()}`
-            );
+            logger.error(`[${sessionId}] ${chunk.toString().trim()}`);
         });
         child.on('error', (error) => {
             session.snapshot.status = 'error';
@@ -152,8 +157,8 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         });
         child.on('exit', (code, signal) => {
             session.acknowledgements.close();
-            console.log(
-                `[embedded-mpv-fc][${sessionId}] exit code=${code} signal=${signal} disposed=${session.disposed}`
+            logger.info(
+                `[${sessionId}] exit code=${code} signal=${signal} disposed=${session.disposed}`
             );
             session.killTimers.forEach((timer) => clearTimeout(timer));
             session.killTimers = [];
@@ -215,6 +220,13 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             return;
         }
         this.send(sessionId, `size\twidth=${width}\theight=${height}`);
+    }
+
+    /** A hidden window displays nothing: the helper stops producing frames. */
+    setFrameVisible(sessionId: string, visible: boolean): void {
+        // A report may trail the session it describes; that is not an error.
+        if (!this.sessions.has(sessionId)) return;
+        this.send(sessionId, `render\tvalue=${visible ? 1 : 0}`);
     }
 
     setPaused(sessionId: string, paused: boolean): void {
@@ -283,6 +295,25 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
         this.send(sessionId, `speed\tvalue=${speed}`);
     }
 
+    setVideoFit(sessionId: string, mode: string): void {
+        this.send(sessionId, `video-fit\tvalue=${encodeProtocolValue(mode)}`);
+    }
+
+    setPictureAdjustments(
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): void {
+        this.send(
+            sessionId,
+            [
+                'video-eq',
+                ...PICTURE_ADJUSTMENT_KEYS.map(
+                    (key) => `${key}=${values[key]}`
+                ),
+            ].join('\t')
+        );
+    }
+
     setAspect(sessionId: string, aspect: string): void {
         this.send(sessionId, `aspect\tvalue=${encodeProtocolValue(aspect)}`);
     }
@@ -312,7 +343,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
             return;
         }
         session.disposed = true;
-        console.log(`[embedded-mpv-fc][${sessionId}] dispose`);
+        logger.info(`[${sessionId}] dispose`);
         this.send(sessionId, 'quit');
         const child = session.child;
         // Belt and braces: the helper also exits on stdin EOF, so closing
@@ -395,9 +426,7 @@ export class EmbeddedMpvFrameCopyAdapter implements NativeEmbeddedMpvAddon {
                         this.options.onFrameSourceChanged(id, source),
                 });
             } catch {
-                console.error(
-                    `[embedded-mpv-fc][${session.id}] unparseable event: ${line}`
-                );
+                logger.error(`[${session.id}] unparseable event: ${line}`);
             }
         }
     }

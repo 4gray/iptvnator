@@ -1,7 +1,10 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
+import {
+    EpgRuntimeBridgeService,
+    injectGuideChannelLogos,
+} from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
@@ -9,9 +12,11 @@ import {
 } from '@iptvnator/m3u-state';
 import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     applyChannelNameStrip,
     getM3uArchiveDays,
+    normalizeEpgUrls,
     isM3uCatchupPlaybackSupported,
     resolveM3uCatchupUrl,
 } from '@iptvnator/shared/m3u-utils';
@@ -67,6 +72,12 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly notifications = inject(NotificationService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
     private readonly settingsStore = inject(SettingsStore);
+    private readonly playlist = inject(PlaylistContextFacade).activePlaylist;
+    /** Same source scope as the channel list's icon lookup. */
+    private readonly logos = injectGuideChannelLogos<EpgGuideChannel>(
+        (row) => row.epgKey,
+        () => normalizeEpgUrls(this.playlist()?.epgUrls ?? [])
+    );
     private readonly translate = inject(TranslateService);
 
     private readonly inputs = signal<M3uEpgGuideInputs | null>(null);
@@ -199,29 +210,50 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     /** Live unless the host plays a catch-up URL for the active channel. */
     readonly livePlayback = computed(() => !this.inputs()?.activePlaybackUrl());
 
-    readonly catchUp: EpgGuideCatchUp = {
-        canWatch: (guideChannel, program) =>
-            Boolean(this.resolveCatchUpChannel(guideChannel, program)),
-        watch: (guideChannel, program) => {
-            const channel = this.resolveCatchUpChannel(guideChannel, program);
-            if (!channel) {
-                this.notifications.error('EPG.TIMELINE.CATCHUP_FAILED');
-                return;
-            }
-            const active = this.inputs()?.activeChannel();
-            const isSameChannel =
-                active != null && isSameChannelEntry(active, channel);
-            if (!isSameChannel) {
-                this.store.dispatch(
-                    ChannelActions.setActiveChannel({
-                        channel,
-                        skipExternalPlayback: true,
-                    })
+    readonly catchUp: EpgGuideCatchUp = this.createCatchUp((guideChannel) =>
+        this.currentRows().has(guideChannel)
+            ? this.channelsByRowId().get(guideChannel.id)
+            : undefined
+    );
+
+    /**
+     * Catch-up for rows another surface built (the fullscreen panel's
+     * timeline): `resolve` maps its row back to the playlist channel.
+     */
+    createCatchUp(
+        resolve: (guideChannel: EpgGuideChannel) => Channel | undefined
+    ): EpgGuideCatchUp {
+        return {
+            canWatch: (guideChannel, program) =>
+                Boolean(
+                    this.resolveCatchUpChannel(resolve(guideChannel), program)
+                ),
+            watch: (guideChannel, program) => {
+                const channel = this.resolveCatchUpChannel(
+                    resolve(guideChannel),
+                    program
                 );
-            }
-            this.store.dispatch(EpgActions.setActiveEpgProgram({ program }));
-        },
-    };
+                if (!channel) {
+                    this.notifications.error('EPG.TIMELINE.CATCHUP_FAILED');
+                    return;
+                }
+                const active = this.inputs()?.activeChannel();
+                const isSameChannel =
+                    active != null && isSameChannelEntry(active, channel);
+                if (!isSameChannel) {
+                    this.store.dispatch(
+                        ChannelActions.setActiveChannel({
+                            channel,
+                            skipExternalPlayback: true,
+                        })
+                    );
+                }
+                this.store.dispatch(
+                    EpgActions.setActiveEpgProgram({ program })
+                );
+            },
+        };
+    }
 
     bind(inputs: M3uEpgGuideInputs): void {
         this.inputs.set(inputs);
@@ -272,9 +304,13 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
         }
     }
 
+    /** `logoUrl` is the playlist's tvg-logo; guide icons arrive per window. */
+    readonly channelLogo = this.logos.logo;
+
     async loadPrograms(
         window: EpgGuideWindow
     ): Promise<Map<string, EpgProgram[]>> {
+        this.logos.request(window.channels);
         const keyed = this.keyedChannels(window.channels);
         const result = new Map<string, EpgProgram[]>();
         if (keyed.length === 0) {
@@ -354,11 +390,9 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
     private readonly currentRows = computed(() => new Set(this.channels()));
 
     private resolveCatchUpChannel(
-        guideChannel: EpgGuideChannel,
+        channel: Channel | undefined,
         program: EpgProgram
     ): Channel | undefined {
-        if (!this.currentRows().has(guideChannel)) return undefined;
-        const channel = this.channelsByRowId().get(guideChannel.id);
         if (!channel || !isM3uCatchupPlaybackSupported(channel)) {
             return undefined;
         }

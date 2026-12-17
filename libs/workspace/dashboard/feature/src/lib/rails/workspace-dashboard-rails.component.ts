@@ -24,8 +24,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     EmptyStateComponent,
-    PlaylistInfoComponent,
-    playlistInfoDialogConfig,
+    openPlaylistInfoDialog,
     PlaylistRefreshActionService,
 } from '@iptvnator/playlist/shared/ui';
 import {
@@ -413,10 +412,7 @@ export class WorkspaceDashboardRailsComponent {
                 this.playlistRefreshAction.refresh(playlist);
                 break;
             case 'playlist-info':
-                this.dialog.open(
-                    PlaylistInfoComponent,
-                    playlistInfoDialogConfig(playlist)
-                );
+                void openPlaylistInfoDialog(this.dialog, playlist);
                 break;
             case 'account-info':
                 this.openAccountInfo(playlist);

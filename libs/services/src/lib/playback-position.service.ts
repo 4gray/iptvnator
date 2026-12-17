@@ -1,6 +1,9 @@
 import { inject, Injectable } from '@angular/core';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { PlaybackPositionRuntimeBridgeService } from './playback-position-runtime-bridge.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playback position');
 
 @Injectable({
     providedIn: 'root',
@@ -20,7 +23,7 @@ export class PlaybackPositionService {
                 data
             );
         } catch (error) {
-            console.error('Error saving playback position:', error);
+            logger.error('Error saving playback position:', error);
         }
     }
 
@@ -36,7 +39,7 @@ export class PlaybackPositionService {
                 contentType
             );
         } catch (error) {
-            console.error('Error getting playback position:', error);
+            logger.error('Error getting playback position:', error);
             return null;
         }
     }
@@ -51,7 +54,7 @@ export class PlaybackPositionService {
                 seriesXtreamId
             );
         } catch (error) {
-            console.error('Error getting series playback positions:', error);
+            logger.error('Error getting series playback positions:', error);
             return [];
         }
     }
@@ -66,7 +69,7 @@ export class PlaybackPositionService {
                 limit
             );
         } catch (error) {
-            console.error('Error getting recent playback positions:', error);
+            logger.error('Error getting recent playback positions:', error);
             return [];
         }
     }
@@ -79,7 +82,7 @@ export class PlaybackPositionService {
                 playlistId
             );
         } catch (error) {
-            console.error('Error getting all playback positions:', error);
+            logger.error('Error getting all playback positions:', error);
             return [];
         }
     }
@@ -118,7 +121,7 @@ export class PlaybackPositionService {
                 playlistId
             );
         } catch (error) {
-            console.error('Error clearing all playback positions:', error);
+            logger.error('Error clearing all playback positions:', error);
         }
     }
 
@@ -134,7 +137,7 @@ export class PlaybackPositionService {
                 contentType
             );
         } catch (error) {
-            console.error('Error clearing playback position:', error);
+            logger.error('Error clearing playback position:', error);
         }
     }
 

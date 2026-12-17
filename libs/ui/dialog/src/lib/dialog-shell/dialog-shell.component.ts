@@ -23,12 +23,25 @@ export type DialogIconTone = 'default' | 'warn';
  * actions stay put while its list scrolls).
  */
 export type DialogBodyLayout = 'block' | 'column';
+/**
+ * The header and footer the shell draws.
+ * - `standard`: the icon tile, the heading over its subtitle, and a footer
+ *   only when actions are projected. Forms, confirmations, settings.
+ * - `browse`: a full-height browsing dialog (a picker with a toolbar, a side
+ *   list and a scrolling list): the heading alone on one line, an
+ *   edge-to-edge body whose content owns its paddings, and a slim footer
+ *   that always shows the subtitle as a quiet hint at its start.
+ */
+export type DialogVariant = 'standard' | 'browse';
 
 /**
  * The UI kit's dialog shell: a header with an icon tile, the heading
  * (`mat-dialog-title`, so the container is named by it), a one-line subtitle
  * that says what the dialog is for, and a close button; the body; and a
  * footer that renders only when actions are projected into it.
+ *
+ * A `browse` dialog (see `DialogVariant`) moves the subtitle to the
+ * footer's start and drops the icon tile.
  *
  * Slots: the body is the default content; an element with
  * `appDialogFooter` wraps the decision buttons, `appDialogFooterStart` the
@@ -54,7 +67,10 @@ export type DialogBodyLayout = 'block' | 'column';
     // A footer-less dialog keeps its body as the scroll owner in a short
     // window (see the stylesheet): its header close is its only in-dialog
     // dismissal and must stay in place.
-    host: { '[class.app-dialog--footerless]': '!hasFooter()' },
+    host: {
+        '[class.app-dialog--footerless]': '!hasFooter()',
+        '[class.app-dialog--browse]': "variant() === 'browse'",
+    },
 })
 export class DialogShellComponent {
     /** The translated heading; it names the dialog for assistive tech. */
@@ -67,7 +83,11 @@ export class DialogShellComponent {
      * dialogs outside the shell too.
      */
     readonly subtitle = input.required<string>();
-    /** A Material icon name for the 40px tile before the heading. */
+    readonly variant = input<DialogVariant>('standard');
+    /**
+     * A Material icon name for the 40px tile before the heading. A `browse`
+     * dialog has no tile.
+     */
     readonly icon = input<string>();
     readonly iconTone = input<DialogIconTone>('default');
     /**
@@ -86,6 +106,9 @@ export class DialogShellComponent {
     private readonly footerStart = contentChild(DialogFooterStartDirective);
 
     protected readonly hasFooter = computed(
-        () => this.footer() !== undefined || this.footerStart() !== undefined
+        () =>
+            this.variant() === 'browse' ||
+            this.footer() !== undefined ||
+            this.footerStart() !== undefined
     );
 }

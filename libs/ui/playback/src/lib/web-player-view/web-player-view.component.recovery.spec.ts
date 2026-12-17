@@ -1,3 +1,4 @@
+import { STREAM_HEAD_READER } from './stream-head-reader';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import {
     ComponentFixture,
@@ -41,7 +42,6 @@ import { ElectronStreamHeadersService } from './electron-stream-headers.service'
 import type { WebPlayerViewComponent as WebPlayerViewComponentInstance } from './web-player-view.component';
 
 jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
@@ -101,6 +101,9 @@ describe('WebPlayerViewComponent recovery integration', () => {
             deferBlockBehavior: DeferBlockBehavior.Playthrough,
             imports: [WebPlayerViewComponent, TranslateModule.forRoot()],
             providers: [
+                // These specs pin the first failure's diagnostic; engine
+                // sniffing has its own spec.
+                { provide: STREAM_HEAD_READER, useValue: null },
                 { provide: StorageMap, useValue: storage },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 {

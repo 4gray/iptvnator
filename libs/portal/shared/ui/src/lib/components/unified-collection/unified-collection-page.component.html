@@ -7,8 +7,6 @@
     />
 } @else if (isDetailPending()) {
     <app-portal-detail-shell [isLoading]="true" [backAvailable]="false" />
-} @else if (alternateContent(); as alternate) {
-    <ng-container [ngTemplateOutlet]="alternate" />
 } @else if (showInitialLoading()) {
     <div
         class="collection-header"
@@ -33,8 +31,13 @@
                 <mat-button-toggle>{{
                     'PORTALS.SERIES' | translate
                 }}</mat-button-toggle>
+                @if (showWatchedTab()) {
+                    <mat-button-toggle>{{
+                        'WORKSPACE.GLOBAL_RECENT.WATCHED' | translate
+                    }}</mat-button-toggle>
+                }
             </mat-button-toggle-group>
-            @if (showScopeToggle()) {
+            @if (showScopeSwitch()) {
                 <mat-button-toggle-group
                     class="scope-toggle toggle-placeholder"
                     disabled
@@ -52,7 +55,7 @@
             }
         </div>
     </div>
-    @if (selectedContentType() === 'live') {
+    @if (selectedContentType() === 'live' && !alternateContent()) {
         <div class="skeleton-list">
             <app-channel-list-skeleton
                 [count]="12"
@@ -113,35 +116,48 @@
         [class.collection-header--favorites]="enableFavoriteFolders()"
     >
         <div class="collection-heading">
-            @if (
-                enableFavoriteFolders() &&
-                selectedContentType() === 'live' &&
-                folderView.folders().length &&
-                folderView.panelFolded()
-            ) {
+            <!-- A folded folders or lists rail comes back from here, the
+                 same corner on every tab. -->
+            @if (header.foldedRail(); as rail) {
                 <button
                     type="button"
                     mat-icon-button
                     class="collection-show-folders"
-                    data-test-id="favorite-show-folders"
+                    data-favorite-folder-show
+                    [attr.data-test-id]="rail.testId"
                     aria-controls="workspace-favorite-folders"
                     aria-expanded="false"
-                    [matTooltip]="
-                        'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS' | translate
-                    "
-                    [attr.aria-label]="
-                        'WORKSPACE.FAVORITE_FOLDERS.OPEN_FOLDERS' | translate
-                    "
-                    (click)="folderView.showPanel()"
+                    [matTooltip]="rail.labelKey | translate"
+                    [attr.aria-label]="rail.labelKey | translate"
+                    (click)="rail.show()"
                 >
                     <mat-icon>chevron_right</mat-icon>
                 </button>
             }
-            <h2 class="collection-title">{{ title() | translate }}</h2>
+            <h2 class="collection-title">
+                <span>{{ title() | translate }}</span>
+                @if (header.currentListLabel(); as listLabel) {
+                    <mat-icon
+                        class="collection-crumb-separator"
+                        aria-hidden="true"
+                        >chevron_right</mat-icon
+                    >
+                    <span
+                        class="collection-crumb"
+                        data-test-id="favorite-list-heading"
+                        >{{
+                            listLabel.name ?? (listLabel.key | translate)
+                        }}</span
+                    >
+                    <span class="collection-count app-count-badge">{{
+                        listLabel.count
+                    }}</span>
+                }
+            </h2>
         </div>
 
         <div class="collection-header-actions">
-            @if (showFavSortButton()) {
+            @if (header.showFavSortButton()) {
                 <button
                     type="button"
                     mat-icon-button
@@ -193,36 +209,15 @@
                     }}</mat-icon>
                 </button>
             }
-            @if (currentTypeItems().length > 0) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    (click)="clearAllCurrent()"
-                    [matTooltip]="
-                        clearButtonTooltipKey()
-                            | translate
-                                : {
-                                      type: currentTypeLabelKey() | translate,
-                                  }
-                    "
-                    [attr.aria-label]="
-                        clearButtonTooltipKey()
-                            | translate
-                                : {
-                                      type: currentTypeLabelKey() | translate,
-                                  }
-                    "
-                >
-                    <mat-icon>delete_sweep</mat-icon>
-                </button>
-            }
         </div>
 
         <div class="collection-header-toggles">
-            @if (showContentToggle()) {
+            @if (showContentToggle() || showWatchedTab()) {
                 <mat-button-toggle-group
                     class="content-toggle"
-                    [value]="selectedContentType()"
+                    [value]="
+                        alternateContent() ? 'watched' : selectedContentType()
+                    "
                     (change)="onContentTypeChange($event.value)"
                     hideSingleSelectionIndicator
                 >
@@ -241,10 +236,15 @@
                             {{ 'PORTALS.SERIES' | translate }}
                         </mat-button-toggle>
                     }
+                    @if (showWatchedTab()) {
+                        <mat-button-toggle value="watched">
+                            {{ 'WORKSPACE.GLOBAL_RECENT.WATCHED' | translate }}
+                        </mat-button-toggle>
+                    }
                 </mat-button-toggle-group>
             }
 
-            @if (showScopeToggle()) {
+            @if (showScopeSwitch()) {
                 <mat-button-toggle-group
                     class="scope-toggle"
                     [value]="scope()"
@@ -263,6 +263,85 @@
             }
         </div>
 
+        @if (header.showMoreMenu()) {
+            <div class="collection-header-more">
+                <button
+                    type="button"
+                    mat-icon-button
+                    data-test-id="collection-more-actions"
+                    [matMenuTriggerFor]="collectionMenu"
+                    [matTooltip]="'SHOW_MORE' | translate"
+                    [attr.aria-label]="'SHOW_MORE' | translate"
+                >
+                    <mat-icon>more_vert</mat-icon>
+                </button>
+            </div>
+            <mat-menu #collectionMenu="matMenu" xPosition="before">
+                @if (header.vodLists(); as lists) {
+                    @if (lists.currentList()) {
+                        <button
+                            mat-menu-item
+                            type="button"
+                            data-test-id="favorite-list-rename"
+                            (click)="lists.rename()"
+                        >
+                            <mat-icon>edit</mat-icon>
+                            <span>{{
+                                'WORKSPACE.FAVORITE_LISTS.RENAME_TITLE'
+                                    | translate
+                            }}</span>
+                        </button>
+                        <button
+                            mat-menu-item
+                            type="button"
+                            data-test-id="favorite-list-delete"
+                            (click)="lists.remove()"
+                        >
+                            <mat-icon>bookmark_remove</mat-icon>
+                            <span>{{
+                                'WORKSPACE.FAVORITE_LISTS.DELETE_TITLE'
+                                    | translate
+                            }}</span>
+                        </button>
+                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="favorite-first-list"
+                        (click)="lists.create()"
+                    >
+                        <mat-icon>playlist_add</mat-icon>
+                        <span>{{
+                            'WORKSPACE.FAVORITE_LISTS.NEW_LIST_ELLIPSIS'
+                                | translate
+                        }}</span>
+                    </button>
+                }
+                @if (currentTypeItems().length > 0) {
+                    @if (header.vodLists()) {
+                        <mat-divider />
+                    }
+                    <button
+                        mat-menu-item
+                        type="button"
+                        class="app-menu-item--danger"
+                        data-test-id="collection-clear"
+                        (click)="clearAllCurrent()"
+                    >
+                        <mat-icon>delete_sweep</mat-icon>
+                        <span>{{
+                            clearButtonTooltipKey()
+                                | translate
+                                    : {
+                                          type:
+                                              currentTypeLabelKey() | translate,
+                                      }
+                        }}</span>
+                    </button>
+                }
+            </mat-menu>
+        }
+
         @if (showReloadIndicator()) {
             <mat-progress-bar
                 class="collection-reload-bar"
@@ -272,101 +351,112 @@
         }
     </div>
 
-    <ng-container [ngTemplateOutlet]="headerContent()" />
-
     <div
         class="collection-content"
         [class.collection-content--reloading]="showReloadIndicator()"
         [attr.aria-busy]="isReloading() ? 'true' : null"
     >
-        @switch (selectedContentType()) {
-            @case ('live') {
-                @if (hasLive() || enableFavoriteFolders()) {
-                    <app-unified-live-tab
-                        [items]="liveItems()"
-                        [folderView]="
-                            enableFavoriteFolders() ? folderView : null
-                        "
-                        [mode]="mode()"
-                        [searchTerm]="workspaceSearchTerm()"
-                        [autoOpenItem]="pendingAutoOpenLiveItem()"
-                        [favoriteUids]="favoriteUidSet()"
-                        [sortMode]="favSortMode()"
-                        [isSidebarCollapsed]="isSidebarCollapsed()"
-                        [reloading]="showReloadIndicator()"
-                        (removeItem)="onRemoveItem($event)"
-                        (favoriteToggled)="onFavoriteToggled($event)"
-                        (reorderItems)="onReorder($event)"
-                        (itemPlayed)="onItemPlayed($event)"
-                        (autoOpenHandled)="onLiveAutoOpenHandled()"
-                        (restoreSidebarRequested)="toggleSidebar(true)"
-                    >
-                        <ng-container
-                            ngProjectAs="[unifiedLiveEmpty]"
-                            [ngTemplateOutlet]="
-                                playlistScopeEmpty ? scopeEmptyState : null
+        @if (alternateContent(); as alternate) {
+            <ng-container [ngTemplateOutlet]="alternate" />
+        } @else {
+            @switch (selectedContentType()) {
+                @case ('live') {
+                    @if (hasLive() || enableFavoriteFolders()) {
+                        <app-unified-live-tab
+                            [items]="liveItems()"
+                            [folderView]="
+                                enableFavoriteFolders() ? folderView : null
                             "
+                            [mode]="mode()"
+                            [searchTerm]="workspaceSearchTerm()"
+                            [autoOpenItem]="pendingAutoOpenLiveItem()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [sortMode]="favSortMode()"
+                            [isSidebarCollapsed]="isSidebarCollapsed()"
+                            [reloading]="showReloadIndicator()"
+                            (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
+                            (reorderItems)="onReorder($event)"
+                            (itemPlayed)="onItemPlayed($event)"
+                            (autoOpenHandled)="onLiveAutoOpenHandled()"
+                            (restoreSidebarRequested)="toggleSidebar(true)"
+                        >
+                            <ng-container
+                                ngProjectAs="[unifiedLiveEmpty]"
+                                [ngTemplateOutlet]="
+                                    playlistScopeEmpty ? scopeEmptyState : null
+                                "
+                            />
+                        </app-unified-live-tab>
+                    }
+                }
+                @case ('movie') {
+                    @if (hasMovies()) {
+                        <app-unified-grid-tab
+                            [items]="movieItems()"
+                            [mode]="mode()"
+                            [contentType]="'movie'"
+                            [enableLists]="header.enableGridLists()"
+                            [showListsRail]="enableFavoriteFolders()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [ensureFavorite]="header.ensureFavorite"
+                            [searchTerm]="workspaceSearchTerm()"
+                            (itemSelected)="onGridItemSelected($event)"
+                            (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
                         />
-                    </app-unified-live-tab>
+                    }
+                }
+                @case ('series') {
+                    @if (hasSeries()) {
+                        <app-unified-grid-tab
+                            [items]="seriesItems()"
+                            [mode]="mode()"
+                            [contentType]="'series'"
+                            [enableLists]="header.enableGridLists()"
+                            [showListsRail]="enableFavoriteFolders()"
+                            [favoriteUids]="favoriteUidSet()"
+                            [ensureFavorite]="header.ensureFavorite"
+                            [searchTerm]="workspaceSearchTerm()"
+                            (itemSelected)="onGridItemSelected($event)"
+                            (removeItem)="onRemoveItem($event)"
+                            (favoriteToggled)="onFavoriteToggled($event)"
+                        />
+                    }
                 }
             }
-            @case ('movie') {
-                @if (hasMovies()) {
-                    <app-unified-grid-tab
-                        [items]="movieItems()"
-                        [mode]="mode()"
-                        [contentType]="'movie'"
-                        [enableLists]="enableFavoriteFolders()"
-                        [searchTerm]="workspaceSearchTerm()"
-                        (itemSelected)="onGridItemSelected($event)"
-                        (removeItem)="onRemoveItem($event)"
-                    />
-                }
-            }
-            @case ('series') {
-                @if (hasSeries()) {
-                    <app-unified-grid-tab
-                        [items]="seriesItems()"
-                        [mode]="mode()"
-                        [contentType]="'series'"
-                        [enableLists]="enableFavoriteFolders()"
-                        [searchTerm]="workspaceSearchTerm()"
-                        (itemSelected)="onGridItemSelected($event)"
-                        (removeItem)="onRemoveItem($event)"
-                    />
-                }
-            }
-        }
 
-        @if (
-            !hasLive() &&
-            !hasMovies() &&
-            !hasSeries() &&
-            (!enableFavoriteFolders() || selectedContentType() !== 'live')
-        ) {
-            @if (workspaceSearchTerm()) {
-                <app-state-view
-                    variant="no-results"
-                    [heading]="
-                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
-                    "
-                    [description]="
-                        'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT' | translate
-                    "
-                />
-            } @else if (playlistScopeEmpty) {
-                <ng-container [ngTemplateOutlet]="scopeEmptyState" />
-            } @else {
-                <app-state-view
-                    [icon]="emptyStateIcon()"
-                    [heading]="emptyStateTitleKey() | translate"
-                    [description]="emptyStateBodyKey() | translate"
-                    [actionLabel]="
-                        'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
-                    "
-                    actionIcon="space_dashboard"
-                    (action)="goToDashboard()"
-                />
+            @if (
+                !hasLive() &&
+                !hasMovies() &&
+                !hasSeries() &&
+                (!enableFavoriteFolders() || selectedContentType() !== 'live')
+            ) {
+                @if (workspaceSearchTerm()) {
+                    <app-state-view
+                        variant="no-results"
+                        [heading]="
+                            'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS' | translate
+                        "
+                        [description]="
+                            'WORKSPACE.GLOBAL_FAVORITES.NO_RESULTS_HINT'
+                                | translate
+                        "
+                    />
+                } @else if (playlistScopeEmpty) {
+                    <ng-container [ngTemplateOutlet]="scopeEmptyState" />
+                } @else {
+                    <app-state-view
+                        [icon]="emptyStateIcon()"
+                        [heading]="emptyStateTitleKey() | translate"
+                        [description]="emptyStateBodyKey() | translate"
+                        [actionLabel]="
+                            'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate
+                        "
+                        actionIcon="space_dashboard"
+                        (action)="goToDashboard()"
+                    />
+                }
             }
         }
     </div>
