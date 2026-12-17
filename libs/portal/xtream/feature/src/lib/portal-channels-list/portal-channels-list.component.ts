@@ -88,6 +88,7 @@ import {
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -326,7 +327,7 @@ export class PortalChannelsListComponent implements OnDestroy {
                 // user's first keyboard scroll after a pointer selection.
                 return;
             }
-            viewport.scrollToIndex(selectedIndex, 'smooth');
+            viewport.scrollToIndex(selectedIndex, smoothScrollBehavior());
         });
 
         effect(() => {

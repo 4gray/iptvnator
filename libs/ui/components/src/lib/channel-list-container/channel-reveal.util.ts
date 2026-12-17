@@ -1,4 +1,5 @@
 import type { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 export function scrollChannelViewportToIndex(
     viewport: CdkVirtualScrollViewport,
@@ -12,9 +13,9 @@ export function scrollChannelViewportToIndex(
             0,
             index * itemSize - Math.max(0, (viewportSize - itemSize) / 2)
         );
-        viewport.scrollToOffset(centeredOffset, 'smooth');
+        viewport.scrollToOffset(centeredOffset, smoothScrollBehavior());
     } else {
-        viewport.scrollToIndex(index, 'smooth');
+        viewport.scrollToIndex(index, smoothScrollBehavior());
     }
     viewport.elementRef.nativeElement.focus({ preventScroll: true });
 }

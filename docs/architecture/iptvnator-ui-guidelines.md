@@ -236,6 +236,12 @@ in the overlay chunk. Everything else is lazy by these rules:
   while a runtime template renders `mat-fab` or `mat-mini-fab`, since the
   button import carries the directives either way and the fab tokens alone
   are about 6 KB).
+- **Scripted scrolls.** Browsers glide a `behavior: 'smooth'` scroll even
+  under `prefers-reduced-motion`. Pass `smoothScrollBehavior()` from
+  `@iptvnator/ui/motion` instead; it answers `'auto'` (a jump) there, and
+  ESLint rejects a literal `'smooth'` in production code. The same library
+  has `prefersReducedMotion()` for other scripted motion. The EPG timeline's
+  scroll controller is the one exemption left.
 - **No animations module.** Nothing declares an Angular animation trigger and
   Material 22 animates with CSS, deciding from `prefers-reduced-motion` itself,
   so `app.config.ts` does not call `provideAnimations()`; the Electron

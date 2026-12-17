@@ -279,6 +279,13 @@
                 "e2eTags": ["@mobile", "@electron"]
             },
             {
+                "name": "ui-motion",
+                "root": "libs/ui/motion",
+                "sourceRoot": "libs/ui/motion/src",
+                "validationCommand": "pnpm nx test ui-motion",
+                "e2eTags": ["@a11y"]
+            },
+            {
                 "name": "ui-state",
                 "root": "libs/ui/state",
                 "sourceRoot": "libs/ui/state/src",

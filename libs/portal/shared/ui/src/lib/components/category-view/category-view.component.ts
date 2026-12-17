@@ -15,6 +15,7 @@ import {
 import { MatListModule } from '@angular/material/list';
 import { TranslatePipe } from '@ngx-translate/core';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 interface CategoryViewItem {
     readonly category_id?: string | number;
@@ -114,7 +115,7 @@ export class CategoryViewComponent {
             );
 
             container.scrollTo({
-                behavior: 'smooth',
+                behavior: smoothScrollBehavior(),
                 top: Math.min(maxScrollTop, Math.max(0, targetTop)),
             });
         });
