@@ -2,6 +2,8 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/Hero.astro';
+import ChannelSection from '../components/ChannelSection.astro';
+import GuidesSection from '../components/GuidesSection.astro';
 import FeatureGrid from '../components/FeatureGrid.astro';
 import ScreenshotShowcase from '../components/ScreenshotShowcase.astro';
 import DownloadCTA from '../components/DownloadCTA.astro';
@@ -65,34 +67,45 @@ const homeSchema = [
   jsonLd={homeSchema}
 >
   <Hero release={release} stats={stats} />
+  <ChannelSection
+    id="live-tv"
+    links={[
+      { label: 'TV guide (EPG)', href: '/iptvnator/features/epg/' },
+      { label: 'M3U playlist player', href: '/iptvnator/features/m3u-player/' },
+    ]}
+  />
+  <ChannelSection
+    id="movies"
+    side="left"
+    links={[
+      { label: 'Xtream Codes player', href: '/iptvnator/features/xtream-codes-player/' },
+      { label: 'Offline downloads', href: '/iptvnator/blog/offline-downloads-guide/' },
+    ]}
+  />
+  <ChannelSection id="multiview" links={[{ label: 'Multiview guide', href: '/iptvnator/blog/multiview-guide/' }]} />
+  <ChannelSection
+    id="tv"
+    side="left"
+    links={[
+      { label: 'TV builds', href: '/iptvnator/download/#tv' },
+      { label: 'Use it without a home server', href: '/iptvnator/blog/tv-without-server-guide/' },
+      { label: 'Phone remote', href: '/iptvnator/features/remote-control/' },
+    ]}
+  />
   <FeatureGrid />
   <ScreenshotShowcase />
+  <GuidesSection />
   <DownloadCTA release={release} />
   <SupportSection />
 
   <!-- Recent Blog Posts -->
   {
     posts.length > 0 && (
-      <section class="py-24 sm:py-28">
-        <div class="mx-auto max-w-6xl px-6">
-          <div class="flex items-end justify-between">
-            <div>
-              <h2 class="font-display text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl lg:text-5xl">
-                Latest updates
-              </h2>
-              <p class="mt-4 text-lg text-surface-400">
-                Release notes, tutorials, and project updates.
-              </p>
-            </div>
-            <a
-              href="/iptvnator/blog/"
-              class="hidden items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-accent-500 transition-colors hover:text-accent-400 sm:inline-flex"
-            >
-              View all posts
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-              </svg>
-            </a>
+      <section class="py-14 sm:py-20">
+        <div class="wrap">
+          <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+            <h2 class="font-display text-4xl font-extrabold text-surface-50 sm:text-5xl">Latest updates</h2>
+            <a href="/iptvnator/blog/" class="text-link inline-flex min-h-11 items-center">View all posts</a>
           </div>
 
           {/* Featured post */}

@@ -153,7 +153,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     verdict="Use the desktop app when you need a keyboard for setup or the full set of playback tools. To watch with a TV remote, try the experimental IPTVnator build for your device."
   />
 
-  <DownloadSection id="setup" eyebrow="Setting it up" title="Everything that needs" accent="a keyboard" lead="A d-pad and an on-screen keyboard are fine for choosing a channel and miserable for everything below.">
+  <DownloadSection id="setup" title="Everything that needs" accent="a keyboard" lead="A d-pad and an on-screen keyboard are fine for choosing a channel and miserable for everything below.">
     <ComparisonTable
       columns={columns}
       rows={setupRows}
@@ -162,33 +162,33 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="watching" eyebrow="Watching" title="Where each one" accent="actually wins">
+  <DownloadSection id="watching" title="Where each one" accent="actually wins">
     <ComparisonTable columns={columns} rows={watchRows} rowHeader="Situation" />
   </DownloadSection>
 
-  <DownloadSection id="practical" eyebrow="In practice" title="Hardware, decoding" accent="and updates">
+  <DownloadSection id="practical" title="Hardware, decoding" accent="and updates">
     <ComparisonTable columns={columns} rows={practicalRows} rowHeader="Detail" />
-    <a href="/iptvnator/download/#tv" class="mt-4 inline-flex min-h-11 items-center text-sm text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300">
+    <a href="/iptvnator/download/#tv" class="mt-4 inline-flex min-h-11 items-center text-sm text-link">
       Explore experimental TV builds
     </a>
   </DownloadSection>
 
-  <DownloadSection id="apps" eyebrow="Names" title="The apps people" accent="actually mean" lead="“TV box” usually means one of a handful of Android TV players. Knowing what they have in common is more useful than ranking them.">
+  <DownloadSection id="apps" title="The apps people" accent="actually mean" lead="“TV box” usually means one of a handful of Android TV players. Knowing what they have in common is more useful than ranking them.">
     <FeatureList items={apps} />
     <ThirdPartyNote names={['TiviMate', 'Televizo', 'OTT Navigator', 'IPTV Smarters']} checked="September 2026" />
   </DownloadSection>
 
-  <DownloadSection id="guidance" eyebrow="Making it work" title="Use both, on" accent="purpose">
+  <DownloadSection id="guidance" title="Use both, on" accent="purpose">
     <FeatureList items={guidance} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="rooms and devices">
+  <DownloadSection id="faq" title="Questions about" accent="rooms and devices">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['remote-control-guide', 'beware-unofficial-iptvnator-websites', 'epg-wrong-program-fix']} />
     <div class="mt-10">
       <OfficialSourcesNote />

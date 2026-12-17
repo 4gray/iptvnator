@@ -1,5 +1,15 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import mascotImg from '../assets/illustrations/iptvnator-1-mascot.png';
+
+const links = [
+  { label: 'Home', href: '/iptvnator/' },
+  { label: 'Guides', href: '/iptvnator/guides/' },
+  { label: 'Download', href: '/iptvnator/download/' },
+  { label: 'Blog', href: '/iptvnator/blog/' },
+];
+const testCard = ['#e6eaf2', '#ffcf5c', '#78adff', '#3fd0c4', '#a99bff', '#ff6b6b', '#161b26'];
 ---
 
 <BaseLayout
@@ -7,26 +17,115 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   description="The page you're looking for doesn't exist."
   noindex={true}
 >
-  <section class="flex min-h-[80vh] items-center justify-center pt-20">
-    <div class="mx-auto max-w-md px-6 text-center">
-      <img
-        src="/iptvnator/images/broken-tv.svg"
-        alt="Broken TV"
-        class="mx-auto h-48 w-48 opacity-40"
-      />
-      <h1 class="mt-8 font-display text-5xl font-bold text-surface-50">404</h1>
-      <p class="mt-4 text-lg text-surface-400">
-        This page doesn't exist. Maybe the channel was removed from the playlist.
-      </p>
-      <a
-        href="/iptvnator/"
-        class="mt-8 inline-flex items-center gap-2.5 rounded-lg bg-accent-500 px-6 py-3 text-sm font-semibold text-surface-950 transition-all hover:bg-accent-400"
-      >
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-        </svg>
-        Go back home
-      </a>
+  <section class="relative flex min-h-[100svh] items-end overflow-hidden" data-no-signal>
+    <canvas class="noise absolute inset-0 h-full w-full" width="160" height="90" aria-hidden="true"></canvas>
+    <div class="band" aria-hidden="true"></div>
+    <div class="test-card absolute inset-x-0 bottom-0 top-16 hidden" aria-hidden="true" data-test-card>
+      {testCard.map((color) => <span class="flex-1" style={`background:${color}`} />)}
+    </div>
+    <div class="scrim absolute inset-0" aria-hidden="true"></div>
+
+    <div class="wrap relative z-10 grid items-end gap-8 pb-14 pt-32 lg:grid-cols-[minmax(0,1fr)_380px] lg:pb-20">
+      <div>
+        <p class="inline-block rounded bg-surface-950 px-3 py-1.5 font-mono text-base font-medium text-surface-50" data-plate>
+          NO SIGNAL · CH 404
+        </p>
+        <h1 class="mt-6 max-w-3xl font-display text-5xl font-extrabold text-surface-50 sm:text-7xl">
+          This channel isn't broadcasting
+        </h1>
+        <p class="mt-5 text-lg text-surface-100">The page moved or never existed. Try one of these instead.</p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          {links.map((link, i) => <a href={link.href} class={i === 0 ? 'btn-primary' : 'btn-secondary'}>{link.label}</a>)}
+          <button type="button" class="retune btn-secondary" data-retune>Retune</button>
+        </div>
+      </div>
+      <Image src={mascotImg} alt="" width={760} class="hidden h-auto w-full lg:block" loading="eager" />
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { drawStatic } from '../lib/static-noise';
+
+  const TEST_CARD_MS = 2600;
+  const FRAME_MS = 1000 / 24;
+
+  const screen = document.querySelector<HTMLElement>('[data-no-signal]');
+  const canvas = screen?.querySelector('canvas');
+  const card = screen?.querySelector('[data-test-card]');
+  const plate = screen?.querySelector('[data-plate]');
+  const retune = screen?.querySelector<HTMLButtonElement>('[data-retune]');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (screen && canvas) {
+    let timer = 0;
+    let visible = true;
+    // A still frame is enough when motion is unwelcome or nobody can see it.
+    const sync = () => {
+      window.clearInterval(timer);
+      drawStatic(canvas);
+      if (visible && !document.hidden && !reduced.matches) timer = window.setInterval(() => drawStatic(canvas), FRAME_MS);
+    };
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    }).observe(screen);
+    document.addEventListener('visibilitychange', sync);
+    reduced.addEventListener('change', sync);
+    sync();
+  }
+
+  retune?.addEventListener('click', () => {
+    if (!card || !plate) return;
+    retune.disabled = true;
+    card.classList.remove('hidden');
+    plate.textContent = 'CH 404 · TEST CARD';
+    window.setTimeout(() => {
+      card.classList.add('hidden');
+      plate.textContent = 'NO SIGNAL · CH 404';
+      retune.disabled = false;
+    }, TEST_CARD_MS);
+  });
+</script>
+
+<style>
+  .noise {
+    image-rendering: pixelated;
+    opacity: 0.6;
+  }
+  .test-card:not(.hidden) {
+    display: flex;
+  }
+  .scrim {
+    background: linear-gradient(0deg, theme('colors.surface.950') 12%, rgb(11 16 24 / 0.72) 55%, rgb(11 16 24 / 0.1));
+  }
+  .band {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 22%;
+    background: linear-gradient(transparent, rgb(230 234 242 / 0.14), transparent);
+    animation: roll 5s linear infinite;
+  }
+  @keyframes roll {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(560%);
+    }
+  }
+  .retune:disabled {
+    opacity: 0.6;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .band {
+      display: none;
+    }
+  }
+  /* Retune needs the script; without it the button would do nothing. */
+  @media (scripting: none) {
+    .retune {
+      display: none;
+    }
+  }
+</style>

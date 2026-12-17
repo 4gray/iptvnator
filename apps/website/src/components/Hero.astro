@@ -1,155 +1,281 @@
 ---
 import type { ResolvedRelease } from '../lib/downloads';
+import { formatReleaseDate } from '../lib/downloads';
 import type { GitHubStats } from '../lib/github-stats';
 import { formatCompactCount } from '../lib/github-stats';
+import { CHANNELS } from '../lib/channels';
 
+/**
+ * The first screen is the app, full-bleed, with the headline as a lower third
+ * and the home page's sections as a channel rail. Picking a channel tunes the
+ * big screen to it; "More on …" then goes to the section itself. Without
+ * JavaScript the rail is a plain list of links to the sections.
+ */
 interface Props {
   release: ResolvedRelease;
   stats: GitHubStats;
 }
 
 const { release, stats } = Astro.props;
+const [first] = CHANNELS;
 
-/**
- * Project numbers set in the page's own type instead of shields.io badges.
- * Anything the build could not resolve is left out rather than faked.
- */
+/** Anything the build could not resolve is left out rather than faked. */
 const facts = [
-  stats.stars !== null && { value: formatCompactCount(stats.stars), label: 'GitHub stars' },
+  stats.stars !== null && { value: formatCompactCount(stats.stars), label: 'stars on GitHub' },
   stats.downloads !== null && { value: formatCompactCount(stats.downloads), label: 'downloads' },
   { value: '20', label: 'languages' },
-  { value: 'MIT', label: 'license' },
+  { value: 'MIT', label: 'open-source license' },
 ].filter((fact): fact is { value: string; label: string } => Boolean(fact));
 
-/** Demo content only: a fictional channel from the marketing fixtures, never a real broadcaster. */
-const nowPlaying = {
-  channel: 'Fieldside Sports',
-  program: 'Late Kickoff · match of the day',
-  start: '20:30',
-  end: '22:15',
-  progress: 38,
-};
+// shortcut: assumes the usual six weeks between minor releases; read the real
+// cadence from the release posts if the rhythm changes.
+const CYCLE_DAYS = 42;
+const releaseDate = formatReleaseDate(release.publishedAt);
+const elapsed = release.publishedAt ? (Date.now() - release.publishedAt.valueOf()) / 86_400_000 / CYCLE_DAYS : null;
+const progress = elapsed === null ? null : Math.min(Math.max(elapsed * 100, 3), 96);
 ---
 
-<section class="relative overflow-hidden pt-32 sm:pt-40">
-  <div class="relative mx-auto max-w-6xl px-6">
-    <div class="grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-end">
-      <div>
-        <p class="flex items-center gap-2.5 font-mono text-xs uppercase tracking-[0.15em] text-surface-400">
-          <span class="h-2 w-2 rounded-full bg-red-500 shadow-[0_0_0_3px_rgba(229,72,77,0.22)]" aria-hidden="true"></span>
-          Open-source IPTV player
-          <span class="text-surface-600" aria-hidden="true">·</span>
-          <a href={release.url} class="transition-colors hover:text-surface-100">v{release.version}</a>
-        </p>
+<section
+  id="on-air"
+  class="hero relative flex flex-col overflow-hidden bg-surface-950 lg:min-h-[min(100svh,980px)]"
+  style={`--ch:${first.color}`}
+  data-hero
+  data-channels={JSON.stringify(CHANNELS)}
+>
+  <div class="hero-screen absolute inset-x-0 bottom-0 top-16" aria-hidden="true">
+    <img
+      src={first.image.src}
+      alt=""
+      width={first.image.width}
+      height={first.image.height}
+      class="h-full w-full object-cover object-[60%_0]"
+      loading="eager"
+      fetchpriority="high"
+      data-hero-image
+    />
+    <canvas class="tv-static" width="160" height="90" data-hero-static></canvas>
+    <div class="hero-scrim absolute inset-0"></div>
+    <div class="hero-glow"></div>
+  </div>
 
-        <!-- Headline: the one place the accent colour is allowed inside a heading -->
-        <h1 class="mt-6 font-display text-5xl font-bold tracking-tight text-surface-50 sm:text-7xl lg:text-8xl">
-          Every playlist,<br />one <span class="text-accent-400">player.</span>
-        </h1>
+  <p class="hero-osd" aria-hidden="true" data-hero-osd>
+    <span class="channel-digit text-8xl" data-hero-osd-number>1</span>
+    <span class="font-display text-2xl font-bold text-surface-50" data-hero-osd-name>{first.name}</span>
+  </p>
 
-        <p class="mt-7 max-w-xl text-lg leading-relaxed text-surface-400">
-          M3U playlists, Xtream Codes and Stalker portals in a single app. Live TV with a program guide,
-          movies and series, downloads and recordings. On the desktop, or self-hosted in the browser.
-        </p>
+  <div class="wrap relative z-10 mt-auto grid items-end gap-x-12 gap-y-8 pt-[38svh] lg:grid-cols-[minmax(0,1fr)_320px] lg:pt-28">
+    <div class="lower-third min-w-0" data-hero-lower aria-live="polite">
+      <h1 class="max-w-3xl font-display text-5xl font-extrabold text-surface-50 sm:text-7xl lg:text-8xl" data-hero-title>{first.title}</h1>
+      <p class="mt-5 max-w-xl text-lg leading-relaxed text-surface-100 sm:text-xl sm:leading-relaxed" data-hero-text>{first.text}</p>
 
-        <div class="mt-9 flex flex-wrap items-center gap-3" data-hero-cta>
-          <a
-            href="/iptvnator/download/"
-            class="group inline-flex items-center gap-2.5 rounded-xl bg-accent-500 px-6 py-3.5 text-[15px] font-semibold text-surface-950 transition-colors duration-200 hover:bg-accent-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-300"
-            data-hero-primary
-          >
-            <svg class="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0l-5-5m5 5l5-5M4 20h16" />
-            </svg>
-            <span data-hero-primary-label>Download for desktop</span>
-          </a>
-          <a
-            href="/iptvnator/download/"
-            class="inline-flex items-center rounded-xl border border-surface-700 px-5 py-3.5 text-[15px] font-medium text-surface-100 transition-colors duration-200 hover:border-surface-500 hover:bg-surface-900"
-            data-hero-secondary
-          >
-            All platforms
-          </a>
-          <a
-            href="/iptvnator/download/docker/"
-            class="group ml-1 inline-flex items-center gap-1.5 text-sm font-medium text-surface-400 transition-colors duration-200 hover:text-surface-100"
-          >
-            Self-host the web app
-            <svg class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-            </svg>
-          </a>
-        </div>
-
-        <dl class="mt-10 flex flex-wrap gap-x-8 gap-y-4">
-          {
-            facts.map((fact) => (
-              <div>
-                <dt class="sr-only">{fact.label}</dt>
-                <dd class="font-mono text-[15px] font-medium tabular-nums text-surface-100">{fact.value}</dd>
-                <dd class="mt-0.5 font-mono text-[11px] uppercase tracking-[0.1em] text-surface-500">{fact.label}</dd>
-              </div>
-            ))
-          }
-        </dl>
-      </div>
-
-      <!-- "Now playing": a card in the player's own language instead of a mascot or badges. Decorative. -->
-      <div class="hidden justify-end lg:flex" aria-hidden="true">
-        <div class="w-full max-w-sm rounded-xl border border-surface-800 bg-surface-900/60 p-4">
-          <div class="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.12em] text-surface-500">
-            <span>Now playing</span>
-            <span class="flex items-center gap-1.5 text-red-400">
-              <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
-              Live
-            </span>
-          </div>
-          <p class="mt-3 font-display text-base font-semibold tracking-tight text-surface-50">{nowPlaying.channel}</p>
-          <p class="mt-0.5 text-[13px] text-surface-400">{nowPlaying.program}</p>
-          <div class="mt-3 h-[3px] overflow-hidden rounded-full bg-surface-800">
-            <div class="h-full bg-accent-500" style={`width: ${nowPlaying.progress}%`}></div>
-          </div>
-          <div class="mt-1.5 flex justify-between font-mono text-[11px] tabular-nums text-surface-500">
-            <span>{nowPlaying.start}</span>
-            <span>{nowPlaying.end}</span>
-          </div>
-        </div>
+      <div class="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" data-hero-cta>
+        <a href="/iptvnator/download/" class="btn-primary sm:px-6" data-hero-primary>
+          <span data-hero-primary-label>Download for desktop</span>
+        </a>
+        <a href={first.more.href} class="btn-secondary" data-hero-secondary>{first.more.label}</a>
+        <a href="/iptvnator/download/docker/" class="text-link inline-flex min-h-11 items-center sm:ml-2" data-hero-docker>Self-host the web app</a>
       </div>
     </div>
 
-    <!-- App screenshot, lit by a blurred copy of itself: the player's own ambient mode -->
-    <div class="relative mt-16 sm:mt-20">
-      <div
-        class="pointer-events-none absolute inset-x-6 top-6 bottom-1/3 -z-10 rounded-[3rem] bg-cover bg-center opacity-35 blur-3xl saturate-150"
-        style="background-image: url('/iptvnator/screenshots/dashboard-themes.webp')"
-        aria-hidden="true"
-      ></div>
-      <div class="overflow-hidden rounded-xl border border-surface-700/60 bg-surface-900 shadow-2xl shadow-black/50">
-        <img
-          src="/iptvnator/screenshots/dashboard-themes.webp"
-          alt="IPTVnator dashboard with continue watching and live favorites, split diagonally between light and dark themes"
-          width="1600"
-          height="1100"
-          class="h-auto w-full"
-          loading="eager"
-        />
-      </div>
-    </div>
+    <nav aria-label="Channels" class="-mx-5 min-w-0 sm:mx-0">
+      <ul class="rail flex gap-1 overflow-x-auto px-5 pb-1 sm:px-0 lg:flex-col lg:overflow-visible lg:rounded-xl lg:bg-surface-950/80 lg:p-2" data-hero-rail>
+        {
+          CHANNELS.map((channel, i) => (
+            <li class="shrink-0">
+              <a
+                href={channel.id === 'on-air' ? '#on-air' : `#${channel.id}`}
+                class="rail-row"
+                style={`--ch:${channel.color}`}
+                aria-current={i === 0 ? 'true' : undefined}
+                data-hero-channel={i}
+              >
+                <span class="channel-digit w-6 text-center text-3xl" aria-hidden="true">{i + 1}</span>
+                <span>
+                  <span class="block whitespace-nowrap text-base font-semibold leading-tight text-surface-50">{channel.name}</span>
+                  <span class="hidden text-sm leading-snug text-surface-200 lg:block">{channel.note}</span>
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+
+  <div class="wrap relative z-10 pb-8 pt-7">
+    {
+      progress !== null && (
+        <div class="flex items-center gap-4 text-sm text-surface-200">
+          <a href={release.url} class="whitespace-nowrap transition-colors hover:text-surface-50">
+            {release.version}, {releaseDate}
+          </a>
+          <span class="h-1 flex-1 overflow-hidden rounded-full bg-surface-700" aria-hidden="true">
+            <span class="block h-full bg-ch" style={`width:${progress.toFixed(1)}%`} />
+          </span>
+          <span class="hidden whitespace-nowrap sm:inline">Next release</span>
+        </div>
+      )
+    }
+    <dl class="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+      {
+        facts.map((fact) => (
+          <div class="flex items-baseline gap-2">
+            <dt class="order-2 text-base text-surface-200">{fact.label}</dt>
+            <dd class="font-display text-3xl font-bold tabular-nums text-surface-50">{fact.value}</dd>
+          </div>
+        ))
+      }
+    </dl>
   </div>
 </section>
 
 <script>
-  import { detectPlatform } from '../lib/detect-platform';
+  import type { Channel } from '../lib/channels';
+  import { detectPlatform, isPhone } from '../lib/detect-platform';
   import { PLATFORM_LABELS, PLATFORM_PAGES } from '../lib/platforms';
+  import { burstStatic } from '../lib/static-noise';
 
-  // Point the primary button at the visitor's own platform page. The
-  // server-rendered "Download for desktop" → /download/ stays for phones
-  // and anything the guess cannot place.
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  const find = <T extends Element>(name: string) => hero?.querySelector<T>(`[data-hero-${name}]`) ?? null;
+  const primary = find<HTMLAnchorElement>('primary');
+  const primaryLabel = find('primary-label');
+  const secondary = find<HTMLAnchorElement>('secondary');
+
+  // The server-rendered "Download for desktop" stays for anything the guess
+  // cannot place. A phone cannot run any of the installers, a TV can be set up
+  // from one, so there the TV comes first.
   const platform = detectPlatform();
-  const primary = document.querySelector<HTMLAnchorElement>('[data-hero-primary]');
-  const label = document.querySelector('[data-hero-primary-label]');
-  if (platform && primary && label) {
-    primary.href = PLATFORM_PAGES[platform];
-    label.textContent = `Download for ${PLATFORM_LABELS[platform]}`;
+  if (primary && primaryLabel && secondary) {
+    if (platform) {
+      primary.href = PLATFORM_PAGES[platform];
+      primaryLabel.textContent = `Download for ${PLATFORM_LABELS[platform]}`;
+    } else if (isPhone()) {
+      primary.href = '/iptvnator/download/#tv';
+      primaryLabel.textContent = 'Put it on your TV';
+      secondary.textContent = 'Desktop downloads';
+    }
+  }
+
+  const OSD_MS = 1500;
+  if (hero) {
+    const channels: Channel[] = JSON.parse(hero.dataset.channels ?? '[]');
+    const rows = [...hero.querySelectorAll<HTMLAnchorElement>('[data-hero-channel]')];
+    const image = find<HTMLImageElement>('image');
+    const title = find('title');
+    const text = find('text');
+    const lower = find<HTMLElement>('lower');
+    const osd = find<HTMLElement>('osd');
+    const homeSecondary = secondary?.textContent ?? '';
+    let current = 0;
+    let osdTimer = 0;
+
+    const tune = (index: number) => {
+      current = (index + channels.length) % channels.length;
+      const channel = channels[current];
+      rows.forEach((row, i) => {
+        if (i === current) row.setAttribute('aria-current', 'true');
+        else row.removeAttribute('aria-current');
+      });
+      rows[current].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      burstStatic(find<HTMLCanvasElement>('static'));
+      hero.style.setProperty('--ch', channel.color);
+      if (image) image.src = channel.image.src;
+      if (title) title.textContent = channel.title;
+      if (text) text.textContent = channel.text;
+      if (secondary) {
+        secondary.href = channel.more.href;
+        secondary.textContent = current === 0 ? homeSecondary : channel.more.label;
+      }
+      find('docker')?.classList.toggle('invisible', current !== 0);
+      lower?.getAnimations().forEach((animation) => {
+        animation.cancel();
+        animation.play();
+      });
+      if (osd) {
+        find('osd-number')!.textContent = String(current + 1);
+        find('osd-name')!.textContent = channel.name;
+        osd.classList.add('is-on');
+        window.clearTimeout(osdTimer);
+        osdTimer = window.setTimeout(() => osd.classList.remove('is-on'), OSD_MS);
+      }
+    };
+
+    // The other pictures are only worth loading once somebody reaches for the rail.
+    const rail = find('rail');
+    const preload = () => channels.forEach((channel) => { new Image().src = channel.image.src; });
+    rail?.addEventListener('pointerenter', preload, { once: true });
+    rail?.addEventListener('focusin', preload, { once: true });
+
+    rows.forEach((row, i) => row.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      tune(i);
+    }));
+    rail?.addEventListener('keydown', (event) => {
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[(event as KeyboardEvent).key];
+      if (!step) return;
+      event.preventDefault();
+      tune(current + step);
+      rows[current].focus({ preventScroll: true });
+    });
   }
 </script>
+
+<style>
+  .hero-scrim {
+    background:
+      linear-gradient(0deg, theme('colors.surface.950') 4%, transparent 46%),
+      linear-gradient(90deg, rgb(11 16 24 / 0.98) 0, rgb(11 16 24 / 0.93) 32%, rgb(11 16 24 / 0.14) 62%, rgb(11 16 24 / 0.5) 100%);
+  }
+  .hero-glow {
+    position: absolute;
+    inset: -10% -12% 18% 42%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--ch) 34%, transparent), transparent);
+    mix-blend-mode: screen;
+  }
+  .lower-third {
+    animation: lower-third 0.5s var(--ease-out);
+  }
+  @keyframes lower-third {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  .rail {
+    scrollbar-width: none;
+  }
+  .rail-row {
+    @apply flex min-h-12 items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-200 hover:bg-surface-800;
+  }
+  .rail-row[aria-current] {
+    background: color-mix(in srgb, var(--ch) 26%, theme('colors.surface.900'));
+  }
+  .hero-osd {
+    @apply pointer-events-none absolute right-8 top-24 z-10 hidden items-end gap-4 opacity-0 transition-opacity duration-300 lg:flex;
+  }
+  .hero-osd.is-on {
+    @apply opacity-100 duration-0;
+  }
+  @media (max-width: 1023px) {
+    /* A phone shows the picture above the copy, not behind all of it. */
+    .hero-screen {
+      bottom: auto;
+      height: 62svh;
+    }
+    .hero-scrim {
+      background: linear-gradient(0deg, theme('colors.surface.950') 8%, rgb(11 16 24 / 0.72) 42%, rgb(11 16 24 / 0.08) 80%);
+    }
+    .hero-glow {
+      inset: 0 -20% 30% 10%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lower-third {
+      animation: none;
+    }
+    .hero-osd {
+      transition: none;
+    }
+  }
+</style>

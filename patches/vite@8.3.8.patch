@@ -1,7 +1,7 @@
 diff --git a/dist/node/chunks/node.js b/dist/node/chunks/node.js
 --- a/dist/node/chunks/node.js
 +++ b/dist/node/chunks/node.js
-@@ -27388,6 +27388,7 @@
+@@ -27356,6 +27356,7 @@
  * import.meta.glob('./dir/**.png', { eager: true, import: 'default' })[`./dir/${name}.png`]
  * ```
  */
@@ -9,7 +9,7 @@ diff --git a/dist/node/chunks/node.js b/dist/node/chunks/node.js
  const assetImportMetaUrlRE = /\bnew\s+URL\s*\(\s*('[^']+'|"[^"]+"|`[^`]+`)\s*,\s*import\.meta\.url\s*(?:,\s*)?\)/dg;
  function assetImportMetaUrlPlugin(config) {
  	const { publicDir } = config;
-@@ -27408,7 +27409,7 @@
+@@ -27376,7 +27377,7 @@
  		transform: {
  			filter: {
  				id: { exclude: [exactRegex(preloadHelperId), exactRegex(CLIENT_ENTRY)] },
@@ -18,7 +18,7 @@ diff --git a/dist/node/chunks/node.js b/dist/node/chunks/node.js
  			},
  			async handler(code, id) {
  				let s;
-@@ -27656,7 +27657,7 @@
+@@ -27624,7 +27625,7 @@
  			}
  		},
  		transform: {
@@ -27,7 +27,7 @@ diff --git a/dist/node/chunks/node.js b/dist/node/chunks/node.js
  			handler(code, id) {
  				let s;
  				const re = new RegExp(assetImportMetaUrlRE);
-@@ -34064,6 +34065,7 @@
+@@ -34010,6 +34011,7 @@
  	if (workerOpts.type && (workerOpts.type === "module" || workerOpts.type === "classic")) return workerOpts.type;
  	return "classic";
  }
@@ -35,7 +35,7 @@ diff --git a/dist/node/chunks/node.js b/dist/node/chunks/node.js
  const workerImportMetaUrlRE = /\bnew\s+(?:Worker|SharedWorker)\s*\(\s*(new\s+URL\s*\(\s*('[^']+'|"[^"]+"|`[^`]+`)\s*,\s*import\.meta\.url\s*(?:,\s*)?\))/dg;
  function workerImportMetaUrlPlugin(config) {
  	let workerResolver;
-@@ -34081,7 +34083,7 @@
+@@ -34027,7 +34029,7 @@
  			return environment.config.consumer === "client";
  		},
  		transform: {

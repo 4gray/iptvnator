@@ -154,7 +154,6 @@ const jsonLd = buildDownloadPageSchema({
 >
   <DownloadHero
     platform="windows"
-    eyebrow="Download · Windows"
     titleLead="IPTVnator for"
     titleAccent="Windows"
     lede="A free, open-source IPTV player for Windows 10 and 11. Load M3U/M3U8 playlists, sign in to Xtream Codes providers or Stalker portals, and watch live TV, movies and series with a full program guide. No account, no subscription, no bundled playlists."
@@ -162,14 +161,14 @@ const jsonLd = buildDownloadPageSchema({
     downloads={downloads}
     facts={['Windows 10 / 11', '64-bit installer', 'Free & open source', 'MIT license']}
     screenshot={{
-      src: '/iptvnator/screenshots/screenshot-player.webp',
-      alt: 'Live channels with the inline player and program guide in IPTVnator',
-      width: 2442,
-      height: 1806,
+      src: '/iptvnator/screenshots/live-channels.webp',
+      alt: 'A demo stream in IPTVnator with the channel list open beside it',
+      width: 1600,
+      height: 900,
     }}
   />
 
-  <DownloadSection id="install" eyebrow="Installation" title="Up and running in" accent="two minutes" lead="One installer, no configuration wizard. The app is ready as soon as you add a playlist or a provider login.">
+  <DownloadSection id="install" title="Up and running in" accent="two minutes" lead="One installer, no configuration wizard. The app is ready as soon as you add a playlist or a provider login.">
     <div class="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
       <StepRail title="Install on Windows" steps={installSteps} />
       <Alert type="warning" title="Why Windows SmartScreen may warn you">
@@ -177,26 +176,26 @@ const jsonLd = buildDownloadPageSchema({
           The Windows installer is not signed with a commercial code-signing certificate, so SmartScreen can flag it as an
           unrecognized app on first launch. This is a reputation check, not a malware detection. Accept the prompt only for
           installers you downloaded from the{' '}
-          <a href={LATEST_RELEASE_URL} class="text-accent-300 underline decoration-accent-500/30 underline-offset-4">official GitHub releases page</a>,
+          <a href={LATEST_RELEASE_URL} class="text-link">official GitHub releases page</a>,
           never for copies that arrive through other download sites.
         </p>
       </Alert>
     </div>
   </DownloadSection>
 
-  <DownloadSection id="features" eyebrow="On Windows" title="What you get" accent="on your PC" lead="The complete desktop feature set. Everything below works in the Windows build without add-ons.">
+  <DownloadSection id="features" title="What you get" accent="on your PC" lead="The complete desktop feature set. Everything below works in the Windows build without add-ons.">
     <FeatureList items={features} />
   </DownloadSection>
 
-  <DownloadSection id="external-players" eyebrow="Playback" title="Built-in players, plus" accent="MPV and VLC">
+  <DownloadSection id="external-players" title="Built-in players, plus" accent="MPV and VLC">
     <div class="grid gap-8 lg:grid-cols-2 lg:items-center">
-      <div class="space-y-4 text-base leading-relaxed text-surface-400">
+      <div class="space-y-4 text-base leading-relaxed text-surface-300">
         <p>
           IPTVnator ships three web playback engines (HTML5 with hls.js, Video.js and ArtPlayer) that cover HLS, MPEG-TS
           and DASH streams. Some providers send codecs that browsers refuse to decode. For those, install{' '}
-          <a href="https://mpv.io/installation/" class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300" rel="noopener">MPV</a>{' '}
+          <a href="https://mpv.io/installation/" class="text-link" rel="noopener">MPV</a>{' '}
           or{' '}
-          <a href="https://www.videolan.org/vlc/download-windows.html" class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300" rel="noopener">VLC</a>,
+          <a href="https://www.videolan.org/vlc/download-windows.html" class="text-link" rel="noopener">VLC</a>,
           pick it under Settings › Playback, and IPTVnator launches it for every stream while keeping your library, favorites
           and remote control in the app.
         </p>
@@ -205,11 +204,11 @@ const jsonLd = buildDownloadPageSchema({
           It is opt-in and can be switched off again at any time.
         </p>
       </div>
-      <figure class="overflow-hidden rounded-xl border border-surface-600/60 bg-surface-900/60 p-2">
+      <figure class="overflow-hidden rounded-xl">
         <img
           src="/iptvnator/screenshots/external-player-support-mpv.webp"
           alt="Playback settings with MPV selected as the external player"
-          class="h-auto w-full rounded-lg"
+          class="h-auto w-full"
           loading="lazy"
           decoding="async"
         />
@@ -217,17 +216,17 @@ const jsonLd = buildDownloadPageSchema({
     </div>
   </DownloadSection>
 
-  <DownloadSection id="requirements" eyebrow="Requirements" title="What you" accent="need">
+  <DownloadSection id="requirements" title="What you" accent="need">
     <SpecList items={specs} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="IPTVnator on Windows">
+  <DownloadSection id="faq" title="Questions about" accent="IPTVnator on Windows">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'stalker-portal-setup-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

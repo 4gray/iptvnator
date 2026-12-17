@@ -3,6 +3,7 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FeaturedBlogPost from '../../components/FeaturedBlogPost.astro';
 import BlogPostCard from '../../components/BlogPostCard.astro';
+import ProgrammeGuide from '../../components/ProgrammeGuide.astro';
 import BlogTagRail from '../../components/BlogTagRail.astro';
 
 const includeDrafts = import.meta.env.DEV || import.meta.env.PUBLIC_INCLUDE_DRAFTS === 'true';
@@ -12,7 +13,7 @@ const posts = (await getCollection('blog'))
   .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
 const featuredPost = posts.find((post) => post.data.featured) ?? posts[0];
-const remainingPosts = featuredPost ? posts.filter((post) => post.id !== featuredPost.id) : [];
+const recentPosts = posts.filter((post) => post.id !== featuredPost.id).slice(0, 3);
 ---
 
 <BaseLayout
@@ -20,64 +21,47 @@ const remainingPosts = featuredPost ? posts.filter((post) => post.id !== feature
   description="Release notes, tutorials, and project updates from the IPTVnator team."
   keywords={['IPTVnator blog', 'IPTV release notes', 'EPG, Archive setup', 'Xtream Codes Player (XC)', 'Stalker Player Support (STB)']}
 >
-  <section class="pt-36 pb-24">
-    <div class="mx-auto max-w-6xl px-6">
-      <!-- Header -->
-      <div class="max-w-2xl">
-        <span class="font-mono text-xs uppercase tracking-[0.2em] text-accent-500">
-          Blog
-        </span>
-        <h1 class="mt-4 font-display text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl">
-          Blog
-        </h1>
-        <p class="mt-4 text-lg text-surface-400">
-          Release notes, tutorials, and project updates.
-        </p>
-        <p class="mt-4 text-sm text-surface-400">
-          Looking for a how-to? <a href="/iptvnator/guides/" class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300">Browse guides by task →</a>
-        </p>
-        <p class="mt-2 text-sm text-surface-300">
-          Trying IPTVnator on a TV? <a href="/iptvnator/download/#tv" class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300">Explore experimental TV builds →</a>
-        </p>
-      </div>
+  <header class="wrap pt-32 lg:pt-40">
+    <h1 class="font-display text-5xl font-extrabold text-surface-50 sm:text-7xl">Programme guide</h1>
+    <p class="mt-5 max-w-[62ch] text-lg leading-relaxed text-surface-200">
+      The IPTVnator blog: release notes, tutorials and project updates, by topic and date.
+    </p>
+    <p class="mt-3 text-base text-surface-300">
+      Looking for a how-to? <a href="/iptvnator/guides/" class="text-link">Browse guides by task</a>.
+      Trying IPTVnator on a TV? <a href="/iptvnator/download/#tv" class="text-link">See the TV builds</a>.
+    </p>
+  </header>
 
-      <BlogTagRail posts={posts} class="mt-8" />
+  <div class="mt-9">
+    <ProgrammeGuide posts={posts} />
+  </div>
 
-      {posts.length > 0 ? (
-        <>
-          {/* Featured post */}
-          {featuredPost && (
-            <div class="mt-14">
-              <FeaturedBlogPost
-                title={featuredPost.data.title}
-                description={featuredPost.data.description}
-                pubDate={featuredPost.data.pubDate}
-                slug={featuredPost.id}
-                tags={featuredPost.data.tags}
-                heroImage={featuredPost.data.heroImage}
-              />
-            </div>
-          )}
-
-          {/* Remaining posts grid */}
-          {remainingPosts.length > 0 && (
-            <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {remainingPosts.map((post) => (
-                <BlogPostCard
-                  title={post.data.title}
-                  description={post.data.description}
-                  pubDate={post.data.pubDate}
-                  slug={post.id}
-                  tags={post.data.tags}
-                  heroImage={post.data.heroImage}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      ) : (
-        <p class="mt-14 text-center text-surface-500">No posts yet. Check back soon!</p>
-      )}
+  <section class="wrap py-14 sm:py-20" aria-labelledby="on-now">
+    <h2 id="on-now" class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">On now</h2>
+    <div class="mt-6">
+      <FeaturedBlogPost
+        title={featuredPost.data.title}
+        description={featuredPost.data.description}
+        pubDate={featuredPost.data.pubDate}
+        slug={featuredPost.id}
+        tags={featuredPost.data.tags}
+        heroImage={featuredPost.data.heroImage}
+      />
     </div>
+    <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {recentPosts.map((post) => (
+        <BlogPostCard
+          title={post.data.title}
+          description={post.data.description}
+          pubDate={post.data.pubDate}
+          slug={post.id}
+          tags={post.data.tags}
+          heroImage={post.data.heroImage}
+        />
+      ))}
+    </div>
+
+    <h2 class="mt-16 font-display text-3xl font-bold text-surface-50 sm:text-4xl">Browse by topic</h2>
+    <BlogTagRail posts={posts} class="mt-6" />
   </section>
 </BaseLayout>
