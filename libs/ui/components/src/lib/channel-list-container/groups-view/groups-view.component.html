@@ -272,7 +272,7 @@
                     <header class="sidebar-header groups-content-header">
                         <div class="category-meta category-meta--stacked">
                             @let groupTitle =
-                                group.key
+                                group.key.trim()
                                     ? (group.key | titlecase)
                                     : ('CHANNELS.UNGROUPED' | translate);
                             @if (pageHeading()) {
