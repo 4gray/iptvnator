@@ -1782,6 +1782,34 @@
             "HOME": "Accueil",
             "DELETE": "Supprimer"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Pas de signal",
+                "TITLE": "{{name}} ne répond pas",
+                "DESCRIPTION": "La source n'a pas répondu. Elle est peut-être indisponible un instant, ou l'adresse du serveur a changé. IPTVnator continue d'essayer en arrière-plan."
+            },
+            "OFF_AIR": {
+                "PLATE": "Hors antenne",
+                "TITLE": "Votre abonnement {{name}} a pris fin",
+                "DESCRIPTION": "Le fournisseur indique que ce compte a expiré. Renouvelez-le auprès de lui, puis vérifiez à nouveau. Si vous avez reçu de nouveaux identifiants, mettez-les à jour."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Brouillé",
+                "TITLE": "{{name}} a refusé l'identifiant",
+                "DESCRIPTION": "Le fournisseur a désactivé ce compte, ou l'identifiant ou le mot de passe ne correspondent plus. Vérifiez la connexion ou demandez au fournisseur si le compte est actif."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interférences",
+                "TITLE": "{{name}} a renvoyé une erreur",
+                "DESCRIPTION": "La source a répondu, mais pas avec un catalogue lisible par IPTVnator. Réessayez. Si cela se reproduit, vérifiez les paramètres de la source."
+            },
+            "UPDATE_LOGIN": "Mettre à jour l'identifiant",
+            "CHECK_AGAIN": "Vérifier à nouveau",
+            "SWITCH_SOURCE": "Changer de source",
+            "MORE": "Plus d'actions",
+            "NEXT_TRY": "Prochain essai dans {{time}}",
+            "EXPIRED_ON": "Expiré le {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Aucun résultat trouvé",
             "NO_SEARCH_RESULTS": "Aucun résultat. Essayez de modifier votre recherche."

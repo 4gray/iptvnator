@@ -1782,6 +1782,34 @@
             "HOME": "Home",
             "DELETE": "Verwijderen"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Geen signaal",
+                "TITLE": "{{name}} reageert niet",
+                "DESCRIPTION": "De bron reageerde niet. Misschien is die even offline of is het serveradres veranderd. IPTVnator blijft het op de achtergrond proberen."
+            },
+            "OFF_AIR": {
+                "PLATE": "Uit de lucht",
+                "TITLE": "Je abonnement bij {{name}} is afgelopen",
+                "DESCRIPTION": "Volgens de aanbieder is dit account verlopen. Verleng het bij hen en controleer daarna opnieuw. Heb je nieuwe inloggegevens gekregen, werk dan de login bij."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Gecodeerd",
+                "TITLE": "{{name}} heeft de login geweigerd",
+                "DESCRIPTION": "De aanbieder heeft dit account uitgeschakeld of de gebruikersnaam of het wachtwoord klopt niet meer. Controleer de login of vraag de aanbieder of het account actief is."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Storing",
+                "TITLE": "{{name}} gaf een fout terug",
+                "DESCRIPTION": "De bron antwoordde, maar niet met een catalogus die IPTVnator kan lezen. Probeer het opnieuw. Blijft het gebeuren, controleer dan de broninstellingen."
+            },
+            "UPDATE_LOGIN": "Login bijwerken",
+            "CHECK_AGAIN": "Opnieuw controleren",
+            "SWITCH_SOURCE": "Andere bron",
+            "MORE": "Meer acties",
+            "NEXT_TRY": "Volgende poging over {{time}}",
+            "EXPIRED_ON": "Verlopen op {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Geen resultaten gevonden",
             "NO_SEARCH_RESULTS": "Niets gevonden. Probeer uw zoekopdracht te wijzigen."

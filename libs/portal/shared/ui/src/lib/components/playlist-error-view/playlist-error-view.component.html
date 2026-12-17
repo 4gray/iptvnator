@@ -1,37 +1,132 @@
-<app-state-view
-    [variant]="variant()"
-    [heading]="title() ?? ''"
-    [description]="description()"
-    [retryable]="retryable()"
-    [actionLabel]="
-        showActionButtons()
-            ? ('PORTALS.ERROR_VIEW.PLAYLIST_SETTINGS' | translate)
-            : null
-    "
-    actionIcon="settings"
-    (retry)="retry.emit()"
-    (action)="openPlaylistDetails()"
->
-    @if (showActionButtons()) {
-        <div class="error-view__links">
+@if (signal(); as signal) {
+    @let copy = signalCopy()!;
+    <app-source-signal-view
+        [kind]="signal"
+        [plate]="copy.plate | translate"
+        [sourceName]="sourceName()"
+        [heading]="
+            sourceName()
+                ? (copy.title | translate: { name: sourceName() })
+                : (title() ?? '')
+        "
+        [description]="copy.description | translate"
+        [note]="note()"
+    >
+        @if (loginFirst()) {
             <button
-                mat-button
+                mat-flat-button
                 type="button"
-                class="error-view__link"
-                routerLink="/"
+                class="signal-action signal-action--accent"
+                data-signal-action="update-login"
+                (click)="openPlaylistDetails()"
             >
-                <mat-icon aria-hidden="true">home</mat-icon>
-                {{ 'PORTALS.ERROR_VIEW.HOME' | translate }}
+                <mat-icon aria-hidden="true">vpn_key</mat-icon>
+                {{ 'PORTALS.SIGNAL_VIEW.UPDATE_LOGIN' | translate }}
             </button>
+        }
+        @if (retryable()) {
             <button
-                mat-button
+                mat-flat-button
                 type="button"
-                class="error-view__link app-destructive-button"
-                (click)="removeClicked()"
+                class="signal-action"
+                [class.signal-action--accent]="!loginFirst()"
+                data-signal-action="retry"
+                (click)="retry.emit()"
             >
-                <mat-icon aria-hidden="true">delete</mat-icon>
-                {{ 'PORTALS.ERROR_VIEW.DELETE' | translate }}
+                <mat-icon aria-hidden="true">refresh</mat-icon>
+                {{
+                    (loginFirst() ? 'PORTALS.SIGNAL_VIEW.CHECK_AGAIN' : 'RETRY')
+                        | translate
+                }}
             </button>
-        </div>
-    }
-</app-state-view>
+        }
+        @if (canSwitchSource()) {
+            <button
+                mat-flat-button
+                type="button"
+                class="signal-action"
+                data-signal-action="switch-source"
+                (click)="switchSource()"
+            >
+                <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+                {{ 'PORTALS.SIGNAL_VIEW.SWITCH_SOURCE' | translate }}
+            </button>
+        }
+        @if (!loginFirst() && showActionButtons()) {
+            <button
+                mat-flat-button
+                type="button"
+                class="signal-action"
+                data-signal-action="settings"
+                (click)="openPlaylistDetails()"
+            >
+                <mat-icon aria-hidden="true">tune</mat-icon>
+                {{ 'PORTALS.ERROR_VIEW.PLAYLIST_SETTINGS' | translate }}
+            </button>
+        }
+        @if (showActionButtons()) {
+            <button
+                mat-icon-button
+                type="button"
+                class="signal-more"
+                [matMenuTriggerFor]="moreMenu"
+                [attr.aria-label]="'PORTALS.SIGNAL_VIEW.MORE' | translate"
+            >
+                <mat-icon aria-hidden="true">more_horiz</mat-icon>
+            </button>
+            <mat-menu #moreMenu="matMenu">
+                <button mat-menu-item type="button" routerLink="/">
+                    <mat-icon aria-hidden="true">home</mat-icon>
+                    {{ 'PORTALS.ERROR_VIEW.HOME' | translate }}
+                </button>
+                <button
+                    mat-menu-item
+                    type="button"
+                    class="app-destructive-button"
+                    (click)="removeClicked()"
+                >
+                    <mat-icon aria-hidden="true">delete</mat-icon>
+                    {{ 'PORTALS.ERROR_VIEW.DELETE' | translate }}
+                </button>
+            </mat-menu>
+        }
+    </app-source-signal-view>
+} @else {
+    <app-state-view
+        [variant]="variant()"
+        [heading]="title() ?? ''"
+        [description]="description()"
+        [retryable]="retryable()"
+        [actionLabel]="
+            showActionButtons()
+                ? ('PORTALS.ERROR_VIEW.PLAYLIST_SETTINGS' | translate)
+                : null
+        "
+        actionIcon="settings"
+        (retry)="retry.emit()"
+        (action)="openPlaylistDetails()"
+    >
+        @if (showActionButtons()) {
+            <div class="error-view__links">
+                <button
+                    mat-button
+                    type="button"
+                    class="error-view__link"
+                    routerLink="/"
+                >
+                    <mat-icon aria-hidden="true">home</mat-icon>
+                    {{ 'PORTALS.ERROR_VIEW.HOME' | translate }}
+                </button>
+                <button
+                    mat-button
+                    type="button"
+                    class="error-view__link app-destructive-button"
+                    (click)="removeClicked()"
+                >
+                    <mat-icon aria-hidden="true">delete</mat-icon>
+                    {{ 'PORTALS.ERROR_VIEW.DELETE' | translate }}
+                </button>
+            </div>
+        }
+    </app-state-view>
+}

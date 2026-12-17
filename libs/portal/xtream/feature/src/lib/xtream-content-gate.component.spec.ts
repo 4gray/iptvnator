@@ -11,7 +11,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { provideRouter, RouterOutlet } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { DataService } from '@iptvnator/services';
 import { XtreamContentInitBlockReason } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
@@ -23,7 +23,8 @@ import { XtreamContentGateComponent } from './xtream-content-gate.component';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `
-        <div class="mock-error">
+        <div class="mock-error" [attr.data-signal]="signal()">
+            <span class="mock-error__note">{{ note() }}</span>
             <span class="mock-error__title">{{ title() }}</span>
             <span class="mock-error__description">{{ description() }}</span>
             @if (retryable()) {
@@ -37,6 +38,8 @@ class MockPlaylistErrorViewComponent {
     readonly description = input<string | undefined>(undefined);
     readonly variant = input<'error' | 'offline'>('error');
     readonly retryable = input(false);
+    readonly signal = input<string | null>(null);
+    readonly note = input<string | null>(null);
     readonly retry = output<void>();
 }
 
@@ -51,6 +54,7 @@ describe('XtreamContentGateComponent', () => {
     const portalStatus = signal<
         'active' | 'inactive' | 'expired' | 'unavailable'
     >('active');
+    const portalExpiresAtSeconds = signal<number | null>(null);
     const retryContentInitialization = jest.fn().mockResolvedValue(undefined);
 
     beforeEach(async () => {
@@ -59,6 +63,7 @@ describe('XtreamContentGateComponent', () => {
         activeImportSessionId.set(null);
         isPendingRestoreBlocked.set(false);
         portalStatus.set('active');
+        portalExpiresAtSeconds.set(null);
         retryContentInitialization.mockClear();
 
         await TestBed.configureTestingModule({
@@ -69,12 +74,18 @@ describe('XtreamContentGateComponent', () => {
                 {
                     provide: TranslateService,
                     useValue: {
-                        instant: (key: string) => key,
+                        instant: (
+                            key: string,
+                            params?: Record<string, string>
+                        ) =>
+                            params
+                                ? `${key} ${Object.values(params).join(' ')}`
+                                : key,
                         get: (key: string) => of(key),
                         stream: (key: string) => of(key),
-                        onLangChange: of(null),
-                        onTranslationChange: of(null),
-                        onDefaultLangChange: of(null),
+                        onLangChange: new Subject(),
+                        onTranslationChange: new Subject(),
+                        onDefaultLangChange: new Subject(),
                         currentLang: 'en',
                         defaultLang: 'en',
                     },
@@ -92,6 +103,7 @@ describe('XtreamContentGateComponent', () => {
                         activeImportSessionId,
                         isPendingRestoreBlocked,
                         portalStatus,
+                        portalExpiresAtSeconds,
                         retryContentInitialization,
                     },
                 },
@@ -203,5 +215,68 @@ describe('XtreamContentGateComponent', () => {
         retryButton?.click();
 
         expect(retryContentInitialization).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['unavailable', 'no-signal'],
+        ['expired', 'off-air'],
+        ['inactive', 'scrambled'],
+        ['error', 'interference'],
+        ['cancelled', null],
+        ['response-too-large', null],
+    ] as const)(
+        'picks the signal screen for %s sources',
+        (reason, expectedSignal) => {
+            contentInitBlockReason.set(reason);
+            fixture.detectChanges();
+
+            const view = fixture.nativeElement.querySelector(
+                '.mock-error'
+            ) as HTMLElement;
+            expect(view.getAttribute('data-signal')).toBe(expectedSignal);
+        }
+    );
+
+    it('shows the expiry date of an expired account', () => {
+        contentInitBlockReason.set('expired');
+        portalExpiresAtSeconds.set(Date.UTC(2026, 10, 30) / 1000);
+        fixture.detectChanges();
+
+        const note = fixture.nativeElement.querySelector(
+            '.mock-error__note'
+        ) as HTMLElement;
+        expect(note.textContent).toContain('PORTALS.SIGNAL_VIEW.EXPIRED_ON');
+        expect(note.textContent).toContain('2026');
+    });
+
+    it('counts down and retries an unreachable source by itself', () => {
+        jest.useFakeTimers();
+        try {
+            contentInitBlockReason.set('unavailable');
+            fixture.detectChanges();
+            TestBed.tick();
+            fixture.detectChanges();
+
+            const note = () =>
+                (
+                    fixture.nativeElement.querySelector(
+                        '.mock-error__note'
+                    ) as HTMLElement
+                ).textContent;
+            expect(note()).toContain('PORTALS.SIGNAL_VIEW.NEXT_TRY 0:30');
+
+            jest.advanceTimersByTime(29_000);
+            fixture.detectChanges();
+            expect(note()).toContain('0:01');
+            expect(retryContentInitialization).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(1_000);
+            fixture.detectChanges();
+            expect(retryContentInitialization).toHaveBeenCalledTimes(1);
+            // Still unreachable: the next wait is longer.
+            expect(note()).toContain('1:00');
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });

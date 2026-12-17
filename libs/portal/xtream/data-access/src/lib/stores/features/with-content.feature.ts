@@ -254,6 +254,25 @@ export function withContent() {
                     !!store.contentInitBlockReason() ||
                     store.isPendingRestoreBlocked()
             ),
+
+            /**
+             * The source itself failed (unreachable, expired, refused or
+             * erroring), so the gate shows the full-bleed signal screen and
+             * the shell hides the category column. A cancelled import or an
+             * oversized catalog keeps the plain state view.
+             */
+            isSourceSignalBlocked: computed(() => {
+                if (
+                    !store.contentInitBlockReason() &&
+                    !store.isPendingRestoreBlocked()
+                ) {
+                    return false;
+                }
+                const reason = store.contentInitBlockReason();
+                return (
+                    reason !== 'cancelled' && reason !== 'response-too-large'
+                );
+            }),
         })),
 
         withMethods((store) => {

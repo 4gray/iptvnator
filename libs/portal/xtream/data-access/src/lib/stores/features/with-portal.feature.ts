@@ -16,6 +16,7 @@ import {
 import { PortalStatusType } from '../../xtream-state';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
+    resolveXtreamPortalExpiration,
     resolveXtreamPortalStatus,
     resolveXtreamServerTimezone,
 } from '@iptvnator/shared/interfaces';
@@ -27,6 +28,11 @@ export interface PortalState {
     playlistId: string | null;
     currentPlaylist: XtreamPlaylistData | null;
     portalStatus: PortalStatusType;
+    /**
+     * The account's expiration (Unix seconds) from the last status answer
+     * about the current playlist; null when the panel reports none.
+     */
+    portalExpiresAtSeconds: number | null;
 }
 
 /**
@@ -36,6 +42,7 @@ const initialPortalState: PortalState = {
     playlistId: null,
     currentPlaylist: null,
     portalStatus: 'unavailable',
+    portalExpiresAtSeconds: null,
 };
 
 /**
@@ -171,7 +178,10 @@ export function withPortal() {
                 async checkPortalStatus(): Promise<PortalStatusType> {
                     const playlist = store.currentPlaylist();
                     if (!playlist) {
-                        patchState(store, { portalStatus: 'unavailable' });
+                        patchState(store, {
+                            portalStatus: 'unavailable',
+                            portalExpiresAtSeconds: null,
+                        });
                         return 'unavailable';
                     }
 
@@ -213,6 +223,8 @@ export function withPortal() {
                         if (describesCurrent) {
                             patchState(store, {
                                 portalStatus,
+                                portalExpiresAtSeconds:
+                                    resolveXtreamPortalExpiration(response),
                                 currentPlaylist: {
                                     ...current,
                                     allowedOutputFormats,

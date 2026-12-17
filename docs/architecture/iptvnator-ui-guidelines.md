@@ -1880,6 +1880,42 @@ each remaining file records why it stays bespoke. Counts only go down
 (`pnpm run ui:states:update` lowers them). Classes on `app-state-view` are
 hooks and do not count.
 
+### Source Signal Screen
+
+A source whose server fails is not an empty list: the whole catalog is gone.
+`app-playlist-error-view` with a `signal` renders `app-source-signal-view`
+(`@iptvnator/portal/shared/ui`), the one exception to the no-illustration
+rule above: the content area becomes a broken TV picture, the mascot holds a
+small screen with the same picture, and a lower-third block carries the
+copy. One look per cause, so the reason reads before the text:
+
+| Cause (Xtream block reason)      | `signal`       | Picture                | Plate        |
+| -------------------------------- | -------------- | ---------------------- | ------------ |
+| Server unreachable (unavailable) | `no-signal`    | live static, slow roll | No signal    |
+| Account expired                  | `off-air`      | dim test card          | Off air      |
+| Login refused or inactive        | `scrambled`    | sliding lines          | Scrambled    |
+| Server answered with an error    | `interference` | static with tears      | Interference |
+
+- The stage is fixed dark in every theme, like the player: it is a picture,
+  not app chrome. Copy uses heading and body ink pinned on the host.
+- Copy: the plate (status lamp, plate, source name), a heading that names
+  the source ("Demo isn't answering"), one description saying what to do,
+  and one note of facts: the next automatic retry or the expiry date.
+- Actions: the fix leads as the accent button. Unreachable and error lead
+  with Retry; expired and refused lead with Update login, then Check again.
+  Switch source appears while the header switcher is on screen; Home and
+  Delete move to the "More actions" menu.
+- An unreachable source retries by itself after 30 s, 60 s, 120 s, then every
+  5 min, with the countdown in the note; a catalog that loads resets it.
+- The category column is hidden (icon rail and header stay), because it has
+  nothing to list; the header drops its sidebar toggle.
+- Canvas frames are drawn at 240x134 and scaled with pixelated rendering,
+  outside Angular: 24 fps (8 for the test card), paused while the document
+  is hidden, one still frame under reduced motion. The mascot hides below
+  900 px wide or 560 px tall.
+- A cancelled import and an oversized catalog are not the source failing:
+  they keep the plain `app-state-view`.
+
 ### Spinner scale
 
 Spinners use one of three diameters, `SPINNER_DIAMETERS` in

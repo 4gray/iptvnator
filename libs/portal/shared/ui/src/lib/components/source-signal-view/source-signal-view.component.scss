@@ -1,0 +1,214 @@
+// Source Signal Screen (UI guidelines): a broken TV picture for a source that
+// cannot show its catalog. It is a fixed stage like the player: dark in every
+// theme, so its colours are literals, not app tokens. The only motion is the
+// canvas loop and the rolling band; reduced motion stops both.
+:host {
+    position: relative;
+    display: block;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-height: 420px;
+    overflow: hidden;
+    isolation: isolate;
+    background: #0b0e14;
+    color: #e6e1e5;
+
+    // Projected actions use the shared button roles; pin their ink to the
+    // dark stage so a light theme does not put dark text on the picture.
+    --app-on-surface: #e6e1e5;
+    --app-heading-color: #f1f3f7;
+    --app-body-color: #aab2c0;
+
+    --signal-lamp: #ff6b6b;
+    --signal-picture-opacity: 0.55;
+    --signal-picture-filter: none;
+}
+
+:host([data-signal='off-air']) {
+    --signal-lamp: #ffcf5c;
+    --signal-picture-opacity: 0.5;
+    --signal-picture-filter: saturate(0.7) brightness(0.75);
+}
+
+:host([data-signal='scrambled']) {
+    --signal-lamp: #a99bff;
+    --signal-picture-opacity: 0.5;
+    --signal-picture-filter: blur(0.6px) brightness(0.8);
+}
+
+:host([data-signal='interference']) {
+    --signal-picture-opacity: 0.5;
+}
+
+.source-signal__picture {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    width: 100%;
+    height: 100%;
+    opacity: var(--signal-picture-opacity);
+    filter: var(--signal-picture-filter);
+    image-rendering: pixelated;
+}
+
+// Only live static rolls: a test card or a scrambled picture holds still.
+.source-signal__roll {
+    display: none;
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -2;
+    height: 22%;
+    background: linear-gradient(
+        transparent,
+        rgb(230 234 242 / 10%),
+        transparent
+    );
+    animation: source-signal-roll 5.5s linear infinite;
+}
+
+:host([data-signal='no-signal']) .source-signal__roll {
+    display: block;
+}
+
+@keyframes source-signal-roll {
+    from {
+        transform: translateY(-100%);
+    }
+
+    to {
+        transform: translateY(560%);
+    }
+}
+
+.source-signal__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+        linear-gradient(
+            90deg,
+            rgb(11 14 20 / 92%) 0%,
+            rgb(11 14 20 / 72%) 42%,
+            rgb(11 14 20 / 15%) 78%
+        ),
+        linear-gradient(0deg, rgb(11 14 20 / 95%) 0%, rgb(11 14 20 / 0%) 55%);
+}
+
+.source-signal__mascot {
+    position: absolute;
+    right: 28px;
+    bottom: 0;
+    width: min(560px, 42%);
+    aspect-ratio: 757 / 612;
+    pointer-events: none;
+}
+
+.source-signal__mascot-image,
+.source-signal__mascot-screen,
+.source-signal__mascot-screen canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.source-signal__mascot-screen {
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+
+    canvas {
+        filter: var(--signal-picture-filter);
+        image-rendering: pixelated;
+    }
+}
+
+.source-signal__copy {
+    position: absolute;
+    left: clamp(24px, 5vw, 64px);
+    bottom: clamp(24px, 6vh, 64px);
+    width: min(600px, calc(100% - 48px));
+}
+
+.source-signal__plate {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 6px;
+    background: #05070b;
+    color: #eef1f6;
+    font-family: var(--app-font-mono, ui-monospace, monospace);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.source-signal__lamp {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--signal-lamp);
+    animation: source-signal-blink 1.6s steps(2) infinite;
+}
+
+@keyframes source-signal-blink {
+    50% {
+        opacity: 0.25;
+    }
+}
+
+.source-signal__title {
+    margin: 22px 0 0;
+    color: #f1f3f7;
+    font-size: clamp(1.75rem, 3vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.source-signal__description {
+    max-width: 540px;
+    margin: 16px 0 0;
+    color: #c9cfda;
+    font-size: 1rem;
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
+.source-signal__note {
+    margin: 14px 0 0;
+    color: #aab2c0;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.source-signal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 28px;
+}
+
+// A short pane has no room for the mascot beside the copy.
+@media (max-width: 900px), (max-height: 560px) {
+    .source-signal__mascot {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .source-signal__roll,
+    .source-signal__lamp {
+        animation: none;
+    }
+}

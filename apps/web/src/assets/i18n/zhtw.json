@@ -1782,6 +1782,34 @@
             "HOME": "首頁",
             "DELETE": "刪除"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "無訊號",
+                "TITLE": "{{name}} 沒有回應",
+                "DESCRIPTION": "來源沒有回應。可能暫時無法存取，或伺服器位址已變更。IPTVnator 會在背景繼續嘗試。"
+            },
+            "OFF_AIR": {
+                "PLATE": "停播",
+                "TITLE": "你的 {{name}} 訂閱已結束",
+                "DESCRIPTION": "供應商表示此帳戶已到期。請向供應商續訂，然後再次檢查。如果你收到了新的登入資訊，請更新登入。"
+            },
+            "SCRAMBLED": {
+                "PLATE": "已加密",
+                "TITLE": "{{name}} 拒絕了登入",
+                "DESCRIPTION": "供應商已停用此帳戶，或使用者名稱或密碼已不相符。請檢查登入資訊，或詢問供應商帳戶是否有效。"
+            },
+            "INTERFERENCE": {
+                "PLATE": "訊號干擾",
+                "TITLE": "{{name}} 傳回了錯誤",
+                "DESCRIPTION": "來源有回應，但傳回的不是 IPTVnator 能讀取的目錄。請重試。如果問題持續，請檢查來源設定。"
+            },
+            "UPDATE_LOGIN": "更新登入",
+            "CHECK_AGAIN": "再次檢查",
+            "SWITCH_SOURCE": "切換來源",
+            "MORE": "更多操作",
+            "NEXT_TRY": "{{time}} 後重試",
+            "EXPIRED_ON": "已於 {{date}} 到期"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "找不到結果",
             "NO_SEARCH_RESULTS": "找不到任何內容，請嘗試更改搜尋條件"
