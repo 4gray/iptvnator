@@ -63,7 +63,7 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
         .locator('.content-card__activation, app-grid-list mat-card')
         .first();
     await expect(card).toBeVisible();
-    const title = await card.getAttribute('aria-label');
+    const title = (await card.locator('.title, h3').innerText()).trim();
     await card.click();
     await expect(
         page

@@ -38,6 +38,11 @@
         ) {
             @let i = $any(item);
             @let title = channelTitle(i) || ('PORTALS.UNTITLED' | translate);
+            <!-- No aria-label: the card is named by what it shows (rating,
+                 title, programme), so the name always contains the visible
+                 text. The cover repeats the title only on the posters-only
+                 wall, where the title itself is not rendered. -->
+            @let coverAlt = postersOnly() ? title : '';
             <mat-card
                 [attr.data-catalog-focus-key]="
                     i.id ??
@@ -49,9 +54,6 @@
                 [class.grid-card--logo]="variant() === 'logo'"
                 role="button"
                 tabindex="0"
-                [attr.aria-label]="
-                    variant() === 'logo' && showEpg() ? null : title
-                "
                 [attr.title]="variant() === 'logo' ? title : null"
                 (click)="onItemClick(item, $event)"
                 (dblclick)="onItemDoubleClick(item)"
@@ -67,7 +69,7 @@
                             [src]="poster"
                             (error)="onImageError($event, poster)"
                             loading="lazy"
-                            [alt]="variant() === 'logo' ? '' : title"
+                            [alt]="coverAlt"
                         />
                     } @else if (shouldRenderArtworkPlaceholder(poster)) {
                         <div class="stream-icon-placeholder" aria-hidden="true">
@@ -78,7 +80,7 @@
                             class="stream-icon"
                             src="./assets/images/default-poster.png"
                             loading="lazy"
-                            [alt]="title"
+                            [alt]="coverAlt"
                         />
                     }
                     @if (postersOnly()) {
@@ -137,8 +139,7 @@
                         class="rating"
                         [matTooltip]="ratingLabelKey(i) | translate"
                     >
-                        <mat-icon>{{ appIcons.rating }}</mat-icon
-                        >{{ rating }}
+                        <mat-icon>{{ appIcons.rating }}</mat-icon>{{ rating }}
                     </div>
                 }
                 @if (!postersOnly()) {
@@ -242,11 +243,7 @@
 </div>
 @if (loadMorePaused() && !isAppending() && !appendError()) {
     <div class="grid-list__tail">
-        <button
-            type="button"
-            mat-flat-button
-            (click)="continueLoading.emit()"
-        >
+        <button type="button" mat-flat-button (click)="continueLoading.emit()">
             {{ 'WORKSPACE.REFINE_HIDE_WATCHED_MORE' | translate }}
         </button>
     </div>

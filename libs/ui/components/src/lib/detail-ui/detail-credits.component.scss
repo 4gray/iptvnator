@@ -1,4 +1,5 @@
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 
 :host {
     display: flex;
@@ -34,6 +35,7 @@
     color: var(--app-body-color, #9aa3b2);
     font: inherit;
     cursor: pointer;
+    @include hit-area.min-target;
 
     &:hover {
         color: var(--app-heading-color, #e7ecf3);

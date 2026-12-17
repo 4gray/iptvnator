@@ -750,8 +750,9 @@ row under VOD and series covers so the grid shows more rows per screen.
 - **Reveal.** The title is a `.cover-title-overlay` inside the poster
   wrapper: bottom gradient scrim, two clamped lines, 150 ms ease-out
   opacity, shown on `:hover` and `:focus-visible` of the card, none under
-  `prefers-reduced-motion`. It is `aria-hidden`; the card itself carries the
-  accessible name.
+  `prefers-reduced-motion`. It is `aria-hidden`; the cover's `alt` carries
+  the title instead. With titles shown the cover's `alt` is empty, and a
+  catalog card never sets `aria-label`: its content names it.
 - **Pinned caption.** When the item has no cover to identify it — no
   poster URL, or the image failed and the default poster / placeholder is
   showing — the overlay is pinned open (`--pinned`). Both components track
@@ -1931,6 +1932,20 @@ named, and text under `aria-hidden="true"` never does.
 `icon-button-names.e2e.ts` in `web-e2e` runs axe's `button-name` rule
 on a channel list, the channel details dialog, Sources, the playlist info
 dialog and an Xtream search.
+
+### Label in name and target size
+
+- A control that shows text has that text in its accessible name (WCAG
+  2.5.3), so speech input can address it. Prefer no `aria-label` at all; when
+  one adds context, it contains the visible text in the same order and not in
+  parentheses, which speech input and axe ignore ("Open command palette, ⌘K").
+- A pointer target is at least 24 × 24px (WCAG 2.5.8). A control drawn
+  smaller includes `hit-area.min-target` (`libs/ui/styles/_hit-area.scss`),
+  which grows the target and not the look. Its container must not clip it:
+  `app-meta-chip` clips the inline axis only.
+
+`control-names-and-targets.e2e.ts` in `web-e2e` checks both on the header, a
+catalog page and the detail hero's links.
 
 ## Phone Layout
 

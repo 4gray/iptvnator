@@ -13,6 +13,7 @@
 @forward 'detail-view-actions';
 @forward 'nav-list';
 @forward 'focus-ring';
+@forward 'hit-area' as hit-area-*;
 @forward 'app-controls' as controls-*;
 @forward 'skeleton-shimmer' as skeleton-*;
 @forward 'scales' as scales-*;

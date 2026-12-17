@@ -1,10 +1,12 @@
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 
 :host {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     box-sizing: border-box;
+    min-width: 0;
     max-width: 100%;
     padding: 3px 9px;
     border: 0;
@@ -25,7 +27,9 @@
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
-    overflow: hidden;
+    // Only the inline axis clips: a facet's pointer target is taller than
+    // the pill.
+    overflow: clip visible;
     text-overflow: ellipsis;
 }
 
@@ -50,6 +54,7 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    @include hit-area.min-target;
 
     &:hover {
         text-decoration: underline;
