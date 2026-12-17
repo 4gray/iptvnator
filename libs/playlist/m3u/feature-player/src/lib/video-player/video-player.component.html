@@ -53,11 +53,33 @@
             (selectedGroupChange)="onSidebarGroupSelected($event)"
         />
     } @loading {
+        <!-- Until the channel list's bundle loads, its title is not there. -->
+        @if (!showMovieDetail()) {
+            <h1 class="visually-hidden">
+                {{
+                    (activeView() === 'groups'
+                        ? 'CHANNELS.GROUPS'
+                        : 'CHANNELS.ALL_CHANNELS'
+                    ) | translate
+                }}
+            </h1>
+        }
         <app-channel-list-loading-state
             [view]="activeView()"
             [showEpg]="supportsEpg"
         />
     } @placeholder {
+        <!-- Until the channel list's bundle loads, its title is not there. -->
+        @if (!showMovieDetail()) {
+            <h1 class="visually-hidden">
+                {{
+                    (activeView() === 'groups'
+                        ? 'CHANNELS.GROUPS'
+                        : 'CHANNELS.ALL_CHANNELS'
+                    ) | translate
+                }}
+            </h1>
+        }
         <app-channel-list-loading-state
             [view]="activeView()"
             [showEpg]="supportsEpg"

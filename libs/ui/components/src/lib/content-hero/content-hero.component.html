@@ -12,6 +12,11 @@
             <ng-content select="[hero-error-actions]"></ng-content>
         </div>
     } @else if (isLoading()) {
+        <!-- The skeleton is hidden from assistive technology; the page still
+             needs its main heading while the title loads. -->
+        <h1 class="visually-hidden">
+            {{ formattedTitle() || ('LOADING' | translate) }}
+        </h1>
         <!-- Placeholders at the loaded hero's geometry, bottom-aligned like
              it: eyebrow, title, chips, two description lines, the action
              row and the credits. -->

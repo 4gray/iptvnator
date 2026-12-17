@@ -40,6 +40,23 @@ function portalPath(page: Page): string {
 
 const channels = (page: Page) => page.getByTestId('channel-item');
 
+/** The host of each source view, so a check never audits the previous one. */
+const VIEW_HOSTS: Record<string, string> = {
+    'recently-added': 'app-recently-added',
+    search: 'app-search-layout',
+    discover: 'app-discover-view',
+};
+
+async function checkView(page: Page, source: string, view: string) {
+    await navigateWithinWorkspace(page, `${portalPath(page)}/${view}`);
+    if (view === 'radio') {
+        await expectPageStructure(page, `${source} radio`, /radio/i);
+        return;
+    }
+    await expect(page.locator(VIEW_HOSTS[view])).toBeVisible();
+    await expectPageStructure(page, `${source} ${view}`);
+}
+
 async function checkGridAndDetail(page: Page, screen: string): Promise<void> {
     await expect(
         page.locator('.category-content-layout mat-card').first()
@@ -232,8 +249,7 @@ test('@electron @a11y @xtream Xtream screens have one main heading', async ({
         await expectPageStructure(page, 'Xtream live, panels hidden');
 
         for (const view of ['recently-added', 'search', 'discover']) {
-            await navigateWithinWorkspace(page, `${source}/${view}`);
-            await expectPageStructure(page, `Xtream ${view}`);
+            await checkView(page, 'Xtream', view);
         }
         for (const view of ['favorites', 'recent']) {
             await navigateWithinWorkspace(page, `${source}/${view}`);
@@ -290,8 +306,7 @@ test('@electron @a11y @stalker Stalker screens have one main heading', async ({
         await expectPageStructure(page, 'Stalker live, panels hidden');
 
         for (const view of ['radio', 'search', 'discover']) {
-            await navigateWithinWorkspace(page, `${source}/${view}`);
-            await expectPageStructure(page, `Stalker ${view}`);
+            await checkView(page, 'Stalker', view);
         }
         for (const view of ['favorites', 'recent']) {
             await navigateWithinWorkspace(page, `${source}/${view}`);
