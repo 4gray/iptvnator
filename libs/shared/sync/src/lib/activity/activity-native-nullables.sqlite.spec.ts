@@ -16,7 +16,7 @@ import type {
     StalkerPlaylistBackupEntry,
 } from '@iptvnator/shared/interfaces';
 import { ActivitySyncClient } from './activity-sync-client';
-import { createPlaylistBackupService } from '../playlist-backup.service.test-helpers';
+import { createPlaylistBackupService } from '@iptvnator/services/testing';
 
 function fixture() {
     const sqlite = new Database(':memory:');

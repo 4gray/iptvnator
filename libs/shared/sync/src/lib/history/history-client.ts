@@ -21,7 +21,7 @@ import {
     DEFAULT_PERSONAL_SCOPE,
     type PersonalScope,
 } from '@iptvnator/shared/interfaces/profiles';
-import { scopeRefusalOf } from '../profiles/scope-refusal';
+import { scopeRefusalOf } from '@iptvnator/services/sync-support';
 import { parkHistory } from './history-parked';
 
 type HistoryCommand = Pick<

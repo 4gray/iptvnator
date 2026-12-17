@@ -1282,7 +1282,7 @@ The implementation uses narrow entry points, outside the eager main barrels:
   session/reset rules and local transactions;
 - `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
   server state/idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+- `@iptvnator/shared/sync/activity`: client delivery, IndexedDB and Electron
   local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.

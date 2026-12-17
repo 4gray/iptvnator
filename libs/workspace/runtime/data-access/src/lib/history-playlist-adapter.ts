@@ -8,7 +8,7 @@ import {
     type M3uRecentlyViewedItem,
     type Channel,
 } from '@iptvnator/shared/interfaces';
-import type { HistorySyncClient } from '@iptvnator/services/history-sync';
+import type { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import type { HistoryPlaylistAction } from '@iptvnator/services/history-events';
 import {

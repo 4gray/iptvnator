@@ -103,7 +103,7 @@ describe('atomic history local stores', () => {
             import {build} from 'esbuild';
             import {chromium} from '@playwright/test';
             import {runtimeCoveragePlugin,writeRuntimeCoverage} from '@iptvnator/shared/testing/runtime-coverage';
-            const bundle=(await build({stdin:{contents:"export {IndexedDbHistoryStore} from './libs/services/src/lib/history-sync/history-local';",resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'iife',globalName:'historyTest',tsconfig:'tsconfig.base.json',platform:'browser',plugins:[runtimeCoveragePlugin(/history-local[.]ts$/)]})).outputFiles[0].text;
+            const bundle=(await build({stdin:{contents:"export {IndexedDbHistoryStore} from './libs/shared/sync/src/lib/history/history-local';",resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'iife',globalName:'historyTest',tsconfig:'tsconfig.base.json',platform:'browser',plugins:[runtimeCoveragePlugin(/history-local[.]ts$/)]})).outputFiles[0].text;
             const browser=await chromium.launch({headless:true});
             try {
                 const context=await browser.newContext();const pages=[await context.newPage(),await context.newPage()];

@@ -1,5 +1,5 @@
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
-import type { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import type { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 
 type ClearItem = Pick<PlaybackPositionData, 'contentType' | 'contentXtreamId'>;
 

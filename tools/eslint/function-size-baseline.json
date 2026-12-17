@@ -803,17 +803,17 @@
             "Async method 'syncRouteContext'": [47]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-delivery.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-delivery.ts": {
         "complexity": {
             "Async function 'sendPendingActivity'": [27]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-refresh.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-refresh.ts": {
         "complexity": {
             "Async function 'refreshActivity'": [21]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-resolution.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-resolution.ts": {
         "complexity": {
             "Arrow function": [32]
         },
@@ -822,7 +822,7 @@
             "Async function 'resolveActivity'": [194]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-sessions.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-sessions.ts": {
         "complexity": {
             "Arrow function": [39],
             "Async function 'saveActivity'": [43]
