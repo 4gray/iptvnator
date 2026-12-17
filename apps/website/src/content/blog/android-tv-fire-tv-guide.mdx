@@ -3,6 +3,7 @@ title: IPTVnator on Fire TV and Android TV - Install, Add a Source, Use the Remo
 description: Install the experimental IPTVnator APK on a Fire TV Stick, an Android TV or Google TV box, add your playlist with the remote, and know the remote keys, the built-in player and what to do when something goes wrong.
 pubDate: 2026-12-18
 author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-android-home.webp
 tags:
     - guide
     - playback
@@ -89,17 +90,23 @@ New versions install over the old one in the same way, and your sources stay.
 
 ## 3. Add your source
 
-Open **IPTVnator** from your apps. On first start it shows Sources.
+Open **IPTVnator** from your apps. The first start shows **Welcome to IPTVnator**.
 
 <StepRail
-  title="Sources"
+  title="Add a source"
   steps={[
-    'Choose Add, then M3U, Xtream or Stalker.',
+    'Choose Add source.',
+    'Pick the tab for your source: M3U URL, Xtream credentials or Stalker portal.',
     'Select a text field and press OK to open the keyboard.',
-    'Enter the playlist URL or the server, user name and password.',
-    'Save. Live TV, movies and series appear as in the desktop app.',
+    'Enter the playlist URL, or the server, user name and password, and choose Add source.',
   ]}
 />
+
+![Add source dialog on the TV with Xtream credentials](/iptvnator/blog/guides/screenshots/guide-android-sources.webp)
+
+Live TV, movies and series then appear as in the desktop app.
+
+![IPTVnator start page on Android TV](/iptvnator/blog/guides/screenshots/guide-android-home.webp)
 
 Typing a password with a remote is no fun. If you run an IPTVnator server at home, connect the
 app to it instead, and your sources are already there. See
@@ -123,15 +130,22 @@ When a stream stays black or has no sound, press **Menu** on the picture (or use
 **Open in another player** at the top of the video) and try:
 
 - **Open in built-in player**. This is an experimental native player for HLS, TS and MKV that
-  handles more audio formats. Turn it on first: hold Back or Menu, then
+  handles more audio formats. Until you turn it on, the menu says
+  **Built-in player — enable in settings…** and takes you to the switch
   **Enable built-in player (experimental)**.
 - **Another app…** to hand the stream to a player you installed, such as VLC.
+
+![Open in another player menu over the video](/iptvnator/blog/guides/screenshots/guide-android-other-player.webp)
 
 For Xtream sources you can also set the output format to `m3u8` in the source settings.
 
 ## 6. Fix size and start-up problems
 
-- **The picture is cut off or too small.** Hold Back or Menu and change **Interface size**.
+- **The picture is cut off or too small.** Hold Back or Menu and change **Interface size**
+  (Large, Normal or Dense).
+
+![IPTVnator settings on Android TV with Interface size and the built-in player switch](/iptvnator/blog/guides/screenshots/guide-android-settings.webp)
+
 - **"The player could not be loaded".** Update **Amazon WebView** (Fire TV) or **Android System
   WebView** (Android TV), then restart the app.
 - **Something else.** Hold Back or Menu and open the diagnostics. Attach them to a

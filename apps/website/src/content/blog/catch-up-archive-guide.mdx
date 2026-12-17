@@ -37,7 +37,7 @@ player, from the multi-channel programme guide, and even from Favorites and Rece
 
 Catch-up is something the provider has to offer for each channel. In Live TV, channels that
 have it carry a small **archive badge** next to their name. Hover it to see how many days back
-the archive goes.
+the archive goes, for example "Catchup available — 3 days".
 
 ![Live TV channel list with archive badges next to some channels](/iptvnator/blog/guides/screenshots/guide-catchup-badge.webp)
 
@@ -45,15 +45,15 @@ You see the same badge in Favorites, Recently viewed and on the channel grid.
 
 ## 2. Play a programme from the archive
 
-Open the channel. Under the player you see the day's programmes. Past programmes on a channel
-with an archive are marked **From archive**.
+Open the channel. Under the player you see the day's programmes. On a channel with an archive,
+past programmes have a **Watch** button.
 
 <StepRail
   title="Play a past programme"
   steps={[
     'Open a channel that has the archive badge.',
     'In the programme list under the player, pick a past programme.',
-    'Choose Watch. Playback starts at the beginning of that programme.',
+    'Choose Watch. Playback starts at the beginning of that programme, which is now marked From archive.',
     'Choose Return to live to go back to the live stream.',
   ]}
 />
@@ -61,9 +61,9 @@ with an archive are marked **From archive**.
 ![Programme timeline under the player with past programmes from the archive](/iptvnator/blog/guides/screenshots/guide-catchup-timeline.webp)
 
 Late for something that is on right now? Open the current programme and choose
-**Watch from start**.
+**Watch from start**. The details of a past programme offer the same button.
 
-![Programme details with Watch from start, Copy archive URL and Download programme](/iptvnator/blog/guides/screenshots/guide-catchup-details.webp)
+![Details of a past programme with Watch from start, Copy archive URL and Download programme](/iptvnator/blog/guides/screenshots/guide-catchup-details.webp)
 
 ## 3. Jump between programmes on the seek bar
 
@@ -75,12 +75,14 @@ This is handy when one recording covers several shows.
 
 ## 4. Browse the programme guide for all channels
 
-Since 0.26 Xtream sources have the multi-channel **programme guide** too. Open it from
-**Guide** in Live TV. Your stream keeps playing above the grid.
+Since 0.26 Xtream sources have the multi-channel **programme guide** too. Open it with the
+**Programme guide** button (grid icon) at the top right of Live TV, or with the grid icon in the
+toolbar above the programme list. Your stream keeps playing above the grid.
 
 - Click a channel to switch to it.
 - Search for a programme by name, or filter by category, favorites or channels that have EPG.
-- On the desktop app, click a past programme on an archived channel to replay it.
+- On the desktop app, past programmes on archived channels have a replay icon. Click it to
+  watch the programme.
 
 ![Xtream programme guide with channels, a now line and past programmes](/iptvnator/blog/guides/screenshots/guide-catchup-xtream-guide.webp)
 
@@ -89,11 +91,11 @@ catch-up can be played from it as well, within each channel's archive window.
 
 ## 5. Copy the link or download the programme
 
-The programme details have two more actions for archived programmes:
+The programme details have two more actions:
 
 - **Copy archive URL** copies a link you can open in another player or download tool, without
   stopping what is playing. The link can contain your account details, so don't share it.
-- **Download programme (TS)** (desktop app) saves the programme to Downloads with the channel
+- **Download programme (TS)** (desktop app, for programmes that have ended) saves the programme to Downloads with the channel
   name and broadcast date, so you can watch it offline. This works for TS streams. An
   interrupted download starts again from the beginning.
 
