@@ -4,6 +4,8 @@ import BaseLayout from './BaseLayout.astro';
 import BlogTagChip from '../components/BlogTagChip.astro';
 import type { BlogTag } from '../lib/blog-tags';
 import GiscusComments from '../components/GiscusComments.astro';
+import PostSchedule from '../components/blog/PostSchedule.astro';
+import { readingMinutes } from '../lib/reading-schedule';
 import FaqAccordion from '../components/blog/FaqAccordion.astro';
 
 interface FaqEntry {
@@ -23,13 +25,16 @@ interface Props {
   faq?: FaqEntry[];
   /** Headings of the rendered body; long posts get a table of contents from them. */
   headings?: MarkdownHeading[];
+  /** Markdown source of the body, for the reading time. */
+  source?: string;
 }
 
-const { title, description, pubDate, updatedDate, author, tags = [], heroImage, faq = [], headings = [] } = Astro.props;
+const { title, description, pubDate, updatedDate, author, tags = [], heroImage, faq = [], headings = [], source = '' } = Astro.props;
 
 const TOC_MIN_SECTIONS = 4;
 const sections = headings.filter((heading) => heading.depth === 2);
-const toc = sections.length >= TOC_MIN_SECTIONS ? sections : [];
+const toc = sections.length < TOC_MIN_SECTIONS ? [] : [...sections, ...(faq.length > 0 ? [{ slug: 'post-faq-heading', text: 'Frequently asked questions' }] : [])];
+const minutes = readingMinutes(source, ...faq.flatMap((entry) => [entry.q, entry.a]));
 
 const formattedDate = pubDate.toLocaleDateString('en-US', {
   year: 'numeric',
@@ -109,6 +114,7 @@ const jsonLd = faqSchema ? [blogPostSchema, faqSchema] : blogPostSchema;
             <span class="font-semibold text-surface-100">{author}</span>
             <time datetime={pubDate.toISOString()}>{formattedDate}</time>
             {updatedDate && <span>Updated {formattedUpdatedDate}</span>}
+            <span>{minutes} min read</span>
           </div>
           {tags.length > 0 && (
             <div class="mt-4 flex flex-wrap gap-2">
@@ -120,42 +126,34 @@ const jsonLd = faqSchema ? [blogPostSchema, faqSchema] : blogPostSchema;
         {heroImage && <img src={heroImage} alt="" class="mt-9 w-full rounded-xl" loading="eager" />}
 
         {toc.length > 0 && (
-          <details class="mt-8 rounded-xl bg-surface-900 px-5 xl:hidden">
-            <summary class="flex min-h-12 cursor-pointer items-center font-semibold text-surface-50">On this page</summary>
-            <ul class="pb-4">
-              {toc.map((heading) => (
-                <li><a href={`#${heading.slug}`} class="block py-2 leading-snug text-surface-200 hover:text-surface-50">{heading.text}</a></li>
-              ))}
-            </ul>
-          </details>
+          <div class="sticky top-[4.25rem] z-30 mt-8 xl:hidden">
+            <PostSchedule sections={toc} minutes={minutes} bar />
+          </div>
         )}
 
         <div
-          class="prose prose-invert prose-lg mt-10 max-w-none prose-headings:scroll-mt-24 prose-headings:font-bold prose-headings:text-surface-50 prose-p:text-surface-200 prose-li:text-surface-200 prose-a:text-accent-400 prose-a:decoration-accent-500/50 prose-a:underline-offset-4 hover:prose-a:text-accent-300 prose-strong:text-surface-50 prose-code:rounded prose-code:bg-surface-800 prose-code:px-1.5 prose-code:py-0.5 prose-code:font-mono prose-code:text-[0.9em] prose-code:font-medium prose-code:text-accent-200 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:bg-surface-900 prose-blockquote:border-l-0 prose-blockquote:rounded-xl prose-blockquote:bg-surface-900 prose-blockquote:px-6 prose-blockquote:py-1 prose-blockquote:text-surface-200 prose-hr:border-surface-700"
+          id="post-body"
+          class="prose prose-invert prose-lg mt-10 max-w-none prose-headings:scroll-mt-14 xl:prose-headings:scroll-mt-0 prose-headings:font-bold prose-headings:text-surface-50 prose-p:text-surface-200 prose-li:text-surface-200 prose-a:text-accent-400 prose-a:decoration-accent-500/50 prose-a:underline-offset-4 hover:prose-a:text-accent-300 prose-strong:text-surface-50 prose-code:rounded prose-code:bg-surface-800 prose-code:px-1.5 prose-code:py-0.5 prose-code:font-mono prose-code:text-[0.9em] prose-code:font-medium prose-code:text-accent-200 prose-code:before:content-[''] prose-code:after:content-[''] prose-pre:bg-surface-900 prose-blockquote:border-l-0 prose-blockquote:rounded-xl prose-blockquote:bg-surface-900 prose-blockquote:px-6 prose-blockquote:py-1 prose-blockquote:text-surface-200 prose-hr:border-surface-700"
         >
           <slot />
         </div>
 
         {faq.length > 0 && (
           <section class="mt-16" aria-labelledby="post-faq-heading">
-            <h2 id="post-faq-heading" class="font-display text-3xl font-bold text-surface-50">Frequently asked questions</h2>
+            <h2 id="post-faq-heading" class="scroll-mt-14 xl:scroll-mt-0 font-display text-3xl font-bold text-surface-50">Frequently asked questions</h2>
             <FaqAccordion items={faq} />
           </section>
         )}
 
+        <div id="post-end"></div>
         <GiscusComments />
       </div>
 
       {toc.length > 0 && (
         <aside class="hidden xl:block">
-          <nav aria-label="On this page" class="sticky top-24 max-h-[calc(100vh-8rem)] overflow-y-auto">
-            <p class="font-semibold text-surface-50">On this page</p>
-            <ul class="mt-2">
-              {toc.map((heading) => (
-                <li><a href={`#${heading.slug}`} class="block py-1.5 text-base leading-snug text-surface-300 transition-colors hover:text-surface-50">{heading.text}</a></li>
-              ))}
-            </ul>
-          </nav>
+          <div class="sticky top-24">
+            <PostSchedule sections={toc} minutes={minutes} />
+          </div>
         </aside>
       )}
     </div>
@@ -167,7 +165,7 @@ const jsonLd = faqSchema ? [blogPostSchema, faqSchema] : blogPostSchema;
     .post-grid {
       display: grid;
       max-width: none;
-      grid-template-columns: minmax(0, 48rem) 15rem;
+      grid-template-columns: minmax(0, 48rem) 18rem;
       justify-content: space-between;
       gap: 4rem;
     }

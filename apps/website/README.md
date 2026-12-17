@@ -247,7 +247,13 @@ to a lane from its tags; a post whose tags name the technology rather than the
 topic gets an entry in `LANE_BY_POST`. The filter is CSS only; search matches
 titles, descriptions and tags in the browser.
 
-Posts with four or more `##` sections get an "On this page" list automatically.
+Posts with four or more `##` sections get an "On this page" schedule
+automatically (`src/components/blog/PostSchedule.astro`, timing in
+`src/lib/reading-schedule.ts`): each section carries the clock time the reader
+gets to it, the current one fills up to a red line, and the post ends at a time
+that follows the reader's pace. The total is the word count at 220 words per
+minute. On narrow screens it is a bar under the site header; without JavaScript
+a plain table of contents.
 
 ## Blog Tags
 
