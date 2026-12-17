@@ -118,7 +118,7 @@ the subsystem's document.
 - Theme tokens:
   `apps/web/src/m3-theme.scss`
 - Settings surfaces:
-  `apps/web/src/app/settings/settings.component.scss`
+  `libs/workspace/settings/feature/src/lib/settings.component.scss`
 - Detail view shell styles:
   `libs/ui/styles/_detail-view.scss`
 - Downloads workspace (header, queue rows, ready cards, status tags):
@@ -1393,7 +1393,7 @@ document.
 ## Settings Surfaces
 
 Settings use the same system but are flatter than content-heavy views.
-Reference: `apps/web/src/app/settings/settings.component.scss` and the
+Reference: `libs/workspace/settings/feature/src/lib/settings.component.scss` and the
 per-theme tokens in `apps/web/src/_settings-theme.scss`.
 
 ### Structure

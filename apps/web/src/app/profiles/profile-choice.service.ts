@@ -7,7 +7,7 @@ import {
     ProfilesRuntime,
     loadProfileSwitch,
 } from '@iptvnator/workspace/runtime/data-access';
-import { ProfilePinDialogComponent } from './profile-pin-dialog.component';
+import { ProfilePinDialogComponent } from '@iptvnator/workspace/profiles/ui';
 
 /**
  * - `selected`: this device is on the profile.

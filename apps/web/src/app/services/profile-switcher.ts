@@ -15,7 +15,7 @@ import {
 
 export { PROFILE_SWITCHER };
 
-type Appearance = typeof import('../profiles/profile-appearance');
+type Appearance = typeof import('@iptvnator/workspace/profiles/util');
 
 function entryOf(
     appearance: Appearance,
@@ -45,7 +45,7 @@ export function profileSwitcherFactory(): ProfileSwitcher {
     if (sourceConnection())
         void Promise.all([
             loadProfilesRuntime(injector),
-            import('../profiles/profile-appearance'),
+            import('@iptvnator/workspace/profiles/util'),
         ])
             .then(([loaded, loadedAppearance]) => {
                 appearance.set(loadedAppearance);

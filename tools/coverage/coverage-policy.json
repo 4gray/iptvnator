@@ -314,6 +314,34 @@
                 "e2eTags": ["@settings", "@persistence", "@pwa"]
             },
             {
+                "name": "workspace-settings-feature",
+                "root": "libs/workspace/settings/feature",
+                "sourceRoot": "libs/workspace/settings/feature/src",
+                "validationCommand": "pnpm nx test workspace-settings-feature",
+                "e2eTags": ["@settings", "@persistence"]
+            },
+            {
+                "name": "workspace-profiles-ui",
+                "root": "libs/workspace/profiles/ui",
+                "sourceRoot": "libs/workspace/profiles/ui/src",
+                "validationCommand": "pnpm nx test workspace-profiles-ui",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-profiles-util",
+                "root": "libs/workspace/profiles/util",
+                "sourceRoot": "libs/workspace/profiles/util/src",
+                "validationCommand": "pnpm nx test workspace-profiles-util",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-release-notes-ui",
+                "root": "libs/workspace/release-notes/ui",
+                "sourceRoot": "libs/workspace/release-notes/ui/src",
+                "validationCommand": "pnpm nx test workspace-release-notes-ui",
+                "e2eTags": ["@settings"]
+            },
+            {
                 "name": "workspace-dashboard-feature",
                 "root": "libs/workspace/dashboard/feature",
                 "sourceRoot": "libs/workspace/dashboard/feature/src",
