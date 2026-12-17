@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Trailergeluid aan",
             "PROGRESS_RESET": "Voortgang gewist",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Verborgen uit ‘Verder kijken’",
-            "AGE_RATING_UNKNOWN": "Leeftijd: geen gegevens",
             "AGE_RATING_PROVIDER": "Aanbieder",
             "AGE_RATING_DESCRIPTION": "Leeftijdsclassificatie: {{rating}}. Bron: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Geen classificatie voor {{country}}; getoond: {{fallback}}.",

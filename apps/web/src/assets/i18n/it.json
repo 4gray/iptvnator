@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Attiva audio del trailer",
             "PROGRESS_RESET": "Avanzamento azzerato",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Nascosto da «Continua a guardare»",
-            "AGE_RATING_UNKNOWN": "Età: dati assenti",
             "AGE_RATING_PROVIDER": "Fornitore",
             "AGE_RATING_DESCRIPTION": "Classificazione per età: {{rating}}. Fonte: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Nessuna classificazione per {{country}}; dati mostrati: {{fallback}}.",

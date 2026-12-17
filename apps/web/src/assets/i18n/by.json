@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Уключыць гук трэйлера",
             "PROGRESS_RESET": "Прагрэс скінуты",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Схавана з «Працягнуць прагляд»",
-            "AGE_RATING_UNKNOWN": "Узрост: няма даных",
             "AGE_RATING_PROVIDER": "Правайдар",
             "AGE_RATING_DESCRIPTION": "Узроставая класіфікацыя: {{rating}}. Крыніца: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Няма класіфікацыі для краіны {{country}}; паказаны даныя: {{fallback}}.",

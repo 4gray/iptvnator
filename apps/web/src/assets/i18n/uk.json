@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Увімкнути звук у трейлері",
             "PROGRESS_RESET": "Прогрес скинуто",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Приховано з розділу «Продовжити перегляд»",
-            "AGE_RATING_UNKNOWN": "Вік: немає даних",
             "AGE_RATING_PROVIDER": "Провайдер",
             "AGE_RATING_DESCRIPTION": "Вікова класифікація: {{rating}}. Джерело: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Немає класифікації для країни {{country}}; показано дані: {{fallback}}.",

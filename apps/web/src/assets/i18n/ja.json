@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "予告編の音を出す",
             "PROGRESS_RESET": "再生位置をリセットしました",
             "HIDDEN_FROM_CONTINUE_WATCHING": "「続きを見る」から隠しました",
-            "AGE_RATING_UNKNOWN": "年齢区分：データなし",
             "AGE_RATING_PROVIDER": "プロバイダー",
             "AGE_RATING_DESCRIPTION": "年齢区分：{{rating}}。情報源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}}の区分がないため、{{fallback}}の情報を表示しています。",

@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Előzetes hangjának bekapcsolása",
             "PROGRESS_RESET": "A lejátszási előrehaladás visszaállítva.",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Eltávolítva a „Megtekintés folytatása” sávból",
-            "AGE_RATING_UNKNOWN": "Korhatár: nincs adat",
             "AGE_RATING_PROVIDER": "Szolgáltató",
             "AGE_RATING_DESCRIPTION": "Korhatár-besorolás: {{rating}}. Forrás: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "A kiválasztott országhoz ({{country}}) nem érhető el korhatár-besorolás. Helyette a következő forrás besorolása látható: {{fallback}}.",

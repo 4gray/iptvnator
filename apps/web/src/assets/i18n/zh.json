@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "取消预告片静音",
             "PROGRESS_RESET": "进度已重置",
             "HIDDEN_FROM_CONTINUE_WATCHING": "已从“继续观看”中隐藏",
-            "AGE_RATING_UNKNOWN": "年龄分级：暂无数据",
             "AGE_RATING_PROVIDER": "提供商",
             "AGE_RATING_DESCRIPTION": "年龄分级：{{rating}}。来源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "没有{{country}}的分级，显示{{fallback}}的数据。",

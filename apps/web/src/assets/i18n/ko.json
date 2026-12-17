@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "예고편 소리 켜기",
             "PROGRESS_RESET": "진행 상태를 초기화했습니다",
             "HIDDEN_FROM_CONTINUE_WATCHING": "‘이어서 보기’에서 숨겼습니다",
-            "AGE_RATING_UNKNOWN": "연령: 정보 없음",
             "AGE_RATING_PROVIDER": "제공업체",
             "AGE_RATING_DESCRIPTION": "연령 등급: {{rating}}. 출처: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}} 등급이 없어 {{fallback}} 정보를 표시합니다.",

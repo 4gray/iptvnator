@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Включить звук трейлера",
             "PROGRESS_RESET": "Прогресс сброшен",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Скрыто из «Продолжить просмотр»",
-            "AGE_RATING_UNKNOWN": "Возраст: нет данных",
             "AGE_RATING_PROVIDER": "Провайдер",
             "AGE_RATING_DESCRIPTION": "Возрастная классификация: {{rating}}. Источник: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Нет классификации для страны {{country}}; показаны данные: {{fallback}}.",

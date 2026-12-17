@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "تشغيل صوت الإعلان",
             "PROGRESS_RESET": "تمت إعادة ضبط التقدم",
             "HIDDEN_FROM_CONTINUE_WATCHING": "تم الإخفاء من «متابعة المشاهدة»",
-            "AGE_RATING_UNKNOWN": "العمر: لا توجد بيانات",
             "AGE_RATING_PROVIDER": "المزوّد",
             "AGE_RATING_DESCRIPTION": "التصنيف العمري: {{rating}}. المصدر: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "لا يوجد تصنيف لبلد {{country}}؛ تُعرض بيانات {{fallback}}.",

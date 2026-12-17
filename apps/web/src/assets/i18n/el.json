@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Ενεργοποίηση ήχου τρέιλερ",
             "PROGRESS_RESET": "Η πρόοδος επαναφέρθηκε",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Αποκρύφθηκε από το «Συνέχεια παρακολούθησης»",
-            "AGE_RATING_UNKNOWN": "Ηλικία: χωρίς στοιχεία",
             "AGE_RATING_PROVIDER": "Πάροχος",
             "AGE_RATING_DESCRIPTION": "Ηλικιακή κατάταξη: {{rating}}. Πηγή: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Δεν υπάρχει κατάταξη για {{country}}· εμφανίζεται {{fallback}}.",

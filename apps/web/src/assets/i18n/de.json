@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Trailer-Ton einschalten",
             "PROGRESS_RESET": "Fortschritt zurückgesetzt",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Aus „Weiterschauen“ ausgeblendet",
-            "AGE_RATING_UNKNOWN": "Alter: keine Angaben",
             "AGE_RATING_PROVIDER": "Anbieter",
             "AGE_RATING_DESCRIPTION": "Altersfreigabe: {{rating}}. Quelle: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Keine Freigabe für {{country}}; angezeigt wird {{fallback}}.",

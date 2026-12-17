@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "خدّم صوت الإعلان",
             "PROGRESS_RESET": "ترجّع التقدم",
             "HIDDEN_FROM_CONTINUE_WATCHING": "تخبّى من «كمّل المشاهدة»",
-            "AGE_RATING_UNKNOWN": "العمر: ما كايناش بيانات",
             "AGE_RATING_PROVIDER": "المزوّد",
             "AGE_RATING_DESCRIPTION": "التصنيف العمري: {{rating}}. المصدر: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "ما كاينش تصنيف لبلد {{country}}؛ كنعرضو بيانات {{fallback}}.",
