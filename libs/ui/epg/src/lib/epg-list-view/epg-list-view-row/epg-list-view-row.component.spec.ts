@@ -57,6 +57,17 @@ describe('EpgListViewRowComponent', () => {
         expect(component.minutesLeft()).toBeLessThanOrEqual(25);
     });
 
+    it('keeps the description preview out of the main button\'s name', () => {
+        fixture.componentRef.setInput(
+            'row',
+            row({ program: program('Title', 'A long synopsis') })
+        );
+        fixture.detectChanges();
+        const desc = fixture.nativeElement.querySelector('.main .desc');
+        expect(desc.textContent).toBe('A long synopsis');
+        expect(desc.getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('keeps the row\'s actions beside its main button', () => {
         fixture.componentRef.setInput(
             'row',

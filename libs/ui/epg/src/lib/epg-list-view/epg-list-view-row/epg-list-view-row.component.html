@@ -18,7 +18,9 @@
     <span class="body">
         <span class="title">{{ r.program.title }}</span>
         @if (r.program.desc) {
-            <span class="desc">{{ r.program.desc }}</span>
+            <!-- A preview, kept out of the button's name; Details has the
+                 full text. -->
+            <span class="desc" aria-hidden="true">{{ r.program.desc }}</span>
         }
 
         @if (r.when === 'now' && r.progress !== null) {

@@ -214,6 +214,30 @@ test('@a11y @epg @xtream @electron timeline programmes expose every action', asy
                 timeout: 500,
             });
         }).toPass({ timeout: 15_000 });
+        // The narrowest medium card: Watch drops its label, not its name, so
+        // the button and its focus ring stay inside the card.
+        await expect(past).toHaveAttribute('data-tier', 'med');
+        await past.evaluate((element) => {
+            (element as HTMLElement).style.width = '70px';
+        });
+        await collapse.focus();
+        await tabTo(page, main, 80);
+        await page.keyboard.press('Tab');
+        await expect(watch).toBeFocused();
+        await expect(watch).toHaveAccessibleName(/Watch$/);
+        const [card, button] = await Promise.all(
+            [past, watch].map(async (target) => target.boundingBox())
+        );
+        if (!card || !button) throw new Error('Watch is not rendered');
+        const ring = 4;
+        expect(button.x - ring).toBeGreaterThanOrEqual(card.x);
+        expect(button.x + button.width + ring).toBeLessThanOrEqual(
+            card.x + card.width
+        );
+        await past.screenshot({
+            path: test.info().outputPath('medium-watch.png'),
+        });
+
         const narrow = timeline
             .locator('.epg-timeline__block[data-tier="narrow"]')
             .first();

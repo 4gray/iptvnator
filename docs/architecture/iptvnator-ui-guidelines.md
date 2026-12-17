@@ -861,7 +861,7 @@ sit inside a button.
   usable with the pointer; Watch and Details stop propagation.
 - The button takes its name from that text, so it contains the time and title
   on screen. Only blocks too small for text set an `aria-label`. The wide
-  timeline block hides its description preview from the name
+  timeline block and the list row hide their description preview from the name
   (`aria-hidden`); Details has the full text.
 - The container draws the button's focus ring through `:has()`, and the
   timeline shows Watch while one of the block's controls has keyboard focus.
