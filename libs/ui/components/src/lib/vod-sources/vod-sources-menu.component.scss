@@ -235,7 +235,7 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
             transparent
         );
         border-color: var(--app-selection-color);
-        color: var(--app-selection-color);
+        color: var(--app-selection-text-color);
     }
 
     &:focus-visible {
@@ -248,6 +248,11 @@ $font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     font-weight: 700;
     font-size: var(--app-text-2xs);
     opacity: 0.7;
+
+    // Faded, it falls under 4.5:1 on the chosen chip's tint.
+    .filter-chip--on & {
+        opacity: 1;
+    }
 }
 
 .filter-chip__icon {

@@ -55,7 +55,7 @@
     }
 
     &:hover {
-        color: var(--app-selection-color);
+        color: var(--app-selection-text-color);
         background: color-mix(
             in srgb,
             var(--app-selection-color) 12%,
@@ -329,7 +329,7 @@
         var(--app-selection-color) 14%,
         transparent
     );
-    color: var(--app-selection-color);
+    color: var(--app-selection-text-color);
     letter-spacing: 0.02em;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;

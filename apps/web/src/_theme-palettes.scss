@@ -68,6 +68,14 @@
         // Typography — subdued, not pure black
         --app-body-color: #4a5060;
         --app-eyebrow-color: #535d6d;
+        // Muted text on a tint (selected or hovered rows, count badges,
+        // neutral pills), where the plain muted colour falls under 4.5:1:
+        // halfway to the heading, so it still reads as secondary.
+        --app-muted-on-tint-color: color-mix(
+            in srgb,
+            var(--app-heading-color) 50%,
+            var(--app-muted-color)
+        );
 
         // Provider accent colors
         --app-provider-xtream: #2f7bff;
@@ -193,6 +201,12 @@
         --app-body-color: #8b93a8; // muted blue-grey
         // readable secondary metadata
         --app-eyebrow-color: #a1aabd; // eyebrow labels
+        // Re-declared so it resolves against this context's colours.
+        --app-muted-on-tint-color: color-mix(
+            in srgb,
+            var(--app-heading-color) 50%,
+            var(--app-muted-color)
+        );
 
         // Provider accents (slightly brighter for dark bg)
         --app-provider-xtream: #78adff;

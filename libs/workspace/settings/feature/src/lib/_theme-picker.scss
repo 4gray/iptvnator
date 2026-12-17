@@ -221,6 +221,9 @@ html {
 .theme-system--selected .theme-system__check {
     color: var(--app-selection-text-color);
 }
+.theme-system--selected .theme-system__hint {
+    color: var(--app-muted-on-tint-color);
+}
 
 .accent-picker {
     display: flex;

@@ -8,6 +8,8 @@ import {
     closeElectronApp,
     expect,
     launchElectronApp,
+    openSettings,
+    openSettingsSection,
     openSources,
     openWorkspaceSection,
     resetMockServers,
@@ -29,8 +31,10 @@ import {
 // Secondary text that used to fall under 4.5:1: the M3U "no programme"
 // placeholder (dimmed with opacity), the Sources row metadata on a hovered
 // or current row, and the detail rating chip over a light backdrop (a
-// translucent chip let the artwork through). Every preset is measured from
-// the rendered page.
+// translucent chip let the artwork through). Muted text on a tint has the
+// same problem: count badges, the selected System theme's hint, a source's
+// address and the local-library pill. Every preset is measured from the
+// rendered page.
 // ---------------------------------------------------------------------------
 
 const minimumContrast = 4.5;
@@ -163,9 +167,12 @@ test.describe('Secondary text contrast', () => {
                 page.locator('.source-row:not(.source-row--current)')
             );
             const texts = (row: Locator) =>
-                row.locator(
-                    '.source-row__meta .source-row__part:not(.source-row__part--url)'
-                );
+                row.locator('.source-row__meta .source-row__part');
+            // The portal is the current source, so its address is measured on
+            // the selection tint.
+            await expect(
+                current.locator('.source-row__part--url')
+            ).toBeVisible();
             for (const preset of themePresets) {
                 await applyTheme(page, preset);
                 for (const [state, row] of [
@@ -183,6 +190,142 @@ test.describe('Secondary text contrast', () => {
                         await expectTextContrast(part, minimumContrast);
                     }
                 }
+            }
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@electron @a11y @theme category counts meet 4.5:1 on idle, hovered and selected rows', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await addXtreamPortal(page);
+            await waitForXtreamWorkspaceReady(page);
+            await openWorkspaceSection(page, 'Movies');
+            const rows = page.locator('.category-item');
+            const badge = '.app-count-badge';
+            const idle = rows
+                .and(page.locator(':not(.category-item--selected)'))
+                .filter({ has: page.locator(badge) })
+                .first();
+            await expect(idle).toBeVisible({ timeout: 20_000 });
+            await idle.click();
+            const selected = page
+                .locator('.category-item--selected')
+                .filter({ has: page.locator(badge) });
+            await expect(selected).toHaveCount(1);
+            for (const preset of themePresets) {
+                await applyTheme(page, preset);
+                await hover(page);
+                await expectTextContrast(idle.locator(badge), minimumContrast);
+                await hover(page, idle);
+                await expectTextContrast(idle.locator(badge), minimumContrast);
+                // The selected row is a gradient, so read the pixels.
+                await hover(page);
+                await settle(page);
+                expect(
+                    await measureBackdropTextContrast(
+                        page,
+                        selected.locator(badge)
+                    ),
+                    `${preset} selected category count`
+                ).toBeGreaterThanOrEqual(minimumContrast);
+            }
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@electron @a11y @theme System theme hint meets 4.5:1 when selected, idle and hovered', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await openSettings(page);
+            await openSettingsSection(page, 'appearance');
+            const system = page.locator('.theme-system');
+            const hint = system.locator('.theme-system__hint');
+            await system.click();
+            await expect(system).toHaveClass(/theme-system--selected/);
+            await settle(page);
+            for (const preset of themePresets) {
+                await applyTheme(page, preset);
+                await hover(page);
+                await expectTextContrast(hint, minimumContrast);
+            }
+            await page.locator('.theme-palette').first().click();
+            await expect(system).not.toHaveClass(/theme-system--selected/);
+            for (const preset of themePresets) {
+                await applyTheme(page, preset);
+                await hover(page);
+                await expectTextContrast(hint, minimumContrast);
+                await hover(page, system);
+                await expectTextContrast(hint, minimumContrast);
+            }
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@electron @a11y @theme selected System theme hint meets 4.5:1 under a custom accent', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await openSettings(page);
+            await openSettingsSection(page, 'appearance');
+            await page.locator('.theme-system').click();
+            const hint = page.locator(
+                '.theme-system--selected .theme-system__hint'
+            );
+            const accents = page.locator('.accent-swatch');
+            // The presets whose selection tint an accent has to weaken most.
+            for (const [mode, preset] of [
+                ['dark', 'everforest'],
+                ['dark', 'catppuccin-frappe'],
+                ['light', 'catppuccin-latte'],
+                ['light', 'rose-pine-dawn'],
+            ] as const) {
+                await page.emulateMedia({ colorScheme: mode });
+                await page.getByTestId(`system-${mode}-theme`).click();
+                await page.getByTestId(`system-${mode}-${preset}`).click();
+                await expect(page.locator('body')).toHaveAttribute(
+                    'data-app-theme',
+                    preset
+                );
+                for (const accent of await accents.all()) {
+                    await accent.click();
+                    await expect(accent).toHaveClass(/accent-swatch--selected/);
+                    await hover(page);
+                    await expectTextContrast(hint, minimumContrast);
+                }
+            }
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('@electron @a11y @theme local-library pill meets 4.5:1 in every preset', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await openSettings(page);
+            await openSettingsSection(page, 'server');
+            const pill = page.getByTestId('source-server-local');
+            await expect(pill).toBeVisible();
+            await settle(page);
+            for (const preset of themePresets) {
+                await applyTheme(page, preset);
+                await expectTextContrast(pill, minimumContrast);
             }
         } finally {
             await closeElectronApp(app);

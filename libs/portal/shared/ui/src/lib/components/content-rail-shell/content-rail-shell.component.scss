@@ -84,7 +84,7 @@
     }
 
     &:hover {
-        color: var(--app-selection-color, #2f7bff);
+        color: var(--app-selection-text-color);
         background: color-mix(
             in srgb,
             var(--app-selection-color, #2f7bff) 12%,
