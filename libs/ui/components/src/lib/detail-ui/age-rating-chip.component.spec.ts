@@ -65,4 +65,34 @@ describe('AgeRatingChipComponent', () => {
         expect(host.textContent).toContain('16 · FR');
         expect(host.hidden).toBe(false);
     });
+
+    it('names the provider when a rating has no country, and nothing without one', async () => {
+        await TestBed.configureTestingModule({
+            imports: [AgeRatingChipComponent, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: AgeRatingPresentationService,
+                    useValue: {
+                        country: signal('DE'),
+                        countryName: (code: string) => code,
+                    },
+                },
+            ],
+        }).compileComponents();
+        TestBed.inject(TranslateService).setTranslation('en', {
+            PORTALS: { DETAIL: { AGE_RATING_PROVIDER: 'Provider' } },
+        });
+        TestBed.inject(TranslateService).use('en');
+        const fixture = TestBed.createComponent(AgeRatingChipComponent);
+        const chip = fixture.componentInstance;
+
+        fixture.componentRef.setInput('certifications', undefined);
+        expect(chip.label()).toBe('');
+        expect(chip.description()).toBe('');
+
+        fixture.componentRef.setInput('certifications', [
+            { value: '12', source: 'provider' },
+        ]);
+        expect(chip.label()).toBe('12 · Provider');
+    });
 });
