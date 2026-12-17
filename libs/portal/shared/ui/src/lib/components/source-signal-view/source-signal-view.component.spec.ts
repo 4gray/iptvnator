@@ -35,7 +35,9 @@ describe('SourceSignalViewComponent', () => {
 
     it('announces the cause with plate, heading, description and note', () => {
         const element: HTMLElement = render().nativeElement;
-        const copy = element.querySelector('[role="alert"]') as HTMLElement;
+        const copy = element.querySelector(
+            '.source-signal__copy'
+        ) as HTMLElement;
 
         expect(element.getAttribute('data-signal')).toBe('no-signal');
         expect(copy.textContent).toContain('No signal');
@@ -45,6 +47,10 @@ describe('SourceSignalViewComponent', () => {
         );
         expect(copy.textContent).toContain('It may be down.');
         expect(copy.textContent).toContain('Next try in 0:30');
+        // The countdown ticks every second; it must not re-trigger the alert.
+        const alert = element.querySelector('[role="alert"]') as HTMLElement;
+        expect(alert.textContent).toContain('Demo source is not answering');
+        expect(alert.textContent).not.toContain('Next try');
     });
 
     it('paints the pane and the mascot screen, then keeps animating', () => {

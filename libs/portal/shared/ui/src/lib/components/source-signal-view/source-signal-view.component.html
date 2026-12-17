@@ -28,23 +28,28 @@
     </div>
 </div>
 
-<section class="source-signal__copy" role="alert">
-    <p class="source-signal__plate">
-        <span class="source-signal__lamp" aria-hidden="true"></span>
-        <span>{{ plate() }}</span>
-        @if (sourceName(); as name) {
-            <span aria-hidden="true">·</span>
-            <span class="source-signal__plate-name">{{ name }}</span>
+<div class="source-signal__scroller">
+    <section class="source-signal__copy">
+        <!-- Announced once: the ticking note below stays out of the alert. -->
+        <div role="alert">
+            <p class="source-signal__plate">
+                <span class="source-signal__lamp" aria-hidden="true"></span>
+                <span>{{ plate() }}</span>
+                @if (sourceName(); as name) {
+                    <span aria-hidden="true">·</span>
+                    <span class="source-signal__plate-name">{{ name }}</span>
+                }
+            </p>
+            <h2 class="source-signal__title">{{ heading() }}</h2>
+            @if (description(); as description) {
+                <p class="source-signal__description">{{ description }}</p>
+            }
+        </div>
+        @if (note(); as note) {
+            <p class="source-signal__note">{{ note }}</p>
         }
-    </p>
-    <h2 class="source-signal__title">{{ heading() }}</h2>
-    @if (description(); as description) {
-        <p class="source-signal__description">{{ description }}</p>
-    }
-    @if (note(); as note) {
-        <p class="source-signal__note">{{ note }}</p>
-    }
-    <div class="source-signal__actions">
-        <ng-content />
-    </div>
-</section>
+        <div class="source-signal__actions">
+            <ng-content />
+        </div>
+    </section>
+</div>
