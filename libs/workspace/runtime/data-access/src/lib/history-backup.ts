@@ -13,7 +13,7 @@ import {
     parseHistoryOperation,
     type HistoryOperation,
 } from '@iptvnator/shared/interfaces/history-sync';
-import type { HistorySyncClient } from '@iptvnator/services/history-sync';
+import type { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import type { HistoryPlaylistAdapter } from './history-playlist-adapter';
 import {
     xtreamFavoriteReference,

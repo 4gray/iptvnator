@@ -7,7 +7,7 @@ import {
     type ActivityLocalStore,
     type ActivityPendingOperation,
 } from '@iptvnator/shared/interfaces/activity-sync';
-import { IndexedDbSyncRecordStore } from '../source-sync/indexeddb-sync-record-store';
+import { IndexedDbSyncRecordStore } from '@iptvnator/services/sync-support';
 
 /** Separate opt-in DB; never upgrades, reads or migrates the source/legacy activity DBs. */
 export class IndexedDbActivityLocalStore

@@ -20,7 +20,7 @@ import { beginActivity } from './activity-sync-sessions';
 import { saveActivity } from './activity-sync-sessions';
 import { resetActivity } from './activity-sync-reset';
 import { ActivityRequestError } from './activity-scope-refusal';
-import { scopeRefusalOf } from '../profiles/scope-refusal';
+import { scopeRefusalOf } from '@iptvnator/services/sync-support';
 import { readActivityPositions } from './activity-sync-positions';
 import { resolveActivity } from './activity-sync-resolution';
 import { sendPendingActivity } from './activity-sync-delivery';

@@ -20,7 +20,7 @@ describe('activity delivery across real browser tabs', () => {
             import { chromium } from '@playwright/test';
             import { applyActivityOperation, emptyActivityState } from './libs/shared/interfaces/src/lib/activity-sync/activity-sync.reducer.ts';
             const bundle = (await build({ stdin: {
-                contents: 'import { ActivitySyncClient, IndexedDbActivityLocalStore } from "@iptvnator/services/activity-sync"; window.activityTest = { ActivitySyncClient, IndexedDbActivityLocalStore };',
+                contents: 'import { ActivitySyncClient, IndexedDbActivityLocalStore } from "@iptvnator/shared/sync/activity"; window.activityTest = { ActivitySyncClient, IndexedDbActivityLocalStore };',
                 resolveDir: process.cwd(), loader: 'ts',
             }, bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-(activity-local|sync-record-store)[.]ts$/)] })).outputFiles[0].text;
             let state = emptyActivityState();

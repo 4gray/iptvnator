@@ -3,7 +3,7 @@ import type {
     PlaybackPositionRuntimeBridgeService,
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
-import { ElectronActivityLocalStore } from '@iptvnator/services/activity-sync';
+import { ElectronActivityLocalStore } from '@iptvnator/shared/sync/activity';
 import {
     activePersonalScope,
     setActivePersonalScope,

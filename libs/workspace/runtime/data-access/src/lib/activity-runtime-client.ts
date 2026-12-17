@@ -4,7 +4,7 @@ import {
     ElectronActivityLocalStore,
     IndexedDbActivityLocalStore,
     type ActivityClientOptions,
-} from '@iptvnator/services/activity-sync';
+} from '@iptvnator/shared/sync/activity';
 import type {
     RuntimeCapabilitiesService,
     PlaybackPositionRuntimeBridgeService,

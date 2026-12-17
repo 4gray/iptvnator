@@ -16,7 +16,7 @@ import {
 import {
     ActivitySupersededError,
     type ActivitySyncClient,
-} from '@iptvnator/services/activity-sync';
+} from '@iptvnator/shared/sync/activity';
 import {
     activityAddressKey,
     emptyActivityState,

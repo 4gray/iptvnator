@@ -22,7 +22,7 @@ describe('activity outbox in real browser IndexedDB', () => {
             import { chromium } from '@playwright/test';
             const bundle = (await build({
                 stdin: {
-                    contents: 'import { IndexedDbActivityLocalStore } from "@iptvnator/services/activity-sync"; import { appendActivityIntent, emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; window.activityTest = { IndexedDbActivityLocalStore, appendActivityIntent, emptyActivityState };',
+                    contents: 'import { IndexedDbActivityLocalStore } from "@iptvnator/shared/sync/activity"; import { appendActivityIntent, emptyActivityState } from "@iptvnator/shared/interfaces/activity-sync"; window.activityTest = { IndexedDbActivityLocalStore, appendActivityIntent, emptyActivityState };',
                     resolveDir: process.cwd(), loader: 'ts',
                 },
                 bundle: true, write: false, format: 'iife', platform: 'browser', tsconfig: 'tsconfig.base.json', plugins: [runtimeCoveragePlugin(/indexeddb-(activity-local|sync-record-store)[.]ts$/)],

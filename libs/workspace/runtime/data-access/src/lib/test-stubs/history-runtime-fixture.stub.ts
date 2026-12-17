@@ -13,7 +13,7 @@ import {
     ElectronXtreamDataSource,
     PwaXtreamDataSource,
 } from '@iptvnator/portal/xtream/data-access';
-import { IndexedDbHistoryStore } from '@iptvnator/services/history-sync';
+import { IndexedDbHistoryStore } from '@iptvnator/shared/sync/history';
 import {
     historyScopeKey,
     emptyHistoryState,

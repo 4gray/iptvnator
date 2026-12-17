@@ -3,7 +3,7 @@ import {
     createHistoryBackupRestorer,
     projectHistoryBackup,
 } from './history-backup';
-import { HistorySyncClient } from '@iptvnator/services/history-sync';
+import { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import {
     emptyHistoryRecord,
     applyHistoryOperation,
