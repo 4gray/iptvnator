@@ -29,6 +29,7 @@ const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const CHANNEL = 'Timezone News';
 const PAST_PROGRAM = 'Earlier Bulletin';
 const CREDENTIALS = { username: 'epg', password: 'epg' };
+const STREAM = 'https://test-streams.mux.dev/**';
 const NESTING = 'nested-interactive';
 const NAMING = 'label-content-name-mismatch';
 
@@ -88,7 +89,7 @@ test('@a11y @epg @xtream @electron timeline programmes expose every action', asy
             BrowserWindow.getAllWindows()[0].setSize(1800, 1000);
         });
         // Keep the external demo request pending; guide data is local.
-        await page.route('https://test-streams.mux.dev/**', () => undefined);
+        await page.route(STREAM, () => undefined);
         await addXtreamPortal(page, {
             name: 'EPG Accessibility',
             ...CREDENTIALS,
@@ -197,9 +198,43 @@ test('@a11y @epg @xtream @electron timeline programmes expose every action', asy
             await page.keyboard.press(key);
             await expect(live, `${key} starts catch-up`).toBeVisible();
             await expect(past).toHaveClass(/is-playing/);
+            // Watch is gone by now; its focus went to the main action.
+            await expect(main).toBeFocused();
             await live.click();
             await expect(live).toHaveCount(0);
         }
+
+        // At the default zoom a half-hour programme has no room for Details.
+        // Assistive tech and the keyboard still get it; the pointer does not.
+        await expect(async () => {
+            if ((await zoom.getAttribute('data-zoom-level')) !== 'hours') {
+                await zoom.click();
+            }
+            await expect(zoom).toHaveAttribute('data-zoom-level', 'hours', {
+                timeout: 500,
+            });
+        }).toPass({ timeout: 15_000 });
+        const narrow = timeline
+            .locator('.epg-timeline__block[data-tier="narrow"]')
+            .first();
+        const narrowDetails = narrow.locator('.epg-timeline__info');
+        await narrow
+            .locator('.epg-timeline__block-main')
+            .scrollIntoViewIfNeeded();
+        await narrow.hover();
+        await expect(narrowDetails).toHaveCSS('opacity', '0');
+        await page.mouse.move(0, 0);
+        await collapse.focus();
+        await tabTo(page, narrow.locator('.epg-timeline__block-main'), 80);
+        await page.keyboard.press('Tab');
+        await expect(narrowDetails).toBeFocused();
+        await expect(narrowDetails).toHaveCSS('opacity', '1');
+        await narrow.screenshot({
+            path: test.info().outputPath('narrow-details.png'),
+        });
+        await page.keyboard.press('Enter');
+        await expect(dialog).toBeVisible();
+        await expect(live).toHaveCount(0);
     } finally {
         await closeElectronApp(app);
     }
@@ -219,7 +254,7 @@ test('@a11y @epg @xtream @electron list rows and guide cards nest no controls', 
         await app.electronApp.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()[0].setSize(1800, 1000);
         });
-        await page.route('https://test-streams.mux.dev/**', () => undefined);
+        await page.route(STREAM, () => undefined);
         await addXtreamPortal(page, {
             name: 'EPG Accessibility',
             ...CREDENTIALS,
@@ -264,6 +299,29 @@ test('@a11y @epg @xtream @electron list rows and guide cards nest no controls', 
         expect
             .soft(await axeViolations(guide, [NESTING]), 'guide grid')
             .toEqual([]);
+
+        // Space on a card tunes the channel like Enter, without a click of its
+        // own, which would open the finished programme's dialog. The guide
+        // stays: it closes once the stream plays, and this one never answers.
+        const card = guide
+            .locator('.epg-guide-row__block.is-past .epg-guide-row__card')
+            .first();
+        const channel = guide.getByRole('button', {
+            name: CHANNEL,
+            exact: true,
+        });
+        const other = guide.locator('.epg-guide-row__channel').nth(1);
+        for (const key of ['Enter', 'Space']) {
+            await other.click();
+            await expect(channel).toHaveAttribute('aria-pressed', 'false');
+            await card.focus();
+            await page.keyboard.press(key);
+            await expect(channel, `${key} tunes the channel`).toHaveAttribute(
+                'aria-pressed',
+                'true'
+            );
+            await expect(page.getByRole('dialog')).toHaveCount(0);
+        }
     } finally {
         await closeElectronApp(app);
     }

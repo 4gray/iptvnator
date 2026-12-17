@@ -366,6 +366,27 @@ describe('EpgTimelineTrackComponent', () => {
             expect(events).toEqual(['watch', 'info']);
         });
 
+        it('hands the focus of a Watch button that catch-up removes to its programme', () => {
+            const { get } = renderCatchUp('past');
+            document.body.appendChild(fixture.nativeElement);
+            component.watchClick.subscribe((block) =>
+                fixture.componentRef.setInput('activeProgram', block.program)
+            );
+            get('watch').focus();
+            get('watch').click();
+            fixture.detectChanges();
+            expect(get('watch')).toBeNull();
+            expect(document.activeElement).toBe(get('block-main'));
+        });
+
+        it("leaves the focus on a live programme's Watch button, which stays", () => {
+            const { get } = renderCatchUp('now');
+            document.body.appendChild(fixture.nativeElement);
+            get('watch').focus();
+            get('watch').click();
+            expect(document.activeElement).toBe(get('watch'));
+        });
+
         it.each(['block-main', 'watch', 'info'])(
             'leaves Enter and Space on %s to the button',
             (name) => {

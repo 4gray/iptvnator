@@ -269,9 +269,21 @@
     justify-content: center;
 
     .epg-timeline__block-meta,
-    .epg-timeline__block-foot,
-    .epg-timeline__info {
+    .epg-timeline__block-foot {
         display: none;
+    }
+
+    /* No room for Details beside the title, so the pointer never gets it, but
+       the keyboard and assistive tech do: it covers the title on focus. */
+    .epg-timeline__info {
+        left: 0;
+        right: 0;
+        margin: 0 auto;
+    }
+
+    &:not(:has(:focus-visible)) .epg-timeline__info {
+        opacity: 0;
+        pointer-events: none;
     }
 
     .epg-timeline__block-main {

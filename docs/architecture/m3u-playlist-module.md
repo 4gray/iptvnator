@@ -2030,7 +2030,7 @@ keyboard — and the `G` key additionally ignores a press raised inside a
 `.cdk-overlay-pane`, `[role="menu"]` or `[role="dialog"]`, the same surfaces
 the PageUp/PageDown zapping yields to. Inside the guide: single click on a row or an
 "on now" card switches the channel and keeps the guide open, double-click or
-Enter switches and closes, other cards open the programme dialog; ↑/↓ ←/→
+Enter (or Space on a card) switches and closes, other cards open the programme dialog; ↑/↓ ←/→
 navigate, I details, N now, PgUp/PgDn day, Esc close — the keyboard controller
 ignores keys on any element matching its interactive-target selector
 (inputs, buttons, menu/option items, links, editable content) unless that

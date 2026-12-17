@@ -157,6 +157,16 @@ export class EpgGuideRowComponent {
         this.gestureStartedOnActive = false;
     }
 
+    /**
+     * The grid's keyboard controller answers Enter by switching and closing.
+     * Space does the same: left to the button, it would click, and the two
+     * keys would run different actions on one control.
+     */
+    onCardSpace(event: Event): void {
+        event.preventDefault();
+        this.channelCommitted.emit(true);
+    }
+
     private activateGesture(event: MouseEvent): void {
         if (event.detail > 1) return;
         this.gestureStartedOnActive = this.active();

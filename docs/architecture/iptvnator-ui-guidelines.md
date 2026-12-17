@@ -866,7 +866,13 @@ sit inside a button.
 - The container draws the button's focus ring through `:has()`, and the
   timeline shows Watch while one of the block's controls has keyboard focus.
   At rest Watch is transparent and out of the flow, never `display: none`,
-  which Tab would skip.
+  which Tab would skip. Starting catch-up removes a finished programme's
+  Watch, so its focus moves to the main button first.
+- A `narrow` timeline block has no room for Details, so it shows only on
+  keyboard focus, over the title. A `micro` block (under 30 px) has just the
+  main button; zooming in brings the rest.
+- A guide card answers Space like the grid's Enter: switch and close. Its
+  click opens the programme dialog, and so does I.
 - Space stays inside the EPG (`keydown.space` stops propagating), because the
   embedded MPV shortcuts listen on the document and do not skip buttons.
 - The panel's collapse toggle keeps the channel and programme in its name: the

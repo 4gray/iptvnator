@@ -112,7 +112,7 @@
                             [attr.aria-label]="
                                 'EPG.TIMELINE.WATCH_FROM_START' | translate
                             "
-                            (click)="watchClick.emit(item.block); $event.stopPropagation()"
+                            (click)="onWatchClick(item, $event)"
                         >
                             <mat-icon>replay</mat-icon>
                         </button>
@@ -121,7 +121,7 @@
                     <button
                         type="button"
                         class="epg-timeline__watch"
-                        (click)="watchClick.emit(item.block); $event.stopPropagation()"
+                        (click)="onWatchClick(item, $event)"
                     >
                         <mat-icon>replay</mat-icon>
                         {{ 'EPG.TIMELINE.WATCH' | translate }}

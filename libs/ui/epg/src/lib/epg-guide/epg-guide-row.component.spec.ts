@@ -140,6 +140,39 @@ describe('EpgGuideRowComponent', () => {
         expect(activated).toHaveBeenCalledTimes(2);
     });
 
+    it.each([
+        ['past', -90, -30],
+        ['on-now', -20, 40],
+        ['future', 30, 90],
+    ])('commits the row on Space on a %s card, like Enter', (_, from, to) => {
+        render([program('card', from, to)], { catchUpAvailable: true });
+        const events: string[] = [];
+        component.channelCommitted.subscribe((retry) =>
+            events.push(`commit ${retry}`)
+        );
+        component.detailsRequested.subscribe(() => events.push('details'));
+        component.channelActivated.subscribe(() => events.push('activate'));
+        const press = (type: string, selector: string) => {
+            const event = new KeyboardEvent(type, {
+                key: ' ',
+                bubbles: true,
+                cancelable: true,
+            });
+            fixture.nativeElement.querySelector(selector).dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        // Both prevented, so the browser adds no click of its own.
+        expect(press('keydown', '.epg-guide-row__card')).toBe(true);
+        expect(press('keyup', '.epg-guide-row__card')).toBe(true);
+        expect(events).toEqual(['commit true']);
+        // Catch-up beside the card keeps its native Space.
+        if (from === -90) {
+            expect(press('keydown', '.epg-guide-row__watch')).toBe(false);
+            expect(press('keyup', '.epg-guide-row__watch')).toBe(false);
+            expect(events).toEqual(['commit true']);
+        }
+    });
+
     it('activates the channel when the on-now card is clicked', () => {
         render([program('on now', -20, 40)]);
         const activated = jest.fn();

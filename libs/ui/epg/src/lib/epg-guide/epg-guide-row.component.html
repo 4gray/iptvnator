@@ -96,6 +96,8 @@
                 [matTooltip]="tight ? item.block.program.title : ''"
                 [attr.aria-label]="tight ? item.block.program.title : null"
                 (focus)="focusRequested.emit(index)"
+                (keydown.space)="onCardSpace($event)"
+                (keyup.space)="$event.preventDefault()"
             >
                 <!-- Time and the ON NOW tag share one line, so the tag can never
                      sit on top of the time, however narrow the block. -->

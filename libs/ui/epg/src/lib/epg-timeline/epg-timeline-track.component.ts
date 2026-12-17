@@ -114,6 +114,19 @@ export class EpgTimelineTrackComponent {
         return VERTICAL_TITLE_SCRIPT.test(title);
     }
 
+    onWatchClick(item: TimelineRenderBlock, event: Event): void {
+        event.stopPropagation();
+        // Catch-up removes a finished programme's Watch button. Hand its focus
+        // to the main button first, or it would fall back to the page.
+        if (item.block.when !== 'now') {
+            (event.currentTarget as HTMLElement)
+                .closest('.epg-timeline__block')
+                ?.querySelector<HTMLElement>('.epg-timeline__block-main')
+                ?.focus({ preventScroll: true });
+        }
+        this.watchClick.emit(item.block);
+    }
+
     onBlockEnter(item: TimelineRenderBlock, event: Event): void {
         if (item.tier === 'wide') {
             this.popover.set(null);
