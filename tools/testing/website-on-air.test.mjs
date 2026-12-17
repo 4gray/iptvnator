@@ -129,3 +129,85 @@ test('compare table stacks on a phone instead of scrolling sideways', async (t) 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   });
 });
+
+const POST = '/blog/xtream-codes-setup-guide/';
+const START = new Date('2026-12-17T20:00:00');
+const readSchedule = (page, root) =>
+  page.locator(root).evaluate((el) => {
+    // "8:05 PM" and "20:05" both count as minutes on a 12-hour dial.
+    const minutes = (text) => {
+      const [hours, mins] = text.match(/\d+/g).map(Number);
+      return (hours % 12) * 60 + mins;
+    };
+    return {
+      current: [...el.querySelectorAll('[aria-current]')].map((row) => row.dataset.scheduleRow),
+      times: [...el.querySelectorAll('[data-schedule-time]')].map((time) => minutes(time.textContent)),
+      left: el.querySelector('[data-schedule-left]').textContent,
+      total: Number(el.dataset.minutes),
+    };
+  });
+/** Scrolls so that `share` of the way to the end of the post is done. */
+const scrollPost = async (page, share) => {
+  await page.evaluate((value) => {
+    const last = document.getElementById('post-end').getBoundingClientRect().top + window.scrollY - window.innerHeight;
+    window.scrollTo({ top: last * value + (value === 1 ? 4 : 0), behavior: 'instant' });
+  }, share);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+};
+
+test('post schedule: times follow the clock and the reader', async (t) => {
+  await withPage(t, POST, { reducedMotion: 'reduce' }, async (page) => {
+    await page.clock.install({ time: START });
+    await page.reload({ waitUntil: 'load' });
+    const nav = 'nav[data-schedule]';
+    const opening = await readSchedule(page, nav);
+    const eight = 8 * 60;
+    assert.deepEqual(opening.current, ['post-body']);
+    assert.equal(opening.times[0], eight);
+    assert.equal(opening.times.at(-1), eight + opening.total, 'ends one reading time from now');
+    assert.deepEqual(opening.times, [...opening.times].sort((a, b) => a - b));
+
+    await page.clock.setFixedTime(new Date(START.valueOf() + 30 * 60_000));
+    await scrollPost(page, 0.5);
+    const middle = await readSchedule(page, nav);
+    assert.equal(middle.current.length, 1);
+    assert.notEqual(middle.current[0], 'post-body');
+    assert.equal(middle.times[0], eight, 'a section already read keeps its time');
+    assert.ok(middle.times.at(-1) > eight + 30 && middle.times.at(-1) < eight + 30 + middle.total, 'the end moved with a slow reader');
+
+    await scrollPost(page, 1);
+    const finished = await readSchedule(page, nav);
+    assert.deepEqual(finished.current, []);
+    assert.match(finished.left, /^Finished at/);
+    assert.equal(finished.times.at(-1), eight + 30);
+  });
+});
+
+test('post schedule: every link lands on the section it marks as current, on both layouts', async (t) => {
+  for (const [root, viewport] of [['nav[data-schedule]', { width: 1440, height: 900 }], ['details[data-schedule]', { width: 390, height: 844 }]]) {
+    await withPage(t, POST, { reducedMotion: 'reduce', viewport }, async (page) => {
+      const slugs = await page.locator(`${root} [data-schedule-row]`).evaluateAll((rows) => rows.map((row) => row.dataset.scheduleRow));
+      for (const slug of slugs.slice(1, 5)) {
+        if (root.startsWith('details')) await page.click(`${root} summary`);
+        await page.click(`${root} [data-schedule-row="${slug}"]`);
+        await page.waitForFunction(([el, id]) => document.querySelector(`${el} [aria-current]`)?.dataset.scheduleRow === id, [root, slug]);
+        const covered = await page.evaluate((id) => {
+          const heading = document.getElementById(id).getBoundingClientRect();
+          const bar = document.querySelector('details[data-schedule]').getBoundingClientRect();
+          return heading.top < Math.max(bar.bottom, document.getElementById('site-header').getBoundingClientRect().bottom);
+        }, slug);
+        assert.equal(covered, false, `${slug} is not under the header`);
+      }
+      if (root.startsWith('details')) assert.equal(await page.locator(root).getAttribute('open'), null, 'the list closes after a choice');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    });
+  }
+});
+
+test('post schedule without JavaScript is a plain table of contents', async (t) => {
+  await withPage(t, POST, { javaScriptEnabled: false }, async (page) => {
+    assert.ok((await page.locator('nav[data-schedule] a').count()) > 4);
+    assert.equal(await page.locator('nav[data-schedule] [data-schedule-end]').isVisible(), false);
+    assert.match(await page.locator('nav[data-schedule] [data-schedule-left]').textContent(), /min read/);
+  });
+});

@@ -27,6 +27,7 @@ const { Content, headings } = await render(post);
   heroImage={post.data.heroImage}
   faq={post.data.faq}
   headings={headings}
+  source={post.body}
 >
   <Content />
 </BlogPost>
