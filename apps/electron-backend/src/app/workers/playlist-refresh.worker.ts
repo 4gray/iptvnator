@@ -1,4 +1,4 @@
-import { parentPort } from 'worker_threads';
+import { parentPort, workerData } from 'worker_threads';
 import { parse } from 'iptv-playlist-parser';
 import { readFile } from 'node:fs/promises';
 import {
@@ -10,6 +10,7 @@ import type {
     Playlist,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
+    ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import type {
     PlaylistRefreshWorkerIncomingMessage,
@@ -119,6 +120,10 @@ async function fetchPlaylistFromUrl(
                 ...(payload.userAgent?.trim()
                     ? { headers: { 'User-Agent': payload.userAgent.trim() } }
                     : {}),
+                // The main process cannot resolve the proxy for us here; it was
+                // handed to this worker through workerData (issue #153).
+                manualProxy: (workerData as { manualProxy?: ResolvedProxy })
+                    ?.manualProxy,
                 signal: controller.signal,
                 timeout: PLAYLIST_FETCH_TIMEOUT_MS,
             },

@@ -76,6 +76,7 @@ import { SettingsParentalLockFacade } from './settings-parental-lock.facade';
 import { SettingsProfilesSectionComponent } from './settings-profiles-section.component';
 import { SettingsParentalLockSectionComponent } from './settings-parental-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
+import { SettingsProxySectionComponent } from './settings-proxy-section.component';
 import { SettingsRemoteControlFacade } from './settings-remote-control.facade';
 import { SettingsRemoteControlSectionComponent } from './settings-remote-control-section.component';
 import { SettingsServerSectionComponent } from './settings-server-section.component';
@@ -125,6 +126,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsAppearanceSectionComponent,
         SettingsParentalLockSectionComponent,
         SettingsPlaybackSectionComponent,
+        SettingsProxySectionComponent,
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
@@ -449,9 +451,7 @@ export class SettingsComponent
                 .afterClosed()
         );
 
-        if (choice === 'save') {
-            return this.persistSettings();
-        }
+        if (choice === 'save') return this.persistSettings();
 
         if (choice === 'discard') {
             // Also reverts the live theme preview — leaving must not keep a

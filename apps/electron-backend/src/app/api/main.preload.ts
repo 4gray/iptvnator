@@ -11,6 +11,7 @@ import type {
     XtreamBackupFavoriteItem,
     XtreamCatalogStateCondition,
     XtreamStartupRefreshCondition,
+    ProxyConfig,
 } from '@iptvnator/shared/interfaces';
 import type { SourceProbeContext } from '@iptvnator/shared/interfaces';
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
@@ -840,6 +841,11 @@ const electronApi: ElectronBridgeApi = {
         ipcRenderer.invoke('SET_VLC_PLAYER_PATH', vlcPlayerPath),
     updateSettings: (settings: Partial<Settings>) =>
         ipcRenderer.invoke('SETTINGS_UPDATE', settings),
+    getProxyConfig: () => ipcRenderer.invoke('PROXY_GET'),
+    setProxyConfig: (config: ProxyConfig) =>
+        ipcRenderer.invoke('PROXY_SET', config),
+    testProxyConfig: (config: ProxyConfig) =>
+        ipcRenderer.invoke('PROXY_TEST', config),
     getAiSettings: () => ipcRenderer.invoke('GET_AI_SETTINGS'),
     cancelSourceProbe: (id: string) =>
         ipcRenderer.invoke('SOURCE_HEALTH_CANCEL', id),

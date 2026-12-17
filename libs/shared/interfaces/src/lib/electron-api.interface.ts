@@ -67,6 +67,11 @@ import {
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
 import {
+    ProxyConfig,
+    ProxyConfigState,
+    ProxyTestResult,
+} from './proxy-config.interface';
+import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
     TmdbCacheStats,
@@ -1043,6 +1048,12 @@ export interface ElectronBridgeApi {
     ) => Promise<ElectronBridgeEpgSearchResult[]>;
 
     updateSettings: (settings: Partial<Settings>) => Promise<void>;
+    /** Read the device-local proxy configuration for the settings form (#153). */
+    getProxyConfig: () => Promise<ProxyConfigState>;
+    /** Persist the proxy configuration and apply it to the renderer session. */
+    setProxyConfig: (config: ProxyConfig) => Promise<ProxyConfigState>;
+    /** Probe reachability through a proxy configuration without saving it. */
+    testProxyConfig: (config: ProxyConfig) => Promise<ProxyTestResult>;
     getAiSettings: () => Promise<ElectronBridgeAiSettings>;
     setMpvPlayerPath: (mpvPlayerPath: string) => Promise<void>;
     getExternalPlayerAvailability?: (paths?: {

@@ -4,6 +4,7 @@ import {
     ELECTRON_BRIDGE_SECURITY_ERROR_CODES,
     ElectronBridgeSecurityErrorCode,
     ElectronBridgeTrustOptions,
+    ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
 import type { Readable } from 'node:stream';
@@ -132,7 +133,11 @@ async function fetchAndParseEpgStreaming(
             : true;
 
     try {
-        decodedStream = await openEpgSourceStream(url, options);
+        decodedStream = await openEpgSourceStream(
+            url,
+            options,
+            (workerData as { manualProxy?: ResolvedProxy })?.manualProxy
+        );
         const staged = epgDb.createImport(url);
 
         const parser = new StreamingEpgParser(

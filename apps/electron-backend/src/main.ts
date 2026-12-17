@@ -16,6 +16,12 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import { setManualProxyResolver } from './app/util/validated-axios';
+import { readResolvedProxy } from './app/services/proxy-config';
+import {
+    applyProxyToSession,
+    registerProxyLogin,
+} from './app/services/proxy-session.service';
 import { registerStaticHeaderShims } from './app/services/request-header-overrides.service';
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
@@ -67,6 +73,11 @@ applyElectronNetworkDefaults((line) => {
         console.log(`[IPTVnator Trace][startup] ${line}`);
     }
 });
+
+// Route every main-process validated request through the manual proxy when one
+// is configured (issue #153). Worker threads cannot read the store, so they are
+// handed the resolved proxy through their workerData instead.
+setManualProxyResolver(() => readResolvedProxy());
 
 // Packaged Linux launchers force X11 via the .desktop entry
 // (electron-builder `executableArgs`), but direct binary/AppImage launches
@@ -266,6 +277,10 @@ runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
     app.whenReady().then(async () => {
         traceStartupPhase('app.whenReady');
         await Main.bootstrapAppEvents();
+        // Apply the manual proxy to the renderer session and answer its proxy
+        // authentication (issue #153). Read once here; PROXY_SET re-applies.
+        registerProxyLogin(app);
+        await applyProxyToSession();
     });
 
     // On 'will-quit', held until the DB worker drained its writes; see

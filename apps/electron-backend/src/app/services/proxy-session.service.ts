@@ -1,0 +1,68 @@
+import { app, session } from 'electron';
+import type { ProxyConfig } from '@iptvnator/shared/interfaces';
+import { readProxyConfig, readResolvedProxy } from './proxy-config';
+
+/**
+ * Applies the manual proxy to the renderer (issue #153): the HTML5 player,
+ * hls.js/mpegts and channel logos all run in Chromium and follow the session
+ * proxy. The main-process request layer is handled separately by the agent
+ * factory; this module only drives the renderer session and answers its proxy
+ * authentication.
+ */
+
+/** Translate the stored configuration into an Electron session proxy config. */
+export function toSessionProxyConfig(
+    config: ProxyConfig | null
+): Electron.ProxyConfig {
+    if (!config || config.mode === 'system') {
+        // System keeps today's behaviour: the renderer follows the OS proxy.
+        return { mode: 'system' };
+    }
+    if (config.mode === 'off') {
+        return { mode: 'direct' };
+    }
+
+    // Manual. Chromium is given the proxy host without credentials: HTTP/HTTPS
+    // proxy authentication is answered by the `login` handler below, and
+    // Chromium cannot authenticate SOCKS5 at all (issue #153, point 3 — the
+    // local bridge that fixes SOCKS auth for the renderer and the players is a
+    // later PR).
+    const url = new URL(config.url as string);
+    const rules = url.protocol.startsWith('socks')
+        ? `socks5://${url.host}`
+        : url.host;
+    const bypass = (config.bypass ?? []).join(',');
+    return {
+        proxyRules: rules,
+        ...(bypass ? { proxyBypassRules: bypass } : {}),
+    };
+}
+
+/** Push the current stored proxy onto a session (the default one by default). */
+export async function applyProxyToSession(
+    sess: Electron.Session = session.defaultSession
+): Promise<void> {
+    await sess.setProxy(toSessionProxyConfig(readProxyConfig()));
+}
+
+let loginRegistered = false;
+
+/**
+ * Answers the renderer's HTTP/HTTPS manual-proxy authentication. Site (non
+ * proxy) logins are left to Electron's default handling, and a proxy with no
+ * stored username is left unanswered so Chromium can surface its own dialog.
+ */
+export function registerProxyLogin(application: Electron.App = app): void {
+    if (loginRegistered) return;
+    loginRegistered = true;
+    application.on(
+        'login',
+        (event, _webContents, _details, authInfo, callback) => {
+            if (!authInfo.isProxy) return;
+            const proxy = readResolvedProxy();
+            if (!proxy?.username) return;
+            event.preventDefault();
+            callback(proxy.username, proxy.password ?? '');
+        }
+    );
+}
