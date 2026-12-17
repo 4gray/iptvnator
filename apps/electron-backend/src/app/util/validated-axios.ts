@@ -34,6 +34,21 @@ export function setManualProxyResolver(
     manualProxyResolver = resolver;
 }
 
+/**
+ * How the request layer learns the proxy *mode* when no manual proxy is in
+ * play (issue #153, point 6). `off` must ignore the `HTTP_PROXY` / `HTTPS_PROXY`
+ * environment variables entirely, so direct is forced even on the unpinned
+ * path; `system` (and an unknown/absent provider) keep axios' environment-proxy
+ * handling. The main process installs this alongside the manual resolver.
+ */
+let proxyModeProvider: (() => 'off' | 'system' | 'manual') | undefined;
+
+export function setProxyModeProvider(
+    provider: (() => 'off' | 'system' | 'manual') | undefined
+): void {
+    proxyModeProvider = provider;
+}
+
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SENSITIVE_HEADERS = new Set([
     'authorization',
@@ -78,6 +93,15 @@ export type ValidatedAxiosRequestConfig = Omit<
      * hop.
      */
     manualProxy?: ResolvedProxy;
+    /**
+     * Evaluate one specific proxy selection, overriding the ambient manual
+     * resolver and mode provider for this request alone (the settings "test"
+     * button, issue #153, point 5/6). A {@link ResolvedProxy} routes through
+     * that proxy; `'off'` forces direct with the environment proxy ignored;
+     * `'system'` follows the environment proxy. Left unset, the ambient
+     * resolver and mode provider apply as normal.
+     */
+    overrideProxy?: ResolvedProxy | 'off' | 'system';
 };
 
 /**
@@ -313,6 +337,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
         headersForUnsafeRedirect,
         getAfterHead,
         manualProxy,
+        overrideProxy,
         ...config
     }: ValidatedAxiosRequestConfig = {},
     policy: RemoteUrlPolicy = {},
@@ -325,8 +350,21 @@ export async function requestWithValidatedRedirects<T = unknown>(
     let requestConfig = { ...config };
     let initialOrigin: string | undefined;
     let initialAddresses: readonly string[] | undefined;
-    // An explicit proxy wins; otherwise the main process's resolver supplies it.
-    const effectiveProxy = manualProxy ?? manualProxyResolver?.() ?? undefined;
+    // `overrideProxy` evaluates one selection and ignores the ambient resolver
+    // and mode provider; otherwise an explicit `manualProxy` wins and the main
+    // process's resolver supplies the rest.
+    const overriding = overrideProxy !== undefined;
+    const effectiveProxy = overriding
+        ? typeof overrideProxy === 'object'
+            ? overrideProxy
+            : undefined
+        : (manualProxy ?? manualProxyResolver?.() ?? undefined);
+    // Off mode forces direct even on the unpinned path, so no environment proxy
+    // is ever used (issue #153, point 6). System and an absent provider keep
+    // axios' environment-proxy handling. Only relevant with no manual proxy.
+    const offMode = overriding
+        ? overrideProxy === 'off'
+        : !effectiveProxy && proxyModeProvider?.() === 'off';
     // One factory reused across hops; each create call still makes its own
     // agent, so no socket is shared between hops.
     const proxyFactory = effectiveProxy
@@ -373,10 +411,16 @@ export async function requestWithValidatedRedirects<T = unknown>(
         );
         // Through the proxy axios' own environment-proxy handling is turned
         // off (the agent is the proxy), and the connect observer is skipped:
-        // the observed socket is the proxy's, not the portal's.
+        // the observed socket is the proxy's, not the portal's. In off mode a
+        // direct hop sets `proxy: false` *before* the observer so the socket is
+        // still observed (it is the portal's) while the environment proxy is
+        // ignored; pinned hops already carry `proxy: false`.
+        const directHop = offMode
+            ? { ...pinnedHop, proxy: false as const }
+            : pinnedHop;
         const pinnedConfig = proxied
             ? { ...pinnedHop, proxy: false as const }
-            : observeHopConnections(pinnedHop, validatedUrl, onConnect);
+            : observeHopConnections(directHop, validatedUrl, onConnect);
         const response = await axios<T>({
             ...pinnedConfig,
             maxRedirects: 0,

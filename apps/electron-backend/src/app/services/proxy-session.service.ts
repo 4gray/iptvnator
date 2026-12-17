@@ -28,9 +28,15 @@ export function toSessionProxyConfig(
     // local bridge that fixes SOCKS auth for the renderer and the players is a
     // later PR).
     const url = new URL(config.url as string);
+    // Scheme-qualify every rule: a bare `host` makes Chromium treat an HTTPS
+    // proxy as plain HTTP and lose TLS to the proxy (issue #153, point 5). The
+    // players (external and embedded mpv/VLC) still need their own `http-proxy`
+    // wiring in a FOLLOW-UP players PR (issue #153, point 4).
     const rules = url.protocol.startsWith('socks')
         ? `socks5://${url.host}`
-        : url.host;
+        : url.protocol === 'https:'
+          ? `https://${url.host}`
+          : `http://${url.host}`;
     const bypass = (config.bypass ?? []).join(',');
     return {
         proxyRules: rules,

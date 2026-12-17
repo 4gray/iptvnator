@@ -121,6 +121,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     },
     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
     {
+        id: 'proxy-mode',
+        section: 'proxy',
+        labelKey: 'SETTINGS.PROXY_MODE',
+        descriptionKey: 'SETTINGS.PROXY_MODE_DESCRIPTION',
+        keywords: ['proxy', 'vpn', 'socks', 'socks5', 'http proxy', 'network'],
+        requires: ['desktop'],
+    },
+    {
         id: 'epg-enabled',
         section: 'epg',
         labelKey: 'SETTINGS.EPG_ENABLED',

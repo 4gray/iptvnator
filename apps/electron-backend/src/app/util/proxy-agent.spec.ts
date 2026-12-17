@@ -47,6 +47,22 @@ describe('proxyAppliesToUrl', () => {
         );
     });
 
+    it('bypasses a bracketed IPv6 entry, with and without a port', () => {
+        const withPort = proxy({ bypass: ['[2001:db8::1]:8080'] });
+        expect(
+            proxyAppliesToUrl(withPort, new URL('http://[2001:db8::1]:8080/'))
+        ).toBe(false);
+        // Same host on another port is not bypassed.
+        expect(
+            proxyAppliesToUrl(withPort, new URL('http://[2001:db8::1]:9090/'))
+        ).toBe(true);
+
+        const bare = proxy({ bypass: ['[2001:db8::1]'] });
+        expect(
+            proxyAppliesToUrl(bare, new URL('https://[2001:db8::1]/'))
+        ).toBe(false);
+    });
+
     it('bypasses everything on a wildcard', () => {
         expect(
             proxyAppliesToUrl(

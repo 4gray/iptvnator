@@ -184,6 +184,16 @@ export function proxyPasswordIsSet(): boolean {
 }
 
 /**
+ * The stored proxy mode, for callers that must tell `off` from `system` without
+ * resolving a manual proxy (the request layer forces direct in `off`, issue
+ * #153, point 6). Defaults to `system` when nothing is stored, so existing
+ * installs keep following the OS/environment proxy.
+ */
+export function readProxyMode(): ProxyMode {
+    return readStored()?.mode ?? 'system';
+}
+
+/**
  * The proxy as the request layer and workers need it, or `null` when no manual
  * proxy applies. Only `manual` mode resolves here: `off` means direct and
  * `system` is handled by Electron's session and the environment, both outside
@@ -254,7 +264,11 @@ export function writeProxyConfig(config: ProxyConfig): void {
         next.scope = config.scope ?? 'global';
 
         if (config.password === undefined) {
-            if (previous?.encryptedPassword) {
+            // Carry the stored password forward only while the proxy URL is
+            // unchanged. Changing the URL with a blank password drops the saved
+            // password so it is never replayed to a new host (issue #153,
+            // point 5): the user re-enters it for the new proxy.
+            if (previous?.encryptedPassword && previous.url === config.url) {
                 next.encryptedPassword = previous.encryptedPassword;
             }
         } else if (config.password !== '') {

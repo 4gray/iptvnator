@@ -48,7 +48,11 @@
                         data-test-id="proxy-url"
                     />
                     <mat-hint>{{ 'SETTINGS.PROXY_URL_HINT' | translate }}</mat-hint>
-                    @if (form.controls.url.hasError('pattern')) {
+                    @if (form.controls.url.hasError('required')) {
+                        <mat-error>
+                            {{ 'SETTINGS.PROXY_URL_REQUIRED' | translate }}
+                        </mat-error>
+                    } @else if (form.controls.url.hasError('pattern')) {
                         <mat-error>
                             {{ 'SETTINGS.PROXY_URL_INVALID' | translate }}
                         </mat-error>
@@ -87,6 +91,13 @@
                         {{ 'SETTINGS.PROXY_PASSWORD_HINT' | translate }}
                     </mat-hint>
                 </mat-form-field>
+
+                @if (socksAuthWarning()) {
+                    <p class="proxy-socks-note" data-test-id="proxy-socks-note">
+                        <mat-icon>info</mat-icon>
+                        {{ 'SETTINGS.PROXY_SOCKS_AUTH_NOTE' | translate }}
+                    </p>
+                }
 
                 <mat-form-field>
                     <mat-label>
@@ -146,6 +157,14 @@
                     {{ 'SETTINGS.PROXY_TEST_FAILED' | translate }}
                     {{ result.error }}
                 }
+            </p>
+        }
+
+        @if (facade.error(); as error) {
+            <p class="proxy-test-result" data-test-id="proxy-save-error">
+                <mat-icon class="proxy-test-result__error">error</mat-icon>
+                {{ 'SETTINGS.PROXY_SAVE_FAILED' | translate }}
+                {{ error }}
             </p>
         }
     </section>

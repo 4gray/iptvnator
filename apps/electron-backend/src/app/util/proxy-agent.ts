@@ -28,8 +28,39 @@ import type { ValidatedRequestAgentFactory } from './validated-axios';
  * matches the host exactly or as a dotted suffix. An optional `:port` suffix
  * restricts the entry to that port.
  */
+/**
+ * Split a bypass entry into its host and optional port, bracket-aware so an
+ * IPv6 literal is not torn apart on its own colons. Handles `[ipv6]:port`, bare
+ * `[ipv6]`, `host:port` and bare `host`; a bare IPv6 literal (multiple colons,
+ * no brackets) is kept whole as the host.
+ */
+function splitHostPort(entry: string): { host: string; port?: string } {
+    if (entry.startsWith('[')) {
+        const close = entry.indexOf(']');
+        if (close !== -1) {
+            const host = entry.slice(1, close);
+            const rest = entry.slice(close + 1);
+            return rest.startsWith(':')
+                ? { host, port: rest.slice(1) }
+                : { host };
+        }
+    }
+    const colon = entry.indexOf(':');
+    // Exactly one colon is `host:port`; more than one (and no brackets) is a
+    // bare IPv6 literal, which stays whole.
+    if (colon !== -1 && colon === entry.lastIndexOf(':')) {
+        return { host: entry.slice(0, colon), port: entry.slice(colon + 1) };
+    }
+    return { host: entry };
+}
+
 export function proxyAppliesToUrl(proxy: ResolvedProxy, url: URL): boolean {
-    const host = url.hostname.replace(/\.$/, '').toLowerCase();
+    // `url.hostname` keeps the brackets around an IPv6 literal (`[::1]`); strip
+    // them so an entry like `[2001:db8::1]:8080` compares host-to-host.
+    const host = url.hostname
+        .replace(/^\[|\]$/g, '')
+        .replace(/\.$/, '')
+        .toLowerCase();
     const port =
         url.port || (url.protocol === 'https:' ? '443' : '80');
 
@@ -38,7 +69,7 @@ export function proxyAppliesToUrl(proxy: ResolvedProxy, url: URL): boolean {
         if (!entry) continue;
         if (entry === '*') return false;
 
-        const [pattern, patternPort] = entry.split(':');
+        const { host: pattern, port: patternPort } = splitHostPort(entry);
         if (patternPort && patternPort !== port) continue;
 
         const needle = pattern.replace(/^\*?\./, '.').replace(/^\.?/, '.');

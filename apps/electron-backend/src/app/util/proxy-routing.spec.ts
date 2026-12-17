@@ -1,7 +1,10 @@
 import { AddressInfo } from 'node:net';
 import * as http from 'node:http';
 import * as net from 'node:net';
-import { requestWithValidatedRedirects } from './validated-axios';
+import {
+    requestWithValidatedRedirects,
+    setProxyModeProvider,
+} from './validated-axios';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 
 function port(server: http.Server | net.Server): number {
@@ -194,5 +197,49 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
 
         expect(response.data).toBe('ok');
         expect(proxyHits).toBe(0);
+    });
+
+    it('ignores an environment proxy in off mode on the unpinned path', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        servers.push(target);
+
+        // A proxy address nothing listens on: if axios used the environment
+        // proxy the request would be refused, so a success proves off mode
+        // ignored it. A pinned request already sets `proxy: false`; PRIVATE
+        // (allowPrivateNetworks, no pinning) exercises the unpinned path that
+        // off mode now has to force direct (issue #153, point 6).
+        const dead = await listen(http.createServer());
+        const deadUrl = `http://127.0.0.1:${port(dead)}`;
+        await close(dead);
+
+        const envKeys = [
+            'HTTP_PROXY',
+            'http_proxy',
+            'NO_PROXY',
+            'no_proxy',
+        ] as const;
+        const saved = new Map(envKeys.map((key) => [key, process.env[key]]));
+        process.env.HTTP_PROXY = deadUrl;
+        process.env.http_proxy = deadUrl;
+        delete process.env.NO_PROXY;
+        delete process.env.no_proxy;
+        setProxyModeProvider(() => 'off');
+
+        try {
+            const response = await requestWithValidatedRedirects<string>(
+                `http://127.0.0.1:${port(target)}/`,
+                { method: 'GET' },
+                PRIVATE
+            );
+            expect(response.data).toBe('ok');
+        } finally {
+            setProxyModeProvider(undefined);
+            for (const [key, value] of saved) {
+                if (value === undefined) delete process.env[key];
+                else process.env[key] = value;
+            }
+        }
     });
 });

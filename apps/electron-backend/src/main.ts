@@ -16,8 +16,11 @@ import { registerPerformanceCountersHandler } from './app/services/performance-c
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
-import { setManualProxyResolver } from './app/util/validated-axios';
-import { readResolvedProxy } from './app/services/proxy-config';
+import {
+    setManualProxyResolver,
+    setProxyModeProvider,
+} from './app/util/validated-axios';
+import { readProxyMode, readResolvedProxy } from './app/services/proxy-config';
 import {
     applyProxyToSession,
     registerProxyLogin,
@@ -78,6 +81,9 @@ applyElectronNetworkDefaults((line) => {
 // is configured (issue #153). Worker threads cannot read the store, so they are
 // handed the resolved proxy through their workerData instead.
 setManualProxyResolver(() => readResolvedProxy());
+// And let the request layer tell `off` (ignore env proxies) from `system`
+// (follow env proxies) when no manual proxy applies (issue #153, point 6).
+setProxyModeProvider(() => readProxyMode());
 
 // Packaged Linux launchers force X11 via the .desktop entry
 // (electron-builder `executableArgs`), but direct binary/AppImage launches
@@ -276,11 +282,14 @@ runEmbeddedMpvRuntimeDiagnosticOrContinue(process.argv, () => {
     // Bootstrap app events after Electron app is ready
     app.whenReady().then(async () => {
         traceStartupPhase('app.whenReady');
-        await Main.bootstrapAppEvents();
-        // Apply the manual proxy to the renderer session and answer its proxy
-        // authentication (issue #153). Read once here; PROXY_SET re-applies.
+        // Apply the saved proxy to the default session and answer its proxy
+        // authentication BEFORE the renderer loads or bootstrap issues its
+        // first request (issue #153): otherwise the first portal/playlist/EPG
+        // fetch and the renderer's own requests would bypass the configured
+        // proxy. Read once here; PROXY_SET re-applies on change.
         registerProxyLogin(app);
         await applyProxyToSession();
+        await Main.bootstrapAppEvents();
     });
 
     // On 'will-quit', held until the DB worker drained its writes; see

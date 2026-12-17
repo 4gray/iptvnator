@@ -120,6 +120,7 @@ describe('buildSettingsSectionNavItems', () => {
             'general',
             'appearance',
             'playback',
+            'proxy',
             'epg',
             'dashboard',
             'tmdb',
