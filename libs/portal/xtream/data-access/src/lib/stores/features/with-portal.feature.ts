@@ -45,6 +45,20 @@ const initialPortalState: PortalState = {
     portalExpiresAtSeconds: null,
 };
 
+type AccountInfoResponse = Awaited<
+    ReturnType<XtreamApiService['getAccountInfo']>
+>;
+
+/** The panel's allowed stream formats, trimmed; undefined when it names none. */
+function readAllowedOutputFormats(
+    response: AccountInfoResponse
+): string[] | undefined {
+    const formats = response?.user_info?.allowed_output_formats;
+    return formats?.length
+        ? formats.map((format) => format.trim()).filter(Boolean)
+        : undefined;
+}
+
 /**
  * Portal feature store for managing the current Xtream playlist and status.
  * Handles:
@@ -178,10 +192,7 @@ export function withPortal() {
                 async checkPortalStatus(): Promise<PortalStatusType> {
                     const playlist = store.currentPlaylist();
                     if (!playlist) {
-                        patchState(store, {
-                            portalStatus: 'unavailable',
-                            portalExpiresAtSeconds: null,
-                        });
+                        patchState(store, { portalStatus: 'unavailable' });
                         return 'unavailable';
                     }
 
@@ -203,12 +214,8 @@ export function withPortal() {
                         const serverTimezone = resolveXtreamServerTimezone(
                             response?.server_info
                         );
-                        const allowedOutputFormats = response?.user_info
-                            ?.allowed_output_formats?.length
-                            ? response.user_info.allowed_output_formats
-                                  .map((format) => format.trim())
-                                  .filter(Boolean)
-                            : undefined;
+                        const allowedOutputFormats =
+                            readAllowedOutputFormats(response);
                         // The answer belongs to the panel whose credentials
                         // were sent: its timezone is offered to THAT row
                         // regardless, while the store is patched only if the

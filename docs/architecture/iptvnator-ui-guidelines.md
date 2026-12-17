@@ -1912,7 +1912,7 @@ copy. One look per cause, so the reason reads before the text:
 - Canvas frames are drawn at 240x134 and scaled with pixelated rendering,
   outside Angular: 24 fps (8 for the test card), paused while the document
   is hidden, one still frame under reduced motion. The mascot hides below
-  900 px wide or 560 px tall.
+  the `laptop` width or the `compact` height step.
 - A cancelled import and an oversized catalog are not the source failing:
   they keep the plain `app-state-view`.
 
