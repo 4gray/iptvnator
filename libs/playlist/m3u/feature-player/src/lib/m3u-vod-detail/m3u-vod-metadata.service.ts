@@ -1,5 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { TmdbEnrichmentService, TmdbMovieDetails } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    TmdbMovieDetails,
+} from '@iptvnator/shared/tmdb-runtime';
 import { Channel, releaseTagYear } from '@iptvnator/shared/interfaces';
 
 export type M3uVodMetadataStatus = 'idle' | 'loading' | 'matched' | 'none';

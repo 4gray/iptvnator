@@ -5,10 +5,8 @@ import {
     WorkspaceBackNavigationService,
     WorkspaceBackParent,
 } from '@iptvnator/portal/shared/data-access';
-import {
-    CatalogTitleMatchService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { StalkerActorRouteComponent } from './stalker-actor-route.component';
 import { StalkerDiscoverRouteComponent } from './stalker-discover-route.component';
 import { StalkerSearchComponent } from './stalker-search/stalker-search.component';

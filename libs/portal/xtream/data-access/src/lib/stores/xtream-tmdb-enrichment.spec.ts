@@ -1,8 +1,8 @@
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import type {
     TmdbEnrichmentService,
     TmdbSelectionQuery,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     enrichSerialSeasonWithTmdb,
     enrichSerialSelectionWithTmdb,

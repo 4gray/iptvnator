@@ -1,7 +1,10 @@
 import { computed, effect, inject, signal, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { DiscoverTitle, TmdbEnrichmentService } from '@iptvnator/services';
+import {
+    DiscoverTitle,
+    TmdbEnrichmentService,
+} from '@iptvnator/shared/tmdb-runtime';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
     createLatestRequestGuard,

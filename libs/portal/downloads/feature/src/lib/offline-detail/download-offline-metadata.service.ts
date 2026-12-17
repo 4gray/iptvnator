@@ -5,9 +5,9 @@ import {
     DownloadsService,
     PlaylistsService,
     SettingsStore,
-    TmdbEnrichmentService,
     type DownloadItem,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     createMovieDownloadSnapshot,
     createSeriesEpisodeDownloadSnapshot,

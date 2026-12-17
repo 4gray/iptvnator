@@ -13,10 +13,8 @@ import { withRecentItems } from '../with-recent-items';
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
 
-import {
-    ParentalLockXtreamCatalogs,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { ParentalLockXtreamCatalogs } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import {
     withContent,

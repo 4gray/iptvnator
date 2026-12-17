@@ -1,4 +1,4 @@
-import { extractYear } from '@iptvnator/services';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
     ContentMetadataPatch,
     PortalActivityItem,

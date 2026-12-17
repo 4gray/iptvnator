@@ -1,12 +1,12 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
-    TmdbEnrichmentService,
     groupTitleMatchesByKey,
     pickTitleMatch,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import type { TmdbTrendingEntry } from '@iptvnator/services';
+import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';
 import { DashboardDataService } from './dashboard-data.service';
 import { createLogger } from '@iptvnator/shared/logging';
 
