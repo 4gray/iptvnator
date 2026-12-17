@@ -176,6 +176,8 @@ test('@a11y @epg @xtream @electron timeline programmes expose every action', asy
         await expect(watch).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(details).toBeFocused();
+        // Still above a neighbour that overlaps it.
+        await expect(past).toHaveCSS('z-index', '5');
 
         // Details opens the dialog and nothing else.
         await page.keyboard.press('Enter');

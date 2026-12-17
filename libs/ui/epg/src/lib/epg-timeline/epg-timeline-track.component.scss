@@ -85,6 +85,10 @@
     /* the card draws its main button's ring */
     &:has(> .epg-timeline__block-main:focus-visible) {
         @include focus-ring.focus-ring-declarations($offset: 1px);
+    }
+
+    /* short programmes can overlap; the focused one stays on top */
+    &:has(:focus-visible) {
         z-index: 5;
     }
 
