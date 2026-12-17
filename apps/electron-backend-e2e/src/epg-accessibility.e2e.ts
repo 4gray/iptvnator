@@ -339,7 +339,7 @@ test('@a11y @epg @xtream @electron list rows and guide cards nest no controls', 
             exact: true,
         });
         const other = guide.locator('.epg-guide-row__channel').nth(1);
-        for (const key of ['Enter', 'Space']) {
+        for (const key of ['Enter', 'Space', 'Shift+Space']) {
             await other.click();
             await expect(channel).toHaveAttribute('aria-pressed', 'false');
             await card.focus();

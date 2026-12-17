@@ -168,6 +168,26 @@ describe('EpgGuideRowComponent', () => {
         expect(press('keydown', '.epg-guide-row__card')).toBe(true);
         expect(press('keyup', '.epg-guide-row__card')).toBe(true);
         expect(events).toEqual(['key Enter']);
+        // With a modifier too, and the modifier goes along.
+        const shifted = new KeyboardEvent('keydown', {
+            key: ' ',
+            shiftKey: true,
+            bubbles: true,
+            cancelable: true,
+        });
+        const seen: KeyboardEvent[] = [];
+        (fixture.nativeElement as HTMLElement).addEventListener(
+            'keydown',
+            (event) => seen.push(event)
+        );
+        fixture.nativeElement
+            .querySelector('.epg-guide-row__card')
+            .dispatchEvent(shifted);
+        expect(shifted.defaultPrevented).toBe(true);
+        expect(seen.map((event) => [event.key, event.shiftKey])).toEqual([
+            ['Enter', true],
+        ]);
+        events.length = 1;
         // Catch-up beside the card keeps its native Space.
         if (from === -90) {
             expect(press('keydown', '.epg-guide-row__watch')).toBe(false);
