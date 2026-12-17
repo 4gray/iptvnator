@@ -3,6 +3,8 @@ import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 
 type AppRoutesModule = typeof import('./app.routes');
 
+class MockSettingsComponent {}
+
 class MockContextPanelLoader {
     static release: () => void = () => undefined;
     readonly load = jest.fn(
@@ -77,6 +79,13 @@ describe('app routes', () => {
         jest.unstable_mockModule(
             '@iptvnator/workspace/shell/feature/portal-stores',
             () => ({ WorkspacePortalStoresService: MockPortalStores })
+        );
+
+        jest.unstable_mockModule(
+            '@iptvnator/workspace/settings/feature',
+            () => ({
+                SettingsComponent: MockSettingsComponent,
+            })
         );
 
         const appRoutes = await import('./app.routes');
@@ -220,6 +229,20 @@ describe('app routes', () => {
         });
 
         expect(playerRoute).toBeDefined();
+    });
+
+    it('lazy-loads every settings section from the settings feature', async () => {
+        const settingsRoute = workspaceChildren.find(
+            (route) => route.path === 'settings'
+        ) as import('@angular/router').Route | undefined;
+        const sectionRoute = settingsRoute?.children?.find(
+            (route) => route.path === ':section'
+        );
+        const loadComponent = sectionRoute?.loadComponent as
+            (() => Promise<unknown>) | undefined;
+
+        expect(sectionRoute?.canDeactivate).toHaveLength(1);
+        await expect(loadComponent?.()).resolves.toBe(MockSettingsComponent);
     });
 
     it('adds a shared /workspace/global-recent route', async () => {
