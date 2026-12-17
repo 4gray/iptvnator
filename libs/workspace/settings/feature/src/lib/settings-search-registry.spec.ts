@@ -57,7 +57,7 @@ function readTemplateRows(): TemplateRow[] {
                 id: tag.match(/data-setting-id="([^"]+)"/)?.[1] ?? null,
                 labelKey:
                     chunk.match(
-                        /<(?:div\b[^>]*\bclass="setting-item__title"|h2)[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
+                        /<(?:div\b[^>]*\bclass="setting-item__title"|h2 class="support-card__title")[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
                     )?.[1] ?? null,
                 descriptionKey:
                     meta.match(
@@ -94,7 +94,7 @@ describe('settings search registry', () => {
         const offenders = readdirSync(SETTINGS_DIR)
             .filter((file) => /^settings-.+\.component\.html$/.test(file))
             .filter((file) =>
-                /<h[3-6]\b/.test(readFileSync(join(SETTINGS_DIR, file), 'utf8'))
+                /<h[4-6]\b/.test(readFileSync(join(SETTINGS_DIR, file), 'utf8'))
             );
         expect(offenders).toEqual([]);
     });

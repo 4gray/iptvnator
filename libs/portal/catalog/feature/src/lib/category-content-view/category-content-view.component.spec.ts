@@ -325,10 +325,8 @@ describe('CategoryContentViewComponent', () => {
     });
 
     it('names the page h1 after the category, or as unnamed when blank', () => {
-        const title = () =>
-            fixture.nativeElement.querySelector(
-                'h1.category-title'
-            ) as HTMLElement | null;
+        const title = (): HTMLElement | null =>
+            fixture.nativeElement.querySelector('h1.category-title');
         fixture.detectChanges();
         expect(title()?.textContent?.trim()).toBe('Movies');
 
