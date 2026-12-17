@@ -45,20 +45,32 @@ export async function readPageStructure(page: Page): Promise<PageStructure> {
     }, RULES);
 }
 
+/** The expected main heading: its text, a pattern, or a test on it. */
+export type HeadingMatch = string | RegExp | ((heading: string) => boolean);
+
+function matches(expected: HeadingMatch | undefined, actual: string): boolean {
+    if (expected === undefined) return actual !== '';
+    if (typeof expected === 'string') return actual === expected;
+    if (expected instanceof RegExp) return expected.test(actual);
+    return expected(actual);
+}
+
 /**
  * The screen has exactly one non-empty h1 (matching `heading` when given) and
- * no violation of the structure rules. Soft, so one run lists every screen.
+ * no violation of the structure rules. Polls until both hold, so a route
+ * still loading is not audited as the screen it leaves. Soft, so one run
+ * lists every screen.
  */
 export async function expectPageStructure(
     page: Page,
     screen: string,
-    heading?: string | RegExp
+    heading?: HeadingMatch
 ): Promise<void> {
     let structure: PageStructure | undefined;
     const isClean = ({ mainHeadings, violations }: PageStructure) =>
         violations.length === 0 &&
         mainHeadings.length === 1 &&
-        mainHeadings[0] !== '';
+        matches(heading, mainHeadings[0]);
     // Lazy panels and async lists may still be arriving.
     try {
         await expect
@@ -76,13 +88,11 @@ export async function expectPageStructure(
 
     const { mainHeadings = [], violations = [] } = structure ?? {};
     expect.soft(violations, `${screen}: axe violations`).toEqual([]);
+    expect.soft(mainHeadings, `${screen}: exactly one h1`).toHaveLength(1);
     expect
-        .soft(mainHeadings, `${screen}: exactly one h1`)
-        .toEqual([
-            heading === undefined
-                ? expect.stringMatching(/\S/)
-                : typeof heading === 'string'
-                  ? heading
-                  : expect.stringMatching(heading),
-        ]);
+        .soft(
+            mainHeadings.length === 1 && matches(heading, mainHeadings[0]),
+            `${screen}: the h1 names the screen, got ${JSON.stringify(mainHeadings)}`
+        )
+        .toBe(true);
 }

@@ -150,11 +150,11 @@ test('@electron @a11y M3U screens, Sources and the dashboard have one main headi
 
         await openSources(page);
         await expect(page.locator('app-source-row').first()).toBeVisible();
-        await expectPageStructure(page, 'Sources');
+        await expectPageStructure(page, 'Sources', /Sources/);
         await goToDashboard(page);
-        await expectPageStructure(page, 'Dashboard');
+        await expectPageStructure(page, 'Dashboard', 'Dashboard');
         await navigateWithinWorkspace(page, '/workspace/downloads');
-        await expectPageStructure(page, 'Downloads');
+        await expectPageStructure(page, 'Downloads', 'Downloads');
         await navigateWithinWorkspace(page, '/workspace/search');
         await expect(page.locator('app-search-layout')).toBeVisible();
         await expectPageStructure(page, 'Global search');
@@ -339,9 +339,24 @@ test('@electron @a11y every Settings section has one main heading', async ({
         );
         expect(sections.length).toBeGreaterThanOrEqual(12);
         for (const section of sections) {
+            const link = page.getByTestId(`settings-section-${section}`);
+            const isOpen =
+                (await link.getAttribute('aria-current')) !== null ||
+                (await link.evaluate((item) =>
+                    item.classList.contains('active')
+                ));
+            const previous = await page
+                .locator('.settings-group__header h1')
+                .first()
+                .textContent();
             await openSettingsSection(page, section);
             await expect(page.locator('.settings-group__header')).toBeVisible();
-            await expectPageStructure(page, `Settings ${section}`);
+            // A new section must replace the previous one's title.
+            await expectPageStructure(
+                page,
+                `Settings ${section}`,
+                isOpen ? undefined : (heading) => heading !== previous?.trim()
+            );
         }
         await navigateWithinWorkspace(
             page,

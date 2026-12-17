@@ -70,7 +70,10 @@
             } @else {
                 <div class="category-meta">
                     <h1 class="category-title">
-                        {{ selectedCategoryTitle() }}
+                        {{
+                            selectedCategoryTitle() ||
+                                ('PORTALS.UNNAMED_CATEGORY' | translate)
+                        }}
                     </h1>
                     @if (totalChannelCount() > 0) {
                         <span class="category-subtitle"

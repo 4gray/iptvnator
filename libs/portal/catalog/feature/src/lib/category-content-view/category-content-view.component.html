@@ -11,9 +11,12 @@
             <div class="category-content-header">
                 <div class="category-meta">
                     <h1 class="category-title">
+                        @let categoryTitle = selectedCategoryTitle();
                         {{
-                            selectedCategoryTitle() ??
-                                ('PORTALS.ALL_ITEMS' | translate)
+                            categoryTitle == null
+                                ? ('PORTALS.ALL_ITEMS' | translate)
+                                : categoryTitle ||
+                                  ('PORTALS.UNNAMED_CATEGORY' | translate)
                         }}
                     </h1>
                     <div
