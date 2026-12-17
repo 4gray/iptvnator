@@ -873,8 +873,9 @@ sit inside a button.
   main button; zooming in brings the rest.
 - A guide card answers Space like the grid's Enter: switch and close. Its
   click opens the programme dialog, and so does I.
-- Space stays inside the EPG (`keydown.space` stops propagating), because the
-  embedded MPV shortcuts listen on the document and do not skip buttons.
+- Space stays inside the EPG, with or without a modifier (a raw `keydown`
+  checks `key === ' '`; `keydown.space` matches only a bare Space), because
+  the embedded MPV shortcuts listen on the document and do not skip buttons.
 - The panel's collapse toggle keeps the channel and programme in its name: the
   action's label sits on the arrow (`role="img"`), not on the button.
 

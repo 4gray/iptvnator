@@ -42,10 +42,16 @@ describe('EpgListViewRowComponent', () => {
     });
 
     it('marks an active past programme as playing (archive), not a now row', () => {
-        fixture.componentRef.setInput('row', row({ when: 'past', isActive: true }));
+        fixture.componentRef.setInput(
+            'row',
+            row({ when: 'past', isActive: true })
+        );
         expect(component.isPlaying()).toBe(true);
 
-        fixture.componentRef.setInput('row', row({ when: 'now', isActive: true }));
+        fixture.componentRef.setInput(
+            'row',
+            row({ when: 'now', isActive: true })
+        );
         expect(component.isPlaying()).toBe(false);
     });
 
@@ -57,7 +63,7 @@ describe('EpgListViewRowComponent', () => {
         expect(component.minutesLeft()).toBeLessThanOrEqual(25);
     });
 
-    it('keeps the description preview out of the main button\'s name', () => {
+    it("keeps the description preview out of the main button's name", () => {
         fixture.componentRef.setInput(
             'row',
             row({ program: program('Title', 'A long synopsis') })
@@ -68,7 +74,7 @@ describe('EpgListViewRowComponent', () => {
         expect(desc.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('keeps the row\'s actions beside its main button', () => {
+    it("keeps the row's actions beside its main button", () => {
         fixture.componentRef.setInput(
             'row',
             row({ when: 'past', canCatchUp: true, program: program('Recap') })
@@ -106,9 +112,14 @@ describe('EpgListViewRowComponent', () => {
         const host = fixture.nativeElement as HTMLElement;
         const onParent = jest.fn();
         host.parentElement?.addEventListener('keydown', onParent);
-        for (const key of ['Enter', ' ']) {
+        for (const [key, shiftKey] of [
+            ['Enter', false],
+            [' ', false],
+            [' ', true],
+        ] as const) {
             const event = new KeyboardEvent('keydown', {
                 key,
+                shiftKey,
                 bubbles: true,
                 cancelable: true,
             });
@@ -116,7 +127,8 @@ describe('EpgListViewRowComponent', () => {
             // A prevented keydown would stop the browser's own click.
             expect(event.defaultPrevented).toBe(false);
         }
-        // Space stays here: the player's document shortcuts would pause.
+        // Space, Shift too, stays here: the player's document shortcuts
+        // would pause.
         expect(onParent.mock.calls.map(([event]) => event.key)).toEqual([
             'Enter',
         ]);

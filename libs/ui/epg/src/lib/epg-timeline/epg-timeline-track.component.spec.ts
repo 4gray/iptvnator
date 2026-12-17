@@ -409,6 +409,15 @@ describe('EpgTimelineTrackComponent', () => {
                 expect(press(' ').defaultPrevented).toBe(false);
                 // The player's document shortcuts never see Space.
                 expect(onDocument).toHaveBeenCalledTimes(1);
+                const shifted = new KeyboardEvent('keydown', {
+                    key: ' ',
+                    shiftKey: true,
+                    bubbles: true,
+                    cancelable: true,
+                });
+                get(name).dispatchEvent(shifted);
+                expect(shifted.defaultPrevented).toBe(false);
+                expect(onDocument).toHaveBeenCalledTimes(1);
                 document.removeEventListener('keydown', onDocument);
                 expect(events).toEqual([]);
             }

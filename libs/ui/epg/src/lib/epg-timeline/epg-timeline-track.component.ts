@@ -49,8 +49,10 @@ interface PopoverState {
     imports: [DatePipe, MatIcon, TranslatePipe],
     host: {
         // Space presses the focused button. The embedded MPV shortcuts listen
-        // on the document and would turn it into play/pause.
-        '(keydown.space)': '$event.stopPropagation()',
+        // on the document and would turn it, with any modifier, into
+        // play/pause; `keydown.space` would match only a bare Space. Never
+        // `false`: Angular takes a false result as `preventDefault()`.
+        '(keydown)': "$event.key !== ' ' || $event.stopPropagation()",
     },
 })
 export class EpgTimelineTrackComponent {

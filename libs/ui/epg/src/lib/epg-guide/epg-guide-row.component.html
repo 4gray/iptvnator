@@ -42,7 +42,7 @@
     class="epg-guide-row__lane"
     role="gridcell"
     [style.width.px]="trackWidthPx()"
-    (keydown.space)="$event.stopPropagation()"
+    (keydown)="$event.key !== ' ' || $event.stopPropagation()"
 >
     @if (status() === 'error') {
         <span class="epg-guide-row__empty">{{ 'EPG.ERROR' | translate }}</span>
