@@ -15,7 +15,7 @@ import { injectTranslationTick } from '@iptvnator/services';
  * step repeats. Most outages end on their own, so the screen keeps trying
  * instead of waiting for a click, but backs off to spare the server.
  */
-export const XTREAM_AUTO_RETRY_DELAYS_S = [30, 60, 120, 300] as const;
+const XTREAM_AUTO_RETRY_DELAYS_S = [30, 60, 120, 300] as const;
 
 /**
  * The content gate's helper for the source signal screen: retries an
