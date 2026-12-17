@@ -365,6 +365,8 @@ export class EmbeddedMpvSessionController {
         this.commands.setSubtitleTrack(trackId);
     readonly addExternalSubtitle = (): Promise<boolean> =>
         this.commands.addExternalSubtitle();
+    readonly addSubtitleFile = (filePath: string): Promise<boolean> =>
+        this.commands.addSubtitleFile(filePath);
     readonly setSubtitleDelay = (seconds: number): Promise<void> =>
         this.commands.setSubtitleDelay(seconds);
     readonly setSubtitleStyle = (

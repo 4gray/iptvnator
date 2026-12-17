@@ -104,7 +104,9 @@
     // would otherwise widen the stage past its container and get clipped.
     box-sizing: border-box;
     min-height: 320px;
-    max-height: min(70vh, 720px);
+    // Fill the window below the app bar and the player heading; a fixed
+    // 720px cap left large empty margins on wide, tall screens.
+    max-height: max(320px, calc(100vh - 170px));
     aspect-ratio: 16 / 9;
     border-radius: 14px;
     background: #000;

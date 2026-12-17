@@ -24,6 +24,12 @@ import type {
 } from './xtream-content-selection';
 import type { ZoomLevelAction } from './zoom-level.util';
 import type {
+    OnlineSubtitleDownloadRequest,
+    OnlineSubtitleDownloadResult,
+    OnlineSubtitleResult,
+    OnlineSubtitleSearchRequest,
+} from './online-subtitles.interface';
+import type {
     CatchupDownloadMetadata,
     DownloadRecoveryResult,
     DownloadContentType,
@@ -1578,6 +1584,14 @@ export interface ElectronBridgeApi {
     ) => Promise<EmbeddedMpvSession | null>;
     /** Opens the main-process subtitle file dialog; null when cancelled. */
     selectEmbeddedMpvSubtitleFile?: () => Promise<string | null>;
+    /** Searches OpenSubtitles from the main process. */
+    searchOnlineSubtitles?: (
+        request: OnlineSubtitleSearchRequest
+    ) => Promise<OnlineSubtitleResult[]>;
+    /** Downloads one search result to a temp file; returns its path. */
+    downloadOnlineSubtitle?: (
+        request: OnlineSubtitleDownloadRequest
+    ) => Promise<OnlineSubtitleDownloadResult>;
     setEmbeddedMpvSpeed?: (
         sessionId: string,
         speed: number

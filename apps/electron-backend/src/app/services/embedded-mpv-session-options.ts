@@ -1,4 +1,5 @@
 import { resolveEmbeddedMpvSessionOptionArguments } from '@iptvnator/shared/interfaces';
+import { embeddedMpvAutosyncOption } from './embedded-mpv-autosync-script';
 import {
     EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS,
@@ -32,11 +33,32 @@ export interface EmbeddedMpvSessionOptions {
 
 export function readEmbeddedMpvSessionOptions(): EmbeddedMpvSessionOptions {
     return {
-        extraOptions: resolveEmbeddedMpvSessionOptionArguments(
-            store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
+        extraOptions: withAutosyncScript(
+            resolveEmbeddedMpvSessionOptionArguments(
+                store.get(EMBEDDED_MPV_EXTRA_OPTIONS, '')
+            )
         ),
         autoReconnect: store.get(EMBEDDED_MPV_AUTO_RECONNECT, true) !== false,
         renderAtVideoSize:
             store.get(EMBEDDED_MPV_SCREEN_RESOLUTION, false) !== true,
     };
+}
+
+/**
+ * Loads the subtitle auto-sync script (see `embedded-mpv-autosync.lua.ts`)
+ * ahead of the user's options; a user `scripts=` line replaces it.
+ *
+ * Only the Windows runtime ships libmpv with Lua: the macOS and Linux
+ * runtime builders configure `-Dlua=disabled`, where the option would only
+ * make mpv log an unknown script type.
+ */
+export function withAutosyncScript(
+    options: string[],
+    platform: NodeJS.Platform = process.platform
+): string[] {
+    if (platform !== 'win32') {
+        return options;
+    }
+    const script = embeddedMpvAutosyncOption();
+    return script ? [script, ...options] : options;
 }

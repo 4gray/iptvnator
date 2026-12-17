@@ -21,6 +21,7 @@ import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import type { PlayerController } from './player-controls.model';
 import { changedPictureEntries } from './picture-adjustments-format';
 import { PlayerPictureSettingsComponent } from './player-picture-settings.component';
+import { PlayerOnlineSubtitlesComponent } from './player-online-subtitles.component';
 import {
     SettingsRadioDirective,
     SettingsRadioGroupDirective,
@@ -52,6 +53,7 @@ let nextPanelId = 0;
         MatIconModule,
         MatTooltipModule,
         PlayerPictureSettingsComponent,
+        PlayerOnlineSubtitlesComponent,
         SettingsRadioDirective,
         SettingsRadioGroupDirective,
         TranslatePipe,
@@ -83,6 +85,9 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly state = computed(() => this.controller().state());
     readonly capabilities = computed(() => this.controller().capabilities());
     readonly groups = computed(() => this.settings().groups());
+    readonly onlineSubtitles = computed(
+        () => this.controller().onlineSubtitles ?? null
+    );
     readonly defaultAspect = computed(() => this.settings().defaultAspect());
 
     /** The "Color and brightness" sub-view replaces the groups while open. */
