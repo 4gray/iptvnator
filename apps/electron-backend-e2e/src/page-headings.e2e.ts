@@ -197,7 +197,10 @@ test('@electron @a11y an M3U movie names the page instead of its channel list', 
         // The movie starts playing: the player's title stands in for the hero.
         await expect(page.locator('app-portal-inline-player')).toBeVisible();
         await expectPageStructure(page, 'M3U movie playing', /Synthetic Movie/);
-        await page.keyboard.press('Escape');
+        await page
+            .locator('app-portal-inline-player')
+            .getByRole('button', { name: 'Close player' })
+            .click();
         await expect(
             page.locator('[data-testid="m3u-vod-play"]')
         ).toBeVisible();
