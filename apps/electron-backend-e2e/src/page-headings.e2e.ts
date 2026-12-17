@@ -40,6 +40,12 @@ function portalPath(page: Page): string {
 
 const channels = (page: Page) => page.getByTestId('channel-item');
 
+/** Favorites and recent share a page, so wait for the destination's title. */
+const COLLECTION_HEADINGS: Record<string, RegExp> = {
+    favorites: /favorit/i,
+    recent: /recent/i,
+};
+
 /** The host of each source view, so a check never audits the previous one. */
 const VIEW_HOSTS: Record<string, string> = {
     'recently-added': 'app-recently-added',
@@ -85,8 +91,11 @@ async function checkGuide(page: Page, source: string): Promise<void> {
 async function checkCollections(page: Page, source: string): Promise<void> {
     for (const path of ['/global-favorites', '/global-recent']) {
         await navigateWithinWorkspace(page, `/workspace${path}`);
-        await expect(page.locator('.collection-title')).toBeVisible();
-        await expectPageStructure(page, `${source} ${path}`);
+        await expectPageStructure(
+            page,
+            `${source} ${path}`,
+            COLLECTION_HEADINGS[path.replace('/global-', '')]
+        );
     }
 }
 
@@ -143,8 +152,11 @@ test('@electron @a11y M3U screens, Sources and the dashboard have one main headi
 
         for (const view of ['favorites', 'recent']) {
             await navigateWithinWorkspace(page, `${source}/${view}`);
-            await expect(page.locator('.collection-title')).toBeVisible();
-            await expectPageStructure(page, `M3U ${view}`);
+            await expectPageStructure(
+                page,
+                `M3U ${view}`,
+                COLLECTION_HEADINGS[view]
+            );
         }
         await checkCollections(page, 'M3U');
 
@@ -256,8 +268,11 @@ test('@electron @a11y @xtream Xtream screens have one main heading', async ({
         }
         for (const view of ['favorites', 'recent']) {
             await navigateWithinWorkspace(page, `${source}/${view}`);
-            await expect(page.locator('.collection-title')).toBeVisible();
-            await expectPageStructure(page, `Xtream ${view}`);
+            await expectPageStructure(
+                page,
+                `Xtream ${view}`,
+                COLLECTION_HEADINGS[view]
+            );
         }
         await checkCollections(page, 'Xtream');
     } finally {
@@ -313,8 +328,11 @@ test('@electron @a11y @stalker Stalker screens have one main heading', async ({
         }
         for (const view of ['favorites', 'recent']) {
             await navigateWithinWorkspace(page, `${source}/${view}`);
-            await expect(page.locator('.collection-title')).toBeVisible();
-            await expectPageStructure(page, `Stalker ${view}`);
+            await expectPageStructure(
+                page,
+                `Stalker ${view}`,
+                COLLECTION_HEADINGS[view]
+            );
         }
         await checkCollections(page, 'Stalker');
     } finally {

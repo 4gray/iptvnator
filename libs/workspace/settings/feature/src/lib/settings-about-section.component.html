@@ -25,13 +25,18 @@
                                 [class.settings-chip--accent]="
                                     chip.tone === 'accent'
                                 "
-                                [class.settings-chip--warn]="chip.tone === 'warn'"
+                                [class.settings-chip--warn]="
+                                    chip.tone === 'warn'
+                                "
                                 data-test-id="app-update-status-chip"
                                 >{{ chip.labelKey | translate }}</span
                             >
                         }
                     </div>
-                    <code class="settings-hero__version" data-test-id="app-version">
+                    <code
+                        class="settings-hero__version"
+                        data-test-id="app-version"
+                    >
                         {{ version() }}
                         @if (buildCommitShort(); as commit) {
                             <span
@@ -90,7 +95,10 @@
                                 data-test-id="app-update-release-notes"
                             >
                                 <mat-icon>article</mat-icon>
-                                {{ 'SETTINGS.APP_UPDATE_RELEASE_NOTES' | translate }}
+                                {{
+                                    'SETTINGS.APP_UPDATE_RELEASE_NOTES'
+                                        | translate
+                                }}
                             </button>
                         }
                         @if (canSaveAndCheckForAppUpdate()) {
@@ -98,7 +106,9 @@
                                 mat-flat-button
                                 type="button"
                                 (click)="saveAndCheckForAppUpdate.emit()"
-                                [disabled]="isAppUpdateBusy() || form()!.invalid"
+                                [disabled]="
+                                    isAppUpdateBusy() || form()!.invalid
+                                "
                                 class="settings-primary-button"
                                 data-test-id="app-update-save-and-check"
                             >
@@ -173,7 +183,9 @@
                                 ></progress>
                             }
                             @if (hasPendingChannelChange()) {
-                                <span data-test-id="app-update-channel-pending-hint">
+                                <span
+                                    data-test-id="app-update-channel-pending-hint"
+                                >
                                     {{
                                         'SETTINGS.APP_UPDATE_CHANNEL_PENDING_HINT'
                                             | translate
@@ -244,7 +256,10 @@
                                 data-test-id="app-update-open-release"
                             >
                                 <mat-icon>open_in_new</mat-icon>
-                                {{ 'SETTINGS.APP_UPDATE_OPEN_RELEASE' | translate }}
+                                {{
+                                    'SETTINGS.APP_UPDATE_OPEN_RELEASE'
+                                        | translate
+                                }}
                             </button>
                         }
                     </div>
@@ -399,7 +414,11 @@
                 data-test-id="link-github"
             >
                 <span class="link-card__glyph">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                    >
                         <path
                             fill="currentColor"
                             d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.6.112.793-.26.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.52 11.52 0 0 1 12 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.565 21.796 24 17.3 24 12c0-6.627-5.373-12-12-12z"
@@ -408,7 +427,9 @@
                 </span>
                 <span class="link-card__text">
                     <strong>GitHub</strong>
-                    <span>{{ 'SETTINGS.LINK_GITHUB_DESCRIPTION' | translate }}</span>
+                    <span>{{
+                        'SETTINGS.LINK_GITHUB_DESCRIPTION' | translate
+                    }}</span>
                 </span>
             </a>
             <a
@@ -423,7 +444,9 @@
                 </span>
                 <span class="link-card__text">
                     <strong>{{ 'SETTINGS.LINK_BLOG' | translate }}</strong>
-                    <span>{{ 'SETTINGS.LINK_BLOG_DESCRIPTION' | translate }}</span>
+                    <span>{{
+                        'SETTINGS.LINK_BLOG_DESCRIPTION' | translate
+                    }}</span>
                 </span>
             </a>
             <a
@@ -434,7 +457,11 @@
                 data-test-id="link-telegram"
             >
                 <span class="link-card__glyph">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <svg
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                    >
                         <path
                             fill="currentColor"
                             d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"
@@ -459,7 +486,7 @@
             tabindex="-1"
         >
             <div class="support-card__copy">
-                <h3>{{ 'SETTINGS.SUPPORT_TITLE' | translate }}</h3>
+                <h2>{{ 'SETTINGS.SUPPORT_TITLE' | translate }}</h2>
                 <p>{{ 'SETTINGS.SUPPORT_DESCRIPTION' | translate }}</p>
             </div>
             <div class="support-card__actions">

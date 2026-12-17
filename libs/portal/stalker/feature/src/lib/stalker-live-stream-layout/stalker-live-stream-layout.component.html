@@ -10,7 +10,8 @@
          or no category is chosen yet. -->
     <h1 class="visually-hidden">
         {{
-            (stalkerStore.selectedCategoryId() && selectedCategoryTitle()) ||
+            (stalkerStore.selectedCategoryId() &&
+                selectedCategoryTitle().trim()) ||
                 ((isRadioMode() ? 'PORTALS.ALL_RADIO' : 'PORTALS.LIVE_TV')
                     | translate)
         }}
@@ -71,7 +72,7 @@
                 <div class="category-meta">
                     <h1 class="category-title">
                         {{
-                            selectedCategoryTitle() ||
+                            selectedCategoryTitle().trim() ||
                                 ('PORTALS.UNNAMED_CATEGORY' | translate)
                         }}
                     </h1>

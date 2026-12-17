@@ -1457,7 +1457,8 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   and rows stack under 600px of pane width. Keep `data-setting-id` on every row: settings search and the
   command palette reveal rows by it, and the registry spec checks the index
   against the templates.
-- The section title is the page's `<h1>` and the card titles are its `<h2>`s;
+- The section title is the page's `<h1>` and the card titles (and the About
+  page's Support card) are its `<h2>`s;
   a row title is a `<div class="setting-item__title">`, not a heading (see
   [Headings And Landmarks](#headings-and-landmarks)). Form-heavy pages
   (Connectivity) use the same rows: fields stack full width in a

@@ -38,9 +38,28 @@ export async function readPageStructure(page: Page): Promise<PageStructure> {
                 .map((heading) =>
                     (heading.textContent ?? '').replace(/\s+/g, ' ').trim()
                 ),
-            violations: results.violations.flatMap((rule) =>
-                rule.nodes.map((node) => `${rule.id}: ${node.target.join(' ')}`)
-            ),
+            violations: [
+                ...results.violations.flatMap((rule) =>
+                    rule.nodes.map(
+                        (node) => `${rule.id}: ${node.target.join(' ')}`
+                    )
+                ),
+                // landmark-unique lets one unnamed landmark of a role pass.
+                ...[...document.querySelectorAll('nav, aside')]
+                    .filter(
+                        (landmark) =>
+                            !landmark.closest(
+                                '[inert], [aria-hidden="true"]'
+                            ) &&
+                            landmark.checkVisibility() &&
+                            !landmark.getAttribute('aria-label')?.trim() &&
+                            !landmark.getAttribute('aria-labelledby')
+                    )
+                    .map(
+                        (landmark) =>
+                            `unnamed landmark: <${landmark.localName} class="${landmark.className}">`
+                    ),
+            ],
         };
     }, RULES);
 }

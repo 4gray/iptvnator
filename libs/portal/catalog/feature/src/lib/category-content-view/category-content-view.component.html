@@ -15,7 +15,7 @@
                         {{
                             categoryTitle == null
                                 ? ('PORTALS.ALL_ITEMS' | translate)
-                                : categoryTitle ||
+                                : categoryTitle.trim() ||
                                   ('PORTALS.UNNAMED_CATEGORY' | translate)
                         }}
                     </h1>

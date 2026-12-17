@@ -324,6 +324,19 @@ describe('CategoryContentViewComponent', () => {
         expect(title?.textContent?.trim()).toBe('PORTALS.ALL_ITEMS');
     });
 
+    it('names the page h1 after the category, or as unnamed when blank', () => {
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                'h1.category-title'
+            ) as HTMLElement | null;
+        fixture.detectChanges();
+        expect(title()?.textContent?.trim()).toBe('Movies');
+
+        catalog.selectedCategoryTitle.set('   ');
+        fixture.detectChanges();
+        expect(title()?.textContent?.trim()).toBe('PORTALS.UNNAMED_CATEGORY');
+    });
+
     it('counts items with the translated singular and plural keys', () => {
         isPaginatedContentLoading.set(false);
         categoryItemCount.set(1);

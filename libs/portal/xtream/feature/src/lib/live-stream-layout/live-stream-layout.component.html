@@ -4,7 +4,7 @@
 @let showPlayerPane =
     streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available());
 @let categoryTitle =
-    selectedCategoryInfo()?.name ||
+    selectedCategoryInfo()?.name?.trim() ||
     ((selectedCategoryInfo() ? 'HOME.PLAYLISTS.CHANNELS' : 'PORTALS.ALL_ITEMS')
         | translate);
 <!-- The channels header or the all-items header shows the page's h1. -->
