@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "슬라이드쇼 재생"
         },
         "SHELL": {
+            "RAIL_LABEL": "앱 사이드바",
+            "RAIL_MAIN_NAVIGATION": "기본 탐색",
+            "RAIL_SOURCE_SECTIONS": "소스 섹션",
+            "RAIL_SOURCE_TOOLS": "소스 도구",
             "RAIL_DASHBOARD": "대시보드",
             "RAIL_SOURCES": "소스",
             "RAIL_GLOBAL_FAVORITES": "즐겨찾기",

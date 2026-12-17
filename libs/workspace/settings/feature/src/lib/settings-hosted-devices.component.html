@@ -1,9 +1,9 @@
 <div class="hosted-devices" role="group" aria-labelledby="hosted-devices-title">
     <div class="setting-item hosted-devices__head">
         <div class="setting-item__meta">
-            <h4 id="hosted-devices-title">
+            <div class="setting-item__title" id="hosted-devices-title">
                 {{ 'HOSTED_SERVER.PAIRED_DEVICES' | translate }}
-            </h4>
+            </div>
         </div>
         <div class="setting-item__control inline-actions">
             @if (lanAvailable() || pairingUnavailableReason()) {
@@ -135,12 +135,15 @@
                         >
                             <div class="setting-item">
                                 <div class="setting-item__meta">
-                                    <h4 id="hosted-pairing-requests-title">
+                                    <div
+                                        class="setting-item__title"
+                                        id="hosted-pairing-requests-title"
+                                    >
                                         {{
                                             'HOSTED_SERVER.PAIR_REQUESTS'
                                                 | translate
                                         }}
-                                    </h4>
+                                    </div>
                                     <p id="hosted-pairing-compare">
                                         {{
                                             'HOSTED_SERVER.PAIR_COMPARE'
@@ -158,14 +161,15 @@
                                 ) {
                                     <li class="setting-item pairing-request">
                                         <div class="setting-item__meta">
-                                            <h4
+                                            <div
+                                                class="setting-item__title"
                                                 [id]="
                                                     'hosted-pairing-name-' +
                                                     claim.claimId
                                                 "
                                             >
                                                 {{ claim.name }}
-                                            </h4>
+                                            </div>
                                             <div class="pairing-code-group">
                                                 <p>
                                                     {{
@@ -223,14 +227,15 @@
                             @for (device of snapshot.devices; track device.id) {
                                 <li class="setting-item device-row">
                                     <div class="setting-item__meta">
-                                        <h4
+                                        <div
+                                            class="setting-item__title"
                                             [id]="
                                                 'hosted-device-name-' +
                                                 device.id
                                             "
                                         >
                                             {{ device.name }}
-                                        </h4>
+                                        </div>
                                     </div>
                                     <div class="setting-item__control">
                                         <mat-slide-toggle

@@ -23,6 +23,8 @@ export class WorkspaceShellRailLinksComponent {
     private readonly router = inject(Router);
 
     readonly links = input<PortalRailLink[]>([]);
+    /** Translated name; the rail shows several link groups side by side. */
+    readonly label = input.required<string>();
     readonly selectedSection = input<
         PortalRailSection | string | null | undefined
     >(null);

@@ -1,6 +1,27 @@
 @let isEmbeddedPlayer = usesEmbeddedPlayer();
 @let streamUrl = activeStreamUrl();
 @let showRestoreHandle = isSidebarCollapsed() && !guide.isOpen();
+@let showPlayerPane =
+    streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available());
+@let categoryTitle =
+    selectedCategoryInfo()?.name ??
+    ((selectedCategoryInfo() ? 'HOME.PLAYLISTS.CHANNELS' : 'PORTALS.ALL_ITEMS')
+        | translate);
+<!-- The channels header or the all-items header shows the page's h1. -->
+@let showsTitle =
+    showLiveChannelSidebar()
+        ? !isSidebarCollapsed() &&
+          !guide.isOpen() &&
+          !livePanels.canOpenCategoriesPopover()
+        : !showPlayerPane && !isSelectedTypeContentLoading();
+
+@if (!showsTitle) {
+    <!-- The title is folded into the category dropdown, its panel is hidden,
+         or the list is still loading. -->
+    <h1 class="visually-hidden">
+        {{ guide.isOpen() ? ('EPG.GUIDE.TITLE' | translate) : categoryTitle }}
+    </h1>
+}
 
 @if (showLiveChannelSidebar()) {
     <div
@@ -42,13 +63,7 @@
                     (click)="livePanels.openCategoriesPopover(categoryDropdown)"
                 >
                     <span class="category-title">
-                        {{
-                            selectedCategoryInfo()?.name ??
-                                ((selectedCategoryInfo()
-                                    ? 'HOME.PLAYLISTS.CHANNELS'
-                                    : 'PORTALS.ALL_ITEMS'
-                                ) | translate)
-                        }}
+                        {{ categoryTitle }}
                     </span>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
@@ -61,15 +76,9 @@
                 </button>
             } @else {
                 <div class="category-heading">
-                    <h2 class="category-title">
-                        {{
-                            selectedCategoryInfo()?.name ??
-                                ((selectedCategoryInfo()
-                                    ? 'HOME.PLAYLISTS.CHANNELS'
-                                    : 'PORTALS.ALL_ITEMS'
-                                ) | translate)
-                        }}
-                    </h2>
+                    <h1 class="category-title">
+                        {{ categoryTitle }}
+                    </h1>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
                             sidebarItemCount()
@@ -164,9 +173,7 @@
             <mat-icon>chevron_right</mat-icon>
         </button>
     }
-    @if (
-        streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available())
-    ) {
+    @if (showPlayerPane) {
         @if (isEmbeddedPlayer) {
             <div
                 class="video-player"
@@ -257,9 +264,9 @@
                     "
                 >
                     <div class="category-meta">
-                        <h2 class="category-title">
+                        <h1 class="category-title">
                             {{ 'PORTALS.ALL_ITEMS' | translate }}
-                        </h2>
+                        </h1>
                         <div class="category-subtitle">
                             {{
                                 (liveRootItemCount() === 1

@@ -1,6 +1,6 @@
 <section class="settings-group" data-test-id="profiles-settings">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.PROFILES.TITLE' | translate }}</h2>
+        <h1>{{ 'SETTINGS.PROFILES.TITLE' | translate }}</h1>
         <p>{{ 'SETTINGS.PROFILES.SUBTITLE' | translate }}</p>
         @if (sharedParts().length) {
             <p data-test-id="profiles-shared-note">
@@ -42,9 +42,12 @@
             <div class="settings-card">
                 <div class="setting-item" data-setting-id="profiles-enabled">
                     <div class="setting-item__meta">
-                        <h4 id="profiles-enabled-label">
+                        <div
+                            class="setting-item__title"
+                            id="profiles-enabled-label"
+                        >
                             {{ 'SETTINGS.PROFILES.ENABLED' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.PROFILES.ENABLED_DESCRIPTION'
@@ -69,9 +72,12 @@
                 @if (enabled()) {
                     <div class="setting-item" data-setting-id="profiles-start">
                         <div class="setting-item__meta">
-                            <h4 id="profiles-start-label">
+                            <div
+                                class="setting-item__title"
+                                id="profiles-start-label"
+                            >
                                 {{ 'SETTINGS.PROFILES.START' | translate }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.PROFILES.START_DESCRIPTION'
@@ -127,9 +133,9 @@
                 data-test-id="profiles-separation"
             >
                 <div class="settings-section__header">
-                    <h3 id="profiles-separation-title">
+                    <h2 id="profiles-separation-title">
                         {{ 'SETTINGS.PROFILES.SEPARATION_TITLE' | translate }}
-                    </h3>
+                    </h2>
                 </div>
                 <p class="settings-section__desc">
                     {{ 'SETTINGS.PROFILES.HOUSEHOLD_NOTE' | translate }}
@@ -142,12 +148,12 @@
                             data-test-id="profiles-consent-offer"
                         >
                             <div class="setting-item__meta">
-                                <h4>
+                                <div class="setting-item__title">
                                     {{
                                         'SETTINGS.PROFILES.CONSENT_TITLE'
                                             | translate
                                     }}
-                                </h4>
+                                </div>
                                 <p>
                                     {{
                                         'SETTINGS.PROFILES.CONSENT_BODY'
@@ -200,9 +206,11 @@
                                 [attr.data-separate]="part.separate"
                             >
                                 <div class="setting-item__meta">
-                                    <h4 class="profiles-part__name">
+                                    <div
+                                        class="setting-item__title profiles-part__name"
+                                    >
                                         {{ part.labelKey | translate }}
-                                    </h4>
+                                    </div>
                                 </div>
                                 <div class="setting-item__control">
                                     <span class="profiles-badge">{{
@@ -221,7 +229,7 @@
 
         <section class="settings-section">
             <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.PROFILES.LIST_TITLE' | translate }}</h3>
+                <h2>{{ 'SETTINGS.PROFILES.LIST_TITLE' | translate }}</h2>
             </div>
             <div class="settings-card">
                 <ul class="profiles-list" data-test-id="profiles-list">

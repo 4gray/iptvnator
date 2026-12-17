@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "播放轮播"
         },
         "SHELL": {
+            "RAIL_LABEL": "应用侧边栏",
+            "RAIL_MAIN_NAVIGATION": "主导航",
+            "RAIL_SOURCE_SECTIONS": "源分区",
+            "RAIL_SOURCE_TOOLS": "源工具",
             "RAIL_DASHBOARD": "仪表盘",
             "RAIL_SOURCES": "源",
             "RAIL_GLOBAL_FAVORITES": "收藏",

@@ -223,7 +223,9 @@ export function collisionCollectionItem(page: Page, item: CollisionItem) {
               has: page.locator('.channel-name', { hasText: item.title }),
           })
         : page.locator('app-content-card').filter({
-              has: page.getByRole('heading', { name: item.title, exact: true }),
+              has: page
+                  .locator('.card-title')
+                  .getByText(item.title, { exact: true }),
           });
 }
 

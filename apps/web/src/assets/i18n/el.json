@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Αναπαραγωγή προβολής"
         },
         "SHELL": {
+            "RAIL_LABEL": "Πλευρική γραμμή εφαρμογής",
+            "RAIL_MAIN_NAVIGATION": "Κύρια πλοήγηση",
+            "RAIL_SOURCE_SECTIONS": "Ενότητες πηγής",
+            "RAIL_SOURCE_TOOLS": "Εργαλεία πηγής",
             "RAIL_DASHBOARD": "Πίνακας ελέγχου",
             "RAIL_SOURCES": "Πηγές",
             "RAIL_GLOBAL_FAVORITES": "Αγαπημένα",

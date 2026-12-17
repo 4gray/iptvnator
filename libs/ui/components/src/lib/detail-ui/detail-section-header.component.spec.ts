@@ -30,7 +30,7 @@ describe('DetailSectionHeaderComponent', () => {
     it('orders title, lead slot, counter and the end slot', () => {
         const host = render('8 episodes · 3 watched');
         const parts = [
-            ...host.querySelectorAll('h3, .lead, .section-header__count, .end'),
+            ...host.querySelectorAll('h2, .lead, .section-header__count, .end'),
         ].map((node) => node.textContent?.trim());
 
         expect(parts).toEqual([
@@ -39,7 +39,7 @@ describe('DetailSectionHeaderComponent', () => {
             '8 episodes · 3 watched',
             'toggle',
         ]);
-        expect(host.querySelector('h3')?.getAttribute('data-test-id')).toBe(
+        expect(host.querySelector('h2')?.getAttribute('data-test-id')).toBe(
             'episodes-heading'
         );
     });

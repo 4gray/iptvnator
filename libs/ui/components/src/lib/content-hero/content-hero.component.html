@@ -8,7 +8,7 @@
     @if (errorMessage()) {
         <div class="hero__content hero__error">
             <mat-icon class="error-icon">cloud_off</mat-icon>
-            <h2 class="error-title">{{ errorMessage() }}</h2>
+            <h1 class="error-title">{{ errorMessage() }}</h1>
             <ng-content select="[hero-error-actions]"></ng-content>
         </div>
     } @else if (isLoading()) {

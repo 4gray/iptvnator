@@ -92,6 +92,18 @@ describe('AllChannelsViewComponent', () => {
         localStorage.removeItem(ALL_CHANNELS_SORT_STORAGE_KEY);
     });
 
+    it('titles the page, or yields to the content that does', () => {
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                '.all-channels-title'
+            ) as HTMLElement;
+        expect(title().tagName).toBe('H1');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(title().tagName).toBe('H2');
+    });
+
     it('keeps channels playable while incoming favorite membership is unknown', () => {
         fixture.componentRef.setInput('canFavorite', false);
         fixture.detectChanges();

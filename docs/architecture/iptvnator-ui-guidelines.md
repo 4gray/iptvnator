@@ -538,6 +538,38 @@ context panels and the Favorites sidebar) or `border-box` (live-layout and
 groups rails); starting from the border box widened a padded `content-box`
 host by its padding and border on the first move.
 
+## Headings And Landmarks
+
+Screen reader users move by headings and landmarks, so every screen offers the
+same outline (UI-45):
+
+- Exactly one `<h1>` names the current screen: the Settings section title,
+  `.category-title` in catalogs and live lists, `.collection-title` in
+  Favorites and Recently viewed, the item's title on a detail page. Promote
+  the visible title; the tag never sets the size, so give the title its own
+  type, weight and margin.
+- A `.visually-hidden` `<h1>` is for a screen with no visible title only: the
+  dashboard, a live page whose title is folded into the category dropdown or
+  whose panel is hidden, the open programme guide, a list still loading.
+- Where a detail opens beside or over its list, the list's title steps down or
+  leaves. The M3U channel list takes `pageHeading`, which the player turns off
+  while a movie's detail is open. In a detail's watch state the hero is hidden
+  and the inline player's title is the `<h1>`.
+- Levels never skip on the way down. Panel titles ("Movie categories",
+  "Settings") and section headers are `<h2>`, episodes `<h3>`.
+- Repeated items are not headings: settings row titles and cover-card titles
+  are styled blocks. A card is a button, and a button's content has no
+  structure of its own.
+- Every `nav` and `aside` has its own translated `aria-label`. The rail's link
+  groups take a required `label`; the context panel takes `panelLabel`, the
+  same text as the drawer button that opens it. The shell owns the only
+  `<main>`.
+
+`page-headings.e2e.ts` (Electron) walks the M3U, Xtream, Stalker, collection
+and Settings screens, counts the main headings and runs axe's
+`page-has-heading-one`, `heading-order` and `landmark-unique`. Add a new route
+to it.
+
 ## Keyboard Focus
 
 - **Always a ring for the keyboard, none for the pointer.**
@@ -1425,7 +1457,9 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   and rows stack under 600px of pane width. Keep `data-setting-id` on every row: settings search and the
   command palette reveal rows by it, and the registry spec checks the index
   against the templates.
-- No page adds its own `<h1>` or page header. Form-heavy pages
+- The section title is the page's `<h1>` and the card titles are its `<h2>`s;
+  a row title is a `<div class="setting-item__title">`, not a heading (see
+  [Headings And Landmarks](#headings-and-landmarks)). Form-heavy pages
   (Connectivity) use the same rows: fields stack full width in a
   `.setting-item--full-control` row with a `.setting-item__control--stack`
   column, button rows use `.inline-actions`, and status lines sit in a
@@ -1864,6 +1898,9 @@ button. There is no illustration, glow or gradient, and the entrance is a
 - An `error` or `offline` state whose caller can load again sets `retryable`
   and handles `retry`: Retry then leads. The Stalker category list, the
   catalog, search, the Xtream content gate and the EPG timeline all do.
+- `headingLevel` is 2 by default in both sizes, which never skips a level
+  under the screen's `<h1>`. Pass 3 or 4 below a section heading, and 1 only
+  where the state is the whole screen and nothing else names it.
 - `appStateIcon` replaces the tile (the first-run glyph); the default slot
   takes extra content under the actions (source-type links, the source
   error's Home and Delete). A host that must fit a short area sets

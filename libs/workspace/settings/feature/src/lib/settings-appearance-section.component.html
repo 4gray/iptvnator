@@ -1,12 +1,12 @@
 <section class="settings-group" id="appearance" [formGroup]="form()">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.CARD_APPEARANCE' | translate }}</h2>
+        <h1>{{ 'SETTINGS.CARD_APPEARANCE' | translate }}</h1>
         <p>{{ 'SETTINGS.APPEARANCE_SUBTITLE' | translate }}</p>
     </header>
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.THEME' | translate }}</h3>
+            <h2>{{ 'SETTINGS.THEME' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div
@@ -14,7 +14,9 @@
                 data-setting-id="theme"
             >
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.THEME' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.THEME' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.THEME_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -258,7 +260,9 @@
             </div>
             <div class="setting-item" data-setting-id="theme-accent">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.THEME_ACCENT' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.THEME_ACCENT' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.THEME_ACCENT_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -320,12 +324,14 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.COVERS' | translate }}</h3>
+            <h2>{{ 'SETTINGS.COVERS' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div class="setting-item" data-setting-id="cover-size">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.COVER_SIZE' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.COVER_SIZE' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.COVER_SIZE_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -363,9 +369,9 @@
 
             <div class="setting-item" data-setting-id="cover-titles">
                 <div class="setting-item__meta">
-                    <h4 id="cover-titles-label">
+                    <div class="setting-item__title" id="cover-titles-label">
                         {{ 'SETTINGS.COVER_TITLES' | translate }}
-                    </h4>
+                    </div>
                     <p id="cover-titles-description">
                         {{ 'SETTINGS.COVER_TITLES_DESCRIPTION' | translate }}
                     </p>

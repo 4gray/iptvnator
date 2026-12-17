@@ -107,6 +107,7 @@ class MockWorkspaceShellContextSidebarComponent {
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<string | null>(null);
     readonly hasPlaylists = input(false);
+    readonly panelLabel = input('');
 }
 
 @Component({

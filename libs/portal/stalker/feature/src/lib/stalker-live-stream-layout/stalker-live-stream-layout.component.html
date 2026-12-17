@@ -1,4 +1,21 @@
 @let isEmbeddedPlayer = usesEmbeddedPlayer();
+<!-- The channels header or the all-channels overview shows the page's h1. -->
+@let showsTitle =
+    stalkerStore.selectedCategoryId()
+        ? !isSidebarCollapsed() && !livePanels.canOpenCategoriesPopover()
+        : isItvOverviewVisible();
+
+@if (!showsTitle) {
+    <!-- The title is folded into the category dropdown, its panel is hidden,
+         or no category is chosen yet. -->
+    <h1 class="visually-hidden">
+        {{
+            (stalkerStore.selectedCategoryId() && selectedCategoryTitle()) ||
+                ((isRadioMode() ? 'PORTALS.ALL_RADIO' : 'PORTALS.LIVE_TV')
+                    | translate)
+        }}
+    </h1>
+}
 
 @if (stalkerStore.selectedCategoryId()) {
     <div
@@ -52,9 +69,9 @@
                 </button>
             } @else {
                 <div class="category-meta">
-                    <h2 class="category-title">
+                    <h1 class="category-title">
                         {{ selectedCategoryTitle() }}
-                    </h2>
+                    </h1>
                     @if (totalChannelCount() > 0) {
                         <span class="category-subtitle"
                             >{{ totalChannelCount() }}

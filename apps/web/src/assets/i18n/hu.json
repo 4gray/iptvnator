@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Automatikus lapozás indítása"
         },
         "SHELL": {
+            "RAIL_LABEL": "Alkalmazás oldalsávja",
+            "RAIL_MAIN_NAVIGATION": "Fő navigáció",
+            "RAIL_SOURCE_SECTIONS": "Forrás szakaszai",
+            "RAIL_SOURCE_TOOLS": "Forrás eszközei",
             "RAIL_DASHBOARD": "Vezérlőpult",
             "RAIL_SOURCES": "Források",
             "RAIL_GLOBAL_FAVORITES": "Kedvencek",

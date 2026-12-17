@@ -56,7 +56,7 @@ function readTemplateRows(): TemplateRow[] {
                 id: tag.match(/data-setting-id="([^"]+)"/)?.[1] ?? null,
                 labelKey:
                     chunk.match(
-                        /<h4[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
+                        /<div class="setting-item__title"[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
                     )?.[1] ?? null,
                 descriptionKey:
                     meta.match(
@@ -86,6 +86,17 @@ describe('settings search registry', () => {
     const rows = readTemplateRows();
     const titledRows = rows.filter((row) => row.labelKey !== null);
     const byId = new Map(SETTINGS_SEARCH_ENTRIES.map((e) => [e.id, e]));
+
+    it('labels rows with a styled block, not a heading', () => {
+        // The section title is the page's h1 and the card titles are its
+        // h2s; a heading per row would bury both under dozens of entries.
+        const offenders = readdirSync(SETTINGS_DIR)
+            .filter((file) => /^settings-.+\.component\.html$/.test(file))
+            .filter((file) =>
+                /<h[4-6]\b/.test(readFileSync(join(SETTINGS_DIR, file), 'utf8'))
+            );
+        expect(offenders).toEqual([]);
+    });
 
     it('finds the settings rows in the section templates', () => {
         expect(titledRows.length).toBeGreaterThan(40);

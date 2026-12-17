@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Возобновить показ"
         },
         "SHELL": {
+            "RAIL_LABEL": "Боковая панель приложения",
+            "RAIL_MAIN_NAVIGATION": "Основная навигация",
+            "RAIL_SOURCE_SECTIONS": "Разделы источника",
+            "RAIL_SOURCE_TOOLS": "Инструменты источника",
             "RAIL_DASHBOARD": "Панель",
             "RAIL_SOURCES": "Источники",
             "RAIL_GLOBAL_FAVORITES": "Избранное",

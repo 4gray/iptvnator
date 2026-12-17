@@ -69,6 +69,7 @@ export class StubSidebarComponent {
     readonly channelsLoading = input(false);
     readonly showPlaylistHeader = input(false);
     readonly activeView = input('');
+    readonly pageHeading = input(true);
     readonly sidebarWidth = input(0);
     readonly sidebarWidthRequested = output<number>();
     readonly sidebarWidthRequestEnded = output<number>();

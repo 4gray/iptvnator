@@ -10,12 +10,12 @@
         <div class="category-content-layout">
             <div class="category-content-header">
                 <div class="category-meta">
-                    <h2 class="category-title">
+                    <h1 class="category-title">
                         {{
                             selectedCategoryTitle() ??
                                 ('PORTALS.ALL_ITEMS' | translate)
                         }}
-                    </h2>
+                    </h1>
                     <div
                         class="category-subtitle"
                         role="status"
@@ -377,14 +377,14 @@
                     role="status"
                     aria-live="polite"
                 >
-                    <h3>
+                    <h2>
                         {{
                             (watchFilter.error()
                                 ? 'WORKSPACE.REFINE_WATCH_ERROR_TITLE'
                                 : 'WORKSPACE.REFINE_WATCH_EMPTY_TITLE'
                             ) | translate
                         }}
-                    </h3>
+                    </h2>
                     <p>
                         {{
                             (watchFilter.error()
@@ -445,6 +445,7 @@
 } @else {
     <app-state-view
         icon="category"
+        [headingLevel]="1"
         [heading]="'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.TITLE' | translate"
         [description]="
             'PORTALS.ERROR_VIEW.NO_CATEGORY_SELECTED.DESCRIPTION' | translate

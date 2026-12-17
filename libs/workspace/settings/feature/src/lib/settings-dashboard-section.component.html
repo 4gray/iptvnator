@@ -1,6 +1,6 @@
 <section class="settings-group" id="dashboard" [formGroup]="form()">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.DASHBOARD' | translate }}</h2>
+        <h1>{{ 'SETTINGS.DASHBOARD' | translate }}</h1>
         <p>{{ 'SETTINGS.DASHBOARD_SUBTITLE' | translate }}</p>
     </header>
 
@@ -8,9 +8,9 @@
         <div class="settings-card">
             <div class="setting-item" data-setting-id="show-dashboard">
                 <div class="setting-item__meta">
-                    <h4 id="show-dashboard-label">
+                    <div class="setting-item__title" id="show-dashboard-label">
                         {{ 'SETTINGS.SHOW_DASHBOARD' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{ 'SETTINGS.SHOW_DASHBOARD_DESCRIPTION' | translate }}
                     </p>
@@ -28,14 +28,14 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_RAILS' | translate }}</h3>
+            <h2>{{ 'SETTINGS.CARD_RAILS' | translate }}</h2>
         </div>
         <div class="settings-card" formGroupName="dashboardRails">
             <div class="setting-item" data-setting-id="dashboard-hero">
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-hero-label">
+                    <div class="setting-item__title" id="dashboard-hero-label">
                         {{ 'SETTINGS.DASHBOARD_HERO' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{ 'SETTINGS.DASHBOARD_HERO_DESCRIPTION' | translate }}
                     </p>
@@ -54,9 +54,12 @@
                 data-setting-id="dashboard-rail-continue-watching"
             >
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-continue-watching-label">
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-continue-watching-label"
+                    >
                         {{ 'SETTINGS.DASHBOARD_RAIL_CONTINUE' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_CONTINUE_DESCRIPTION'
@@ -78,9 +81,14 @@
                 data-setting-id="dashboard-rail-live-favorites"
             >
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-live-favorites-label">
-                        {{ 'SETTINGS.DASHBOARD_RAIL_LIVE_FAVORITES' | translate }}
-                    </h4>
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-live-favorites-label"
+                    >
+                        {{
+                            'SETTINGS.DASHBOARD_RAIL_LIVE_FAVORITES' | translate
+                        }}
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_LIVE_FAVORITES_DESCRIPTION'
@@ -99,9 +107,12 @@
 
             <div class="setting-item" data-setting-id="dashboard-rail-recent-live">
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-recent-live-label">
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-recent-live-label"
+                    >
                         {{ 'SETTINGS.DASHBOARD_RAIL_RECENT_LIVE' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_RECENT_LIVE_DESCRIPTION'
@@ -120,9 +131,12 @@
 
             <div class="setting-item" data-setting-id="dashboard-rail-favorite-vod">
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-favorite-vod-label">
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-favorite-vod-label"
+                    >
                         {{ 'SETTINGS.DASHBOARD_RAIL_FAVORITE_VOD' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_FAVORITE_VOD_DESCRIPTION'
@@ -141,9 +155,12 @@
 
             <div class="setting-item" data-setting-id="dashboard-rail-sources">
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-sources-label">
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-sources-label"
+                    >
                         {{ 'SETTINGS.DASHBOARD_RAIL_SOURCES' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_SOURCES_DESCRIPTION'
@@ -162,9 +179,12 @@
 
             <div class="setting-item" data-setting-id="dashboard-rail-xtream-added">
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-xtream-added-label">
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-xtream-added-label"
+                    >
                         {{ 'SETTINGS.DASHBOARD_RAIL_XTREAM_ADDED' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_XTREAM_ADDED_DESCRIPTION'
@@ -186,9 +206,14 @@
                 data-setting-id="dashboard-rail-tmdb-trending"
             >
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-tmdb-trending-label">
-                        {{ 'SETTINGS.DASHBOARD_RAIL_TMDB_TRENDING' | translate }}
-                    </h4>
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-tmdb-trending-label"
+                    >
+                        {{
+                            'SETTINGS.DASHBOARD_RAIL_TMDB_TRENDING' | translate
+                        }}
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_TMDB_TRENDING_DESCRIPTION'
@@ -210,12 +235,15 @@
                 data-setting-id="dashboard-rail-tmdb-recommendations"
             >
                 <div class="setting-item__meta">
-                    <h4 id="dashboard-rail-tmdb-recommendations-label">
+                    <div
+                        class="setting-item__title"
+                        id="dashboard-rail-tmdb-recommendations-label"
+                    >
                         {{
                             'SETTINGS.DASHBOARD_RAIL_TMDB_RECOMMENDATIONS'
                                 | translate
                         }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.DASHBOARD_RAIL_TMDB_RECOMMENDATIONS_DESCRIPTION'

@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Play slideshow"
         },
         "SHELL": {
+            "RAIL_LABEL": "App sidebar",
+            "RAIL_MAIN_NAVIGATION": "Main navigation",
+            "RAIL_SOURCE_SECTIONS": "Source sections",
+            "RAIL_SOURCE_TOOLS": "Source tools",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Sources",
             "RAIL_GLOBAL_FAVORITES": "Favorites",

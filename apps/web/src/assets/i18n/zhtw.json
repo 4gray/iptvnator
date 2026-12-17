@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "播放輪播"
         },
         "SHELL": {
+            "RAIL_LABEL": "應用程式側邊欄",
+            "RAIL_MAIN_NAVIGATION": "主導覽",
+            "RAIL_SOURCE_SECTIONS": "來源分區",
+            "RAIL_SOURCE_TOOLS": "來源工具",
             "RAIL_DASHBOARD": "儀表板",
             "RAIL_SOURCES": "來源",
             "RAIL_GLOBAL_FAVORITES": "我的最愛",

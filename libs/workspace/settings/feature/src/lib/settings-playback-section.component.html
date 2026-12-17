@@ -1,12 +1,12 @@
 <section class="settings-group" id="playback" [formGroup]="form()">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.PLAYBACK' | translate }}</h2>
+        <h1>{{ 'SETTINGS.PLAYBACK' | translate }}</h1>
         <p>{{ 'SETTINGS.PLAYBACK_SUBTITLE' | translate }}</p>
     </header>
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_PLAYER' | translate }}</h3>
+            <h2>{{ 'SETTINGS.CARD_PLAYER' | translate }}</h2>
         </div>
         <div class="settings-card">
             @if (androidSettingsControls; as controls) {
@@ -15,9 +15,9 @@
                     data-setting-id="android-external-player"
                 >
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.ANDROID_EXTERNAL_PLAYER' | translate }}
-                        </h4>
+                        </div>
                     </div>
                     <div class="setting-item__control">
                         <button
@@ -37,14 +37,14 @@
             }
             <div class="setting-item" data-setting-id="video-player">
                 <div class="setting-item__meta">
-                    <h4 id="video-player-label">
+                    <div class="setting-item__title" id="video-player-label">
                         {{ 'SETTINGS.VIDEO_PLAYER_LABEL' | translate }}
                         @if (isEmbeddedMpvSelected()) {
                             <span class="settings-chip">{{
                                 'SETTINGS.CHIP_EXPERIMENTAL' | translate
                             }}</span>
                         }
-                    </h4>
+                    </div>
                     <p>{{ 'SETTINGS.VIDEO_PLAYER_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -86,9 +86,9 @@
             ) {
                 <div class="setting-item" data-setting-id="mpv-player-path">
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.MPV_PLAYER_PATH_LABEL' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.MPV_PLAYER_PATH_DESCRIPTION'
@@ -127,9 +127,9 @@
             ) {
                 <div class="setting-item" data-setting-id="vlc-player-path">
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.VLC_PLAYER_PATH_LABEL' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.VLC_PLAYER_PATH_DESCRIPTION'
@@ -207,9 +207,12 @@
                     data-test-id="web-player-shared-controls-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
-                            {{ 'SETTINGS.WEB_PLAYER_SHARED_CONTROLS' | translate }}
-                        </h4>
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS'
+                                    | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.WEB_PLAYER_SHARED_CONTROLS_DESCRIPTION'
@@ -234,9 +237,9 @@
                     data-test-id="player-ambient-mode-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.PLAYER_AMBIENT_MODE' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.PLAYER_AMBIENT_MODE_DESCRIPTION'
@@ -263,7 +266,9 @@
                     data-test-id="player-picture-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>{{ 'PLAYER_PICTURE.TITLE' | translate }}</h4>
+                        <div class="setting-item__title">
+                            {{ 'PLAYER_PICTURE.TITLE' | translate }}
+                        </div>
                         <p data-test-id="player-picture-setting-summary">
                             @if (pictureChanged()) {
                                 @for (
@@ -309,12 +314,15 @@
                     data-test-id="external-player-double-click-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4 id="external-player-double-click-label">
+                        <div
+                            class="setting-item__title"
+                            id="external-player-double-click-label"
+                        >
                             {{
                                 'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK'
                                     | translate
                             }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK_DESCRIPTION'
@@ -340,8 +348,14 @@
                         data-test-id="embedded-mpv-frame-copy-setting"
                     >
                         <div class="setting-item__meta">
-                            <h4 id="embedded-mpv-frame-copy-label">
-                                {{ 'SETTINGS.EMBEDDED_MPV_FRAME_COPY' | translate }}
+                            <div
+                                class="setting-item__title"
+                                id="embedded-mpv-frame-copy-label"
+                            >
+                                {{
+                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY'
+                                        | translate
+                                }}
                                 @if (
                                     form().value.embeddedMpvFrameCopy !==
                                     frameCopyActive()
@@ -357,7 +371,7 @@
                                         }}</span
                                     >
                                 }
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.EMBEDDED_MPV_FRAME_COPY_DESCRIPTION'
@@ -382,12 +396,12 @@
                         data-test-id="embedded-mpv-extra-options-setting"
                     >
                         <div class="setting-item__meta">
-                            <h4>
+                            <div class="setting-item__title">
                                 {{
                                     'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
                                         | translate
                                 }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION'
@@ -461,12 +475,15 @@
                             data-test-id="embedded-mpv-screen-resolution-setting"
                         >
                             <div class="setting-item__meta">
-                                <h4 id="embedded-mpv-screen-resolution-label">
+                                <div
+                                    class="setting-item__title"
+                                    id="embedded-mpv-screen-resolution-label"
+                                >
                                     {{
                                         'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION'
                                             | translate
                                     }}
-                                </h4>
+                                </div>
                                 <p>
                                     {{
                                         'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION'
@@ -492,12 +509,15 @@
                         data-test-id="embedded-mpv-auto-reconnect-setting"
                     >
                         <div class="setting-item__meta">
-                            <h4 id="embedded-mpv-auto-reconnect-label">
+                            <div
+                                class="setting-item__title"
+                                id="embedded-mpv-auto-reconnect-label"
+                            >
                                 {{
                                     'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT'
                                         | translate
                                 }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT_DESCRIPTION'
@@ -526,9 +546,12 @@
                     data-test-id="mpv-player-arguments-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
-                            {{ 'SETTINGS.MPV_PLAYER_ARGUMENTS_LABEL' | translate }}
-                        </h4>
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.MPV_PLAYER_ARGUMENTS_LABEL'
+                                    | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.MPV_PLAYER_ARGUMENTS_DESCRIPTION'
@@ -563,9 +586,14 @@
 
                 <div class="setting-item" data-setting-id="mpv-reuse-instance">
                     <div class="setting-item__meta">
-                        <h4 id="mpv-reuse-instance-label">
-                            {{ 'SETTINGS.MPV_REUSE_INSTANCE_LABEL' | translate }}
-                        </h4>
+                        <div
+                            class="setting-item__title"
+                            id="mpv-reuse-instance-label"
+                        >
+                            {{
+                                'SETTINGS.MPV_REUSE_INSTANCE_LABEL' | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.MPV_REUSE_INSTANCE_DESCRIPTION'
@@ -593,9 +621,12 @@
                     data-test-id="vlc-player-arguments-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
-                            {{ 'SETTINGS.VLC_PLAYER_ARGUMENTS_LABEL' | translate }}
-                        </h4>
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.VLC_PLAYER_ARGUMENTS_LABEL'
+                                    | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.VLC_PLAYER_ARGUMENTS_DESCRIPTION'
@@ -630,9 +661,14 @@
 
                 <div class="setting-item" data-setting-id="vlc-reuse-instance">
                     <div class="setting-item__meta">
-                        <h4 id="vlc-reuse-instance-label">
-                            {{ 'SETTINGS.VLC_REUSE_INSTANCE_LABEL' | translate }}
-                        </h4>
+                        <div
+                            class="setting-item__title"
+                            id="vlc-reuse-instance-label"
+                        >
+                            {{
+                                'SETTINGS.VLC_REUSE_INSTANCE_LABEL' | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.VLC_REUSE_INSTANCE_DESCRIPTION'
@@ -654,14 +690,14 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_WATCHING' | translate }}</h3>
+            <h2>{{ 'SETTINGS.CARD_WATCHING' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div class="setting-item" data-setting-id="show-captions">
                 <div class="setting-item__meta">
-                    <h4 id="show-captions-label">
+                    <div class="setting-item__title" id="show-captions-label">
                         {{ 'SETTINGS.SHOW_CAPTIONS' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{ 'SETTINGS.SHOW_CAPTIONS_DESCRIPTION' | translate }}
                     </p>
@@ -682,9 +718,9 @@
                 data-test-id="detail-trailer-backdrop-setting"
             >
                 <div class="setting-item__meta">
-                    <h4>
+                    <div class="setting-item__title">
                         {{ 'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND' | translate }}
-                    </h4>
+                    </div>
                     <p>
                         {{
                             'SETTINGS.PLAY_TRAILERS_IN_BACKGROUND_DESCRIPTION'
@@ -705,7 +741,9 @@
 
             <div class="setting-item" data-setting-id="series-autoplay">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.SERIES_AUTOPLAY' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.SERIES_AUTOPLAY' | translate }}
+                    </div>
                     <p>
                         {{ 'SETTINGS.SERIES_AUTOPLAY_DESCRIPTION' | translate }}
                     </p>
@@ -725,9 +763,9 @@
                     data-test-id="player-up-next-rail-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.PLAYER_UP_NEXT_RAIL' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.PLAYER_UP_NEXT_RAIL_DESCRIPTION'
@@ -754,9 +792,9 @@
                     data-test-id="player-up-next-card-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.PLAYER_UP_NEXT_CARD' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.PLAYER_UP_NEXT_CARD_DESCRIPTION'
@@ -783,9 +821,11 @@
                     data-test-id="fullscreen-channel-panel-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
-                            {{ 'SETTINGS.FULLSCREEN_CHANNEL_PANEL' | translate }}
-                        </h4>
+                        <div class="setting-item__title">
+                            {{
+                                'SETTINGS.FULLSCREEN_CHANNEL_PANEL' | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.FULLSCREEN_CHANNEL_PANEL_DESCRIPTION'
@@ -814,9 +854,9 @@
                     data-test-id="vod-auto-failover-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{ 'SETTINGS.VOD_AUTO_FAILOVER' | translate }}
-                        </h4>
+                        </div>
                         <p>
                             {{ 'SETTINGS.VOD_AUTO_FAILOVER_DESCRIPTION' | translate }}
                         </p>
@@ -835,15 +875,17 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_XTREAM' | translate }}</h3>
+            <h2>{{ 'SETTINGS.CARD_XTREAM' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div class="setting-item" data-setting-id="stream-format">
                 <div class="setting-item__meta">
-                    <h4 id="stream-format-label">
+                    <div class="setting-item__title" id="stream-format-label">
                         {{ 'SETTINGS.STREAM_FORMAT' | translate }}
-                    </h4>
-                    <p>{{ 'SETTINGS.STREAM_FORMAT_DESCRIPTION' | translate }}</p>
+                    </div>
+                    <p>
+                        {{ 'SETTINGS.STREAM_FORMAT_DESCRIPTION' | translate }}
+                    </p>
                 </div>
                 <div class="setting-item__control">
                     <mat-form-field
@@ -876,7 +918,7 @@
     @if (isDesktop()) {
         <section class="settings-section">
             <div class="settings-section__header">
-                <h3>{{ 'SETTINGS.CARD_DESKTOP' | translate }}</h3>
+                <h2>{{ 'SETTINGS.CARD_DESKTOP' | translate }}</h2>
             </div>
             <div class="settings-card">
                 <div
@@ -884,9 +926,15 @@
                     data-setting-id="show-external-playback-bar"
                 >
                     <div class="setting-item__meta">
-                        <h4 id="show-external-playback-bar-label">
-                            {{ 'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR' | translate }}
-                        </h4>
+                        <div
+                            class="setting-item__title"
+                            id="show-external-playback-bar-label"
+                        >
+                            {{
+                                'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR'
+                                    | translate
+                            }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION'
@@ -909,7 +957,9 @@
                     data-test-id="recording-folder-setting"
                 >
                     <div class="setting-item__meta">
-                        <h4>{{ 'SETTINGS.RECORDING_FOLDER_LABEL' | translate }}</h4>
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.RECORDING_FOLDER_LABEL' | translate }}
+                        </div>
                         <p>
                             {{ 'SETTINGS.RECORDING_FOLDER_DESCRIPTION' | translate }}
                         </p>

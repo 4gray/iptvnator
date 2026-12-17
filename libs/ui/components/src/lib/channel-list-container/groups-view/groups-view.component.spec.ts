@@ -222,6 +222,19 @@ describe('GroupsViewComponent', () => {
         fixture.detectChanges();
     }
 
+    it('titles the page, or yields to the content that does', () => {
+        fixture.detectChanges();
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                '.groups-content-header .category-title'
+            ) as HTMLElement;
+        expect(title().tagName).toBe('H1');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(title().tagName).toBe('H2');
+    });
+
     it('preserves playlist group order by default and sorts A-Z/Z-A with trimmed whitespace', () => {
         setInputs({
             groupedChannels: {
