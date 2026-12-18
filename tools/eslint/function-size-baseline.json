@@ -724,7 +724,7 @@
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts": {
         "max-lines-per-function": {
-            "Function 'setupLiveStreamLayoutNativeFixture'": [269]
+            "Function 'setupLiveStreamLayoutNativeFixture'": [268]
         }
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts": {
