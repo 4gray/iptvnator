@@ -137,6 +137,19 @@ describe('EpgSourceStatusComponent', () => {
         expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12, true);
     });
 
+    it('loads through the completion path when the import is already complete', async () => {
+        const url = 'https://example.com/epg.xml';
+        epgBridge.supportsSourceFreshness = true;
+        imports.set([{ url, status: 'complete' }]);
+        createComponent(url);
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(epgBridge.checkFreshness).toHaveBeenCalledTimes(1);
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12, true);
+    });
+
     it('does not repeat a completed import scan for unrelated progress updates', async () => {
         const url = 'https://example.com/epg.xml';
         epgBridge.supportsSourceFreshness = true;

@@ -166,6 +166,21 @@ describe('resolveEpgArchiveRetentionDays', () => {
         expect(resolveEpgArchiveRetentionDays(db, 'source')).toBe(16);
     });
 
+    it('ignores blank directory rows, mappings, and M3U keys', () => {
+        const db = createDatabase({
+            sourceRows: [{ channelId: '', displayName: '' }],
+            manualRows: [
+                { channelKey: null, epgChannelId: 'xmltv-main' },
+                { channelKey: 'provider-key', epgChannelId: null },
+            ],
+            m3uRows: [{ catchupDays: '20' }],
+        });
+
+        expect(resolveEpgArchiveRetentionDays(db, 'source')).toBe(
+            DEFAULT_EPG_ARCHIVE_RETENTION_DAYS
+        );
+    });
+
     it('caps provider archive windows at the bounded maximum', () => {
         const db = createDatabase({
             sourceRows: [sourceRow()],

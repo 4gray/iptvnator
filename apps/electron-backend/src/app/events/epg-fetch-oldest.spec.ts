@@ -65,12 +65,23 @@ describe('checkEpgFreshness oldest programme reads', () => {
 
     it('keeps freshness usable when the read worker fails', async () => {
         const { checkEpgFreshness } = await import('./epg-fetch.service');
-        epgSearchWorkerRequest.mockRejectedValue(new Error('worker unavailable'));
+        epgSearchWorkerRequest.mockRejectedValue(
+            new Error('worker unavailable')
+        );
 
         const result = await checkEpgFreshness(['source-a'], 12, true);
 
         expect(result.freshUrls).toEqual(['source-a']);
         expect(result.oldestProgrammeStartByUrl).toEqual({ 'source-a': null });
+    });
+
+    it('does not start the worker for an empty source list', async () => {
+        const { checkEpgFreshness } = await import('./epg-fetch.service');
+
+        const result = await checkEpgFreshness([''], 12, true);
+
+        expect(epgSearchWorkerRequest).not.toHaveBeenCalled();
+        expect(result.oldestProgrammeStartByUrl).toEqual({});
     });
 });
 
