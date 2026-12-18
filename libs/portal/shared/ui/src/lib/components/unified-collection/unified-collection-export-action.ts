@@ -71,6 +71,8 @@ export function createExportFavoritesAction(options: {
         busy,
         async run(): Promise<void> {
             const items = options.items();
+            // Named now: the build can wait while the user opens another folder.
+            const fileName = options.fileName();
             if (busy() || items.length === 0) return;
             busy.set(true);
             try {
@@ -82,7 +84,7 @@ export function createExportFavoritesAction(options: {
                     return;
                 }
                 const base =
-                    safeFileName(options.fileName()) ||
+                    safeFileName(fileName) ||
                     translate.instant(`${LABELS}.EXPORT_FILE_NAME`);
                 if (!(await save(`${base}.m3u`, result.text))) return;
                 if (result.skipped > 0) {

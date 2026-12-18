@@ -118,6 +118,19 @@ describe('buildM3uPlaylist', () => {
         );
     });
 
+    it('writes a folder name with replacement tokens literally', () => {
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8',
+                    raw: '#EXTINF:-1 group-title="Old",Alpha\nhttps://stream.example.test/a.m3u8',
+                    group: "Sports $& $'",
+                },
+            ])
+        ).toContain('#EXTINF:-1 group-title="Sports $& $\'",Alpha\n');
+    });
+
     it('drops entries without a URL', () => {
         expect(buildM3uPlaylist([{ name: 'Empty', url: ' ' }])).toBe(
             '#EXTM3U\n'
