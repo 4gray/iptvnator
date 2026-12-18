@@ -7,7 +7,7 @@ import {
 } from '@iptvnator/shared/m3u-utils';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { ProviderCatchUpService, SettingsStore } from '@iptvnator/services';
 import { Channel, EpgItem, EpgProgram } from '@iptvnator/shared/interfaces';
 import {
     buildCatchupTimelineSegments,
@@ -32,6 +32,7 @@ export interface UnifiedLiveEpgView {
     readonly timelineChannelName: Signal<string>;
     readonly timelineChannelLogo: Signal<string>;
     readonly timelineArchiveAvailable: Signal<boolean>;
+    readonly timelineArchiveNoticeKey: Signal<string>;
     readonly timelineArchiveDays: Signal<number>;
     /** The archive window's programmes as seek-bar segments; null live. */
     readonly catchupTimelineSegments: Signal<PlayerTimelineSegment[] | null>;
@@ -55,7 +56,7 @@ export function createUnifiedLiveEpgView(options: {
     progressTick: Signal<number>;
 }): UnifiedLiveEpgView {
     const settingsStore = inject(SettingsStore);
-    const runtime = inject(RuntimeCapabilitiesService);
+    const providerCatchUp = inject(ProviderCatchUpService);
     const offsetMinutes = settingsStore.resolvedEpgOffsetMinutes;
 
     const currentM3uArchivePlaybackAvailable = computed(() =>
@@ -69,20 +70,21 @@ export function createUnifiedLiveEpgView(options: {
               options.currentPortalEpgItems().map((item) => toEpgProgram(item))
     );
 
-    const timelineArchiveAvailable = computed(() => {
-        if (options.isM3uSelection()) {
-            return currentM3uArchivePlaybackAvailable();
-        }
-
-        // Portal archive: tvArchive === 1 means the provider has
-        // timeshift / archive enabled for this channel.
+    // Portal archive: tvArchive === 1 means the provider has
+    // timeshift / archive enabled for this channel.
+    const portalChannelHasArchive = computed(() => {
         const item = options.activeItem();
         return (
-            runtime.supportsProviderCatchUp &&
             Number(item?.tvArchive ?? 0) === 1 &&
             Number(item?.tvArchiveDuration ?? 0) > 0
         );
     });
+
+    const timelineArchiveAvailable = computed(() =>
+        options.isM3uSelection()
+            ? currentM3uArchivePlaybackAvailable()
+            : providerCatchUp.enabled() && portalChannelHasArchive()
+    );
 
     return {
         offsetMinutes,
@@ -101,6 +103,11 @@ export function createUnifiedLiveEpgView(options: {
                 ''
         ),
         timelineArchiveAvailable,
+        timelineArchiveNoticeKey: computed(() =>
+            providerCatchUp.archiveNoticeKey(
+                !options.isM3uSelection() && portalChannelHasArchive()
+            )
+        ),
         /**
          * Catch-up window (days) for the active channel, so the timeline can
          * gate "Watch" to programmes inside it. Without this the timeline

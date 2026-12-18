@@ -121,7 +121,7 @@
                 }
                 @if (state === 'ribbon' && !archivePlaybackAvailable()) {
                     <!-- the provider has history but no catch-up -->
-                    <app-epg-schedule-notice />
+                    <app-epg-schedule-notice [textKey]="archiveNoticeKey()" />
                 }
                 @if (showRibbonControls()) {
                     @if (guideAvailable()) {
