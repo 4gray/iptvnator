@@ -171,10 +171,16 @@ function getM3uCatchupTarget(
         return toCatchupTarget(catchupSource);
     }
 
-    if (!isHttpUrl(streamUrl)) {
-        return null;
-    }
+    return isHttpUrl(streamUrl)
+        ? getStreamCatchupTarget(streamUrl, catchupType)
+        : null;
+}
 
+/** Archive built from the live stream URL alone (no catchup-source). */
+function getStreamCatchupTarget(
+    streamUrl: string,
+    catchupType: string
+): CatchupTarget | null {
     if (FLUSSONIC_CATCHUP_TYPES.has(catchupType)) {
         const template = buildFlussonicCatchupTemplate(
             streamUrl,
