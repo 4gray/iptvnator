@@ -104,6 +104,13 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly initialVolumeOverride = input<number | null>(null);
     readonly retryEnabled = input(true);
     readonly liveSubtitlesOff = model(false);
+    /**
+     * The global "show captions" preference (Settings). When off, embedded
+     * playback starts with subtitles disabled for live, VOD and series alike
+     * (issue #2576); the web players already honour it. When on, the live
+     * in-player remembered-off choice still applies.
+     */
+    readonly showCaptions = input(true);
     readonly recordingFolder = input('');
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
@@ -612,8 +619,9 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 untracked(() => this.initialVolumeOverride() ?? this.volume()),
                 untracked(
                     () =>
-                        this.liveSubtitlesOff() &&
-                        this.isLivePlayback() &&
+                        (!this.showCaptions() ||
+                            (this.isLivePlayback() &&
+                                this.liveSubtitlesOff())) &&
                         this.capabilities().subtitles
                 )
             );
