@@ -13,6 +13,7 @@ import {
     normalizeAppLanguage,
     type ElectronBridgeAppMenuAction,
 } from '@iptvnator/shared/interfaces';
+import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 
 interface MenuLabels {
     settings: string;
@@ -176,7 +177,7 @@ export function installApplicationMenu(window: BrowserWindow): void {
 
 // Frameless Windows/Linux windows do not display a native menu bar. Their
 // caption menu button opens this same native menu without renderer payloads.
-ipcMain.handle(APP_MENU_OPEN, (event) => {
+handleBridgeInvoke(ipcMain, 'showApplicationMenu', (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (window && !window.isDestroyed()) {
         Menu.getApplicationMenu()?.popup({ window });

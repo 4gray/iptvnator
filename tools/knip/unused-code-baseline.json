@@ -392,7 +392,6 @@
     "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeDownloadHeaders",
     "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeDownloadRedownloadResult",
     "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeDownloadStartReason",
-    "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeEpgChannelListResult",
     "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeEpgChannelSummary",
     "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeGlobalFavoriteItem",
     "libs/shared/interfaces/src/lib/electron-api.interface.ts types ElectronBridgeGlobalRecentItem",

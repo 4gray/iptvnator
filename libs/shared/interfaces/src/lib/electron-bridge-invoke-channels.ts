@@ -28,6 +28,7 @@ import {
     WINDOW_TOGGLE_FULLSCREEN,
     WINDOW_TOGGLE_MAXIMIZE,
 } from './ipc-commands';
+import { M3U_SOURCE_PROBE } from './source-health';
 
 /**
  * Channel of every bridge method that forwards its arguments unchanged to
@@ -89,7 +90,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     updateSettings: 'SETTINGS_UPDATE',
     getAiSettings: 'GET_AI_SETTINGS',
     cancelSourceProbe: 'SOURCE_HEALTH_CANCEL',
-    probeM3uSource: 'M3U_SOURCE_PROBE',
+    probeM3uSource: M3U_SOURCE_PROBE,
     xtreamCancelSession: 'XTREAM_CANCEL_SESSION',
     dbCreatePlaylist: 'DB_CREATE_PLAYLIST',
     dbGetPlaylist: 'DB_GET_PLAYLIST',
