@@ -325,14 +325,23 @@
                             class="setting-item__control setting-item__control--stack"
                             (submit)="savePassword($event, passwordInput)"
                         >
-                            <mat-form-field appearance="outline">
-                                <mat-label>{{
+                            <app-field
+                                [label]="
                                     'HOSTED_SERVER.PHONE_PASSWORD_LABEL'
                                         | translate
-                                }}</mat-label>
+                                "
+                                [hint]="
+                                    'HOSTED_SERVER.PHONE_PASSWORD_LENGTH'
+                                        | translate
+                                            : {
+                                                  min: passwordMinLength,
+                                                  max: passwordMaxLength,
+                                              }
+                                "
+                            >
                                 <input
                                     #passwordInput
-                                    matInput
+                                    appFieldControl
                                     type="password"
                                     autocomplete="new-password"
                                     required
@@ -341,15 +350,7 @@
                                     [disabled]="passwordBusy()"
                                     data-test-id="hosted-browser-pairing-password"
                                 />
-                                <mat-hint>{{
-                                    'HOSTED_SERVER.PHONE_PASSWORD_LENGTH'
-                                        | translate
-                                            : {
-                                                  min: passwordMinLength,
-                                                  max: passwordMaxLength,
-                                              }
-                                }}</mat-hint>
-                            </mat-form-field>
+                            </app-field>
                             <div class="inline-actions">
                                 <button
                                     mat-flat-button

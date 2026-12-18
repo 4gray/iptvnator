@@ -823,7 +823,7 @@ describe('source server settings', () => {
             expect(component.urlControl.invalid).toBe(true);
             expect(component.token).toBe('keep-token');
             expect(
-                fixture.nativeElement.querySelector('mat-error').textContent
+                fixture.nativeElement.querySelector('.app-field__error').textContent
             ).toContain('SOURCE_SYNC.URL_INVALID');
         }
     );

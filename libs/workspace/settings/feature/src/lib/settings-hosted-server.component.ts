@@ -13,7 +13,10 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule } from '@ngx-translate/core';
@@ -86,7 +89,8 @@ class HostedServerDrafts {
         MatCheckboxModule,
         MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
+        FieldComponent,
+        FieldControlDirective,
         MatSelectModule,
         RadioGroupDirective,
         RadioOptionDirective,

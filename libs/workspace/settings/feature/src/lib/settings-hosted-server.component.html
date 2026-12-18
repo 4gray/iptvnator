@@ -129,31 +129,41 @@
                                 <div
                                     class="setting-item__control setting-item__control--stack"
                                 >
-                                    <mat-form-field appearance="outline">
-                                        <mat-label>{{
+                                    <app-field
+                                        #shareAddressField="appField"
+                                        [label]="
                                             'HOSTED_SERVER.NETWORK_ADDRESS'
                                                 | translate
-                                        }}</mat-label>
-                                        <mat-select
-                                            [value]="lanShareAddress()"
-                                            (selectionChange)="
-                                                lanShareAddress.set(
-                                                    $event.value
-                                                )
-                                            "
-                                            [disabled]="busy()"
-                                            data-test-id="hosted-server-share-address"
-                                        >
-                                            @for (
-                                                option of availableAddresses;
-                                                track option
-                                            ) {
-                                                <mat-option [value]="option">{{
-                                                    option
-                                                }}</mat-option>
-                                            }
-                                        </mat-select>
-                                    </mat-form-field>
+                                        "
+                                    >
+                                        <mat-form-field appearance="outline">
+                                            <mat-select
+                                                [aria-labelledby]="
+                                                    shareAddressField.labelId
+                                                "
+                                                [value]="lanShareAddress()"
+                                                (selectionChange)="
+                                                    lanShareAddress.set(
+                                                        $event.value
+                                                    )
+                                                "
+                                                [disabled]="busy()"
+                                                data-test-id="hosted-server-share-address"
+                                            >
+                                                @for (
+                                                    option of availableAddresses;
+                                                    track option
+                                                ) {
+                                                    <mat-option
+                                                        [value]="option"
+                                                        >{{
+                                                            option
+                                                        }}</mat-option
+                                                    >
+                                                }
+                                            </mat-select>
+                                        </mat-form-field>
+                                    </app-field>
                                     <button
                                         mat-flat-button
                                         type="button"
@@ -286,12 +296,13 @@
                         <div
                             class="setting-item__control setting-item__control--stack"
                         >
-                            <mat-form-field appearance="outline">
-                                <mat-label>{{
+                            <app-field
+                                [label]="
                                     'HOSTED_SERVER.HTTPS_ADDRESS' | translate
-                                }}</mat-label>
+                                "
+                            >
                                 <input
-                                    matInput
+                                    appFieldControl
                                     type="url"
                                     [ngModel]="origin()"
                                     (ngModelChange)="origin.set($event)"
@@ -299,15 +310,20 @@
                                     placeholder="https://library.example.test"
                                     data-test-id="hosted-https-origin"
                                 />
-                            </mat-form-field>
+                            </app-field>
                             @if (mode() === 'https') {
-                                <mat-form-field appearance="outline">
-                                    <mat-label>{{
+                                <app-field
+                                    [label]="
                                         'HOSTED_SERVER.CERTIFICATE_PATH'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                    [hint]="
+                                        'HOSTED_SERVER.CERTIFICATE_CHAIN_HINT'
+                                            | translate
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         [ngModel]="certificate()"
                                         (ngModelChange)="
                                             certificate.set($event)
@@ -317,7 +333,7 @@
                                     />
                                     <button
                                         mat-button
-                                        matSuffix
+                                        appFieldSuffix
                                         type="button"
                                         [disabled]="busy()"
                                         [attr.aria-label]="
@@ -331,11 +347,7 @@
                                                 | translate
                                         }}
                                     </button>
-                                    <mat-hint>{{
-                                        'HOSTED_SERVER.CERTIFICATE_CHAIN_HINT'
-                                            | translate
-                                    }}</mat-hint>
-                                </mat-form-field>
+                                </app-field>
                                 <input
                                     #certificateFile
                                     type="file"
@@ -348,12 +360,13 @@
                                         )
                                     "
                                 />
-                                <mat-form-field appearance="outline">
-                                    <mat-label>{{
+                                <app-field
+                                    [label]="
                                         'HOSTED_SERVER.KEY_PATH' | translate
-                                    }}</mat-label>
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         [ngModel]="key()"
                                         (ngModelChange)="key.set($event)"
                                         [disabled]="busy()"
@@ -361,7 +374,7 @@
                                     />
                                     <button
                                         mat-button
-                                        matSuffix
+                                        appFieldSuffix
                                         type="button"
                                         [disabled]="busy()"
                                         [attr.aria-label]="
@@ -374,7 +387,7 @@
                                                 | translate
                                         }}
                                     </button>
-                                </mat-form-field>
+                                </app-field>
                                 <input
                                     #keyFile
                                     type="file"
@@ -384,29 +397,36 @@
                                 />
                             }
                             @if (mode() === 'cloudflare') {
-                                <mat-form-field appearance="outline">
-                                    <mat-label>{{
-                                        'HOSTED_SERVER.ACCESS_TEAM' | translate
-                                    }}</mat-label>
-                                    <input
-                                        matInput
-                                        [ngModel]="team()"
-                                        (ngModelChange)="team.set($event)"
-                                        [disabled]="busy()"
-                                    />
-                                </mat-form-field>
-                                <mat-form-field appearance="outline">
-                                    <mat-label>{{
-                                        'HOSTED_SERVER.ACCESS_AUDIENCE'
-                                            | translate
-                                    }}</mat-label>
-                                    <input
-                                        matInput
-                                        [ngModel]="audience()"
-                                        (ngModelChange)="audience.set($event)"
-                                        [disabled]="busy()"
-                                    />
-                                </mat-form-field>
+                                <div class="app-field-row">
+                                    <app-field
+                                        [label]="
+                                            'HOSTED_SERVER.ACCESS_TEAM'
+                                                | translate
+                                        "
+                                    >
+                                        <input
+                                            appFieldControl
+                                            [ngModel]="team()"
+                                            (ngModelChange)="team.set($event)"
+                                            [disabled]="busy()"
+                                        />
+                                    </app-field>
+                                    <app-field
+                                        [label]="
+                                            'HOSTED_SERVER.ACCESS_AUDIENCE'
+                                                | translate
+                                        "
+                                    >
+                                        <input
+                                            appFieldControl
+                                            [ngModel]="audience()"
+                                            (ngModelChange)="
+                                                audience.set($event)
+                                            "
+                                            [disabled]="busy()"
+                                        />
+                                    </app-field>
+                                </div>
                             }
                         </div>
                     </div>
@@ -429,26 +449,27 @@
                                 }}
                             </mat-checkbox>
                             @if (managed()) {
-                                <mat-form-field appearance="outline">
-                                    <mat-label>{{
+                                <app-field
+                                    [label]="
                                         'HOSTED_SERVER.CLOUDFLARE_TOKEN'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                    [hint]="
+                                        connector()?.savedToken
+                                            ? ('HOSTED_SERVER.CLOUDFLARE_TOKEN_SAVED'
+                                              | translate)
+                                            : null
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         type="password"
                                         autocomplete="off"
                                         [ngModel]="token()"
                                         (ngModelChange)="token.set($event)"
                                         [disabled]="busy()"
                                     />
-                                    @if (connector()?.savedToken) {
-                                        <mat-hint>{{
-                                            'HOSTED_SERVER.CLOUDFLARE_TOKEN_SAVED'
-                                                | translate
-                                        }}</mat-hint>
-                                    }
-                                </mat-form-field>
+                                </app-field>
                             }
                             @if (connector()?.savedToken) {
                                 <button

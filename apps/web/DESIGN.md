@@ -159,6 +159,12 @@ components:
     backgroundColor: "{colors.widget-graphite}"
     textColor: "{colors.heading-mist}"
     rounded: "{rounded.lg}"
+  # app-field: the chosen text field; other forms are migrating from input-outlined.
+  input-compact:
+    textColor: "{colors.heading-mist}"
+    rounded: "{rounded.lg}"
+    padding: "0 10px"
+    height: "36px"
   menu-panel:
     backgroundColor: "{colors.widget-graphite}"
     rounded: "{rounded.lg}"
