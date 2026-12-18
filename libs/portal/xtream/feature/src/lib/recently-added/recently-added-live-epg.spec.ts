@@ -166,4 +166,49 @@ describe('RecentlyAddedLiveEpg', () => {
         epg.setVisible([channel]);
         expect(tick()?.staleEntries.map((e) => e.streamId)).toEqual([7]);
     });
+
+    it('ignores answers for another account or a channel off screen', () => {
+        epg.setVisible([channel]);
+        queue.isResultFor.mockReturnValueOnce(false);
+        answer([programme('Elsewhere', T0 - MINUTE, T0 + MINUTE)]);
+        expect(epg.view(channel)).toMatchObject({ pending: true });
+
+        results.next({
+            streamId: 99,
+            items: [programme('Other', T0 - MINUTE, T0 + MINUTE)],
+        } as unknown as EpgQueueResult);
+        expect(epg.view(channel)).toMatchObject({ pending: true });
+    });
+
+    it('starts over when another source opens', () => {
+        const store = TestBed.inject(XtreamStore) as unknown as {
+            currentPlaylist: ReturnType<typeof signal<Record<string, string>>>;
+        };
+        epg.setVisible([channel]);
+        answer([programme('Morning Desk', T0 - MINUTE, T0 + MINUTE)]);
+        cache.clear();
+
+        store.currentPlaylist.set({
+            id: 'playlist-2',
+            serverUrl: 'http://other.test',
+            username: 'demo',
+            password: 'demo',
+        });
+        epg.setVisible([channel]);
+
+        expect(epg.view(channel)).toMatchObject({
+            nowTitle: null,
+            pending: true,
+        });
+    });
+
+    it('shows nothing for a channel without a stream id', () => {
+        const nameless = { name: 'No id' } as unknown as RecentlyAddedItem;
+        epg.setVisible([nameless]);
+        expect(epg.view(nameless)).toMatchObject({
+            pending: false,
+            onAir: false,
+        });
+        expect(tick()).toBeNull();
+    });
 });

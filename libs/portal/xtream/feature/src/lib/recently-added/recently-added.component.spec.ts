@@ -446,4 +446,45 @@ describe('RecentlyAddedComponent', () => {
             expect.objectContaining({ xtream_id: 2 }),
         ]);
     });
+
+    it('asks the guide only for the channel cards on screen', () => {
+        let report: (entries: unknown[]) => void = () => undefined;
+        const disconnect = jest.fn();
+        const original = (globalThis as { IntersectionObserver?: unknown })
+            .IntersectionObserver;
+        (
+            globalThis as { IntersectionObserver?: unknown }
+        ).IntersectionObserver = class {
+            constructor(callback: (entries: unknown[]) => void) {
+                report = callback;
+            }
+            observe = jest.fn();
+            disconnect = disconnect;
+        };
+        try {
+            const liveEpg = TestBed.inject(RecentlyAddedLiveEpg) as unknown as {
+                setVisible: jest.Mock;
+            };
+            store.liveStreams.set([createItem(1), createItem(2)]);
+            TestBed.runInInjectionContext(() => new RecentlyAddedComponent());
+            TestBed.tick();
+
+            const card = (id: number) => ({
+                dataset: { streamId: String(id) },
+            });
+            report([
+                { target: card(2), isIntersecting: true },
+                { target: card(1), isIntersecting: false },
+            ]);
+
+            expect(liveEpg.setVisible).toHaveBeenLastCalledWith([
+                expect.objectContaining({ xtream_id: 2 }),
+            ]);
+            expect(disconnect).toHaveBeenCalled();
+        } finally {
+            (
+                globalThis as { IntersectionObserver?: unknown }
+            ).IntersectionObserver = original;
+        }
+    });
 });
