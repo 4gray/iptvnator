@@ -106,19 +106,11 @@ describe('EpgEvents', () => {
                 }),
             });
             const result = await checkEpgFreshness(['shared-source'], 12);
-            expect(result).toEqual(
-                state === 'fresh'
-                    ? {
-                          freshUrls: ['shared-source'],
-                          staleUrls: [],
-                          oldestProgrammeStartByUrl: {},
-                      }
-                    : {
-                          freshUrls: [],
-                          staleUrls: ['shared-source'],
-                          oldestProgrammeStartByUrl: {},
-                      }
-            );
+            expect(result).toEqual({
+                freshUrls: state === 'fresh' ? ['shared-source'] : [],
+                staleUrls: state === 'fresh' ? [] : ['shared-source'],
+                oldestProgrammeStartByUrl: {},
+            });
         }
     );
 
