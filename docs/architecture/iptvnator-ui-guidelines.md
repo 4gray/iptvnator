@@ -549,6 +549,38 @@ context panels and the Favorites sidebar) or `border-box` (live-layout and
 groups rails); starting from the border box widened a padded `content-box`
 host by its padding and border on the first move.
 
+## Headings And Landmarks
+
+Screen reader users move by headings and landmarks, so every screen offers the
+same outline (UI-45):
+
+- Exactly one `<h1>` names the current screen: the Settings section title,
+  `.category-title` in catalogs and live lists, `.collection-title` in
+  Favorites and Recently viewed, the item's title on a detail page. Promote
+  the visible title; the tag never sets the size, so give the title its own
+  type, weight and margin.
+- A `.visually-hidden` `<h1>` is for a screen with no visible title only: the
+  dashboard, a live page whose title is folded into the category dropdown or
+  whose panel is hidden, the open programme guide, a list still loading.
+- Where a detail opens beside or over its list, the list's title steps down or
+  leaves. The M3U channel list takes `pageHeading`, which the player turns off
+  while a movie's detail is open. In a detail's watch state the hero is hidden
+  and the inline player's title is the `<h1>`.
+- Levels never skip on the way down. Panel titles ("Movie categories",
+  "Settings") and section headers are `<h2>`, episodes `<h3>`.
+- Repeated items are not headings: settings row titles and cover-card titles
+  are styled blocks. A card is a button, and a button's content has no
+  structure of its own.
+- Every `nav` and `aside` has its own translated `aria-label`. The rail's link
+  groups take a required `label`; the context panel takes `panelLabel`, the
+  same text as the drawer button that opens it. The shell owns the only
+  `<main>`.
+
+`page-headings.e2e.ts` (Electron) walks the M3U, Xtream, Stalker, collection
+and Settings screens, counts the main headings and runs axe's
+`page-has-heading-one`, `heading-order` and `landmark-unique`. Add a new route
+to it.
+
 ## Keyboard Focus
 
 - **Always a ring for the keyboard, none for the pointer.**
@@ -863,6 +895,43 @@ remain local when the meaning is explicit.
   ways). The window also renders one programme past each edge: a long
   programme partly on screen at the edge does not scroll when focused, and
   its neighbour must already be in the DOM.
+
+### EPG programme actions
+
+A programme in the timeline (`.epg-timeline__block`), the list
+(`app-epg-list-view-row`) and the guide grid (`.epg-guide-row__block`) is a
+plain container with sibling controls, like a
+[Sources row](#source-row-keyboard-access). Never give the container a
+`role="button"`, a `tabindex` or Enter/Space handlers: Watch and Details would
+sit inside a button.
+
+- The main action is one real `<button>` (`.epg-timeline__block-main`,
+  `.main`, `.epg-guide-row__card`) around the programme's text. Its native
+  click bubbles to the container, whose click handler keeps the whole card
+  usable with the pointer; Watch and Details stop propagation.
+- The button takes its name from that text, so it contains the time and title
+  on screen. Only blocks too small for text set an `aria-label`. The wide
+  timeline block and the list row hide their description preview from the name
+  (`aria-hidden`); Details has the full text.
+- The container draws the button's focus ring through `:has()`, and the
+  timeline shows Watch while one of the block's controls has keyboard focus.
+  At rest Watch is transparent and out of the flow, never `display: none`,
+  which Tab would skip. Starting catch-up removes a finished programme's
+  Watch, so its focus moves to the main button first.
+- A `narrow` timeline block has no room for Details, so it shows only while it
+  has keyboard focus itself, over the title, with an inset ring. A `micro` block (under 30 px) has just the
+  main button; zooming in brings the rest.
+- A guide card answers Space like the grid's Enter: switch and close. Its
+  click opens the programme dialog, and so does I.
+- Space stays inside the EPG, with or without a modifier (a raw `keydown`
+  checks `key === ' '`; `keydown.space` matches only a bare Space), because
+  the embedded MPV shortcuts listen on the document and do not skip buttons.
+- The panel's collapse toggle keeps the channel and programme in its name: the
+  action's label sits on the arrow (`role="img"`), not on the button.
+
+`epg-accessibility.e2e.ts` (Electron) runs axe's `nested-interactive` over all
+three views and `label-content-name-mismatch` over the timeline and the list,
+and operates a timeline programme from the keyboard.
 
 ### Collapsible Live Sidebar
 
@@ -1436,7 +1505,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   and rows stack under 600px of pane width. Keep `data-setting-id` on every row: settings search and the
   command palette reveal rows by it, and the registry spec checks the index
   against the templates.
-- No page adds its own `<h1>` or page header. Form-heavy pages
+- The section title is the page's `<h1>` and the card titles (and the About
+  page's Support card) are its `<h2>`s;
+  a row title is a `<div class="setting-item__title">`, not a heading (see
+  [Headings And Landmarks](#headings-and-landmarks)). Form-heavy pages
   (Connectivity) use the same rows: fields stack full width in a
   `.setting-item--full-control` row with a `.setting-item__control--stack`
   column, button rows use `.inline-actions`, and status lines sit in a
@@ -1875,6 +1947,9 @@ button. There is no illustration, glow or gradient, and the entrance is a
 - An `error` or `offline` state whose caller can load again sets `retryable`
   and handles `retry`: Retry then leads. The Stalker category list, the
   catalog, search, the Xtream content gate and the EPG timeline all do.
+- `headingLevel` is 2 by default in both sizes, which never skips a level
+  under the screen's `<h1>`. Pass 3 or 4 below a section heading, and 1 only
+  where the state is the whole screen and nothing else names it.
 - `appStateIcon` replaces the tile (the first-run glyph); the default slot
   takes extra content under the actions (source-type links, the source
   error's Home and Delete). A host that must fit a short area sets

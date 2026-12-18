@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Аднавіць паказ"
         },
         "SHELL": {
+            "RAIL_LABEL": "Бакавая панэль праграмы",
+            "RAIL_MAIN_NAVIGATION": "Асноўная навігацыя",
+            "RAIL_SOURCE_SECTIONS": "Раздзелы крыніцы",
+            "RAIL_SOURCE_TOOLS": "Інструменты крыніцы",
             "RAIL_DASHBOARD": "Панэль",
             "RAIL_SOURCES": "Крыніцы",
             "RAIL_GLOBAL_FAVORITES": "Выбранае",

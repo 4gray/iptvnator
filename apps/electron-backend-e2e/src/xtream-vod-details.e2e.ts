@@ -184,9 +184,7 @@ for (const theme of ['light', 'dark']) {
             ]) {
                 await page.locator('app-grid-list mat-card').first().click();
                 const shell = page.locator('app-portal-detail-shell');
-                await expect(
-                    shell.getByRole('heading', { level: 1 })
-                ).toBeVisible();
+                await expect(shell.locator('.details__title')).toBeVisible();
                 const button = shell.locator(`[data-testid="${action}"]`);
                 await button.focus();
                 await button.hover();

@@ -1384,7 +1384,7 @@ export function channelItemByTitle(page: Page, title: string): Locator {
 
 export function contentCardByTitle(page: Page, title: string): Locator {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });
@@ -2341,7 +2341,7 @@ async function isButtonToggleSelected(toggle: Locator): Promise<boolean> {
 
 async function visibleContentCardTitles(page: Page): Promise<string[]> {
     return page
-        .locator('app-content-card h3')
+        .locator('app-content-card .card-title')
         .allInnerTexts()
         .then((titles) => titles.map((title) => title.trim()).filter(Boolean));
 }

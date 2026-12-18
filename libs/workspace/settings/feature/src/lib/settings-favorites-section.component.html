@@ -4,9 +4,9 @@
     data-test-id="favorites-sync-settings"
 >
     <div class="settings-section__header">
-        <h3 id="favorites-sync-title">
+        <h2 id="favorites-sync-title">
             {{ 'FAVORITES_SYNC.TITLE' | translate }}
-        </h3>
+        </h2>
     </div>
     <p class="settings-section__desc">
         {{ 'FAVORITES_SYNC.SHARED_HINT' | translate }}
@@ -119,7 +119,9 @@
                         [attr.aria-label]="conflictTitle(entry)"
                     >
                         <div class="setting-item__meta">
-                            <h4>{{ conflictTitle(entry) }}</h4>
+                            <div class="setting-item__title">
+                                {{ conflictTitle(entry) }}
+                            </div>
                             <p>
                                 {{
                                     favorites.sourceTitle(

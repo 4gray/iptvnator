@@ -27,9 +27,9 @@
         </button>
     }
     <div class="category-meta">
-        <h2 class="category-title">
+        <h1 class="category-title">
             {{ 'CHANNELS.ALL_CHANNELS' | translate }}
-        </h2>
+        </h1>
         @if (!loading() && filteredChannels().length > 0) {
             <span class="category-subtitle">{{
                 filteredChannels().length

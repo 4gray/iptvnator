@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Odtwórz pokaz"
         },
         "SHELL": {
+            "RAIL_LABEL": "Pasek boczny aplikacji",
+            "RAIL_MAIN_NAVIGATION": "Nawigacja główna",
+            "RAIL_SOURCE_SECTIONS": "Sekcje źródła",
+            "RAIL_SOURCE_TOOLS": "Narzędzia źródła",
             "RAIL_DASHBOARD": "Pulpit",
             "RAIL_SOURCES": "Źródła",
             "RAIL_GLOBAL_FAVORITES": "Ulubione",

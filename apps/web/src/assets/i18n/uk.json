@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Відновити слайдшоу"
         },
         "SHELL": {
+            "RAIL_LABEL": "Бічна панель застосунку",
+            "RAIL_MAIN_NAVIGATION": "Основна навігація",
+            "RAIL_SOURCE_SECTIONS": "Розділи джерела",
+            "RAIL_SOURCE_TOOLS": "Інструменти джерела",
             "RAIL_DASHBOARD": "Домівка",
             "RAIL_SOURCES": "Джерела",
             "RAIL_GLOBAL_FAVORITES": "Вподобання",

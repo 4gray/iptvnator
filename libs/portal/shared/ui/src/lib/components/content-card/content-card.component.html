@@ -68,7 +68,9 @@
 
         @if (!postersOnly()) {
             <div class="card-info">
-                <h3>{{ title() }}</h3>
+                <!-- Not a heading: role="button" hides the semantics of
+                     its children, and the card is named by its label. -->
+                <div class="card-title">{{ title() }}</div>
                 @if (statusLabel()) {
                     <p class="date-info" data-testid="favorite-catalog-status">
                         {{ statusLabel() }}

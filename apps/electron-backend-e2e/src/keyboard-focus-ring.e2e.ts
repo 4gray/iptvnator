@@ -648,18 +648,18 @@ test.describe('Keyboard focus ring', () => {
                 report['sources list (dark)'].map((stop) => stop.label)
             ).toContain('Source actions');
 
-            // The live EPG list: its rows are Tab stops (`role="button"`)
-            // with their own inset ring, then the row's info button.
+            // The live EPG list: each row's main button is a Tab stop whose
+            // inset ring the row draws, then the row's info button.
             const guide = await openLiveEpgList(page, request);
             await walk(
                 'epg list',
                 guide,
-                guide.locator('app-epg-list-view-row').first(),
+                guide.locator('app-epg-list-view-row .main').first(),
                 4
             );
             expect(
                 report['epg list (dark)'].map((stop) => stop.element)
-            ).toContainEqual(expect.stringMatching(/^app-epg-list-view-row\b/));
+            ).toContainEqual(expect.stringMatching(/^button\.main$/));
 
             // Settings: the section navigation, then the first page's
             // controls (selects, switches, the theme switcher).

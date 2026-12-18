@@ -101,6 +101,11 @@ export class AllChannelsViewComponent {
      * applies.
      */
     readonly showHeader = input(true);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
 
     /** EPG map for channel enrichment */
     readonly channelEpgMap = input.required<Map<string, EpgProgram | null>>();

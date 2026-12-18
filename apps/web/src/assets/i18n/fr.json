@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Lancer le diaporama"
         },
         "SHELL": {
+            "RAIL_LABEL": "Barre latérale de l’application",
+            "RAIL_MAIN_NAVIGATION": "Navigation principale",
+            "RAIL_SOURCE_SECTIONS": "Sections de la source",
+            "RAIL_SOURCE_TOOLS": "Outils de la source",
             "RAIL_DASHBOARD": "Tableau de bord",
             "RAIL_SOURCES": "Sources",
             "RAIL_GLOBAL_FAVORITES": "Favoris",

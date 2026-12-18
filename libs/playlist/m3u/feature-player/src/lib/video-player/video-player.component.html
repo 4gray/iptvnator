@@ -4,7 +4,12 @@
     `resetActiveChannel()` — that clears the active channel the guide itself
     needs, so the guide would close again the moment it opened. `inert` keeps
     the hidden rail out of the tab order and away from assistive technology.
+    The list's title, the page's h1, is inert with it, so the guide brings its
+    own.
 -->
+@if (guideOpen()) {
+    <h1 class="visually-hidden">{{ 'EPG.GUIDE.TITLE' | translate }}</h1>
+}
 <div
     class="sidebar"
     [class.sidebar-collapsed]="isSidebarCollapsed()"
@@ -38,6 +43,7 @@
             [channels]="(channels$ | async)!"
             [channelsLoading]="channelsLoading()"
             [activeView]="activeView()"
+            [pageHeading]="!showMovieDetail()"
             [sidebarWidth]="sidebarWidth()"
             (sidebarWidthRequested)="onGroupedSidebarWidthRequested($event)"
             (sidebarWidthRequestEnded)="
@@ -47,11 +53,33 @@
             (selectedGroupChange)="onSidebarGroupSelected($event)"
         />
     } @loading {
+        <!-- Until the channel list's bundle loads, its title is not there. -->
+        @if (!showMovieDetail()) {
+            <h1 class="visually-hidden">
+                {{
+                    (activeView() === 'groups'
+                        ? 'CHANNELS.GROUPS'
+                        : 'CHANNELS.ALL_CHANNELS'
+                    ) | translate
+                }}
+            </h1>
+        }
         <app-channel-list-loading-state
             [view]="activeView()"
             [showEpg]="supportsEpg"
         />
     } @placeholder {
+        <!-- Until the channel list's bundle loads, its title is not there. -->
+        @if (!showMovieDetail()) {
+            <h1 class="visually-hidden">
+                {{
+                    (activeView() === 'groups'
+                        ? 'CHANNELS.GROUPS'
+                        : 'CHANNELS.ALL_CHANNELS'
+                    ) | translate
+                }}
+            </h1>
+        }
         <app-channel-list-loading-state
             [view]="activeView()"
             [showEpg]="supportsEpg"

@@ -2,9 +2,9 @@
     <section class="settings-section" aria-labelledby="hosted-server-title">
         <div class="settings-card">
             <div class="settings-card__head">
-                <h3 id="hosted-server-title">
+                <h2 id="hosted-server-title">
                     {{ 'HOSTED_SERVER.TITLE' | translate }}
-                </h3>
+                </h2>
                 <app-settings-sync-status
                     [state]="status().state"
                     [stateKey]="statusLabel()"
@@ -71,9 +71,12 @@
                 @if (endpoint(); as address) {
                     <div class="setting-item">
                         <div class="setting-item__meta">
-                            <h4 data-test-id="hosted-server-active-mode">
+                            <div
+                                class="setting-item__title"
+                                data-test-id="hosted-server-active-mode"
+                            >
                                 {{ accessModeLabel() | translate }}
-                            </h4>
+                            </div>
                             <p>
                                 <code
                                     class="server-value"
@@ -95,9 +98,12 @@
                 } @else {
                     <div class="setting-item setting-item--full-control">
                         <div class="setting-item__meta">
-                            <h4 data-test-id="hosted-server-active-mode">
+                            <div
+                                class="setting-item__title"
+                                data-test-id="hosted-server-active-mode"
+                            >
                                 {{ accessModeLabel() | translate }}
-                            </h4>
+                            </div>
                             @if (!availableAddresses.length) {
                                 <p>
                                     {{ 'HOSTED_SERVER.NO_ADDRESS' | translate }}
@@ -193,9 +199,12 @@
             } @else {
                 <div class="setting-item">
                     <div class="setting-item__meta">
-                        <h4 id="hosted-server-mode-label">
+                        <div
+                            class="setting-item__title"
+                            id="hosted-server-mode-label"
+                        >
                             {{ 'HOSTED_SERVER.MODE' | translate }}
-                        </h4>
+                        </div>
                     </div>
                     <div class="setting-item__control">
                         <div

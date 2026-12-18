@@ -4,7 +4,9 @@
     data-test-id="activity-sync-settings"
 >
     <div class="settings-section__header">
-        <h3 id="activity-sync-title">{{ 'ACTIVITY_SYNC.TITLE' | translate }}</h3>
+        <h2 id="activity-sync-title">
+            {{ 'ACTIVITY_SYNC.TITLE' | translate }}
+        </h2>
     </div>
     <p class="settings-section__desc">
         {{ 'ACTIVITY_SYNC.SHARED_HINT' | translate }}
@@ -111,13 +113,13 @@
                         data-test-id="activity-conflict"
                     >
                         <div class="setting-item__meta">
-                            <h4>
+                            <div class="setting-item__title">
                                 {{ 'ACTIVITY_SYNC.CONFLICT' | translate }} ·
                                 {{
                                     conflict.record.position?.activityTitle ??
                                         ''
                                 }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     conflict.record.position?.seasonNumber
