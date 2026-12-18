@@ -7,6 +7,7 @@ import {
 } from './epg-local-source-authorizer';
 import {
     ElectronBridgeCurrentProgramsOptions,
+    ElectronBridgeEpgChannelListResult,
     ElectronBridgeEpgGuideWindow,
     ElectronBridgeEpgLookupOptions,
     ElectronBridgeTrustOptions,
@@ -30,6 +31,7 @@ import {
     resolveChannelIds,
     resolveChannelIdsStrict,
 } from './epg-mapping.service';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 /**
  * EPG Events Handler
@@ -42,7 +44,7 @@ export default class EpgEvents {
      * Bootstrap EPG events
      */
     static bootstrapEpgEvents(): Electron.IpcMain {
-        ipcMain.handle('EPG_SET_ENABLED', (_event, enabled: boolean) =>
+        handleBridgeInvoke(ipcMain, 'setEpgEnabled', (_event, enabled) =>
             epgWorkerService.setEnabled(enabled !== false)
         );
         ipcMain.handle(
@@ -97,7 +99,7 @@ export default class EpgEvents {
             }
         );
 
-        ipcMain.handle('EPG_GET_CHANNELS', async () => {
+        handleBridgeInvoke(ipcMain, 'getEpgChannels', async () => {
             return this.handleGetAllChannels();
         });
 
@@ -117,18 +119,14 @@ export default class EpgEvents {
             }
         );
 
-        ipcMain.handle(
-            'EPG_GET_PROGRAMS_FOR_CHANNELS',
-            async (_event, args: ElectronBridgeEpgGuideWindow) => {
-                return this.handleGetGuidePrograms(args);
-            }
+        handleBridgeInvoke(
+            ipcMain,
+            'getEpgProgramsForChannels',
+            (_event, args) => this.handleGetGuidePrograms(args)
         );
 
-        ipcMain.handle(
-            'EPG_GET_PROGRAM_COVERAGE',
-            async (_event, args: ElectronBridgeEpgGuideWindow) => {
-                return this.handleGetGuideCoverage(args);
-            }
+        handleBridgeInvoke(ipcMain, 'getEpgProgramCoverage', (_event, args) =>
+            this.handleGetGuideCoverage(args)
         );
 
         ipcMain.handle(
@@ -174,7 +172,7 @@ export default class EpgEvents {
                 promptForLocalEpgSource
             );
 
-        ipcMain.handle('EPG_OPEN_FILE_DIALOG', async () => {
+        handleBridgeInvoke(ipcMain, 'openEpgFileDialog', async () => {
             const filePath = await this.pickEpgSourceFile();
             if (filePath) {
                 epgWorkerService.localSourceAuthorizer.authorize(filePath);
@@ -182,7 +180,7 @@ export default class EpgEvents {
             return filePath;
         });
 
-        ipcMain.handle('EPG_CLEAR_ALL', async () => {
+        handleBridgeInvoke(ipcMain, 'clearEpgData', async () => {
             await this.clearEpgData();
             return { success: true };
         });
@@ -311,10 +309,7 @@ export default class EpgEvents {
         );
     }
 
-    private static async handleGetAllChannels(): Promise<{
-        channels: Array<{ id: string; displayName: string }>;
-        programs: never[];
-    }> {
+    private static async handleGetAllChannels(): Promise<ElectronBridgeEpgChannelListResult> {
         return epgQueryService.getAllChannels();
     }
 
