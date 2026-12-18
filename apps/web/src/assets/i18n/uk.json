@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "Імпорт {{type}}: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Зупинити синхронізацію",
             "XTREAM_IMPORT_CANCELLING": "Зупинка синхронізації...",
+            "CATALOG_SYNC_TITLE": "Синхронізація каталогу",
+            "CATALOG_SYNC_STATUS": "Готові розділи вже відкриті. Решта завантажується у фоні.",
+            "CATALOG_SYNC_ARIA": "Синхронізація каталогу: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "У черзі",
+            "CATALOG_SYNC_DONE": "Готово",
+            "CATALOG_SYNC_LOADING": "Завантаження…",
+            "CATALOG_SYNC_COUNT": "{{current}} з {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Шукати в усіх джерелах",
                 "GLOBAL_SEARCH_DESCRIPTION": "Відкрити глобальний пошук",

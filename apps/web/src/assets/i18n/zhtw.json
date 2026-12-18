@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "已匯入 {{type}}：{{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "停止同步",
             "XTREAM_IMPORT_CANCELLING": "正在停止同步...",
+            "CATALOG_SYNC_TITLE": "正在同步目錄",
+            "CATALOG_SYNC_STATUS": "已就緒的分區已開啟，其餘內容在背景載入。",
+            "CATALOG_SYNC_ARIA": "目錄同步：{{percent}}%",
+            "CATALOG_SYNC_QUEUED": "排隊中",
+            "CATALOG_SYNC_DONE": "完成",
+            "CATALOG_SYNC_LOADING": "載入中…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜尋所有來源",
                 "GLOBAL_SEARCH_DESCRIPTION": "開啟全域搜尋",

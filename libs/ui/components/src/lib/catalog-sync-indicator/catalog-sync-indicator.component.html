@@ -1,0 +1,97 @@
+<button
+    type="button"
+    class="catalog-sync__trigger"
+    mat-icon-button
+    cdkOverlayOrigin
+    #trigger="cdkOverlayOrigin"
+    data-test-id="catalog-sync-indicator"
+    aria-haspopup="dialog"
+    [class.is-open]="isOpen()"
+    [attr.aria-expanded]="isOpen()"
+    [attr.aria-label]="view().ariaLabel"
+    [matTooltip]="view().title"
+    [matTooltipDisabled]="isOpen()"
+    (click)="toggle()"
+>
+    <svg class="catalog-sync__ring" viewBox="0 0 24 24" aria-hidden="true">
+        <circle
+            class="catalog-sync__ring-track"
+            cx="12"
+            cy="12"
+            [attr.r]="ringRadius"
+        />
+        <circle
+            class="catalog-sync__ring-arc"
+            cx="12"
+            cy="12"
+            [attr.r]="ringRadius"
+            [attr.stroke-dasharray]="ringCircumference"
+            [attr.stroke-dashoffset]="ringOffset()"
+        />
+    </svg>
+</button>
+
+<!-- CDK Overlay rather than MatMenu: the panel reports status, it holds no
+     menu items. -->
+<ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="trigger"
+    [cdkConnectedOverlayOpen]="isOpen()"
+    [cdkConnectedOverlayHasBackdrop]="true"
+    cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+    [cdkConnectedOverlayPositions]="overlayPositions"
+    [cdkConnectedOverlayViewportMargin]="12"
+    (backdropClick)="close()"
+    (detach)="close()"
+    (overlayKeydown)="onOverlayKeydown($event)"
+>
+    <div
+        class="catalog-sync__panel"
+        role="dialog"
+        data-test-id="catalog-sync-panel"
+        [attr.aria-label]="view().title"
+    >
+        <h3 class="catalog-sync__title">{{ view().title }}</h3>
+        <p class="catalog-sync__status">{{ view().status }}</p>
+        <ul class="catalog-sync__rows" role="status" aria-live="polite">
+            @for (row of view().rows; track row.id) {
+                <li
+                    class="catalog-sync__row"
+                    [class.is-done]="row.state === 'done'"
+                    [class.is-queued]="row.state === 'queued'"
+                    [attr.data-test-id]="'catalog-sync-row-' + row.id"
+                    [attr.data-state]="row.state"
+                >
+                    <span class="catalog-sync__row-label">{{ row.label }}</span>
+                    <span class="catalog-sync__row-track" aria-hidden="true">
+                        <span
+                            class="catalog-sync__row-fill"
+                            [style.width.%]="
+                                row.state === 'done' ? 100 : (row.percent ?? 0)
+                            "
+                        ></span>
+                    </span>
+                    <span class="catalog-sync__row-detail">
+                        @if (row.state === 'done') {
+                            <mat-icon aria-hidden="true">check</mat-icon>
+                        }
+                        {{ row.detail }}
+                    </span>
+                </li>
+            }
+        </ul>
+        @if (view().actionLabel; as actionLabel) {
+            <div class="catalog-sync__footer">
+                <button
+                    type="button"
+                    class="catalog-sync__action"
+                    data-test-id="catalog-sync-action"
+                    [disabled]="view().actionDisabled"
+                    (click)="actionRequested.emit()"
+                >
+                    {{ actionLabel }}
+                </button>
+            </div>
+        }
+    </div>
+</ng-template>

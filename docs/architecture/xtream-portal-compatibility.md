@@ -88,6 +88,20 @@ state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
 
+While a session imports, the workspace shell blocks only what waits for it.
+A Live TV, Movies or Series section is covered until its own entry in
+`contentLoadStateByType` is `ready`; Search and Recently added read every type
+and stay covered until the session ends. The import overlay is rendered inside
+the content frame (`contained`), so the rail, header and context panel remain
+usable. Refresh preparation removes the saved catalog and still covers the
+whole window. The remaining types are reported by the header sync indicator
+(`app-catalog-sync-indicator` from `@iptvnator/ui/components`), which
+`WorkspaceShellXtreamImportService.catalogSyncView` feeds with one row per
+enabled type. The view is `null`, and the indicator absent, unless a remote
+import is running; a warm open that only reads the saved catalog never shows
+it. `CatalogSyncView` carries localized strings only, so other providers can
+publish the same model.
+
 Persisted Xtream identity is playlist-scoped and content-type-aware:
 `playlist_id + content.type + xtream_id`. Mixed collection keys likewise
 include type plus provider ID because live, movie, and series IDs can collide.

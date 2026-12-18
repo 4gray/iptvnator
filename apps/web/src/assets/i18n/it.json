@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} importati: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Interrompi sincronizzazione",
             "XTREAM_IMPORT_CANCELLING": "Interruzione sincronizzazione...",
+            "CATALOG_SYNC_TITLE": "Sincronizzazione del catalogo",
+            "CATALOG_SYNC_STATUS": "Le sezioni pronte sono già aperte. Il resto si carica in background.",
+            "CATALOG_SYNC_ARIA": "Sincronizzazione del catalogo: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "In coda",
+            "CATALOG_SYNC_DONE": "Fatto",
+            "CATALOG_SYNC_LOADING": "Caricamento…",
+            "CATALOG_SYNC_COUNT": "{{current}} di {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Cerca in tutte le sorgenti",
                 "GLOBAL_SEARCH_DESCRIPTION": "Apri ricerca globale",

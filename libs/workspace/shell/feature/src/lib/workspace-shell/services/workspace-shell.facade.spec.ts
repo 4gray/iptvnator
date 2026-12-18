@@ -52,6 +52,12 @@ class MockXtreamStore {
     readonly isCancellingImport = signal(false);
     readonly contentInitBlockReason = signal(null);
     readonly activeImportSessionId = signal<string | null>(null);
+    readonly contentLoadStateByType = signal({
+        live: 'loading',
+        vod: 'loading',
+        series: 'loading',
+    });
+    readonly currentPlaylist = signal<unknown>(null);
     readonly currentImportPhase = signal<string | null>(null);
     readonly activeImportContentType = signal<'live' | 'vod' | 'series' | null>(
         null

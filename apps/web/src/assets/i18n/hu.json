@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}}: {{current}} / {{total}} elem importálva",
             "XTREAM_IMPORT_CANCEL": "Szinkronizálás leállítása",
             "XTREAM_IMPORT_CANCELLING": "Szinkronizálás leállítása…",
+            "CATALOG_SYNC_TITLE": "Katalógus szinkronizálása",
+            "CATALOG_SYNC_STATUS": "A kész szakaszok már megnyíltak. A többi a háttérben töltődik.",
+            "CATALOG_SYNC_ARIA": "Katalógus szinkronizálása: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "Sorban áll",
+            "CATALOG_SYNC_DONE": "Kész",
+            "CATALOG_SYNC_LOADING": "Betöltés…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Keresés az összes forrásban",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globális keresés megnyitása",

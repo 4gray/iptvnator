@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} 가져오는 중: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "동기화 중지",
             "XTREAM_IMPORT_CANCELLING": "동기화를 중지하는 중...",
+            "CATALOG_SYNC_TITLE": "카탈로그 동기화 중",
+            "CATALOG_SYNC_STATUS": "준비된 섹션은 이미 열려 있습니다. 나머지는 백그라운드에서 불러옵니다.",
+            "CATALOG_SYNC_ARIA": "카탈로그 동기화: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "대기 중",
+            "CATALOG_SYNC_DONE": "완료",
+            "CATALOG_SYNC_LOADING": "불러오는 중…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "모든 소스 검색",
                 "GLOBAL_SEARCH_DESCRIPTION": "전역 검색 열기",

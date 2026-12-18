@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} مستوردة: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "وقف المزامنة",
             "XTREAM_IMPORT_CANCELLING": "جاري وقف المزامنة...",
+            "CATALOG_SYNC_TITLE": "مزامنة الكتالوج",
+            "CATALOG_SYNC_STATUS": "الأقسام الواجدة محلولة. الباقي كيتشارجا فالخلفية.",
+            "CATALOG_SYNC_ARIA": "مزامنة الكتالوج: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "فالانتظار",
+            "CATALOG_SYNC_DONE": "تم",
+            "CATALOG_SYNC_LOADING": "كيتشارجا…",
+            "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "قلب فكل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "حل البحث العام",

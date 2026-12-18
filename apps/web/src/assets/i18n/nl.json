@@ -2371,6 +2371,13 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} geïmporteerd: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Synchronisatie stoppen",
             "XTREAM_IMPORT_CANCELLING": "Synchronisatie stoppen...",
+            "CATALOG_SYNC_TITLE": "Catalogus synchroniseren",
+            "CATALOG_SYNC_STATUS": "Voltooide secties zijn al geopend. De rest laadt op de achtergrond.",
+            "CATALOG_SYNC_ARIA": "Catalogussynchronisatie: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "In wachtrij",
+            "CATALOG_SYNC_DONE": "Klaar",
+            "CATALOG_SYNC_LOADING": "Laden…",
+            "CATALOG_SYNC_COUNT": "{{current}} van {{total}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle bronnen doorzoeken",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globaal zoeken openen",

@@ -133,6 +133,9 @@ export class WorkspaceShellFacade {
     readonly contextDrawerLabelKeys = this.routeState.contextDrawerLabelKeys;
     readonly showXtreamImportOverlay =
         this.xtreamImport.showXtreamImportOverlay;
+    readonly isXtreamImportOverlayContained =
+        this.xtreamImport.isXtreamImportOverlayContained;
+    readonly catalogSyncView = this.xtreamImport.catalogSyncView;
     readonly searchCapability = this.search.searchCapability;
     readonly canUseSearch = this.search.canUseSearch;
     readonly searchPlaceholder = this.search.searchPlaceholder;
@@ -253,6 +256,10 @@ export class WorkspaceShellFacade {
 
     navigateToGlobalFavorites(): void {
         this.header.navigateToGlobalFavorites();
+    }
+
+    cancelCatalogSync(): void {
+        this.xtreamImport.cancelXtreamImport();
     }
 
     openDownloadsShortcut(): void {

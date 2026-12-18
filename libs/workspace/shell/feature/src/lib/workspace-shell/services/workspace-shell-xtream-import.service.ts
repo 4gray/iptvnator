@@ -1,6 +1,7 @@
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
+import type { CatalogSyncView } from '@iptvnator/ui/components';
 import {
     RuntimeCapabilitiesService,
     injectTranslationTick,
@@ -20,6 +21,10 @@ import {
     buildXtreamRefreshPreparationProgressLabel,
     formatLocalizedNumber,
 } from './helpers/workspace-shell-import-labels';
+import {
+    buildXtreamCatalogSyncView,
+    toCatalogSyncType,
+} from './helpers/workspace-shell-catalog-sync';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 
@@ -103,17 +108,32 @@ export class WorkspaceShellXtreamImportService {
             return false;
         }
 
-        const isPreparingCurrentPlaylist =
-            this.isRefreshPreparationRunningForPlaylist(context.playlistId);
+        const isImportDrivenSection =
+            section === 'vod' ||
+            section === 'live' ||
+            section === 'series' ||
+            section === 'search' ||
+            section === 'recently-added';
+        if (!isImportDrivenSection) {
+            return false;
+        }
 
-        return (
-            (this.isImportRunning() || isPreparingCurrentPlaylist) &&
-            (section === 'vod' ||
-                section === 'live' ||
-                section === 'series' ||
-                section === 'search' ||
-                section === 'recently-added')
-        );
+        if (this.isRefreshPreparationRunningForPlaylist(context.playlistId)) {
+            return true;
+        }
+        if (!this.isImportRunning()) {
+            return false;
+        }
+
+        // A catalog section waits only for its own type: the import
+        // publishes each type as soon as it is saved, and the rest keeps
+        // loading behind the header sync indicator. Search and Recently
+        // added read every type, so they wait for the whole import.
+        const sectionType = toCatalogSyncType(section);
+        return sectionType
+            ? this.xtreamStore()?.contentLoadStateByType()[sectionType] !==
+                  'ready'
+            : true;
     });
 
     /**
@@ -144,6 +164,53 @@ export class WorkspaceShellXtreamImportService {
             this.isOverlayWanted() &&
             (this.isOverlayImmediate() || this.localLoadDelayElapsed())
     );
+
+    /**
+     * Whether the overlay covers only the content pane. An import leaves
+     * the rail and header usable; refresh preparation removes the saved
+     * catalog, so it still covers the whole window.
+     */
+    readonly isXtreamImportOverlayContained = computed(
+        () => !this.activeRefreshPreparation()
+    );
+
+    /**
+     * Header sync indicator: shown while a remote import runs for the
+     * loaded source, one row per enabled content type. `null` hides it,
+     * which covers warm opens that only read the saved catalog.
+     */
+    readonly catalogSyncView = computed<CatalogSyncView | null>(() => {
+        this.languageTick();
+        const store = this.xtreamStore();
+        if (
+            !store ||
+            !this.isImportRunning() ||
+            !store.isImporting() ||
+            this.activeRefreshPreparation()
+        ) {
+            return null;
+        }
+
+        return buildXtreamCatalogSyncView({
+            // Only the SQLite catalog honors the per-source type selection.
+            enabledTypes: this.isElectron
+                ? store.currentPlaylist()?.xtreamContentTypes
+                : undefined,
+            loadStates: store.contentLoadStateByType(),
+            activeType: store.activeImportContentType(),
+            current: store.activeImportCurrentCount(),
+            total: store.activeImportTotalCount(),
+            cancelling: this.isCancellingXtreamImport(),
+            canCancel: this.canCancelXtreamImport(),
+            translate: this.translateText,
+            formatNumber: (value) =>
+                formatLocalizedNumber(
+                    value,
+                    this.translate.currentLang,
+                    this.translate.defaultLang
+                ),
+        });
+    });
 
     readonly xtreamImportTitleLabel = computed(() => {
         this.languageTick();

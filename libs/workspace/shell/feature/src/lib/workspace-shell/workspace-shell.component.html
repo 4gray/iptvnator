@@ -9,7 +9,10 @@
     <app-playlist-drop-overlay [state]="dropZone.overlayState()" />
     <!-- Only shown while an Xtream import runs, so its code (progress
          panel, progress bar) loads when the first import starts. -->
-    @if (facade.showXtreamImportOverlay()) {
+    @if (
+        facade.showXtreamImportOverlay() &&
+        !facade.isXtreamImportOverlayContained()
+    ) {
         @defer (on immediate) {
             <app-workspace-shell-import-overlay />
         }
@@ -58,6 +61,8 @@
         [isFavoriteFolderDrawer]="facade.contextPanel() === 'favorite-folders'"
         [contextDrawerToggleAriaKey]="facade.contextDrawerLabelKeys().aria"
         [contextDrawerTooltipKey]="facade.contextDrawerLabelKeys().tooltip"
+        [catalogSync]="facade.catalogSyncView()"
+        (catalogSyncActionRequested)="facade.cancelCatalogSync()"
         (backRequested)="facade.goBack()"
         (contextDrawerToggleRequested)="contextDrawer.toggle()"
         (clearCategoryScopeRequested)="facade.clearCategoryScope()"
@@ -129,6 +134,16 @@
             <!-- Self-hosted server storage offline: a row of its own above
                  the scroller, so full-height pages keep their height. -->
             <app-workspace-shell-server-banner />
+            <!-- An import blocks only the pane that waits for it: the rail,
+                 header and context panel stay usable. -->
+            @if (
+                facade.showXtreamImportOverlay() &&
+                facade.isXtreamImportOverlayContained()
+            ) {
+                @defer (on immediate) {
+                    <app-workspace-shell-import-overlay [contained]="true" />
+                }
+            }
             <!-- tabindex="-1": programmatic focus target for the drawer-close
                  fallback when the toggle is gone (navigated to a route without
                  a context panel); not in the Tab order. -->
