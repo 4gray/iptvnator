@@ -110,7 +110,7 @@ export function resolveM3uCatchupUrl(
 }
 
 /** True when a `catchup-source` value carries Kodi / Flussonic placeholders. */
-export function hasM3uCatchupPlaceholders(
+function hasM3uCatchupPlaceholders(
     template: string | null | undefined
 ): boolean {
     if (!template) {
