@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "Tamamlandı",
             "CATALOG_SYNC_LOADING": "Yükleniyor…",
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalog eşitleme",
+            "CATALOG_SYNC_UPDATED": "Eşitlendi: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Tüm kaynaklarda ara",
                 "GLOBAL_SEARCH_DESCRIPTION": "Genel aramayı aç",

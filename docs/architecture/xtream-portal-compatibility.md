@@ -94,12 +94,18 @@ A Live TV, Movies or Series section is covered until its own entry in
 and stay covered until the session ends. The import overlay is rendered inside
 the content frame (`contained`), so the rail, header and context panel remain
 usable. Refresh preparation removes the saved catalog and still covers the
-whole window. The remaining types are reported by the header sync indicator
-(`app-catalog-sync-indicator` from `@iptvnator/ui/components`), which
-`WorkspaceShellXtreamImportService.catalogSyncView` feeds with one row per
-enabled type. The view is `null`, and the indicator absent, unless a remote
-import is running; a warm open that only reads the saved catalog never shows
-it. `CatalogSyncView` carries localized strings only, so other providers can
+whole window. After a refresh the store reports `isAwaitingRestoreImport`
+until the parked user data is replayed: the content gate renders nothing and
+the contained overlay stays, instead of the error view. The remaining types
+are reported by the header sync button (`app-catalog-sync-indicator` from
+`@iptvnator/ui/components`), which `WorkspaceShellCatalogSyncService.view`
+feeds. During a remote import it is a progress ring with one row per enabled
+type (`WorkspaceShellXtreamImportService.catalogSyncView`) and a stop action.
+Where the SQLite catalog exists (Electron) the button stays afterwards as a
+sync icon: its panel lists the saved counts and the last sync time and offers
+Refresh source, and a check mark replaces the icon for a few seconds after a
+sync has finished. The browser build shows the button only during an import.
+`CatalogSyncView` carries localized strings only, so other providers can
 publish the same model.
 
 Persisted Xtream identity is playlist-scoped and content-type-aware:

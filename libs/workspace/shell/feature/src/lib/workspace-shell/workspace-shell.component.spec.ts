@@ -206,7 +206,7 @@ class MockWorkspaceShellFacade {
     readonly showXtreamImportOverlay = signal(false);
     readonly isXtreamImportOverlayContained = signal(true);
     readonly catalogSyncView = signal<unknown>(null);
-    cancelCatalogSync = jest.fn();
+    runCatalogSyncAction = jest.fn();
     readonly xtreamImportCount = signal(0);
     readonly xtreamItemsToImport = signal(0);
     readonly xtreamActiveImportCount = signal(0);

@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "تم",
             "CATALOG_SYNC_LOADING": "جارٍ التحميل…",
             "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
+            "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
+            "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "البحث في كل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "فتح البحث العام",

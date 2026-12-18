@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "Kész",
             "CATALOG_SYNC_LOADING": "Betöltés…",
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalógus szinkronizálása",
+            "CATALOG_SYNC_UPDATED": "Szinkronizálva: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Keresés az összes forrásban",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globális keresés megnyitása",

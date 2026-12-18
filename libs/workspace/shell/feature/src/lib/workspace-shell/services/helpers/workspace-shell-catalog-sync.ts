@@ -103,3 +103,50 @@ export function buildXtreamCatalogSyncView(
             : {}),
     };
 }
+
+export interface XtreamCatalogIdleInput {
+    /** `done` right after a sync has finished, `idle` otherwise. */
+    state: 'idle' | 'done';
+    sourceTitle: string;
+    /** Already formatted time of the last sync, if it is known. */
+    updatedAt: string | null;
+    /** Persisted `xtreamContentTypes`; `undefined` enables every type. */
+    enabledTypes: unknown;
+    counts: Record<CatalogSyncType, number>;
+    canRefresh: boolean;
+    translate: TranslateFn;
+    formatNumber: (value: number) => string;
+}
+
+/**
+ * The resting state of the header sync button: what the saved catalog
+ * holds and when it was synced, with Refresh as its action.
+ */
+export function buildXtreamCatalogIdleView(
+    input: XtreamCatalogIdleInput
+): CatalogSyncView {
+    const { translate } = input;
+    const enabledTypes = normalizeXtreamContentTypes(input.enabledTypes);
+    return {
+        state: input.state,
+        title: input.sourceTitle,
+        status: input.updatedAt
+            ? translate('WORKSPACE.SHELL.CATALOG_SYNC_UPDATED', {
+                  time: input.updatedAt,
+              })
+            : '',
+        ariaLabel: translate('WORKSPACE.SHELL.CATALOG_SYNC_BUTTON'),
+        percent: 100,
+        rows: CATALOG_SYNC_TYPES.filter((type) =>
+            enabledTypes.includes(type === 'vod' ? 'movie' : type)
+        ).map((type) => ({
+            id: type,
+            label: buildXtreamImportTypeLabel(type, translate),
+            state: 'done',
+            percent: 100,
+            detail: input.formatNumber(input.counts[type]),
+        })),
+        actionLabel: translate('HOME.PLAYLISTS.REFRESH'),
+        actionDisabled: !input.canRefresh,
+    };
+}

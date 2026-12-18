@@ -30,6 +30,7 @@ import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-p
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 import { WorkspaceShellSearchService } from './workspace-shell-search.service';
+import { WorkspaceShellCatalogSyncService } from './workspace-shell-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
 import { WorkspaceKeyboardShortcutsService } from '../../workspace-keyboard-shortcuts/workspace-keyboard-shortcuts.service';
@@ -52,6 +53,7 @@ export class WorkspaceShellFacade {
     private readonly search = inject(WorkspaceShellSearchService);
     private readonly header = inject(WorkspaceShellHeaderService);
     private readonly xtreamImport = inject(WorkspaceShellXtreamImportService);
+    private readonly catalogSync = inject(WorkspaceShellCatalogSyncService);
     readonly headerContext = inject(WorkspaceHeaderContextService);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
     // Resolved on use: the shortcuts service is the shell's sibling provider.
@@ -137,7 +139,7 @@ export class WorkspaceShellFacade {
         this.xtreamImport.showXtreamImportOverlay;
     readonly isXtreamImportOverlayContained =
         this.xtreamImport.isXtreamImportOverlayContained;
-    readonly catalogSyncView = this.xtreamImport.catalogSyncView;
+    readonly catalogSyncView = this.catalogSync.view;
     readonly searchCapability = this.search.searchCapability;
     readonly canUseSearch = this.search.canUseSearch;
     readonly searchPlaceholder = this.search.searchPlaceholder;
@@ -260,8 +262,8 @@ export class WorkspaceShellFacade {
         this.header.navigateToGlobalFavorites();
     }
 
-    cancelCatalogSync(): void {
-        this.xtreamImport.cancelXtreamImport();
+    runCatalogSyncAction(): void {
+        this.catalogSync.runAction();
     }
 
     openDownloadsShortcut(): void {

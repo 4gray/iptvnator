@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "完成",
             "CATALOG_SYNC_LOADING": "載入中…",
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "目錄同步",
+            "CATALOG_SYNC_UPDATED": "已同步：{{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜尋所有來源",
                 "GLOBAL_SEARCH_DESCRIPTION": "開啟全域搜尋",

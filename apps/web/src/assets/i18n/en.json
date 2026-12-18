@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "Done",
             "CATALOG_SYNC_LOADING": "Loading…",
             "CATALOG_SYNC_COUNT": "{{current}} of {{total}}",
+            "CATALOG_SYNC_BUTTON": "Catalog sync",
+            "CATALOG_SYNC_UPDATED": "Synced: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Search all sources",
                 "GLOBAL_SEARCH_DESCRIPTION": "Open global search",

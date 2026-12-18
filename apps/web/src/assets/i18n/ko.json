@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "완료",
             "CATALOG_SYNC_LOADING": "불러오는 중…",
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "카탈로그 동기화",
+            "CATALOG_SYNC_UPDATED": "동기화: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "모든 소스 검색",
                 "GLOBAL_SEARCH_DESCRIPTION": "전역 검색 열기",

@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "Ολοκληρώθηκε",
             "CATALOG_SYNC_LOADING": "Φόρτωση…",
             "CATALOG_SYNC_COUNT": "{{current}} από {{total}}",
+            "CATALOG_SYNC_BUTTON": "Συγχρονισμός καταλόγου",
+            "CATALOG_SYNC_UPDATED": "Συγχρονίστηκε: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Αναζήτηση σε όλες τις πηγές",
                 "GLOBAL_SEARCH_DESCRIPTION": "Άνοιγμα καθολικής αναζήτησης",

@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "Klaar",
             "CATALOG_SYNC_LOADING": "Laden…",
             "CATALOG_SYNC_COUNT": "{{current}} van {{total}}",
+            "CATALOG_SYNC_BUTTON": "Catalogussynchronisatie",
+            "CATALOG_SYNC_UPDATED": "Gesynchroniseerd: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle bronnen doorzoeken",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globaal zoeken openen",

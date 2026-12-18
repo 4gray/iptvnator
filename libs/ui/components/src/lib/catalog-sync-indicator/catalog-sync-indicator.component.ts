@@ -37,6 +37,11 @@ export interface CatalogSyncRow {
  * knows nothing about Xtream or Stalker.
  */
 export interface CatalogSyncView {
+    /**
+     * `syncing` (the default) draws the progress ring, `idle` a sync icon
+     * and `done` a check mark shown briefly after a sync has finished.
+     */
+    state?: 'idle' | 'syncing' | 'done';
     title: string;
     status: string;
     ariaLabel: string;
@@ -81,6 +86,7 @@ export class CatalogSyncIndicatorComponent {
     private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
     protected readonly isOpen = signal(false);
+    protected readonly state = computed(() => this.view().state ?? 'syncing');
     protected readonly ringRadius = RING_RADIUS;
     protected readonly ringCircumference = RING_CIRCUMFERENCE;
     protected readonly ringOffset = computed(() => {

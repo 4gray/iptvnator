@@ -76,6 +76,18 @@
     font-size: var(--app-text-sm, 0.8125rem);
 }
 
+.catalog-sync__rows--plain .catalog-sync__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.catalog-sync__done-icon {
+    color: var(--app-selection-color);
+}
+
+.catalog-sync__title + .catalog-sync__rows {
+    margin-top: var(--app-space-2);
+}
+
 .catalog-sync__row-label {
     min-width: 0;
     overflow: hidden;

@@ -37,6 +37,7 @@ import { WorkspaceKeyboardShortcutsService } from '../../workspace-keyboard-shor
 import { WorkspacePlayerCommandsContributor } from '../../workspace-player-commands';
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
+import { WorkspaceShellCatalogSyncService } from './workspace-shell-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
@@ -93,17 +94,10 @@ function createParseUrl(url: string): { queryParams: Record<string, unknown> } {
 
     parsed.searchParams.forEach((value, key) => {
         const currentValue = queryParams[key];
-        if (currentValue === undefined) {
-            queryParams[key] = value;
-            return;
-        }
-
-        if (Array.isArray(currentValue)) {
-            currentValue.push(value);
-            return;
-        }
-
-        queryParams[key] = [currentValue, value];
+        queryParams[key] =
+            currentValue === undefined
+                ? value
+                : [...[currentValue].flat(), value];
     });
 
     return { queryParams };
@@ -273,6 +267,7 @@ describe('WorkspaceShellFacade', () => {
                 WorkspaceShellSearchService,
                 WorkspaceShellHeaderService,
                 WorkspaceShellXtreamImportService,
+                WorkspaceShellCatalogSyncService,
                 WorkspaceShellCommandPaletteService,
                 {
                     provide: WorkspaceKeyboardShortcutsService,

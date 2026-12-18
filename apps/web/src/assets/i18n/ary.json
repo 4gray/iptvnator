@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "تم",
             "CATALOG_SYNC_LOADING": "كيتشارجا…",
             "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
+            "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
+            "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "قلب فكل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "حل البحث العام",

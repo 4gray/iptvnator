@@ -2406,6 +2406,8 @@
             "CATALOG_SYNC_DONE": "Готово",
             "CATALOG_SYNC_LOADING": "Завантаження…",
             "CATALOG_SYNC_COUNT": "{{current}} з {{total}}",
+            "CATALOG_SYNC_BUTTON": "Синхронізація каталогу",
+            "CATALOG_SYNC_UPDATED": "Синхронізовано: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Шукати в усіх джерелах",
                 "GLOBAL_SEARCH_DESCRIPTION": "Відкрити глобальний пошук",
