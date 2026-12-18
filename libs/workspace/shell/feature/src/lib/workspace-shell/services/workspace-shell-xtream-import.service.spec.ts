@@ -59,6 +59,7 @@ describe('WorkspaceShellXtreamImportService', () => {
         let preloadStore = true;
         const activeImportSessionId = signal<string | null>(null);
         const isImporting = signal(false);
+        const isAwaitingRestoreImport = signal(false);
         const refreshPreparation = signal<{ playlistId: string } | null>(null);
         const loadStates = signal<Record<string, string>>({});
         const activeImportContentType = signal<string | null>(null);
@@ -76,6 +77,7 @@ describe('WorkspaceShellXtreamImportService', () => {
             jest.useFakeTimers();
             activeImportSessionId.set(null);
             isImporting.set(false);
+            isAwaitingRestoreImport.set(false);
             refreshPreparation.set(null);
             loadStates.set({
                 live: 'loading',
@@ -97,6 +99,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                         useValue: {
                             activeImportSessionId,
                             isImporting,
+                            isAwaitingRestoreImport,
                             contentInitBlockReason: signal(null),
                             contentLoadStateByType: loadStates,
                             activeImportContentType,
@@ -237,6 +240,27 @@ describe('WorkspaceShellXtreamImportService', () => {
 
                 currentSection.set('series');
                 expect(service.showXtreamImportOverlay()).toBe(true);
+            });
+
+            it('keeps the overlay after a refresh until its restore is applied', () => {
+                // Before the session starts, right after preparation ends.
+                isAwaitingRestoreImport.set(true);
+                advance(0);
+                expect(service.showXtreamImportOverlay()).toBe(true);
+
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+                loadStates.set({
+                    live: 'loading',
+                    vod: 'ready',
+                    series: 'loading',
+                });
+                advance(0);
+                expect(service.showXtreamImportOverlay()).toBe(true);
+
+                isAwaitingRestoreImport.set(false);
+                advance(0);
+                expect(service.showXtreamImportOverlay()).toBe(false);
             });
 
             it('keeps search and Recently added waiting for every type', () => {

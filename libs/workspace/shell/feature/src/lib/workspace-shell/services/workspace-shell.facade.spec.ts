@@ -49,6 +49,7 @@ class MockXtreamStore {
     readonly searchTerm = signal('');
     readonly categorySearchTerm = signal('');
     readonly isImporting = signal(false);
+    readonly isAwaitingRestoreImport = signal(false);
     readonly isCancellingImport = signal(false);
     readonly contentInitBlockReason = signal(null);
     readonly isSourceSignalBlocked = signal(false);
@@ -71,9 +72,7 @@ class MockXtreamStore {
     readonly serialStreams = signal<unknown[]>([{ id: 3 }]);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
-    setCategorySearchTerm = jest.fn((term: string) =>
-        this.categorySearchTerm.set(term)
-    );
+    setCategorySearchTerm = jest.fn(this.categorySearchTerm.set);
     clearRecentItems = jest.fn();
 }
 

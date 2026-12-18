@@ -23,7 +23,9 @@ import { xtreamBlockSignal } from './xtream-block-signal';
     ],
     providers: [XtreamBlockedRetryService],
     template: `
-        @if (effectiveBlockReason(); as blockReason) {
+        @if (xtreamStore.isAwaitingRestoreImport()) {
+            <!-- Still gated, but nothing failed: the shell's import overlay covers this. -->
+        } @else if (effectiveBlockReason(); as blockReason) {
             <div
                 class="xtream-content-gate"
                 [class.xtream-content-gate--signal]="!!signal()"
@@ -58,7 +60,7 @@ import { xtreamBlockSignal } from './xtream-block-signal';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class XtreamContentGateComponent {
-    private readonly xtreamStore = inject(XtreamStore);
+    protected readonly xtreamStore = inject(XtreamStore);
     private readonly autoRetry = inject(XtreamBlockedRetryService);
 
     readonly contentInitBlockReason = this.xtreamStore.contentInitBlockReason;

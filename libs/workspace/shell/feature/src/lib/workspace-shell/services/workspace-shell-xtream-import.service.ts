@@ -121,6 +121,11 @@ export class WorkspaceShellXtreamImportService {
         if (this.isRefreshPreparationRunningForPlaylist(context.playlistId)) {
             return true;
         }
+        // After a refresh the content stays gated until the parked user
+        // data is replayed, which happens only once every type is saved.
+        if (this.xtreamStore()?.isAwaitingRestoreImport()) {
+            return true;
+        }
         if (!this.isImportRunning()) {
             return false;
         }
@@ -145,7 +150,10 @@ export class WorkspaceShellXtreamImportService {
      * a refresh.
      */
     private readonly isOverlayImmediate = computed(() => {
-        if (this.xtreamStore()?.isImporting()) {
+        if (
+            this.xtreamStore()?.isImporting() ||
+            this.xtreamStore()?.isAwaitingRestoreImport()
+        ) {
             return true;
         }
         if (this.routeState.currentRoute().kind === 'dashboard') {
