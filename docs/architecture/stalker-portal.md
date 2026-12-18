@@ -1584,7 +1584,7 @@ list:
   (colliding `track item.id` → NG0955). The `isCurrentRequest` guard is scoped
   the same way.
 - Integration: the `getContentResource` loader in
-  `with-stalker-content.feature.ts` serves ITV categories from the cache when
+  `with-stalker-content.page.ts` serves ITV categories from the cache when
   ready (local `tv_genre_id` filtering via `filterItvChannelsByGenre`,
   `hasMoreChannels=false`), and otherwise runs the legacy paged fetch while
   `ensureLoaded()` fills the cache in the background; the resource re-fires

@@ -29,7 +29,6 @@ export const maxLinesBaseline = [
     'libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts',
     'libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts',
     'libs/portal/shared/util/src/lib/navigation/workspace-portal-navigation.ts',
-    'libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts',
     'libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts',
     'libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-player.feature.ts',
     'libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/stalker-live-stream-layout.component.ts',
