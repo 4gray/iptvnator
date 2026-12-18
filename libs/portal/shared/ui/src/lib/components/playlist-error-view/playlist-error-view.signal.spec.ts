@@ -85,7 +85,7 @@ describe('PlaylistErrorViewComponent signal screen', () => {
             'PORTALS.SIGNAL_VIEW.NO_SIGNAL.PLATE'
         );
         expect(view?.textContent).toContain('Demo Portal');
-        expect(element.querySelector('h2')?.textContent?.trim()).toBe(
+        expect(element.querySelector('h1')?.textContent?.trim()).toBe(
             'PORTALS.SIGNAL_VIEW.NO_SIGNAL.TITLE'
         );
         expect(view?.textContent).toContain('Next try in 0:30');

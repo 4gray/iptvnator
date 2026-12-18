@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Progresso de reprodução",
             "PART_SEPARATE": "Separado",
             "PART_SHARED": "Compartilhado (sincronização desativada)",
-            "HOUSEHOLD_NOTE": "Listas de reprodução, fontes e configurações são compartilhadas por todos.",
+            "HOUSEHOLD_NOTE": "Fontes e configurações são compartilhadas por todos.",
             "KIDS_PARENTAL_NOTE": "O PIN de controle parental é definido ao salvar o primeiro perfil infantil, se este dispositivo ainda não tiver um."
         },
         "STORAGE": {
@@ -1941,7 +1941,6 @@
             "TRAILER_UNMUTE": "Ativar som do trailer",
             "PROGRESS_RESET": "Progresso redefinido",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Oculto de «Continuar assistindo»",
-            "AGE_RATING_UNKNOWN": "Idade: sem dados",
             "AGE_RATING_PROVIDER": "Provedor",
             "AGE_RATING_DESCRIPTION": "Classificação indicativa: {{rating}}. Fonte: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Sem classificação para {{country}}; exibindo {{fallback}}.",
@@ -2305,6 +2304,10 @@
             "HERO_PLAY": "Reproduzir apresentação"
         },
         "SHELL": {
+            "RAIL_LABEL": "Barra lateral do aplicativo",
+            "RAIL_MAIN_NAVIGATION": "Navegação principal",
+            "RAIL_SOURCE_SECTIONS": "Seções da fonte",
+            "RAIL_SOURCE_TOOLS": "Ferramentas da fonte",
             "RAIL_DASHBOARD": "Painel",
             "RAIL_SOURCES": "Fontes",
             "RAIL_GLOBAL_FAVORITES": "Favoritos",
@@ -2566,8 +2569,8 @@
             "NO_PLAYLISTS_BODY": "Adicione uma fonte para começar a reunir favoritos de canais ao vivo, filmes e séries.",
             "NO_ITEMS_TITLE": "Nenhum favorito ainda",
             "NO_ITEMS_BODY": "Toque no ícone de coração em qualquer canal, filme ou série para salvá-lo aqui.",
-            "PLAYLIST_EMPTY_TITLE": "Nenhum favorito nesta lista de reprodução",
-            "PLAYLIST_EMPTY_BODY": "Suas outras listas de reprodução podem ter algum. Mude para Todas as listas de reprodução para vê-los.",
+            "PLAYLIST_EMPTY_TITLE": "Nenhum favorito nesta fonte",
+            "PLAYLIST_EMPTY_BODY": "Suas outras fontes podem ter algum. Mude para Todas as fontes para vê-los.",
             "UNKNOWN_CHANNEL": "Canal desconhecido",
             "ITEM_ACTIONS": "Mais ações para {{name}}"
         },
@@ -2580,8 +2583,8 @@
             "NO_PLAYLISTS_BODY": "Adicione uma fonte e seu histórico de visualização aparecerá aqui.",
             "NO_ITEMS_TITLE": "Nada assistido ainda",
             "NO_ITEMS_BODY": "Comece a assistir qualquer item da sua biblioteca e ele aparecerá aqui.",
-            "PLAYLIST_EMPTY_TITLE": "Nada assistido nesta lista de reprodução",
-            "PLAYLIST_EMPTY_BODY": "Suas outras listas de reprodução podem ter histórico. Mude para Todas as listas de reprodução para vê-lo."
+            "PLAYLIST_EMPTY_TITLE": "Nada assistido nesta fonte",
+            "PLAYLIST_EMPTY_BODY": "Suas outras fontes podem ter histórico. Mude para Todas as fontes para vê-lo."
         },
         "SWITCHER": {
             "SEARCH": "Pesquisar uma fonte…",

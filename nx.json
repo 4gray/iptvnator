@@ -164,6 +164,8 @@
                 "libs/shared/logging/**/*",
                 "libs/shared/m3u-utils/**/*",
                 "libs/shared/marketing-fixtures/**/*",
+                "libs/shared/server-storage/**/*",
+                "libs/shared/sync/**/*",
                 "libs/shared/tmdb/**/*",
                 "libs/shared/tmdb-runtime/**/*",
                 "libs/ui/remote-control/**/*",

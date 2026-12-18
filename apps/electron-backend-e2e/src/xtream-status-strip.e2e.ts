@@ -256,7 +256,7 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         let finishCheck!: () => void;
         const grid = page.locator('app-category-content-view app-grid-list');
         const cards = grid.locator('mat-card[role="button"]');
-        const firstTitle = await cards.first().getAttribute('aria-label');
+        const firstTitle = await cards.first().locator('.title').innerText();
         // Recovery must preserve a real nonzero offset; a grid reset to the
         // top must not accidentally pass because the snapshot was already 0.
         await grid.evaluate((el) => {
@@ -286,10 +286,7 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
         finishCheck();
         pendingCheck = null;
         await expect(strip).toHaveCount(0);
-        await expect(cards.first()).toHaveAttribute(
-            'aria-label',
-            firstTitle ?? ''
-        );
+        await expect(cards.first().locator('.title')).toHaveText(firstTitle);
         expect(await grid.evaluate((el) => el.scrollTop)).toBe(
             scrollBeforeRecovery
         );

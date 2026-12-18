@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Progression de lecture",
             "PART_SEPARATE": "Séparé",
             "PART_SHARED": "Commun (synchronisation désactivée)",
-            "HOUSEHOLD_NOTE": "Les listes de lecture, les sources et les paramètres sont communs à tous.",
+            "HOUSEHOLD_NOTE": "Les sources et les paramètres sont communs à tous.",
             "KIDS_PARENTAL_NOTE": "Un code PIN de contrôle parental est défini à l'enregistrement du premier profil enfant, si cet appareil n'en a pas."
         },
         "STORAGE": {
@@ -1941,7 +1941,6 @@
             "TRAILER_UNMUTE": "Activer le son de la bande-annonce",
             "PROGRESS_RESET": "Progression réinitialisée",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Masqué de « Reprendre »",
-            "AGE_RATING_UNKNOWN": "Âge : aucune donnée",
             "AGE_RATING_PROVIDER": "Fournisseur",
             "AGE_RATING_DESCRIPTION": "Classification par âge : {{rating}}. Source : {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Aucune classification pour {{country}} ; données affichées : {{fallback}}.",
@@ -2305,6 +2304,10 @@
             "HERO_PLAY": "Lancer le diaporama"
         },
         "SHELL": {
+            "RAIL_LABEL": "Barre latérale de l’application",
+            "RAIL_MAIN_NAVIGATION": "Navigation principale",
+            "RAIL_SOURCE_SECTIONS": "Sections de la source",
+            "RAIL_SOURCE_TOOLS": "Outils de la source",
             "RAIL_DASHBOARD": "Tableau de bord",
             "RAIL_SOURCES": "Sources",
             "RAIL_GLOBAL_FAVORITES": "Favoris",
@@ -2566,8 +2569,8 @@
             "NO_PLAYLISTS_BODY": "Ajoutez une source pour commencer à collecter des favoris parmi les chaînes en direct, les films et les séries.",
             "NO_ITEMS_TITLE": "Aucun favori pour le moment",
             "NO_ITEMS_BODY": "Touchez l’icône cœur sur une chaîne, un film ou une série pour l’enregistrer ici.",
-            "PLAYLIST_EMPTY_TITLE": "Aucun favori dans cette liste de lecture",
-            "PLAYLIST_EMPTY_BODY": "Vos autres listes de lecture en contiennent peut-être. Passez à « Toutes les listes de lecture » pour les voir.",
+            "PLAYLIST_EMPTY_TITLE": "Aucun favori dans cette source",
+            "PLAYLIST_EMPTY_BODY": "Vos autres sources en contiennent peut-être. Passez à « Toutes les sources » pour les voir.",
             "UNKNOWN_CHANNEL": "Inconnu",
             "ITEM_ACTIONS": "Plus d'actions pour {{name}}"
         },
@@ -2580,8 +2583,8 @@
             "NO_PLAYLISTS_BODY": "Ajoutez une source et votre historique de visionnage apparaîtra ici.",
             "NO_ITEMS_TITLE": "Rien regardé pour le moment",
             "NO_ITEMS_BODY": "Commencez à regarder un contenu de votre bibliothèque et il apparaîtra ici.",
-            "PLAYLIST_EMPTY_TITLE": "Rien de regardé dans cette liste de lecture",
-            "PLAYLIST_EMPTY_BODY": "Vos autres listes de lecture ont peut-être un historique. Passez à « Toutes les listes de lecture » pour le voir."
+            "PLAYLIST_EMPTY_TITLE": "Rien de regardé dans cette source",
+            "PLAYLIST_EMPTY_BODY": "Vos autres sources ont peut-être un historique. Passez à « Toutes les sources » pour le voir."
         },
         "SWITCHER": {
             "SEARCH": "Trouver une source…",

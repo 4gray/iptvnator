@@ -252,6 +252,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      */
     readonly compact = input(false);
     /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
+    /**
      * A second list instance beside the sidebar (the fullscreen channel
      * panel) must not stop playback when it unmounts; only the page's own
      * list owns the active channel.

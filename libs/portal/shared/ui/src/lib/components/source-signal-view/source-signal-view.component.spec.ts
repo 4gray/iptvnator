@@ -42,7 +42,7 @@ describe('SourceSignalViewComponent', () => {
         expect(element.getAttribute('data-signal')).toBe('no-signal');
         expect(copy.textContent).toContain('No signal');
         expect(copy.textContent).toContain('Demo source');
-        expect(element.querySelector('h2')?.textContent?.trim()).toBe(
+        expect(element.querySelector('h1')?.textContent?.trim()).toBe(
             'Demo source is not answering'
         );
         expect(copy.textContent).toContain('It may be down.');

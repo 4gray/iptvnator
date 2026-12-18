@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "تقدم التشغيل",
             "PART_SEPARATE": "منفصل",
             "PART_SHARED": "مشترك (المزامنة متوقفة)",
-            "HOUSEHOLD_NOTE": "قوائم التشغيل والمصادر والإعدادات مشتركة بين الجميع.",
+            "HOUSEHOLD_NOTE": "المصادر والإعدادات مشتركة بين الجميع.",
             "KIDS_PARENTAL_NOTE": "يتم تعيين رمز PIN للرقابة الأبوية عند حفظ أول ملف شخصي للأطفال إذا لم يكن لدى هذا الجهاز رمز."
         },
         "STORAGE": {
@@ -1941,7 +1941,6 @@
             "TRAILER_UNMUTE": "تشغيل صوت الإعلان",
             "PROGRESS_RESET": "تمت إعادة ضبط التقدم",
             "HIDDEN_FROM_CONTINUE_WATCHING": "تم الإخفاء من «متابعة المشاهدة»",
-            "AGE_RATING_UNKNOWN": "العمر: لا توجد بيانات",
             "AGE_RATING_PROVIDER": "المزوّد",
             "AGE_RATING_DESCRIPTION": "التصنيف العمري: {{rating}}. المصدر: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "لا يوجد تصنيف لبلد {{country}}؛ تُعرض بيانات {{fallback}}.",
@@ -2305,6 +2304,10 @@
             "HERO_PLAY": "تشغيل العرض"
         },
         "SHELL": {
+            "RAIL_LABEL": "الشريط الجانبي للتطبيق",
+            "RAIL_MAIN_NAVIGATION": "التنقل الرئيسي",
+            "RAIL_SOURCE_SECTIONS": "أقسام المصدر",
+            "RAIL_SOURCE_TOOLS": "أدوات المصدر",
             "RAIL_DASHBOARD": "لوحة التحكم",
             "RAIL_SOURCES": "المصادر",
             "RAIL_GLOBAL_FAVORITES": "المفضلة",
@@ -2566,8 +2569,8 @@
             "NO_PLAYLISTS_BODY": "أضف مصدرًا لبدء جمع المفضلات من القنوات المباشرة والأفلام والمسلسلات.",
             "NO_ITEMS_TITLE": "لا توجد مفضلات بعد",
             "NO_ITEMS_BODY": "اضغط على أيقونة القلب في أي قناة أو فيلم أو مسلسل لحفظه هنا.",
-            "PLAYLIST_EMPTY_TITLE": "لا توجد مفضلات في قائمة التشغيل هذه",
-            "PLAYLIST_EMPTY_BODY": "قد تحتوي قوائم التشغيل الأخرى على بعضها. انتقل إلى «جميع قوائم التشغيل» لعرضها.",
+            "PLAYLIST_EMPTY_TITLE": "لا توجد مفضلات في هذا المصدر",
+            "PLAYLIST_EMPTY_BODY": "قد تحتوي المصادر الأخرى على بعضها. انتقل إلى «جميع المصادر» لعرضها.",
             "UNKNOWN_CHANNEL": "قناة غير معروفة",
             "ITEM_ACTIONS": "إجراءات أخرى لـ {{name}}"
         },
@@ -2580,8 +2583,8 @@
             "NO_PLAYLISTS_BODY": "أضف مصدرًا وسيظهر سجل المشاهدة هنا.",
             "NO_ITEMS_TITLE": "لا توجد مشاهدات بعد",
             "NO_ITEMS_BODY": "ابدأ بمشاهدة أي محتوى من مكتبتك وسيظهر هنا.",
-            "PLAYLIST_EMPTY_TITLE": "لم تشاهد شيئًا في قائمة التشغيل هذه",
-            "PLAYLIST_EMPTY_BODY": "قد يكون لقوائم التشغيل الأخرى سجل. انتقل إلى «جميع قوائم التشغيل» لعرضه."
+            "PLAYLIST_EMPTY_TITLE": "لم تشاهد شيئًا في هذا المصدر",
+            "PLAYLIST_EMPTY_BODY": "قد يكون للمصادر الأخرى سجل. انتقل إلى «جميع المصادر» لعرضه."
         },
         "SWITCHER": {
             "SEARCH": "ابحث عن مصدر…",

@@ -32,7 +32,7 @@ import {
     HistorySyncClient,
     IndexedDbHistoryStore,
     ElectronHistoryStore,
-} from '@iptvnator/services/history-sync';
+} from '@iptvnator/shared/sync/history';
 import {
     createRandomId,
     type Playlist,

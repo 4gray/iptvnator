@@ -416,6 +416,9 @@ describe('ProfilePickerComponent', () => {
         fake.state.set('offline');
         fixture.detectChanges();
         expect(el.querySelector('app-state-view')).toBeTruthy();
+        // The offline state is the whole screen, so it names the page.
+        expect(el.querySelectorAll('h1')).toHaveLength(1);
+        expect(el.querySelector('.app-state-view__title')?.tagName).toBe('H1');
         fixture.componentInstance.continueAsDefault();
         expect(navigateByUrl).toHaveBeenCalledWith('/workspace/dashboard');
         expect(profilePickedThisSession()).toBe(true);

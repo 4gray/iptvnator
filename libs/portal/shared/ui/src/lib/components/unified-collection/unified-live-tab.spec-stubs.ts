@@ -1,12 +1,18 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     Directive,
     input,
     output,
+    Type,
 } from '@angular/core';
+import { MetadataOverride } from '@angular/core/testing';
 import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
-import { EpgProgramActivationEvent } from '@iptvnator/ui/epg';
+import {
+    EpgProgramActivationEvent,
+    LiveEpgPanelComponent,
+} from '@iptvnator/ui/epg';
 import {
     EpgProgram,
     RecordingStartMetadata,
@@ -91,7 +97,28 @@ export class StubEpgTimelineComponent {
     readonly collapsedChange = output<boolean>();
     readonly programActivated = output<EpgProgramActivationEvent>();
     readonly returnToLive = output<void>();
+    // Inputs the shared live EPG panel binds on every view.
+    readonly sourceLabel = input('');
+    readonly archiveDownloadAvailable = input(false);
+    readonly loading = input(false);
+    readonly emptyReason = input<string | null>('none');
+    readonly guideAvailable = input(false);
+    readonly openEpgSettings = output<void>();
+    readonly retry = output<void>();
+    readonly openGuide = output<void>();
 }
+
+/**
+ * `TestBed.overrideComponent` arguments that render the stub inside the real
+ * `app-live-epg-panel` the host uses: `.overrideComponent(...EPG_PANEL_STUB)`.
+ */
+export const EPG_PANEL_STUB: [
+    Type<LiveEpgPanelComponent>,
+    MetadataOverride<Component>,
+] = [
+    LiveEpgPanelComponent,
+    { set: { imports: [NgTemplateOutlet, StubEpgTimelineComponent] } },
+];
 
 @Component({
     selector: 'app-audio-player',

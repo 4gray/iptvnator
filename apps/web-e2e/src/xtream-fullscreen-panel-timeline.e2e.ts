@@ -110,6 +110,17 @@ test('@xtream @epg the fullscreen channel panel shows a programme timeline', asy
         path: test.info().outputPath('fullscreen-panel-timeline.png'),
     });
 
+    // Space on another channel's programme switches to it and closes the
+    // panel, like Enter does.
+    const other = timeline.locator('[data-panel-row="1"]');
+    await expect(other).not.toHaveClass(/is-active/);
+    await other.locator('.epg-guide-row__card').first().focus();
+    await page.keyboard.press('Space');
+    await expect(panel).toHaveAttribute('aria-hidden', 'true');
+    await page.keyboard.press('c');
+    await expect(panel).toHaveAttribute('aria-hidden', 'false');
+    await expect(other).toHaveClass(/is-active/);
+
     // Back to the list; the choice sticks for the next panel.
     await toggle.click();
     await expect(

@@ -1,6 +1,6 @@
 import { activitySyncFixture as fixture } from './test-stubs/activity-sync-fixture.stub';
 import { signal } from '@angular/core';
-import { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import {
     applyActivityOperation,

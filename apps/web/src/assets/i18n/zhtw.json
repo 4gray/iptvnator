@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "播放進度",
             "PART_SEPARATE": "獨立",
             "PART_SHARED": "共用(同步已關閉)",
-            "HOUSEHOLD_NOTE": "播放清單、來源和設定由所有人共用。",
+            "HOUSEHOLD_NOTE": "來源和設定由所有人共用。",
             "KIDS_PARENTAL_NOTE": "如果此裝置還沒有 PIN,會在儲存第一個兒童個人檔案時設定家長監護 PIN。"
         },
         "STORAGE": {
@@ -1941,7 +1941,6 @@
             "TRAILER_UNMUTE": "取消預告片靜音",
             "PROGRESS_RESET": "進度已重設",
             "HIDDEN_FROM_CONTINUE_WATCHING": "已從「繼續觀看」隱藏",
-            "AGE_RATING_UNKNOWN": "年齡分級：暫無資料",
             "AGE_RATING_PROVIDER": "供應商",
             "AGE_RATING_DESCRIPTION": "年齡分級：{{rating}}。來源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "沒有{{country}}的分級，顯示{{fallback}}的資料。",
@@ -2305,6 +2304,10 @@
             "HERO_PLAY": "播放輪播"
         },
         "SHELL": {
+            "RAIL_LABEL": "應用程式側邊欄",
+            "RAIL_MAIN_NAVIGATION": "主導覽",
+            "RAIL_SOURCE_SECTIONS": "來源分區",
+            "RAIL_SOURCE_TOOLS": "來源工具",
             "RAIL_DASHBOARD": "儀表板",
             "RAIL_SOURCES": "來源",
             "RAIL_GLOBAL_FAVORITES": "我的最愛",
@@ -2566,8 +2569,8 @@
             "NO_PLAYLISTS_BODY": "新增來源後，即可開始收集直播頻道、電影和影集中的收藏。",
             "NO_ITEMS_TITLE": "還沒有收藏",
             "NO_ITEMS_BODY": "點選任意頻道、電影或影集上的愛心圖示，即可儲存到這裡。",
-            "PLAYLIST_EMPTY_TITLE": "此播放清單中沒有收藏",
-            "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有。切換到「所有播放清單」即可查看。",
+            "PLAYLIST_EMPTY_TITLE": "此來源中沒有收藏",
+            "PLAYLIST_EMPTY_BODY": "其他來源中可能有。切換到「所有來源」即可查看。",
             "UNKNOWN_CHANNEL": "未知",
             "ITEM_ACTIONS": "{{name}} 的更多動作"
         },
@@ -2580,8 +2583,8 @@
             "NO_PLAYLISTS_BODY": "新增來源後，您的觀看歷史會顯示在這裡。",
             "NO_ITEMS_TITLE": "還沒有觀看記錄",
             "NO_ITEMS_BODY": "開始觀看媒體庫中的任意內容後，它會顯示在這裡。",
-            "PLAYLIST_EMPTY_TITLE": "此播放清單中還沒有觀看紀錄",
-            "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有紀錄。切換到「所有播放清單」即可查看。"
+            "PLAYLIST_EMPTY_TITLE": "此來源中還沒有觀看紀錄",
+            "PLAYLIST_EMPTY_BODY": "其他來源中可能有紀錄。切換到「所有來源」即可查看。"
         },
         "SWITCHER": {
             "SEARCH": "尋找來源…",

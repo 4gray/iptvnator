@@ -31,7 +31,8 @@
                     <span class="source-signal__plate-name">{{ name }}</span>
                 }
             </p>
-            <h2 class="source-signal__title">{{ heading() }}</h2>
+            <!-- The signal replaces the whole source, so it names the page. -->
+            <h1 class="source-signal__title">{{ heading() }}</h1>
             @if (description(); as description) {
                 <p class="source-signal__description">{{ description }}</p>
             }

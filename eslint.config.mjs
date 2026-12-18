@@ -392,6 +392,27 @@ export default [
         },
     },
     {
+        // Browsers glide a scripted 'smooth' scroll even when the system asks
+        // for reduced motion, so the behavior comes from the shared helper.
+        files: ['apps/web/src/**/*.ts', 'libs/**/*.ts'],
+        ignores: [
+            ...TEST_FILE_GLOBS,
+            'libs/ui/motion/src/lib/motion.ts',
+            // Still unguarded: the EPG timeline's scrolls are reworked apart.
+            'libs/ui/epg/src/lib/epg-timeline/epg-timeline-scroll.controller.ts',
+        ],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: "Literal[value='smooth']",
+                    message:
+                        'Use smoothScrollBehavior() from @iptvnator/ui/motion: it jumps under prefers-reduced-motion.',
+                },
+            ],
+        },
+    },
+    {
         files: Object.keys(consoleUsageBaseline),
         rules: {
             'no-console': 'off',

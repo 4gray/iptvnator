@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "播放进度",
             "PART_SEPARATE": "独立",
             "PART_SHARED": "共用(同步已关闭)",
-            "HOUSEHOLD_NOTE": "播放列表、来源和设置由所有人共用。",
+            "HOUSEHOLD_NOTE": "源和设置由所有人共用。",
             "KIDS_PARENTAL_NOTE": "如果此设备还没有 PIN,将在保存第一个儿童个人资料时设置家长控制 PIN。"
         },
         "STORAGE": {
@@ -1941,7 +1941,6 @@
             "TRAILER_UNMUTE": "取消预告片静音",
             "PROGRESS_RESET": "进度已重置",
             "HIDDEN_FROM_CONTINUE_WATCHING": "已从“继续观看”中隐藏",
-            "AGE_RATING_UNKNOWN": "年龄分级：暂无数据",
             "AGE_RATING_PROVIDER": "提供商",
             "AGE_RATING_DESCRIPTION": "年龄分级：{{rating}}。来源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "没有{{country}}的分级，显示{{fallback}}的数据。",
@@ -2305,6 +2304,10 @@
             "HERO_PLAY": "播放轮播"
         },
         "SHELL": {
+            "RAIL_LABEL": "应用侧边栏",
+            "RAIL_MAIN_NAVIGATION": "主导航",
+            "RAIL_SOURCE_SECTIONS": "源分区",
+            "RAIL_SOURCE_TOOLS": "源工具",
             "RAIL_DASHBOARD": "仪表盘",
             "RAIL_SOURCES": "源",
             "RAIL_GLOBAL_FAVORITES": "收藏",
@@ -2566,8 +2569,8 @@
             "NO_PLAYLISTS_BODY": "添加源后，即可开始收集直播频道、电影和剧集中的收藏。",
             "NO_ITEMS_TITLE": "还没有收藏",
             "NO_ITEMS_BODY": "点击任意频道、电影或剧集上的爱心图标，即可保存到这里。",
-            "PLAYLIST_EMPTY_TITLE": "此播放列表中没有收藏",
-            "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有。切换到“所有播放列表”即可查看。",
+            "PLAYLIST_EMPTY_TITLE": "此源中没有收藏",
+            "PLAYLIST_EMPTY_BODY": "其他源中可能有。切换到“所有源”即可查看。",
             "UNKNOWN_CHANNEL": "未知频道",
             "ITEM_ACTIONS": "{{name}} 的更多操作"
         },
@@ -2580,8 +2583,8 @@
             "NO_PLAYLISTS_BODY": "添加源后，您的观看历史会显示在这里。",
             "NO_ITEMS_TITLE": "还没有观看记录",
             "NO_ITEMS_BODY": "开始观看媒体库中的任意内容后，它会显示在这里。",
-            "PLAYLIST_EMPTY_TITLE": "此播放列表中还没有观看记录",
-            "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有记录。切换到“所有播放列表”即可查看。"
+            "PLAYLIST_EMPTY_TITLE": "此源中还没有观看记录",
+            "PLAYLIST_EMPTY_BODY": "其他源中可能有记录。切换到“所有源”即可查看。"
         },
         "SWITCHER": {
             "SEARCH": "查找源…",

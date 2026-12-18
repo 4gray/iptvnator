@@ -7,7 +7,6 @@ import {
     AudioPlayerComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { ResizableDirective } from '@iptvnator/ui/components';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
@@ -26,6 +25,7 @@ import { createUnifiedLivePlaybackSessionKey } from './unified-live-playback-ses
 import {
     StubAudioPlayerComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGlobalFavoritesListComponent,
     StubResizableDirective,
     StubWebPlayerViewComponent,
@@ -114,8 +114,6 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
                 remove: {
                     imports: [
                         AudioPlayerComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GlobalFavoritesListComponent,
                         ResizableDirective,
                         WebPlayerViewComponent,
@@ -131,6 +129,7 @@ describe('UnifiedLiveTabComponent fullscreen channel panel', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(UnifiedLiveTabComponent);

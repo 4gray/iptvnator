@@ -18,7 +18,7 @@
                   ('HOME.PLAYLISTS.DASHBOARD_WELCOME_DESCRIPTION' | translate)
                 : ('HOME.PLAYLISTS.SOURCES_WELCOME_BODY' | translate)
         "
-        [headingLevel]="2"
+        [headingLevel]="type() === 'welcome-dashboard' ? 2 : 1"
         [actionLabel]="'WORKSPACE.SOURCES.ADD_SOURCE' | translate"
         actionIcon="add"
         (action)="onAddPlaylist()"
@@ -144,9 +144,9 @@
                             >{{ card.icon }}</mat-icon
                         >
                         <div class="welcome__source-copy">
-                            <h3 class="welcome__source-name source-card__name">
+                            <h2 class="welcome__source-name source-card__name">
                                 {{ card.nameKey | translate }}
-                            </h3>
+                            </h2>
                             <p class="welcome__source-needs source-card__needs">
                                 {{ card.needsKey | translate }}
                             </p>

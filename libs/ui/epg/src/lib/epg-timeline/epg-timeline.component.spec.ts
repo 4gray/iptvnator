@@ -281,6 +281,25 @@ describe('EpgTimelineComponent', () => {
         expect(emitted[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
 
+    it('names the collapse toggle by its action and its visible text', () => {
+        for (const [collapsed, action] of [
+            [false, 'EPG.COLLAPSE_PANEL'],
+            [true, 'EPG.EXPAND_PANEL'],
+        ] as const) {
+            setInputs({ collapsed, channelName: 'Synthetic One' });
+            fixture.detectChanges();
+            const toggle: HTMLElement = fixture.nativeElement.querySelector(
+                '.epg-timeline__collapse'
+            );
+            // An `aria-label` on the button would replace the channel name.
+            expect(toggle.hasAttribute('aria-label')).toBe(false);
+            expect(toggle.textContent).toContain('Synthetic One');
+            expect(
+                toggle.querySelector('[role="img"]')?.getAttribute('aria-label')
+            ).toBe(action);
+        }
+    });
+
     it('toggles the collapsed state through the output', () => {
         setInputs({ collapsed: false });
         const emitted: boolean[] = [];

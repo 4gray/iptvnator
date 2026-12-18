@@ -1,13 +1,21 @@
 <!-- No brand mark: it linked to the page the first workspace link opens.
      The page's Back lives in the header's leading slot. -->
-<aside class="app-rail" [class.is-macos]="isMacOS()">
-    <app-workspace-shell-rail-links [links]="workspaceLinks()" />
+<aside
+    class="app-rail"
+    [class.is-macos]="isMacOS()"
+    [attr.aria-label]="'WORKSPACE.SHELL.RAIL_LABEL' | translate"
+>
+    <app-workspace-shell-rail-links
+        [label]="'WORKSPACE.SHELL.RAIL_MAIN_NAVIGATION' | translate"
+        [links]="workspaceLinks()"
+    />
 
     @if (primaryContextLinks().length > 0) {
         <div class="rail-context-region" [class]="railProviderClass()">
             <app-workspace-shell-rail-links
                 activeClass="is-active"
                 [selectedSection]="selectedSection()"
+                [label]="'WORKSPACE.SHELL.RAIL_SOURCE_SECTIONS' | translate"
                 [links]="primaryContextLinks()"
             />
 
@@ -16,6 +24,7 @@
                 <app-workspace-shell-rail-links
                     activeClass="is-active"
                     [selectedSection]="selectedSection()"
+                    [label]="'WORKSPACE.SHELL.RAIL_SOURCE_TOOLS' | translate"
                     [links]="secondaryContextLinks()"
                 />
             }

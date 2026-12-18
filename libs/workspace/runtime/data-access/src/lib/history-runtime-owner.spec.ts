@@ -1,5 +1,5 @@
 import { HistorySyncRuntime } from './history-sync-runtime';
-import { HistorySyncClient } from '@iptvnator/services/history-sync';
+import { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import type { HistoryScope } from '@iptvnator/shared/interfaces/history-sync';
 
 it.each([

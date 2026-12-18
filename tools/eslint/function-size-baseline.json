@@ -513,16 +513,6 @@
             "Async method 'check'": [21]
         }
     },
-    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts": {
-        "complexity": {
-            "Async method 'loader'": [64]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [672, 178],
-            "Async method 'loader'": [414],
-            "Function 'withStalkerContent'": [949]
-        }
-    },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
         "complexity": {
             "Async method 'applyMappedItvEpg'": [23]
@@ -663,16 +653,6 @@
             "Async method 'resolveCurrentEpg'": [39]
         }
     },
-    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts": {
-        "complexity": {
-            "Async arrow function": [30]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [1297],
-            "Async arrow function": [207],
-            "Function 'withContent'": [1349]
-        }
-    },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts": {
         "complexity": {
             "Async method 'loadEpg'": [25]
@@ -734,7 +714,7 @@
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts": {
         "max-lines-per-function": {
-            "Function 'setupLiveStreamLayoutNativeFixture'": [269]
+            "Function 'setupLiveStreamLayoutNativeFixture'": [268]
         }
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts": {
@@ -803,17 +783,17 @@
             "Async method 'syncRouteContext'": [47]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-delivery.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-delivery.ts": {
         "complexity": {
             "Async function 'sendPendingActivity'": [27]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-refresh.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-refresh.ts": {
         "complexity": {
             "Async function 'refreshActivity'": [21]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-resolution.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-resolution.ts": {
         "complexity": {
             "Arrow function": [32]
         },
@@ -822,7 +802,7 @@
             "Async function 'resolveActivity'": [194]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-sessions.ts": {
+    "libs/shared/sync/src/lib/activity/activity-sync-sessions.ts": {
         "complexity": {
             "Arrow function": [39],
             "Async function 'saveActivity'": [43]
@@ -866,12 +846,12 @@
             "Function 'parseServerProfile'": [21]
         }
     },
-    "libs/services/src/lib/server-storage/server-migration.service.ts": {
+    "libs/shared/server-storage/src/lib/server-migration.service.ts": {
         "complexity": {
             "Async method 'copyXtreamUserData'": [21]
         }
     },
-    "libs/services/src/lib/server-storage/server-user-data-edit.ts": {
+    "libs/shared/server-storage/src/lib/server-user-data-edit.ts": {
         "complexity": {
             "Function 'applyEdit'": [27]
         }

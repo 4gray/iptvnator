@@ -133,7 +133,9 @@
                     'WORKSPACE.SHELL.COMMAND_PALETTE_SHORTCUT' | translate
                 "
                 [attr.aria-label]="
-                    'WORKSPACE.SHELL.OPEN_COMMAND_PALETTE' | translate
+                    ('WORKSPACE.SHELL.OPEN_COMMAND_PALETTE' | translate) +
+                    ', ' +
+                    commandShortcutLabel
                 "
             >
                 <!-- The shortcut label is the affordance on a keyboard; on a

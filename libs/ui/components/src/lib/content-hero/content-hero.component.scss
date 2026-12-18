@@ -292,7 +292,10 @@
         gap: 6px;
         max-width: 100%;
 
-        &:empty {
+        // A hidden age chip stays in the row, so `:empty` alone misses a title
+        // without any chip to show.
+        &:empty,
+        &:has(app-age-rating-chip[hidden]):not(:has(app-meta-chip)) {
             display: none;
         }
     }

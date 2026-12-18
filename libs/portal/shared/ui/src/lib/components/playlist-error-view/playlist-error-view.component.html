@@ -92,7 +92,9 @@
         }
     </app-source-signal-view>
 } @else {
+    <!-- The error replaces the whole source, so it names the page. -->
     <app-state-view
+        [headingLevel]="1"
         [variant]="variant()"
         [heading]="title() ?? ''"
         [description]="description()"

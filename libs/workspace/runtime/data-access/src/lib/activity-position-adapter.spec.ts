@@ -3,7 +3,7 @@ import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
     ActivitySupersededError,
     type ActivitySyncClient,
-} from '@iptvnator/services/activity-sync';
+} from '@iptvnator/shared/sync/activity';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 
 describe('activity projection local preservation', () => {

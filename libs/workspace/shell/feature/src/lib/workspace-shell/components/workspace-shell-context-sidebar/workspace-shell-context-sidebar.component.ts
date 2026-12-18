@@ -74,6 +74,8 @@ export class WorkspaceShellContextSidebarComponent {
     readonly contextPanelComponent = this.contextPanelLoader.component;
 
     readonly variant = input.required<WorkspaceShellContextPanel>();
+    /** Translated landmark name; the folders panel is named by its title. */
+    readonly panelLabel = input('');
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<PortalRailSection | null>(null);
     readonly hasPlaylists = input(true);

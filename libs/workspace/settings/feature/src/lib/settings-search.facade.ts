@@ -19,6 +19,7 @@ import {
     SettingsSearchService,
 } from '@iptvnator/workspace/shell/util/settings-search';
 import { map } from 'rxjs';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 /** How long a revealed row keeps its highlight. */
 export const SETTINGS_REVEAL_HIGHLIGHT_MS = 2400;
@@ -128,7 +129,7 @@ export class SettingsSearchFacade {
         this.clearHighlight();
         row.scrollIntoView({
             block: 'center',
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            behavior: smoothScrollBehavior(),
         });
         // Moving focus to the row lets keyboard and screen-reader users
         // continue from the setting they searched for; Tab reaches its
@@ -166,11 +167,4 @@ export class SettingsSearchFacade {
             this.highlightTimeoutId = null;
         }
     }
-}
-
-function prefersReducedMotion(): boolean {
-    return (
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    );
 }

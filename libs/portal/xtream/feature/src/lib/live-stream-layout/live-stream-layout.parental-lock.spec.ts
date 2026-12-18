@@ -17,8 +17,6 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgArchiveCopyService,
     EpgArchiveDownloadService,
-    EpgListViewComponent,
-    EpgTimelineComponent,
 } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { GridListComponent } from '@iptvnator/portal/shared/ui';
@@ -34,6 +32,7 @@ import {
     playlist,
     sampleChannel,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGridListComponent,
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
@@ -161,8 +160,6 @@ describe('LiveStreamLayoutComponent parental lock', () => {
             .overrideComponent(LiveStreamLayoutComponent, {
                 remove: {
                     imports: [
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -182,6 +179,7 @@ describe('LiveStreamLayoutComponent parental lock', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);

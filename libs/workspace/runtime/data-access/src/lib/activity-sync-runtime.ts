@@ -29,7 +29,7 @@ import { invokeActivityPositions } from './activity-personal-positions';
 import {
     ActivitySyncClient,
     ActivitySupersededError,
-} from '@iptvnator/services/activity-sync';
+} from '@iptvnator/shared/sync/activity';
 import {
     type ActivityAddress,
     type ActivityLocalRecord,

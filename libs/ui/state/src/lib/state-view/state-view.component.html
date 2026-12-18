@@ -5,7 +5,10 @@
         </div>
     </ng-content>
     <div class="app-state-view__copy">
-        @switch (resolvedHeadingLevel()) {
+        @switch (headingLevel()) {
+            @case (1) {
+                <h1 class="app-state-view__title">{{ heading() }}</h1>
+            }
             @case (2) {
                 <h2 class="app-state-view__title">{{ heading() }}</h2>
             }

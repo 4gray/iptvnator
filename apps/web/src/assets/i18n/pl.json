@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Postęp odtwarzania",
             "PART_SEPARATE": "Osobno",
             "PART_SHARED": "Wspólne (synchronizacja wyłączona)",
-            "HOUSEHOLD_NOTE": "Playlisty, źródła i ustawienia są wspólne dla wszystkich.",
+            "HOUSEHOLD_NOTE": "Źródła i ustawienia są wspólne dla wszystkich.",
             "KIDS_PARENTAL_NOTE": "Kod PIN kontroli rodzicielskiej jest ustawiany przy zapisie pierwszego profilu dziecka, jeśli urządzenie jeszcze go nie ma."
         },
         "STORAGE": {
@@ -1941,7 +1941,6 @@
             "TRAILER_UNMUTE": "Włącz dźwięk zwiastuna",
             "PROGRESS_RESET": "Postęp zresetowany",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Ukryto z „Kontynuuj oglądanie”",
-            "AGE_RATING_UNKNOWN": "Wiek: brak danych",
             "AGE_RATING_PROVIDER": "Dostawca",
             "AGE_RATING_DESCRIPTION": "Klasyfikacja wiekowa: {{rating}}. Źródło: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Brak klasyfikacji dla {{country}}; wyświetlono {{fallback}}.",
@@ -2305,6 +2304,10 @@
             "HERO_PLAY": "Odtwórz pokaz"
         },
         "SHELL": {
+            "RAIL_LABEL": "Pasek boczny aplikacji",
+            "RAIL_MAIN_NAVIGATION": "Nawigacja główna",
+            "RAIL_SOURCE_SECTIONS": "Sekcje źródła",
+            "RAIL_SOURCE_TOOLS": "Narzędzia źródła",
             "RAIL_DASHBOARD": "Pulpit",
             "RAIL_SOURCES": "Źródła",
             "RAIL_GLOBAL_FAVORITES": "Ulubione",
@@ -2566,8 +2569,8 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, aby zacząć zbierać ulubione z kanałów na żywo, filmów i seriali.",
             "NO_ITEMS_TITLE": "Brak ulubionych",
             "NO_ITEMS_BODY": "Dotknij ikony serca przy dowolnym kanale, filmie lub serialu, aby zapisać go tutaj.",
-            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych na tej liście odtwarzania",
-            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą je mieć. Przełącz na Wszystkie listy odtwarzania, aby je zobaczyć.",
+            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych w tym źródle",
+            "PLAYLIST_EMPTY_BODY": "Inne źródła mogą je mieć. Przełącz na Wszystkie źródła, aby je zobaczyć.",
             "UNKNOWN_CHANNEL": "Nieznany kanał",
             "ITEM_ACTIONS": "Więcej działań dla {{name}}"
         },
@@ -2580,8 +2583,8 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, a historia oglądania pojawi się tutaj.",
             "NO_ITEMS_TITLE": "Jeszcze nic nie oglądano",
             "NO_ITEMS_BODY": "Zacznij oglądać cokolwiek ze swojej biblioteki, a pojawi się tutaj.",
-            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano na tej liście odtwarzania",
-            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą mieć historię. Przełącz na Wszystkie listy odtwarzania, aby ją zobaczyć."
+            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano w tym źródle",
+            "PLAYLIST_EMPTY_BODY": "Inne źródła mogą mieć historię. Przełącz na Wszystkie źródła, aby ją zobaczyć."
         },
         "SWITCHER": {
             "SEARCH": "Znajdź źródło…",

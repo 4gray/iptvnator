@@ -1,5 +1,6 @@
 import { createScrollPositionPreserver } from '../../scroll-position/create-scroll-position-preserver';
 import { afterRenderEffect, DestroyRef, inject } from '@angular/core';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 /**
  * Keeps the selected group in view, but only when it is not already: a plain
@@ -78,7 +79,7 @@ export function createGroupsRailReveal(params: {
         );
 
         container.scrollTo({
-            behavior: 'smooth',
+            behavior: smoothScrollBehavior(),
             top: Math.min(maxScrollTop, Math.max(0, targetTop)),
         });
     });

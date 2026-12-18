@@ -222,4 +222,38 @@ describe('SeasonContainerComponent episode list', () => {
             )?.textContent
         ).toContain('A season of its own.');
     });
+
+    it('jumps to the playing episode in its season under reduced motion', () => {
+        jest.useFakeTimers();
+        const original = window.matchMedia;
+        window.matchMedia = jest.fn((query: string) => ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+        })) as unknown as typeof window.matchMedia;
+        try {
+            setRequiredInputs({
+                '1': [createEpisode()],
+                '2': [createEpisode({ id: '202', season: 2 })],
+            });
+            fixture.componentRef.setInput('playingEpisodeId', 202);
+            fixture.detectChanges();
+            const scrollIntoView = jest.fn();
+            Element.prototype.scrollIntoView = scrollIntoView;
+
+            component.scrollToPlayingEpisode();
+            jest.runOnlyPendingTimers();
+
+            expect(component.selectedSeason()).toBe('2');
+            expect(scrollIntoView.mock.contexts[0]).toBe(
+                fixture.nativeElement.querySelector('[data-episode-id="202"]')
+            );
+            expect(scrollIntoView).toHaveBeenCalledWith({
+                block: 'center',
+                behavior: 'auto',
+            });
+        } finally {
+            window.matchMedia = original;
+            delete (Element.prototype as Partial<Element>).scrollIntoView;
+            jest.useRealTimers();
+        }
+    });
 });

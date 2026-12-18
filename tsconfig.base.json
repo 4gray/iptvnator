@@ -23,8 +23,8 @@
             "@iptvnator/shared/database/history-sync": [
                 "libs/shared/database/src/history-sync.ts"
             ],
-            "@iptvnator/services/history-sync": [
-                "libs/services/src/history-sync.ts"
+            "@iptvnator/shared/sync/history": [
+                "libs/shared/sync/src/history-sync.ts"
             ],
             "@iptvnator/services/profiles": ["libs/services/src/profiles.ts"],
             "@iptvnator/services/profiles/active-scope": [
@@ -99,6 +99,7 @@
             ],
             "@iptvnator/ui/state": ["libs/ui/state/src/index.ts"],
             "@iptvnator/ui/breakpoints": ["libs/ui/breakpoints/src/index.ts"],
+            "@iptvnator/ui/motion": ["libs/ui/motion/src/index.ts"],
             "@iptvnator/ui/epg": ["libs/ui/epg/src/index.ts"],
             "@iptvnator/ui/epg/date": ["libs/ui/epg/src/lib/epg-date.ts"],
             "@iptvnator/ui/epg/progress-panel": [
@@ -280,8 +281,11 @@
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
             ],
-            "@iptvnator/services/server-storage": [
-                "libs/services/src/lib/server-storage/index.ts"
+            "@iptvnator/shared/server-storage": [
+                "libs/shared/server-storage/src/index.ts"
+            ],
+            "@iptvnator/services/server-storage-support": [
+                "libs/services/src/server-storage-support.ts"
             ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
@@ -374,14 +378,18 @@
                 "libs/shared/database/src/activity-sync.ts"
             ],
             "@iptvnator/services/activity-changes": [
-                "libs/services/src/lib/activity-sync/activity-changes.ts"
+                "libs/services/src/lib/activity/activity-changes.ts"
             ],
             "@iptvnator/services/activity-events": [
-                "libs/services/src/lib/activity-sync/activity-events.token.ts"
+                "libs/services/src/lib/activity/activity-events.token.ts"
             ],
-            "@iptvnator/services/activity-sync": [
-                "libs/services/src/activity-sync.ts"
+            "@iptvnator/shared/sync/activity": [
+                "libs/shared/sync/src/activity-sync.ts"
             ],
+            "@iptvnator/services/sync-support": [
+                "libs/services/src/sync-support.ts"
+            ],
+            "@iptvnator/services/testing": ["libs/services/src/testing.ts"],
             "@iptvnator/shared/interfaces/favorites-sync": [
                 "libs/shared/interfaces/src/favorites-sync.ts"
             ],

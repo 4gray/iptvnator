@@ -1584,7 +1584,7 @@ list:
   (colliding `track item.id` → NG0955). The `isCurrentRequest` guard is scoped
   the same way.
 - Integration: the `getContentResource` loader in
-  `with-stalker-content.feature.ts` serves ITV categories from the cache when
+  `with-stalker-content.page.ts` serves ITV categories from the cache when
   ready (local `tv_genre_id` filtering via `filterItvChannelsByGenre`,
   `hasMoreChannels=false`), and otherwise runs the legacy paged fetch while
   `ensureLoaded()` fills the cache in the background; the resource re-fires
@@ -2134,7 +2134,7 @@ See full backend and web-remote flow in [Remote Control Architecture](./remote-c
 Stalker ITV now splits EPG usage:
 
 - active channel panel: bulk `get_epg_info` cached once per playlist and rendered
-  through the shared EPG panel (`app-epg-timeline`, or `app-epg-list-view` in list mode)
+  through the shared EPG panel (`app-live-epg-panel`: the timeline, or the list view in list mode)
 - channel row preview: once ITV channels render, a post-reset effect eagerly
   starts the de-duplicated bulk `get_epg_info` load; rows issue no per-row
   request and derive previews from that cache

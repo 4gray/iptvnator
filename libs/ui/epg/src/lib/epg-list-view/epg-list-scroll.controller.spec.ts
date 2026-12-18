@@ -215,4 +215,40 @@ describe('EpgListScrollController (scroll target maths)', () => {
         // 100 (current scroll) + (350 − 50) (row offset within view) − 8
         expect(scrollTo).toHaveBeenCalledWith({ top: 392, behavior: 'auto' });
     });
+
+    it('glides to now, or jumps when the system asks for less motion', () => {
+        const scrollTo = jest.fn();
+        const list = {
+            scrollTop: 0,
+            scrollTo,
+            getBoundingClientRect: () => ({ top: 0 }),
+            querySelector: () => ({
+                getBoundingClientRect: () => ({ top: 108 }),
+            }),
+        } as unknown as HTMLElement;
+        const controller = new EpgListScrollController({
+            list: () => list,
+            isViewToday: () => true,
+            setNowStripVisible: () => undefined,
+            hasProgramsToday: () => true,
+            commitToday: () => undefined,
+        });
+        const original = window.matchMedia;
+        let reduced = false;
+        window.matchMedia = jest.fn(() => ({
+            matches: reduced,
+        })) as unknown as typeof window.matchMedia;
+        try {
+            controller.scrollNowIntoView(true);
+            reduced = true;
+            controller.scrollNowIntoView(true);
+        } finally {
+            window.matchMedia = original;
+        }
+
+        expect(scrollTo.mock.calls).toEqual([
+            [{ top: 100, behavior: 'smooth' }],
+            [{ top: 100, behavior: 'auto' }],
+        ]);
+    });
 });

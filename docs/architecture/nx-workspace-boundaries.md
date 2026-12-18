@@ -315,6 +315,15 @@ Angular dependencies. Angular services retain injectable compatibility wrappers.
 (API, cache, enrichment, matching, discover, person, trending). It depends on
 `@iptvnator/services` for the settings store, never the other way round, so a
 TMDB change does not mark every `services` consumer as affected.
+`shared-server-storage` (`@iptvnator/shared/server-storage`, same tags) is the
+self-hosted server storage client (API client, user-data sync, playlist
+documents, migration). Only the web app imports it; it reaches `services`
+internals through `@iptvnator/services/server-storage-support`, and `services`
+never imports it back.
+`shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, same tags)
+holds the activity and history sync clients and stores; only
+`workspace-runtime-data-access` imports them. It builds on
+`@iptvnator/services/sync-support`, and `services` never imports it back.
 
 `workspace-shell-util` is a deliberate path/tag exception:
 `libs/workspace/shell/util` is tagged `type:data-access` because it exports
