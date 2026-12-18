@@ -140,18 +140,21 @@ await expect.poll(async () => (await state()).scope).toBe('overlay');
 
 console.log('3. fill the Xtream form');
 check(await page.evaluate(() => /Xtream/i.test((document.querySelector('.apd-method.active') || {}).textContent || '')), 'method "Xtream credentials" preselected by the "Add Xtream" card');
-// Username and Password share a row: Down enters it at Username, Right moves on to Password.
 const fields = [
-    [/title|titre/i, 'Mock portal', 'ArrowDown'],
-    [/server|serveur|url/i, PROVIDER, 'ArrowDown'],
-    [/username|utilisateur/i, 'user', 'ArrowDown'],
-    [/password|mot de passe/i, 'pass', 'ArrowRight'],
+    [/title|titre/i, 'Mock portal'],
+    [/server|serveur|url/i, PROVIDER],
 ];
-for (const [re, value, direction] of fields) {
-    const field = await reach(new RegExp('^input.*' + re.source, 'i'), [direction], 12);
+for (const [re, value] of fields) {
+    const field = await reach(new RegExp('^input.*' + re.source, 'i'), ['ArrowDown'], 12);
     expect(field, `D-pad reaches the ${re.source} field`).toBeTruthy();
     await page.keyboard.type(value, { delay: 5 });
 }
+// Username and Password share a row under the full-width Server URL: one Down enters
+// the row at Username (not at the narrower Password), one Right moves on to Password.
+check(/^input#username/i.test(await key('ArrowDown')), 'one Down from Server URL lands on Username');
+await page.keyboard.type('user', { delay: 5 });
+check(/^input#password/i.test(await key('ArrowRight')), 'one Right from Username lands on Password');
+await page.keyboard.type('pass', { delay: 5 });
 await snap('form-filled');
 // Arrows reach the page only while the caret can still move: Left at the end of the
 // typed value is the browser's, Left at the start is the D-pad's (the layer stops it).
