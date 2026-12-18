@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { CatalogSyncView } from '@iptvnator/ui/components';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
@@ -121,6 +121,25 @@ describe('WorkspaceShellCatalogSyncService', () => {
         service.runAction();
         expect(refreshCurrentPlaylist).toHaveBeenCalledTimes(1);
         expect(cancelXtreamImport).not.toHaveBeenCalled();
+    });
+
+    it('keeps the sync of a source the user left out of other headers', () => {
+        syncingView.set(SYNCING_VIEW);
+        context.set({ provider: 'xtreams', playlistId: 'portal-2' });
+        expect(service.view()).toBeNull();
+
+        context.set({ provider: 'stalker', playlistId: 'portal-1' });
+        expect(service.view()).toBeNull();
+
+        service.runAction();
+        expect(cancelXtreamImport).not.toHaveBeenCalled();
+    });
+
+    it('formats with app languages that are not BCP 47 tags', () => {
+        TestBed.inject(TranslateService).use('zhtw');
+
+        expect(service.view()?.status).toContain('CATALOG_SYNC_UPDATED');
+        expect(service.view()?.rows[1].detail).toBe('1,200');
     });
 
     it('disables Refresh while the source cannot be refreshed', () => {

@@ -7,6 +7,7 @@ import {
     signal,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { normalizeDateLocale } from '@iptvnator/pipes';
 import type { CatalogSyncView } from '@iptvnator/ui/components';
 import {
     RuntimeCapabilitiesService,
@@ -79,16 +80,29 @@ export class WorkspaceShellCatalogSyncService {
         );
     });
 
+    /** The shared store holds the source the route shows. */
+    private readonly isRoutedSourceLoaded = computed(() => {
+        const context = this.routeState.currentContext();
+        return (
+            context?.provider === 'xtreams' &&
+            this.xtreamStore()?.playlistId() === context.playlistId
+        );
+    });
+
     readonly view = computed<CatalogSyncView | null>(() => {
         this.languageTick();
+        // The store outlives the route: a sync of the source the user left
+        // must not put its progress and Stop action into another header.
+        const isRoutedSource = this.isRoutedSourceLoaded();
         const syncing = this.xtreamImport.catalogSyncView();
-        if (syncing) {
+        if (syncing && isRoutedSource) {
             return syncing;
         }
         if (
             this.isPreparingRefresh() ||
-            this.awaitingResult() ||
-            this.xtreamStore()?.isAwaitingRestoreImport()
+            (isRoutedSource &&
+                (this.awaitingResult() ||
+                    this.xtreamStore()?.isAwaitingRestoreImport()))
         ) {
             // Between the phases of a refresh, and until a finished sync
             // is published, there is nothing to count: keep a plain ring
@@ -112,8 +126,9 @@ export class WorkspaceShellCatalogSyncService {
         // A source that was never refreshed has only its import date.
         const syncedAt =
             playlist.updateDate || Date.parse(playlist.importDate ?? '') || 0;
-        const locale =
-            this.translate.currentLang || this.translate.defaultLang || 'en';
+        const locale = normalizeDateLocale(
+            this.translate.currentLang || this.translate.defaultLang
+        );
         return buildXtreamCatalogIdleView({
             state: this.justFinished() ? 'done' : 'idle',
             sourceTitle: playlist.title ?? '',
@@ -179,7 +194,7 @@ export class WorkspaceShellCatalogSyncService {
 
     /** Stop for a running sync, Refresh for a resting catalog. */
     runAction(): void {
-        if (this.xtreamImport.catalogSyncView()) {
+        if (this.isRoutedSourceLoaded() && this.xtreamImport.catalogSyncView()) {
             this.xtreamImport.cancelXtreamImport();
         } else {
             this.header.refreshCurrentPlaylist();
