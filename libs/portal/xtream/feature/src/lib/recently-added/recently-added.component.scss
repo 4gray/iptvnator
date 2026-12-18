@@ -42,16 +42,25 @@
     width: channel.$channel-card-width;
     min-width: 0;
     scroll-snap-align: start;
+    // Cards without a guide drop the LIVE row; stretching keeps one height.
+    align-self: stretch;
+    display: flex;
 }
 
 .recently-added-page__channel-link {
-    display: block;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
     color: inherit;
     text-decoration: none;
     border-radius: var(--rail-radius, 12px);
 
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 3px);
+    }
+
+    app-live-channel-card {
+        flex: 1 1 auto;
     }
 }
 

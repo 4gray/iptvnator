@@ -65,7 +65,7 @@
                                 [subtitle]="categoryName(item)"
                                 [progress]="guide.progress"
                                 [timeRange]="guide.timeRange"
-                                [showProgress]="liveEpg.enabled()"
+                                [showProgress]="guide.pending || guide.onAir"
                                 [note]="channelNote(item)"
                             />
                         </a>

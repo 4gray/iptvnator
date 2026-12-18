@@ -35,6 +35,7 @@ import {
     EpgRefreshCoordinator,
     xtreamCredentialsOf,
 } from '../portal-channels-list/epg-refresh-coordinator.service';
+import { EpgRefillLimiter } from '../portal-channels-list/epg-refill-limiter.service';
 import type { RecentlyAddedItem } from './recently-added.utils';
 
 /** What a channel card shows about the programme on air. */
@@ -44,6 +45,8 @@ export interface RecentlyAddedLiveEpgView {
     readonly timeRange: string | null;
     /** Asked for and not answered yet. */
     readonly pending: boolean;
+    /** The guide has a programme for it (the LIVE row is shown). */
+    readonly onAir: boolean;
 }
 
 const NO_GUIDE: RecentlyAddedLiveEpgView = {
@@ -51,6 +54,7 @@ const NO_GUIDE: RecentlyAddedLiveEpgView = {
     progress: null,
     timeRange: null,
     pending: false,
+    onAir: false,
 };
 
 export function recentlyAddedStreamId(item: RecentlyAddedItem): number | null {
@@ -72,6 +76,7 @@ export class RecentlyAddedLiveEpg {
     private readonly settings = inject(SettingsStore);
     private readonly preferences = inject(EpgPreferencesService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly refill = inject(EpgRefillLimiter);
     private readonly logger = createLogger('RecentlyAddedLiveEpg');
 
     /** Answers by stream id; `null` = the guide has nothing for it. */
@@ -118,6 +123,7 @@ export class RecentlyAddedLiveEpg {
             ),
             timeRange: formatEpgTimeRange(program, offset),
             pending: false,
+            onAir: true,
         };
     }
 
@@ -171,11 +177,26 @@ export class RecentlyAddedLiveEpg {
             ? pickAiringOrUpcomingEpgItem(items, this.epgNow())
             : pickEpgPreviewItem(items, this.epgNow());
         if (program || shown === undefined) this.apply(streamId, program);
+        if (
+            program &&
+            !hasEpgProgramEnded(toSharedEpgProgram(program), this.epgNow())
+        ) {
+            // The guide is flowing, so the next gap may refill straight away.
+            this.refill.release(playlist.id, streamId);
+        }
     }
 
-    /** The shared one-minute tick: move progress, refill ended guides. */
+    /**
+     * The shared one-minute tick: moves progress and refills guides, the same
+     * way the Live TV list does. A channel whose programmes have all ended,
+     * or whose guide was empty or failed, is looked up again: from the
+     * queue's cache while it holds something on air, otherwise from the
+     * provider. An empty answer stays cached on purpose until it expires, so
+     * an EPG-less channel is asked again only every few minutes.
+     */
     private refresh(): EpgRefreshContribution | null {
-        this.clockMs.set(Date.now());
+        const wallClockNow = Date.now();
+        this.clockMs.set(wallClockNow);
         const playlist = this.currentPlaylist();
         if (!playlist || this.visible.length === 0) return null;
         const credentials = xtreamCredentialsOf(playlist);
@@ -183,15 +204,34 @@ export class RecentlyAddedLiveEpg {
         const stale: RecentlyAddedItem[] = [];
         for (const channel of this.visible) {
             const id = recentlyAddedStreamId(channel);
-            const shown = id === null ? null : this.programs().get(id);
-            if (id === null || !shown || !hasEpgProgramEnded(shown, now)) {
+            if (id === null) continue;
+            const shown = this.programs().get(id);
+            if (shown && !hasEpgProgramEnded(shown, now)) continue;
+            const cached = this.queue.getCached(id, credentials);
+            if (cached === null) {
+                stale.push(channel);
                 continue;
             }
-            // The queue's cache expires after minutes, which bounds refills.
-            const cached = this.queue.getCached(id, credentials);
-            if (cached === null) stale.push(channel);
-            else this.apply(id, pickAiringOrUpcomingEpgItem(cached, now));
+            const replacement = pickAiringOrUpcomingEpgItem(cached, now);
+            if (replacement) {
+                this.apply(id, replacement);
+                continue;
+            }
+            // Nothing on air in the cache. An empty guide stays empty until
+            // the entry expires; an exhausted one is dropped (the queue skips
+            // cached streams) and asked for again, the card showing "loading".
+            if (
+                cached.length === 0 ||
+                !this.refill.claim(playlist.id, id, wallClockNow)
+            ) {
+                if (shown !== null) this.apply(id, null);
+                continue;
+            }
+            this.forget(id);
+            this.queue.invalidate(id);
+            stale.push(channel);
         }
+        this.refill.forgetExpired(wallClockNow);
         if (stale.length === 0) return null;
         return {
             playlistId: playlist.id,
@@ -235,6 +275,14 @@ export class RecentlyAddedLiveEpg {
         this.programs.update((current) => {
             const next = new Map(current);
             next.set(streamId, item ? toSharedEpgProgram(item) : null);
+            return next;
+        });
+    }
+
+    private forget(streamId: number): void {
+        this.programs.update((current) => {
+            const next = new Map(current);
+            next.delete(streamId);
             return next;
         });
     }
