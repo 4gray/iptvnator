@@ -70,6 +70,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
                         playlistId: signal('portal-1'),
                         isContentInitialized,
                         isContentBlocked,
+                        isAwaitingRestoreImport: signal(false),
                         liveStreams: signal(new Array(1200)),
                         vodStreams: signal(new Array(34)),
                         serialStreams: signal(new Array(5)),
@@ -145,7 +146,8 @@ describe('WorkspaceShellCatalogSyncService', () => {
         // The session ends a moment before the store publishes the catalog.
         syncingView.set(null);
         flush();
-        expect(service.view()?.state).toBe('idle');
+        expect(service.view()?.state).toBeUndefined();
+        expect(service.view()?.percent).toBeNull();
 
         isContentInitialized.set(true);
         flush();

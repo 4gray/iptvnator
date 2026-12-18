@@ -317,6 +317,16 @@ describe('WorkspaceShellXtreamImportService', () => {
                 expect(service.catalogSyncView()?.status).toBe('');
             });
 
+            it('never reports more than the announced total', () => {
+                activeImportSessionId.set('session-1');
+                isImporting.set(true);
+                activeImportContentType.set('vod');
+                activeImportCurrentCount.set(216);
+                activeImportTotalCount.set(200);
+
+                expect(service.catalogSyncView()?.rows[0].percent).toBe(100);
+            });
+
             it('reports an unknown amount until the first save event', () => {
                 activeImportSessionId.set('session-1');
                 isImporting.set(true);

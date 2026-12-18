@@ -55,7 +55,10 @@ function buildRow(
         id: type,
         label,
         state: 'running',
-        percent: hasTotal ? (input.current / input.total) * 100 : null,
+        // The saved count can briefly run ahead of the announced total.
+        percent: hasTotal
+            ? Math.min(100, (input.current / input.total) * 100)
+            : null,
         detail: hasTotal
             ? translate('WORKSPACE.SHELL.CATALOG_SYNC_COUNT', {
                   current: input.formatNumber(input.current),

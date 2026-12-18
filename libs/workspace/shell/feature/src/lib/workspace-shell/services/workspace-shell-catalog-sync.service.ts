@@ -85,8 +85,14 @@ export class WorkspaceShellCatalogSyncService {
         if (syncing) {
             return syncing;
         }
-        if (this.isPreparingRefresh()) {
-            // The catalog is being removed: nothing to count yet.
+        if (
+            this.isPreparingRefresh() ||
+            this.awaitingResult() ||
+            this.xtreamStore()?.isAwaitingRestoreImport()
+        ) {
+            // Between the phases of a refresh, and until a finished sync
+            // is published, there is nothing to count: keep a plain ring
+            // so the button never blinks out or falls back to rest.
             return {
                 title: this.translateText('WORKSPACE.SHELL.CATALOG_SYNC_TITLE'),
                 status: '',
