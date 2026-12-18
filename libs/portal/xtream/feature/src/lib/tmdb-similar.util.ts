@@ -68,10 +68,14 @@ export function catalogTitleSample(
     const perCatalog = Math.ceil(size / Math.max(1, filled.length));
     const titles: string[] = [];
     for (const catalog of filled) {
-        // A stride, not the first rows: one category often heads the list
-        const step = Math.max(1, Math.floor(catalog.length / perCatalog));
-        for (let i = 0; i < catalog.length && titles.length < size; i += step) {
-            const title = streamTitle(catalog[i]);
+        // Evenly spaced rows, at most this catalog's share: one category
+        // often heads the list, and one big catalog must not crowd out
+        // the other's language
+        const count = Math.min(perCatalog, catalog.length);
+        for (let k = 0; k < count; k++) {
+            const title = streamTitle(
+                catalog[Math.floor((k * catalog.length) / count)]
+            );
             if (title) titles.push(title);
         }
     }

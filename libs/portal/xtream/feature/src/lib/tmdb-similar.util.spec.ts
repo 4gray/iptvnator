@@ -171,9 +171,22 @@ describe('catalogTitleSample', () => {
             'Movie 0',
             'Movie 3',
             'Movie 6',
-            'Movie 9',
             'Сериал',
             'Show',
         ]);
+    });
+
+    it('keeps each catalog within its share of the sample', () => {
+        const movies = Array.from({ length: 499 }, (_, i) => ({
+            name: `Movie ${i}`,
+        }));
+        const series = Array.from({ length: 500 }, (_, i) => ({
+            name: `Сериал ${i}`,
+        }));
+        const sample = catalogTitleSample([movies, series]);
+        expect(sample).toHaveLength(500);
+        expect(
+            sample.filter((title) => title.startsWith('Сериал'))
+        ).toHaveLength(250);
     });
 });
