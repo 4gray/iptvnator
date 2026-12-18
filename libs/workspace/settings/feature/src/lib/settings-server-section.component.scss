@@ -61,7 +61,7 @@
     flex-wrap: wrap;
 }
 
-// Compact fields (prototype, `app-field`) take the full width of a stacked
+// Compact fields (`app-field`) take the full width of a stacked
 // control, as the Material fields they replace did; the stack itself aligns
 // its buttons to the end.
 .setting-item__control--stack > :is(.app-field, .app-field-row) {
