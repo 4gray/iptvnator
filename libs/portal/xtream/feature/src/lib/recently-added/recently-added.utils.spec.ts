@@ -113,4 +113,24 @@ describe('recently-added utils', () => {
         expect(catalogUpdatedLabel(NaN, now, 'en')).toBeNull();
         expect(catalogUpdatedLabel(undefined, now, 'en')).toBeNull();
     });
+
+    it('reads calendar dates that some panels send instead of epochs', () => {
+        const nowMs = Date.parse('2026-05-19T12:00:00Z');
+        const { items } = selectRecentlyAdded(
+            [
+                { category_id: 1, added: '', last_modified: '2026-04-20' },
+                {
+                    category_id: 1,
+                    added: '',
+                    last_modified: '2026-05-01 10:00:00',
+                },
+            ],
+            true,
+            nowMs
+        );
+        expect(items.map((item) => item.last_modified)).toEqual([
+            '2026-05-01 10:00:00',
+            '2026-04-20',
+        ]);
+    });
 });

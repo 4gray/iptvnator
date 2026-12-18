@@ -10,7 +10,13 @@ export function xtreamCatalogTimestamp(
 ): number {
     const candidates = series ? [raw.added, raw.last_modified] : [raw.added];
     for (const value of candidates) {
-        const timestamp = toXtreamRecentlyAddedTimestamp(value, nowMs);
+        let date = value;
+        if (
+            typeof value === 'string' &&
+            /^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(value)
+        )
+            date = Date.parse(value.replace(' ', 'T'));
+        const timestamp = toXtreamRecentlyAddedTimestamp(date, nowMs);
         if (timestamp) return timestamp;
     }
     return 0;

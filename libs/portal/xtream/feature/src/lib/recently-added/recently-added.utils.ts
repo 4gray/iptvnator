@@ -32,6 +32,24 @@ export interface RecentlyAddedSelection<T> {
 }
 
 /**
+ * Epoch seconds or milliseconds, or a calendar date ("2026-04-20",
+ * "2026-04-20 10:00:00") that some panels send instead. Only this page
+ * reads calendar dates; the dashboard's SQLite query keeps epochs only.
+ */
+function arrivalMs(value: unknown, nowMs: number): number {
+    if (
+        typeof value === 'string' &&
+        /^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(value)
+    ) {
+        const parsed = Date.parse(value.trim().replace(' ', 'T'));
+        return Number.isFinite(parsed)
+            ? toXtreamRecentlyAddedTimestamp(parsed, nowMs)
+            : 0;
+    }
+    return toXtreamRecentlyAddedTimestamp(value, nowMs);
+}
+
+/**
  * When the item last became new. A series is new again when an episode
  * lands, so it is ordered by `last_modified` and falls back to `added`;
  * movies and channels the other way round.
@@ -44,10 +62,7 @@ export function recentlyAddedTimestamp(
     const [primary, fallback] = isSeries
         ? [item.last_modified, item.added]
         : [item.added, item.last_modified];
-    return (
-        toXtreamRecentlyAddedTimestamp(primary, nowMs) ||
-        toXtreamRecentlyAddedTimestamp(fallback, nowMs)
-    );
+    return arrivalMs(primary, nowMs) || arrivalMs(fallback, nowMs);
 }
 
 export function selectRecentlyAdded<T extends RecentlyAddedItem>(
@@ -81,8 +96,8 @@ export function seriesChangeKind(
     item: RecentlyAddedItem,
     nowMs: number
 ): 'new-series' | 'new-episodes' {
-    const added = toXtreamRecentlyAddedTimestamp(item.added, nowMs);
-    const modified = toXtreamRecentlyAddedTimestamp(item.last_modified, nowMs);
+    const added = arrivalMs(item.added, nowMs);
+    const modified = arrivalMs(item.last_modified, nowMs);
     if (!modified || !added) return 'new-series';
     return modified - added > DAY_MS ? 'new-episodes' : 'new-series';
 }
