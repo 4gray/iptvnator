@@ -244,7 +244,7 @@ function buildFlussonicCatchupTemplate(
 function isKnownPlaceholder(dollar: string, name: string): boolean {
     const key = `${dollar}${name}`;
     return (
-        key in TIME_PLACEHOLDERS ||
+        Object.prototype.hasOwnProperty.call(TIME_PLACEHOLDERS, key) ||
         name === 'duration' ||
         name === 'offset' ||
         (!dollar && DATE_PART_PLACEHOLDERS.has(name))

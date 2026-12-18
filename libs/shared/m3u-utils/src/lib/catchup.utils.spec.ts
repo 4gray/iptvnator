@@ -443,6 +443,19 @@ describe('catchup.utils', () => {
             ).toBeNull();
         });
 
+        it('does not treat inherited object names as placeholders', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/{constructor}/x-{utc}.ts',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(`https://a.example.com/{constructor}/x-${start}.ts`);
+        });
+
         it('leaves unknown placeholders such as {catchup-id} alone', () => {
             expect(
                 resolveM3uCatchupUrl(
