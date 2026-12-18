@@ -1,0 +1,86 @@
+import { buildM3uPlaylist } from './m3u-writer.util';
+
+describe('buildM3uPlaylist', () => {
+    it('writes channels from their fields with headers as EXTVLCOPT', () => {
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'News "One"',
+                    url: 'https://stream.example.test/news.m3u8',
+                    tvgId: 'news.example',
+                    logo: 'https://img.example.test/news.png',
+                    group: 'Morning',
+                    userAgent: 'TestAgent/1.0',
+                    referrer: 'https://example.test/',
+                },
+            ])
+        ).toBe(
+            [
+                '#EXTM3U',
+                '#EXTINF:-1 tvg-id="news.example" tvg-logo="https://img.example.test/news.png" group-title="Morning",News "One"',
+                '#EXTVLCOPT:http-user-agent=TestAgent/1.0',
+                '#EXTVLCOPT:http-referrer=https://example.test/',
+                'https://stream.example.test/news.m3u8',
+                '',
+            ].join('\n')
+        );
+    });
+
+    it('keeps the original block, including properties it does not model', () => {
+        const raw = [
+            '#EXTINF:-1 tvg-id="a" group-title="Old, group",Alpha, HD',
+            '#KODIPROP:inputstream.adaptive.license_type=clearkey',
+            'https://stream.example.test/a.mpd',
+        ].join('\n');
+
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.mpd',
+                    raw,
+                },
+            ])
+        ).toBe(`#EXTM3U\n${raw}\n`);
+    });
+
+    it('replaces the group of a raw block with the folder name', () => {
+        const raw = [
+            '#EXTINF:-1 tvg-id="a" group-title="Old, group",Alpha, HD',
+            '#EXTGRP:Old group',
+            'https://stream.example.test/a.m3u8',
+        ].join('\n');
+
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8',
+                    raw,
+                    group: 'Sports',
+                },
+                {
+                    name: 'Beta',
+                    url: 'https://stream.example.test/b.m3u8',
+                    raw: '#EXTINF:-1 tvg-id="b",Beta',
+                    group: 'Sports',
+                },
+            ])
+        ).toBe(
+            [
+                '#EXTM3U',
+                '#EXTINF:-1 tvg-id="a" group-title="Sports",Alpha, HD',
+                'https://stream.example.test/a.m3u8',
+                '#EXTINF:-1 tvg-id="b" group-title="Sports",Beta',
+                'https://stream.example.test/b.m3u8',
+                '',
+            ].join('\n')
+        );
+    });
+
+    it('drops entries without a URL', () => {
+        expect(buildM3uPlaylist([{ name: 'Empty', url: ' ' }])).toBe(
+            '#EXTM3U\n'
+        );
+    });
+});

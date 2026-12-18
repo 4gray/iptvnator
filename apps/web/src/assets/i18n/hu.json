@@ -2576,7 +2576,14 @@
             "PLAYLIST_EMPTY_TITLE": "Ebben a forrásban nincsenek kedvencek",
             "PLAYLIST_EMPTY_BODY": "A többi forrásban lehetnek kedvencek. Megtekintésükhöz váltson az „Összes forrás” nézetre.",
             "UNKNOWN_CHANNEL": "Ismeretlen",
-            "ITEM_ACTIONS": "További műveletek: {{name}}"
+            "ITEM_ACTIONS": "További műveletek: {{name}}",
+            "EXPORT_M3U": "Exportálás M3U lejátszási listaként",
+            "EXPORT_FILE_TYPE": "M3U lejátszási lista",
+            "EXPORT_FILE_NAME": "Kedvencek",
+            "EXPORT_DONE": "Exportált csatornák: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Exportált csatornák: {{count}}. Kihagyva: {{skipped}} (a Stalker linkek lejárnak, nem menthetők).",
+            "EXPORT_NOTHING": "Nincs mit exportálni. A Stalker linkek lejárnak, fájlba nem menthetők.",
+            "EXPORT_FAILED": "Nem sikerült exportálni a kedvenceket."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Megtekintett tartalmak",

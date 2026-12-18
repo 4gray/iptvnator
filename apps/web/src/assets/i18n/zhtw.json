@@ -2576,7 +2576,14 @@
             "PLAYLIST_EMPTY_TITLE": "此來源中沒有收藏",
             "PLAYLIST_EMPTY_BODY": "其他來源中可能有。切換到「所有來源」即可查看。",
             "UNKNOWN_CHANNEL": "未知",
-            "ITEM_ACTIONS": "{{name}} 的更多動作"
+            "ITEM_ACTIONS": "{{name}} 的更多動作",
+            "EXPORT_M3U": "匯出為 M3U 播放清單",
+            "EXPORT_FILE_TYPE": "M3U 播放清單",
+            "EXPORT_FILE_NAME": "我的最愛",
+            "EXPORT_DONE": "已匯出頻道：{{count}}",
+            "EXPORT_DONE_SKIPPED": "已匯出頻道：{{count}}。已略過：{{skipped}}（Stalker 連結會過期，無法儲存）。",
+            "EXPORT_NOTHING": "沒有可匯出的內容。Stalker 連結會過期，無法儲存為檔案。",
+            "EXPORT_FAILED": "無法匯出我的最愛。"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "已看完",

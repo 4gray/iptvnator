@@ -2576,7 +2576,14 @@
             "PLAYLIST_EMPTY_TITLE": "У гэтай крыніцы няма абранага",
             "PLAYLIST_EMPTY_BODY": "Магчыма, яно ёсць у іншых крыніцах. Пераключыцеся на «Усе крыніцы», каб яго ўбачыць.",
             "UNKNOWN_CHANNEL": "Невядомы канал",
-            "ITEM_ACTIONS": "Іншыя дзеянні для «{{name}}»"
+            "ITEM_ACTIONS": "Іншыя дзеянні для «{{name}}»",
+            "EXPORT_M3U": "Экспарт у плэйліст M3U",
+            "EXPORT_FILE_TYPE": "Плэйліст M3U",
+            "EXPORT_FILE_NAME": "Абранае",
+            "EXPORT_DONE": "Экспартавана каналаў: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Экспартавана каналаў: {{count}}. Прапушчана: {{skipped}} (спасылкі Stalker часовыя, іх нельга захаваць).",
+            "EXPORT_NOTHING": "Няма чаго экспартаваць. Спасылкі Stalker часовыя, іх нельга захаваць у файл.",
+            "EXPORT_FAILED": "Не ўдалося экспартаваць абранае."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Дагледжана",

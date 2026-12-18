@@ -2576,7 +2576,14 @@
             "PLAYLIST_EMPTY_TITLE": "Nenhum favorito nesta fonte",
             "PLAYLIST_EMPTY_BODY": "Suas outras fontes podem ter algum. Mude para Todas as fontes para vê-los.",
             "UNKNOWN_CHANNEL": "Canal desconhecido",
-            "ITEM_ACTIONS": "Mais ações para {{name}}"
+            "ITEM_ACTIONS": "Mais ações para {{name}}",
+            "EXPORT_M3U": "Exportar como playlist M3U",
+            "EXPORT_FILE_TYPE": "Playlist M3U",
+            "EXPORT_FILE_NAME": "Favoritos",
+            "EXPORT_DONE": "Canais exportados: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Canais exportados: {{count}}. Ignorados: {{skipped}} (links Stalker expiram e não podem ser salvos).",
+            "EXPORT_NOTHING": "Nada para exportar. Links Stalker expiram e não podem ser salvos em um arquivo.",
+            "EXPORT_FAILED": "Não foi possível exportar os favoritos."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Assistidos",

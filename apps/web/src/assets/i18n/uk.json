@@ -2576,7 +2576,14 @@
             "PLAYLIST_EMPTY_TITLE": "У цьому джерелі немає обраного",
             "PLAYLIST_EMPTY_BODY": "Можливо, воно є в інших джерелах. Перейдіть до «Всі джерела», щоб його побачити.",
             "UNKNOWN_CHANNEL": "Невідомо",
-            "ITEM_ACTIONS": "Інші дії для «{{name}}»"
+            "ITEM_ACTIONS": "Інші дії для «{{name}}»",
+            "EXPORT_M3U": "Експорт у плейлист M3U",
+            "EXPORT_FILE_TYPE": "Плейлист M3U",
+            "EXPORT_FILE_NAME": "Обране",
+            "EXPORT_DONE": "Експортовано каналів: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Експортовано каналів: {{count}}. Пропущено: {{skipped}} (посилання Stalker тимчасові, їх не можна зберегти).",
+            "EXPORT_NOTHING": "Немає чого експортувати. Посилання Stalker тимчасові, їх не можна зберегти у файл.",
+            "EXPORT_FAILED": "Не вдалося експортувати обране."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Додивилися",

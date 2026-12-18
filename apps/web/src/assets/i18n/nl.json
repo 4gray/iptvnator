@@ -2576,7 +2576,14 @@
             "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze bron",
             "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben er misschien wel. Schakel over naar Alle bronnen om ze te zien.",
             "UNKNOWN_CHANNEL": "Onbekend kanaal",
-            "ITEM_ACTIONS": "Meer acties voor {{name}}"
+            "ITEM_ACTIONS": "Meer acties voor {{name}}",
+            "EXPORT_M3U": "Exporteren als M3U-playlist",
+            "EXPORT_FILE_TYPE": "M3U-playlist",
+            "EXPORT_FILE_NAME": "Favorieten",
+            "EXPORT_DONE": "Geëxporteerde zenders: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Geëxporteerde zenders: {{count}}. Overgeslagen: {{skipped}} (Stalker-links verlopen en kunnen niet worden opgeslagen).",
+            "EXPORT_NOTHING": "Niets om te exporteren. Stalker-links verlopen en kunnen niet in een bestand worden opgeslagen.",
+            "EXPORT_FAILED": "Favorieten konden niet worden geëxporteerd."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Bekeken",

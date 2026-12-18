@@ -1,4 +1,8 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
 import type {
     CollectionContentType,
     UnifiedCollectionItem,
@@ -62,11 +66,31 @@ function setup() {
         folderView,
         listsView,
         favorites,
-        header: createCollectionHeaderState(page),
+        header: TestBed.configureTestingModule({
+            providers: [
+                { provide: RuntimeCapabilitiesService, useValue: {} },
+                { provide: NotificationService, useValue: {} },
+                { provide: TranslateService, useValue: {} },
+            ],
+        }).runInInjectionContext(() => createCollectionHeaderState(page)),
     };
 }
 
 describe('createCollectionHeaderState', () => {
+    beforeEach(() => TestBed.resetTestingModule());
+
+    it('offers the M3U export on the Live TV tab of Favorites with rows', () => {
+        const s = setup();
+        expect(s.header.canExportFavorites()).toBe(false);
+        s.page.currentTypeItems.set([ITEM]);
+        expect(s.header.canExportFavorites()).toBe(true);
+        s.page.selectedContentType.set('movie');
+        expect(s.header.canExportFavorites()).toBe(false);
+        s.page.selectedContentType.set('live');
+        s.page.mode.set('recent');
+        expect(s.header.canExportFavorites()).toBe(false);
+    });
+
     it('offers the folded folders rail on Live TV, in the header', () => {
         const s = setup();
         expect(s.header.foldedRail()).toBeNull();
