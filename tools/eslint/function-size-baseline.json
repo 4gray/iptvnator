@@ -95,7 +95,7 @@
     },
     "apps/electron-backend/src/app/events/epg.events.ts": {
         "max-lines-per-function": {
-            "Static method 'bootstrapEpgEvents'": [191]
+            "Static method 'bootstrapEpgEvents'": [189]
         }
     },
     "apps/electron-backend/src/app/events/external-player-availability.ts": {
