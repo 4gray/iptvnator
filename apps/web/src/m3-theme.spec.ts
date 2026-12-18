@@ -422,7 +422,7 @@ describe('m3-theme accent boundary', () => {
     });
 });
 
-describe('compact form field (prototype)', () => {
+describe('compact form field', () => {
     // `app-field` draws its boundary in the muted text colour at this
     // opacity over whatever surface it sits on, and fills nothing.
     const FIELD = readFileSync(

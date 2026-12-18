@@ -14,7 +14,7 @@ import { FieldControlDirective } from './field-control.directive';
 let nextId = 0;
 
 /**
- * The UI kit's compact form field (prototype): a label above, a projected
+ * The UI kit's compact form field: a label above, a projected
  * native `<input appFieldControl>` or `<textarea appFieldControl>`, and one
  * line under it for the hint or, once the control shows its error, the error.
  *

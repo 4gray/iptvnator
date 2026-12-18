@@ -1863,11 +1863,13 @@ vocabulary, so a field reads the same wherever it appears:
   outcomes that close the dialog. `add-source-forms.e2e.ts` in `web-e2e`
   covers the shared labels, the toggle and the URL errors.
 
-### Compact field (prototype)
+### Compact field
 
-A prototype on two surfaces only: the Xtream form of the Add source dialog
-and Settings > Connectivity. Every other form keeps `mat-form-field` until
-the maintainer chooses between it and the compact Material look.
+The maintainer chose `app-field` over a denser `mat-form-field` (December
+2026). It is in use on the Xtream form of the Add source dialog and on
+Settings > Connectivity; new text inputs and textareas use it, and the other
+forms move to it one surface at a time. Until a form moves it keeps
+`mat-form-field`.
 
 - `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
   (`@iptvnator/ui/components/form-field`). `formControlName`,
@@ -1881,8 +1883,9 @@ the maintainer chooses between it and the compact Material look.
 - Accessibility replaces what `mat-form-field` did: the label's `for`,
   `aria-describedby` with the hint or the error, `aria-invalid`,
   `aria-required` and an `aria-hidden` required marker, and a polite live
-  region for the message. The error shows when Material's would: the
-  control is invalid and touched, or its form was submitted.
+  region for the message. The error shows when the injected Material
+  `ErrorStateMatcher` says so, as in `mat-form-field`: by default invalid
+  and touched, or its form submitted; Settings provides a per-field policy.
 - No fill; the boundary is `--app-muted-color` at 78%, which
   `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
   every preset. Focus rings the box with `--app-focus-ring`.

@@ -159,7 +159,7 @@ components:
     backgroundColor: "{colors.widget-graphite}"
     textColor: "{colors.heading-mist}"
     rounded: "{rounded.lg}"
-  # Prototype: app-field on the Xtream form and Settings > Connectivity only.
+  # app-field: the chosen text field; other forms are migrating from input-outlined.
   input-compact:
     textColor: "{colors.heading-mist}"
     rounded: "{rounded.lg}"
