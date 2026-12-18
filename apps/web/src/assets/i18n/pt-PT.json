@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "Nada encontrado para este filtro",
         "ACTOR_IN_LIBRARY": "Na tua biblioteca",
         "ACTOR_SEARCH_IN_PORTAL": "Pesquisar nesta fonte",
+        "ACTOR_SEARCH_EVERYWHERE": "Pesquisar em todas as fontes",
         "ACTOR_BORN": "Nascimento",
         "ACTOR_DIED": "Falecimento",
         "DISCOVER_TITLE": "Descobrir",

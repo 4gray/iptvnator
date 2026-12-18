@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "По этому фильтру ничего не найдено",
         "ACTOR_IN_LIBRARY": "Есть в вашей библиотеке",
         "ACTOR_SEARCH_IN_PORTAL": "Искать в этом источнике",
+        "ACTOR_SEARCH_EVERYWHERE": "Искать во всех источниках",
         "ACTOR_BORN": "Дата рождения",
         "ACTOR_DIED": "Умер",
         "DISCOVER_TITLE": "Подборка",

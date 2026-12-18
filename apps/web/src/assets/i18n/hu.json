@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "Nincs a szűrésnek megfelelő találat.",
         "ACTOR_IN_LIBRARY": "A médiatárban",
         "ACTOR_SEARCH_IN_PORTAL": "Keresés ebben a forrásban",
+        "ACTOR_SEARCH_EVERYWHERE": "Keresés az összes forrásban",
         "ACTOR_BORN": "Született",
         "ACTOR_DIED": "Elhunyt",
         "DISCOVER_TITLE": "Felfedezés",

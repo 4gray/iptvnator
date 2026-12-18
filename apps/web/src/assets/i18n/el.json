@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "Δεν βρέθηκε τίποτα για αυτό το φίλτρο",
         "ACTOR_IN_LIBRARY": "Στη βιβλιοθήκη σας",
         "ACTOR_SEARCH_IN_PORTAL": "Αναζήτηση σε αυτή την πηγή",
+        "ACTOR_SEARCH_EVERYWHERE": "Αναζήτηση σε όλες τις πηγές",
         "ACTOR_BORN": "Γεννήθηκε",
         "ACTOR_DIED": "Απεβίωσε",
         "DISCOVER_TITLE": "Ανακάλυψη",

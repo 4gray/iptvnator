@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "此筛选条件下没有结果",
         "ACTOR_IN_LIBRARY": "已在您的媒体库中",
         "ACTOR_SEARCH_IN_PORTAL": "在此源中搜索",
+        "ACTOR_SEARCH_EVERYWHERE": "在所有源中搜索",
         "ACTOR_BORN": "出生：",
         "ACTOR_DIED": "逝世",
         "DISCOVER_TITLE": "发现",

@@ -148,7 +148,14 @@ describe('createTitleScopeState', () => {
             7,
             70,
         ]);
-        // No global hit: the current portal's search
+        // No local hit: the global search, which also asks Stalker portals
+        state.openItem(fargo);
+        expect(navigate).toHaveBeenLastCalledWith(['/workspace/search'], {
+            queryParams: { q: 'Fargo TV' },
+        });
+
+        // Back in this portal the same title opens the portal's own search
+        state.onScopeChanged('portal');
         state.openItem(fargo);
         expect(navigate).toHaveBeenLastCalledWith(
             ['/workspace', 'stalker', 'pl-1', 'search'],

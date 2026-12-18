@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "Nothing found for this filter",
         "ACTOR_IN_LIBRARY": "In your library",
         "ACTOR_SEARCH_IN_PORTAL": "Search in this source",
+        "ACTOR_SEARCH_EVERYWHERE": "Search all sources",
         "ACTOR_BORN": "Born",
         "ACTOR_DIED": "Died",
         "DISCOVER_TITLE": "Discover",

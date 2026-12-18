@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "Niets gevonden voor dit filter",
         "ACTOR_IN_LIBRARY": "In je bibliotheek",
         "ACTOR_SEARCH_IN_PORTAL": "Zoeken in deze bron",
+        "ACTOR_SEARCH_EVERYWHERE": "Zoeken in alle bronnen",
         "ACTOR_BORN": "Geboren",
         "ACTOR_DIED": "Overleden",
         "DISCOVER_TITLE": "Ontdekken",

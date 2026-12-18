@@ -1582,6 +1582,7 @@
         "ACTOR_NO_RESULTS": "이 필터에 해당하는 결과가 없습니다",
         "ACTOR_IN_LIBRARY": "내 라이브러리에 있음",
         "ACTOR_SEARCH_IN_PORTAL": "이 소스에서 검색",
+        "ACTOR_SEARCH_EVERYWHERE": "모든 소스에서 검색",
         "ACTOR_BORN": "출생",
         "ACTOR_DIED": "사망",
         "DISCOVER_TITLE": "탐색",
