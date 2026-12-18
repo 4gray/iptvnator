@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Diashow abspielen"
         },
         "SHELL": {
+            "RAIL_LABEL": "App-Seitenleiste",
+            "RAIL_MAIN_NAVIGATION": "Hauptnavigation",
+            "RAIL_SOURCE_SECTIONS": "Bereiche der Quelle",
+            "RAIL_SOURCE_TOOLS": "Werkzeuge der Quelle",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Quellen",
             "RAIL_GLOBAL_FAVORITES": "Favoriten",

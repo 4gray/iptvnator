@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Reproduzir apresentação"
         },
         "SHELL": {
+            "RAIL_LABEL": "Barra lateral do aplicativo",
+            "RAIL_MAIN_NAVIGATION": "Navegação principal",
+            "RAIL_SOURCE_SECTIONS": "Seções da fonte",
+            "RAIL_SOURCE_TOOLS": "Ferramentas da fonte",
             "RAIL_DASHBOARD": "Painel",
             "RAIL_SOURCES": "Fontes",
             "RAIL_GLOBAL_FAVORITES": "Favoritos",

@@ -163,6 +163,27 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(drawer.close).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['settings', 'category', 'collection', 'sources'] as const)(
+        'names the %s panel landmark',
+        (variant) => {
+            fixture.componentRef.setInput('variant', variant);
+            fixture.componentRef.setInput('panelLabel', 'Panel name');
+            fixture.componentRef.setInput('context', {
+                provider: 'xtreams',
+                playlistId: 'pl-1',
+            });
+            fixture.componentRef.setInput('section', 'vod');
+            fixture.detectChanges();
+
+            const panels: HTMLElement[] = [
+                ...fixture.nativeElement.querySelectorAll('aside'),
+            ];
+            expect(
+                panels.map((panel) => panel.getAttribute('aria-label'))
+            ).toEqual(['Panel name']);
+        }
+    );
+
     it('renders the settings panel for the settings variant', async () => {
         fixture.componentRef.setInput('variant', 'settings');
         fixture.detectChanges();

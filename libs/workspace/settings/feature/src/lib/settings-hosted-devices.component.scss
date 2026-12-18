@@ -14,8 +14,8 @@
 
 // Device names come from the devices themselves (up to 80 characters,
 // possibly without spaces); the shared row title does not wrap them.
-.device-row h4,
-.pairing-request h4 {
+.device-row .setting-item__title,
+.pairing-request .setting-item__title {
     overflow-wrap: anywhere;
 }
 

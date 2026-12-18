@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Slayt gösterisini oynat"
         },
         "SHELL": {
+            "RAIL_LABEL": "Uygulama kenar çubuğu",
+            "RAIL_MAIN_NAVIGATION": "Ana gezinme",
+            "RAIL_SOURCE_SECTIONS": "Kaynak bölümleri",
+            "RAIL_SOURCE_TOOLS": "Kaynak araçları",
             "RAIL_DASHBOARD": "Pano",
             "RAIL_SOURCES": "Kaynaklar",
             "RAIL_GLOBAL_FAVORITES": "Favoriler",

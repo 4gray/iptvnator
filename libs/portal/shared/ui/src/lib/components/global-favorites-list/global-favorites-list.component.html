@@ -18,8 +18,10 @@
     @if (enrichedChannels().length === 0) {
         @let folderFiltered = folderView()?.hasFolderAssignments();
         @if (folderView()?.currentFolder() && !folderFiltered) {
+            <!-- Below the folder toolbar's h2. -->
             <app-state-view
                 size="panel"
+                [headingLevel]="3"
                 variant="empty"
                 icon="folder_open"
                 [heading]="
@@ -32,8 +34,10 @@
             />
         } @else {
             @let noResults = hasSearchTerm() || folderFiltered;
+            <!-- The folder toolbar's h2 shows once there are folders. -->
             <app-state-view
                 size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
                 [variant]="noResults ? 'no-results' : 'empty'"
                 [icon]="noResults ? null : appIcons.favoriteOutline"
                 [heading]="

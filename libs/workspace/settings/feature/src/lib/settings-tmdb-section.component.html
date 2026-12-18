@@ -1,6 +1,6 @@
 <section class="settings-group" id="tmdb" [formGroup]="form()">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.TMDB' | translate }}</h2>
+        <h1>{{ 'SETTINGS.TMDB' | translate }}</h1>
         <p>{{ 'SETTINGS.TMDB_DESCRIPTION' | translate }}</p>
     </header>
 
@@ -8,9 +8,9 @@
         <div class="settings-card" formGroupName="tmdb">
             <div class="setting-item" data-setting-id="tmdb-enable">
                 <div class="setting-item__meta">
-                    <h4 id="tmdb-enable-label">
+                    <div class="setting-item__title" id="tmdb-enable-label">
                         {{ 'SETTINGS.TMDB_ENABLE' | translate }}
-                    </h4>
+                    </div>
                     <p>{{ 'SETTINGS.TMDB_ENABLE_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control setting-item__toggle">
@@ -25,7 +25,9 @@
             @if (form().value.tmdb?.enabled === true) {
                 <div class="setting-item" data-setting-id="tmdb-api-key">
                     <div class="setting-item__meta">
-                        <h4>{{ 'SETTINGS.TMDB_API_KEY' | translate }}</h4>
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.TMDB_API_KEY' | translate }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.TMDB_API_KEY_DESCRIPTION' | translate
@@ -110,11 +112,14 @@
                         data-setting-id="tmdb-m3u-vod-details"
                     >
                         <div class="setting-item__meta">
-                            <h4 id="tmdb-m3u-vod-details-label">
+                            <div
+                                class="setting-item__title"
+                                id="tmdb-m3u-vod-details-label"
+                            >
                                 {{
                                     'SETTINGS.TMDB_M3U_VOD_DETAILS' | translate
                                 }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.TMDB_M3U_VOD_DETAILS_DESCRIPTION'
@@ -134,7 +139,9 @@
             }
             <div class="setting-item" data-setting-id="tmdb-key-transfer">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.TMDB_TRANSFER.ACTION' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.TMDB_TRANSFER.ACTION' | translate }}
+                    </div>
                     <p>
                         {{ 'SETTINGS.TMDB_TRANSFER.DESCRIPTION' | translate }}
                     </p>
@@ -155,12 +162,14 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.CARD_CACHE' | translate }}</h3>
+            <h2>{{ 'SETTINGS.CARD_CACHE' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div class="setting-item" data-setting-id="tmdb-cache">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.TMDB_CACHE' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.TMDB_CACHE' | translate }}
+                    </div>
                     <p>
                         {{ 'SETTINGS.TMDB_CACHE_DESCRIPTION' | translate }}
                     </p>
@@ -206,11 +215,11 @@
             <div class="settings-card">
                 <div class="setting-item" data-setting-id="age-rating-country">
                     <div class="setting-item__meta">
-                        <h4>
+                        <div class="setting-item__title">
                             {{
                                 'SETTINGS.AGE_RATING_COUNTRY_LABEL' | translate
                             }}
-                        </h4>
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.AGE_RATING_COUNTRY_DESCRIPTION'

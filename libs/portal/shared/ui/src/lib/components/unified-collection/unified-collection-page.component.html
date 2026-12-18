@@ -12,7 +12,7 @@
         class="collection-header"
         [class.collection-header--favorites]="enableFavoriteFolders()"
     >
-        <span class="collection-title">{{ title() | translate }}</span>
+        <h1 class="collection-title">{{ title() | translate }}</h1>
         <div class="collection-header-actions" aria-hidden="true">
             <span class="header-action-placeholder"></span>
         </div>
@@ -134,7 +134,7 @@
                     <mat-icon>chevron_right</mat-icon>
                 </button>
             }
-            <h2 class="collection-title">
+            <h1 class="collection-title">
                 <span>{{ title() | translate }}</span>
                 @if (header.currentListLabel(); as listLabel) {
                     <mat-icon
@@ -153,7 +153,7 @@
                         listLabel.count
                     }}</span>
                 }
-            </h2>
+            </h1>
         </div>
 
         <div class="collection-header-actions">

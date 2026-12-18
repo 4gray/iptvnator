@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Avvia la presentazione"
         },
         "SHELL": {
+            "RAIL_LABEL": "Barra laterale dell’app",
+            "RAIL_MAIN_NAVIGATION": "Navigazione principale",
+            "RAIL_SOURCE_SECTIONS": "Sezioni della sorgente",
+            "RAIL_SOURCE_TOOLS": "Strumenti della sorgente",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Sorgenti",
             "RAIL_GLOBAL_FAVORITES": "Preferiti",

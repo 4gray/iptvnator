@@ -113,6 +113,9 @@
                         : null
                 "
                 [variant]="facade.contextPanel()"
+                [panelLabel]="
+                    facade.contextDrawerLabelKeys().tooltip | translate
+                "
                 [context]="facade.currentContext()"
                 [section]="facade.currentSection()"
                 [hasPlaylists]="!facade.hasNoPlaylists()"

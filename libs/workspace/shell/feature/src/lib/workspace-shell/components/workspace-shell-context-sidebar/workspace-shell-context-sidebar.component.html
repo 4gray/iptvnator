@@ -21,6 +21,7 @@
     <aside
         tabindex="-1"
         cdkFocusInitial
+        [attr.aria-label]="panelLabel() || null"
         class="context-panel context-panel--sources"
         appResizable
         [minWidth]="220"
@@ -39,6 +40,7 @@
                 #routePanel
                 tabindex="-1"
                 cdkFocusInitial
+                [attr.aria-label]="panelLabel() || null"
                 class="context-panel context-panel--route"
                 [class.context-panel--collapsed]="isContextPanelCollapsed()"
                 [attr.inert]="isContextPanelInert() ? '' : null"
@@ -63,6 +65,7 @@
     <aside
         tabindex="-1"
         cdkFocusInitial
+        [attr.aria-label]="panelLabel() || null"
         class="context-panel context-panel--settings"
         appResizable
         [minWidth]="200"
@@ -78,6 +81,7 @@
     <aside
         tabindex="-1"
         cdkFocusInitial
+        [attr.aria-label]="panelLabel() || null"
         class="context-panel context-panel--route"
         appResizable
         [minWidth]="200"

@@ -147,6 +147,11 @@ export class GroupsViewComponent {
      */
     readonly showHeader = input(true);
     /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
+    /**
      * Inside the fullscreen channel panel (≤400px wide): the groups rail is
      * pinned to {@link COMPACT_GROUPS_NAV_WIDTH} with no resize handle, and
      * the sidebar's persisted `m3u-groups-nav-width` — up to 320px — is

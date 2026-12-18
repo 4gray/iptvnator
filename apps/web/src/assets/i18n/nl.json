@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "Diavoorstelling afspelen"
         },
         "SHELL": {
+            "RAIL_LABEL": "Zijbalk van de app",
+            "RAIL_MAIN_NAVIGATION": "Hoofdnavigatie",
+            "RAIL_SOURCE_SECTIONS": "Onderdelen van de bron",
+            "RAIL_SOURCE_TOOLS": "Hulpmiddelen voor de bron",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Bronnen",
             "RAIL_GLOBAL_FAVORITES": "Favorieten",

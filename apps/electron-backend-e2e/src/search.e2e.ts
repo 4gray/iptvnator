@@ -1675,7 +1675,7 @@ async function clickGridListCardByTitle(
 
 function contentCardByTitle(page: Page, title: string) {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });

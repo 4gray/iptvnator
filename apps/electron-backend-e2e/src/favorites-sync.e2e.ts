@@ -974,7 +974,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                         (
                             await page
                                 .getByTestId('favorites-sync-settings')
-                                .locator('h3')
+                                .locator('h2')
                                 .boundingBox()
                         )?.x ?? -1
                 )

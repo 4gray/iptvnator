@@ -12,7 +12,7 @@ test.use({ serviceWorkers: 'block' });
 
 function headerGeometry(element: HTMLElement) {
     const button = element.querySelector('.overview-restore');
-    const title = element.querySelector('h2');
+    const title = element.querySelector('.category-title');
     if (!button || !title)
         throw new Error('Overview header controls are missing');
     const b = button.getBoundingClientRect();

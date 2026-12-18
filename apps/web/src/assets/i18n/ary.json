@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "شغّل العرض"
         },
         "SHELL": {
+            "RAIL_LABEL": "الشريط الجانبي ديال التطبيق",
+            "RAIL_MAIN_NAVIGATION": "التنقل الرئيسي",
+            "RAIL_SOURCE_SECTIONS": "أقسام المصدر",
+            "RAIL_SOURCE_TOOLS": "أدوات المصدر",
             "RAIL_DASHBOARD": "لوحة التحكم",
             "RAIL_SOURCES": "المصادر",
             "RAIL_GLOBAL_FAVORITES": "المفضلة",

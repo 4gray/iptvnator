@@ -2276,6 +2276,10 @@
             "HERO_PLAY": "スライドショーを再生"
         },
         "SHELL": {
+            "RAIL_LABEL": "アプリのサイドバー",
+            "RAIL_MAIN_NAVIGATION": "メインナビゲーション",
+            "RAIL_SOURCE_SECTIONS": "ソースのセクション",
+            "RAIL_SOURCE_TOOLS": "ソースのツール",
             "RAIL_DASHBOARD": "ダッシュボード",
             "RAIL_SOURCES": "ソース",
             "RAIL_GLOBAL_FAVORITES": "お気に入り",

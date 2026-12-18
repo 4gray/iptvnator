@@ -222,6 +222,41 @@ describe('GroupsViewComponent', () => {
         fixture.detectChanges();
     }
 
+    it('titles the page, or yields to the content that does', () => {
+        fixture.detectChanges();
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                '.groups-content-header .category-title'
+            ) as HTMLElement;
+        expect(title().tagName).toBe('H1');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(title().tagName).toBe('H2');
+    });
+
+    it('titles a blank group as ungrouped', () => {
+        setInputs({
+            groupedChannels: {
+                '   ': [
+                    createChannel(
+                        'blank-1',
+                        'Blank',
+                        'http://example.test/1',
+                        '   '
+                    ),
+                ],
+            },
+        });
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement
+                .querySelector('.groups-content-header .category-title')
+                ?.textContent?.trim()
+        ).toBe('CHANNELS.UNGROUPED');
+    });
+
     it('preserves playlist group order by default and sorts A-Z/Z-A with trimmed whitespace', () => {
         setInputs({
             groupedChannels: {
