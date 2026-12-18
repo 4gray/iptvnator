@@ -204,6 +204,16 @@ export type ElectronBridgeInvokeArgs<M extends ElectronBridgeInvokeMethod> =
 export type ElectronBridgeInvokeResult<M extends ElectronBridgeInvokeMethod> =
     Awaited<ReturnType<BridgeFunction<M>>>;
 
+/**
+ * The bridge method that owns `channel`, or `never` when the channel is not
+ * invoke-forwarded (main-process helpers keyed by channel use this).
+ */
+export type ElectronBridgeInvokeMethodOfChannel<C extends string> = {
+    [
+        M in ElectronBridgeInvokeMethod
+    ]: (typeof ELECTRON_BRIDGE_INVOKE_CHANNELS)[M] extends C ? M : never;
+}[ElectronBridgeInvokeMethod];
+
 /** The bridge methods built from `ELECTRON_BRIDGE_INVOKE_CHANNELS`. */
 export type ElectronBridgeInvokeApi = Pick<
     ElectronBridgeApi,
