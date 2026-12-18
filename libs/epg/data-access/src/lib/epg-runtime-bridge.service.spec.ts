@@ -157,6 +157,18 @@ describe('EpgRuntimeBridgeService', () => {
         );
     });
 
+    it('returns null when the freshness bridge method is unavailable', async () => {
+        runtimeCapabilities.supportsEpgSourceFreshness = true;
+        window.electron = {
+            ...window.electron,
+            checkEpgFreshness: undefined,
+        } as unknown as typeof window.electron;
+
+        await expect(
+            service.checkFreshness(['https://example.com/epg.xml'], 12, true)
+        ).resolves.toBeNull();
+    });
+
     it('delegates read-side EPG calls through the typed Electron bridge', async () => {
         const getChannelPrograms = jest.fn().mockResolvedValue([]);
         const getCurrentProgramsBatch = jest.fn().mockResolvedValue({

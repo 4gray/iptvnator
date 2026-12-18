@@ -95,6 +95,26 @@ describe('EpgSourceStatusComponent', () => {
         ).not.toBeNull();
     });
 
+    it('hides the archive badge when no programme is retained', async () => {
+        const url = 'https://example.com/epg.xml';
+        epgBridge.supportsSourceFreshness = true;
+        (epgBridge.checkFreshness as jest.Mock).mockResolvedValue({
+            freshUrls: [url],
+            staleUrls: [],
+            oldestProgrammeStartByUrl: {},
+        });
+        createComponent(url);
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(component.oldestProgrammeStart()).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.status--archive')
+        ).toBeNull();
+    });
+
     it('reloads the oldest retained programme when an import completes', async () => {
         const url = 'https://example.com/epg.xml';
         epgBridge.supportsSourceFreshness = true;
