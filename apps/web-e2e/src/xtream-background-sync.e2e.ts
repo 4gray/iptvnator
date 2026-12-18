@@ -2,13 +2,17 @@ import { test, expect } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
     addXtreamPortal,
+    DEFAULT_PASSWORD,
+    DEFAULT_USERNAME,
     interceptXtreamRequests,
+    MOCK_SERVER,
 } from './xtream-series-playback.fixture';
 
 test.use({ serviceWorkers: 'block' });
 
 test('@pwa @xtream opens the first section while the other types still import', async ({
     page,
+    request,
 }, testInfo) => {
     await configureMockProviderBackend(page);
     await interceptXtreamRequests(page);
@@ -27,6 +31,16 @@ test('@pwa @xtream opens the first section while the other types still import', 
         }
         await route.fallback();
     });
+
+    const api = `${MOCK_SERVER}/player_api.php?username=${DEFAULT_USERNAME}&password=${DEFAULT_PASSWORD}`;
+    const liveCategories = (await (
+        await request.get(`${api}&action=get_live_categories`)
+    ).json()) as Array<{ category_id: string; category_name: string }>;
+    const liveChannels = (await (
+        await request.get(
+            `${api}&action=get_live_streams&category_id=${liveCategories[0].category_id}`
+        )
+    ).json()) as Array<{ name: string }>;
 
     await page.goto('/');
     await addXtreamPortal(page);
@@ -52,9 +66,28 @@ test('@pwa @xtream opens the first section while the other types still import', 
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
 
+    // Live is saved too. Opening it during the import must show its own
+    // channels, not rows of the section the import was started from.
+    await page.getByRole('link', { name: /live tv/i }).click();
+    await expect(page).toHaveURL(/\/live(?:[/?#]|$)/);
+    await expect(overlay).toHaveCount(0);
+    const liveCategory = liveCategories[0];
+    await page
+        .locator('.category-item')
+        .filter({ hasText: liveCategory.category_name })
+        .first()
+        .click();
+    await expect(
+        page
+            .locator('[data-test-id="channel-item"]')
+            .filter({ hasText: liveChannels[0].name })
+            .first()
+    ).toBeVisible();
+    await expect(indicator).toBeVisible();
+
     // The section that is still importing waits behind an overlay that
     // leaves the rail and header reachable.
-    await page.goto(page.url().replace(/\/vod(?:\/.*)?$/, '/series'));
+    await page.goto(page.url().replace(/\/live(?:\/.*)?$/, '/series'));
     await expect(overlay).toBeVisible();
     await expect(indicator).toBeVisible();
     await page.screenshot({
