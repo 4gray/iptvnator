@@ -1885,8 +1885,8 @@ hooks and do not count.
 A source whose server fails is not an empty list: the whole catalog is gone.
 `app-playlist-error-view` with a `signal` renders `app-source-signal-view`
 (`@iptvnator/portal/shared/ui`), the one exception to the no-illustration
-rule above: the content area becomes a broken TV picture, the mascot holds a
-small screen with the same picture, and a lower-third block carries the
+rule above: the content area becomes a broken TV picture, the mascot points
+back at the picture, and a lower-third block carries the
 copy. One look per cause, so the reason reads before the text:
 
 | Cause (Xtream block reason)      | `signal`       | Picture                | Plate        |

@@ -53,11 +53,11 @@ describe('SourceSignalViewComponent', () => {
         expect(alert.textContent).not.toContain('Next try');
     });
 
-    it('paints the pane and the mascot screen, then keeps animating', () => {
+    it('paints the pane, then keeps animating', () => {
         render();
         const first = paint.mock.calls.length;
-        // Both canvases get a frame right away.
-        expect(first).toBeGreaterThanOrEqual(2);
+        // The pane gets a frame right away.
+        expect(first).toBeGreaterThanOrEqual(1);
 
         jest.advanceTimersByTime(1000);
         expect(paint.mock.calls.length).toBeGreaterThan(first);

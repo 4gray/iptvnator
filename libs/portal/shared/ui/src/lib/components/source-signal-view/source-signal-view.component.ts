@@ -20,7 +20,7 @@ import {
 /**
  * A source that cannot show its catalog, drawn as a broken TV picture
  * (UI guidelines, Source Signal Screen): a full-pane effect per cause, the
- * mascot holding a screen with the same effect, and a lower-third block with
+ * mascot pointing back at it, and a lower-third block with
  * the plate, heading, description, one note and the host's actions
  * (projected). The screen is a fixed stage: it stays dark in every theme.
  */
