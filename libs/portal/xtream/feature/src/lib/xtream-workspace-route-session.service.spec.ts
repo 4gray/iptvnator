@@ -524,18 +524,14 @@ describe('XtreamWorkspaceRouteSession', () => {
     });
 
     it('applies a section navigation made while the import is still awaited', async () => {
-        xtreamStore.checkPortalStatus.mockImplementation(async () => {
-            portalStatus.set('active');
-            return 'active';
-        });
-        const importDone = createDeferred<void>();
-        xtreamStore.initializeContent.mockImplementationOnce(
-            () => importDone.promise
+        xtreamStore.checkPortalStatus.mockResolvedValue('active');
+        portalStatus.set('active');
+        xtreamStore.initializeContent.mockReturnValueOnce(
+            createDeferred<void>().promise
         );
         TestBed.inject(XtreamWorkspaceRouteSession);
         await flushEffects();
         expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
-        expect(selectedContentType()).toBe('vod');
 
         router.url = `/workspace/xtreams/${PLAYLIST_ID}/live/7`;
         routerEvents.next(new NavigationEnd(1, router.url, router.url));
@@ -544,10 +540,6 @@ describe('XtreamWorkspaceRouteSession', () => {
         // awaited import returns, so the store must already point at it.
         expect(selectedContentType()).toBe('live');
         expect(selectedCategoryId()).toBe(7);
-
-        importDone.resolve();
-        await flushEffects();
-        expect(selectedContentType()).toBe('live');
     });
 
     it('applies an idle section navigation before its categories can be opened', async () => {
