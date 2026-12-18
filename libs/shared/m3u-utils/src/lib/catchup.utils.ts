@@ -116,9 +116,15 @@ export function hasM3uCatchupPlaceholders(
     if (!template) {
         return false;
     }
-    return Array.from(template.matchAll(CATCHUP_PLACEHOLDER_PATTERN)).some(
-        ([, dollar, name]) => isKnownPlaceholder(dollar, name)
+    let found = false;
+    template.replace(
+        CATCHUP_PLACEHOLDER_PATTERN,
+        (match, dollar: string, name: string) => {
+            found ||= isKnownPlaceholder(dollar, name);
+            return match;
+        }
     );
+    return found;
 }
 
 /**
