@@ -140,14 +140,15 @@ await expect.poll(async () => (await state()).scope).toBe('overlay');
 
 console.log('3. fill the Xtream form');
 check(await page.evaluate(() => /Xtream/i.test((document.querySelector('.apd-method.active') || {}).textContent || '')), 'method "Xtream credentials" preselected by the "Add Xtream" card');
+// Username and Password share a row: Down enters it at Username, Right moves on to Password.
 const fields = [
-    [/title|titre/i, 'Mock portal'],
-    [/server|serveur|url/i, PROVIDER],
-    [/username|utilisateur/i, 'user'],
-    [/password|mot de passe/i, 'pass'],
+    [/title|titre/i, 'Mock portal', 'ArrowDown'],
+    [/server|serveur|url/i, PROVIDER, 'ArrowDown'],
+    [/username|utilisateur/i, 'user', 'ArrowDown'],
+    [/password|mot de passe/i, 'pass', 'ArrowRight'],
 ];
-for (const [re, value] of fields) {
-    const field = await reach(new RegExp('^input.*' + re.source, 'i'), ['ArrowDown'], 12);
+for (const [re, value, direction] of fields) {
+    const field = await reach(new RegExp('^input.*' + re.source, 'i'), [direction], 12);
     expect(field, `D-pad reaches the ${re.source} field`).toBeTruthy();
     await page.keyboard.type(value, { delay: 5 });
 }
