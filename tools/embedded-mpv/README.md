@@ -226,7 +226,7 @@ packages then use the default loader; bundled packages put their validated
 `app.asar.unpacked` only; cwd/dist candidates are development-only.
 AppImage and Flatpak use normal host/sandbox lookup for the declared external
 interfaces. Inside the exact packaged Flatpak `/app` context, the helper
-reconstructs only Freedesktop Platform 24.08's immutable
+reconstructs only Freedesktop Platform 26.08's immutable
 `__EGL_EXTERNAL_PLATFORM_CONFIG_DIRS` value; the GL extension's
 `add-ld-path` remains available through the sandbox loader cache. Flatpak CI
 therefore invokes `flatpak run com.fourgray.iptvnator
