@@ -54,6 +54,30 @@ function streamPoster(stream: CatalogStream): string | null {
     return typeof poster === 'string' && poster !== '' ? poster : null;
 }
 
+const CATALOG_TITLE_SAMPLE_SIZE = 500;
+
+/**
+ * Up to `size` titles spread over the given catalogs (movies and series),
+ * so the sample reflects the language the provider names its files in.
+ */
+export function catalogTitleSample(
+    catalogs: readonly (readonly CatalogStream[])[],
+    size = CATALOG_TITLE_SAMPLE_SIZE
+): string[] {
+    const filled = catalogs.filter((catalog) => catalog.length > 0);
+    const perCatalog = Math.ceil(size / Math.max(1, filled.length));
+    const titles: string[] = [];
+    for (const catalog of filled) {
+        // A stride, not the first rows: one category often heads the list
+        const step = Math.max(1, Math.floor(catalog.length / perCatalog));
+        for (let i = 0; i < catalog.length && titles.length < size; i += step) {
+            const title = streamTitle(catalog[i]);
+            if (title) titles.push(title);
+        }
+    }
+    return titles;
+}
+
 export interface CatalogMatch {
     id: number;
     categoryId: string;

@@ -5,12 +5,14 @@ import {
     inject,
 } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { filmographyCreditNames } from '@iptvnator/shared/tmdb-runtime';
 import {
     ActorViewComponent,
     createActorRouteState,
 } from '@iptvnator/ui/shared-portals';
 import {
     buildCatalogTitleIndex,
+    catalogTitleSample,
     lookupCatalogTitle,
 } from '../tmdb-similar.util';
 
@@ -51,14 +53,23 @@ export class XtreamActorRouteComponent {
     private readonly state = createActorRouteState({
         portal: 'xtreams',
         playlistId: () => this.xtreamStore.currentPlaylist()?.id ?? null,
-        portalMatchFor: (credit) =>
-            lookupCatalogTitle(
+        // Any of the credit's names may be the one the provider used
+        portalMatchFor: (credit) => {
+            const index =
                 credit.mediaType === 'movie'
                     ? this.vodIndex()
-                    : this.serialIndex(),
-                credit.title,
-                credit.year
-            ),
+                    : this.serialIndex();
+            for (const name of filmographyCreditNames(credit)) {
+                const match = lookupCatalogTitle(index, name, credit.year);
+                if (match) return match;
+            }
+            return null;
+        },
+        catalogTitles: () =>
+            catalogTitleSample([
+                this.xtreamStore.vodStreams(),
+                this.xtreamStore.serialStreams(),
+            ]),
     });
 
     readonly profile = this.state.profile;

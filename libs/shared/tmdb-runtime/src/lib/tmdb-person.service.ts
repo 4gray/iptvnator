@@ -16,7 +16,7 @@ export class TmdbPersonService {
         inject(TmdbCacheService),
         (message) => logger.warn(message)
     );
-    getPersonDetails(personId: number) {
-        return this.client.getPersonDetails(personId);
+    getPersonDetails(personId: number, language?: string) {
+        return this.client.getPersonDetails(personId, language);
     }
 }

@@ -1,5 +1,6 @@
 import { TmdbRecommendation } from '@iptvnator/shared/interfaces';
 import {
+    catalogTitleSample,
     buildCatalogTitleIndex,
     lookupCatalogTitle,
     matchRecommendationsToCatalog,
@@ -88,9 +89,9 @@ describe('matchRecommendationsToCatalog', () => {
 
     it('handles empty inputs', () => {
         expect(matchRecommendationsToCatalog(undefined, catalog)).toEqual([]);
-        expect(
-            matchRecommendationsToCatalog([rec(1, 'Anything')], [])
-        ).toEqual([]);
+        expect(matchRecommendationsToCatalog([rec(1, 'Anything')], [])).toEqual(
+            []
+        );
     });
 });
 
@@ -140,7 +141,9 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
     ]);
 
     it('resolves exact titles including title-years', () => {
-        expect(lookupCatalogTitle(index, 'Blade Runner 2049', 2017)?.id).toBe(1);
+        expect(lookupCatalogTitle(index, 'Blade Runner 2049', 2017)?.id).toBe(
+            1
+        );
         expect(lookupCatalogTitle(index, 'Heat', 1995)?.id).toBe(3);
     });
 
@@ -154,5 +157,23 @@ describe('buildCatalogTitleIndex / lookupCatalogTitle', () => {
 
     it('is lenient when the credit year is unknown', () => {
         expect(lookupCatalogTitle(index, 'The Matrix', null)?.id).toBe(2);
+    });
+});
+
+describe('catalogTitleSample', () => {
+    it('spreads the sample over every catalog and skips untitled rows', () => {
+        const movies = Array.from({ length: 10 }, (_, i) => ({
+            name: `Movie ${i}`,
+        }));
+        const series = [{ name: 'Сериал' }, { title: '' }, { name: 'Show' }];
+        const sample = catalogTitleSample([movies, series, []], 6);
+        expect(sample).toEqual([
+            'Movie 0',
+            'Movie 3',
+            'Movie 6',
+            'Movie 9',
+            'Сериал',
+            'Show',
+        ]);
     });
 });

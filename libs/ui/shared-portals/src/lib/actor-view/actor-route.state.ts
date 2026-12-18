@@ -5,8 +5,12 @@ import {
     ActorFilmographyCredit,
     ActorProfile,
     TmdbEnrichmentService,
+    TmdbRuntimeService,
+    filmographyCreditNames,
+    filmographyTitleLanguages,
     mapPersonFilmography,
     mapPersonProfile,
+    withTranslatedTitles,
 } from '@iptvnator/shared/tmdb-runtime';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { workspacePortalCommands } from '@iptvnator/portal/shared/util';
@@ -24,6 +28,12 @@ export interface ActorRouteStateDeps {
     portalMatchFor?: (
         credit: ActorFilmographyCredit
     ) => PortalTitleMatch | null;
+    /**
+     * Titles of the current portal's catalog, sampled to pick the extra
+     * languages the filmography is fetched in. Leave it out when the
+     * catalog is not loaded on the page.
+     */
+    catalogTitles?: () => readonly string[];
 }
 
 /**
@@ -35,6 +45,7 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
     const route = inject(ActivatedRoute);
     const backNavigation = inject(WorkspaceBackNavigationService);
     const tmdbEnrichment = inject(TmdbEnrichmentService);
+    const tmdbRuntime = inject(TmdbRuntimeService);
 
     const routeParams = toSignal(route.params, {
         initialValue: route.snapshot.params,
@@ -52,19 +63,39 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
         // Guard against actor→actor navigation: a slow match for the
         // previous person must not overwrite the current one's results
         subject: personId,
-        namesOf: (credit) => [credit.title],
+        // A provider names files in its own language: the app-language
+        // title, the original and the extra-language titles all count
+        namesOf: filmographyCreditNames,
         portalMatchFor: deps.portalMatchFor,
     });
 
     const loadPerson = async (id: number): Promise<void> => {
         isLoading.set(true);
         titleScope.resetMatches();
-        const person = await tmdbEnrichment.getPersonDetails(id);
+        const extraLanguages = filmographyTitleLanguages(
+            tmdbRuntime.language(),
+            deps.catalogTitles?.() ?? []
+        );
+        // In parallel, each cached per language: the extra languages cost
+        // one more TMDB request per person the first time only
+        const [person, ...translations] = await Promise.all([
+            tmdbEnrichment.getPersonDetails(id),
+            ...extraLanguages.map((language) =>
+                tmdbEnrichment.getPersonDetails(id, language)
+            ),
+        ]);
         if (id !== personId()) {
             return;
         }
         profile.set(person ? mapPersonProfile(person) : null);
-        filmography.set(person ? mapPersonFilmography(person) : []);
+        filmography.set(
+            person
+                ? withTranslatedTitles(
+                      mapPersonFilmography(person),
+                      translations
+                  )
+                : []
+        );
         isLoading.set(false);
         titleScope.titlesLoaded();
     };

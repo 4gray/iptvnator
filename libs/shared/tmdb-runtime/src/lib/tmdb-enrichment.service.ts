@@ -109,10 +109,12 @@ export class TmdbEnrichmentService extends TmdbMetadataClient {
         return this.trending.getTrendingWeek(limit);
     }
 
+    /** Person + combined credits; `language` overrides the app language */
     async getPersonDetails(
-        personId: number
+        personId: number,
+        language?: string
     ): Promise<TmdbPersonDetails | null> {
-        return this.person.getPersonDetails(personId);
+        return this.person.getPersonDetails(personId, language);
     }
 
     /** Popular titles for one facet set (year/genre/country), session-cached */
