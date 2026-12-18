@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PlaylistsService } from '@iptvnator/services';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import type { Channel, Playlist } from '@iptvnator/shared/interfaces';
 import {
     buildM3uPlaylist,
     type M3uExportEntry,
@@ -88,7 +88,6 @@ export class FavoriteChannelsM3uExportService {
         return null;
     }
 
-    /** Headers follow playback: the channel's own, else the playlist's. */
     private async m3uEntry(
         item: UnifiedCollectionItem,
         group: string | undefined,
@@ -97,20 +96,16 @@ export class FavoriteChannelsM3uExportService {
         const channel =
             item.m3uChannel ??
             (await this.resolver.resolveM3uPlaybackDetail(item)).channel;
-        const url = channel?.url ?? item.streamUrl;
-        if (!url) return null;
+        if (!channel?.url) return null;
         return {
-            name: channel?.name ?? item.name,
-            url,
-            raw: channel?.raw,
-            group: group ?? channel?.group?.title,
-            tvgId: channel?.tvg?.id,
-            tvgName: channel?.tvg?.name,
-            logo: channel?.tvg?.logo ?? item.logo,
-            userAgent:
-                channel?.http?.['user-agent']?.trim() || source?.userAgent,
-            referrer: channel?.http?.referrer?.trim() || source?.referrer,
-            origin: channel?.http?.origin?.trim() || source?.origin,
+            name: channel.name || item.name,
+            url: channel.url,
+            raw: channel.raw,
+            group: group ?? channel.group?.title,
+            tvgId: channel.tvg?.id,
+            tvgName: channel.tvg?.name,
+            logo: channel.tvg?.logo || item.logo,
+            ...playbackHeaders(channel, source),
         };
     }
 
@@ -132,4 +127,17 @@ export class FavoriteChannelsM3uExportService {
             origin: playback.origin,
         };
     }
+}
+
+/** Headers follow playback: the channel's own, else the playlist's. */
+function playbackHeaders(
+    channel: Channel,
+    source: Playlist | undefined
+): Pick<M3uExportEntry, 'userAgent' | 'referrer' | 'origin'> {
+    const http = channel.http ?? {};
+    return {
+        userAgent: http['user-agent']?.trim() || source?.userAgent,
+        referrer: http.referrer?.trim() || source?.referrer,
+        origin: http.origin?.trim() || source?.origin,
+    };
 }

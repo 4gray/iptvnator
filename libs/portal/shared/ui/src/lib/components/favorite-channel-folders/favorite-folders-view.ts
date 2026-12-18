@@ -357,12 +357,6 @@ export function createFavoriteFoldersView(options: {
                 : LABELS + '.ALL_CHANNELS'
         ),
         canFile: (item: UnifiedFavoriteChannel) => store().canFile(item),
-        /** The folder a channel is filed in, by name; exports use it as group. */
-        folderNameOf: (item: UnifiedCollectionItem) => {
-            if (!folders().length) return undefined;
-            const id = store().folderOf(item);
-            return id ? findFolder(id)?.name : undefined;
-        },
         canDragToFolder: computed(
             () =>
                 desktopDrag() &&

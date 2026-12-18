@@ -1,4 +1,5 @@
-import { computed, Signal } from '@angular/core';
+import { computed, inject, Injector, Signal } from '@angular/core';
+import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
     CollectionContentType,
     UnifiedCollectionItem,
@@ -44,6 +45,14 @@ export interface CollectionHeaderHost {
  * page's ⋮ menu has anything to offer.
  */
 export function createCollectionHeaderState(page: CollectionHeaderHost) {
+    const injector = inject(Injector);
+    /** The folder a channel is filed in, by name; exports use it as group. */
+    const folderNameOf = (item: UnifiedCollectionItem) => {
+        const folders = page.folderView.folders();
+        if (!folders.length) return undefined;
+        const id = injector.get(FavoriteChannelFoldersService).folderOf(item);
+        return folders.find((folder) => folder.id === id)?.name;
+    };
     const onFavorites = computed(
         () => page.enableFavoriteFolders() && !page.alternateContent()
     );
@@ -90,7 +99,7 @@ export function createCollectionHeaderState(page: CollectionHeaderHost) {
         /** Live favorites as an `.m3u` file: the folder on screen, or all. */
         exportFavorites: createExportFavoritesAction({
             items: () => page.folderView.folderItems(),
-            groupOf: (item) => page.folderView.folderNameOf(item),
+            groupOf: (item) => folderNameOf(item),
             fileName: () => page.folderView.currentFolder()?.name,
         }),
         canExportFavorites: computed(
