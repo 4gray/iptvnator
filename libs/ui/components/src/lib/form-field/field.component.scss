@@ -108,6 +108,16 @@
         padding: var(--app-space-1);
         border-radius: var(--app-radius-sm);
 
+        // The 28px button keeps Material's invisible 48px touch target on
+        // touch screens, where the box grows to 44px.
+        @media (pointer: coarse) {
+            @include mat.icon-button-overrides(
+                (
+                    touch-target-display: block,
+                )
+            );
+        }
+
         .mat-icon {
             width: 18px;
             height: 18px;
@@ -134,6 +144,14 @@
                 text-touch-target-display: none,
             )
         );
+
+        @media (pointer: coarse) {
+            @include mat.button-overrides(
+                (
+                    text-touch-target-display: block,
+                )
+            );
+        }
     }
 }
 
@@ -272,6 +290,9 @@ textarea.app-field__control {
     // wraps to two lines keeps both boxes level.
     > .app-field {
         display: grid;
+        // Without an explicit track the column keeps its content's minimum
+        // width and the box spills past a narrow (320px) dialog.
+        grid-template-columns: minmax(0, 1fr);
         grid-row: span 3;
         grid-template-rows: subgrid;
         padding-block-end: var(--app-space-3);
