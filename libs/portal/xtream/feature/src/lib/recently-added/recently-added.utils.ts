@@ -17,7 +17,7 @@ export interface RecentlyAddedItem {
 }
 
 /** Items per rail. */
-export const RECENTLY_ADDED_ITEMS_LIMIT = 30;
+const RECENTLY_ADDED_ITEMS_LIMIT = 30;
 /** The count badge counts what arrived in this many days, not the rail. */
 export const RECENTLY_ADDED_COUNT_WINDOW_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
