@@ -188,6 +188,28 @@ describe('database worker in a packaged resource layout', () => {
                     },
                 });
                 expect(
+                    await request(
+                        searchWorker,
+                        'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+                        {
+                            sourceUrls: [
+                                'https://first.example/guide.xml',
+                                'https://second.example/guide.xml',
+                                'https://missing.example/guide.xml',
+                            ],
+                        }
+                    )
+                ).toMatchObject({
+                    success: true,
+                    result: {
+                        'https://first.example/guide.xml':
+                            '2026-06-21T09:45:00.000Z',
+                        'https://second.example/guide.xml':
+                            '2026-06-21T10:00:00.000Z',
+                        'https://missing.example/guide.xml': null,
+                    },
+                });
+                expect(
                     await request(worker, 'DB_GET_CURRENT_EPG_PROGRAMS', {
                         channelIds: ['synthetic.news'],
                     })

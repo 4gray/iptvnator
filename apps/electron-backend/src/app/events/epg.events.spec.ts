@@ -114,39 +114,6 @@ describe('EpgEvents', () => {
         }
     );
 
-    it('reports the oldest retained programme instant for each source', async () => {
-        const { checkEpgFreshness } = await import('./epg-fetch.service');
-        const oldestEpoch = Date.parse('2026-11-25T10:00:00.000Z') / 1000;
-        const getOldest = jest.fn(() => ({ startAt: oldestEpoch }));
-        const prepare = jest.fn(() => ({ get: getOldest }));
-        getDatabase.mockResolvedValue({
-            $client: { prepare },
-            select: () => ({
-                from: () => ({
-                    where: () => ({
-                        limit: async () => [
-                            { updatedAt: new Date().toISOString() },
-                        ],
-                    }),
-                }),
-            }),
-        });
-
-        const defaultResult = await checkEpgFreshness(['shared-source'], 12);
-        expect(prepare).not.toHaveBeenCalled();
-        expect(defaultResult.oldestProgrammeStartByUrl).toEqual({});
-
-        const result = await checkEpgFreshness(['shared-source'], 12, true);
-
-        expect(prepare).toHaveBeenCalledWith(
-            expect.stringContaining('FROM epg_programs')
-        );
-        expect(getOldest).toHaveBeenCalledWith('shared-source');
-        expect(result.oldestProgrammeStartByUrl).toEqual({
-            'shared-source': '2026-11-25T10:00:00.000Z',
-        });
-    });
-
     it.each(['fresh', 'stale'])(
         'rechecks %s stored data after suspending a previously fetched source',
         async (state) => {
