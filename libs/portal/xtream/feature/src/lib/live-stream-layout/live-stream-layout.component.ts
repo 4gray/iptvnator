@@ -107,6 +107,7 @@ import {
     DatabaseService,
     ParentalLockService,
     RecordingsService,
+    ProviderCatchUpService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
@@ -214,6 +215,7 @@ export class LiveStreamLayoutComponent
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly xtreamUrlService = inject(XtreamUrlService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly providerCatchUp = inject(ProviderCatchUpService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly portalPlayer = inject(PORTAL_PLAYER);
@@ -310,7 +312,7 @@ export class LiveStreamLayoutComponent
         ),
         playlist: this.xtreamStore.currentPlaylist,
         offsetMinutes: () => this.epgOffsetMinutes(),
-        supportsCatchUp: this.runtime.supportsProviderCatchUp,
+        supportsCatchUp: this.providerCatchUp.enabled(),
         queue: lazyInject(EpgQueueService),
         joinRefresh: (participant) =>
             this.epgRefreshCoordinator().register(participant),
@@ -393,8 +395,13 @@ export class LiveStreamLayoutComponent
     );
     readonly archivePlaybackAvailable = computed(
         () =>
-            this.runtime.supportsProviderCatchUp &&
+            this.providerCatchUp.enabled() &&
             supportsXtreamArchive(this.selectedLiveItem())
+    );
+    readonly archiveNoticeKey = computed(() =>
+        this.providerCatchUp.archiveNoticeKey(
+            supportsXtreamArchive(this.selectedLiveItem())
+        )
     );
     readonly hasPastPrograms = computed(() => {
         const now = this.currentTimeMs();

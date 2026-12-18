@@ -75,6 +75,9 @@ export class SettingsEpgSectionComponent {
      */
     readonly showsXmltvSources = input(true);
 
+    /** Experimental Xtream catch-up toggle, only in the web version. */
+    readonly showsWebCatchUp = input(false);
+
     readonly refreshEpg = output<string>();
     readonly browseEpgSource = output<number>();
     readonly removeEpgSource = output<number>();

@@ -215,6 +215,7 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     readonly timelineChannelName = this.epgView.timelineChannelName;
     readonly timelineChannelLogo = this.epgView.timelineChannelLogo;
     readonly timelineArchiveAvailable = this.epgView.timelineArchiveAvailable;
+    readonly timelineArchiveNoticeKey = this.epgView.timelineArchiveNoticeKey;
     readonly timelineArchiveDays = this.epgView.timelineArchiveDays;
     readonly catchupTimelineSegments = this.epgView.catchupTimelineSegments;
 

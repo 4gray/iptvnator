@@ -12,6 +12,7 @@ import {
     EpgSourceSettingsService,
     injectTranslationTick,
     ParentalLockService,
+    ProviderCatchUpService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -259,7 +260,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         scope: readonly XtreamLiveChannelItem[]
     ) => void;
 
-    readonly catchUp = this.runtime.supportsProviderCatchUp
+    readonly catchUp = inject(ProviderCatchUpService).enabled()
         ? createXtreamGuideCatchUp(
               this.settings.resolvedEpgOffsetMinutes,
               (channel) => this.scopedItem(channel),

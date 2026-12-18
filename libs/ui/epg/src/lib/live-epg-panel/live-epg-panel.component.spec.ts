@@ -18,6 +18,7 @@ class StubEpgViewComponent {
     readonly channelLogo = input('');
     readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    readonly archiveNoticeKey = input('');
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);
     readonly archiveDays = input(0);
@@ -134,6 +135,9 @@ describe('LiveEpgPanelComponent', () => {
             // Inputs the host left out keep the views' own defaults.
             expect(active.channelLogo()).toBe('');
             expect(active.archivePlaybackAvailable()).toBe(false);
+            expect(active.archiveNoticeKey()).toBe(
+                'EPG.TIMELINE.SCHEDULE_ONLY_NOTICE'
+            );
             expect(active.archiveDownloadAvailable()).toBe(false);
             expect(active.archiveContextKey()).toBeNull();
             expect(active.activeProgram()).toBeNull();
