@@ -421,3 +421,55 @@ describe('m3-theme accent boundary', () => {
         expect(accentRule).toBeDefined();
     });
 });
+
+describe('compact form field (prototype)', () => {
+    // `app-field` draws its boundary in the muted text colour at this
+    // opacity over whatever surface it sits on, and fills nothing.
+    const FIELD = readFileSync(
+        resolve(
+            process.cwd(),
+            'libs/ui/components/src/lib/form-field/field.component.scss'
+        ),
+        'utf8'
+    );
+    const borderAlpha = Number(
+        /--app-field-border:\s*color-mix\(\s*in srgb,\s*var\(--app-muted-color\)\s*(\d+)%,\s*transparent\s*\)/.exec(
+            FIELD
+        )?.[1]
+    );
+    // Forms render in dialogs and settings cards (the widget surface and
+    // its header strip) and on the content surface behind light cards.
+    const surfaces = [
+        '--app-content-bg',
+        '--app-widget-bg',
+        '--app-widget-header-bg',
+    ];
+
+    it('reads its boundary opacity from the stylesheet', () => {
+        expect(borderAlpha).toBeGreaterThan(0);
+    });
+
+    it('keeps the boundary and the error readable in every preset', () => {
+        for (const [theme, context] of Object.entries(themeContexts())) {
+            const muted = hexToken(context, '--app-muted-color');
+            const danger = hexToken(context, '--app-status-danger');
+            for (const surface of surfaces) {
+                const base = hexToken(context, surface);
+                expect({
+                    theme,
+                    surface,
+                    boundary:
+                        contrast(mix(muted, borderAlpha, base), base) >= 3,
+                    errorBoundary: contrast(danger, base) >= 3,
+                    errorText: contrast(danger, base) >= 4.5,
+                }).toEqual({
+                    theme,
+                    surface,
+                    boundary: true,
+                    errorBoundary: true,
+                    errorText: true,
+                });
+            }
+        }
+    });
+});

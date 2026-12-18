@@ -104,7 +104,7 @@ export async function verifySourceSettingsRecovery() {
         await token.fill('synthetic-desktop-token');
         await connect.click();
         await expect(input).toHaveAttribute('aria-invalid', 'true');
-        await expect(page.locator('#server mat-error')).toBeVisible();
+        await expect(page.locator('#server .app-field__error')).toBeVisible();
         await expect(token).toHaveValue('synthetic-desktop-token');
         await input.fill(url);
         await connect.click();

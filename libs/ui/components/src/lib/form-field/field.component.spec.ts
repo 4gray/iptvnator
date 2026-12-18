@@ -1,0 +1,204 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+    FormControl,
+    FormGroup,
+    FormsModule,
+    ReactiveFormsModule,
+    Validators,
+} from '@angular/forms';
+import { FieldControlDirective } from './field-control.directive';
+import { FieldComponent } from './field.component';
+
+@Component({
+    imports: [FieldComponent, FieldControlDirective, ReactiveFormsModule],
+    template: `
+        <form [formGroup]="form" (ngSubmit)="submitted = true">
+            <app-field
+                label="Server URL"
+                hint="Address with port"
+                error="Enter a valid address"
+            >
+                <input
+                    appFieldControl
+                    id="serverUrl"
+                    formControlName="url"
+                    aria-describedby="external-note"
+                />
+            </app-field>
+            <app-field label="Notes">
+                <textarea appFieldControl formControlName="notes"></textarea>
+            </app-field>
+            <button type="submit">Save</button>
+        </form>
+    `,
+})
+class ReactiveHost {
+    submitted = false;
+    readonly form = new FormGroup({
+        url: new FormControl('', [
+            Validators.required,
+            Validators.pattern(/^https?:\/\//),
+        ]),
+        notes: new FormControl({ value: 'kept', disabled: true }),
+    });
+}
+
+@Component({
+    imports: [FieldComponent, FieldControlDirective, FormsModule],
+    template: `
+        <app-field label="Token" hint="Optional">
+            <input
+                appFieldControl
+                type="password"
+                [(ngModel)]="token"
+                [readOnly]="busy"
+            />
+            <button type="button" appFieldSuffix>Show</button>
+        </app-field>
+    `,
+})
+class NgModelHost {
+    token = '';
+    busy = false;
+}
+
+function setup<T>(host: new () => T) {
+    const fixture = TestBed.createComponent(host);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    return { fixture, root };
+}
+
+describe('FieldComponent', () => {
+    it('links the label to the native control and marks it required', () => {
+        const { root } = setup(ReactiveHost);
+        const [label] = Array.from(root.querySelectorAll('label'));
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        expect(label.getAttribute('for')).toBe('serverUrl');
+        expect(input.id).toBe('serverUrl');
+        expect(label.textContent).toContain('Server URL');
+        expect(
+            label
+                .querySelector('.app-field__required')
+                ?.getAttribute('aria-hidden')
+        ).toBe('true');
+        expect(input.getAttribute('aria-required')).toBe('true');
+    });
+
+    it('generates an id when the control has none', () => {
+        const { root } = setup(ReactiveHost);
+        const textarea = root.querySelector('textarea') as HTMLTextAreaElement;
+        const label = root.querySelectorAll('label')[1];
+
+        expect(textarea.id).toMatch(/^app-field-control-\d+$/);
+        expect(label.getAttribute('for')).toBe(textarea.id);
+        expect(label.querySelector('.app-field__required')).toBeNull();
+    });
+
+    it('describes the control by its hint, after its own description', () => {
+        const { root } = setup(ReactiveHost);
+        const input = root.querySelector('input') as HTMLInputElement;
+        const hint = root.querySelector('.app-field__hint') as HTMLElement;
+
+        expect(hint.textContent?.trim()).toBe('Address with port');
+        expect(input.getAttribute('aria-describedby')).toBe(
+            `external-note ${hint.id}`
+        );
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('keeps the error hidden until the control is touched', () => {
+        const { fixture, root } = setup(ReactiveHost);
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        input.value = 'not a url';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(root.querySelector('.app-field__error')).toBeNull();
+
+        input.dispatchEvent(new Event('blur'));
+        fixture.detectChanges();
+
+        const error = root.querySelector('.app-field__error') as HTMLElement;
+        expect(error.textContent?.trim()).toBe('Enter a valid address');
+        expect(root.querySelector('.app-field__hint')).toBeNull();
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(input.getAttribute('aria-describedby')).toBe(
+            `external-note ${error.id}`
+        );
+        expect(
+            root
+                .querySelector('app-field')
+                ?.classList.contains('app-field--invalid')
+        ).toBe(true);
+        // The message sits in a polite live region, as mat-form-field's does.
+        const region = error.parentElement as HTMLElement;
+        expect(region.getAttribute('aria-live')).toBe('polite');
+        expect(region.getAttribute('aria-atomic')).toBe('true');
+    });
+
+    it('shows the error once the form is submitted, untouched', () => {
+        const { fixture, root } = setup(ReactiveHost);
+
+        (root.querySelector('button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.submitted).toBe(true);
+        expect(
+            root.querySelector('.app-field__error')?.textContent?.trim()
+        ).toBe('Enter a valid address');
+    });
+
+    it('clears the error when the value becomes valid', () => {
+        const { fixture, root } = setup(ReactiveHost);
+        const control = fixture.componentInstance.form.controls.url;
+
+        control.markAsTouched();
+        fixture.detectChanges();
+        expect(root.querySelector('.app-field__error')).not.toBeNull();
+
+        control.setValue('http://library.example');
+        fixture.detectChanges();
+        expect(root.querySelector('.app-field__error')).toBeNull();
+        expect(root.querySelector('input')?.getAttribute('aria-invalid')).toBe(
+            'false'
+        );
+    });
+
+    it('leaves a disabled control disabled and never invalid', () => {
+        const { root } = setup(ReactiveHost);
+        const textarea = root.querySelector('textarea') as HTMLTextAreaElement;
+
+        expect(textarea.disabled).toBe(true);
+        expect(textarea.value).toBe('kept');
+        expect(textarea.getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('works with ngModel and read-only on the native element', async () => {
+        const { fixture, root } = setup(NgModelHost);
+        await fixture.whenStable();
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        input.value = 'secret';
+        input.dispatchEvent(new Event('input'));
+        expect(fixture.componentInstance.token).toBe('secret');
+
+        fixture.componentInstance.busy = true;
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        expect(input.readOnly).toBe(true);
+        expect(input.hasAttribute('aria-required')).toBe(false);
+    });
+
+    it('projects a suffix action into the box after the control', () => {
+        const { root } = setup(NgModelHost);
+        const box = root.querySelector('.app-field__box') as HTMLElement;
+
+        expect(Array.from(box.children).map((child) => child.tagName)).toEqual([
+            'INPUT',
+            'BUTTON',
+        ]);
+    });
+});

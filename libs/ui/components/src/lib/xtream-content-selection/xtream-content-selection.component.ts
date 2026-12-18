@@ -21,14 +21,16 @@ import {
             <legend>
                 {{ 'HOME.XTREAM_PLAYLIST.CONTENT_TO_LOAD' | translate }}
             </legend>
-            @for (option of options; track option.type) {
-                <mat-checkbox
-                    [checked]="selected().includes(option.type)"
-                    (change)="toggle(option.type, $event.checked)"
-                    [attr.data-test-id]="'xtream-load-' + option.type"
-                    >{{ option.label | translate }}</mat-checkbox
-                >
-            }
+            <div class="options">
+                @for (option of options; track option.type) {
+                    <mat-checkbox
+                        [checked]="selected().includes(option.type)"
+                        (change)="toggle(option.type, $event.checked)"
+                        [attr.data-test-id]="'xtream-load-' + option.type"
+                        >{{ option.label | translate }}</mat-checkbox
+                    >
+                }
+            </div>
             <p>{{ 'HOME.XTREAM_PLAYLIST.CONTENT_TO_LOAD_HINT' | translate }}</p>
         </fieldset>
     `,
@@ -40,8 +42,13 @@ import {
                 border: 0;
                 min-width: 0;
             }
-            mat-checkbox {
-                margin-inline-end: 12px;
+            /* The first box lines up with the legend and the fields under
+               it, not with its 40px touch target: (40px - 18px) / 2. */
+            .options {
+                display: flex;
+                flex-wrap: wrap;
+                column-gap: 12px;
+                margin-inline-start: -11px;
             }
             p {
                 color: var(--app-muted-color);

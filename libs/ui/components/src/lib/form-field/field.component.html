@@ -1,0 +1,27 @@
+<label
+    class="app-field__label"
+    [id]="labelId"
+    [attr.for]="control()?.id ?? null"
+    (click)="focusProjectedSelect()"
+>
+    {{ label() }}
+    @if (control()?.required()) {
+        <span class="app-field__required" aria-hidden="true">*</span>
+    }
+</label>
+<div class="app-field__box">
+    <ng-content select="[appFieldPrefix]" />
+    <ng-content />
+    <ng-content select="[appFieldSuffix]" />
+</div>
+<div class="app-field__subscript" aria-live="polite" aria-atomic="true">
+    @if (message(); as message) {
+        <p
+            [id]="message.id"
+            [class.app-field__error]="message.isError"
+            [class.app-field__hint]="!message.isError"
+        >
+            {{ message.text }}
+        </p>
+    }
+</div>
