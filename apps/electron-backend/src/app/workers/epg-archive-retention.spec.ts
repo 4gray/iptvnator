@@ -12,6 +12,7 @@ interface FakeDatabaseRows {
     sourceRows?: readonly Row[];
     programRows?: readonly Row[];
     channelRows?: readonly Row[];
+    aliasRows?: readonly Row[];
     manualRows?: readonly Row[];
     xtreamRows?: readonly Row[];
     m3uRows?: readonly Row[];
@@ -21,6 +22,7 @@ const ALL_TABLES = [
     'epg_channel_sources',
     'epg_programs',
     'epg_channels',
+    'epg_channel_names',
     'epg_channel_mappings',
     'content',
     'categories',
@@ -37,6 +39,8 @@ function createDatabase(rows: FakeDatabaseRows): BetterSqlite3.Database {
             return rows.programRows ?? [];
         if (statement.includes('FROM epg_channels'))
             return rows.channelRows ?? [];
+        if (statement.includes('FROM epg_channel_names'))
+            return rows.aliasRows ?? [];
         if (statement.includes('FROM epg_channel_mappings'))
             return rows.manualRows ?? [];
         return [];
@@ -136,6 +140,30 @@ describe('resolveEpgArchiveRetentionDays', () => {
         });
 
         expect(resolveEpgArchiveRetentionDays(db, 'source')).toBe(20);
+    });
+
+    it('matches provider channels through secondary XMLTV display-name aliases', () => {
+        const db = createDatabase({
+            sourceRows: [
+                { channelId: 'xmltv-main', displayName: 'Primary XMLTV Name' },
+            ],
+            aliasRows: [
+                {
+                    channelId: 'xmltv-main',
+                    displayName: 'Synthetic Channel',
+                },
+            ],
+            xtreamRows: [
+                {
+                    epgChannelId: '',
+                    title: 'Synthetic Channel HD',
+                    mappingKey: '',
+                    archiveDays: 16,
+                },
+            ],
+        });
+
+        expect(resolveEpgArchiveRetentionDays(db, 'source')).toBe(16);
     });
 
     it('caps provider archive windows at the bounded maximum', () => {

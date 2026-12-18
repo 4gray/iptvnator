@@ -122,6 +122,13 @@ function sourceChannelDirectory(
              FROM epg_channels WHERE source_url = ?`,
             sourceUrl
         ),
+        ...queryRows<SourceRow>(
+            db,
+            'epg_channel_names',
+            `SELECT channel_id AS channelId, display_name AS displayName
+             FROM epg_channel_names WHERE source_url = ?`,
+            sourceUrl
+        ),
     ];
 
     const ids = new Set<string>();

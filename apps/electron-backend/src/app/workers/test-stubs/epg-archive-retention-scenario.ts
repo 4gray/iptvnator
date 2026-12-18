@@ -221,13 +221,20 @@ function seedSourceChannels(sqlite: BetterSqlite3.Database): void {
         `INSERT INTO epg_channel_sources (channel_id, source_url, display_name)
          VALUES (?, ?, ?)`
     );
+    const insertChannelName = sqlite.prepare(
+        `INSERT INTO epg_channel_names (channel_id, source_url, display_name)
+         VALUES (?, ?, ?)`
+    );
     for (const [sourceKey, channelId] of channelSources) {
         insertChannel.run(channelId, channelId, SOURCES[sourceKey]);
-        insertChannelSource.run(
-            channelId,
-            SOURCES[sourceKey],
-            sourceKey === 'name' ? 'xtream name fallback' : channelId
-        );
+        insertChannelSource.run(channelId, SOURCES[sourceKey], channelId);
+        if (sourceKey === 'name') {
+            insertChannelName.run(
+                channelId,
+                SOURCES[sourceKey],
+                'xtream name fallback'
+            );
+        }
     }
 }
 
