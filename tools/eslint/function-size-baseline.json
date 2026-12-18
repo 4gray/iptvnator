@@ -663,16 +663,6 @@
             "Async method 'resolveCurrentEpg'": [39]
         }
     },
-    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts": {
-        "complexity": {
-            "Async arrow function": [30]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [1297],
-            "Async arrow function": [207],
-            "Function 'withContent'": [1349]
-        }
-    },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts": {
         "complexity": {
             "Async method 'loadEpg'": [25]

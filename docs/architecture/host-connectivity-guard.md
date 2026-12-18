@@ -354,7 +354,7 @@ would defeat it.
 
 Call sites:
 
-- `retryContentInitialization` (`with-content.feature.ts`) — the Xtream
+- `retryContentInitialization` (`with-content.retry.ts`) — the Xtream
   content-gate Retry button. The reset is the **first** awaited statement, before
   the portal status check: a tripped guard fast-fails that check, its
   `unavailable` verdict returns early, and a reset placed any later would never
