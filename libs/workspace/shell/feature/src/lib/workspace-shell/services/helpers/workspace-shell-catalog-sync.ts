@@ -20,6 +20,8 @@ export interface XtreamCatalogSyncInput {
     total: number;
     cancelling: boolean;
     canCancel: boolean;
+    /** False after a refresh: every section waits for the whole sync. */
+    sectionsOpen: boolean;
     translate: TranslateFn;
     formatNumber: (value: number) => string;
 }
@@ -85,7 +87,9 @@ export function buildXtreamCatalogSyncView(
     const { translate } = input;
     return {
         title: translate('WORKSPACE.SHELL.CATALOG_SYNC_TITLE'),
-        status: translate('WORKSPACE.SHELL.CATALOG_SYNC_STATUS'),
+        status: input.sectionsOpen
+            ? translate('WORKSPACE.SHELL.CATALOG_SYNC_STATUS')
+            : '',
         ariaLabel: translate('WORKSPACE.SHELL.CATALOG_SYNC_ARIA', { percent }),
         percent,
         rows,

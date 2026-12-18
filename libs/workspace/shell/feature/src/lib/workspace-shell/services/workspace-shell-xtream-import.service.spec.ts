@@ -315,6 +315,11 @@ describe('WorkspaceShellXtreamImportService', () => {
                 // (100 + 25 + 0) / 3
                 expect(view?.percent).toBe(42);
                 expect(view?.actionDisabled).toBe(false);
+                expect(view?.status).not.toBe('');
+
+                // After a refresh no section opens early, so nothing claims it.
+                isAwaitingRestoreImport.set(true);
+                expect(service.catalogSyncView()?.status).toBe('');
             });
 
             it('reports an unknown amount until the first save event', () => {

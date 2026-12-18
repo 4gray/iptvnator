@@ -31,6 +31,13 @@ describe('WorkspaceShellCatalogSyncService', () => {
         provider: 'xtreams',
         playlistId: 'portal-1',
     });
+    const defaultPlaylist: Record<string, unknown> = {
+        _id: 'portal-1',
+        title: 'Demo portal',
+        updateDate: Date.UTC(2026, 0, 2, 10, 30),
+        xtreamContentTypes: ['live', 'movie'],
+    };
+    const activePlaylist = signal(defaultPlaylist);
     const runtime = { supportsXtreamSqliteDataSource: true };
     const cancelXtreamImport = jest.fn();
     const refreshCurrentPlaylist = jest.fn();
@@ -48,6 +55,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
         isContentInitialized.set(true);
         isContentBlocked.set(false);
         canRefreshPlaylist.set(true);
+        activePlaylist.set(defaultPlaylist);
         context.set({ provider: 'xtreams', playlistId: 'portal-1' });
         runtime.supportsXtreamSqliteDataSource = true;
         cancelXtreamImport.mockClear();
@@ -84,12 +92,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
                     provide: WorkspaceShellRouteStateService,
                     useValue: {
                         currentContext: context,
-                        activePlaylist: signal({
-                            _id: 'portal-1',
-                            title: 'Demo portal',
-                            updateDate: Date.UTC(2026, 0, 2, 10, 30),
-                            xtreamContentTypes: ['live', 'movie'],
-                        }),
+                        activePlaylist,
                     },
                 },
             ],
@@ -135,10 +138,16 @@ describe('WorkspaceShellCatalogSyncService', () => {
         expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
     });
 
-    it('shows a check mark for a moment after a sync has finished', () => {
+    it('shows a check mark once the finished sync has published its catalog', () => {
         syncingView.set(SYNCING_VIEW);
+        isContentInitialized.set(false);
         flush();
+        // The session ends a moment before the store publishes the catalog.
         syncingView.set(null);
+        flush();
+        expect(service.view()?.state).toBe('idle');
+
+        isContentInitialized.set(true);
         flush();
         expect(service.view()?.state).toBe('done');
 
@@ -148,12 +157,28 @@ describe('WorkspaceShellCatalogSyncService', () => {
 
     it('gives a stopped or failed sync no check mark and no button', () => {
         syncingView.set(SYNCING_VIEW);
+        isContentInitialized.set(false);
         flush();
         isContentBlocked.set(true);
         syncingView.set(null);
         flush();
-
         expect(service.view()).toBeNull();
+
+        // Nothing is left pending for the next successful load.
+        isContentBlocked.set(false);
+        isContentInitialized.set(true);
+        flush();
+        expect(service.view()?.state).toBe('idle');
+    });
+
+    it('falls back to the import date for a source never refreshed', () => {
+        activePlaylist.set({
+            _id: 'portal-1',
+            title: 'Demo portal',
+            importDate: '2026-01-02T10:30:00.000Z',
+        });
+
+        expect(service.view()?.status).toContain('CATALOG_SYNC_UPDATED');
     });
 
     it.each([

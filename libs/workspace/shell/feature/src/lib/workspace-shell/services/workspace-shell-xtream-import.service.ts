@@ -210,6 +210,7 @@ export class WorkspaceShellXtreamImportService {
             total: store.activeImportTotalCount(),
             cancelling: this.isCancellingXtreamImport(),
             canCancel: this.canCancelXtreamImport(),
+            sectionsOpen: !store.isAwaitingRestoreImport(),
             translate: this.translateText,
             formatNumber: (value) =>
                 formatLocalizedNumber(

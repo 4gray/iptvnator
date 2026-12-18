@@ -5,7 +5,6 @@ import {
     inject,
     Injectable,
     signal,
-    untracked,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import type { CatalogSyncView } from '@iptvnator/ui/components';
@@ -40,6 +39,8 @@ export class WorkspaceShellCatalogSyncService {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly justFinished = signal(false);
+    /** A sync has ended and its catalog is not published yet. */
+    private readonly awaitingResult = signal(false);
 
     private readonly translateText = (
         key: string,
@@ -57,7 +58,9 @@ export class WorkspaceShellCatalogSyncService {
             !this.runtime.supportsXtreamSqliteDataSource ||
             context?.provider !== 'xtreams' ||
             store.playlistId() !== context.playlistId ||
-            !store.isContentInitialized() ||
+            // The store publishes the catalog a moment after the session
+            // ends; the button must not blink out for that moment.
+            (!store.isContentInitialized() && !this.awaitingResult()) ||
             store.isContentBlocked() ||
             this.xtreamImport.activeRefreshPreparation()
         ) {
@@ -78,19 +81,22 @@ export class WorkspaceShellCatalogSyncService {
             return null;
         }
 
+        // A source that was never refreshed has only its import date.
+        const syncedAt =
+            playlist.updateDate || Date.parse(playlist.importDate ?? '') || 0;
         const locale =
             this.translate.currentLang || this.translate.defaultLang || 'en';
         return buildXtreamCatalogIdleView({
             state: this.justFinished() ? 'done' : 'idle',
             sourceTitle: playlist.title ?? '',
-            updatedAt: playlist.updateDate
+            updatedAt: syncedAt
                 ? new Intl.DateTimeFormat(locale, {
                       year: 'numeric',
                       month: 'short',
                       day: 'numeric',
                       hour: 'numeric',
                       minute: '2-digit',
-                  }).format(playlist.updateDate)
+                  }).format(syncedAt)
                 : null,
             enabledTypes: playlist.xtreamContentTypes,
             counts: {
@@ -114,17 +120,31 @@ export class WorkspaceShellCatalogSyncService {
         let timer: ReturnType<typeof setTimeout> | undefined;
         effect(() => {
             const isSyncing = this.xtreamImport.catalogSyncView() !== null;
-            // A stopped or failed import leaves no resting catalog, so it
-            // gets no check mark.
-            if (wasSyncing && !isSyncing && untracked(this.restingStore)) {
-                clearTimeout(timer);
-                this.justFinished.set(true);
-                timer = setTimeout(
-                    () => this.justFinished.set(false),
-                    CATALOG_SYNC_DONE_FLASH_MS
-                );
+            if (wasSyncing && !isSyncing) {
+                this.awaitingResult.set(true);
             }
             wasSyncing = isSyncing;
+        });
+        effect(() => {
+            const store = this.xtreamStore();
+            if (!this.awaitingResult() || !store) {
+                return;
+            }
+            // A stopped or failed import gets no check mark.
+            if (store.isContentBlocked() || !this.restingStore()) {
+                this.awaitingResult.set(false);
+                return;
+            }
+            if (!store.isContentInitialized()) {
+                return;
+            }
+            this.awaitingResult.set(false);
+            clearTimeout(timer);
+            this.justFinished.set(true);
+            timer = setTimeout(
+                () => this.justFinished.set(false),
+                CATALOG_SYNC_DONE_FLASH_MS
+            );
         });
         inject(DestroyRef).onDestroy(() => clearTimeout(timer));
     }
