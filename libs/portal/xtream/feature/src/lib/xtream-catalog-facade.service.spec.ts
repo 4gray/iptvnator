@@ -7,6 +7,7 @@ import {
 import { XtreamPlaylistData } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { XtreamCatalogFacadeService } from './xtream-catalog-facade.service';
+import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
 const PLAYLIST_ONE: XtreamPlaylistData = {
     id: 'playlist-1',
@@ -219,6 +220,24 @@ describe('XtreamCatalogFacadeService', () => {
         // Synchronous in-memory appends never surface async tail states.
         expect(service.isAppending()).toBe(false);
         expect(service.appendError()).toBe(false);
+    });
+
+    it('opens once in a requested order without saving it', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        TestBed.inject(XtreamCatalogSortOverride).request('date-desc');
+
+        service.initialize('42');
+        expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+            'date-desc'
+        );
+        expect(localStorage.getItem('xtream-category-sort-mode')).toBe(
+            'name-asc'
+        );
+
+        service.initialize('42');
+        expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+            'name-asc'
+        );
     });
 
     it('restores saved sort mode, sets the selected category, and refreshes positions on each catalog entry', () => {

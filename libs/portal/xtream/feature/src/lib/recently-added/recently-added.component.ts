@@ -21,6 +21,7 @@ import {
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { ContentType } from '@iptvnator/portal/xtream/data-access';
+import { XtreamCatalogSortOverride } from '../xtream-catalog-sort-override';
 import {
     RecentlyAddedLiveEpg,
     recentlyAddedStreamId,
@@ -66,6 +67,7 @@ export class RecentlyAddedComponent {
     // Re-compute translated labels when the active language changes.
     private readonly languageTick = injectTranslationTick();
     readonly liveEpg = inject(RecentlyAddedLiveEpg);
+    private readonly sortOverride = inject(XtreamCatalogSortOverride);
 
     private readonly nowMs = Date.now();
 
@@ -225,8 +227,9 @@ export class RecentlyAddedComponent {
     }
 
     /** "Browse all" from here means the newest first. */
+    /** "Browse all" opens the catalog newest first, without saving it. */
     browseNewest(): void {
-        this.xtreamStore.setContentSortMode('date-desc');
+        this.sortOverride.request('date-desc');
     }
 
     private select(section: RailSection, isSeries = false) {

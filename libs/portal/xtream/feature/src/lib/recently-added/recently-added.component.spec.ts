@@ -9,6 +9,7 @@ import { RecentlyAddedComponent } from './recently-added.component';
 
 import { SettingsStore } from '@iptvnator/services';
 import { RecentlyAddedLiveEpg } from './recently-added-live-epg';
+import { XtreamCatalogSortOverride } from '../xtream-catalog-sort-override';
 
 jest.mock('@iptvnator/portal/shared/ui', () => ({
     ContentCardComponent: class {},
@@ -324,7 +325,11 @@ describe('RecentlyAddedComponent', () => {
 
         component.browseNewest();
 
-        expect(store.setContentSortMode).toHaveBeenCalledWith('date-desc');
+        // Asked of the catalog's next entry, not saved as the user's order.
+        expect(TestBed.inject(XtreamCatalogSortOverride).consume()).toBe(
+            'date-desc'
+        );
+        expect(store.setContentSortMode).not.toHaveBeenCalled();
     });
 
     it('names the category of a channel without a guide', () => {
