@@ -1,3 +1,4 @@
+@use '@angular/material' as mat;
 @use '../../../../styles/focus-ring';
 
 :host {
@@ -5,8 +6,28 @@
     align-items: center;
 }
 
-.catalog-sync__trigger.is-open {
-    background: var(--app-hover-overlay);
+// The kit's rounded square, like the header buttons beside it: the host's
+// own rule cannot reach a button rendered by this component.
+.catalog-sync__trigger {
+    @include mat.icon-button-overrides(
+        (
+            container-shape: 8px,
+        )
+    );
+    color: var(--mat-sys-on-surface-variant);
+    border-radius: 8px;
+    transition:
+        color 0.15s ease,
+        background 0.15s ease;
+
+    &:hover {
+        color: var(--mat-sys-on-surface);
+        background: var(--mat-sys-surface-container);
+    }
+
+    &.is-open {
+        background: var(--app-hover-overlay);
+    }
 }
 
 .catalog-sync__ring {
