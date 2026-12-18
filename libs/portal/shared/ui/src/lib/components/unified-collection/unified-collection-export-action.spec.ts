@@ -128,4 +128,14 @@ describe('createExportFavoritesAction', () => {
             'WORKSPACE.GLOBAL_FAVORITES.EXPORT_NOTHING'
         );
     });
+
+    it('reports a failed export', async () => {
+        build.mockRejectedValue(new Error('synthetic failure'));
+
+        await createAction(true).run();
+
+        expect(notifications.error).toHaveBeenCalledWith(
+            'WORKSPACE.GLOBAL_FAVORITES.EXPORT_FAILED'
+        );
+    });
 });

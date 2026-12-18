@@ -131,6 +131,41 @@ describe('buildM3uPlaylist', () => {
         ).toContain('#EXTINF:-1 group-title="Sports $& $\'",Alpha\n');
     });
 
+    it('restores a missing URL line and rebuilds blocks without #EXTINF', () => {
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8',
+                    raw: '#EXTINF:-1,Alpha\nhttps://stream.example.test/old.m3u8',
+                },
+                {
+                    name: 'Beta',
+                    url: 'https://stream.example.test/b.m3u8',
+                    raw: '#EXTVLCOPT:network-caching=1000',
+                    group: 'Kids',
+                },
+                {
+                    name: 'Gamma',
+                    url: 'https://stream.example.test/c.m3u8',
+                    raw: '#EXTINF:-1 tvg-id="c"',
+                    group: 'Kids',
+                },
+            ])
+        ).toBe(
+            [
+                '#EXTM3U',
+                '#EXTINF:-1,Alpha',
+                'https://stream.example.test/a.m3u8',
+                '#EXTINF:-1 group-title="Kids",Beta',
+                'https://stream.example.test/b.m3u8',
+                '#EXTINF:-1 tvg-id="c" group-title="Kids"',
+                'https://stream.example.test/c.m3u8',
+                '',
+            ].join('\n')
+        );
+    });
+
     it('drops entries without a URL', () => {
         expect(buildM3uPlaylist([{ name: 'Empty', url: ' ' }])).toBe(
             '#EXTM3U\n'

@@ -121,6 +121,39 @@ describe('FavoriteChannelsM3uExportService', () => {
         );
     });
 
+    it('loads a channel the favorite does not carry and skips one without a URL', async () => {
+        resolveM3uPlaybackDetail
+            .mockResolvedValueOnce({
+                channel: {
+                    id: 'c2',
+                    name: '',
+                    url: 'https://stream.example.test/c.m3u8',
+                    tvg: { logo: '' },
+                },
+            })
+            .mockResolvedValueOnce({ channel: undefined });
+        resolvePlayback.mockResolvedValue({ streamUrl: '' });
+
+        const result = await TestBed.inject(
+            FavoriteChannelsM3uExportService
+        ).build([
+            item({ name: 'Loaded', logo: 'https://img.example.test/c.png' }),
+            item({ name: 'Missing' }),
+            item({ name: 'No URL', sourceType: 'xtream', xtreamId: 2 }),
+        ]);
+
+        expect(result).toEqual({
+            exported: 1,
+            skipped: 2,
+            text: [
+                '#EXTM3U',
+                '#EXTINF:-1 tvg-logo="https://img.example.test/c.png",Loaded',
+                'https://stream.example.test/c.m3u8',
+                '',
+            ].join('\n'),
+        });
+    });
+
     it('counts a channel that fails to resolve as skipped', async () => {
         resolvePlayback.mockRejectedValue(new Error('Missing credentials'));
 
