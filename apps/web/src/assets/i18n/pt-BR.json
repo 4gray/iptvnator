@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "Ver todos os filmes",
         "BROWSE_ALL_SERIES": "Ver todas as séries",
         "BROWSE_ALL_LIVE": "Ver toda a TV ao vivo",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Novos episódios · {{when}}",
+            "NEW_SERIES": "Nova série · {{when}}",
+            "EMPTY_TITLE": "Nada novo ainda",
+            "EMPTY_DESCRIPTION": "Novos filmes, séries e canais desta fonte aparecem aqui assim que o provedor os adicionar."
+        },
         "VIEW_IN_PORTAL": "Ver na fonte",
         "VIEW_IN_PORTAL_TOOLTIP": "Abrir em {{name}}",
         "STATUS_NOTICE": {

@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "تصفح جميع الأفلام",
         "BROWSE_ALL_SERIES": "تصفح جميع السلاسل",
         "BROWSE_ALL_LIVE": "تصفح جميع البث المباشر",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "حلقات جداد · {{when}}",
+            "NEW_SERIES": "مسلسل جديد · {{when}}",
+            "EMPTY_TITLE": "حتى حاجة جديدة باقي",
+            "EMPTY_DESCRIPTION": "الأفلام والمسلسلات والقنوات الجداد ديال هاد المصدر غادي يبانو هنا غير يزيدهم المزوّد."
+        },
         "VIEW_IN_PORTAL": "شوف فالمصدر",
         "VIEW_IN_PORTAL_TOOLTIP": "افتح ف {{name}}",
         "STATUS_NOTICE": {

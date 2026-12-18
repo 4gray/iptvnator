@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "Всі фільми",
         "BROWSE_ALL_SERIES": "Всі серіали",
         "BROWSE_ALL_LIVE": "Всі прямі етери",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Нові серії · {{when}}",
+            "NEW_SERIES": "Новий серіал · {{when}}",
+            "EMPTY_TITLE": "Поки нічого нового",
+            "EMPTY_DESCRIPTION": "Нові фільми, серіали й канали цього джерела з'являться тут, щойно провайдер їх додасть."
+        },
         "VIEW_IN_PORTAL": "Відкрити в джерелі",
         "VIEW_IN_PORTAL_TOOLTIP": "Відкрити в {{name}}",
         "STATUS_NOTICE": {

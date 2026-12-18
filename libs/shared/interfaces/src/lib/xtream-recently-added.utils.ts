@@ -24,6 +24,13 @@ function parseTimestampMs(value: unknown): number {
         return normalizeEpochNumber(Number(trimmed));
     }
 
+    // Some panels send a calendar date ("2025-10-02", "2025-10-02 10:00:00")
+    // instead of epoch seconds.
+    if (/^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(trimmed)) {
+        const parsed = Date.parse(trimmed.replace(' ', 'T'));
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+
     return 0;
 }
 

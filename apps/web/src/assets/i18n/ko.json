@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "모든 영화 둘러보기",
         "BROWSE_ALL_SERIES": "모든 시리즈 둘러보기",
         "BROWSE_ALL_LIVE": "모든 라이브 TV 둘러보기",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "새 에피소드 · {{when}}",
+            "NEW_SERIES": "새 시리즈 · {{when}}",
+            "EMPTY_TITLE": "아직 새로운 항목이 없습니다",
+            "EMPTY_DESCRIPTION": "이 소스의 새 영화, 시리즈, 채널은 제공자가 추가하는 즉시 여기에 표시됩니다."
+        },
         "VIEW_IN_PORTAL": "소스에서 보기",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}}에서 열기",
         "STATUS_NOTICE": {

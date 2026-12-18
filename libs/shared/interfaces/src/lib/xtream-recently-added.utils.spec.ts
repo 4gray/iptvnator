@@ -23,6 +23,20 @@ describe('Xtream recently-added timestamp helpers', () => {
         );
     });
 
+    it.each([
+        ['2026-05-17', '2026-05-17T00:00:00Z'],
+        ['2026-05-17 10:30:00', '2026-05-17T10:30:00'],
+        ['2026-05-17T10:30:00Z', '2026-05-17T10:30:00Z'],
+    ])('reads the calendar date %p some panels send', (value, iso) => {
+        expect(toXtreamRecentlyAddedTimestamp(value, now)).toBe(
+            Date.parse(iso)
+        );
+    });
+
+    it('rejects a calendar date in the future like an epoch', () => {
+        expect(toXtreamRecentlyAddedTimestamp('2099-01-01', now)).toBe(0);
+    });
+
     const expected = Date.parse('2025-10-02T00:00:00Z');
 
     it.each([

@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "Tüm filmlere göz at",
         "BROWSE_ALL_SERIES": "Tüm dizilere göz at",
         "BROWSE_ALL_LIVE": "Tüm canlı TV'ye göz at",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Yeni bölümler · {{when}}",
+            "NEW_SERIES": "Yeni dizi · {{when}}",
+            "EMPTY_TITLE": "Henüz yeni bir şey yok",
+            "EMPTY_DESCRIPTION": "Bu kaynaktaki yeni filmler, diziler ve kanallar sağlayıcı eklediği anda burada görünür."
+        },
         "VIEW_IN_PORTAL": "Kaynakta görüntüle",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}} içinde aç",
         "STATUS_NOTICE": {

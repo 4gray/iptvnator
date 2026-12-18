@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "すべての映画を表示",
         "BROWSE_ALL_SERIES": "すべてのシリーズを表示",
         "BROWSE_ALL_LIVE": "すべてのライブTVを表示",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新しいエピソード · {{when}}",
+            "NEW_SERIES": "新しいシリーズ · {{when}}",
+            "EMPTY_TITLE": "まだ新着はありません",
+            "EMPTY_DESCRIPTION": "このソースの新しい映画、シリーズ、チャンネルは、プロバイダーが追加するとここに表示されます。"
+        },
         "VIEW_IN_PORTAL": "ソースで表示",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}}で開く",
         "STATUS_NOTICE": {

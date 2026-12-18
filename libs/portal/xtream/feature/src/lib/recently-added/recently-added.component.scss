@@ -1,5 +1,7 @@
 @use '../../../../../../ui/styles/breakpoints' as bp;
 @use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+@use '../../../../../../ui/styles/channel-card-geometry' as channel;
+@use '../../../../../../ui/styles/focus-ring';
 :host {
     display: block;
     height: 100%;
@@ -34,6 +36,25 @@
     scroll-snap-align: start;
 }
 
+// Channel cards: wide and short, the same card the dashboard rails use.
+.recently-added-page__channel {
+    flex: 0 0 channel.$channel-card-width;
+    width: channel.$channel-card-width;
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.recently-added-page__channel-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--rail-radius, 12px);
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: 3px);
+    }
+}
+
 // ── Skeleton rails ─────────────────────────────────────────────────────────
 // Shown while the xtream store is still fetching categories/content and
 // before any section has resolved data. Matches the rail shell's header +
@@ -61,6 +82,18 @@
     flex: 0 0 var(--cover-rail-width, 160px);
     width: var(--cover-rail-width, 160px);
     aspect-ratio: 2 / 3;
+
+    // Logo row + progress row of `app-live-channel-card`, borders included.
+    &--channel {
+        flex-basis: channel.$channel-card-width;
+        width: channel.$channel-card-width;
+        aspect-ratio: auto;
+        height: calc(
+            #{channel.$channel-logo-size} + var(--app-space-2) +
+                var(--app-text-2xs) * #{channel.$channel-progress-line-height} +
+                2 * var(--app-space-2-5) + 2px
+        );
+    }
 }
 
 @include shimmer.keyframes;
@@ -84,8 +117,16 @@
         gap: var(--app-space-5);
     }
 
-    .recently-added-page__skeleton-card {
+    .recently-added-page__skeleton-card:not(
+        .recently-added-page__skeleton-card--channel
+    ) {
         flex: 0 0 min(var(--cover-rail-width, 160px), 136px);
         width: min(var(--cover-rail-width, 160px), 136px);
+    }
+
+    .recently-added-page__channel,
+    .recently-added-page__skeleton-card--channel {
+        flex-basis: min(#{channel.$channel-card-width}, 78vw);
+        width: min(#{channel.$channel-card-width}, 78vw);
     }
 }

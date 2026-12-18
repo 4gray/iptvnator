@@ -7,9 +7,18 @@ import { ContentType } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RecentlyAddedComponent } from './recently-added.component';
 
+import { SettingsStore } from '@iptvnator/services';
+import { RecentlyAddedLiveEpg } from './recently-added-live-epg';
+
 jest.mock('@iptvnator/portal/shared/ui', () => ({
     ContentCardComponent: class {},
     ContentRailShellComponent: class {},
+    LiveChannelCardComponent: class {},
+}));
+jest.mock('./recently-added-live-epg', () => ({
+    RecentlyAddedLiveEpg: class {},
+    recentlyAddedStreamId: (item: { xtream_id?: number }) =>
+        item.xtream_id ?? null,
 }));
 
 interface TestRecentlyAddedItem {
@@ -60,7 +69,11 @@ class MockXtreamStore {
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
+    readonly liveCategories = signal([
+        { category_id: '10', category_name: 'Newsroom', parent_id: 0 },
+    ]);
     readonly setSelectedContentType = jest.fn();
+    readonly setContentSortMode = jest.fn();
 }
 
 describe('RecentlyAddedComponent', () => {
@@ -90,11 +103,22 @@ describe('RecentlyAddedComponent', () => {
                     useValue: {},
                 },
                 {
+                    provide: RecentlyAddedLiveEpg,
+                    useValue: { setVisible: jest.fn(), enabled: () => true },
+                },
+                {
+                    provide: SettingsStore,
+                    useValue: { stripCountryPrefix: signal(false) },
+                },
+                {
                     provide: TranslateService,
                     useValue: {
                         currentLang: 'en',
                         defaultLang: 'en',
-                        instant: jest.fn((key: string) => key),
+                        instant: jest.fn(
+                            (key: string, params?: { when?: string }) =>
+                                params?.when ? `${key}|${params.when}` : key
+                        ),
                         onLangChange: of(null),
                         onDefaultLangChange: EMPTY,
                         onTranslationChange: EMPTY,
@@ -136,7 +160,7 @@ describe('RecentlyAddedComponent', () => {
         const component = TestBed.runInInjectionContext(
             () => new RecentlyAddedComponent()
         );
-        const titles = component.recentlyAddedVod().map((item) => item.title);
+        const titles = component.vod().items.map((item) => item.title);
 
         expect(titles).toHaveLength(30);
         expect(titles[0]).toBe('Fresh 1');
@@ -185,29 +209,29 @@ describe('RecentlyAddedComponent', () => {
             () => new RecentlyAddedComponent()
         );
 
-        expect(component.recentlyAddedLive().map((item) => item.title)).toEqual(
-            ['Visible Live']
-        );
-        expect(component.recentlyAddedVod().map((item) => item.title)).toEqual([
+        expect(component.live().items.map((item) => item.title)).toEqual([
+            'Visible Live',
+        ]);
+        expect(component.vod().items.map((item) => item.title)).toEqual([
             'Visible Movie',
         ]);
-        expect(
-            component.recentlyAddedSeries().map((item) => item.title)
-        ).toEqual(['Visible Series']);
+        expect(component.series().items.map((item) => item.title)).toEqual([
+            'Visible Series',
+        ]);
         expect(store.getVisibleContentByType).toHaveBeenCalledTimes(1);
         expect(visibleContentByType).toHaveBeenCalledWith('live');
         expect(visibleContentByType).toHaveBeenCalledWith('vod');
         expect(visibleContentByType).toHaveBeenCalledWith('series');
 
         visibleCategoryIds.set([]);
-        expect(component.recentlyAddedLive()).toEqual([]);
-        expect(component.recentlyAddedVod()).toEqual([]);
-        expect(component.recentlyAddedSeries()).toEqual([]);
+        expect(component.live().items).toEqual([]);
+        expect(component.vod().items).toEqual([]);
+        expect(component.series().items).toEqual([]);
 
         visibleCategoryIds.set([10]);
-        expect(component.recentlyAddedLive()).toEqual([visibleLive]);
-        expect(component.recentlyAddedVod()).toEqual([visibleVod]);
-        expect(component.recentlyAddedSeries()).toEqual([visibleSeries]);
+        expect(component.live().items).toEqual([visibleLive]);
+        expect(component.vod().items).toEqual([visibleVod]);
+        expect(component.series().items).toEqual([visibleSeries]);
     });
 
     it('filters invalid provider dates before slicing small VOD rails', () => {
@@ -226,28 +250,95 @@ describe('RecentlyAddedComponent', () => {
         const component = TestBed.runInInjectionContext(
             () => new RecentlyAddedComponent()
         );
-        const titles = component.recentlyAddedVod().map((item) => item.title);
+        const titles = component.vod().items.map((item) => item.title);
 
         expect(titles).toEqual(['Fresh 1', 'Fresh 2']);
     });
 
-    it('uses the series sort timestamp priority for displayed dates', () => {
+    it('labels cards with the day they arrived, not the minute', () => {
         const component = TestBed.runInInjectionContext(
             () => new RecentlyAddedComponent()
         );
 
         expect(
-            component.getDate(
+            component.cardLabel(
                 createItem(1, {
-                    added: toEpochSeconds('2026-05-01T00:00:00.000Z'),
-                    last_modified: toEpochSeconds('2026-05-15T00:00:00.000Z'),
+                    added: toEpochSeconds('2026-05-18T12:00:00.000Z'),
                 }),
-                true
+                'vod'
             )
-        ).toBe(Date.parse('2026-05-15T00:00:00.000Z'));
+        ).toBe('Yesterday');
+        expect(
+            component.channelNote(
+                createItem(2, {
+                    added: toEpochSeconds('2026-05-19T00:00:00.000Z'),
+                })
+            )
+        ).toBe('Today');
     });
 
-    it('navigates live recently-added cards with auto-open playback state', () => {
+    it('tells new episodes apart from a new series', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        expect(
+            component.cardLabel(
+                createItem(1, {
+                    added: toEpochSeconds('2026-04-01T00:00:00.000Z'),
+                    last_modified: toEpochSeconds('2026-05-18T12:00:00.000Z'),
+                }),
+                'series'
+            )
+        ).toBe('PORTALS.RECENTLY_ADDED_PAGE.NEW_EPISODES|yesterday');
+        expect(
+            component.cardLabel(
+                createItem(2, {
+                    added: toEpochSeconds('2026-05-18T12:00:00.000Z'),
+                    last_modified: toEpochSeconds('2026-05-18T12:00:00.000Z'),
+                }),
+                'series'
+            )
+        ).toBe('PORTALS.RECENTLY_ADDED_PAGE.NEW_SERIES|yesterday');
+    });
+
+    it('counts what arrived in 30 days rather than the rail length', () => {
+        store.vodStreams.set([
+            createItem(1),
+            createItem(2, {
+                added: toEpochSeconds('2026-01-01T00:00:00.000Z'),
+            }),
+        ]);
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        expect(component.vod().items).toHaveLength(2);
+        expect(component.vod().recentCount).toBe(1);
+    });
+
+    it('opens "browse all" with the newest first', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        component.browseNewest();
+
+        expect(store.setContentSortMode).toHaveBeenCalledWith('date-desc');
+    });
+
+    it('names the category of a channel without a guide', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        expect(component.categoryName(createItem(1))).toBe('Newsroom');
+        expect(
+            component.categoryName(createItem(2, { category_id: 99 }))
+        ).toBeNull();
+    });
+
+    it('opens live channel cards with auto-open playback state', () => {
         const component = TestBed.runInInjectionContext(
             () => new RecentlyAddedComponent()
         );
@@ -257,16 +348,24 @@ describe('RecentlyAddedComponent', () => {
             title: 'Live News',
         });
 
-        component.openItem(item, 'live');
+        expect(component.channelLink(item)).toEqual(['..', 'live', 7]);
+        expect(component.channelState(item)).toEqual({
+            openXtreamLiveItemId: 101,
+            openXtreamLiveTitle: 'Live News',
+            openXtreamLivePoster: 'live-news.png',
+        });
+    });
 
-        expect(store.setSelectedContentType).toHaveBeenCalledWith('live');
-        expect(router.navigate).toHaveBeenCalledWith(['..', 'live', 7], {
+    it('opens a movie at its detail route', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        component.openItem(createItem(5, { category_id: 3 }), 'vod');
+
+        expect(store.setSelectedContentType).toHaveBeenCalledWith('vod');
+        expect(router.navigate).toHaveBeenCalledWith(['..', 'vod', 3, 5], {
             relativeTo: TestBed.inject(ActivatedRoute),
-            state: {
-                openXtreamLiveItemId: 101,
-                openXtreamLiveTitle: 'Live News',
-                openXtreamLivePoster: 'live-news.png',
-            },
         });
     });
 });

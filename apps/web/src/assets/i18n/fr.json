@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "Parcourir tous les films",
         "BROWSE_ALL_SERIES": "Parcourir toutes les séries",
         "BROWSE_ALL_LIVE": "Parcourir toute la TV en direct",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Nouveaux épisodes · {{when}}",
+            "NEW_SERIES": "Nouvelle série · {{when}}",
+            "EMPTY_TITLE": "Rien de nouveau pour l'instant",
+            "EMPTY_DESCRIPTION": "Les nouveaux films, séries et chaînes de cette source apparaissent ici dès que le fournisseur les ajoute."
+        },
         "VIEW_IN_PORTAL": "Voir dans la source",
         "VIEW_IN_PORTAL_TOOLTIP": "Ouvrir dans {{name}}",
         "STATUS_NOTICE": {

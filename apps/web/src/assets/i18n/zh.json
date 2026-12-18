@@ -1718,6 +1718,12 @@
         "BROWSE_ALL_MOVIES": "浏览所有电影",
         "BROWSE_ALL_SERIES": "浏览所有剧集",
         "BROWSE_ALL_LIVE": "浏览所有直播电视",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新剧集 · {{when}}",
+            "NEW_SERIES": "新剧 · {{when}}",
+            "EMPTY_TITLE": "暂无新内容",
+            "EMPTY_DESCRIPTION": "提供商添加此来源的新电影、剧集和频道后，会立即显示在这里。"
+        },
         "VIEW_IN_PORTAL": "在源中查看",
         "VIEW_IN_PORTAL_TOOLTIP": "在{{name}}中打开",
         "STATUS_NOTICE": {
