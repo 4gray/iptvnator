@@ -30,7 +30,6 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideEffects } from '@ngrx/effects';
-import { provideRouterStore, routerReducer } from '@ngrx/router-store';
 import { provideStore } from '@ngrx/store';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { TranslateHttpLoader } from '@ngx-translate/http-loader';
@@ -127,11 +126,9 @@ export const appConfig: ApplicationConfig = {
             withInterceptors([sourceAuthInterceptor])
         ),
         provideStore({
-            router: routerReducer,
             playlistState: playlistReducer,
         }),
         provideEffects([PlaylistEffects]),
-        provideRouterStore(),
         ...storeDevtoolsProviders,
         provideServiceWorker('ngsw-worker.js', {
             enabled: shouldEnableServiceWorker(),
