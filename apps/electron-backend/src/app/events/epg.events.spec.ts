@@ -108,11 +108,52 @@ describe('EpgEvents', () => {
             const result = await checkEpgFreshness(['shared-source'], 12);
             expect(result).toEqual(
                 state === 'fresh'
-                    ? { freshUrls: ['shared-source'], staleUrls: [] }
-                    : { freshUrls: [], staleUrls: ['shared-source'] }
+                    ? {
+                          freshUrls: ['shared-source'],
+                          staleUrls: [],
+                          oldestProgrammeStartByUrl: {
+                              'shared-source': null,
+                          },
+                      }
+                    : {
+                          freshUrls: [],
+                          staleUrls: ['shared-source'],
+                          oldestProgrammeStartByUrl: {
+                              'shared-source': null,
+                          },
+                      }
             );
         }
     );
+
+    it('reports the oldest retained programme instant for each source', async () => {
+        const { checkEpgFreshness } = await import('./epg-fetch.service');
+        const oldestEpoch = Date.parse('2026-11-25T10:00:00.000Z') / 1000;
+        const getOldest = jest.fn(() => ({ startAt: oldestEpoch }));
+        const prepare = jest.fn(() => ({ get: getOldest }));
+        getDatabase.mockResolvedValue({
+            $client: { prepare },
+            select: () => ({
+                from: () => ({
+                    where: () => ({
+                        limit: async () => [
+                            { updatedAt: new Date().toISOString() },
+                        ],
+                    }),
+                }),
+            }),
+        });
+
+        const result = await checkEpgFreshness(['shared-source'], 12);
+
+        expect(prepare).toHaveBeenCalledWith(
+            expect.stringContaining('FROM epg_programs')
+        );
+        expect(getOldest).toHaveBeenCalledWith('shared-source');
+        expect(result.oldestProgrammeStartByUrl).toEqual({
+            'shared-source': '2026-11-25T10:00:00.000Z',
+        });
+    });
 
     it.each(['fresh', 'stale'])(
         'rechecks %s stored data after suspending a previously fetched source',

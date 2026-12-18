@@ -569,6 +569,7 @@
         "EPG_STATUS_FRESH": "Ενημερωμένο",
         "EPG_STATUS_STALE": "Χρειάζεται ανανέωση",
         "EPG_STATUS_ERROR": "Αποτυχία",
+        "EPG_OLDEST_KEPT": "Παλαιότερη διατηρούμενη: {{date}}",
         "VIDEO_PLAYER_LABEL": "Προγράμμα αναπαραγωγής βίντεο",
         "PLAYER_HTML5": "Πρόγραμμα αναπαραγωγής HTML5",
         "PLAYER_VIDEOJS": "Πρόγραμμα αναπαραγωγής Video.js",

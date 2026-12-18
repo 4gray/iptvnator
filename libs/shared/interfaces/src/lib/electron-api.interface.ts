@@ -439,6 +439,8 @@ export interface ElectronBridgePlaylistFetchOptions extends ElectronBridgeTrustO
 export interface ElectronBridgeEpgFreshnessResult {
     staleUrls: string[];
     freshUrls: string[];
+    /** UTC instant of each source's oldest retained programme, when one exists. */
+    oldestProgrammeStartByUrl?: Record<string, string | null>;
 }
 
 export interface ElectronBridgeEpgMapping {
@@ -555,8 +557,7 @@ export interface ElectronBridgePlaylistRow {
     lastUpdated?: string;
 }
 
-type ElectronBridgePlaylistUpsertInput =
-    Playlist | ElectronBridgePlaylistInput;
+type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
 export interface ElectronBridgeCategoryRow {
     id: number;

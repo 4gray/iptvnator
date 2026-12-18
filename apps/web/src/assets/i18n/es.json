@@ -569,6 +569,7 @@
         "EPG_STATUS_FRESH": "Actualizado",
         "EPG_STATUS_STALE": "Necesita actualización",
         "EPG_STATUS_ERROR": "Error",
+        "EPG_OLDEST_KEPT": "Más antiguo conservado: {{date}}",
         "VIDEO_PLAYER_LABEL": "Reproductor de vídeo",
         "PLAYER_HTML5": "Reproductor HTML5",
         "PLAYER_VIDEOJS": "Reproductor Video.js",

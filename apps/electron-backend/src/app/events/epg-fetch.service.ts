@@ -3,6 +3,10 @@ import { epgSourceGeneration, requestEpgSource } from './epg-source-generation';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
+import {
+    epgStartInstant,
+    type DatabaseInstance,
+} from '@iptvnator/shared/database';
 import * as schema from '../database/schema';
 import { epgWorkerService } from './epg-worker.service';
 
@@ -20,6 +24,31 @@ export const EPG_FRESHNESS_MAX_AGE_HOURS = 12;
 export interface EpgFreshnessResult {
     staleUrls: string[];
     freshUrls: string[];
+    oldestProgrammeStartByUrl: Record<string, string | null>;
+}
+
+function readOldestProgrammeStart(
+    db: DatabaseInstance,
+    sourceUrl: string
+): string | null {
+    try {
+        const startInstant = epgStartInstant('start');
+        const row = db.$client
+            .prepare(
+                `SELECT ${startInstant} AS startAt
+                 FROM epg_programs
+                 WHERE source_url = ? AND ${startInstant} IS NOT NULL
+                 ORDER BY ${startInstant}
+                 LIMIT 1`
+            )
+            .get(sourceUrl) as { startAt: number | null } | undefined;
+        const startAt = Number(row?.startAt);
+        return Number.isFinite(startAt) && startAt > 0
+            ? new Date(startAt * 1000).toISOString()
+            : null;
+    } catch {
+        return null;
+    }
 }
 
 export interface EpgFetchResult {
@@ -40,6 +69,7 @@ export async function checkEpgFreshness(
 ): Promise<EpgFreshnessResult> {
     const staleUrls: string[] = [];
     const freshUrls: string[] = [];
+    const oldestProgrammeStartByUrl: Record<string, string | null> = {};
     const cutoffTime = new Date(
         Date.now() - maxAgeHours * 60 * 60 * 1000
     ).toISOString();
@@ -68,6 +98,7 @@ export async function checkEpgFreshness(
                 result[0].updatedAt >= cutoffTime;
 
             if (generation !== epgSourceGeneration(url)) continue;
+            oldestProgrammeStartByUrl[url] = readOldestProgrammeStart(db, url);
             if (isFresh) {
                 freshUrls.push(url);
                 epgWorkerService.markFetchedUrl(url);
@@ -77,7 +108,11 @@ export async function checkEpgFreshness(
         }
     } catch (error) {
         epgLogger.error(loggerLabel, 'Error checking EPG freshness:', error);
-        return { staleUrls: urls, freshUrls: [] };
+        return {
+            staleUrls: urls,
+            freshUrls: [],
+            oldestProgrammeStartByUrl: {},
+        };
     }
 
     if (freshUrls.length > 0) {
@@ -93,7 +128,7 @@ export async function checkEpgFreshness(
         );
     }
 
-    return { staleUrls, freshUrls };
+    return { staleUrls, freshUrls, oldestProgrammeStartByUrl };
 }
 
 /**

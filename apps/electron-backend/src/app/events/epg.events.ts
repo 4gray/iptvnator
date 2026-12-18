@@ -198,7 +198,7 @@ export default class EpgEvents {
             async (
                 _event,
                 args: { urls: string[]; maxAgeHours?: number }
-            ): Promise<{ staleUrls: string[]; freshUrls: string[] }> => {
+            ): Promise<EpgFreshnessResult> => {
                 return this.checkEpgFreshness(
                     args.urls,
                     args.maxAgeHours ?? 12

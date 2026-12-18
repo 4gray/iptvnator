@@ -569,6 +569,7 @@
         "EPG_STATUS_FRESH": "À jour",
         "EPG_STATUS_STALE": "À actualiser",
         "EPG_STATUS_ERROR": "Échec",
+        "EPG_OLDEST_KEPT": "Plus ancien conservé : {{date}}",
         "VIDEO_PLAYER_LABEL": "Lecteur vidéo",
         "PLAYER_HTML5": "Lecteur vidéo HTML5",
         "PLAYER_VIDEOJS": "Lecteur Video.js",

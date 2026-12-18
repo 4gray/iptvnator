@@ -16,13 +16,16 @@ describe('EpgSourceStatusComponent', () => {
     let fixture: ComponentFixture<EpgSourceStatusComponent>;
     let component: EpgSourceStatusComponent;
     let epgBridge: EpgBridgeStub;
-    const imports = signal([]);
+    const imports = signal<Array<{ url: string; status: string }>>([]);
 
     beforeEach(async () => {
         epgBridge = {
             checkFreshness: jest.fn().mockResolvedValue({
                 freshUrls: ['https://example.com/epg.xml'],
                 staleUrls: [],
+                oldestProgrammeStartByUrl: {
+                    'https://example.com/epg.xml': '2026-11-25T10:00:00.000Z',
+                },
             }),
             supportsSourceFreshness: false,
         };
@@ -73,5 +76,37 @@ describe('EpgSourceStatusComponent', () => {
 
         expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12);
         expect(component.status()).toBe('fresh');
+    });
+
+    it('shows the oldest retained programme day reported for the source', async () => {
+        const url = 'https://example.com/epg.xml';
+        epgBridge.supportsSourceFreshness = true;
+        createComponent(url);
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(component.oldestProgrammeStart()).toBe(
+            '2026-11-25T10:00:00.000Z'
+        );
+        expect(
+            fixture.nativeElement.querySelector('.status--archive')
+        ).not.toBeNull();
+    });
+
+    it('reloads the oldest retained programme when an import completes', async () => {
+        const url = 'https://example.com/epg.xml';
+        epgBridge.supportsSourceFreshness = true;
+        createComponent(url);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        (epgBridge.checkFreshness as jest.Mock).mockClear();
+        imports.set([{ url, status: 'complete' }]);
+
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12);
     });
 });

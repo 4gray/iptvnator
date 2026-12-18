@@ -569,6 +569,7 @@
         "EPG_STATUS_FRESH": "已更新",
         "EPG_STATUS_STALE": "需要刷新",
         "EPG_STATUS_ERROR": "失败",
+        "EPG_OLDEST_KEPT": "最早保留：{{date}}",
         "VIDEO_PLAYER_LABEL": "视频播放器",
         "PLAYER_HTML5": "HTML5 视频播放器",
         "PLAYER_VIDEOJS": "Video.js 播放器",

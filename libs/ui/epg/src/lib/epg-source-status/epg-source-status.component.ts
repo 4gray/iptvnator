@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import {
     Component,
     OnInit,
@@ -24,6 +25,7 @@ type BadgeStatus =
     selector: 'app-epg-source-status',
     standalone: true,
     imports: [
+        DatePipe,
         MatIconModule,
         MatProgressSpinnerModule,
         MatTooltipModule,
@@ -41,6 +43,7 @@ export class EpgSourceStatusComponent implements OnInit {
 
     private readonly freshnessLoaded = signal(false);
     private readonly isFresh = signal(false);
+    readonly oldestProgrammeStart = signal<string | null>(null);
 
     readonly status = computed<BadgeStatus>(() => {
         const progress = this.epgProgress
@@ -65,20 +68,23 @@ export class EpgSourceStatusComponent implements OnInit {
     );
 
     constructor() {
-        // Optimistically mark as fresh when a live fetch completes for our URL,
-        // so the badge updates without waiting for another IPC round-trip.
+        // A completed import can prune or add archive rows, so reread both
+        // freshness and the oldest retained programme instead of assuming either.
         effect(() => {
             const progress = this.epgProgress
                 .imports()
                 .find((item) => item.url === this.url());
             if (progress?.status === 'complete') {
-                this.freshnessLoaded.set(true);
-                this.isFresh.set(true);
+                void this.loadSourceStatus();
             }
         });
     }
 
-    async ngOnInit(): Promise<void> {
+    ngOnInit(): void {
+        void this.loadSourceStatus();
+    }
+
+    private async loadSourceStatus(): Promise<void> {
         if (!this.epgBridge.supportsSourceFreshness) {
             return;
         }
@@ -87,6 +93,9 @@ export class EpgSourceStatusComponent implements OnInit {
 
         const result = await this.epgBridge.checkFreshness([url], 12);
         this.isFresh.set(result?.freshUrls.includes(url) ?? false);
+        this.oldestProgrammeStart.set(
+            result?.oldestProgrammeStartByUrl?.[url] ?? null
+        );
         this.freshnessLoaded.set(true);
     }
 }
