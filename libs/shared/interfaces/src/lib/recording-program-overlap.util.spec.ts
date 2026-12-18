@@ -210,6 +210,23 @@ describe('recordingStopPrograms', () => {
         ).toEqual([]);
     });
 
+    it('returns nothing for a keyed recording when the host shows nothing', () => {
+        expect(
+            recordingStopPrograms(
+                { ...stopped, epgChannelId: 'xtream:p1:101' },
+                null,
+                programs
+            )
+        ).toEqual([]);
+        expect(
+            recordingStopPrograms(
+                { ...stopped, sourceItemKey: 'item-1' },
+                undefined,
+                programs
+            )
+        ).toEqual([]);
+    });
+
     it('moves the recorded window by the EPG display offset', () => {
         // Recorded 22:10-22:30 wall clock is 21:10-21:30 in a provider
         // clock running an hour behind.
