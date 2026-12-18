@@ -87,7 +87,9 @@ test('@xtream @epg PWA opens the multi-channel programme guide in both themes', 
             guide.getByRole('grid', { name: 'Programme guide' })
         ).toBeVisible();
         await expect(
-            guide.getByRole('button', { name: 'Global Headlines', exact: true })
+            guide.locator('.epg-guide-row__card', {
+                hasText: 'Global Headlines',
+            })
         ).toBeVisible();
         await expect(
             guide.getByRole('button', { name: 'Night Sports', exact: true })
@@ -156,9 +158,8 @@ test('@xtream @epg PWA opens the multi-channel programme guide in both themes', 
     await guide.getByRole('button', { name: 'Next day' }).click();
     await guide.getByRole('button', { name: 'Now', exact: true }).click();
     await expect(
-        guide.getByRole('button', {
-            name: 'Synthetic Refreshed Programme',
-            exact: true,
+        guide.locator('.epg-guide-row__card', {
+            hasText: 'Synthetic Refreshed Programme',
         })
     ).toBeVisible();
     await expect(nowPlayingBody).toContainText('Synthetic Refreshed Programme');
@@ -315,9 +316,14 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
 
     const timeline = page.locator('app-live-stream-layout app-epg-timeline');
     const ribbon = timeline.locator('.epg-timeline__ribbon');
-    const firstLeft = await timeline
-        .getByRole('button', { name: titles[0].title, exact: true })
-        .evaluate((element) => (element as HTMLElement).offsetLeft);
+    // A narrow block shows its title only, so that is its button's whole name.
+    const blockTitled = (title: string) =>
+        timeline.locator('.epg-timeline__block', {
+            has: page.getByRole('button', { name: title, exact: true }),
+        });
+    const firstLeft = await blockTitled(titles[0].title).evaluate(
+        (element) => (element as HTMLElement).offsetLeft
+    );
     for (const dark of [false, true]) {
         await applyUiTheme(page, dark);
         for (const [index, { title, upright }] of titles.entries()) {
@@ -328,10 +334,7 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
                 },
                 firstLeft + index * 30 * 1.75 - 40
             );
-            const block = timeline.getByRole('button', {
-                name: title,
-                exact: true,
-            });
+            const block = blockTitled(title);
             await expect(block).toHaveAttribute('data-tier', 'narrow');
             const label = block.locator('.epg-timeline__block-title');
             await expect(label).toHaveCSS('writing-mode', 'vertical-rl');
@@ -345,9 +348,9 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
             element.scrollLeft = left;
         }, firstLeft - 40);
         for (const { title } of titles.filter((entry) => entry.upright)) {
-            const label = timeline
-                .getByRole('button', { name: title, exact: true })
-                .locator('.epg-timeline__block-title');
+            const label = blockTitled(title).locator(
+                '.epg-timeline__block-title'
+            );
             const direction = await label.evaluate((element) => {
                 const text = element.firstChild;
                 if (!text)
@@ -373,9 +376,9 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
                 `Vertical character order in ${title}`
             ).toBeGreaterThan(0);
         }
-        const longLabel = timeline
-            .getByRole('button', { name: titles[6].title, exact: true })
-            .locator('.epg-timeline__block-title');
+        const longLabel = blockTitled(titles[6].title).locator(
+            '.epg-timeline__block-title'
+        );
         expect(
             await longLabel.evaluate(
                 (element) => element.scrollHeight > element.clientHeight
@@ -392,9 +395,8 @@ test('@xtream @epg PWA keeps CJK narrow titles upright without rotating other sc
 
     await timeline.locator('.epg-timeline__zoom').click();
     await timeline.locator('.epg-timeline__jump').click();
-    const medium = timeline.getByRole('button', {
-        name: titles[0].title,
-        exact: true,
+    const medium = timeline.locator('.epg-timeline__block', {
+        has: page.getByText(titles[0].title, { exact: true }),
     });
     await expect(medium).toHaveAttribute('data-tier', 'med');
     await expect(medium.locator('.epg-timeline__block-title')).toHaveCSS(

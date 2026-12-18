@@ -1,6 +1,6 @@
 <section class="settings-group" id="backup">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.NAV_BACKUP' | translate }}</h2>
+        <h1>{{ 'SETTINGS.NAV_BACKUP' | translate }}</h1>
         @if (supportsExport()) {
             <p>{{ 'SETTINGS.BACKUP_DESCRIPTION' | translate }}</p>
         }
@@ -8,19 +8,19 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.BACKUP' | translate }}</h3>
+            <h2>{{ 'SETTINGS.BACKUP' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div class="setting-item" data-setting-id="import-export-data">
                 <div class="setting-item__meta">
-                    <h4>
+                    <div class="setting-item__title">
                         {{
                             (supportsExport()
                                 ? 'SETTINGS.IMPORT_EXPORT_DATA'
                                 : 'SETTINGS.IMPORT_DATA'
                             ) | translate
                         }}
-                    </h4>
+                    </div>
                     @if (supportsExport()) {
                         <p>
                             {{
@@ -147,7 +147,7 @@
          page's last card rather than a page of its own. -->
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.RESET' | translate }}</h3>
+            <h2>{{ 'SETTINGS.RESET' | translate }}</h2>
         </div>
         <p class="settings-section__desc">
             {{ 'SETTINGS.RESET_DESCRIPTION' | translate }}
@@ -158,7 +158,9 @@
                 data-setting-id="remove-all-playlists"
             >
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.REMOVE_ALL' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.REMOVE_ALL' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.REMOVE_ALL_DESCRIPTION' | translate }}</p>
                     <div class="danger-zone__summary" aria-live="polite">
                         <span class="danger-zone__summary-pill">

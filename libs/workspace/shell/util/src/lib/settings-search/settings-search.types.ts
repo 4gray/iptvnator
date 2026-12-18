@@ -25,6 +25,8 @@ export type SettingsSearchRequirement =
     | 'profiles'
     /** The desktop measures and cleans its own disk usage. */
     | 'storage-usage'
+    /** The browser PWA or self-hosted web version, not the desktop app. */
+    | 'web-version'
     /** Household profiles are turned on. */
     | 'profiles-on';
 

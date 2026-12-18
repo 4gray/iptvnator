@@ -489,6 +489,12 @@ on-surface tints (hover 6–8%, pressed 10–12%). Disabled is the same control 
   selection text colour; the caret is selection blue.
 - **Error / Disabled:** Material error roles; hint text in the muted colour.
   Settings selects are 220px outlined with no floating label.
+- **Compact field (the chosen text field; forms migrate to it):** `app-field` puts a 13px
+  label above a 36px native input (14px text; 44px and 16px on a coarse
+  pointer), with the hint or error 4px under it. No fill: the boundary is the
+  muted colour at 78%, at least 3:1 on dialog, card and content surfaces in
+  every preset; it turns the danger colour on error. Focus draws the app ring
+  around the box. A `mat-select` inside it takes the same box.
 
 ### Navigation
 

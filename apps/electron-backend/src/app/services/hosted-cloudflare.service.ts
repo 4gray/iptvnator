@@ -19,6 +19,7 @@ import {
     HOSTED_CLOUDFLARE_CONTROL,
     type HostedCloudflareStatus,
 } from '@iptvnator/shared/interfaces';
+import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 
 const credential = () =>
     join(getIptvnatorDataRoot(), 'hosted-server', 'cloudflare-token.enc');
@@ -102,7 +103,9 @@ function connectorEnvironment(secret: string): NodeJS.ProcessEnv {
     );
     return { ...env, TUNNEL_TOKEN: secret };
 }
-export function startHostedCloudflare(token?: string): Promise<HostedCloudflareStatus> {
+export function startHostedCloudflare(
+    token?: string
+): Promise<HostedCloudflareStatus> {
     if (child) throw new Error('Connector is already running or stopping');
     if (status().state === 'unavailable')
         throw new Error('Bundled connector is unavailable');
@@ -159,8 +162,9 @@ export function registerHostedCloudflareEvents(
     ingressActive: () => boolean,
     enqueue: <T>(operation: () => T | Promise<T>) => Promise<T>
 ): void {
-    ipcMain.handle(
-        HOSTED_CLOUDFLARE_CONTROL,
+    handleBridgeInvoke(
+        ipcMain,
+        'hostedCloudflareControl',
         (event: IpcMainInvokeEvent, command: unknown) => {
             if (
                 event.sender !== getWindow()?.webContents ||
@@ -190,7 +194,9 @@ export function registerHostedCloudflareEvents(
                         'token' in command ? command.token : undefined;
                     if (token !== undefined && typeof token !== 'string')
                         throw new Error('Invalid tunnel token');
-                    return startHostedCloudflare(typeof token === 'string' ? token : undefined);
+                    return startHostedCloudflare(
+                        typeof token === 'string' ? token : undefined
+                    );
                 }
                 throw new Error('Invalid connector command');
             });

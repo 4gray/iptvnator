@@ -39,6 +39,7 @@ interface RuntimeStub {
     supportsExternalPlayerPathSettings: boolean;
     supportsEmbeddedMpv: boolean;
     supportsStorageUsage: boolean;
+    isPwa: boolean;
 }
 
 function setup(
@@ -206,6 +207,15 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-sources');
         expect(entries).not.toContain('prefer-uploaded-epg');
         expect(entries).not.toContain('epg-clear-data');
+        expect(entries).not.toContain('web-xtream-catchup');
+    });
+
+    it('offers the web catch-up switch only in the web version', () => {
+        const { service } = setup({ supportsProviderEpg: true, isPwa: true });
+
+        const entries = service.visibleEntries().map(({ id }) => id);
+
+        expect(entries).toContain('web-xtream-catchup');
     });
 
     it('offers the desktop rows that need no probe on a capable runtime', () => {
@@ -225,7 +235,7 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('source-server');
         expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 10);
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 11);
     });
 
     it('indexes Android settings when the handheld shell can open them', () => {

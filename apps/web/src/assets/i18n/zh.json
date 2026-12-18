@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "推后 {{minutes}} 分钟",
         "CHIP_RESTART": "需重启",
         "CHIP_EXPERIMENTAL": "实验性",
+        "WEB_XTREAM_CATCHUP_TITLE": "网页版回看",
+        "WEB_XTREAM_CATCHUP_HINT": "在此浏览器版本中播放 Xtream 存档中的往期节目。部分服务商可能无法开始播放。桌面应用始终支持回看。",
         "UPDATE_UP_TO_DATE": "已是最新",
         "UPDATE_AVAILABLE_CHIP": "有可用更新",
         "UNSAVED_CHANGES_ONE": "1 项未保存的更改",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "播放进度",
             "PART_SEPARATE": "独立",
             "PART_SHARED": "共用(同步已关闭)",
-            "HOUSEHOLD_NOTE": "播放列表、来源和设置由所有人共用。",
+            "HOUSEHOLD_NOTE": "源和设置由所有人共用。",
             "KIDS_PARENTAL_NOTE": "如果此设备还没有 PIN,将在保存第一个儿童个人资料时设置家长控制 PIN。"
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "无法播放 —— 此提供商未提供归档。",
             "CATCHUP_FAILED": "无法开始播放此节目的回看",
             "SCHEDULE_ONLY_NOTICE": "仅节目表。此提供商提供节目历史，但不支持 catch-up —— 无法播放过往节目。",
+            "WEB_CATCHUP_OFF_NOTICE": "网页版已关闭回看。此频道有存档：可在 设置 → EPG 中以实验方式开启回看。",
             "EMPTY_DAY_TITLE": "当天暂无节目",
             "EMPTY_DAY_DESCRIPTION": "所选日期的节目表尚未到达。其他日期已有数据。",
             "JUMP_TODAY": "前往今天",
@@ -1782,6 +1785,34 @@
             "HOME": "首页",
             "DELETE": "删除"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "无信号",
+                "TITLE": "{{name}} 没有响应",
+                "DESCRIPTION": "源没有响应。它可能暂时无法访问，或者服务器地址已更改。IPTVnator 会在后台继续尝试。"
+            },
+            "OFF_AIR": {
+                "PLATE": "停播",
+                "TITLE": "你的 {{name}} 订阅已结束",
+                "DESCRIPTION": "提供商表示此账户已过期。请在提供商处续费，然后再次检查。如果你收到了新的登录信息，请更新登录。"
+            },
+            "SCRAMBLED": {
+                "PLATE": "已加扰",
+                "TITLE": "{{name}} 拒绝了登录",
+                "DESCRIPTION": "提供商已停用此账户，或者用户名或密码已不匹配。请检查登录信息，或询问提供商账户是否有效。"
+            },
+            "INTERFERENCE": {
+                "PLATE": "信号干扰",
+                "TITLE": "{{name}} 返回了错误",
+                "DESCRIPTION": "源有响应，但返回的不是 IPTVnator 能读取的目录。请重试。如果问题持续，请检查源设置。"
+            },
+            "UPDATE_LOGIN": "更新登录",
+            "CHECK_AGAIN": "再次检查",
+            "SWITCH_SOURCE": "切换源",
+            "MORE": "更多操作",
+            "NEXT_TRY": "{{time}} 后重试",
+            "EXPIRED_ON": "已于 {{date}} 过期"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "未找到结果",
             "NO_SEARCH_RESULTS": "未找到任何内容，请尝试更改搜索条件"
@@ -1913,7 +1944,6 @@
             "TRAILER_UNMUTE": "取消预告片静音",
             "PROGRESS_RESET": "进度已重置",
             "HIDDEN_FROM_CONTINUE_WATCHING": "已从“继续观看”中隐藏",
-            "AGE_RATING_UNKNOWN": "年龄分级：暂无数据",
             "AGE_RATING_PROVIDER": "提供商",
             "AGE_RATING_DESCRIPTION": "年龄分级：{{rating}}。来源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "没有{{country}}的分级，显示{{fallback}}的数据。",
@@ -2277,6 +2307,10 @@
             "HERO_PLAY": "播放轮播"
         },
         "SHELL": {
+            "RAIL_LABEL": "应用侧边栏",
+            "RAIL_MAIN_NAVIGATION": "主导航",
+            "RAIL_SOURCE_SECTIONS": "源分区",
+            "RAIL_SOURCE_TOOLS": "源工具",
             "RAIL_DASHBOARD": "仪表盘",
             "RAIL_SOURCES": "源",
             "RAIL_GLOBAL_FAVORITES": "收藏",
@@ -2538,8 +2572,8 @@
             "NO_PLAYLISTS_BODY": "添加源后，即可开始收集直播频道、电影和剧集中的收藏。",
             "NO_ITEMS_TITLE": "还没有收藏",
             "NO_ITEMS_BODY": "点击任意频道、电影或剧集上的爱心图标，即可保存到这里。",
-            "PLAYLIST_EMPTY_TITLE": "此播放列表中没有收藏",
-            "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有。切换到“所有播放列表”即可查看。",
+            "PLAYLIST_EMPTY_TITLE": "此源中没有收藏",
+            "PLAYLIST_EMPTY_BODY": "其他源中可能有。切换到“所有源”即可查看。",
             "UNKNOWN_CHANNEL": "未知频道",
             "ITEM_ACTIONS": "{{name}} 的更多操作"
         },
@@ -2552,8 +2586,8 @@
             "NO_PLAYLISTS_BODY": "添加源后，您的观看历史会显示在这里。",
             "NO_ITEMS_TITLE": "还没有观看记录",
             "NO_ITEMS_BODY": "开始观看媒体库中的任意内容后，它会显示在这里。",
-            "PLAYLIST_EMPTY_TITLE": "此播放列表中还没有观看记录",
-            "PLAYLIST_EMPTY_BODY": "其他播放列表中可能有记录。切换到“所有播放列表”即可查看。"
+            "PLAYLIST_EMPTY_TITLE": "此源中还没有观看记录",
+            "PLAYLIST_EMPTY_BODY": "其他源中可能有记录。切换到“所有源”即可查看。"
         },
         "SWITCHER": {
             "SEARCH": "查找源…",

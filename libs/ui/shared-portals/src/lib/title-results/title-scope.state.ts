@@ -99,10 +99,17 @@ export function createTitleScopeState<T extends ScopedTitle>(
 
     const loadGlobalMatches = async (): Promise<void> => {
         const requestedSubject = deps.subject();
-        // Every name goes to the worker so its FTS can hit any one of them
+        // Every name goes to the worker so its FTS can hit any one of them.
+        // Rank by rank (every first name, then every second one, ...): the
+        // match service caps a call, and the cap must cut alternate names
+        // of the last titles, never a title's own name.
+        const nameLists = deps.titles().map((title) => deps.namesOf(title));
         const names: string[] = [];
-        for (const title of deps.titles()) {
-            names.push(...deps.namesOf(title));
+        const depth = Math.max(0, ...nameLists.map((list) => list.length));
+        for (let rank = 0; rank < depth; rank++) {
+            for (const list of nameLists) {
+                if (rank < list.length) names.push(list[rank]);
+            }
         }
         const matchToken = matchRequest.start();
         isMatchingGlobal.set(true);

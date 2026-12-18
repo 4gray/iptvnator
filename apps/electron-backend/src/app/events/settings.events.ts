@@ -27,6 +27,7 @@ import {
     persistAppUpdateChannel,
     persistAppUpdateCheckOnStartup,
 } from '../services/app-update-channel';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 const logger = createLogger('Settings');
 
@@ -64,7 +65,7 @@ function mirrorEmbeddedMpvSettings(arg: Partial<Settings>): void {
     }
 }
 
-ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
+handleBridgeInvoke(ipcMain, 'updateSettings', (_event, arg) => {
     logger.info(
         'Received SETTINGS_UPDATE with data:',
         redactSensitiveData(arg)

@@ -15,6 +15,10 @@ export interface ThemeAccentSurfaces {
     readonly all: readonly string[];
     /** Heading ink; accent fills are pulled toward it for depth. */
     readonly heading: string;
+    /** Surfaces a selected row sits on: `all` without the hover fill. */
+    readonly selectable: readonly string[];
+    /** Muted text of a selected row; `null` when the theme declares none. */
+    readonly mutedOnTint: string | null;
 }
 
 /** Every token `deriveThemeAccentTokens()` can set, for clean removal. */
@@ -22,6 +26,7 @@ export const THEME_ACCENT_TOKEN_NAMES = [
     '--app-selection-color',
     '--app-selection-text-color',
     '--app-selection-on-color',
+    '--app-selection-surface',
     '--app-focus-ring',
     '--app-list-selected-fg',
     '--mat-sys-primary',
@@ -84,6 +89,7 @@ export function deriveThemeAccentTokens(
     );
     // One foreground for every accent fill, `--mat-sys-primary` included.
     const on = onColor(selection, [...fills(selection), text]).color;
+    const tint = softTint(selection, surfaces, SOFT_TINT[mode]);
     const container = mix(
         parseHex(surfaces.widget),
         selection,
@@ -94,6 +100,11 @@ export function deriveThemeAccentTokens(
         '--app-selection-color': toHex(selection),
         '--app-selection-text-color': toHex(text),
         '--app-selection-on-color': toHex(on),
+        ...(tint < SOFT_TINT[mode]
+            ? {
+                  '--app-selection-surface': `color-mix(in srgb, ${toHex(selection)} ${Math.round(tint * 100)}%, transparent)`,
+              }
+            : {}),
         '--app-focus-ring': toHex(text),
         // Light presets set selected rows in the heading colour already.
         ...(dark ? { '--app-list-selected-fg': toHex(text) } : {}),
@@ -102,6 +113,33 @@ export function deriveThemeAccentTokens(
         '--mat-sys-primary-container': toHex(container),
         '--mat-sys-on-primary-container': toHex(text),
     };
+}
+
+/**
+ * The strongest plain selection tint, up to the palette's own, that keeps a
+ * selected row's muted text readable. An accent can be brighter than the
+ * colour the preset fitted that text to.
+ */
+function softTint(
+    selection: Rgb,
+    { mutedOnTint, selectable }: ThemeAccentSurfaces,
+    strongest: number
+): number {
+    if (!mutedOnTint) return strongest;
+    const text = parseHex(mutedOnTint);
+    const bases = selectable.map(parseHex);
+    let percent = Math.round(strongest * 100);
+    while (
+        percent > 0 &&
+        minContrast(
+            text,
+            bases.map((base) => mix(base, selection, percent / 100))
+        ) <
+            TEXT_MIN + MARGIN
+    ) {
+        percent--;
+    }
+    return percent / 100;
 }
 
 /** Reads the active theme's surfaces; `null` when its styles are missing. */
@@ -114,7 +152,35 @@ export function readThemeAccentSurfaces(
     const [widget] = values;
     const heading = read('--app-heading-color');
     return HEX.test(widget) && HEX.test(heading)
-        ? { widget, all, heading }
+        ? {
+              widget,
+              all,
+              heading,
+              selectable: values.filter(
+                  (value, i) =>
+                      HEX.test(value) &&
+                      THEME_ACCENT_SURFACE_TOKENS[i] !== '--app-card-hover-bg'
+              ),
+              mutedOnTint: readMixedHex(read('--app-muted-on-tint-color')),
+          }
+        : null;
+}
+
+/** A `#rrggbb` token, or a computed `color-mix()` of two of them. */
+function readMixedHex(value: string): string | null {
+    if (HEX.test(value)) return value;
+    const parts =
+        /^color-mix\(\s*in srgb,\s*(#[0-9a-f]{6})\s+(\d+)%,\s*(#[0-9a-f]{6})\s*\)$/i.exec(
+            value
+        );
+    return parts
+        ? toHex(
+              mix(
+                  parseHex(parts[3]),
+                  parseHex(parts[1]),
+                  Number(parts[2]) / 100
+              )
+          )
         : null;
 }
 
@@ -153,9 +219,7 @@ const toGamma = (c: number) =>
     c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
 
 function luminance([r, g, b]: Rgb): number {
-    return (
-        0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
-    );
+    return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
 }
 
 function contrast(a: Rgb, b: Rgb): number {

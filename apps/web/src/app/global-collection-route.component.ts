@@ -223,6 +223,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
         @if (hasNoPlaylists()) {
             <app-state-view
                 [icon]="emptyState().icon"
+                [headingLevel]="1"
                 [heading]="emptyState().titleKey | translate"
                 [description]="emptyState().descriptionKey | translate"
                 [actionLabel]="'WORKSPACE.SOURCES.ADD_SOURCE' | translate"

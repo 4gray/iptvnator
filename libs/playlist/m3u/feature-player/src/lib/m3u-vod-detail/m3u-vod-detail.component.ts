@@ -35,6 +35,7 @@ import {
 } from '@iptvnator/ui/components';
 import { formatDurationLabel } from '@iptvnator/portal/shared/util';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import {
     M3uVodMetadataService,
     m3uVodEntryKey,
@@ -191,7 +192,10 @@ export class M3uVodDetailComponent {
     scrollToCast(): void {
         document
             .getElementById('detail-cast-crew')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            ?.scrollIntoView({
+                behavior: smoothScrollBehavior(),
+                block: 'start',
+            });
     }
 
     /**

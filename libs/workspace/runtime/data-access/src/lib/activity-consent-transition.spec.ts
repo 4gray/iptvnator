@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
-import type { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import type { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 
 const request = jest.fn();
 jest.unstable_mockModule('@iptvnator/services/source-sync', () => ({

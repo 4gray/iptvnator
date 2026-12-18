@@ -338,6 +338,13 @@ export interface Settings {
      */
     preferEpgChannelLogos?: boolean;
     /**
+     * Experimental: play Xtream catch-up (archive) in the browser PWA and the
+     * self-hosted web version. Desktop always offers catch-up; the web build
+     * keeps it off by default until provider archive URLs are verified to
+     * play in the web players. Ignored in Electron.
+     */
+    webXtreamCatchUp?: boolean;
+    /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF
      * protection globally.

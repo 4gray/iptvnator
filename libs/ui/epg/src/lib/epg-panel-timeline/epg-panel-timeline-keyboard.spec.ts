@@ -18,8 +18,8 @@ function setup() {
             (_, index) =>
                 `<div data-panel-row="${index}">` +
                 '<div class="epg-guide-row__channel" tabindex="-1"></div>' +
-                '<div class="epg-guide-row__block" tabindex="-1"></div>' +
-                '<div class="epg-guide-row__block" tabindex="-1"></div></div>'
+                '<button class="epg-guide-row__card" tabindex="-1"></button>' +
+                '<button class="epg-guide-row__card" tabindex="-1"></button></div>'
         )
         .join('');
     document.body.appendChild(root);
@@ -62,7 +62,7 @@ describe('createPanelTimelineKeyboard', () => {
         jest.runAllTimers();
         expect(document.activeElement).toBe(
             root.querySelectorAll(
-                '[data-panel-row="1"] .epg-guide-row__block'
+                '[data-panel-row="1"] .epg-guide-row__card'
             )[1]
         );
 

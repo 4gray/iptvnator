@@ -95,7 +95,7 @@ describe('UnifiedGridTabComponent favorite lists', () => {
 
     const titles = () =>
         fixture.debugElement
-            .queryAll(By.css('.card-info h3'))
+            .queryAll(By.css('.card-info .card-title'))
             .map((element) => element.nativeElement.textContent.trim());
     /** Opens the first poster's ⋮ menu; its items render in the overlay. */
     const openFirstMenu = async () => {

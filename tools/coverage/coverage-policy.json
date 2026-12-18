@@ -97,6 +97,20 @@
                 "e2eTags": ["@m3u", "@persistence", "@settings"]
             },
             {
+                "name": "shared-server-storage",
+                "root": "libs/shared/server-storage",
+                "sourceRoot": "libs/shared/server-storage/src",
+                "validationCommand": "pnpm nx test shared-server-storage",
+                "e2eTags": ["@self-hosted"]
+            },
+            {
+                "name": "shared-sync",
+                "root": "libs/shared/sync",
+                "sourceRoot": "libs/shared/sync/src",
+                "validationCommand": "pnpm nx test shared-sync",
+                "e2eTags": ["@persistence", "@self-hosted"]
+            },
+            {
                 "name": "shared-tmdb-runtime",
                 "root": "libs/shared/tmdb-runtime",
                 "sourceRoot": "libs/shared/tmdb-runtime/src",
@@ -277,6 +291,13 @@
                 "sourceRoot": "libs/ui/breakpoints/src",
                 "validationCommand": "pnpm nx test ui-breakpoints",
                 "e2eTags": ["@mobile", "@electron"]
+            },
+            {
+                "name": "ui-motion",
+                "root": "libs/ui/motion",
+                "sourceRoot": "libs/ui/motion/src",
+                "validationCommand": "pnpm nx test ui-motion",
+                "e2eTags": ["@a11y"]
             },
             {
                 "name": "ui-state",

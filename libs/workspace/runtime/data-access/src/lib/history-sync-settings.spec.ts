@@ -2,7 +2,7 @@ import {
     previewLocalHistory,
     importLocalHistory,
 } from './history-sync-settings';
-import { HistorySyncClient } from '@iptvnator/services/history-sync';
+import { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import {
     emptyHistoryRecord,
     emptyHistoryState,

@@ -42,6 +42,18 @@ describe('EpgScheduleNoticeComponent', () => {
         expect(button.hasAttribute('aria-controls')).toBe(false);
     });
 
+    it('names the button by the text key a host passes', () => {
+        const { fixture, button } = create();
+        fixture.componentRef.setInput(
+            'textKey',
+            'EPG.TIMELINE.WEB_CATCHUP_OFF_NOTICE'
+        );
+        fixture.detectChanges();
+        expect(button.getAttribute('aria-label')).toBe(
+            'EPG.TIMELINE.WEB_CATCHUP_OFF_NOTICE'
+        );
+    });
+
     it('opens the text in a popover on click and closes it with Escape', () => {
         const { fixture, button, overlay } = create();
 

@@ -1,10 +1,14 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     Directive,
     input,
     output,
+    Type,
 } from '@angular/core';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
+import { MetadataOverride } from '@angular/core/testing';
 import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
 import { type PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import {
@@ -102,6 +106,7 @@ export class StubEpgTimelineComponent {
     readonly channelLogo = input('');
     readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    readonly archiveNoticeKey = input('');
     readonly archiveDays = input(0);
     readonly activeProgram = input<EpgProgram | null>(null);
     readonly isLivePlayback = input(false);
@@ -118,7 +123,24 @@ export class StubEpgTimelineComponent {
     readonly openEpgSettings = output<void>();
     readonly retry = output<void>();
     readonly collapsedChange = output<boolean>();
+    // Inputs the shared live EPG panel binds on every view.
+    readonly archiveContextKey = input<string | null>(null);
+    readonly archiveDownloadAvailable = input(false);
+    readonly guideAvailable = input(false);
+    readonly openGuide = output<void>();
 }
+
+/**
+ * `TestBed.overrideComponent` arguments that render the stub inside the real
+ * `app-live-epg-panel` the host uses: `.overrideComponent(...EPG_PANEL_STUB)`.
+ */
+export const EPG_PANEL_STUB: [
+    Type<LiveEpgPanelComponent>,
+    MetadataOverride<Component>,
+] = [
+    LiveEpgPanelComponent,
+    { set: { imports: [NgTemplateOutlet, StubEpgTimelineComponent] } },
+];
 
 @Component({
     changeDetection: ChangeDetectionStrategy.Eager,

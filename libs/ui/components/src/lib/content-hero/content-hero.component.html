@@ -8,10 +8,15 @@
     @if (errorMessage()) {
         <div class="hero__content hero__error">
             <mat-icon class="error-icon">cloud_off</mat-icon>
-            <h2 class="error-title">{{ errorMessage() }}</h2>
+            <h1 class="error-title">{{ errorMessage() }}</h1>
             <ng-content select="[hero-error-actions]"></ng-content>
         </div>
     } @else if (isLoading()) {
+        <!-- The skeleton is hidden from assistive technology; the page still
+             needs its main heading while the title loads. -->
+        <h1 class="visually-hidden">
+            {{ formattedTitle() || ('LOADING' | translate) }}
+        </h1>
         <!-- Placeholders at the loaded hero's geometry, bottom-aligned like
              it: eyebrow, title, chips, two description lines, the action
              row and the credits. -->

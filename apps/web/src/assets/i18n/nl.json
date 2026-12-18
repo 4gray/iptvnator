@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} minuten later",
         "CHIP_RESTART": "Herstart",
         "CHIP_EXPERIMENTAL": "Experimenteel",
+        "WEB_XTREAM_CATCHUP_TITLE": "Terugkijken in de webversie",
+        "WEB_XTREAM_CATCHUP_HINT": "Speel uitgezonden programma's af uit het Xtream-archief in deze browserversie. Afspelen start niet bij elke provider. De desktop-app ondersteunt terugkijken altijd.",
         "UPDATE_UP_TO_DATE": "Up-to-date",
         "UPDATE_AVAILABLE_CHIP": "Update beschikbaar",
         "UNSAVED_CHANGES_ONE": "1 niet-opgeslagen wijziging",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "Afspeelvoortgang",
             "PART_SEPARATE": "Gescheiden",
             "PART_SHARED": "Gedeeld (synchronisatie uit)",
-            "HOUSEHOLD_NOTE": "Afspeellijsten, bronnen en instellingen worden door iedereen gedeeld.",
+            "HOUSEHOLD_NOTE": "Bronnen en instellingen worden door iedereen gedeeld.",
             "KIDS_PARENTAL_NOTE": "Een pincode voor ouderlijk toezicht wordt ingesteld bij het opslaan van het eerste kinderprofiel, als dit apparaat er nog geen heeft."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Afspelen niet beschikbaar — deze provider biedt geen archief.",
             "CATCHUP_FAILED": "Archief afspelen voor dit programma kon niet worden gestart",
             "SCHEDULE_ONLY_NOTICE": "Alleen schema. Deze provider toont programmageschiedenis maar geen catch-up — programma's uit het verleden kunnen niet worden afgespeeld.",
+            "WEB_CATCHUP_OFF_NOTICE": "Terugkijken staat uit in de webversie. Dit kanaal heeft een archief: je kunt terugkijken experimenteel inschakelen via Instellingen → EPG.",
             "EMPTY_DAY_TITLE": "Geen programma voor deze dag",
             "EMPTY_DAY_DESCRIPTION": "Het schema voor de geselecteerde dag is nog niet binnen. Andere dagen hebben wel gegevens.",
             "JUMP_TODAY": "Ga naar vandaag",
@@ -1782,6 +1785,34 @@
             "HOME": "Home",
             "DELETE": "Verwijderen"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Geen signaal",
+                "TITLE": "{{name}} reageert niet",
+                "DESCRIPTION": "De bron reageerde niet. Misschien is die even offline of is het serveradres veranderd. IPTVnator blijft het op de achtergrond proberen."
+            },
+            "OFF_AIR": {
+                "PLATE": "Uit de lucht",
+                "TITLE": "Je abonnement bij {{name}} is afgelopen",
+                "DESCRIPTION": "Volgens de aanbieder is dit account verlopen. Verleng het bij hen en controleer daarna opnieuw. Heb je nieuwe inloggegevens gekregen, werk dan de login bij."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Gecodeerd",
+                "TITLE": "{{name}} heeft de login geweigerd",
+                "DESCRIPTION": "De aanbieder heeft dit account uitgeschakeld of de gebruikersnaam of het wachtwoord klopt niet meer. Controleer de login of vraag de aanbieder of het account actief is."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Storing",
+                "TITLE": "{{name}} gaf een fout terug",
+                "DESCRIPTION": "De bron antwoordde, maar niet met een catalogus die IPTVnator kan lezen. Probeer het opnieuw. Blijft het gebeuren, controleer dan de broninstellingen."
+            },
+            "UPDATE_LOGIN": "Login bijwerken",
+            "CHECK_AGAIN": "Opnieuw controleren",
+            "SWITCH_SOURCE": "Andere bron",
+            "MORE": "Meer acties",
+            "NEXT_TRY": "Volgende poging over {{time}}",
+            "EXPIRED_ON": "Verlopen op {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Geen resultaten gevonden",
             "NO_SEARCH_RESULTS": "Niets gevonden. Probeer uw zoekopdracht te wijzigen."
@@ -1913,7 +1944,6 @@
             "TRAILER_UNMUTE": "Trailergeluid aan",
             "PROGRESS_RESET": "Voortgang gewist",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Verborgen uit ‘Verder kijken’",
-            "AGE_RATING_UNKNOWN": "Leeftijd: geen gegevens",
             "AGE_RATING_PROVIDER": "Aanbieder",
             "AGE_RATING_DESCRIPTION": "Leeftijdsclassificatie: {{rating}}. Bron: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Geen classificatie voor {{country}}; getoond: {{fallback}}.",
@@ -2277,6 +2307,10 @@
             "HERO_PLAY": "Diavoorstelling afspelen"
         },
         "SHELL": {
+            "RAIL_LABEL": "Zijbalk van de app",
+            "RAIL_MAIN_NAVIGATION": "Hoofdnavigatie",
+            "RAIL_SOURCE_SECTIONS": "Onderdelen van de bron",
+            "RAIL_SOURCE_TOOLS": "Hulpmiddelen voor de bron",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Bronnen",
             "RAIL_GLOBAL_FAVORITES": "Favorieten",
@@ -2538,8 +2572,8 @@
             "NO_PLAYLISTS_BODY": "Voeg een bron toe om favorieten uit livekanalen, films en reeksen te verzamelen.",
             "NO_ITEMS_TITLE": "Nog geen favorieten",
             "NO_ITEMS_BODY": "Tik op het hartpictogram bij een kanaal, film of reeks om deze hier op te slaan.",
-            "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze afspeellijst",
-            "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben er misschien wel. Schakel over naar Alle afspeellijsten om ze te zien.",
+            "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze bron",
+            "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben er misschien wel. Schakel over naar Alle bronnen om ze te zien.",
             "UNKNOWN_CHANNEL": "Onbekend kanaal",
             "ITEM_ACTIONS": "Meer acties voor {{name}}"
         },
@@ -2552,8 +2586,8 @@
             "NO_PLAYLISTS_BODY": "Voeg een bron toe en uw kijkgeschiedenis verschijnt hier.",
             "NO_ITEMS_TITLE": "Nog niets bekeken",
             "NO_ITEMS_BODY": "Begin iets uit uw bibliotheek te kijken en het verschijnt hier.",
-            "PLAYLIST_EMPTY_TITLE": "Niets bekeken in deze afspeellijst",
-            "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben misschien een geschiedenis. Schakel over naar Alle afspeellijsten om die te zien."
+            "PLAYLIST_EMPTY_TITLE": "Niets bekeken in deze bron",
+            "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben misschien een geschiedenis. Schakel over naar Alle bronnen om die te zien."
         },
         "SWITCHER": {
             "SEARCH": "Bron zoeken…",

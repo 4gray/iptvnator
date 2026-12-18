@@ -62,7 +62,7 @@ test('@xtream @pwa standalone workspace and series details stop vertical overscr
             `${page.url()}/${series.category_id}/${series.series_id}`
         );
         const shell = page.locator('app-portal-detail-shell');
-        await expect(shell.getByRole('heading', { level: 1 })).toBeVisible();
+        await expect(shell.locator('.details__title')).toBeVisible();
         await expect(shell).toHaveCSS('overscroll-behavior-y', 'none');
     } finally {
         await context.close();

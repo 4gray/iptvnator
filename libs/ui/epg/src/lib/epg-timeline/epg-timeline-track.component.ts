@@ -47,6 +47,13 @@ interface PopoverState {
     styleUrl: './epg-timeline-track.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DatePipe, MatIcon, TranslatePipe],
+    host: {
+        // Space presses the focused button. The embedded MPV shortcuts listen
+        // on the document and would turn it, with any modifier, into
+        // play/pause; `keydown.space` would match only a bare Space. Never
+        // `false`: Angular takes a false result as `preventDefault()`.
+        '(keydown)': "$event.key !== ' ' || $event.stopPropagation()",
+    },
 })
 export class EpgTimelineTrackComponent {
     readonly items = input<TimelineRenderItem[]>([]);
@@ -109,16 +116,17 @@ export class EpgTimelineTrackComponent {
         return VERTICAL_TITLE_SCRIPT.test(title);
     }
 
-    /**
-     * Emit block activation for keyboard Enter only when the block itself is
-     * focused. Enter on a nested watch/info button bubbles here too — ignore it
-     * so keyboard users get the button's own action, matching mouse clicks
-     * (which `stopPropagation()` on those buttons).
-     */
-    onBlockActivate(event: Event, block: TimelineBlock): void {
-        if (event.target === event.currentTarget) {
-            this.blockClick.emit(block);
+    onWatchClick(item: TimelineRenderBlock, event: Event): void {
+        event.stopPropagation();
+        // Catch-up removes a finished programme's Watch button. Hand its focus
+        // to the main button first, or it would fall back to the page.
+        if (item.block.when !== 'now') {
+            (event.currentTarget as HTMLElement)
+                .closest('.epg-timeline__block')
+                ?.querySelector<HTMLElement>('.epg-timeline__block-main')
+                ?.focus({ preventScroll: true });
         }
+        this.watchClick.emit(item.block);
     }
 
     onBlockEnter(item: TimelineRenderBlock, event: Event): void {

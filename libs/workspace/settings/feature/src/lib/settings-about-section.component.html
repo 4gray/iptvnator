@@ -1,6 +1,6 @@
 <section class="settings-group" id="about">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.ABOUT' | translate }}</h2>
+        <h1>{{ 'SETTINGS.ABOUT' | translate }}</h1>
         <p>{{ 'SETTINGS.ABOUT_SUBTITLE' | translate }}</p>
     </header>
 
@@ -258,9 +258,12 @@
                         [formGroup]="form()!"
                     >
                         <div class="setting-item__meta">
-                            <h4 id="app-update-channel-label">
+                            <div
+                                class="setting-item__title"
+                                id="app-update-channel-label"
+                            >
                                 {{ 'SETTINGS.APP_UPDATE_CHANNEL' | translate }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.APP_UPDATE_CHANNEL_DESCRIPTION'
@@ -350,12 +353,12 @@
                         [formGroup]="form()!"
                     >
                         <div class="setting-item__meta">
-                            <h4>
+                            <div class="setting-item__title">
                                 {{
                                     'SETTINGS.APP_UPDATE_CHECK_ON_STARTUP'
                                         | translate
                                 }}
-                            </h4>
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.APP_UPDATE_CHECK_ON_STARTUP_DESCRIPTION'
@@ -381,7 +384,7 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.COMMUNITY' | translate }}</h3>
+            <h2>{{ 'SETTINGS.COMMUNITY' | translate }}</h2>
         </div>
         <div
             class="settings-card link-cards"
@@ -456,7 +459,9 @@
             tabindex="-1"
         >
             <div class="support-card__copy">
-                <h4>{{ 'SETTINGS.SUPPORT_TITLE' | translate }}</h4>
+                <h2 class="support-card__title">
+                    {{ 'SETTINGS.SUPPORT_TITLE' | translate }}
+                </h2>
                 <p>{{ 'SETTINGS.SUPPORT_DESCRIPTION' | translate }}</p>
             </div>
             <div class="support-card__actions">

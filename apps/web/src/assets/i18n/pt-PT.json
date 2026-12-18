@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} minutos depois",
         "CHIP_RESTART": "Reinício",
         "CHIP_EXPERIMENTAL": "Experimental",
+        "WEB_XTREAM_CATCHUP_TITLE": "Catch-up na versão web",
+        "WEB_XTREAM_CATCHUP_HINT": "Reproduz programas passados do arquivo Xtream nesta versão de navegador. A reprodução pode não iniciar com todos os fornecedores. A aplicação de ambiente de trabalho suporta sempre catch-up.",
         "UPDATE_UP_TO_DATE": "Atualizado",
         "UPDATE_AVAILABLE_CHIP": "Atualização disponível",
         "UNSAVED_CHANGES_ONE": "1 alteração não guardada",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "Progresso de reprodução",
             "PART_SEPARATE": "Separado",
             "PART_SHARED": "Partilhado (sincronização desativada)",
-            "HOUSEHOLD_NOTE": "As listas de reprodução, as fontes e as definições são partilhadas por todos.",
+            "HOUSEHOLD_NOTE": "As fontes e as definições são partilhadas por todos.",
             "KIDS_PARENTAL_NOTE": "O PIN de controlo parental é definido ao guardar o primeiro perfil infantil, se este dispositivo ainda não tiver um."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Reprodução indisponível: este fornecedor não disponibiliza programas anteriores.",
             "CATCHUP_FAILED": "Não foi possível iniciar a reprodução deste programa anterior.",
             "SCHEDULE_ONLY_NOTICE": "Apenas programação. Este fornecedor disponibiliza o histórico de programas, mas não permite reproduzir programas anteriores.",
+            "WEB_CATCHUP_OFF_NOTICE": "O catch-up está desativado na versão web. Este canal tem arquivo: pode ativar o catch-up de forma experimental em Definições → EPG.",
             "EMPTY_DAY_TITLE": "Nenhum programa para este dia",
             "EMPTY_DAY_DESCRIPTION": "A programação do dia selecionado ainda não chegou. Outros dias têm dados.",
             "JUMP_TODAY": "Ir para hoje",
@@ -1782,6 +1785,34 @@
             "HOME": "Página inicial",
             "DELETE": "Eliminar"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Sem sinal",
+                "TITLE": "{{name}} não está a responder",
+                "DESCRIPTION": "A fonte não respondeu. Pode estar em baixo por momentos ou o endereço do servidor pode ter mudado. O IPTVnator continua a tentar em segundo plano."
+            },
+            "OFF_AIR": {
+                "PLATE": "Fora de emissão",
+                "TITLE": "A sua subscrição de {{name}} terminou",
+                "DESCRIPTION": "O fornecedor indica que esta conta expirou. Renove-a junto dele e verifique novamente. Se recebeu novos dados de acesso, atualize o início de sessão."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Codificado",
+                "TITLE": "{{name}} não aceitou o início de sessão",
+                "DESCRIPTION": "O fornecedor desativou esta conta ou o utilizador ou a palavra-passe já não correspondem. Verifique o início de sessão ou pergunte ao fornecedor se a conta está ativa."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interferência",
+                "TITLE": "{{name}} devolveu um erro",
+                "DESCRIPTION": "A fonte respondeu, mas não com um catálogo que o IPTVnator consiga ler. Tente novamente. Se continuar a acontecer, verifique as definições da fonte."
+            },
+            "UPDATE_LOGIN": "Atualizar acesso",
+            "CHECK_AGAIN": "Verificar novamente",
+            "SWITCH_SOURCE": "Mudar de fonte",
+            "MORE": "Mais ações",
+            "NEXT_TRY": "Próxima tentativa em {{time}}",
+            "EXPIRED_ON": "Expirou a {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nenhum resultado encontrado",
             "NO_SEARCH_RESULTS": "Não foi encontrado nada. Tenta alterar os termos da pesquisa."
@@ -1913,7 +1944,6 @@
             "TRAILER_UNMUTE": "Ativar som do trailer",
             "PROGRESS_RESET": "Progresso reposto",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Oculto de «Continuar a ver»",
-            "AGE_RATING_UNKNOWN": "Idade: sem dados",
             "AGE_RATING_PROVIDER": "Fornecedor",
             "AGE_RATING_DESCRIPTION": "Classificação etária: {{rating}}. Fonte: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Sem classificação para {{country}}; a mostrar {{fallback}}.",
@@ -2277,6 +2307,10 @@
             "HERO_PLAY": "Reproduzir apresentação"
         },
         "SHELL": {
+            "RAIL_LABEL": "Barra lateral da aplicação",
+            "RAIL_MAIN_NAVIGATION": "Navegação principal",
+            "RAIL_SOURCE_SECTIONS": "Secções da fonte",
+            "RAIL_SOURCE_TOOLS": "Ferramentas da fonte",
             "RAIL_DASHBOARD": "Painel",
             "RAIL_SOURCES": "Fontes",
             "RAIL_GLOBAL_FAVORITES": "Favoritos",
@@ -2538,8 +2572,8 @@
             "NO_PLAYLISTS_BODY": "Adiciona uma fonte para começar a reunir favoritos de canais em direto, filmes e séries.",
             "NO_ITEMS_TITLE": "Ainda não há favoritos.",
             "NO_ITEMS_BODY": "Toca no ícone de coração de qualquer canal, filme ou série para o guardar aqui.",
-            "PLAYLIST_EMPTY_TITLE": "Sem favoritos nesta playlist",
-            "PLAYLIST_EMPTY_BODY": "As tuas outras playlists podem ter alguns. Muda para Todas as playlists para os veres.",
+            "PLAYLIST_EMPTY_TITLE": "Sem favoritos nesta fonte",
+            "PLAYLIST_EMPTY_BODY": "As tuas outras fontes podem ter alguns. Muda para Todas as fontes para os veres.",
             "UNKNOWN_CHANNEL": "Canal desconhecido",
             "ITEM_ACTIONS": "Mais ações para {{name}}"
         },
@@ -2552,8 +2586,8 @@
             "NO_PLAYLISTS_BODY": "Adiciona uma fonte e o teu histórico de visualização aparecerá aqui.",
             "NO_ITEMS_TITLE": "Ainda não viste nada.",
             "NO_ITEMS_BODY": "Começa a ver um item da tua biblioteca para que apareça aqui.",
-            "PLAYLIST_EMPTY_TITLE": "Nada visto nesta playlist",
-            "PLAYLIST_EMPTY_BODY": "As tuas outras playlists podem ter histórico. Muda para Todas as playlists para o veres."
+            "PLAYLIST_EMPTY_TITLE": "Nada visto nesta fonte",
+            "PLAYLIST_EMPTY_BODY": "As tuas outras fontes podem ter histórico. Muda para Todas as fontes para o veres."
         },
         "SWITCHER": {
             "SEARCH": "Procurar uma fonte…",

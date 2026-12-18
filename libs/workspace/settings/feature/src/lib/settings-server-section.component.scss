@@ -4,7 +4,7 @@
 // hosted-devices and the activity, favorites and history sync sections. Each
 // rule below covers something those shared classes cannot express.
 
-// The group header carries the About action beside its h2; the shared
+// The group header carries the About action beside its title; the shared
 // group header has no trailing action slot.
 .server-group__header {
     display: flex;
@@ -26,7 +26,7 @@
     padding: var(--app-space-2-5) var(--app-space-3) var(--app-space-2-5)
         var(--app-space-4);
 
-    h3 {
+    h2 {
         margin: 0;
         color: var(--app-heading-color);
         font-size: var(--app-text-lg);
@@ -59,6 +59,13 @@
 // Server mode and network address share one row and wrap together.
 .setting-item__control:has(> .theme-switcher) {
     flex-wrap: wrap;
+}
+
+// Compact fields (`app-field`) take the full width of a stacked
+// control, as the Material fields they replace did; the stack itself aligns
+// its buttons to the end.
+.setting-item__control--stack > :is(.app-field, .app-field-row) {
+    align-self: stretch;
 }
 
 // Server address and access token share a row; the restart note sits
@@ -109,7 +116,7 @@
 .server-disclosure {
     min-width: 0;
 
-    // Reads as a row title (`setting-item__meta h4`), not body text.
+    // Reads as a row title (`setting-item__title`), not body text.
     // The browser's triangle marker matches nothing else in Settings; a
     // chevron drawn from the text colour turns down when the panel opens.
     > summary {
@@ -166,7 +173,7 @@
 
 // Row text here carries unbroken strings: server addresses, provider ids
 // and titles in sync conflicts. Break them inside the row on narrow panes.
-.setting-item__meta > h4,
+.setting-item__meta > .setting-item__title,
 .setting-item__meta > p {
     overflow-wrap: anywhere;
 }
@@ -187,7 +194,7 @@
 }
 
 // A sync consent checkbox heads its row: its label reads like a row title
-// (`setting-item__meta h4`), and the box lines up with the row's text edge
+// (`setting-item__title`), and the box lines up with the row's text edge
 // instead of the checkbox's touch-target padding.
 .sync-toggle {
     display: block;

@@ -30,7 +30,8 @@ const EN = JSON.parse(
 /**
  * Reveal anchors: any element carrying `data-setting-id` (rows, but also
  * the About cards and footer), plus every `setting-item` row so a titled
- * row without an anchor is caught too.
+ * row without an anchor is caught too. A row's label is its
+ * `setting-item__title`; the support card's is its `<h2>`.
  */
 function readTemplateRows(): TemplateRow[] {
     const rows: TemplateRow[] = [];
@@ -56,7 +57,7 @@ function readTemplateRows(): TemplateRow[] {
                 id: tag.match(/data-setting-id="([^"]+)"/)?.[1] ?? null,
                 labelKey:
                     chunk.match(
-                        /<h4[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
+                        /<(?:div\b[^>]*\bclass="setting-item__title"|h2 class="support-card__title")[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
                     )?.[1] ?? null,
                 descriptionKey:
                     meta.match(
@@ -87,8 +88,19 @@ describe('settings search registry', () => {
     const titledRows = rows.filter((row) => row.labelKey !== null);
     const byId = new Map(SETTINGS_SEARCH_ENTRIES.map((e) => [e.id, e]));
 
+    it('labels rows with a styled block, not a heading', () => {
+        // The section title is the page's h1 and the card titles are its
+        // h2s; a heading per row would bury both under dozens of entries.
+        const offenders = readdirSync(SETTINGS_DIR)
+            .filter((file) => /^settings-.+\.component\.html$/.test(file))
+            .filter((file) =>
+                /<h[4-6]\b/.test(readFileSync(join(SETTINGS_DIR, file), 'utf8'))
+            );
+        expect(offenders).toEqual([]);
+    });
+
     it('finds the settings rows in the section templates', () => {
-        expect(titledRows.length).toBeGreaterThan(40);
+        expect(titledRows.length).toBeGreaterThan(70);
     });
 
     it('anchors every titled settings row with a registered id', () => {
