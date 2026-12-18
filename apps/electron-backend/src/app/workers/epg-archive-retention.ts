@@ -140,9 +140,20 @@ function matchesSourceLookup(
     keys: readonly string[],
     sourceLookupKeys: ReadonlySet<string>
 ): boolean {
-    return keys.some((key) =>
-        lookupForms(key).some((form) => sourceLookupKeys.has(form))
-    );
+    return keys.some((key) => {
+        if (
+            sourceLookupKeys.has(key) ||
+            sourceLookupKeys.has(key.toLowerCase())
+        ) {
+            return true;
+        }
+        const normalized = normalizeEpgName(key);
+        const flexible = normalizeEpgNameFlexibly(key);
+        return Boolean(
+            (normalized && sourceLookupKeys.has(normalized)) ||
+            (flexible && sourceLookupKeys.has(flexible))
+        );
+    });
 }
 
 function replaceSourceChannelTable(
