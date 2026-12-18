@@ -82,11 +82,13 @@
     <div class="all-channels-divider"></div>
 }
 
+<!-- Empty states sit below the list title: an h2 beside a movie detail. -->
 <div id="all-channels" class="channel-list">
     @if (filteredChannels().length === 0 && searchTerm()) {
         <app-state-view
             variant="no-results"
             size="panel"
+            [headingLevel]="showHeader() && !pageHeading() ? 3 : 2"
             [heading]="'CHANNELS.NO_SEARCH_RESULTS' | translate"
             [description]="'CHANNELS.TRY_DIFFERENT_SEARCH' | translate"
         />
@@ -95,6 +97,7 @@
             variant="empty"
             size="panel"
             icon="folder_off"
+            [headingLevel]="showHeader() && !pageHeading() ? 3 : 2"
             [heading]="'CHANNELS.NO_VISIBLE_GROUPS' | translate"
         />
     } @else {

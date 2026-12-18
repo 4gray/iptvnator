@@ -104,6 +104,22 @@ describe('AllChannelsViewComponent', () => {
         expect(title().tagName).toBe('H2');
     });
 
+    it('keeps an empty search below the list title', () => {
+        const emptyTitle = () =>
+            (
+                fixture.nativeElement.querySelector(
+                    '.app-state-view__title'
+                ) as HTMLElement
+            ).tagName;
+        fixture.componentRef.setInput('searchTerm', 'no such channel');
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H2');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H3');
+    });
+
     it('keeps channels playable while incoming favorite membership is unknown', () => {
         fixture.componentRef.setInput('canFavorite', false);
         fixture.detectChanges();

@@ -465,9 +465,11 @@
                     </header>
                 }
 
+                <!-- Below the group title, an h2 beside a movie detail. -->
                 <app-state-view
                     class="groups-content-empty-state"
                     size="panel"
+                    [headingLevel]="showHeader() && !pageHeading() ? 3 : 2"
                     [variant]="hasSearchQuery() ? 'no-results' : 'empty'"
                     icon="visibility_off"
                     [heading]="
