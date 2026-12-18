@@ -1,5 +1,6 @@
 import {
     filterRecordingProgramsOverlap,
+    recordingStopPrograms,
     toRecordingProgramSnapshot,
 } from './recording-program-overlap.util';
 
@@ -105,7 +106,12 @@ describe('toRecordingProgramSnapshot', () => {
                 start: 'a',
                 stop: 'b',
             })
-        ).toEqual({ title: 'News', description: 'Daily', start: 'a', stop: 'b' });
+        ).toEqual({
+            title: 'News',
+            description: 'Daily',
+            start: 'a',
+            stop: 'b',
+        });
     });
 
     it('falls back to the XMLTV desc field', () => {
@@ -133,5 +139,91 @@ describe('toRecordingProgramSnapshot', () => {
                 stop: 'b',
             })
         ).toEqual({ title: 'News', start: 'a', stop: 'b' });
+    });
+});
+
+describe('recordingStopPrograms', () => {
+    const programs = [
+        {
+            ...program('News', '2026-08-15T21:00:00Z', '2026-08-15T21:45:00Z'),
+            desc: ' Headlines ',
+        },
+        program('Morning', '2026-08-15T08:00:00Z', '2026-08-15T09:00:00Z'),
+    ];
+    const stopped = {
+        targetPath: '/rec/news.ts',
+        startedAt: '2026-08-15T21:10:00Z',
+        endedAt: '2026-08-15T21:30:00Z',
+    };
+    const current = {
+        channelName: 'Channel 1',
+        epgChannelId: 'xtream:p1:101',
+        sourceItemKey: 'item-1',
+    };
+
+    it('returns the overlapping programs as snapshots for the same selection', () => {
+        expect(
+            recordingStopPrograms(
+                {
+                    ...stopped,
+                    epgChannelId: 'xtream:p1:101',
+                    sourceItemKey: 'item-1',
+                },
+                current,
+                programs
+            )
+        ).toEqual([
+            {
+                title: 'News',
+                description: 'Headlines',
+                start: '2026-08-15T21:00:00Z',
+                stop: '2026-08-15T21:45:00Z',
+            },
+        ]);
+    });
+
+    it('accepts a recording that carries no channel or item key', () => {
+        expect(recordingStopPrograms(stopped, null, programs)).toHaveLength(1);
+    });
+
+    it('returns nothing once the host shows another channel', () => {
+        expect(
+            recordingStopPrograms(
+                { ...stopped, epgChannelId: 'xtream:p1:202' },
+                current,
+                programs
+            )
+        ).toEqual([]);
+    });
+
+    it('returns nothing for another item under the same EPG key', () => {
+        expect(
+            recordingStopPrograms(
+                {
+                    ...stopped,
+                    epgChannelId: 'xtream:p1:101',
+                    sourceItemKey: 'item-2',
+                },
+                current,
+                programs
+            )
+        ).toEqual([]);
+    });
+
+    it('moves the recorded window by the EPG display offset', () => {
+        // Recorded 22:10-22:30 wall clock is 21:10-21:30 in a provider
+        // clock running an hour behind.
+        expect(
+            recordingStopPrograms(
+                {
+                    ...stopped,
+                    startedAt: '2026-08-15T22:10:00Z',
+                    endedAt: '2026-08-15T22:30:00Z',
+                },
+                null,
+                programs,
+                60
+            ).map(({ title }) => title)
+        ).toEqual(['News']);
     });
 });

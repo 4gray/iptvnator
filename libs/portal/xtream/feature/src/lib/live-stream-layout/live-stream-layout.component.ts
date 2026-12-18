@@ -50,11 +50,11 @@ import {
     getPortalChannelSortModeLabelKey,
     getAdjacentChannelItem,
     getChannelItemByNumber,
-    isTypingInInput,
     persistPortalChannelSortMode,
     queryParamSignal,
-    REMOTE_CONTROL_RESET_STATUS,
     restorePortalChannelSortMode,
+    isLiveSidebarShortcut,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
     EpgQueueService,
@@ -89,13 +89,13 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
     ResolvedPortalPlayback,
     toRecordingProgramSnapshot,
     VideoPlayer,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalChannelsListComponent,
@@ -365,20 +365,10 @@ export class LiveStreamLayoutComponent
 
     /** Stop enrichment: programs overlapping the recorded window. */
     onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.controlledEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.controlledEpgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -504,8 +494,7 @@ export class LiveStreamLayoutComponent
         () => this.selectedCategoryInfo()?.count ?? this.liveRootItemCount()
     );
 
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private readonly tuneRequests = inject(XtreamTuneRequests);
     private readonly inlinePlayer =
         viewChild<WebPlayerViewComponent>('inlinePlayer');
@@ -936,27 +925,14 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnInit() {
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (direction) =>
+                    this.handleRemoteChannelChange(direction),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
 
         this.liveChannelSortMode.set(
             restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
@@ -1245,15 +1221,7 @@ export class LiveStreamLayoutComponent
         this.guide.handleKey(event);
         if (event.defaultPrevented || this.guide.isOpen()) return;
 
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured sidebar.
-            !this.hostElement.nativeElement.closest('[inert]')
-        ) {
+        if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
@@ -1270,13 +1238,7 @@ export class LiveStreamLayoutComponent
 
     ngOnDestroy(): void {
         this.tuneRequests.invalidate();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
     }
 
     private handleRemoteChannelChange(direction: 'up' | 'down'): void {
