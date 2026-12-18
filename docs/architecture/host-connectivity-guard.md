@@ -362,7 +362,7 @@ Call sites:
 - `StalkerPortalDiscoveryService.discover()` — one site covering import, the Edit
   dialog and lazy repair, which also guarantees a freshly edited address never
   inherits a refusal recorded for the previous one.
-- `retryContentPage` (`with-stalker-content.feature.ts`) — the Stalker grid
+- `retryContentPage` (`with-stalker-content.methods.ts`) — the Stalker grid
   tail's append retry.
 - `StalkerSearchComponent`'s search-page retry — the search results have their
   own append error and retry, separate from the catalog's.
