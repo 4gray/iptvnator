@@ -1,5 +1,3 @@
-import type {} from '@iptvnator/shared/interfaces';
-import {} from '@iptvnator/shared/interfaces';
 import { createAppMenuListener } from './app-menu-listener';
 import type {
     XtreamCatalogStateCondition,
