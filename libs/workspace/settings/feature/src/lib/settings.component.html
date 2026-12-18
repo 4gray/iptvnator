@@ -68,12 +68,11 @@
                             [coverSizeOptions]="coverSizeOptions"
                             (selectTheme)="form.selectTheme($event)"
                             (selectSystemTheme)="
-                                form.selectSystemTheme(
-                                    $event.mode,
-                                    $event.theme
-                                )
+                                form.selectSystemTheme($event.mode, $event.theme)
                             "
-                            (selectThemeAccent)="form.selectThemeAccent($event)"
+                            (selectThemeAccent)="
+                                form.selectThemeAccent($event)
+                            "
                             (selectCoverSize)="form.selectCoverSize($event)"
                         />
                     }
