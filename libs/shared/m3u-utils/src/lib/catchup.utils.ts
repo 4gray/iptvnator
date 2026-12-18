@@ -3,7 +3,45 @@ import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
 const XMLTV_TIMESTAMP_PATTERN =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{2})(\d{2})$/;
 
-type CatchupSupportMode = 'none' | 'source' | 'shift';
+/**
+ * How a channel's archive URL is built:
+ * - `query`: set `utc`/`lutc` query params on `baseUrl` (SIPTV "shift", or a
+ *   plain `catchup-source` URL without placeholders, as before).
+ * - `template`: fill Kodi / Flussonic style placeholders in `template`.
+ */
+type CatchupTarget =
+    { kind: 'query'; baseUrl: string } | { kind: 'template'; template: string };
+
+/** `catchup` values that ask for a Flussonic archive built from the stream URL. */
+const FLUSSONIC_CATCHUP_TYPES = new Set([
+    'flussonic',
+    'flussonic-hls',
+    'flussonic-ts',
+    'fs',
+]);
+
+/**
+ * Placeholders in a `catchup-source` template, following Kodi's
+ * pvr.iptvsimple (the de-facto reference for M3U catch-up):
+ * `{utc}` `${start}` `{utcend}` `${end}` `{lutc}` `${now}` `${timestamp}`
+ * `{duration}` `${duration}` `{offset}` `${offset}` (seconds), `{duration:X}`
+ * `{offset:X}` (divided by X seconds), `{Y}` `{m}` `{d}` `{H}` `{M}` `{S}`
+ * (local start time) and `{utc:Y-m-d H:M:S}`-style formatted variants of the
+ * timestamp ones. Anything else (e.g. `{catchup-id}`) is left as is.
+ */
+const CATCHUP_PLACEHOLDER_PATTERN = /(\$?)\{([A-Za-z]+)(?::([^}]*))?\}/g;
+
+const TIME_PLACEHOLDERS: Record<string, 'start' | 'end' | 'now'> = {
+    utc: 'start',
+    $start: 'start',
+    utcend: 'end',
+    $end: 'end',
+    lutc: 'now',
+    $now: 'now',
+    $timestamp: 'now',
+};
+
+const DATE_PART_PLACEHOLDERS = new Set(['Y', 'm', 'd', 'H', 'M', 'S']);
 
 export function getM3uArchiveDays(
     channel: Pick<Channel, 'tvg' | 'timeshift' | 'catchup'> | null | undefined
@@ -19,16 +57,17 @@ export function getM3uArchiveDays(
 export function isM3uCatchupPlaybackSupported(
     channel: Channel | null | undefined
 ): boolean {
-    return getM3uCatchupSupportMode(channel) !== 'none';
+    return getM3uCatchupTarget(channel) !== null;
 }
 
 export function resolveM3uCatchupUrl(
     channel: Channel | null | undefined,
-    program: Pick<EpgProgram, 'start' | 'startTimestamp'>,
+    program: Pick<EpgProgram, 'start' | 'startTimestamp'> &
+        Partial<Pick<EpgProgram, 'stop' | 'stopTimestamp'>>,
     nowTimestampSeconds = Math.floor(Date.now() / 1000)
 ): string | null {
-    const supportMode = getM3uCatchupSupportMode(channel);
-    if (supportMode === 'none') {
+    const target = getM3uCatchupTarget(channel);
+    if (!target) {
         return null;
     }
 
@@ -40,23 +79,46 @@ export function resolveM3uCatchupUrl(
         return null;
     }
 
-    const playbackBaseUrl =
-        supportMode === 'source'
-            ? channel?.catchup?.source
-            : channel?.url;
-    if (!playbackBaseUrl?.trim()) {
-        return null;
-    }
-
     const normalizedNow =
         Number.isFinite(nowTimestampSeconds) && nowTimestampSeconds > 0
             ? Math.floor(nowTimestampSeconds)
             : Math.floor(Date.now() / 1000);
 
-    return setCatchupQueryParams(playbackBaseUrl, {
+    if (target.kind === 'template') {
+        const stopTimestamp =
+            program.stop || program.stopTimestamp
+                ? getEpgProgramTimestampSeconds(
+                      program.stop ?? '',
+                      program.stopTimestamp
+                  )
+                : null;
+        const url = fillCatchupTemplate(target.template, {
+            start: startTimestamp,
+            end:
+                stopTimestamp !== null && stopTimestamp > startTimestamp
+                    ? stopTimestamp
+                    : null,
+            now: normalizedNow,
+        });
+        return url && isHttpUrl(url) ? url : null;
+    }
+
+    return setCatchupQueryParams(target.baseUrl, {
         utc: startTimestamp,
         lutc: normalizedNow,
     });
+}
+
+/** True when a `catchup-source` value carries Kodi / Flussonic placeholders. */
+export function hasM3uCatchupPlaceholders(
+    template: string | null | undefined
+): boolean {
+    if (!template) {
+        return false;
+    }
+    return Array.from(template.matchAll(CATCHUP_PLACEHOLDER_PATTERN)).some(
+        ([, dollar, name]) => isKnownPlaceholder(dollar, name)
+    );
 }
 
 /**
@@ -77,29 +139,183 @@ export function getM3uCatchupWindowEndSeconds(
     }
 }
 
-function getM3uCatchupSupportMode(
+function getM3uCatchupTarget(
     channel: Channel | null | undefined
-): CatchupSupportMode {
+): CatchupTarget | null {
     if (getM3uArchiveDays(channel) <= 0) {
-        return 'none';
+        return null;
     }
 
     const catchupSource = channel?.catchup?.source?.trim() ?? '';
-    if (isHttpUrl(catchupSource)) {
-        return 'source';
-    }
-
     const streamUrl = channel?.url?.trim() ?? '';
     const catchupType = channel?.catchup?.type?.trim().toLowerCase() ?? '';
-    if (catchupType === 'shift' && isHttpUrl(streamUrl)) {
-        return 'shift';
+
+    // `append`: catchup-source is a suffix (usually a query with
+    // placeholders) for the live stream URL. A full URL there is still taken
+    // as is, as before, since playlists in the wild mix the two up.
+    if (catchupType === 'append' && !isHttpUrl(catchupSource)) {
+        if (!catchupSource || !isHttpUrl(streamUrl)) {
+            return null;
+        }
+        return toCatchupTarget(streamUrl + catchupSource);
     }
 
-    if (!catchupType && isHttpUrl(streamUrl)) {
-        return 'shift';
+    // A full catchup-source URL wins for every other mode (`default`, none…).
+    if (isHttpUrl(catchupSource)) {
+        return toCatchupTarget(catchupSource);
     }
 
-    return 'none';
+    if (!isHttpUrl(streamUrl)) {
+        return null;
+    }
+
+    if (FLUSSONIC_CATCHUP_TYPES.has(catchupType)) {
+        const template = buildFlussonicCatchupTemplate(
+            streamUrl,
+            catchupType === 'fs' || catchupType === 'flussonic-ts'
+        );
+        return template ? { kind: 'template', template } : null;
+    }
+
+    if (
+        catchupType === 'shift' ||
+        catchupType === 'timeshift' ||
+        !catchupType
+    ) {
+        return { kind: 'query', baseUrl: streamUrl };
+    }
+
+    return null;
+}
+
+function toCatchupTarget(url: string): CatchupTarget | null {
+    if (hasM3uCatchupPlaceholders(url)) {
+        return { kind: 'template', template: url };
+    }
+    return isHttpUrl(url) ? { kind: 'query', baseUrl: url } : null;
+}
+
+/**
+ * Flussonic archive URL from the live one, as Kodi's pvr.iptvsimple builds
+ * it for `catchup="flussonic"` / `"fs"`:
+ * - `…/ch/mpegts?token` -> `…/ch/timeshift_abs-${start}.ts?token`
+ * - `…/ch/index.m3u8?token` -> `…/ch/timeshift_rel-{offset:1}.m3u8?token`
+ * - `…/ch/mono.m3u8?token` -> `…/ch/mono-timeshift_rel-{offset:1}.m3u8?token`
+ * - any other `…/ch/name?token`: TS (`fs`, `flussonic-ts`) or HLS as above.
+ */
+function buildFlussonicCatchupTemplate(
+    streamUrl: string,
+    preferTs: boolean
+): string | null {
+    const named = streamUrl.match(
+        /^(https?:\/\/[^/]+)\/(.*)\/([^/]*)(mpegts|\.m3u8)(\?.+=.+)?$/
+    );
+    if (named) {
+        const [, host, channelId, listType, streamType, query = ''] = named;
+        if (streamType === 'mpegts') {
+            return `${host}/${channelId}/timeshift_abs-\${start}.ts${query}`;
+        }
+        const prefix = listType === 'index' ? '' : `${listType}-`;
+        return `${host}/${channelId}/${prefix}timeshift_rel-{offset:1}.m3u8${query}`;
+    }
+
+    const generic = streamUrl.match(
+        /^(https?:\/\/[^/]+)\/(.*)\/([^?]*)(\?.+=.+)?$/
+    );
+    if (!generic) {
+        return null;
+    }
+    const [, host, channelId, , query = ''] = generic;
+    return preferTs
+        ? `${host}/${channelId}/timeshift_abs-\${start}.ts${query}`
+        : `${host}/${channelId}/timeshift_rel-{offset:1}.m3u8${query}`;
+}
+
+function isKnownPlaceholder(dollar: string, name: string): boolean {
+    const key = `${dollar}${name}`;
+    return (
+        key in TIME_PLACEHOLDERS ||
+        name === 'duration' ||
+        name === 'offset' ||
+        (!dollar && DATE_PART_PLACEHOLDERS.has(name))
+    );
+}
+
+/**
+ * Fills the placeholders of a catch-up template (see
+ * `CATCHUP_PLACEHOLDER_PATTERN`). Returns null when the template needs the
+ * programme's end (`{utcend}`, `{duration}`…) and the guide has none.
+ */
+function fillCatchupTemplate(
+    template: string,
+    times: { start: number; end: number | null; now: number }
+): string | null {
+    let missingEnd = false;
+
+    const filled = template.replace(
+        CATCHUP_PLACEHOLDER_PATTERN,
+        (match, dollar: string, name: string, arg: string | undefined) => {
+            if (!isKnownPlaceholder(dollar, name)) {
+                return match;
+            }
+
+            if (!dollar && DATE_PART_PLACEHOLDERS.has(name)) {
+                return arg === undefined
+                    ? formatLocalDateTime(times.start, name)
+                    : match;
+            }
+
+            if (name === 'duration' || name === 'offset') {
+                let seconds: number;
+                if (name === 'offset') {
+                    seconds = times.now - times.start;
+                } else if (times.end === null) {
+                    missingEnd = true;
+                    return match;
+                } else {
+                    seconds = times.end - times.start;
+                }
+                if (arg === undefined) {
+                    return String(Math.max(0, seconds));
+                }
+                const divider = Number(arg);
+                if (!Number.isInteger(divider) || divider < 1) {
+                    return match;
+                }
+                return String(Math.max(0, Math.floor(seconds / divider)));
+            }
+
+            const which = TIME_PLACEHOLDERS[`${dollar}${name}`];
+            const value = times[which];
+            if (value === null) {
+                missingEnd = true;
+                return match;
+            }
+            return arg === undefined
+                ? String(value)
+                : formatLocalDateTime(value, arg);
+        }
+    );
+
+    return missingEnd ? null : filled;
+}
+
+/**
+ * Replaces `Y m d H M S` in `format` with the zero-padded local date parts
+ * of `epochSeconds`, as Kodi does (it formats with the device's local time).
+ */
+function formatLocalDateTime(epochSeconds: number, format: string): string {
+    const date = new Date(epochSeconds * 1000);
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const parts: Record<string, string> = {
+        Y: String(date.getFullYear()),
+        m: pad(date.getMonth() + 1),
+        d: pad(date.getDate()),
+        H: pad(date.getHours()),
+        M: pad(date.getMinutes()),
+        S: pad(date.getSeconds()),
+    };
+    return format.replace(/[YmdHMS]/g, (part) => parts[part]);
 }
 
 function getEpgProgramTimestampSeconds(

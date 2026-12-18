@@ -83,10 +83,11 @@ describe('catchup.utils', () => {
 
     it('supports legacy same-stream shift playback when catchup type is shift', () => {
         expect(isM3uCatchupPlaybackSupported(baseChannel)).toBe(true);
-        expect(resolveM3uCatchupUrl(baseChannel, archivedProgram, 1_775_820_000))
-            .toBe(
-                'https://streams.example.com/live/channel-1.m3u8?utc=1775808800&lutc=1775820000'
-            );
+        expect(
+            resolveM3uCatchupUrl(baseChannel, archivedProgram, 1_775_820_000)
+        ).toBe(
+            'https://streams.example.com/live/channel-1.m3u8?utc=1775808800&lutc=1775820000'
+        );
     });
 
     it('supports tvg-rec-only legacy same-stream playback when the channel url is reusable', () => {
@@ -101,10 +102,11 @@ describe('catchup.utils', () => {
         };
 
         expect(isM3uCatchupPlaybackSupported(channel)).toBe(true);
-        expect(resolveM3uCatchupUrl(channel, archivedProgram, 1_775_820_000))
-            .toBe(
-                'https://streams.example.com/live/channel-1.m3u8?utc=1775808800&lutc=1775820000'
-            );
+        expect(
+            resolveM3uCatchupUrl(channel, archivedProgram, 1_775_820_000)
+        ).toBe(
+            'https://streams.example.com/live/channel-1.m3u8?utc=1775808800&lutc=1775820000'
+        );
     });
 
     it('rewrites utc and lutc query params on catchup-source urls', () => {
@@ -114,8 +116,7 @@ describe('catchup.utils', () => {
                 catchup: {
                     type: 'append',
                     days: '3',
-                    source:
-                        'https://archive.example.com/catchup.m3u8?utc=1&lutc=2&token=abc',
+                    source: 'https://archive.example.com/catchup.m3u8?utc=1&lutc=2&token=abc',
                 },
             },
             archivedProgram,
@@ -333,6 +334,182 @@ describe('catchup.utils', () => {
                 radio: 'false',
             })
         );
+    });
+
+    describe('catchup-source placeholders', () => {
+        // archivedProgram: 08:00-09:00 UTC, now = 10:00 UTC.
+        const start = 1_775_808_800;
+        const now = 1_775_816_000;
+        const withCatchup = (
+            catchup: Channel['catchup'],
+            url = baseChannel.url
+        ): Channel => ({ ...baseChannel, url, catchup });
+        const localParts = (seconds: number) => {
+            const date = new Date(seconds * 1000);
+            const pad = (value: number) => String(value).padStart(2, '0');
+            return {
+                Y: String(date.getFullYear()),
+                m: pad(date.getMonth() + 1),
+                d: pad(date.getDate()),
+                H: pad(date.getHours()),
+                M: pad(date.getMinutes()),
+                S: pad(date.getSeconds()),
+            };
+        };
+
+        it('fills Flussonic ${start} and ${duration} (#162)', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        type: 'default',
+                        days: '3',
+                        source: 'https://fs.example.com/ch1/chunks_dvr_range-${start}-${duration}.m3u8?token=abc',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://fs.example.com/ch1/chunks_dvr_range-${start}-3600.m3u8?token=abc`
+            );
+        });
+
+        it('fills Kodi braces and dollar aliases for start, end, now and offset', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x?s={utc}&s2=${start}&e={utcend}&e2=${end}&n={lutc}&n2=${now}&n3=${timestamp}&d={duration}&o=${offset}',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://a.example.com/x?s=${start}&s2=${start}&e=${start + 3600}&e2=${start + 3600}&n=${now}&n2=${now}&n3=${now}&d=3600&o=7200`
+            );
+        });
+
+        it('divides {duration:X} and {offset:X} and keeps invalid dividers', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x?d={duration:60}&o={offset:60}&bad={offset:0}',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe('https://a.example.com/x?d=60&o=120&bad={offset:0}');
+        });
+
+        it('formats local date parts and {utc:...} format strings', () => {
+            const s = localParts(start);
+            const e = localParts(start + 3600);
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x?t={Y}-{m}-{d}T{H}:{M}:{S}&from={utc:YmdHM}&to=${end:Ymd-H-M}',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://a.example.com/x?t=${s.Y}-${s.m}-${s.d}T${s.H}:${s.M}:${s.S}&from=${s.Y}${s.m}${s.d}${s.H}${s.M}&to=${e.Y}${e.m}${e.d}-${e.H}-${e.M}`
+            );
+        });
+
+        it('appends a placeholder query to the stream URL in append mode', () => {
+            const channel = withCatchup({
+                type: 'append',
+                days: '3',
+                source: '?utc={utc}&lutc={lutc}',
+            });
+            expect(isM3uCatchupPlaybackSupported(channel)).toBe(true);
+            expect(resolveM3uCatchupUrl(channel, archivedProgram, now)).toBe(
+                `https://streams.example.com/live/channel-1.m3u8?utc=${start}&lutc=${now}`
+            );
+        });
+
+        it('returns null when the template needs an end the programme lacks', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x-${start}-${duration}.m3u8',
+                    }),
+                    { start: archivedProgram.start, startTimestamp: start },
+                    now
+                )
+            ).toBeNull();
+        });
+
+        it('leaves unknown placeholders such as {catchup-id} alone', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/{catchup-id}/x-{utc}.ts',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(`https://a.example.com/{catchup-id}/x-${start}.ts`);
+        });
+
+        it.each([
+            [
+                'flussonic',
+                'http://fs.example.com:8888/325/index.m3u8?token=secret',
+                'http://fs.example.com:8888/325/timeshift_rel-7200.m3u8?token=secret',
+            ],
+            [
+                'flussonic-hls',
+                'http://fs.example.com:8888/325/mono.m3u8?token=secret',
+                'http://fs.example.com:8888/325/mono-timeshift_rel-7200.m3u8?token=secret',
+            ],
+            [
+                'fs',
+                'http://fs.example.com/151/mpegts?token=t',
+                `http://fs.example.com/151/timeshift_abs-${start}.ts?token=t`,
+            ],
+            [
+                'fs',
+                'http://fs.example.com/151/live?token=t',
+                `http://fs.example.com/151/timeshift_abs-${start}.ts?token=t`,
+            ],
+            [
+                'flussonic',
+                'http://fs.example.com/151/live?token=t',
+                'http://fs.example.com/151/timeshift_rel-7200.m3u8?token=t',
+            ],
+        ])(
+            'builds the %s archive URL from %s (#791)',
+            (type, streamUrl, expected) => {
+                expect(
+                    resolveM3uCatchupUrl(
+                        withCatchup({ type, days: '3' }, streamUrl),
+                        archivedProgram,
+                        now
+                    )
+                ).toBe(expected);
+            }
+        );
+
+        it('keeps the utc/lutc query for a catchup-source without placeholders', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        type: 'default',
+                        days: '3',
+                        source: 'https://archive.example.com/play.m3u8?token=abc',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://archive.example.com/play.m3u8?token=abc&utc=${start}&lutc=${now}`
+            );
+        });
     });
 
     describe('getM3uCatchupWindowEndSeconds', () => {
