@@ -28,7 +28,14 @@ const EDITOR_KEYS: Record<string, string> = {
     '--app-content-bg': 'content',
     '--app-card-hover-bg': 'hover',
     '--app-heading-color': 'heading',
+    '--app-muted-color': 'muted',
+    '--app-muted-on-tint-color': 'muted-on-tint',
 };
+
+const MUTED_MIX =
+    /--app-muted-on-tint-color: color-mix\(\s*in srgb,\s*var\(--app-heading-color\) (\d+)%/.exec(
+        PALETTES
+    )?.[1];
 
 function presetSurfaces(id: string): ThemeAccentSurfaces {
     const mixin = PALETTES.split(/^@mixin /m).find((part) =>
@@ -38,16 +45,20 @@ function presetSurfaces(id: string): ThemeAccentSurfaces {
         part.startsWith(`${id}': (`)
     );
     if (!mixin && !entry) throw new Error(`No palette for ${id}`);
+    const hex = (token: string) =>
+        (mixin
+            ? mixin.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, 'i'))
+            : entry?.match(
+                  new RegExp(`\\b${EDITOR_KEYS[token]}:\\s*(#[0-9a-f]{6})`, 'i')
+              ))?.[1] ?? '';
     const style = {
+        // The browser substitutes `var()` in a computed custom property, so
+        // the shared mix arrives as two colours.
         getPropertyValue: (token: string) =>
-            (mixin
-                ? mixin.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, 'i'))
-                : entry?.match(
-                      new RegExp(
-                          `\\b${EDITOR_KEYS[token]}:\\s*(#[0-9a-f]{6})`,
-                          'i'
-                      )
-                  ))?.[1] ?? '',
+            hex(token) ||
+            (token === '--app-muted-on-tint-color'
+                ? `color-mix( in srgb, ${hex('--app-heading-color')} ${MUTED_MIX}%, ${hex('--app-muted-color')} )`
+                : ''),
     };
     const surfaces = readThemeAccentSurfaces(style);
     if (!surfaces) throw new Error(`No surfaces for ${id}`);
@@ -113,6 +124,25 @@ describe('theme accent tokens', () => {
                                 )
                             ).toBeGreaterThanOrEqual(4.5);
                         }
+                    }
+                    // A selected row's muted text (hints, addresses) on the
+                    // plain tint, weakened where the accent needs it.
+                    const surface = tokens['--app-selection-surface'];
+                    const rowTint = surface
+                        ? Number(/ (\d+)%/.exec(surface)?.[1]) / 100
+                        : softTint;
+                    expect(rowTint).toBeGreaterThan(0.08);
+                    expect(rowTint).toBeLessThanOrEqual(softTint);
+                    expect(surfaces.selectable).toHaveLength(4);
+                    const muted = surfaces.mutedOnTint ?? '';
+                    expect(muted).toMatch(/^#[0-9a-f]{6}$/);
+                    for (const base of surfaces.selectable) {
+                        expect(
+                            contrastRatio(
+                                muted,
+                                mixHex(base, selection, rowTint)
+                            )
+                        ).toBeGreaterThanOrEqual(4.5);
                     }
                     // Text on accent fills: buttons, the empty-state CTA
                     // gradient toward the heading ink, Material primary.

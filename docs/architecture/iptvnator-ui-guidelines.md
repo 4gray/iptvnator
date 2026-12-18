@@ -145,6 +145,11 @@ in `apps/web/src/m3-theme.scss`):
 - `--app-widget-border` / `--app-rail-border` — hairlines
 - `--app-on-surface` — primary text
 - `--app-eyebrow-color` — secondary/muted text
+- `--app-muted-on-tint-color` — muted text on a tint: a selected or hovered
+  row, a count badge, a neutral pill. `--app-muted-color` is fitted to plain
+  surfaces and falls under 4.5:1 there. It sits halfway between the muted and
+  heading colours; `_editor-themes.scss` fits it per palette
+  (`muted-on-tint`) where that mix is not enough
 - `--app-status-*` — status hues (see Scales)
 - `--app-list-selected-bg` / `--app-list-selected-fg` /
   `--app-list-selected-outline` — the chosen row of a side list and the
@@ -347,6 +352,12 @@ Use this pattern for:
 - `.nav-item.selected` / `.nav-item.active`
 - `.channel-list-item.active`
 - `.epg-item.current-program`
+
+Text in the accent on a tint of that accent (episode chips, "Current" source badges,
+selected filter chips) uses `--app-selection-text-color`, never
+`--app-selection-color`, which falls to 2.7:1 there. Do not stack a second
+selection tint under text: a count badge in a selected row takes an inset
+`--app-content-bg` fill instead (`_nav-list.scss`).
 
 Do not add extra badges, left rails, or second selection systems unless there is a strong reason.
 
@@ -2246,6 +2257,8 @@ preset. A missing or `null` value keeps the preset's own selection colour.
 including a saved accent at startup. The module derives the roles against the
 active preset's surface tokens. The service sets the roles inline on `<body>`
 with a `data-theme-accent` attribute. Only the accent's OKLCH lightness moves.
+Where a selected row's `--app-muted-on-tint-color` would fall under 4.5:1 on the
+accent's tint, `--app-selection-surface` is set to a weaker mix.
 The accent is also text (badges, selected labels), so it keeps 4.5:1 against
 every surface and its plain selection tint; the selection-text role keeps
 4.5:1 on the strongest tint too. One on-accent colour, used for
