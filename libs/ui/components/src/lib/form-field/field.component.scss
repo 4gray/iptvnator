@@ -80,8 +80,10 @@
     }
 
     // A suffix action: icon (password reveal, clear) or a short text
-    // button (Browse), both square-cornered ghosts inside the box.
-    > .mat-mdc-icon-button {
+    // button (Browse), both square-cornered ghosts inside the box. The
+    // `.app-field` prefix outranks page-wide button sizes such as the
+    // Settings ghost buttons, which would make the box taller.
+    .app-field & > .mat-mdc-icon-button {
         flex-shrink: 0;
         @include mat.icon-button-overrides(
             (
@@ -108,7 +110,7 @@
         }
     }
 
-    > .mat-mdc-button {
+    .app-field & > .mat-mdc-button {
         flex-shrink: 0;
         @include mat.button-overrides(
             (
@@ -254,6 +256,21 @@ textarea.app-field__control {
 .app-field-row {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    align-items: start;
-    gap: var(--app-space-3);
+    column-gap: var(--app-space-3);
+    // Fields that wrap onto a new line keep the form's 12px apart; the last
+    // line's spacing is taken back so the row ends where a field would.
+    margin-block-end: calc(-1 * var(--app-space-3));
+
+    // Label, box and message share rows across the columns, so a label that
+    // wraps to two lines keeps both boxes level.
+    > .app-field {
+        display: grid;
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        padding-block-end: var(--app-space-3);
+    }
+
+    > .app-field > .app-field__label {
+        align-self: end;
+    }
 }

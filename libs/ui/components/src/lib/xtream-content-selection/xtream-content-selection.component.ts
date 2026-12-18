@@ -42,6 +42,9 @@ import {
                 border: 0;
                 min-width: 0;
             }
+            legend {
+                padding: 0;
+            }
             /* The first box lines up with the legend and the fields under
                it, not with its 40px touch target: (40px - 18px) / 2. */
             .options {
