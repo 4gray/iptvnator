@@ -66,7 +66,11 @@ class MockXtreamStore {
                 }
             }
     );
-    readonly currentPlaylist = signal({ id: 'playlist-1' });
+    readonly currentPlaylist = signal<{
+        id: string;
+        updateDate?: number;
+        importDate?: string;
+    }>({ id: 'playlist-1' });
     readonly isLoadingContent = signal(false);
     readonly isLoadingCategories = signal(false);
     readonly isImporting = signal(false);
@@ -372,5 +376,74 @@ describe('RecentlyAddedComponent', () => {
         expect(router.navigate).toHaveBeenCalledWith(['..', 'vod', 3, 5], {
             relativeTo: TestBed.inject(ActivatedRoute),
         });
+    });
+
+    it('shows skeletons while loading and an empty state once settled', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        store.isLoadingContent.set(true);
+        expect(component.isLoading()).toBe(true);
+        expect(component.isEmpty()).toBe(false);
+
+        store.isLoadingContent.set(false);
+        expect(component.isLoading()).toBe(false);
+        expect(component.isEmpty()).toBe(true);
+
+        store.vodStreams.set([createItem(1)]);
+        expect(component.isEmpty()).toBe(false);
+        expect(component.vodSeeAllLink()).toEqual([
+            '/workspace',
+            'xtreams',
+            'playlist-1',
+            'vod',
+        ]);
+    });
+
+    it('says when the catalog was last updated under the title', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+        expect(component.subtitle()).toBe(
+            'PORTALS.RECENTLY_ADDED_PAGE.SUBTITLE'
+        );
+
+        store.currentPlaylist.set({
+            id: 'playlist-1',
+            importDate: '2026-05-18T20:15:00.000Z',
+        });
+        expect(component.subtitle()).toMatch(
+            /^PORTALS\.RECENTLY_ADDED_PAGE\.SUBTITLE · PORTALS\.RECENTLY_ADDED_PAGE\.UPDATED_(TODAY|YESTERDAY)$/
+        );
+    });
+
+    it('notes a channel only while its arrival is news', () => {
+        const component = TestBed.runInInjectionContext(
+            () => new RecentlyAddedComponent()
+        );
+
+        expect(component.channelNote(createItem(1))).toBe('Yesterday');
+        expect(
+            component.channelNote(
+                createItem(2, { added: toEpochSeconds('2026-04-01T00:00:00Z') })
+            )
+        ).toBe('');
+        expect(component.channelName(createItem(3))).toBe('Item 3');
+    });
+
+    it('asks the guide for the channels when cards cannot be observed', () => {
+        const liveEpg = TestBed.inject(RecentlyAddedLiveEpg) as unknown as {
+            setVisible: jest.Mock;
+        };
+        store.liveStreams.set([createItem(1), createItem(2)]);
+        TestBed.runInInjectionContext(() => new RecentlyAddedComponent());
+
+        TestBed.tick();
+
+        expect(liveEpg.setVisible).toHaveBeenLastCalledWith([
+            expect.objectContaining({ xtream_id: 1 }),
+            expect.objectContaining({ xtream_id: 2 }),
+        ]);
     });
 });

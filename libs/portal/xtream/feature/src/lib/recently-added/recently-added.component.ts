@@ -226,7 +226,6 @@ export class RecentlyAddedComponent {
         this.xtreamStore.setSelectedContentType(type);
     }
 
-    /** "Browse all" from here means the newest first. */
     /** "Browse all" opens the catalog newest first, without saving it. */
     browseNewest(): void {
         this.sortOverride.request('date-desc');
