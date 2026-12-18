@@ -247,6 +247,7 @@ Don't:
 - Don't use outlined buttons, circular icon buttons, Material ripples or a
 - Don't reuse a dark translucent fill unchanged in a light theme, or write
 - Don't add illustrations, glows or gradients to empty and error states,
+  except the source signal screen (a source that fails; UI guidelines).
 - Don't shrink fonts to fit cramped rails; shorten the label.
 - Don't round a scroller or clip an ancestor of composited effects; don't
 - Don't theme video or its overlays with app tokens, or apply

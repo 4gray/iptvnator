@@ -123,12 +123,14 @@ export class WorkspaceShellFacade {
     readonly showContextPanel = computed(
         () =>
             this.routeState.showContextPanel() &&
-            !this.header.headerShortcut()?.hidesContextPanel?.()
+            !this.header.headerShortcut()?.hidesContextPanel?.() &&
+            !this.header.isSourceSignalBlocked()
     );
     readonly hasContextPanelContent = computed(
         () =>
             this.routeState.hasContextPanelContent() &&
-            !this.header.headerShortcut()?.hidesContextPanel?.()
+            !this.header.headerShortcut()?.hidesContextPanel?.() &&
+            !this.header.isSourceSignalBlocked()
     );
     readonly contextDrawerLabelKeys = this.routeState.contextDrawerLabelKeys;
     readonly showXtreamImportOverlay =

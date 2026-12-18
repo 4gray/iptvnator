@@ -51,6 +51,7 @@ class MockXtreamStore {
     readonly isImporting = signal(false);
     readonly isCancellingImport = signal(false);
     readonly contentInitBlockReason = signal(null);
+    readonly isSourceSignalBlocked = signal(false);
     readonly activeImportSessionId = signal<string | null>(null);
     readonly contentLoadStateByType = signal({
         live: 'loading',
@@ -1076,6 +1077,18 @@ describe('WorkspaceShellFacade', () => {
         expect(facade.showContextPanel()).toBe(true);
         facade.currentUrl.set('/workspace/xtreams/synthetic-portal/vod');
         expect(facade.headerShortcut()).toBeNull();
+    });
+
+    it('hides the category column while a failing Xtream source shows its signal screen', () => {
+        const xtreamStore = TestBed.inject(
+            XtreamStore
+        ) as unknown as MockXtreamStore;
+        facade.currentUrl.set('/workspace/xtreams/synthetic-portal/live/1');
+        expect(facade.showContextPanel()).toBe(true);
+        xtreamStore.isSourceSignalBlocked.set(true);
+        expect(facade.showContextPanel()).toBe(false);
+        expect(facade.hasContextPanelContent()).toBe(false);
+        expect(facade.headerSidebarToggle()).toBeNull();
     });
 
     it('disables the programme guide command while the header action reports disabled', async () => {

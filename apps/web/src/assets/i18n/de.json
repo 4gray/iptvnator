@@ -1782,6 +1782,34 @@
             "HOME": "Startseite",
             "DELETE": "Löschen"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Kein Signal",
+                "TITLE": "{{name}} antwortet nicht",
+                "DESCRIPTION": "Die Quelle hat nicht geantwortet. Sie ist vielleicht kurz offline oder die Serveradresse hat sich geändert. IPTVnator versucht es im Hintergrund weiter."
+            },
+            "OFF_AIR": {
+                "PLATE": "Sendepause",
+                "TITLE": "Dein Abo bei {{name}} ist abgelaufen",
+                "DESCRIPTION": "Laut Anbieter ist dieses Konto abgelaufen. Verlängere es dort und prüfe dann erneut. Wenn du neue Zugangsdaten bekommen hast, aktualisiere die Anmeldung."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Verschlüsselt",
+                "TITLE": "{{name}} hat die Anmeldung abgelehnt",
+                "DESCRIPTION": "Der Anbieter hat dieses Konto deaktiviert oder Benutzername bzw. Passwort stimmen nicht mehr. Prüfe die Anmeldung oder frag den Anbieter, ob das Konto aktiv ist."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Störung",
+                "TITLE": "{{name}} hat einen Fehler gemeldet",
+                "DESCRIPTION": "Die Quelle hat geantwortet, aber nicht mit einem Katalog, den IPTVnator lesen kann. Versuch es erneut. Wenn das wieder passiert, prüfe die Quelleneinstellungen."
+            },
+            "UPDATE_LOGIN": "Anmeldung aktualisieren",
+            "CHECK_AGAIN": "Erneut prüfen",
+            "SWITCH_SOURCE": "Quelle wechseln",
+            "MORE": "Weitere Aktionen",
+            "NEXT_TRY": "Nächster Versuch in {{time}}",
+            "EXPIRED_ON": "Abgelaufen am {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Keine Ergebnisse gefunden",
             "NO_SEARCH_RESULTS": "Nichts gefunden. Versuche, deine Suche zu ändern."

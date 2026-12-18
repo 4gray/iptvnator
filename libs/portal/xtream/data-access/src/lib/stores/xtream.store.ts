@@ -1,7 +1,12 @@
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
-import { DestroyRef } from '@angular/core';
+import { computed, DestroyRef } from '@angular/core';
 import { inject } from '@angular/core';
-import { signalStore, withMethods, withHooks } from '@ngrx/signals';
+import {
+    signalStore,
+    withComputed,
+    withHooks,
+    withMethods,
+} from '@ngrx/signals';
 import {
     XtreamSerieDetails,
     XtreamVodDetails,
@@ -12,6 +17,7 @@ import { withRecentItems } from '../with-recent-items';
 
 import { XTREAM_DATA_SOURCE } from '../data-sources/xtream-data-source.interface';
 import { XtreamApiService } from '../services/xtream-api.service';
+import type { XtreamContentInitBlockReason } from '../xtream-state';
 
 import { ParentalLockXtreamCatalogs } from '@iptvnator/services';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
@@ -32,6 +38,20 @@ import {
 import { createXtreamDetailsRequestGuard } from './xtream-details-request-guard';
 import { stripXtreamSerieInfoPlaceholders } from './xtream-detail-metadata';
 
+/**
+ * The source itself failed (unreachable, expired, refused or erroring), so
+ * the gate shows the full-bleed signal screen and the shell hides the
+ * category column. A cancelled import or an oversized catalog keeps the plain
+ * state view.
+ */
+function isSourceSignalBlock(
+    reason: XtreamContentInitBlockReason | null,
+    pendingRestore: boolean
+): boolean {
+    if (!reason) return pendingRestore;
+    return reason !== 'cancelled' && reason !== 'response-too-large';
+}
+
 /** Facade composing the Xtream feature stores and cross-feature workflows. */
 export const XtreamStore = signalStore(
     { providedIn: 'root' },
@@ -39,6 +59,15 @@ export const XtreamStore = signalStore(
     // Compose all features
     withPortal(),
     withContent(),
+    withComputed((store) => ({
+        /** The gate shows the signal screen; the shell hides categories. */
+        isSourceSignalBlocked: computed(() =>
+            isSourceSignalBlock(
+                store.contentInitBlockReason(),
+                store.isPendingRestoreBlocked()
+            )
+        ),
+    })),
     withPlaybackPositions(),
     withSelection(),
     withSearch(),

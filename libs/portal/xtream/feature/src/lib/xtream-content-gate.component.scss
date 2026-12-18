@@ -6,3 +6,8 @@
     overflow: auto;
     overflow-wrap: anywhere;
 }
+
+// The signal screen fills the pane edge to edge and never scrolls.
+.xtream-content-gate--signal {
+    overflow: hidden;
+}

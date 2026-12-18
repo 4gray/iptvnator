@@ -1782,6 +1782,34 @@
             "HOME": "Home",
             "DELETE": "Elimina"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Nessun segnale",
+                "TITLE": "{{name}} non risponde",
+                "DESCRIPTION": "La sorgente non ha risposto. Potrebbe essere giù per un momento o l'indirizzo del server potrebbe essere cambiato. IPTVnator continua a riprovare in background."
+            },
+            "OFF_AIR": {
+                "PLATE": "Fuori onda",
+                "TITLE": "Il tuo abbonamento {{name}} è terminato",
+                "DESCRIPTION": "Il provider indica che questo account è scaduto. Rinnovalo presso di lui, poi controlla di nuovo. Se hai ricevuto nuove credenziali, aggiorna l'accesso."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Criptato",
+                "TITLE": "{{name}} non ha accettato l'accesso",
+                "DESCRIPTION": "Il provider ha disattivato questo account, oppure nome utente o password non corrispondono più. Controlla l'accesso o chiedi al provider se l'account è attivo."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interferenze",
+                "TITLE": "{{name}} ha restituito un errore",
+                "DESCRIPTION": "La sorgente ha risposto, ma non con un catalogo leggibile da IPTVnator. Riprova. Se continua a succedere, controlla le impostazioni della sorgente."
+            },
+            "UPDATE_LOGIN": "Aggiorna accesso",
+            "CHECK_AGAIN": "Controlla di nuovo",
+            "SWITCH_SOURCE": "Cambia sorgente",
+            "MORE": "Altre azioni",
+            "NEXT_TRY": "Prossimo tentativo tra {{time}}",
+            "EXPIRED_ON": "Scaduto il {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nessun risultato trovato",
             "NO_SEARCH_RESULTS": "Nessun risultato, prova a modificare la ricerca."

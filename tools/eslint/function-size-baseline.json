@@ -144,7 +144,7 @@
             "Async function 'sourceServerRequest'": [32]
         },
         "max-lines-per-function": {
-            "Function 'registerSourceSyncEvents'": [199]
+            "Function 'registerSourceSyncEvents'": [195]
         }
     },
     "apps/electron-backend/src/app/events/stalker.events.ts": {
@@ -669,8 +669,8 @@
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.ts": {
         "max-lines-per-function": {
-            "Arrow function": [159],
-            "Function 'withPortal'": [165]
+            "Arrow function": [156],
+            "Function 'withPortal'": [162]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {

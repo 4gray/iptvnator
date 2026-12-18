@@ -1782,6 +1782,34 @@
             "HOME": "Ana Sayfa",
             "DELETE": "Sil"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Sinyal yok",
+                "TITLE": "{{name}} yanıt vermiyor",
+                "DESCRIPTION": "Kaynak yanıt vermedi. Kısa süreliğine kapalı olabilir ya da sunucu adresi değişmiş olabilir. IPTVnator arka planda denemeye devam ediyor."
+            },
+            "OFF_AIR": {
+                "PLATE": "Yayın dışı",
+                "TITLE": "{{name}} aboneliğiniz sona erdi",
+                "DESCRIPTION": "Sağlayıcı bu hesabın süresinin dolduğunu bildiriyor. Sağlayıcıdan yenileyin, sonra tekrar kontrol edin. Yeni giriş bilgileri aldıysanız girişi güncelleyin."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Şifreli",
+                "TITLE": "{{name}} girişi kabul etmedi",
+                "DESCRIPTION": "Sağlayıcı bu hesabı kapattı ya da kullanıcı adı veya şifre artık eşleşmiyor. Girişi kontrol edin veya sağlayıcıya hesabın aktif olup olmadığını sorun."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Parazit",
+                "TITLE": "{{name}} bir hata döndürdü",
+                "DESCRIPTION": "Kaynak yanıt verdi ama IPTVnator'ın okuyabileceği bir katalogla değil. Tekrar deneyin. Devam ederse kaynak ayarlarını kontrol edin."
+            },
+            "UPDATE_LOGIN": "Girişi güncelle",
+            "CHECK_AGAIN": "Tekrar kontrol et",
+            "SWITCH_SOURCE": "Kaynağı değiştir",
+            "MORE": "Diğer işlemler",
+            "NEXT_TRY": "Sonraki deneme: {{time}}",
+            "EXPIRED_ON": "Bitiş tarihi: {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Sonuç bulunamadı",
             "NO_SEARCH_RESULTS": "Hiçbir şey bulunamadı, aramanızı değiştirmeyi deneyin."
