@@ -41,6 +41,7 @@ import {
     InfiniteScrollDirective,
     ChannelListHiddenStateComponent,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     createLivePanelsController,
@@ -50,12 +51,9 @@ import {
     getAdjacentChannelItem,
     getChannelItemByNumber,
     isTypingInInput,
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
     persistPortalChannelSortMode,
     queryParamSignal,
     REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
 } from '@iptvnator/portal/shared/util';
 import {
@@ -72,13 +70,9 @@ import {
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
     EpgArchiveCopyService,
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
     EpgPanelTimelineComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
+    LiveEpgPanelComponent,
 } from '@iptvnator/ui/epg';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
@@ -174,9 +168,8 @@ interface LiveTune {
     imports: [
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
-        EpgListViewComponent,
         EpgPanelTimelineComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         MatButtonModule,
         MatIcon,
         MatMenuModule,
@@ -429,15 +422,7 @@ export class LiveStreamLayoutComponent
             this.hasPastPrograms() &&
             !this.archivePlaybackAvailable()
     );
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     // `viewChild()` must be a direct field initializer for the compiler to
     // register the query, so the refs live here and feed the controller.
@@ -1255,12 +1240,6 @@ export class LiveStreamLayoutComponent
         );
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
         this.guide.handleKey(event);
@@ -1278,16 +1257,6 @@ export class LiveStreamLayoutComponent
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     returnToLivePlayback(): void {

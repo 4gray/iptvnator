@@ -220,9 +220,9 @@
             <div
                 class="epg"
                 [class.epg--inline]="canCollapseEpgPanel"
-                [class.epg--list]="epgViewMode() === 'list'"
+                [class.epg--list]="epgPanel.viewMode() === 'list'"
                 [class.epg-collapsed]="
-                    canCollapseEpgPanel && isLiveEpgPanelCollapsed()
+                    canCollapseEpgPanel && epgPanel.isCollapsed()
                 "
             >
                 <ng-container *ngTemplateOutlet="epgPanelContent" />
@@ -240,53 +240,25 @@
 
 <ng-template #epgPanelContent>
     <div class="epg-content">
-        @if (epgViewMode() === 'list') {
-            <app-epg-list-view
-                [programs]="activeEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="
-                    controlledChannel()?.name ?? activePlaybackTitle()
-                "
-                [channelLogo]="activePlaybackArtwork()"
-                [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
-                [archivePlaybackAvailable]="false"
-                [archiveDays]="0"
-                [loading]="isLoadingEpg()"
-                [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="
-                    !!streamUrl() &&
-                    usesEmbeddedPlayer() &&
-                    isLiveEpgPanelCollapsed()
-                "
-                [summary]="liveEpgPanelSummary()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        } @else {
-            <app-epg-timeline
-                [programs]="activeEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="
-                    controlledChannel()?.name ?? activePlaybackTitle()
-                "
-                [channelLogo]="activePlaybackArtwork()"
-                [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
-                [archivePlaybackAvailable]="false"
-                [archiveDays]="0"
-                [loading]="isLoadingEpg()"
-                [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="
-                    !!streamUrl() &&
-                    usesEmbeddedPlayer() &&
-                    isLiveEpgPanelCollapsed()
-                "
-                [summary]="liveEpgPanelSummary()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        }
+        <app-live-epg-panel
+            [viewMode]="epgPanel.viewMode()"
+            [programs]="activeEpgPrograms()"
+            [offsetMinutes]="epgOffsetMinutes()"
+            [channelName]="controlledChannel()?.name ?? activePlaybackTitle()"
+            [channelLogo]="activePlaybackArtwork()"
+            [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
+            [archivePlaybackAvailable]="false"
+            [archiveDays]="0"
+            [loading]="isLoadingEpg()"
+            [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
+            [selectedDate]="epgPanel.selectedDate()"
+            [collapsed]="
+                !!streamUrl() && usesEmbeddedPlayer() && epgPanel.isCollapsed()
+            "
+            [summary]="liveEpgPanelSummary()"
+            (selectedDateChange)="epgPanel.selectDate($event)"
+            (collapsedChange)="epgPanel.setCollapsed($event)"
+        />
     </div>
 </ng-template>
 

@@ -67,13 +67,7 @@ import {
     StalkerPortalItem,
     toRecordingProgramSnapshot,
 } from '@iptvnator/shared/interfaces';
-import {
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
-    EpgTimelineComponent,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
-} from '@iptvnator/ui/epg';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import {
     AudioPlayerComponent,
     ElectronStreamHeadersService,
@@ -92,15 +86,13 @@ import {
     PORTAL_PLAYER,
     createLogger,
     isTypingInInput,
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
     REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
     FavoriteFolderDialogs,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
@@ -172,8 +164,7 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         AudioPlayerComponent,
         ChannelListItemComponent,
         ChannelListSkeletonComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -546,15 +537,7 @@ export class StalkerLiveStreamLayoutComponent
         }
         void this.recordingsService.updatePrograms(event.targetPath, programs);
     }
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     // `viewChild()` must be a direct field initializer for the compiler to
     // register the query, so the refs live here and feed the controller.
@@ -1422,12 +1405,6 @@ export class StalkerLiveStreamLayoutComponent
         void this.stalkerStore.refreshItvChannels();
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     handleRadioChannelSwitch(direction: 'next' | 'previous'): void {
         this.handleAdjacentChannelChange(direction === 'next' ? 'down' : 'up');
     }
@@ -1446,16 +1423,6 @@ export class StalkerLiveStreamLayoutComponent
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     // ── Context menu (Map EPG) ─────────────────────────────────────
