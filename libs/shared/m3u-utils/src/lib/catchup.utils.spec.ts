@@ -443,6 +443,96 @@ describe('catchup.utils', () => {
             ).toBeNull();
         });
 
+        it('reads the programme end from the ISO stop when no timestamp is set', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x?from={utc}&to={utcend}&m={duration:60}',
+                    }),
+                    {
+                        start: archivedProgram.start,
+                        stop: archivedProgram.stop,
+                    },
+                    now
+                )
+            ).toBe(
+                // The ISO strings, not the fixture's timestamps (800s apart).
+                `https://a.example.com/x?from=1775808000&to=1775811600&m=60`
+            );
+        });
+
+        it('returns null for {utcend} when the programme has no end', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x?to={utcend}',
+                    }),
+                    { start: archivedProgram.start },
+                    now
+                )
+            ).toBeNull();
+        });
+
+        it('keeps date parts with an argument and non-integer dividers as typed', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        days: '3',
+                        source: 'https://a.example.com/x?y={Y:1}&d={duration:1.5}&s=${start}',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://a.example.com/x?y={Y:1}&d={duration:1.5}&s=${start}`
+            );
+        });
+
+        it('sets utc/lutc on an append suffix without placeholders', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        type: 'append',
+                        days: '3',
+                        source: '?archive=1',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://streams.example.com/live/channel-1.m3u8?archive=1&utc=${start}&lutc=${now}`
+            );
+        });
+
+        it.each([
+            ['an unsupported mode without source', 'xc', baseChannel.url],
+            [
+                'a Flussonic stream without a channel path',
+                'flussonic',
+                'http://fs.example.com/live',
+            ],
+            [
+                'an append channel with a non-http stream',
+                'append',
+                'rtmp://fs.example.com/ch/live',
+            ],
+        ])('is unsupported for %s', (_label, type, url) => {
+            const channel = withCatchup(
+                {
+                    type,
+                    days: '3',
+                    source: type === 'append' ? '?utc={utc}' : '',
+                },
+                url
+            );
+            expect(isM3uCatchupPlaybackSupported(channel)).toBe(false);
+            expect(
+                resolveM3uCatchupUrl(channel, archivedProgram, now)
+            ).toBeNull();
+        });
+
         it('does not treat inherited object names as placeholders', () => {
             expect(
                 resolveM3uCatchupUrl(
