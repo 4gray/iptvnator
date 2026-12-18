@@ -1722,7 +1722,11 @@
             "NEW_EPISODES": "Nieuwe afleveringen · {{when}}",
             "NEW_SERIES": "Nieuwe serie · {{when}}",
             "EMPTY_TITLE": "Nog niets nieuws",
-            "EMPTY_DESCRIPTION": "Nieuwe films, series en zenders van deze bron verschijnen hier zodra de provider ze toevoegt."
+            "EMPTY_DESCRIPTION": "Nieuwe films, series en zenders van deze bron verschijnen hier zodra de provider ze toevoegt.",
+            "SUBTITLE": "Afgelopen {{days}} dagen",
+            "UPDATED_TODAY": "Catalogus vandaag om {{time}} bijgewerkt",
+            "UPDATED_YESTERDAY": "Catalogus gisteren om {{time}} bijgewerkt",
+            "UPDATED": "Catalogus bijgewerkt: {{when}}"
         },
         "VIEW_IN_PORTAL": "In bron bekijken",
         "VIEW_IN_PORTAL_TOOLTIP": "Openen in {{name}}",

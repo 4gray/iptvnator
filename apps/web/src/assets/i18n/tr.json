@@ -1722,7 +1722,11 @@
             "NEW_EPISODES": "Yeni bölümler · {{when}}",
             "NEW_SERIES": "Yeni dizi · {{when}}",
             "EMPTY_TITLE": "Henüz yeni bir şey yok",
-            "EMPTY_DESCRIPTION": "Bu kaynaktaki yeni filmler, diziler ve kanallar sağlayıcı eklediği anda burada görünür."
+            "EMPTY_DESCRIPTION": "Bu kaynaktaki yeni filmler, diziler ve kanallar sağlayıcı eklediği anda burada görünür.",
+            "SUBTITLE": "Son {{days}} gün",
+            "UPDATED_TODAY": "Katalog bugün {{time}} itibarıyla güncellendi",
+            "UPDATED_YESTERDAY": "Katalog dün {{time}} itibarıyla güncellendi",
+            "UPDATED": "Katalog güncellendi: {{when}}"
         },
         "VIEW_IN_PORTAL": "Kaynakta görüntüle",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}} içinde aç",

@@ -1,7 +1,15 @@
 <div class="recently-added-page">
-    <h1 class="recently-added-page__title">
-        {{ 'PORTALS.SIDEBAR.RECENTLY_ADDED' | translate }}
-    </h1>
+    <header class="recently-added-page__header">
+        <h1 class="recently-added-page__title">
+            {{ 'PORTALS.SIDEBAR.RECENTLY_ADDED' | translate }}
+        </h1>
+        <p
+            class="recently-added-page__subtitle"
+            data-test-id="recently-added-subtitle"
+        >
+            {{ subtitle() }}
+        </p>
+    </header>
 
     @if (isLoading()) {
         <!-- A channel rail, then two poster rails: the shape of the page. -->

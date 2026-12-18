@@ -1722,7 +1722,11 @@
             "NEW_EPISODES": "Nuevos episodios · {{when}}",
             "NEW_SERIES": "Nueva serie · {{when}}",
             "EMPTY_TITLE": "Aún no hay novedades",
-            "EMPTY_DESCRIPTION": "Las nuevas películas, series y canales de esta fuente aparecerán aquí en cuanto el proveedor los añada."
+            "EMPTY_DESCRIPTION": "Las nuevas películas, series y canales de esta fuente aparecerán aquí en cuanto el proveedor los añada.",
+            "SUBTITLE": "Últimos {{days}} días",
+            "UPDATED_TODAY": "Catálogo actualizado hoy a las {{time}}",
+            "UPDATED_YESTERDAY": "Catálogo actualizado ayer a las {{time}}",
+            "UPDATED": "Catálogo actualizado {{when}}"
         },
         "VIEW_IN_PORTAL": "Ver en la fuente",
         "VIEW_IN_PORTAL_TOOLTIP": "Abrir en {{name}}",

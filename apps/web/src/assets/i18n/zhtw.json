@@ -1722,7 +1722,11 @@
             "NEW_EPISODES": "新集數 · {{when}}",
             "NEW_SERIES": "新劇集 · {{when}}",
             "EMPTY_TITLE": "目前沒有新內容",
-            "EMPTY_DESCRIPTION": "提供者新增此來源的電影、影集和頻道後，會立即顯示在這裡。"
+            "EMPTY_DESCRIPTION": "提供者新增此來源的電影、影集和頻道後，會立即顯示在這裡。",
+            "SUBTITLE": "最近 {{days}} 天",
+            "UPDATED_TODAY": "目錄更新於今天 {{time}}",
+            "UPDATED_YESTERDAY": "目錄更新於昨天 {{time}}",
+            "UPDATED": "目錄更新於{{when}}"
         },
         "VIEW_IN_PORTAL": "在來源中檢視",
         "VIEW_IN_PORTAL_TOOLTIP": "在 {{name}} 中開啟",

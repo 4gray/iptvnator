@@ -26,7 +26,9 @@ import {
     recentlyAddedStreamId,
 } from './recently-added-live-epg';
 import {
+    catalogUpdatedLabel,
     isFreshlyAdded,
+    RECENTLY_ADDED_COUNT_WINDOW_DAYS,
     recentlyAddedDayLabel,
     recentlyAddedTimestamp,
     RecentlyAddedItem,
@@ -115,6 +117,27 @@ export class RecentlyAddedComponent {
         return normalizeDateLocale(
             this.translate.currentLang || this.translate.defaultLang
         );
+    });
+
+    /** "Last 30 days · Catalog updated today at 20:15" under the title. */
+    readonly subtitle = computed(() => {
+        this.languageTick();
+        const parts = [
+            this.translate.instant('PORTALS.RECENTLY_ADDED_PAGE.SUBTITLE', {
+                days: RECENTLY_ADDED_COUNT_WINDOW_DAYS,
+            }),
+        ];
+        const playlist = this.xtreamStore.currentPlaylist();
+        // A source that was never refreshed has only its import date.
+        const updated = catalogUpdatedLabel(
+            playlist?.updateDate || Date.parse(playlist?.importDate ?? ''),
+            Date.now(),
+            this.locale()
+        );
+        if (updated) {
+            parts.push(this.translate.instant(updated.key, updated.params));
+        }
+        return parts.join(' · ');
     });
 
     private readonly liveCategoryNames = computed(() => {

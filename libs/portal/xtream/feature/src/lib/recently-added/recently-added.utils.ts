@@ -143,3 +143,47 @@ export function recentlyAddedDayLabel(
         ? label.charAt(0).toLocaleUpperCase(locale) + label.slice(1)
         : label;
 }
+
+/** Translation key and parameters of "Catalog updated …" in the header. */
+export interface CatalogUpdatedLabel {
+    readonly key: string;
+    readonly params: Readonly<Record<string, string>>;
+}
+
+const PAGE_KEYS = 'PORTALS.RECENTLY_ADDED_PAGE';
+
+/**
+ * When the source's catalog was last loaded, said the way people say it:
+ * "today at 20:15", "yesterday at 18:40", "3 days ago", "12 Dec",
+ * "12 Dec 2025". `null` when the source carries no date.
+ */
+export function catalogUpdatedLabel(
+    updatedMs: number | null | undefined,
+    nowMs: number,
+    locale: string
+): CatalogUpdatedLabel | null {
+    if (!updatedMs || !Number.isFinite(updatedMs)) return null;
+    const days = Math.round(
+        (startOfLocalDay(nowMs) - startOfLocalDay(updatedMs)) / DAY_MS
+    );
+    const time = new Intl.DateTimeFormat(locale, {
+        hour: 'numeric',
+        minute: '2-digit',
+    }).format(updatedMs);
+    if (days <= 0)
+        return { key: `${PAGE_KEYS}.UPDATED_TODAY`, params: { time } };
+    if (days === 1) {
+        return { key: `${PAGE_KEYS}.UPDATED_YESTERDAY`, params: { time } };
+    }
+    const sameYear =
+        new Date(updatedMs).getFullYear() === new Date(nowMs).getFullYear();
+    const when =
+        days < RELATIVE_DAYS_LIMIT || sameYear
+            ? recentlyAddedDayLabel(updatedMs, nowMs, locale, false)
+            : new Intl.DateTimeFormat(locale, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+              }).format(updatedMs);
+    return { key: `${PAGE_KEYS}.UPDATED`, params: { when } };
+}

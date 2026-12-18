@@ -14,14 +14,29 @@
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    // The dashboard's gap between rails.
+    gap: var(--app-space-8);
     min-width: 0;
     box-sizing: border-box;
 }
 
+.recently-added-page__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-1);
+    min-width: 0;
+}
+
+.recently-added-page__subtitle {
+    margin: 0;
+    font-size: var(--app-text-sm);
+    line-height: 1.4;
+    color: var(--app-muted-color);
+}
+
 .recently-added-page__title {
     margin: 0;
-    font-size: 1.5rem;
+    font-size: var(--app-text-2xl);
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.02em;
@@ -72,18 +87,16 @@
     display: flex;
     flex-direction: column;
     gap: var(--app-space-3);
-    padding: var(--app-space-3) 0 0;
 }
 
 .recently-added-page__skeleton-header {
     width: 180px;
-    height: 22px;
+    height: 24px;
 }
 
 .recently-added-page__skeleton-track {
     display: flex;
     gap: var(--app-space-4);
-    padding: var(--app-space-1) 0 var(--app-space-4);
     overflow: hidden;
 }
 
@@ -123,7 +136,7 @@
 @include bp.width-below(compact) {
     .recently-added-page {
         padding: var(--app-space-4) var(--app-space-4) var(--app-space-8);
-        gap: var(--app-space-5);
+        gap: var(--app-space-6);
     }
 
     .recently-added-page__skeleton-card:not(

@@ -1,4 +1,5 @@
 import {
+    catalogUpdatedLabel,
     isFreshlyAdded,
     recentlyAddedDayLabel,
     selectRecentlyAdded,
@@ -81,5 +82,35 @@ describe('recently-added utils', () => {
                 nowMs
             )
         ).toBe('new-series');
+    });
+
+    it.each([
+        [
+            new Date(2026, 4, 19, 8, 5).getTime(),
+            'UPDATED_TODAY',
+            { time: '8:05' },
+        ],
+        [
+            new Date(2026, 4, 18, 20, 15).getTime(),
+            'UPDATED_YESTERDAY',
+            { time: '20:15' },
+        ],
+        [daysAgo(3), 'UPDATED', { when: '3 days ago' }],
+        [new Date(2026, 3, 2, 9).getTime(), 'UPDATED', { when: '2 Apr' }],
+        [
+            new Date(2025, 11, 12, 9).getTime(),
+            'UPDATED',
+            { when: '12 Dec 2025' },
+        ],
+    ])('says when the catalog was updated (%p)', (updatedMs, key, params) => {
+        expect(catalogUpdatedLabel(updatedMs, now, 'en-GB')).toEqual({
+            key: `PORTALS.RECENTLY_ADDED_PAGE.${key}`,
+            params,
+        });
+    });
+
+    it('says nothing without a catalog date', () => {
+        expect(catalogUpdatedLabel(NaN, now, 'en')).toBeNull();
+        expect(catalogUpdatedLabel(undefined, now, 'en')).toBeNull();
     });
 });
