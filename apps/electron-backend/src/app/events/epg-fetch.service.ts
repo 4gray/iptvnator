@@ -62,10 +62,12 @@ export interface EpgFetchResult {
  * Check which EPG URLs have fresh data vs stale/missing data
  * @param urls - EPG source URLs to check
  * @param maxAgeHours - Maximum age in hours before data is considered stale
+ * @param includeOldestProgrammeStart - Scan retained programmes for settings details
  */
 export async function checkEpgFreshness(
     urls: string[],
-    maxAgeHours: number
+    maxAgeHours: number,
+    includeOldestProgrammeStart = false
 ): Promise<EpgFreshnessResult> {
     const staleUrls: string[] = [];
     const freshUrls: string[] = [];
@@ -98,7 +100,12 @@ export async function checkEpgFreshness(
                 result[0].updatedAt >= cutoffTime;
 
             if (generation !== epgSourceGeneration(url)) continue;
-            oldestProgrammeStartByUrl[url] = readOldestProgrammeStart(db, url);
+            if (includeOldestProgrammeStart) {
+                oldestProgrammeStartByUrl[url] = readOldestProgrammeStart(
+                    db,
+                    url
+                );
+            }
             if (isFresh) {
                 freshUrls.push(url);
                 epgWorkerService.markFetchedUrl(url);

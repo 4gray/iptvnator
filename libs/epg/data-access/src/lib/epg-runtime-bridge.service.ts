@@ -273,7 +273,8 @@ export class EpgRuntimeBridgeService {
 
     checkFreshness(
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart = false
     ): Promise<EpgFreshnessResult | null> {
         if (!this.supportsSourceFreshness) {
             return Promise.resolve(null);
@@ -281,8 +282,11 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.checkEpgFreshness?.(urls, maxAgeHours) ??
-                Promise.resolve(null),
+                this.bridge?.checkEpgFreshness?.(
+                    urls,
+                    maxAgeHours,
+                    includeOldestProgrammeStart
+                ) ?? Promise.resolve(null),
             null
         );
     }

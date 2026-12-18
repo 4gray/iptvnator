@@ -1055,7 +1055,8 @@ export interface ElectronBridgeApi {
     clearEpgDataForSource: (sourceUrl: string) => Promise<ElectronBridgeResult>;
     checkEpgFreshness: (
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart?: boolean
     ) => Promise<ElectronBridgeEpgFreshnessResult>;
     searchEpgPrograms: (
         searchTerm: string,

@@ -91,7 +91,7 @@ export class EpgSourceStatusComponent implements OnInit {
         const url = this.url();
         if (!url) return;
 
-        const result = await this.epgBridge.checkFreshness([url], 12);
+        const result = await this.epgBridge.checkFreshness([url], 12, true);
         this.isFresh.set(result?.freshUrls.includes(url) ?? false);
         this.oldestProgrammeStart.set(
             result?.oldestProgrammeStartByUrl?.[url] ?? null

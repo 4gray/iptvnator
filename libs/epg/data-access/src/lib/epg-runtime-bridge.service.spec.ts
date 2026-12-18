@@ -192,6 +192,7 @@ describe('EpgRuntimeBridgeService', () => {
             sourceUrls: ['https://playlist.example.com/guide.xml'],
         });
         await service.checkFreshness(['https://example.com/epg.xml'], 12);
+        await service.checkFreshness(['https://example.com/epg.xml'], 12, true);
         await service.searchPrograms('news', 20);
 
         expect(getChannelPrograms).toHaveBeenCalledWith('channel-1');
@@ -203,7 +204,13 @@ describe('EpgRuntimeBridgeService', () => {
         });
         expect(checkEpgFreshness).toHaveBeenCalledWith(
             ['https://example.com/epg.xml'],
-            12
+            12,
+            false
+        );
+        expect(checkEpgFreshness).toHaveBeenCalledWith(
+            ['https://example.com/epg.xml'],
+            12,
+            true
         );
         expect(searchEpgPrograms).toHaveBeenCalledWith('news', 20);
     });

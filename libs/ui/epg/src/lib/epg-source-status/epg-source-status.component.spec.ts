@@ -74,7 +74,7 @@ describe('EpgSourceStatusComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12);
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12, true);
         expect(component.status()).toBe('fresh');
     });
 
@@ -107,6 +107,6 @@ describe('EpgSourceStatusComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
 
-        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12);
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12, true);
     });
 });

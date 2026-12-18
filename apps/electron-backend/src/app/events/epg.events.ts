@@ -197,11 +197,16 @@ export default class EpgEvents {
             'EPG_CHECK_FRESHNESS',
             async (
                 _event,
-                args: { urls: string[]; maxAgeHours?: number }
+                args: {
+                    urls: string[];
+                    maxAgeHours?: number;
+                    includeOldestProgrammeStart?: boolean;
+                }
             ): Promise<EpgFreshnessResult> => {
                 return this.checkEpgFreshness(
                     args.urls,
-                    args.maxAgeHours ?? 12
+                    args.maxAgeHours ?? 12,
+                    args.includeOldestProgrammeStart === true
                 );
             }
         );
@@ -274,9 +279,14 @@ export default class EpgEvents {
 
     private static async checkEpgFreshness(
         urls: string[],
-        maxAgeHours: number
+        maxAgeHours: number,
+        includeOldestProgrammeStart: boolean
     ): Promise<EpgFreshnessResult> {
-        return checkEpgFreshness(urls, maxAgeHours);
+        return checkEpgFreshness(
+            urls,
+            maxAgeHours,
+            includeOldestProgrammeStart
+        );
     }
 
     private static async handleFetchEpg(

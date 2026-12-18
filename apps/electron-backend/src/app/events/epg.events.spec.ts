@@ -111,16 +111,12 @@ describe('EpgEvents', () => {
                     ? {
                           freshUrls: ['shared-source'],
                           staleUrls: [],
-                          oldestProgrammeStartByUrl: {
-                              'shared-source': null,
-                          },
+                          oldestProgrammeStartByUrl: {},
                       }
                     : {
                           freshUrls: [],
                           staleUrls: ['shared-source'],
-                          oldestProgrammeStartByUrl: {
-                              'shared-source': null,
-                          },
+                          oldestProgrammeStartByUrl: {},
                       }
             );
         }
@@ -144,7 +140,11 @@ describe('EpgEvents', () => {
             }),
         });
 
-        const result = await checkEpgFreshness(['shared-source'], 12);
+        const defaultResult = await checkEpgFreshness(['shared-source'], 12);
+        expect(prepare).not.toHaveBeenCalled();
+        expect(defaultResult.oldestProgrammeStartByUrl).toEqual({});
+
+        const result = await checkEpgFreshness(['shared-source'], 12, true);
 
         expect(prepare).toHaveBeenCalledWith(
             expect.stringContaining('FROM epg_programs')
