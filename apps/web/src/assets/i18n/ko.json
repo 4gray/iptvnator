@@ -1782,6 +1782,34 @@
             "HOME": "홈",
             "DELETE": "삭제"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "신호 없음",
+                "TITLE": "{{name}}이(가) 응답하지 않습니다",
+                "DESCRIPTION": "소스가 응답하지 않았습니다. 잠시 중단되었거나 서버 주소가 바뀌었을 수 있습니다. IPTVnator가 백그라운드에서 계속 시도합니다."
+            },
+            "OFF_AIR": {
+                "PLATE": "방송 중단",
+                "TITLE": "{{name}} 구독이 종료되었습니다",
+                "DESCRIPTION": "제공자에 따르면 이 계정은 만료되었습니다. 제공자에게서 갱신한 후 다시 확인하세요. 새 로그인 정보를 받았다면 로그인을 업데이트하세요."
+            },
+            "SCRAMBLED": {
+                "PLATE": "스크램블",
+                "TITLE": "{{name}}이(가) 로그인을 거부했습니다",
+                "DESCRIPTION": "제공자가 이 계정을 비활성화했거나 사용자 이름 또는 비밀번호가 더 이상 맞지 않습니다. 로그인을 확인하거나 계정이 활성 상태인지 제공자에게 문의하세요."
+            },
+            "INTERFERENCE": {
+                "PLATE": "전파 간섭",
+                "TITLE": "{{name}}이(가) 오류를 반환했습니다",
+                "DESCRIPTION": "소스가 응답했지만 IPTVnator가 읽을 수 있는 카탈로그가 아니었습니다. 다시 시도하세요. 계속 발생하면 소스 설정을 확인하세요."
+            },
+            "UPDATE_LOGIN": "로그인 업데이트",
+            "CHECK_AGAIN": "다시 확인",
+            "SWITCH_SOURCE": "소스 전환",
+            "MORE": "추가 작업",
+            "NEXT_TRY": "{{time}} 후 다시 시도",
+            "EXPIRED_ON": "{{date}}에 만료됨"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "결과를 찾을 수 없습니다",
             "NO_SEARCH_RESULTS": "아무것도 찾지 못했습니다. 검색 요청을 변경해 보세요."

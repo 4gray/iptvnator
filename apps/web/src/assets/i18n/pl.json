@@ -1782,6 +1782,34 @@
             "HOME": "Strona główna",
             "DELETE": "Usuń"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Brak sygnału",
+                "TITLE": "{{name}} nie odpowiada",
+                "DESCRIPTION": "Źródło nie odpowiedziało. Może jest chwilowo niedostępne albo zmienił się adres serwera. IPTVnator próbuje dalej w tle."
+            },
+            "OFF_AIR": {
+                "PLATE": "Poza anteną",
+                "TITLE": "Twoja subskrypcja {{name}} wygasła",
+                "DESCRIPTION": "Dostawca informuje, że to konto wygasło. Odnów je u dostawcy, a potem sprawdź ponownie. Jeśli dostałeś nowe dane logowania, zaktualizuj login."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Zakodowany",
+                "TITLE": "{{name}} nie przyjął logowania",
+                "DESCRIPTION": "Dostawca wyłączył to konto albo nazwa użytkownika lub hasło już nie pasują. Sprawdź dane logowania lub zapytaj dostawcę, czy konto jest aktywne."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Zakłócenia",
+                "TITLE": "{{name}} zwrócił błąd",
+                "DESCRIPTION": "Źródło odpowiedziało, ale nie katalogiem, który IPTVnator potrafi odczytać. Spróbuj ponownie. Jeśli to się powtarza, sprawdź ustawienia źródła."
+            },
+            "UPDATE_LOGIN": "Zaktualizuj login",
+            "CHECK_AGAIN": "Sprawdź ponownie",
+            "SWITCH_SOURCE": "Zmień źródło",
+            "MORE": "Więcej działań",
+            "NEXT_TRY": "Następna próba za {{time}}",
+            "EXPIRED_ON": "Wygasło {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nie znaleziono wyników",
             "NO_SEARCH_RESULTS": "Nic nie znaleziono. Spróbuj zmienić zapytanie wyszukiwania."

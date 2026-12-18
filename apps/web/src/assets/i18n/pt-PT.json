@@ -1782,6 +1782,34 @@
             "HOME": "Página inicial",
             "DELETE": "Eliminar"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Sem sinal",
+                "TITLE": "{{name}} não está a responder",
+                "DESCRIPTION": "A fonte não respondeu. Pode estar em baixo por momentos ou o endereço do servidor pode ter mudado. O IPTVnator continua a tentar em segundo plano."
+            },
+            "OFF_AIR": {
+                "PLATE": "Fora de emissão",
+                "TITLE": "A sua subscrição de {{name}} terminou",
+                "DESCRIPTION": "O fornecedor indica que esta conta expirou. Renove-a junto dele e verifique novamente. Se recebeu novos dados de acesso, atualize o início de sessão."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Codificado",
+                "TITLE": "{{name}} não aceitou o início de sessão",
+                "DESCRIPTION": "O fornecedor desativou esta conta ou o utilizador ou a palavra-passe já não correspondem. Verifique o início de sessão ou pergunte ao fornecedor se a conta está ativa."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interferência",
+                "TITLE": "{{name}} devolveu um erro",
+                "DESCRIPTION": "A fonte respondeu, mas não com um catálogo que o IPTVnator consiga ler. Tente novamente. Se continuar a acontecer, verifique as definições da fonte."
+            },
+            "UPDATE_LOGIN": "Atualizar acesso",
+            "CHECK_AGAIN": "Verificar novamente",
+            "SWITCH_SOURCE": "Mudar de fonte",
+            "MORE": "Mais ações",
+            "NEXT_TRY": "Próxima tentativa em {{time}}",
+            "EXPIRED_ON": "Expirou a {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nenhum resultado encontrado",
             "NO_SEARCH_RESULTS": "Não foi encontrado nada. Tenta alterar os termos da pesquisa."

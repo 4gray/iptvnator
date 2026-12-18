@@ -1782,6 +1782,34 @@
             "HOME": "首页",
             "DELETE": "删除"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "无信号",
+                "TITLE": "{{name}} 没有响应",
+                "DESCRIPTION": "源没有响应。它可能暂时无法访问，或者服务器地址已更改。IPTVnator 会在后台继续尝试。"
+            },
+            "OFF_AIR": {
+                "PLATE": "停播",
+                "TITLE": "你的 {{name}} 订阅已结束",
+                "DESCRIPTION": "提供商表示此账户已过期。请在提供商处续费，然后再次检查。如果你收到了新的登录信息，请更新登录。"
+            },
+            "SCRAMBLED": {
+                "PLATE": "已加扰",
+                "TITLE": "{{name}} 拒绝了登录",
+                "DESCRIPTION": "提供商已停用此账户，或者用户名或密码已不匹配。请检查登录信息，或询问提供商账户是否有效。"
+            },
+            "INTERFERENCE": {
+                "PLATE": "信号干扰",
+                "TITLE": "{{name}} 返回了错误",
+                "DESCRIPTION": "源有响应，但返回的不是 IPTVnator 能读取的目录。请重试。如果问题持续，请检查源设置。"
+            },
+            "UPDATE_LOGIN": "更新登录",
+            "CHECK_AGAIN": "再次检查",
+            "SWITCH_SOURCE": "切换源",
+            "MORE": "更多操作",
+            "NEXT_TRY": "{{time}} 后重试",
+            "EXPIRED_ON": "已于 {{date}} 过期"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "未找到结果",
             "NO_SEARCH_RESULTS": "未找到任何内容，请尝试更改搜索条件"

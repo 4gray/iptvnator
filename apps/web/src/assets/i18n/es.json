@@ -1782,6 +1782,34 @@
             "HOME": "Hogar",
             "DELETE": "Borrar"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Sin señal",
+                "TITLE": "{{name}} no responde",
+                "DESCRIPTION": "La fuente no respondió. Puede que esté caída un momento o que haya cambiado la dirección del servidor. IPTVnator sigue intentándolo en segundo plano."
+            },
+            "OFF_AIR": {
+                "PLATE": "Fuera del aire",
+                "TITLE": "Tu suscripción a {{name}} ha terminado",
+                "DESCRIPTION": "El proveedor indica que esta cuenta ha caducado. Renuévala con él y vuelve a comprobar. Si te dieron nuevos datos de acceso, actualiza el inicio de sesión."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Codificado",
+                "TITLE": "{{name}} no aceptó el inicio de sesión",
+                "DESCRIPTION": "El proveedor desactivó esta cuenta o el usuario o la contraseña ya no coinciden. Revisa el inicio de sesión o pregunta al proveedor si la cuenta está activa."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interferencias",
+                "TITLE": "{{name}} devolvió un error",
+                "DESCRIPTION": "La fuente respondió, pero no con un catálogo que IPTVnator pueda leer. Inténtalo de nuevo. Si sigue pasando, revisa los ajustes de la fuente."
+            },
+            "UPDATE_LOGIN": "Actualizar acceso",
+            "CHECK_AGAIN": "Comprobar de nuevo",
+            "SWITCH_SOURCE": "Cambiar de fuente",
+            "MORE": "Más acciones",
+            "NEXT_TRY": "Próximo intento en {{time}}",
+            "EXPIRED_ON": "Caducó el {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "No se encontraron resultados",
             "NO_SEARCH_RESULTS": "No se encontró nada. Prueba a cambiar la búsqueda."

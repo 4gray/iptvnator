@@ -1782,6 +1782,34 @@
             "HOME": "Kezdőlap",
             "DELETE": "Törlés"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Nincs jel",
+                "TITLE": "{{name}} nem válaszol",
+                "DESCRIPTION": "A forrás nem válaszolt. Lehet, hogy átmenetileg nem elérhető, vagy megváltozott a szerver címe. Az IPTVnator a háttérben tovább próbálkozik."
+            },
+            "OFF_AIR": {
+                "PLATE": "Adásszünet",
+                "TITLE": "A(z) {{name}} előfizetésed lejárt",
+                "DESCRIPTION": "A szolgáltató szerint ez a fiók lejárt. Hosszabbítsd meg náluk, majd ellenőrizd újra. Ha új belépési adatokat kaptál, frissítsd a belépést."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Kódolt",
+                "TITLE": "{{name}} nem fogadta el a belépést",
+                "DESCRIPTION": "A szolgáltató kikapcsolta ezt a fiókot, vagy a felhasználónév vagy a jelszó már nem egyezik. Ellenőrizd a belépést, vagy kérdezd meg a szolgáltatót, hogy aktív-e a fiók."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interferencia",
+                "TITLE": "{{name}} hibát küldött vissza",
+                "DESCRIPTION": "A forrás válaszolt, de nem olyan katalógussal, amit az IPTVnator olvasni tud. Próbáld újra. Ha ismétlődik, ellenőrizd a forrás beállításait."
+            },
+            "UPDATE_LOGIN": "Belépés frissítése",
+            "CHECK_AGAIN": "Újraellenőrzés",
+            "SWITCH_SOURCE": "Forrásváltás",
+            "MORE": "További műveletek",
+            "NEXT_TRY": "Következő próba: {{time}}",
+            "EXPIRED_ON": "Lejárt: {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nincs találat",
             "NO_SEARCH_RESULTS": "Nincs találat. Próbálja módosítani a keresést."
