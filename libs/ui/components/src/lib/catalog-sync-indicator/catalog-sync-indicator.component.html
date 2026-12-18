@@ -4,6 +4,7 @@
     mat-icon-button
     cdkOverlayOrigin
     #trigger="cdkOverlayOrigin"
+    #triggerButton
     data-test-id="catalog-sync-indicator"
     aria-haspopup="dialog"
     [class.is-open]="isOpen()"
@@ -41,13 +42,17 @@
     cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
     [cdkConnectedOverlayPositions]="overlayPositions"
     [cdkConnectedOverlayViewportMargin]="12"
+    (attach)="focusPanel()"
     (backdropClick)="close()"
     (detach)="close()"
     (overlayKeydown)="onOverlayKeydown($event)"
 >
     <div
+        #panel
         class="catalog-sync__panel"
         role="dialog"
+        tabindex="-1"
+        cdkTrapFocus
         data-test-id="catalog-sync-panel"
         [attr.aria-label]="view().title"
     >

@@ -113,6 +113,33 @@ describe('CatalogSyncIndicatorComponent', () => {
         expect(panel()).toBeNull();
     });
 
+    it('moves focus into the panel and back to the trigger on close', async () => {
+        trigger().focus();
+        trigger().click();
+        fixture.detectChanges();
+        await Promise.resolve();
+        expect(document.activeElement).toBe(panel());
+
+        panel()?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+        );
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(trigger());
+    });
+
+    it('renders no action when the view offers none', () => {
+        fixture.componentRef.setInput('view', {
+            ...view,
+            actionLabel: undefined,
+        });
+        trigger().click();
+        fixture.detectChanges();
+
+        expect(
+            overlay.querySelector('[data-test-id="catalog-sync-action"]')
+        ).toBeNull();
+    });
+
     it('emits the action and disables it on request', () => {
         const requested = jest.fn();
         fixture.componentInstance.actionRequested.subscribe(requested);

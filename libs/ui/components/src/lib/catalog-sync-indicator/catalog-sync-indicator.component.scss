@@ -35,7 +35,7 @@
 .catalog-sync__panel {
     width: 320px;
     max-width: calc(100vw - 24px);
-    padding: 14px 16px 12px;
+    padding: var(--app-space-3) var(--app-space-4);
     border: 1px solid var(--app-widget-border, var(--app-separator));
     border-radius: 14px;
     // Opaque: a CDK overlay floats over arbitrary page content.
@@ -54,14 +54,14 @@
 }
 
 .catalog-sync__status {
-    margin: 2px 0 10px;
+    margin: var(--app-space-0-5) 0 var(--app-space-2-5);
     font-size: var(--app-text-xs, 0.75rem);
     color: color-mix(in srgb, var(--app-on-surface) 70%, transparent);
 }
 
 .catalog-sync__rows {
     display: grid;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -71,7 +71,7 @@
     display: grid;
     grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-height: 28px;
     font-size: var(--app-text-sm, 0.8125rem);
 }
@@ -101,7 +101,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px;
+    gap: var(--app-space-1);
     min-width: 96px;
     font-size: var(--app-text-xs, 0.75rem);
     font-variant-numeric: tabular-nums;
@@ -122,14 +122,14 @@
 .catalog-sync__footer {
     display: flex;
     justify-content: flex-end;
-    margin-top: 10px;
-    padding-top: 10px;
+    margin-top: var(--app-space-2-5);
+    padding-top: var(--app-space-2-5);
     border-top: 1px solid var(--app-separator);
 }
 
 .catalog-sync__action {
     min-height: 28px;
-    padding: 0 12px;
+    padding: 0 var(--app-space-3);
     border: 0;
     border-radius: 8px;
     background: var(--app-hover-overlay);

@@ -1,3 +1,4 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import {
     CdkConnectedOverlay,
     CdkOverlayOrigin,
@@ -7,9 +8,11 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    ElementRef,
     input,
     output,
     signal,
+    viewChild,
 } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
@@ -58,6 +61,7 @@ const UNKNOWN_PROGRESS_PERCENT = 12;
     imports: [
         CdkConnectedOverlay,
         CdkOverlayOrigin,
+        CdkTrapFocus,
         MatIcon,
         MatIconButton,
         MatTooltip,
@@ -69,6 +73,12 @@ const UNKNOWN_PROGRESS_PERCENT = 12;
 export class CatalogSyncIndicatorComponent {
     readonly view = input.required<CatalogSyncView>();
     readonly actionRequested = output<void>();
+
+    // `read`: the button also carries MatIconButton, the default match.
+    private readonly triggerButton = viewChild.required('triggerButton', {
+        read: ElementRef<HTMLElement>,
+    });
+    private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
     protected readonly isOpen = signal(false);
     protected readonly ringRadius = RING_RADIUS;
@@ -99,8 +109,23 @@ export class CatalogSyncIndicatorComponent {
         this.isOpen.update((open) => !open);
     }
 
+    /** Moves keyboard focus into the dialog once the overlay attaches. */
+    protected focusPanel(): void {
+        queueMicrotask(() => this.panel()?.nativeElement.focus());
+    }
+
     protected close(): void {
+        if (!this.isOpen()) {
+            return;
+        }
+        // Read before the overlay detaches and takes the focused node away.
+        const hadFocus = this.panel()?.nativeElement.contains(
+            document.activeElement
+        );
         this.isOpen.set(false);
+        if (hadFocus) {
+            this.triggerButton().nativeElement.focus();
+        }
     }
 
     protected onOverlayKeydown(event: KeyboardEvent): void {

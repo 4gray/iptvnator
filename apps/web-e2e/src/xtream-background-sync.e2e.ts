@@ -87,7 +87,8 @@ test('@pwa @xtream opens the first section while the other types still import', 
 
     // The section that is still importing waits behind an overlay that
     // leaves the rail and header reachable.
-    await page.goto(page.url().replace(/\/live(?:\/.*)?$/, '/series'));
+    await page.getByRole('link', { name: /^series$/i }).click();
+    await expect(page).toHaveURL(/\/series(?:[/?#]|$)/);
     await expect(overlay).toBeVisible();
     await expect(indicator).toBeVisible();
     await page.screenshot({

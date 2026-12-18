@@ -323,6 +323,20 @@ describe('WorkspaceShellXtreamImportService', () => {
                 ).toEqual(['live']);
             });
 
+            it('offers no stop action where the import cannot be stopped', () => {
+                runtime.isElectron = false;
+                try {
+                    activeImportSessionId.set('session-1');
+                    isImporting.set(true);
+
+                    const view = service.catalogSyncView();
+                    expect(view?.rows).toHaveLength(3);
+                    expect(view?.actionLabel).toBeUndefined();
+                } finally {
+                    runtime.isElectron = true;
+                }
+            });
+
             it('is hidden during refresh preparation and disables a pending stop', () => {
                 activeImportSessionId.set('session-1');
                 isImporting.set(true);

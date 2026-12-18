@@ -89,11 +89,17 @@ export function buildXtreamCatalogSyncView(
         ariaLabel: translate('WORKSPACE.SHELL.CATALOG_SYNC_ARIA', { percent }),
         percent,
         rows,
-        actionLabel: translate(
-            input.cancelling
-                ? 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCELLING'
-                : 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL'
-        ),
-        actionDisabled: !input.canCancel,
+        // The browser build cannot stop an import, so it gets no action; a
+        // stop already in progress keeps its disabled button.
+        ...(input.canCancel || input.cancelling
+            ? {
+                  actionLabel: translate(
+                      input.cancelling
+                          ? 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCELLING'
+                          : 'WORKSPACE.SHELL.XTREAM_IMPORT_CANCEL'
+                  ),
+                  actionDisabled: !input.canCancel,
+              }
+            : {}),
     };
 }
