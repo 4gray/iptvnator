@@ -66,10 +66,10 @@
         border-color: var(--app-muted-color);
     }
 
-    // Keyboard and pointer focus both ring the box: a text field takes
-    // `:focus-visible` on a click too, and typing needs to see where it goes.
+    // A text field takes `:focus-visible` on a click too, since typing
+    // needs to see where it goes; a select rings for the keyboard only.
     &:has(.app-field__control:focus-visible),
-    &:has(.mat-mdc-select:focus) {
+    &:has(.mat-mdc-select:focus-visible) {
         @include focus-ring.focus-ring-declarations;
     }
 
