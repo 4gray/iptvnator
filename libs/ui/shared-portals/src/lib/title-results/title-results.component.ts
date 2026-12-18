@@ -14,7 +14,8 @@ import { ActorCrewJob } from '@iptvnator/shared/tmdb-runtime';
 /**
  * One entry of the shared title-results grid (actor filmography, Discover
  * results). `available` marks a confident catalog match (direct
- * navigation); the rest open the portal search prefilled with the title.
+ * navigation); the rest open a search prefilled with the title: the
+ * portal's own in "This portal", the global search in "All portals".
  */
 export interface TitleResultItem {
     tmdbId: number;

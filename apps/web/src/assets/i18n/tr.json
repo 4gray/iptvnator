@@ -1585,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "Bu filtre için sonuç bulunamadı",
         "ACTOR_IN_LIBRARY": "Kitaplığınızda mevcut",
         "ACTOR_SEARCH_IN_PORTAL": "Bu kaynakta ara",
+        "ACTOR_SEARCH_EVERYWHERE": "Tüm kaynaklarda ara",
         "ACTOR_BORN": "Doğum",
         "ACTOR_DIED": "Vefat",
         "DISCOVER_TITLE": "Keşfet",

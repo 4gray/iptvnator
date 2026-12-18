@@ -1585,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "このフィルターに一致するものはありません",
         "ACTOR_IN_LIBRARY": "ライブラリにあり",
         "ACTOR_SEARCH_IN_PORTAL": "このソース内を検索",
+        "ACTOR_SEARCH_EVERYWHERE": "すべてのソースで検索",
         "ACTOR_BORN": "生年月日",
         "ACTOR_DIED": "死去",
         "DISCOVER_TITLE": "発見",

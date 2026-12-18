@@ -1585,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "此篩選條件下沒有結果",
         "ACTOR_IN_LIBRARY": "已在您的媒體庫中",
         "ACTOR_SEARCH_IN_PORTAL": "在此來源中搜尋",
+        "ACTOR_SEARCH_EVERYWHERE": "在所有來源中搜尋",
         "ACTOR_BORN": "出生:",
         "ACTOR_DIED": "逝世",
         "DISCOVER_TITLE": "探索",

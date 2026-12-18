@@ -51,7 +51,9 @@ export interface TitleScopeStateDeps<T extends ScopedTitle> {
 /**
  * The "This portal" / "All portals" scope shared by the Discover and Actor
  * routes: availability per title, the Electron-only match against every
- * imported Xtream playlist, and where a click navigates. Call it in an
+ * imported Xtream playlist, and where a click navigates. In "All portals"
+ * a title without a local hit opens the global search, which also asks
+ * every Stalker portal live. Call it in an
  * injection context.
  */
 export function createTitleScopeState<T extends ScopedTitle>(
@@ -144,6 +146,16 @@ export function createTitleScopeState<T extends ScopedTitle>(
         );
     };
 
+    // "All portals" matches only the local Xtream catalog; Stalker portals
+    // are server-paginated and never land in it. The global search route
+    // queries them live, so a title without a local hit goes there rather
+    // than to the current portal alone.
+    const openGlobalSearch = (title: string): void => {
+        void router.navigate(['/workspace/search'], {
+            queryParams: { q: title },
+        });
+    };
+
     return {
         items,
         scope: scope.asReadonly(),
@@ -197,6 +209,10 @@ export function createTitleScopeState<T extends ScopedTitle>(
                     portalMatch.categoryId,
                     portalMatch.id,
                 ]);
+                return;
+            }
+            if (scope() === 'global') {
+                openGlobalSearch(item.title);
                 return;
             }
             openPortalSearch(item.title);

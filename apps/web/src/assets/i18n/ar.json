@@ -1585,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "لا توجد نتائج لهذا الفلتر",
         "ACTOR_IN_LIBRARY": "متوفر في مكتبتك",
         "ACTOR_SEARCH_IN_PORTAL": "البحث في هذا المصدر",
+        "ACTOR_SEARCH_EVERYWHERE": "البحث في كل المصادر",
         "ACTOR_BORN": "تاريخ الميلاد",
         "ACTOR_DIED": "توفي",
         "DISCOVER_TITLE": "استكشاف",
