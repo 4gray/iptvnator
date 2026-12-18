@@ -207,7 +207,9 @@ describe('withPortal', () => {
             expect.objectContaining({
                 userAgent:
                     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            })
+            }),
+            // The source's own screen reports a failure; no toast on top.
+            { suppressErrorLog: true }
         );
         expect(store.portalStatus()).toBe('active');
     });

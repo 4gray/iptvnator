@@ -45,6 +45,14 @@ const initialPortalState: PortalState = {
     portalExpiresAtSeconds: null,
 };
 
+/**
+ * Account info without an error toast: a failed status check is shown by the
+ * source's own screen (No signal), not by a toast on top of it.
+ */
+function quiet(apiService: XtreamApiService, credentials: XtreamCredentials) {
+    return apiService.getAccountInfo(credentials, { suppressErrorLog: true });
+}
+
 type AccountInfoResponse = Awaited<
     ReturnType<XtreamApiService['getAccountInfo']>
 >;
@@ -204,8 +212,7 @@ export function withPortal() {
                     };
 
                     try {
-                        const response =
-                            await apiService.getAccountInfo(credentials);
+                        const response = await quiet(apiService, credentials);
                         const portalStatus =
                             resolveXtreamPortalStatus(response);
                         // A response without a usable clock keeps whatever

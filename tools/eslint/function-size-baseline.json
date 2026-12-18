@@ -689,8 +689,8 @@
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.ts": {
         "max-lines-per-function": {
-            "Arrow function": [157],
-            "Function 'withPortal'": [163]
+            "Arrow function": [156],
+            "Function 'withPortal'": [162]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {
