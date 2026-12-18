@@ -222,6 +222,20 @@ describe('XtreamCatalogFacadeService', () => {
         expect(service.appendError()).toBe(false);
     });
 
+    it('drops a requested order its navigation never used', () => {
+        localStorage.setItem('xtream-category-sort-mode', 'name-asc');
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        TestBed.inject(XtreamCatalogSortOverride).request('date-desc');
+        now.mockReturnValue(60_000);
+
+        service.initialize('42');
+
+        expect(xtreamStore.setContentSortMode).toHaveBeenLastCalledWith(
+            'name-asc'
+        );
+        now.mockRestore();
+    });
+
     it('opens once in a requested order without saving it', () => {
         localStorage.setItem('xtream-category-sort-mode', 'name-asc');
         TestBed.inject(XtreamCatalogSortOverride).request('date-desc');
