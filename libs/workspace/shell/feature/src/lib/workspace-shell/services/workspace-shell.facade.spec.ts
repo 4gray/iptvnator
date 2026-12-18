@@ -53,16 +53,10 @@ class MockXtreamStore {
     readonly contentInitBlockReason = signal(null);
     readonly isSourceSignalBlocked = signal(false);
     readonly activeImportSessionId = signal<string | null>(null);
-    readonly contentLoadStateByType = signal({
-        live: 'loading',
-        vod: 'loading',
-        series: 'loading',
-    });
+    readonly contentLoadStateByType = signal<Record<string, string>>({});
     readonly currentPlaylist = signal<unknown>(null);
     readonly currentImportPhase = signal<string | null>(null);
-    readonly activeImportContentType = signal<'live' | 'vod' | 'series' | null>(
-        null
-    );
+    readonly activeImportContentType = signal<string | null>(null);
     readonly activeImportCurrentCount = signal(0);
     readonly activeImportTotalCount = signal(0);
     readonly getImportCount = signal(0);
