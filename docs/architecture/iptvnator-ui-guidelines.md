@@ -1863,6 +1863,37 @@ vocabulary, so a field reads the same wherever it appears:
   outcomes that close the dialog. `add-source-forms.e2e.ts` in `web-e2e`
   covers the shared labels, the toggle and the URL errors.
 
+### Compact field
+
+The maintainer chose `app-field` over a denser `mat-form-field` (December
+2026). It is in use on the Xtream form of the Add source dialog and on
+Settings > Connectivity; new text inputs and textareas use it, and the other
+forms move to it one surface at a time. Until a form moves it keeps
+`mat-form-field`.
+
+- `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
+  (`@iptvnator/ui/components/form-field`). `formControlName`,
+  `[formControl]` and `ngModel` bind the native element directly; there is
+  no ControlValueAccessor. Inputs: `label`, `hint`, `error`. Slots:
+  `appFieldPrefix` and `appFieldSuffix` inside the box (the password toggle
+  as a `mat-icon-button`, a Browse `mat-button`).
+- The label sits above a 36px box (44px with 16px text on a coarse
+  pointer, so iOS does not zoom); a textarea starts at about four lines and
+  resizes vertically. Hint or error sit 4px under the box.
+- Accessibility replaces what `mat-form-field` did: the label's `for`,
+  `aria-describedby` with the hint or the error, `aria-invalid`,
+  `aria-required` and an `aria-hidden` required marker, and a polite live
+  region for the message. The error shows when the injected Material
+  `ErrorStateMatcher` says so, as in `mat-form-field`: by default invalid
+  and touched, or its form submitted; Settings provides a per-field policy.
+- No fill; the boundary is `--app-muted-color` at 78%, which
+  `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
+  every preset. Focus rings the box with `--app-focus-ring`.
+- A `mat-select` keeps its behaviour: put its `mat-form-field` inside
+  `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
+- Short related fields share a row in `.app-field-row` (two columns of at
+  least 14rem, one column when narrower).
+
 ## Translated Text
 
 The UI language can change while views stay mounted: Settings → Language

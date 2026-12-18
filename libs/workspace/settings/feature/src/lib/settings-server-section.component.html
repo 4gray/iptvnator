@@ -213,15 +213,27 @@
                         [class.server-connect-form]="!library"
                     >
                         @if (showSourceForm) {
-                            <mat-form-field appearance="outline">
-                                <mat-label>{{
+                            <app-field
+                                [label]="
                                     (library
                                         ? 'SETTINGS.ANDROID_LIBRARY_ADDRESS'
                                         : 'SOURCE_SYNC.URL'
                                     ) | translate
-                                }}</mat-label>
+                                "
+                                [hint]="
+                                    library
+                                        ? null
+                                        : ('SOURCE_SYNC.URL_HINT'
+                                          | translate
+                                              : {
+                                                    example:
+                                                        'http://library.example:4333',
+                                                })
+                                "
+                                [error]="'SOURCE_SYNC.URL_INVALID' | translate"
+                            >
                                 <input
-                                    matInput
+                                    appFieldControl
                                     name="sourceServerUrl"
                                     type="url"
                                     [formControl]="urlControl"
@@ -234,31 +246,30 @@
                                     autocomplete="url"
                                     data-test-id="source-server-url"
                                 />
-                                @if (!library) {
-                                    <mat-hint>{{
-                                        'SOURCE_SYNC.URL_HINT'
-                                            | translate
-                                                : {
-                                                      example:
-                                                          'http://library.example:4333',
-                                                  }
-                                    }}</mat-hint>
-                                }
-                                <mat-error>{{
-                                    'SOURCE_SYNC.URL_INVALID' | translate
-                                }}</mat-error>
-                            </mat-form-field>
+                            </app-field>
                         }
                         @if (showSourceCredentials) {
-                            <mat-form-field appearance="outline">
-                                <mat-label>{{
+                            <app-field
+                                [label]="
                                     (library
                                         ? 'SERVER_STORAGE.SIGN_IN_TOKEN_LABEL'
                                         : 'SOURCE_SYNC.TOKEN'
                                     ) | translate
-                                }}</mat-label>
+                                "
+                                [hint]="
+                                    !library ||
+                                    (isSavedServer() &&
+                                        savedConnection()?.hasToken)
+                                        ? ((isSavedServer() &&
+                                          savedConnection()?.hasToken
+                                              ? 'SOURCE_SYNC.SAVED_TOKEN'
+                                              : 'SOURCE_SYNC.TOKEN_HINT'
+                                          ) | translate)
+                                        : null
+                                "
+                            >
                                 <input
-                                    matInput
+                                    appFieldControl
                                     name="sourceServerToken"
                                     type="password"
                                     [(ngModel)]="token"
@@ -267,20 +278,7 @@
                                     [readOnly]="busy()"
                                     data-test-id="source-server-token"
                                 />
-                                @if (
-                                    !library ||
-                                    (isSavedServer() &&
-                                        savedConnection()?.hasToken)
-                                ) {
-                                    <mat-hint>{{
-                                        (isSavedServer() &&
-                                        savedConnection()?.hasToken
-                                            ? 'SOURCE_SYNC.SAVED_TOKEN'
-                                            : 'SOURCE_SYNC.TOKEN_HINT'
-                                        ) | translate
-                                    }}</mat-hint>
-                                }
-                            </mat-form-field>
+                            </app-field>
                         }
                         <div class="inline-actions">
                             @if (showSourceForm && !library) {
@@ -429,20 +427,21 @@
                         <div
                             class="setting-item__control setting-item__control--stack"
                         >
-                            <mat-form-field appearance="outline">
-                                <mat-label>{{
+                            <app-field
+                                [label]="
                                     'SETTINGS.ANDROID_APPROVAL_ADDRESS'
                                         | translate
-                                }}</mat-label>
+                                "
+                            >
                                 <input
-                                    matInput
+                                    appFieldControl
                                     type="url"
                                     autocomplete="url"
                                     [readOnly]="busy()"
                                     [(ngModel)]="approvalAddress"
                                     [ngModelOptions]="{ standalone: true }"
                                 />
-                            </mat-form-field>
+                            </app-field>
                             <div class="inline-actions">
                                 <button
                                     type="button"

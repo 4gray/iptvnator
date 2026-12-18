@@ -61,6 +61,13 @@
     flex-wrap: wrap;
 }
 
+// Compact fields (`app-field`) take the full width of a stacked
+// control, as the Material fields they replace did; the stack itself aligns
+// its buttons to the end.
+.setting-item__control--stack > :is(.app-field, .app-field-row) {
+    align-self: stretch;
+}
+
 // Server address and access token share a row; the restart note sits
 // beside the Connect button instead of in a row of its own.
 .server-connect-form {

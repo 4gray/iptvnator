@@ -202,6 +202,9 @@
             "@iptvnator/ui/components/external-playback-dock": [
                 "libs/ui/components/src/lib/external-playback-dock/external-playback-dock.component.ts"
             ],
+            "@iptvnator/ui/components/form-field": [
+                "libs/ui/components/src/lib/form-field/index.ts"
+            ],
             "@iptvnator/ui/components/form-field-defaults": [
                 "libs/ui/components/src/lib/form-field-defaults/form-field-defaults.ts"
             ],
