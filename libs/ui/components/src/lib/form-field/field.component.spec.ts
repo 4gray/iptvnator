@@ -91,7 +91,8 @@ describe('FieldComponent', () => {
 
         expect(label.getAttribute('for')).toBe('serverUrl');
         expect(input.id).toBe('serverUrl');
-        expect(label.textContent).toContain('Server URL');
+        // The asterisk is CSS-only: exact label lookups keep matching.
+        expect(label.textContent?.trim()).toBe('Server URL');
         expect(
             label
                 .querySelector('.app-field__required')

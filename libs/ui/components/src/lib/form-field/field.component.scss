@@ -43,6 +43,12 @@
 .app-field__required {
     margin-inline-start: var(--app-space-0-5);
     color: var(--app-muted-color);
+
+    // Drawn by CSS, as Material does, so the asterisk stays out of the
+    // label's text: an exact `getByLabel('Password')` still matches.
+    &::after {
+        content: '*';
+    }
 }
 
 .app-field__box {
@@ -258,8 +264,9 @@ textarea.app-field__control {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
     column-gap: var(--app-space-3);
     // Fields that wrap onto a new line keep the form's 12px apart; the last
-    // line's spacing is taken back so the row ends where a field would.
-    margin-block-end: calc(-1 * var(--app-space-3));
+    // line's spacing is taken back so the row ends where a field would
+    // (12px minus 24px: a negative step written in tokens only).
+    margin-block-end: calc(var(--app-space-3) - var(--app-space-6));
 
     // Label, box and message share rows across the columns, so a label that
     // wraps to two lines keeps both boxes level.
