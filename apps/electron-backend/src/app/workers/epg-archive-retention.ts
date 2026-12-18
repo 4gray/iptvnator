@@ -1,4 +1,8 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import {
+    normalizeEpgName,
+    normalizeEpgNameFlexibly,
+} from '@iptvnator/shared/interfaces';
 import { getM3uArchiveDays } from '@iptvnator/shared/m3u-utils';
 
 /** Keep the fixed fallback small, but allow provider archives up to one month. */
@@ -73,11 +77,19 @@ interface SourceChannelDirectory {
     lookupKeys: ReadonlySet<string>;
 }
 
+function lookupForms(key: string): string[] {
+    return [
+        key,
+        key.toLowerCase(),
+        normalizeEpgName(key),
+        normalizeEpgNameFlexibly(key),
+    ].filter(Boolean);
+}
+
 function addLookupKey(keys: Set<string>, value: unknown): void {
     const key = text(value);
     if (!key) return;
-    keys.add(key);
-    keys.add(key.toLowerCase());
+    for (const form of lookupForms(key)) keys.add(form);
 }
 
 function sourceChannelDirectory(
@@ -128,9 +140,8 @@ function matchesSourceLookup(
     keys: readonly string[],
     sourceLookupKeys: ReadonlySet<string>
 ): boolean {
-    return keys.some(
-        (key) =>
-            sourceLookupKeys.has(key) || sourceLookupKeys.has(key.toLowerCase())
+    return keys.some((key) =>
+        lookupForms(key).some((form) => sourceLookupKeys.has(form))
     );
 }
 

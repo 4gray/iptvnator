@@ -182,7 +182,7 @@ export function runEpgArchiveRetentionScenario(): EpgArchiveRetentionResult {
         insertContent.run('Xtream Huge Archive', 'xtream-huge', 1, 45, 102);
         insertContent.run('Xtream Manual Archive', 'not-in-feed', 1, 20, 103);
         insertContent.run('Xtream Short Archive', 'xtream-short', 1, 5, 104);
-        insertContent.run('Xtream Name Fallback', '', 1, 16, 105);
+        insertContent.run('Xtream Name Fallback HD', '', 1, 16, 105);
         insertContent.run(
             'Xtream Disabled Archive',
             'xtream-disabled',
