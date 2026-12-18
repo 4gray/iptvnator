@@ -63,6 +63,19 @@ class NgModelHost {
     busy = false;
 }
 
+@Component({
+    imports: [FieldComponent, FieldControlDirective],
+    template: `
+        <app-field label="Search">
+            <input appFieldControl id="plain" />
+        </app-field>
+        <app-field label="Audio track">
+            <div class="mat-mdc-select" tabindex="0"></div>
+        </app-field>
+    `,
+})
+class UnboundHost {}
+
 function setup<T>(host: new () => T) {
     const fixture = TestBed.createComponent(host);
     fixture.detectChanges();
@@ -200,5 +213,26 @@ describe('FieldComponent', () => {
             'INPUT',
             'BUTTON',
         ]);
+    });
+
+    it('labels a control that no form directive binds', () => {
+        const { root } = setup(UnboundHost);
+        const input = root.querySelector('#plain') as HTMLInputElement;
+        const label = root.querySelector('label') as HTMLLabelElement;
+
+        label.click();
+        expect(label.getAttribute('for')).toBe('plain');
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(input.hasAttribute('aria-required')).toBe(false);
+    });
+
+    it('focuses a projected select from its label', () => {
+        const { root } = setup(UnboundHost);
+        const label = root.querySelectorAll('label')[1];
+        const select = root.querySelector('.mat-mdc-select') as HTMLElement;
+
+        expect(label.hasAttribute('for')).toBe(false);
+        label.click();
+        expect(document.activeElement).toBe(select);
     });
 });
