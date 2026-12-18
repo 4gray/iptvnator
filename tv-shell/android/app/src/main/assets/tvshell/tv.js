@@ -327,11 +327,24 @@
         return majorAxisDistance(dir, src, r1) < majorAxisDistanceToFarEdge(dir, src, r2);
     }
 
+    /** src covers r across its whole width (a full-width field above a row of half-width ones). */
+    function spans(src, r) {
+        return r.left >= src.left - 1 && r.right <= src.right + 1;
+    }
+
     function isBetterCandidate(dir, src, r1, r2) {
         if (!isCandidate(src, r1, dir)) return false;
         if (!isCandidate(src, r2, dir)) return true;
         if (beamBeats(dir, src, r1, r2)) return true;
         if (beamBeats(dir, src, r2, r1)) return false;
+        // Up/Down from a wide control into a row it spans (Username | Password under the
+        // full-width Server URL): the row is entered at its first item, in reading order,
+        // not at the one whose centre happens to sit nearer the middle.
+        if ((dir === 'up' || dir === 'down') && spans(src, r1) && spans(src, r2) &&
+            Math.abs(majorAxisDistance(dir, src, r1) - majorAxisDistance(dir, src, r2)) < 1 &&
+            Math.abs(r1.left - r2.left) >= 1) {
+            return r1.left < r2.left;
+        }
         return weightedDistance(majorAxisDistance(dir, src, r1), minorAxisDistance(dir, src, r1)) <
             weightedDistance(majorAxisDistance(dir, src, r2), minorAxisDistance(dir, src, r2));
     }
