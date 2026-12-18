@@ -7,6 +7,7 @@ import {
     ReactiveFormsModule,
     Validators,
 } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { FieldControlDirective } from './field-control.directive';
 import { FieldComponent } from './field.component';
 
@@ -163,6 +164,41 @@ describe('FieldComponent', () => {
         expect(
             root.querySelector('.app-field__error')?.textContent?.trim()
         ).toBe('Enter a valid address');
+    });
+
+    it('follows an ErrorStateMatcher that the page provides', () => {
+        // Settings shares one form across sections and shows errors per
+        // field, so a save elsewhere must not flag this untouched input.
+        TestBed.overrideComponent(ReactiveHost, {
+            add: {
+                providers: [
+                    {
+                        provide: ErrorStateMatcher,
+                        useValue: {
+                            isErrorState: (
+                                control: {
+                                    invalid: boolean;
+                                    dirty: boolean;
+                                } | null
+                            ) => !!control?.invalid && control.dirty,
+                        },
+                    },
+                ],
+            },
+        });
+        const { fixture, root } = setup(ReactiveHost);
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        (root.querySelector('button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(root.querySelector('.app-field__error')).toBeNull();
+
+        input.value = 'nas';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(root.querySelector('.app-field__error')).not.toBeNull();
     });
 
     it('clears the error when the value becomes valid', () => {

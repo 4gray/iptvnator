@@ -14,6 +14,7 @@ import {
     NgForm,
     Validators,
 } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { merge } from 'rxjs';
 
 let nextId = 0;
@@ -25,9 +26,10 @@ let nextId = 0;
  *
  * It does what `matInput` did for accessibility: an id for the label's
  * `for`, `aria-describedby` with the field's hint or error, `aria-invalid`
- * and `aria-required`. The error shows when Material's default
- * `ErrorStateMatcher` would show it: the control is invalid and touched, or
- * its form was submitted.
+ * and `aria-required`. The error shows when the injected Material
+ * `ErrorStateMatcher` says so, as in `mat-form-field`: by default an invalid
+ * control that is touched or whose form was submitted, and a scoped policy
+ * where a page provides one (Settings shows errors per field).
  */
 @Directive({
     selector: 'input[appFieldControl], textarea[appFieldControl]',
@@ -48,6 +50,7 @@ export class FieldControlDirective implements OnInit {
     private readonly form =
         inject(FormGroupDirective, { optional: true }) ??
         inject(NgForm, { optional: true });
+    private readonly errorStateMatcher = inject(ErrorStateMatcher);
     private readonly ownDescribedBy = inject(
         new HostAttributeToken('aria-describedby'),
         { optional: true }
@@ -76,11 +79,9 @@ export class FieldControlDirective implements OnInit {
 
     readonly errorShown = computed(() => {
         this.revision();
-        const control = this.ngControl?.control;
+        const control = this.ngControl?.control ?? null;
         return (
-            !!control &&
-            control.invalid &&
-            (control.touched || !!this.form?.submitted)
+            !!control && this.errorStateMatcher.isErrorState(control, this.form)
         );
     });
 
