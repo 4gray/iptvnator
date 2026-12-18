@@ -48,6 +48,59 @@ describe('Stalker source health', () => {
             })
         );
     });
+    it('uses a successful catalog response when account info is unsupported', async () => {
+        request
+            .mockRejectedValueOnce(new Error('HTTP Error 404: Not Found'))
+            .mockResolvedValueOnce({ js: [] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'active',
+            reason: 'available',
+        });
+        expect(request).toHaveBeenNthCalledWith(
+            2,
+            'STALKER_REQUEST',
+            expect.objectContaining({
+                params: expect.objectContaining({
+                    type: 'itv',
+                    action: 'get_genres',
+                }),
+            })
+        );
+    });
+    it('uses the catalog when a simple portal returns an empty account-info body', async () => {
+        request
+            .mockResolvedValueOnce('')
+            .mockResolvedValueOnce({ js: [{ id: '1', title: 'News' }] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'active',
+            reason: 'available',
+        });
+        expect(request).toHaveBeenCalledTimes(2);
+    });
+    it('does not replace explicit authentication failures with catalog success', async () => {
+        request
+            .mockResolvedValueOnce({ js: 'Authorization failed.' })
+            .mockResolvedValueOnce({ js: [] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'inactive',
+            reason: 'auth',
+        });
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+    it('does not replace HTTP authentication failures with catalog success', async () => {
+        request
+            .mockRejectedValueOnce(new Error('HTTP Error 401: Unauthorized'))
+            .mockResolvedValueOnce({ js: [] });
+
+        await expect(service.check(simple, context())).resolves.toMatchObject({
+            state: 'inactive',
+            reason: 'auth',
+        });
+        expect(request).toHaveBeenCalledTimes(1);
+    });
     it('checks the token mode a catalog repair proved for a stale token-free row', async () => {
         applyOverride.mockImplementation((playlist: PlaylistMeta) => ({
             ...playlist,

@@ -1488,11 +1488,16 @@ refusing stream origins:
 - **MPV/VLC:** a launched player cannot be redirected, so `OPEN_MPV_PLAYER` /
   `OPEN_VLC_PLAYER` call `adaptExternalStreamUserAgent()` before the player
   session begins (no Stop can interleave). A known refusing origin gets the
-  short UA at once; otherwise one ranged probe (`Range: bytes=0-0`, 3 s
+  short UA at once; otherwise one ranged probe (`Range: bytes=0-0`, 2 s
   timeout, otherwise the player's own headers) checks for the 401 and a
-  second confirms the short UA. Only QtEmbedded UAs — portal-owned streams,
-  whose credentials may go to that host anyway — are probed; `play_token` must
-  tolerate the extra request, which holds for the panels seen so far.
+  second confirms the short UA. A transient network error, 408, 425, 429, or
+  5xx response is retried once before selecting a UA; persistent transient
+  failures leave the requested UA unchanged. The four possible probes and
+  retry delays fit within the 10 s external-launch confirmation window. Only
+  QtEmbedded UAs — portal-owned streams, whose credentials may go to that host
+  anyway — are probed;
+  `play_token` must tolerate the extra request, which holds for the panels seen
+  so far.
 
 The memory is not persisted: it costs one retry or probe pair per origin and
 process, and a stale persisted choice could break a portal whose servers
@@ -2200,6 +2205,13 @@ reuse `StalkerSessionService.ensureToken` and the existing profile API. Health
 checks never launch endpoint discovery or force renewal of a warm session, but
 they check the mode a completed repair proved (`applyOverride`): a stale
 inventory row must not keep a repaired source "Not responding".
+Some simple panels do not implement `get_main_info`. When that action returns
+an HTTP error or no usable account facts, the health check makes one read-only
+`itv/get_genres` request through the same session-aware router; a valid genre
+response proves reachability, including an empty category list. Explicit
+authentication failures and known disabled/expired account states still take
+precedence, while malformed or auth-required fallback responses remain
+inconclusive.
 Cold authentication retains the shared session slot and its ordinary transport
 lifetime. The health consumer bounds only its own wait; its deadline and closing
 a status surface never cancel or shorten authentication shared with playback.

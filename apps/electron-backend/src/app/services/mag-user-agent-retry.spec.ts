@@ -105,8 +105,10 @@ describe('external player preflight', () => {
     it.each([
         ['the MAG UA works', [200]],
         ['both UAs get 401', [401, 401]],
-        ['the short UA probe fails', [401, 'error']],
-        ['the first probe fails', ['error']],
+        ['the short UA probe remains transient', [401, 'error', 'error']],
+        ['the first probe remains transient', ['error', 'error']],
+        ['the fallback UA remains server-failed', [401, 503, 503]],
+        ['the probe is permanently forbidden', [403]],
     ])('keeps the requested UA when %s', async (_case, answers) => {
         for (const answer of answers) {
             fetchMock.mockImplementationOnce(() =>
@@ -121,6 +123,55 @@ describe('external player preflight', () => {
         ).resolves.toBe(QT_UA);
         expect(fetchMock).toHaveBeenCalledTimes(answers.length);
         expect(selectStreamUserAgent(ORIGIN, QT_UA)).toBe(QT_UA);
+    });
+
+    it('retries a transient initial probe before resolving the accepted UA', async () => {
+        fetchMock
+            .mockRejectedValueOnce(new Error('synthetic network error'))
+            .mockImplementationOnce(() => respond(401))
+            .mockImplementationOnce(() => respond(206));
+
+        await expect(
+            resolveExternalStreamUserAgent(STREAM, QT_UA)
+        ).resolves.toBe(MAG_STREAM_FALLBACK_USER_AGENT);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('retries a transient fallback-UA probe before selecting it', async () => {
+        fetchMock
+            .mockImplementationOnce(() => respond(401))
+            .mockImplementationOnce(() => respond(503))
+            .mockImplementationOnce(() => respond(206));
+
+        await expect(
+            resolveExternalStreamUserAgent(STREAM, QT_UA)
+        ).resolves.toBe(MAG_STREAM_FALLBACK_USER_AGENT);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('finishes the slowest retry sequence before external launch recovery expires', async () => {
+        jest.useFakeTimers();
+        const statuses = [503, 401, 503, 206];
+        fetchMock.mockImplementation(() => {
+            const status = statuses.shift();
+            return new Promise((resolve) =>
+                setTimeout(() => resolve({ status, body: null }), 1900)
+            );
+        });
+
+        try {
+            const startedAt = Date.now();
+            const result = resolveExternalStreamUserAgent(STREAM, QT_UA);
+            for (const delay of [1900, 250, 1900, 1900, 250, 1900]) {
+                await jest.advanceTimersByTimeAsync(delay);
+            }
+
+            await expect(result).resolves.toBe(MAG_STREAM_FALLBACK_USER_AGENT);
+            expect(Date.now() - startedAt).toBeLessThan(10_000);
+            expect(fetchMock).toHaveBeenCalledTimes(4);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it.each([
