@@ -236,6 +236,12 @@ in the overlay chunk. Everything else is lazy by these rules:
   while a runtime template renders `mat-fab` or `mat-mini-fab`, since the
   button import carries the directives either way and the fab tokens alone
   are about 6 KB).
+- **Scripted scrolls.** Browsers glide a `behavior: 'smooth'` scroll even
+  under `prefers-reduced-motion`. Pass `smoothScrollBehavior()` from
+  `@iptvnator/ui/motion` instead; it answers `'auto'` (a jump) there, and
+  ESLint rejects a literal `'smooth'` in production code. The same library
+  has `prefersReducedMotion()` for other scripted motion. The EPG timeline's
+  scroll controller is the one exemption left.
 - **No animations module.** Nothing declares an Angular animation trigger and
   Material 22 animates with CSS, deciding from `prefers-reduced-motion` itself,
   so `app.config.ts` does not call `provideAnimations()`; the Electron
@@ -750,8 +756,9 @@ row under VOD and series covers so the grid shows more rows per screen.
 - **Reveal.** The title is a `.cover-title-overlay` inside the poster
   wrapper: bottom gradient scrim, two clamped lines, 150 ms ease-out
   opacity, shown on `:hover` and `:focus-visible` of the card, none under
-  `prefers-reduced-motion`. It is `aria-hidden`; the card itself carries the
-  accessible name.
+  `prefers-reduced-motion`. It is `aria-hidden`; the cover's `alt` carries
+  the title instead. With titles shown the cover's `alt` is empty, and a
+  catalog card never sets `aria-label`: its content names it.
 - **Pinned caption.** When the item has no cover to identify it — no
   poster URL, or the image failed and the default poster / placeholder is
   showing — the overlay is pinned open (`--pinned`). Both components track
@@ -1239,7 +1246,7 @@ and scroll ownership described below.
 ### Reload with content on screen: non-destructive indicator
 
 A reload of a list that is already rendered (the collection page's
-"This playlist ↔ All playlists" scope switch, a favorites reload) must never
+"This source ↔ All sources" scope switch, a favorites reload) must never
 swap back to the skeleton: that unmounts a playing channel, drops focus from
 the toggle the user just clicked, and flashes on fast IndexedDB/SQLite answers.
 Instead keep everything mounted and layer feedback on top:
@@ -1931,6 +1938,20 @@ named, and text under `aria-hidden="true"` never does.
 `icon-button-names.e2e.ts` in `web-e2e` runs axe's `button-name` rule
 on a channel list, the channel details dialog, Sources, the playlist info
 dialog and an Xtream search.
+
+### Label in name and target size
+
+- A control that shows text has that text in its accessible name (WCAG
+  2.5.3), so speech input can address it. Prefer no `aria-label` at all; when
+  one adds context, it contains the visible text in the same order and not in
+  parentheses, which speech input and axe ignore ("Open command palette, ⌘K").
+- A pointer target is at least 24 × 24px (WCAG 2.5.8). A control drawn
+  smaller includes `hit-area.min-target` (`libs/ui/styles/_hit-area.scss`),
+  which grows the target and not the look. Its container must not clip it:
+  `app-meta-chip` clips the inline axis only.
+
+`control-names-and-targets.e2e.ts` in `web-e2e` checks both on the header, a
+catalog page and the detail hero's links.
 
 ## Phone Layout
 

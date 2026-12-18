@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "再生の進行状況",
             "PART_SEPARATE": "分離",
             "PART_SHARED": "共有(同期オフ)",
-            "HOUSEHOLD_NOTE": "プレイリスト、ソース、設定は全員で共有されます。",
+            "HOUSEHOLD_NOTE": "ソースと設定は全員で共有されます。",
             "KIDS_PARENTAL_NOTE": "この端末にPINがない場合、最初のキッズプロフィールを保存するときにペアレンタルロックのPINを設定します。"
         },
         "STORAGE": {
@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "予告編の音を出す",
             "PROGRESS_RESET": "再生位置をリセットしました",
             "HIDDEN_FROM_CONTINUE_WATCHING": "「続きを見る」から隠しました",
-            "AGE_RATING_UNKNOWN": "年齢区分：データなし",
             "AGE_RATING_PROVIDER": "プロバイダー",
             "AGE_RATING_DESCRIPTION": "年齢区分：{{rating}}。情報源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}}の区分がないため、{{fallback}}の情報を表示しています。",
@@ -2538,8 +2537,8 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、ライブチャンネル、映画、シリーズのお気に入りを集め始められます。",
             "NO_ITEMS_TITLE": "お気に入りはまだありません",
             "NO_ITEMS_BODY": "チャンネル、映画、シリーズのハートアイコンをタップすると、ここに保存できます。",
-            "PLAYLIST_EMPTY_TITLE": "このプレイリストにお気に入りはありません",
-            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストにあるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。",
+            "PLAYLIST_EMPTY_TITLE": "このソースにお気に入りはありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのソースにあるかもしれません。「すべてのソース」に切り替えて確認してください。",
             "UNKNOWN_CHANNEL": "不明なチャンネル",
             "ITEM_ACTIONS": "{{name}} のその他の操作"
         },
@@ -2552,8 +2551,8 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、視聴履歴がここに表示されます。",
             "NO_ITEMS_TITLE": "視聴履歴はまだありません",
             "NO_ITEMS_BODY": "ライブラリ内のコンテンツを視聴し始めると、ここに表示されます。",
-            "PLAYLIST_EMPTY_TITLE": "このプレイリストの視聴履歴はありません",
-            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストに履歴があるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。"
+            "PLAYLIST_EMPTY_TITLE": "このソースの視聴履歴はありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのソースに履歴があるかもしれません。「すべてのソース」に切り替えて確認してください。"
         },
         "SWITCHER": {
             "SEARCH": "ソースを検索…",

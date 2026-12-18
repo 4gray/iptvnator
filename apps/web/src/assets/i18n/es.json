@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Progreso de reproducción",
             "PART_SEPARATE": "Separado",
             "PART_SHARED": "Compartido (sincronización desactivada)",
-            "HOUSEHOLD_NOTE": "Las listas, las fuentes y los ajustes son comunes para todos.",
+            "HOUSEHOLD_NOTE": "Las fuentes y los ajustes son comunes para todos.",
             "KIDS_PARENTAL_NOTE": "El PIN de control parental se define al guardar el primer perfil infantil, si este dispositivo aún no tiene uno."
         },
         "STORAGE": {
@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Activar sonido del tráiler",
             "PROGRESS_RESET": "Progreso restablecido",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Oculto de «Continuar viendo»",
-            "AGE_RATING_UNKNOWN": "Edad: sin datos",
             "AGE_RATING_PROVIDER": "Proveedor",
             "AGE_RATING_DESCRIPTION": "Clasificación por edad: {{rating}}. Fuente: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Sin clasificación para {{country}}; se muestra {{fallback}}.",
@@ -2538,8 +2537,8 @@
             "NO_PLAYLISTS_BODY": "Añade una fuente para empezar a reunir favoritos de canales en directo, películas y series.",
             "NO_ITEMS_TITLE": "Aún no hay favoritos",
             "NO_ITEMS_BODY": "Toca el icono de corazón en cualquier canal, película o serie para guardarlo aquí.",
-            "PLAYLIST_EMPTY_TITLE": "No hay favoritos en esta lista",
-            "PLAYLIST_EMPTY_BODY": "Puede que tus otras listas tengan alguno. Cambia a «Todas las listas» para verlos.",
+            "PLAYLIST_EMPTY_TITLE": "No hay favoritos en esta fuente",
+            "PLAYLIST_EMPTY_BODY": "Puede que tus otras fuentes tengan alguno. Cambia a «Todas las fuentes» para verlos.",
             "UNKNOWN_CHANNEL": "Desconocido",
             "ITEM_ACTIONS": "Más acciones para {{name}}"
         },
@@ -2552,8 +2551,8 @@
             "NO_PLAYLISTS_BODY": "Añade una fuente y tu historial de visualización aparecerá aquí.",
             "NO_ITEMS_TITLE": "Aún no has visto nada",
             "NO_ITEMS_BODY": "Empieza a ver cualquier contenido de tu biblioteca y aparecerá aquí.",
-            "PLAYLIST_EMPTY_TITLE": "No has visto nada en esta lista",
-            "PLAYLIST_EMPTY_BODY": "Puede que tus otras listas tengan historial. Cambia a «Todas las listas» para verlo."
+            "PLAYLIST_EMPTY_TITLE": "No has visto nada en esta fuente",
+            "PLAYLIST_EMPTY_BODY": "Puede que tus otras fuentes tengan historial. Cambia a «Todas las fuentes» para verlo."
         },
         "SWITCHER": {
             "SEARCH": "Buscar una fuente…",

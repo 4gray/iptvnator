@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Afspeelvoortgang",
             "PART_SEPARATE": "Gescheiden",
             "PART_SHARED": "Gedeeld (synchronisatie uit)",
-            "HOUSEHOLD_NOTE": "Afspeellijsten, bronnen en instellingen worden door iedereen gedeeld.",
+            "HOUSEHOLD_NOTE": "Bronnen en instellingen worden door iedereen gedeeld.",
             "KIDS_PARENTAL_NOTE": "Een pincode voor ouderlijk toezicht wordt ingesteld bij het opslaan van het eerste kinderprofiel, als dit apparaat er nog geen heeft."
         },
         "STORAGE": {
@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Trailergeluid aan",
             "PROGRESS_RESET": "Voortgang gewist",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Verborgen uit ‘Verder kijken’",
-            "AGE_RATING_UNKNOWN": "Leeftijd: geen gegevens",
             "AGE_RATING_PROVIDER": "Aanbieder",
             "AGE_RATING_DESCRIPTION": "Leeftijdsclassificatie: {{rating}}. Bron: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Geen classificatie voor {{country}}; getoond: {{fallback}}.",
@@ -2538,8 +2537,8 @@
             "NO_PLAYLISTS_BODY": "Voeg een bron toe om favorieten uit livekanalen, films en reeksen te verzamelen.",
             "NO_ITEMS_TITLE": "Nog geen favorieten",
             "NO_ITEMS_BODY": "Tik op het hartpictogram bij een kanaal, film of reeks om deze hier op te slaan.",
-            "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze afspeellijst",
-            "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben er misschien wel. Schakel over naar Alle afspeellijsten om ze te zien.",
+            "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze bron",
+            "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben er misschien wel. Schakel over naar Alle bronnen om ze te zien.",
             "UNKNOWN_CHANNEL": "Onbekend kanaal",
             "ITEM_ACTIONS": "Meer acties voor {{name}}"
         },
@@ -2552,8 +2551,8 @@
             "NO_PLAYLISTS_BODY": "Voeg een bron toe en uw kijkgeschiedenis verschijnt hier.",
             "NO_ITEMS_TITLE": "Nog niets bekeken",
             "NO_ITEMS_BODY": "Begin iets uit uw bibliotheek te kijken en het verschijnt hier.",
-            "PLAYLIST_EMPTY_TITLE": "Niets bekeken in deze afspeellijst",
-            "PLAYLIST_EMPTY_BODY": "Je andere afspeellijsten hebben misschien een geschiedenis. Schakel over naar Alle afspeellijsten om die te zien."
+            "PLAYLIST_EMPTY_TITLE": "Niets bekeken in deze bron",
+            "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben misschien een geschiedenis. Schakel over naar Alle bronnen om die te zien."
         },
         "SWITCHER": {
             "SEARCH": "Bron zoeken…",

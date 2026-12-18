@@ -932,7 +932,7 @@
             "PART_ACTIVITY": "Oynatma ilerlemesi",
             "PART_SEPARATE": "Ayrı",
             "PART_SHARED": "Ortak (eşitleme kapalı)",
-            "HOUSEHOLD_NOTE": "Oynatma listeleri, kaynaklar ve ayarlar herkes için ortaktır.",
+            "HOUSEHOLD_NOTE": "Kaynaklar ve ayarlar herkes için ortaktır.",
             "KIDS_PARENTAL_NOTE": "Bu cihazda PIN yoksa, ebeveyn kilidi PIN'i ilk çocuk profili kaydedilirken belirlenir."
         },
         "STORAGE": {
@@ -1913,7 +1913,6 @@
             "TRAILER_UNMUTE": "Fragman sesini aç",
             "PROGRESS_RESET": "İlerleme sıfırlandı",
             "HIDDEN_FROM_CONTINUE_WATCHING": "“İzlemeye devam et”ten gizlendi",
-            "AGE_RATING_UNKNOWN": "Yaş: veri yok",
             "AGE_RATING_PROVIDER": "Sağlayıcı",
             "AGE_RATING_DESCRIPTION": "Yaş sınıflandırması: {{rating}}. Kaynak: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}} için sınıflandırma yok; {{fallback}} gösteriliyor.",
@@ -2538,8 +2537,8 @@
             "NO_PLAYLISTS_BODY": "Canlı kanallardan, filmlerden ve dizilerden favoriler toplamaya başlamak için bir kaynak ekleyin.",
             "NO_ITEMS_TITLE": "Henüz favori yok",
             "NO_ITEMS_BODY": "Buraya kaydetmek için herhangi bir kanal, film veya dizideki kalp simgesine dokunun.",
-            "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde favori yok",
-            "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin.",
+            "PLAYLIST_EMPTY_TITLE": "Bu kaynakta favori yok",
+            "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda olabilir. Görmek için Tüm kaynaklar seçeneğine geçin.",
             "UNKNOWN_CHANNEL": "Bilinmiyor",
             "ITEM_ACTIONS": "{{name}} için diğer işlemler"
         },
@@ -2552,8 +2551,8 @@
             "NO_PLAYLISTS_BODY": "Bir kaynak ekleyin; izleme geçmişiniz burada görünecek.",
             "NO_ITEMS_TITLE": "Henüz hiçbir şey izlenmedi",
             "NO_ITEMS_BODY": "Kitaplığınızdaki herhangi bir şeyi izlemeye başlayın, burada görünecek.",
-            "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde izlenen bir şey yok",
-            "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde geçmiş olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin."
+            "PLAYLIST_EMPTY_TITLE": "Bu kaynakta izlenen bir şey yok",
+            "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda geçmiş olabilir. Görmek için Tüm kaynaklar seçeneğine geçin."
         },
         "SWITCHER": {
             "SEARCH": "Kaynak bul…",

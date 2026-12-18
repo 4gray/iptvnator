@@ -4,6 +4,10 @@ import { MockPipe } from 'ng-mocks';
 import { GridListComponent } from './grid-list.component';
 import { measureGridGeometry } from './grid-window';
 
+/** The visible title: cards carry no aria-label, their content names them. */
+const cardName = (card: Element): string | undefined =>
+    card.querySelector('.title')?.textContent?.trim();
+
 describe('measureGridGeometry under a hidden ancestor', () => {
     afterEach(() => jest.restoreAllMocks());
 
@@ -124,9 +128,7 @@ describe('GridListComponent windowing with id-less items', () => {
         await render();
         const focused = Array.from(
             host.querySelectorAll<HTMLElement>('mat-card')
-        ).find(
-            (c) => c.getAttribute('aria-label') === 'Movie 84'
-        ) as HTMLElement;
+        ).find((c) => cardName(c) === 'Movie 84') as HTMLElement;
         focused.focus();
 
         host.scrollTop = OFFSET + 21 * PITCH;
@@ -134,7 +136,7 @@ describe('GridListComponent windowing with id-less items', () => {
         await render();
 
         expect(focused.isConnected).toBe(true);
-        expect(focused.getAttribute('aria-label')).toBe('Movie 84');
+        expect(cardName(focused)).toBe('Movie 84');
 
         // A consumer that re-maps its items on each change (progress badges,
         // an append) hands over new objects: the focused card stays.
@@ -145,6 +147,6 @@ describe('GridListComponent windowing with id-less items', () => {
         await render();
 
         expect(focused.isConnected).toBe(true);
-        expect(focused.getAttribute('aria-label')).toBe('Movie 84');
+        expect(cardName(focused)).toBe('Movie 84');
     });
 });

@@ -367,8 +367,8 @@ The initial provider adapter recognizes Xtream movie `mpaa_rating` values G,
 PG, PG-13, R and NC-17 as US classifications, and numeric `age` labels in the
 range 0–21 without inventing a country. Bare provider zero is ambiguous and
 omitted; explicit `0+` is retained. Official TMDB `0` remains valid. Blank,
-N/A, NR and Unrated do not mean unrestricted. Missing or failed metadata shows
-“Age: no data”; Play remains available. Tooltip and accessible text explain
+N/A, NR and Unrated do not mean unrestricted. Missing or failed metadata hides
+the chip; Play remains available. Tooltip and accessible text explain
 the source and foreign-country fallback. This is descriptive metadata, not
 an age gate or a promise that content is suitable for children.
 
