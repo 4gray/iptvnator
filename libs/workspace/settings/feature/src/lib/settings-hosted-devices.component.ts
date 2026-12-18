@@ -12,9 +12,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import {
     MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
     MatSlideToggleModule,
@@ -30,7 +28,10 @@ import type {
     HostedDeviceResults,
 } from '@iptvnator/shared/interfaces';
 import { DialogService } from '@iptvnator/ui/components';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { timer } from 'rxjs';
@@ -38,16 +39,15 @@ import { timer } from 'rxjs';
 @Component({
     selector: 'app-settings-hosted-devices',
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
-        MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         MatSlideToggleModule,
         QRCodeComponent,
         TranslateModule,
     ],
     providers: [
-        provideFormFieldDefaults(),
         {
             provide: MAT_SLIDE_TOGGLE_DEFAULT_OPTIONS,
             useValue: { disableToggleValue: true },

@@ -1863,6 +1863,34 @@ vocabulary, so a field reads the same wherever it appears:
   outcomes that close the dialog. `add-source-forms.e2e.ts` in `web-e2e`
   covers the shared labels, the toggle and the URL errors.
 
+### Compact field (prototype)
+
+A prototype on two surfaces only: the Xtream form of the Add source dialog
+and Settings > Connectivity. Every other form keeps `mat-form-field` until
+the maintainer chooses between it and the compact Material look.
+
+- `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
+  (`@iptvnator/ui/components/form-field`). `formControlName`,
+  `[formControl]` and `ngModel` bind the native element directly; there is
+  no ControlValueAccessor. Inputs: `label`, `hint`, `error`. Slots:
+  `appFieldPrefix` and `appFieldSuffix` inside the box (the password toggle
+  as a `mat-icon-button`, a Browse `mat-button`).
+- The label sits above a 36px box (44px with 16px text on a coarse
+  pointer, so iOS does not zoom); a textarea starts at about four lines and
+  resizes vertically. Hint or error sit 4px under the box.
+- Accessibility replaces what `mat-form-field` did: the label's `for`,
+  `aria-describedby` with the hint or the error, `aria-invalid`,
+  `aria-required` and an `aria-hidden` required marker, and a polite live
+  region for the message. The error shows when Material's would: the
+  control is invalid and touched, or its form was submitted.
+- No fill; the boundary is `--app-muted-color` at 78%, which
+  `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
+  every preset. Focus rings the box with `--app-focus-ring`.
+- A `mat-select` keeps its behaviour: put its `mat-form-field` inside
+  `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
+- Short related fields share a row in `.app-field-row` (two columns of at
+  least 14rem, one column when narrower).
+
 ## Translated Text
 
 The UI language can change while views stay mounted: Settings → Language

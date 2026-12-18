@@ -159,6 +159,12 @@ components:
     backgroundColor: "{colors.widget-graphite}"
     textColor: "{colors.heading-mist}"
     rounded: "{rounded.lg}"
+  # Prototype: app-field on the Xtream form and Settings > Connectivity only.
+  input-compact:
+    textColor: "{colors.heading-mist}"
+    rounded: "{rounded.lg}"
+    padding: "0 10px"
+    height: "36px"
   menu-panel:
     backgroundColor: "{colors.widget-graphite}"
     rounded: "{rounded.lg}"
