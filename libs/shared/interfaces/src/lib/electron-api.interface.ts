@@ -555,7 +555,7 @@ export interface ElectronBridgePlaylistRow {
     lastUpdated?: string;
 }
 
-export type ElectronBridgePlaylistUpsertInput =
+type ElectronBridgePlaylistUpsertInput =
     Playlist | ElectronBridgePlaylistInput;
 
 export interface ElectronBridgeCategoryRow {
@@ -590,7 +590,7 @@ export interface ElectronBridgeXtreamContent {
     position?: number | null;
 }
 
-export type ElectronBridgeXtreamContentStream =
+type ElectronBridgeXtreamContentStream =
     | {
           category_id: string | number;
           rating?: string | number;
@@ -691,7 +691,7 @@ export interface ElectronBridgePlayerError {
     error: string;
 }
 
-export interface ElectronBridgePlaybackPositionInput extends Omit<
+interface ElectronBridgePlaybackPositionInput extends Omit<
     PlaybackPositionData,
     'playlistId' | 'updatedAt'
 > {
