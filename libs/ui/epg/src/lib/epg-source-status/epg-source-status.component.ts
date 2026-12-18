@@ -1,7 +1,6 @@
 import { DatePipe } from '@angular/common';
 import {
     Component,
-    OnInit,
     computed,
     effect,
     inject,
@@ -35,7 +34,7 @@ type BadgeStatus =
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './epg-source-status.component.scss',
 })
-export class EpgSourceStatusComponent implements OnInit {
+export class EpgSourceStatusComponent {
     readonly url = input.required<string>();
 
     private readonly epgProgress = inject(EpgProgressService);
@@ -44,6 +43,10 @@ export class EpgSourceStatusComponent implements OnInit {
     private readonly freshnessLoaded = signal(false);
     private readonly isFresh = signal(false);
     readonly oldestProgrammeStart = signal<string | null>(null);
+
+    private observedUrl: string | null = null;
+    private completedImportKey: string | null = null;
+    private loadVersion = 0;
 
     readonly status = computed<BadgeStatus>(() => {
         const progress = this.epgProgress
@@ -68,20 +71,41 @@ export class EpgSourceStatusComponent implements OnInit {
     );
 
     constructor() {
-        // A completed import can prune or add archive rows, so reread both
-        // freshness and the oldest retained programme instead of assuming either.
         effect(() => {
+            const url = this.url();
             const progress = this.epgProgress
                 .imports()
-                .find((item) => item.url === this.url());
-            if (progress?.status === 'complete') {
+                .find((item) => item.url === url);
+            const completionKey =
+                progress?.status === 'complete'
+                    ? `${url}:${progress.generation ?? 0}:${progress.importId ?? 0}`
+                    : null;
+
+            if (url !== this.observedUrl) {
+                this.observedUrl = url;
+                this.completedImportKey = null;
+                this.resetSourceStatus();
+                if (!completionKey) void this.loadSourceStatus();
+            }
+
+            if (!completionKey) {
+                this.completedImportKey = null;
+                return;
+            }
+            // A completed import can prune or add archive rows, but progress
+            // updates for other imports must not repeat this source's scan.
+            if (completionKey !== this.completedImportKey) {
+                this.completedImportKey = completionKey;
                 void this.loadSourceStatus();
             }
         });
     }
 
-    ngOnInit(): void {
-        void this.loadSourceStatus();
+    private resetSourceStatus(): void {
+        this.loadVersion += 1;
+        this.freshnessLoaded.set(false);
+        this.isFresh.set(false);
+        this.oldestProgrammeStart.set(null);
     }
 
     private async loadSourceStatus(): Promise<void> {
@@ -90,8 +114,10 @@ export class EpgSourceStatusComponent implements OnInit {
         }
         const url = this.url();
         if (!url) return;
+        const version = ++this.loadVersion;
 
         const result = await this.epgBridge.checkFreshness([url], 12, true);
+        if (version !== this.loadVersion || url !== this.url()) return;
         this.isFresh.set(result?.freshUrls.includes(url) ?? false);
         this.oldestProgrammeStart.set(
             result?.oldestProgrammeStartByUrl?.[url] ?? null

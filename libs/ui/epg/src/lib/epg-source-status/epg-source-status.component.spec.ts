@@ -16,7 +16,14 @@ describe('EpgSourceStatusComponent', () => {
     let fixture: ComponentFixture<EpgSourceStatusComponent>;
     let component: EpgSourceStatusComponent;
     let epgBridge: EpgBridgeStub;
-    const imports = signal<Array<{ url: string; status: string }>>([]);
+    const imports = signal<
+        Array<{
+            url: string;
+            status: string;
+            generation?: number;
+            importId?: number;
+        }>
+    >([]);
 
     beforeEach(async () => {
         epgBridge = {
@@ -122,11 +129,123 @@ describe('EpgSourceStatusComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         (epgBridge.checkFreshness as jest.Mock).mockClear();
-        imports.set([{ url, status: 'complete' }]);
+        imports.set([{ url, status: 'complete', generation: 2, importId: 7 }]);
 
         fixture.detectChanges();
         await fixture.whenStable();
 
         expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12, true);
+    });
+
+    it('does not repeat a completed import scan for unrelated progress updates', async () => {
+        const url = 'https://example.com/epg.xml';
+        epgBridge.supportsSourceFreshness = true;
+        createComponent(url);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        (epgBridge.checkFreshness as jest.Mock).mockClear();
+        const complete = {
+            url,
+            status: 'complete',
+            generation: 2,
+            importId: 7,
+        };
+        imports.set([complete]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        imports.set([
+            complete,
+            { url: 'https://example.com/other.xml', status: 'loading' },
+        ]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(epgBridge.checkFreshness).toHaveBeenCalledTimes(1);
+    });
+
+    it('resets and reloads archive details when the source URL changes', async () => {
+        const firstUrl = 'https://example.com/first.xml';
+        const secondUrl = 'https://example.com/second.xml';
+        epgBridge.supportsSourceFreshness = true;
+        (epgBridge.checkFreshness as jest.Mock).mockImplementation(
+            async ([url]: string[]) => ({
+                freshUrls: [url],
+                staleUrls: [],
+                oldestProgrammeStartByUrl: {
+                    [url]:
+                        url === firstUrl
+                            ? '2026-11-25T10:00:00.000Z'
+                            : '2026-11-20T10:00:00.000Z',
+                },
+            })
+        );
+        createComponent(firstUrl);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.oldestProgrammeStart()).toBe(
+            '2026-11-25T10:00:00.000Z'
+        );
+
+        fixture.componentRef.setInput('url', secondUrl);
+        fixture.detectChanges();
+
+        expect(component.oldestProgrammeStart()).toBeNull();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(epgBridge.checkFreshness).toHaveBeenLastCalledWith(
+            [secondUrl],
+            12,
+            true
+        );
+        expect(component.oldestProgrammeStart()).toBe(
+            '2026-11-20T10:00:00.000Z'
+        );
+    });
+
+    it('ignores a freshness reply started for an outdated source URL', async () => {
+        const firstUrl = 'https://example.com/first.xml';
+        const secondUrl = 'https://example.com/second.xml';
+        const resolvers: Array<(value: unknown) => void> = [];
+        epgBridge.supportsSourceFreshness = true;
+        (epgBridge.checkFreshness as jest.Mock).mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    resolvers.push(resolve);
+                })
+        );
+        createComponent(firstUrl);
+        fixture.detectChanges();
+        fixture.componentRef.setInput('url', secondUrl);
+        fixture.detectChanges();
+        expect(resolvers).toHaveLength(2);
+
+        resolvers[0]({
+            freshUrls: [firstUrl],
+            staleUrls: [],
+            oldestProgrammeStartByUrl: {
+                [firstUrl]: '2026-11-25T10:00:00.000Z',
+            },
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(component.oldestProgrammeStart()).toBeNull();
+
+        resolvers[1]({
+            freshUrls: [secondUrl],
+            staleUrls: [],
+            oldestProgrammeStartByUrl: {
+                [secondUrl]: '2026-11-20T10:00:00.000Z',
+            },
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(component.oldestProgrammeStart()).toBe(
+            '2026-11-20T10:00:00.000Z'
+        );
     });
 });
