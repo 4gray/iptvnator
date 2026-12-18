@@ -6,7 +6,7 @@ import type {
     XtreamCollectionRef,
     XtreamPlayedContent,
 } from '@iptvnator/portal/xtream/data-access';
-import type { HistorySyncClient } from '@iptvnator/services/history-sync';
+import type { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import { refuseProfileState } from '@iptvnator/services/profiles/active-scope';
 import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import { favoriteReferenceKey } from '@iptvnator/shared/interfaces/favorites-sync';

@@ -2,7 +2,7 @@ import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import {
     ActivitySupersededError,
     type ActivitySyncClient,
-} from '@iptvnator/services/activity-sync';
+} from '@iptvnator/shared/sync/activity';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import type { ActivityAddress } from '@iptvnator/shared/interfaces/activity-sync';
 import type { ActivityPositionAdapter } from './activity-position-adapter';

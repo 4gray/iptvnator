@@ -2,7 +2,7 @@ import {
     activePersonalScope,
     capturePersonalScopeGuard,
 } from '@iptvnator/services/profiles/active-scope';
-import { ActivitySupersededError } from '@iptvnator/services/activity-sync';
+import { ActivitySupersededError } from '@iptvnator/shared/sync/activity';
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { ActivityPositionAdapter } from './activity-position-adapter';
 import { activityEnabled } from './activity-consent';

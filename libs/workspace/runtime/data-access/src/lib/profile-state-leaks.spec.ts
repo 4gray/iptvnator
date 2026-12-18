@@ -8,7 +8,7 @@ import {
     ProfileStateUnavailableError,
 } from '@iptvnator/services/profiles/active-scope';
 import type { FavoritesSyncClient } from '@iptvnator/services/favorites-sync';
-import type { HistorySyncClient } from '@iptvnator/services/history-sync';
+import type { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import { FavoritesLocalOrder } from './favorites-local-order';

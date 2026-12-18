@@ -1,5 +1,5 @@
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
-import { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 import {
     activityAddressKey,
     applyActivityOperation,
