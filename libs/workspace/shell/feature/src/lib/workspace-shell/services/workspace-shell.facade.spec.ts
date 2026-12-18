@@ -57,6 +57,7 @@ class MockXtreamStore {
     readonly activeImportSessionId = signal<string | null>(null);
     readonly contentLoadStateByType = signal<Record<string, string>>({});
     readonly currentPlaylist = signal<unknown>(null);
+    readonly playlistId = signal<string | null>('pl-1');
     readonly currentImportPhase = signal<string | null>(null);
     readonly activeImportContentType = signal<string | null>(null);
     readonly activeImportCurrentCount = signal(0);

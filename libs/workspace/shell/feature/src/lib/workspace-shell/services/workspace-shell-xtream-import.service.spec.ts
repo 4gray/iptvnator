@@ -70,6 +70,7 @@ describe('WorkspaceShellXtreamImportService', () => {
             xtreamContentTypes?: string[];
         } | null>(null);
         const currentSection = signal('vod');
+        const storePlaylistId = signal<string | null>('portal-1');
         const runtime = { isElectron: true };
         let service: WorkspaceShellXtreamImportService;
 
@@ -90,6 +91,7 @@ describe('WorkspaceShellXtreamImportService', () => {
             isCancellingImport.set(false);
             currentPlaylist.set(null);
             currentSection.set('vod');
+            storePlaylistId.set('portal-1');
             TestBed.configureTestingModule({
                 imports: [TranslateModule.forRoot()],
                 providers: [
@@ -107,6 +109,7 @@ describe('WorkspaceShellXtreamImportService', () => {
                             activeImportTotalCount,
                             isCancellingImport,
                             currentPlaylist,
+                            playlistId: storePlaylistId,
                         },
                     },
                     {
@@ -240,6 +243,15 @@ describe('WorkspaceShellXtreamImportService', () => {
 
                 currentSection.set('series');
                 expect(service.showXtreamImportOverlay()).toBe(true);
+            });
+
+            it('keeps the overlay while the store still holds another source', () => {
+                // Source A keeps importing after the route moved to B.
+                storePlaylistId.set('portal-0');
+                expect(service.showXtreamImportOverlay()).toBe(true);
+
+                storePlaylistId.set('portal-1');
+                expect(service.showXtreamImportOverlay()).toBe(false);
             });
 
             it('keeps the overlay after a refresh until its restore is applied', () => {

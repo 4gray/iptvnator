@@ -134,10 +134,12 @@ export class WorkspaceShellXtreamImportService {
         // publishes each type as soon as it is saved, and the rest keeps
         // loading behind the header sync indicator. Search and Recently
         // added read every type, so they wait for the whole import.
+        // The store may still hold the source that was open before: its
+        // import keeps publishing types while the routed source waits.
+        const store = this.xtreamStore();
         const sectionType = toCatalogSyncType(section);
-        return sectionType
-            ? this.xtreamStore()?.contentLoadStateByType()[sectionType] !==
-                  'ready'
+        return sectionType && store?.playlistId() === context.playlistId
+            ? store.contentLoadStateByType()[sectionType] !== 'ready'
             : true;
     });
 
