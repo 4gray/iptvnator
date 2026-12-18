@@ -564,7 +564,7 @@
             "Async method 'playChannel'": [23]
         },
         "max-lines-per-function": {
-            "Constructor": [225]
+            "Constructor": [212]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/testing/stalker-live-overview-cases.ts": {

@@ -58,7 +58,6 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
@@ -66,6 +65,7 @@ import {
     shortEpgWindowSize,
     StalkerPortalItem,
     toRecordingProgramSnapshot,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import {
@@ -85,8 +85,8 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
     createLogger,
-    isTypingInInput,
-    REMOTE_CONTROL_RESET_STATUS,
+    isLiveSidebarShortcut,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
@@ -516,20 +516,10 @@ export class StalkerLiveStreamLayoutComponent
         if (this.stalkerStore.selectedContentType() !== 'itv') {
             return;
         }
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.activeEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.activeEpgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -690,8 +680,7 @@ export class StalkerLiveStreamLayoutComponent
         },
     });
     private epgPreviewRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private epgLoadRequestId = 0;
     private playbackRequestId = 0;
     /** Stream URL of the radio playback whose header override this layout configured. */
@@ -983,38 +972,19 @@ export class StalkerLiveStreamLayoutComponent
             });
         });
 
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (direction) =>
+                    this.handleRemoteChannelChange(direction),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
     }
 
     ngOnDestroy() {
         this.navigation.reset();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
         this.removeScrollListener();
         if (this.epgClockTimer !== null) {
             clearInterval(this.epgClockTimer);
@@ -1411,15 +1381,7 @@ export class StalkerLiveStreamLayoutComponent
 
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured sidebar.
-            !this.hostElement.nativeElement.closest('[inert]')
-        ) {
+        if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
