@@ -1,6 +1,9 @@
 export {
+    filmographyCreditNames,
+    filmographyTitleLanguages,
     mapPersonProfile,
     mapPersonFilmography,
+    withTranslatedTitles,
     type ActorProfile,
     type ActorCrewJob,
     type ActorFilmographyCredit,

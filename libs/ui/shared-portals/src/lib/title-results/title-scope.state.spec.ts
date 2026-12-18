@@ -156,6 +156,16 @@ describe('createTitleScopeState', () => {
         );
     });
 
+    it('sends every first name before any alternate name', async () => {
+        // The match service caps a call: alternates must be what it cuts
+        titles.set([fargo, heat]);
+        const state = create();
+        state.onScopeChanged('global');
+        await Promise.resolve();
+
+        expect(matchTitles).toHaveBeenCalledWith(['Fargo TV', 'Heat', 'Fargo']);
+    });
+
     it('drops matches that arrive for an older subject', async () => {
         let resolve: (matches: CatalogTitleMatch[]) => void = () => undefined;
         matchTitles.mockReturnValue(
