@@ -78,6 +78,46 @@ describe('buildM3uPlaylist', () => {
         );
     });
 
+    it('keeps headers carried after the URL with a pipe', () => {
+        const raw =
+            '#EXTINF:-1,Alpha\nhttps://stream.example.test/a.m3u8|User-Agent=Test&Referer=https://example.test/';
+
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8',
+                    raw,
+                    userAgent: 'Test',
+                    referrer: 'https://example.test/',
+                },
+            ])
+        ).toBe(`#EXTM3U\n${raw}\n`);
+    });
+
+    it('adds playlist-wide headers a raw block does not set', () => {
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8',
+                    raw: '#EXTINF:-1,Alpha\n#EXTVLCOPT:http-referrer=https://example.test/\nhttps://stream.example.test/a.m3u8',
+                    userAgent: 'PlaylistAgent/2.0',
+                    referrer: 'https://example.test/',
+                },
+            ])
+        ).toBe(
+            [
+                '#EXTM3U',
+                '#EXTINF:-1,Alpha',
+                '#EXTVLCOPT:http-referrer=https://example.test/',
+                '#EXTVLCOPT:http-user-agent=PlaylistAgent/2.0',
+                'https://stream.example.test/a.m3u8',
+                '',
+            ].join('\n')
+        );
+    });
+
     it('drops entries without a URL', () => {
         expect(buildM3uPlaylist([{ name: 'Empty', url: ' ' }])).toBe(
             '#EXTM3U\n'

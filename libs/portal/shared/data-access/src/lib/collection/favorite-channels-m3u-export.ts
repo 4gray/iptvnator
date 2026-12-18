@@ -1,4 +1,7 @@
 import { inject, Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { PlaylistsService } from '@iptvnator/services';
+import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     buildM3uPlaylist,
     type M3uExportEntry,
@@ -31,6 +34,7 @@ export interface FavoriteChannelsM3uExport {
 @Injectable({ providedIn: 'root' })
 export class FavoriteChannelsM3uExportService {
     private readonly resolver = inject(StreamResolverService);
+    private readonly playlists = inject(PlaylistsService);
 
     async build(
         items: readonly UnifiedCollectionItem[],
@@ -38,8 +42,21 @@ export class FavoriteChannelsM3uExportService {
             undefined
     ): Promise<FavoriteChannelsM3uExport> {
         const live = items.filter((item) => item.contentType === 'live');
+        // Playlist-wide headers, read once per M3U source.
+        const sources = new Map<string, Promise<Playlist | undefined>>();
+        const sourceOf = (id: string) => {
+            if (!sources.has(id))
+                sources.set(
+                    id,
+                    firstValueFrom(this.playlists.getPlaylistById(id)).then(
+                        (playlist) => playlist as Playlist | undefined,
+                        () => undefined
+                    )
+                );
+            return sources.get(id) as Promise<Playlist | undefined>;
+        };
         const entries = await Promise.all(
-            live.map((item) => this.entryFor(item, groupOf(item)))
+            live.map((item) => this.entryFor(item, groupOf(item), sourceOf))
         );
         const written = entries.filter(
             (entry): entry is M3uExportEntry => !!entry?.url.trim()
@@ -53,10 +70,16 @@ export class FavoriteChannelsM3uExportService {
 
     private async entryFor(
         item: UnifiedCollectionItem,
-        group: string | undefined
+        group: string | undefined,
+        sourceOf: (id: string) => Promise<Playlist | undefined>
     ): Promise<M3uExportEntry | null> {
         try {
-            if (item.sourceType === 'm3u') return this.m3uEntry(item, group);
+            if (item.sourceType === 'm3u')
+                return await this.m3uEntry(
+                    item,
+                    group,
+                    await sourceOf(item.playlistId)
+                );
             if (item.sourceType === 'xtream')
                 return await this.xtreamEntry(item, group);
         } catch (error) {
@@ -65,9 +88,11 @@ export class FavoriteChannelsM3uExportService {
         return null;
     }
 
+    /** Headers follow playback: the channel's own, else the playlist's. */
     private async m3uEntry(
         item: UnifiedCollectionItem,
-        group: string | undefined
+        group: string | undefined,
+        source: Playlist | undefined
     ): Promise<M3uExportEntry | null> {
         const channel =
             item.m3uChannel ??
@@ -82,9 +107,10 @@ export class FavoriteChannelsM3uExportService {
             tvgId: channel?.tvg?.id,
             tvgName: channel?.tvg?.name,
             logo: channel?.tvg?.logo ?? item.logo,
-            userAgent: channel?.http?.['user-agent'],
-            referrer: channel?.http?.referrer,
-            origin: channel?.http?.origin,
+            userAgent:
+                channel?.http?.['user-agent']?.trim() || source?.userAgent,
+            referrer: channel?.http?.referrer?.trim() || source?.referrer,
+            origin: channel?.http?.origin?.trim() || source?.origin,
         };
     }
 

@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { PlaylistsService } from '@iptvnator/services';
 import type { Channel } from '@iptvnator/shared/interfaces';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { FavoriteChannelsM3uExportService } from './favorite-channels-m3u-export';
@@ -21,16 +23,19 @@ function item(
 describe('FavoriteChannelsM3uExportService', () => {
     const resolvePlayback = jest.fn();
     const resolveM3uPlaybackDetail = jest.fn();
+    const getPlaylistById = jest.fn();
 
     beforeEach(() => {
         resolvePlayback.mockReset();
         resolveM3uPlaybackDetail.mockReset();
+        getPlaylistById.mockReset().mockReturnValue(of(undefined));
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: StreamResolverService,
                     useValue: { resolvePlayback, resolveM3uPlaybackDetail },
                 },
+                { provide: PlaylistsService, useValue: { getPlaylistById } },
             ],
         });
     });
@@ -80,6 +85,40 @@ describe('FavoriteChannelsM3uExportService', () => {
                 '',
             ].join('\n'),
         });
+    });
+
+    it('falls back to the playlist headers, as playback does', async () => {
+        getPlaylistById.mockReturnValue(
+            of({ _id: 'p', userAgent: 'PlaylistAgent/2.0' })
+        );
+        const channel = {
+            id: 'c1',
+            name: 'Alpha',
+            url: 'https://stream.example.test/a.m3u8',
+            group: { title: 'News' },
+            tvg: {},
+            http: { 'user-agent': ' ', referrer: 'https://example.test/' },
+        } as unknown as Channel;
+
+        const result = await TestBed.inject(
+            FavoriteChannelsM3uExportService
+        ).build([
+            item({ name: 'Alpha', m3uChannel: channel }),
+            item({
+                name: 'Beta',
+                m3uChannel: {
+                    ...channel,
+                    url: 'https://stream.example.test/b.m3u8',
+                },
+            }),
+        ]);
+
+        expect(getPlaylistById).toHaveBeenCalledTimes(1);
+        expect(result.text).toContain(
+            '#EXTVLCOPT:http-user-agent=PlaylistAgent/2.0\n' +
+                '#EXTVLCOPT:http-referrer=https://example.test/\n' +
+                'https://stream.example.test/a.m3u8'
+        );
     });
 
     it('counts a channel that fails to resolve as skipped', async () => {

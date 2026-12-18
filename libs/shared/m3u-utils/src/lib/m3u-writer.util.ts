@@ -45,13 +45,7 @@ function fromFields(entry: M3uExportEntry): string {
         .filter((pair): pair is [string, string] => !!pair[1]?.trim())
         .map(([key, value]) => ` ${key}="${clean(value)}"`)
         .join('');
-    const options = [
-        ['http-user-agent', entry.userAgent],
-        ['http-referrer', entry.referrer],
-        ['http-origin', entry.origin],
-    ]
-        .filter((pair): pair is [string, string] => !!pair[1]?.trim())
-        .map(([key, value]) => `#EXTVLCOPT:${key}=${clean(value)}`);
+    const options = headerOptions(entry, '');
     const title =
         entry.name.replace(/[\r\n]+/g, ' ').trim() || entry.url.trim();
     return [
@@ -77,13 +71,34 @@ function fromRaw(entry: M3uExportEntry): string {
             );
     }
     const url = entry.url.trim();
-    if (!lines.some((line) => line.trim() === url)) {
+    // `url|User-Agent=…` lines carry headers the parsed URL no longer has.
+    const isUrlLine = (line: string) =>
+        line.trim() === url || line.trim().startsWith(`${url}|`);
+    if (!lines.some(isUrlLine)) {
         // The parser keeps the block without its URL line in some versions.
         const last = lines[lines.length - 1];
         if (last && !last.trim().startsWith('#')) lines.pop();
         lines.push(url);
     }
+    // Headers that played the channel but are not in its block (playlist
+    // defaults) go in front of the URL line.
+    const urlLine = lines.findIndex(isUrlLine);
+    lines.splice(urlLine, 0, ...headerOptions(entry, lines.join('\n')));
     return lines.join('\n');
+}
+
+/** `#EXTVLCOPT` lines for the entry's headers that `block` does not set. */
+function headerOptions(entry: M3uExportEntry, block: string): string[] {
+    const text = block.toLowerCase();
+    return (
+        [
+            ['http-user-agent', entry.userAgent, /user-agent/],
+            ['http-referrer', entry.referrer, /referr?er/],
+            ['http-origin', entry.origin, /origin=|http-origin/],
+        ] as const
+    )
+        .filter(([, value, present]) => !!value?.trim() && !present.test(text))
+        .map(([key, value]) => `#EXTVLCOPT:${key}=${clean(value ?? '')}`);
 }
 
 /** Sets `group-title` in an `#EXTINF` line, before its title comma. */
