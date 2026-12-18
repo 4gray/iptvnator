@@ -1926,6 +1926,28 @@
             "XTREAM_CONNECTION": "Nem sikerült kapcsolódni az Xtream-kiszolgálóhoz",
             "XTREAM_FAILED": "Az Xtream-kiszolgálóhoz küldött kérés sikertelen volt.",
             "STALKER_FAILED": "A Stalker-portálhoz küldött kérés sikertelen volt."
+        },
+        "GENRES": {
+            "LABEL": "Műfajok",
+            "ALL": "Összes",
+            "ACTION": "Akció",
+            "ADVENTURE": "Kaland",
+            "ANIMATION": "Animáció",
+            "COMEDY": "Vígjáték",
+            "CRIME": "Bűnügyi",
+            "DOCUMENTARY": "Dokumentum",
+            "DRAMA": "Dráma",
+            "FAMILY": "Családi",
+            "FANTASY": "Fantasy",
+            "SCIENCE_FICTION": "Sci-fi",
+            "HORROR": "Horror",
+            "THRILLER": "Thriller",
+            "MYSTERY": "Rejtély",
+            "ROMANCE": "Romantikus",
+            "HISTORY": "Történelmi",
+            "WAR": "Háborús",
+            "MUSIC": "Zenei",
+            "WESTERN": "Western"
         }
     },
     "INFORMATION": "Információk",

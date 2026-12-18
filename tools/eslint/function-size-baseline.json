@@ -695,8 +695,8 @@
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {
         "max-lines-per-function": {
-            "Arrow function": [200],
-            "Function 'withSelection'": [351]
+            "Arrow function": [191],
+            "Function 'withSelection'": [346]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/xtream-tmdb-enrichment.ts": {

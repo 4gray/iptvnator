@@ -1926,6 +1926,28 @@
             "XTREAM_CONNECTION": "Xtream 서버에 연결하지 못했습니다",
             "XTREAM_FAILED": "Xtream 서버 요청에 실패했습니다.",
             "STALKER_FAILED": "Stalker 포털 요청에 실패했습니다."
+        },
+        "GENRES": {
+            "LABEL": "장르",
+            "ALL": "전체",
+            "ACTION": "액션",
+            "ADVENTURE": "모험",
+            "ANIMATION": "애니메이션",
+            "COMEDY": "코미디",
+            "CRIME": "범죄",
+            "DOCUMENTARY": "다큐멘터리",
+            "DRAMA": "드라마",
+            "FAMILY": "가족",
+            "FANTASY": "판타지",
+            "SCIENCE_FICTION": "SF",
+            "HORROR": "공포",
+            "THRILLER": "스릴러",
+            "MYSTERY": "미스터리",
+            "ROMANCE": "로맨스",
+            "HISTORY": "역사",
+            "WAR": "전쟁",
+            "MUSIC": "음악",
+            "WESTERN": "서부"
         }
     },
     "INFORMATION": "정보",

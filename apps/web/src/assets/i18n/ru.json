@@ -1926,6 +1926,28 @@
             "XTREAM_CONNECTION": "Не удалось подключиться к серверу Xtream",
             "XTREAM_FAILED": "Запрос к серверу Xtream не выполнен.",
             "STALKER_FAILED": "Запрос к порталу Stalker не выполнен."
+        },
+        "GENRES": {
+            "LABEL": "Жанры",
+            "ALL": "Все",
+            "ACTION": "Боевик",
+            "ADVENTURE": "Приключения",
+            "ANIMATION": "Мультфильмы",
+            "COMEDY": "Комедия",
+            "CRIME": "Криминал",
+            "DOCUMENTARY": "Документальное",
+            "DRAMA": "Драма",
+            "FAMILY": "Семейное",
+            "FANTASY": "Фэнтези",
+            "SCIENCE_FICTION": "Фантастика",
+            "HORROR": "Ужасы",
+            "THRILLER": "Триллер",
+            "MYSTERY": "Детектив",
+            "ROMANCE": "Мелодрама",
+            "HISTORY": "История",
+            "WAR": "Военное",
+            "MUSIC": "Музыка",
+            "WESTERN": "Вестерн"
         }
     },
     "INFORMATION": "Инфо",

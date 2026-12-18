@@ -106,6 +106,10 @@ Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
 in milliseconds. Existing rows keep `content.added` for date ordering until the
 next catalog refresh. Newly imported undated rows store zero in `catalog_added`.
 
+Xtream movie and series rows keep the provider's genre text in nullable
+`content.genre` for the catalog genre bar. The additive migration leaves
+existing rows NULL until the next catalog refresh.
+
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.
 The additive migration leaves existing rows with NULL and reads them in

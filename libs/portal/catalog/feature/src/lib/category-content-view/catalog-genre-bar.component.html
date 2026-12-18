@@ -1,0 +1,32 @@
+<div
+    class="genre-bar"
+    role="toolbar"
+    [attr.aria-label]="'PORTALS.GENRES.LABEL' | translate"
+    (keydown)="onKeydown($event)"
+>
+    <button
+        type="button"
+        class="genre-chip"
+        data-testid="genre-chip-all"
+        [class.genre-chip--active]="selected() === null"
+        [attr.aria-pressed]="selected() === null"
+        (click)="select(null)"
+    >
+        {{ 'PORTALS.GENRES.ALL' | translate }}
+    </button>
+    @for (facet of facets(); track facet.key) {
+        <button
+            type="button"
+            class="genre-chip"
+            [attr.data-testid]="'genre-chip-' + facet.key"
+            [class.genre-chip--active]="selected() === facet.key"
+            [attr.aria-pressed]="selected() === facet.key"
+            (click)="select(facet.key)"
+        >
+            <span>{{ labelKey(facet.key) | translate }}</span>
+            <!-- Keeps "Drama 94" apart for screen readers and copied text -->
+            {{ ' ' }}
+            <span class="genre-chip__count">{{ facet.count }}</span>
+        </button>
+    }
+</div>
