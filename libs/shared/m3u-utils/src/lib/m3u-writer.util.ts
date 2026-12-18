@@ -64,7 +64,7 @@ function fromFields(entry: M3uExportEntry): string {
 function fromRaw(entry: M3uExportEntry): string {
     let lines = (entry.raw ?? '')
         .split(/\r?\n/)
-        .map((line) => line.trimEnd())
+        .map((line) => line.replace(/\s+$/, ''))
         .filter((line) => line.trim() && !/^\s*#EXTM3U/i.test(line));
     if (!lines.some(EXTINF.test.bind(EXTINF)))
         return fromFields({ ...entry, raw: undefined });
