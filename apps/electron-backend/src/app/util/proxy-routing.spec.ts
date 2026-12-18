@@ -199,6 +199,49 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
         expect(proxyHits).toBe(0);
     });
 
+    it('connects a bypassed host directly even when an environment proxy is set', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        servers.push(target);
+
+        // A manual proxy is configured but this host is bypassed. Dead
+        // addresses for both the manual proxy and HTTP_PROXY prove the request
+        // went direct: a leak to either would be refused (issue #153, point 6).
+        const dead = await listen(http.createServer());
+        const deadUrl = `http://127.0.0.1:${port(dead)}`;
+        await close(dead);
+
+        const envKeys = [
+            'HTTP_PROXY',
+            'http_proxy',
+            'NO_PROXY',
+            'no_proxy',
+        ] as const;
+        const saved = new Map(envKeys.map((key) => [key, process.env[key]]));
+        process.env.HTTP_PROXY = deadUrl;
+        process.env.http_proxy = deadUrl;
+        delete process.env.NO_PROXY;
+        delete process.env.no_proxy;
+
+        try {
+            const response = await requestWithValidatedRedirects<string>(
+                `http://127.0.0.1:${port(target)}/`,
+                {
+                    method: 'GET',
+                    manualProxy: proxy(deadUrl, ['127.0.0.1']),
+                },
+                PRIVATE
+            );
+            expect(response.data).toBe('ok');
+        } finally {
+            for (const [key, value] of saved) {
+                if (value === undefined) delete process.env[key];
+                else process.env[key] = value;
+            }
+        }
+    });
+
     it('ignores an environment proxy in off mode on the unpinned path', async () => {
         const target = await listen(
             http.createServer((_req, res) => res.end('ok'))

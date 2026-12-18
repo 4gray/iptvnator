@@ -10,6 +10,7 @@ import type {
     Playlist,
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
+    ProxyMode,
     ResolvedProxy,
 } from '@iptvnator/shared/interfaces';
 import type {
@@ -21,7 +22,10 @@ import {
     getHostnameFromErrorUrl,
     isInvalidTlsCertificateError,
 } from '../util/security-errors';
-import { requestWithValidatedRedirects } from '../util/validated-axios';
+import {
+    requestWithValidatedRedirects,
+    setProxyModeProvider,
+} from '../util/validated-axios';
 import { applyElectronNetworkDefaults } from '../util/network-defaults';
 import { PLAYLIST_FETCH_TIMEOUT_MS } from '../events/playlist-source';
 import {
@@ -38,6 +42,14 @@ type ActiveRefreshState = {
 
 // Worker threads keep their own Node networking defaults; see the helper.
 applyElectronNetworkDefaults();
+
+// The worker cannot read the proxy store, so the mode is handed over at spawn
+// alongside the resolved proxy. Without it `off` would fall through to the
+// environment proxy here (issue #153, point 6): with no manual proxy and an
+// `off` mode, the request layer forces a direct connection.
+setProxyModeProvider(
+    () => (workerData as { proxyMode?: ProxyMode })?.proxyMode ?? 'system'
+);
 
 const activeRefreshes = new Map<string, ActiveRefreshState>();
 

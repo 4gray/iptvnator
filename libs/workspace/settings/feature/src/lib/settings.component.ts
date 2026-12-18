@@ -271,6 +271,7 @@ export class SettingsComponent
             supportsAndroidSettings: !!this.androidSettingsControls,
             supportsProfiles: this.profilesState() !== 'unsupported',
             supportsStorageUsage: this.runtime.supportsStorageUsage,
+            supportsDesktop: this.isDesktop,
         })
     );
     get sectionNav(): SettingsSection[] {

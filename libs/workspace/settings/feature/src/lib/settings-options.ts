@@ -183,6 +183,8 @@ export interface SettingsSectionVisibility {
     supportsProfiles?: boolean;
     /** The desktop bridge measures disk usage. */
     supportsStorageUsage?: boolean;
+    /** Running in the Electron desktop shell (gates desktop-only sections). */
+    supportsDesktop?: boolean;
 }
 
 export function buildSettingsSectionNavItems({
@@ -192,6 +194,7 @@ export function buildSettingsSectionNavItems({
     supportsAndroidSettings = false,
     supportsProfiles = false,
     supportsStorageUsage = false,
+    supportsDesktop = false,
 }: SettingsSectionVisibility): SettingsSection[] {
     const capabilities = {
         'epg-display': supportsEpg,
@@ -200,6 +203,7 @@ export function buildSettingsSectionNavItems({
         'android-settings': supportsAndroidSettings,
         profiles: supportsProfiles,
         'storage-usage': supportsStorageUsage,
+        desktop: supportsDesktop,
     };
     return SETTINGS_SECTION_DEFINITIONS.map((section) => ({
         id: section.id,

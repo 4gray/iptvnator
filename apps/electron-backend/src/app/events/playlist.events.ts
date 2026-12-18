@@ -23,7 +23,7 @@ import {
     summarizeAutoUpdateOutcomes,
 } from '@iptvnator/shared/interfaces';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
-import { readResolvedProxy } from '../services/proxy-config';
+import { readProxyMode, readResolvedProxy } from '../services/proxy-config';
 import type {
     PlaylistRefreshWorkerMessage,
     PlaylistRefreshWorkerResponseMessage,
@@ -69,8 +69,12 @@ function resolvePlaylistRefreshWorker(): Worker {
         workerData: {
             nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,
             // The worker cannot reach the proxy store (no safeStorage), so the
-            // resolved proxy is handed over at spawn (issue #153).
+            // resolved proxy and the mode are handed over at spawn (issue #153).
+            // The mode lets the worker force direct in `off` even when a
+            // HTTP(S)_PROXY environment variable is set and no manual proxy
+            // resolves (point 6).
             manualProxy: readResolvedProxy() ?? undefined,
+            proxyMode: readProxyMode(),
         },
     });
 }

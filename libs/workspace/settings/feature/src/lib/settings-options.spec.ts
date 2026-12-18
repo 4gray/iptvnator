@@ -151,6 +151,19 @@ describe('buildSettingsSectionNavItems', () => {
         expect(visible(false)).toBe(false);
     });
 
+    it('shows Proxy only in the desktop shell', () => {
+        const visible = (supportsDesktop: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
+                supportsDesktop,
+            }).find((item) => item.id === 'proxy')?.visible;
+
+        expect(visible(true)).toBe(true);
+        expect(visible(false)).toBe(false);
+    });
+
     it('groups the sections and pins About to the footer', () => {
         const items = buildSettingsSectionNavItems({
             supportsEpg: true,

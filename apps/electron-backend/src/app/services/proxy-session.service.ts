@@ -54,6 +54,29 @@ export async function applyProxyToSession(
 let loginRegistered = false;
 
 /**
+ * Whether a proxy authentication challenge came from the configured proxy.
+ * The challenge carries the proxy `host`/`port`; a mismatch means it belongs
+ * to a proxy the user has since switched away from, so it is left unanswered.
+ * A `url` that does not parse, or that carries no explicit port, matches on
+ * host alone rather than silently answering everything.
+ */
+export function proxyChallengeMatches(
+    url: string,
+    authInfo: { host: string; port: number }
+): boolean {
+    let parsed: URL;
+    try {
+        parsed = new URL(url);
+    } catch {
+        return false;
+    }
+    const host = parsed.hostname.replace(/^\[|\]$/g, '');
+    if (host !== authInfo.host) return false;
+    if (parsed.port && Number(parsed.port) !== authInfo.port) return false;
+    return true;
+}
+
+/**
  * Answers the renderer's HTTP/HTTPS manual-proxy authentication. Site (non
  * proxy) logins are left to Electron's default handling, and a proxy with no
  * stored username is left unanswered so Chromium can surface its own dialog.
@@ -67,6 +90,11 @@ export function registerProxyLogin(application: Electron.App = app): void {
             if (!authInfo.isProxy) return;
             const proxy = readResolvedProxy();
             if (!proxy?.username) return;
+            // Only answer a challenge from the currently configured proxy. A
+            // proxy switch can leave an outstanding request to the previous
+            // proxy whose delayed challenge must not receive the new proxy's
+            // credentials (and site logins never reach here: isProxy gates it).
+            if (!proxyChallengeMatches(proxy.url, authInfo)) return;
             event.preventDefault();
             callback(proxy.username, proxy.password ?? '');
         }

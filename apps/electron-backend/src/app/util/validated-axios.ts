@@ -411,11 +411,17 @@ export async function requestWithValidatedRedirects<T = unknown>(
         );
         // Through the proxy axios' own environment-proxy handling is turned
         // off (the agent is the proxy), and the connect observer is skipped:
-        // the observed socket is the proxy's, not the portal's. In off mode a
-        // direct hop sets `proxy: false` *before* the observer so the socket is
-        // still observed (it is the portal's) while the environment proxy is
-        // ignored; pinned hops already carry `proxy: false`.
-        const directHop = offMode
+        // the observed socket is the proxy's, not the portal's. A direct hop
+        // sets `proxy: false` *before* the observer so the socket is still
+        // observed (it is the portal's) while the environment proxy is ignored;
+        // pinned hops already carry `proxy: false`. Direct is forced in off
+        // mode and whenever a manual proxy is configured: a hop reaching this
+        // branch with `effectiveProxy` set is a bypassed host, which must
+        // connect directly rather than fall through to a HTTP(S)_PROXY
+        // environment variable (issue #153, point 6). System mode with no
+        // manual proxy keeps axios' environment-proxy handling.
+        const forceDirect = offMode || Boolean(effectiveProxy);
+        const directHop = forceDirect
             ? { ...pinnedHop, proxy: false as const }
             : pinnedHop;
         const pinnedConfig = proxied
