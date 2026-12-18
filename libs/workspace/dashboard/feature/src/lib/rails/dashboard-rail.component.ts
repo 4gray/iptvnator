@@ -1,4 +1,5 @@
 import { isLegacyRailChevronBlur } from '@iptvnator/ui/components';
+import { LiveChannelCardComponent } from '@iptvnator/portal/shared/ui';
 import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
 import {
     AfterViewInit,
@@ -132,6 +133,7 @@ export interface DashboardRailImageFailure {
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
+        LiveChannelCardComponent,
         MatButtonModule,
         MatDividerModule,
         MatIcon,

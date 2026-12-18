@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Browse all movies",
         "BROWSE_ALL_SERIES": "Browse all series",
         "BROWSE_ALL_LIVE": "Browse all live TV",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "New episodes · {{when}}",
+            "NEW_SERIES": "New series · {{when}}",
+            "EMPTY_TITLE": "Nothing new yet",
+            "EMPTY_DESCRIPTION": "New movies, series and channels from this source appear here as soon as the provider adds them.",
+            "SUBTITLE": "Last {{days}} days",
+            "UPDATED_TODAY": "Catalog updated today at {{time}}",
+            "UPDATED_YESTERDAY": "Catalog updated yesterday at {{time}}",
+            "UPDATED": "Catalog updated {{when}}"
+        },
         "VIEW_IN_PORTAL": "View in source",
         "VIEW_IN_PORTAL_TOOLTIP": "Open in {{name}}",
         "STATUS_NOTICE": {

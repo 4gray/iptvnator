@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Все фильмы",
         "BROWSE_ALL_SERIES": "Все сериалы",
         "BROWSE_ALL_LIVE": "Всё Live TV",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Новые серии · {{when}}",
+            "NEW_SERIES": "Новый сериал · {{when}}",
+            "EMPTY_TITLE": "Пока ничего нового",
+            "EMPTY_DESCRIPTION": "Новые фильмы, сериалы и каналы этого источника появятся здесь, как только провайдер их добавит.",
+            "SUBTITLE": "За {{days}} дней",
+            "UPDATED_TODAY": "Каталог обновлён сегодня в {{time}}",
+            "UPDATED_YESTERDAY": "Каталог обновлён вчера в {{time}}",
+            "UPDATED": "Каталог обновлён {{when}}"
+        },
         "VIEW_IN_PORTAL": "Открыть в источнике",
         "VIEW_IN_PORTAL_TOOLTIP": "Открыть в {{name}}",
         "STATUS_NOTICE": {

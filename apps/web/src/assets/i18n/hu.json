@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Összes film böngészése",
         "BROWSE_ALL_SERIES": "Összes sorozat böngészése",
         "BROWSE_ALL_LIVE": "Összes élő csatorna böngészése",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Új epizódok · {{when}}",
+            "NEW_SERIES": "Új sorozat · {{when}}",
+            "EMPTY_TITLE": "Még nincs újdonság",
+            "EMPTY_DESCRIPTION": "A forrás új filmjei, sorozatai és csatornái itt jelennek meg, amint a szolgáltató hozzáadja őket.",
+            "SUBTITLE": "Az elmúlt {{days}} nap",
+            "UPDATED_TODAY": "Katalógus frissítve ma {{time}}-kor",
+            "UPDATED_YESTERDAY": "Katalógus frissítve tegnap {{time}}-kor",
+            "UPDATED": "Katalógus frissítve: {{when}}"
+        },
         "VIEW_IN_PORTAL": "Megtekintés a forrásban",
         "VIEW_IN_PORTAL_TOOLTIP": "Megnyitás: {{name}}",
         "STATUS_NOTICE": {

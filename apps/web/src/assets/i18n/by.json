@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Прагледзець усе фільмы",
         "BROWSE_ALL_SERIES": "Прагледзець усе серыялы",
         "BROWSE_ALL_LIVE": "Прагледзець увесь прамы эфір",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Новыя серыі · {{when}}",
+            "NEW_SERIES": "Новы серыял · {{when}}",
+            "EMPTY_TITLE": "Пакуль нічога новага",
+            "EMPTY_DESCRIPTION": "Новыя фільмы, серыялы і каналы гэтай крыніцы з'явяцца тут, як толькі правайдар іх дадасць.",
+            "SUBTITLE": "За {{days}} дзён",
+            "UPDATED_TODAY": "Каталог абноўлены сёння ў {{time}}",
+            "UPDATED_YESTERDAY": "Каталог абноўлены ўчора ў {{time}}",
+            "UPDATED": "Каталог абноўлены {{when}}"
+        },
         "VIEW_IN_PORTAL": "Паказаць у крыніцы",
         "VIEW_IN_PORTAL_TOOLTIP": "Адкрыць у {{name}}",
         "STATUS_NOTICE": {

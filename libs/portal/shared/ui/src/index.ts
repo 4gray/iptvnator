@@ -6,6 +6,7 @@ export * from './lib/components/account-info-dialog/account-info-dialog.types';
 export * from './lib/components/content-card/content-card.component';
 export * from './lib/cover-titles/cover-titles.service';
 export * from './lib/components/content-rail-shell/content-rail-shell.component';
+export * from './lib/components/live-channel-card/live-channel-card.component';
 export * from './lib/components/global-favorites-list/global-favorites-list.component';
 export * from './lib/components/grid-list/grid-list.component';
 export * from './lib/components/playlist-error-view/playlist-error-view.component';
