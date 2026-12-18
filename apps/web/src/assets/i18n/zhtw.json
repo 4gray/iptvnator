@@ -1259,6 +1259,10 @@
         "LICENSE_RESPONSE_REJECTED": "DRM 模組拒絕了授權回應。請聯絡供應商檢查授權。",
         "LICENSE_SERVER_MISSING": "此受保護的串流未設定授權伺服器。請向供應商索取所需的播放設定。",
         "SEGMENT_ACCESS_DENIED": "伺服器拒絕存取媒體片段。請向供應商確認播放權限。",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "所有串流皆在使用中",
+            "DESCRIPTION": "請停止其他串流或稍後再試。"
+        },
         "ACTION_COPY_DIAGNOSTIC": "複製診斷資訊",
         "REPORT_COPIED": "已複製診斷資訊",
         "COPY_FAILED": "複製失敗。請重試。",

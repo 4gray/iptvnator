@@ -1259,6 +1259,10 @@
         "LICENSE_RESPONSE_REJECTED": "Das DRM-Modul hat die Lizenzantwort abgelehnt. Wenden Sie sich zur Lizenzprüfung an Ihren Anbieter.",
         "LICENSE_SERVER_MISSING": "Für diesen geschützten Stream ist kein Lizenzserver konfiguriert. Fragen Sie Ihren Anbieter nach den Wiedergabeeinstellungen.",
         "SEGMENT_ACCESS_DENIED": "Der Server hat den Zugriff auf die Mediensegmente verweigert. Prüfen Sie die Wiedergabeberechtigung beim Anbieter.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Alle Streams sind belegt",
+            "DESCRIPTION": "Beenden Sie einen anderen Stream oder versuchen Sie es später erneut."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Diagnose kopieren",
         "REPORT_COPIED": "Diagnose kopiert",
         "COPY_FAILED": "Kopieren fehlgeschlagen. Erneut versuchen.",

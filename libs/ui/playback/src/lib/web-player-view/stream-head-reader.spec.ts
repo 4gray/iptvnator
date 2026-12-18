@@ -2,7 +2,7 @@ import { fetchStreamHead, readStreamHead } from './stream-head-reader';
 
 function streamingResponse(
     chunks: Uint8Array[],
-    init: { status?: number; contentType?: string } = {}
+    init: { status?: number; contentType?: string; proxyStatus?: string } = {}
 ) {
     let index = 0;
     const cancel = jest.fn(async () => undefined);
@@ -21,9 +21,10 @@ function streamingResponse(
             status,
             headers: {
                 get: (name: string) =>
-                    name.toLowerCase() === 'content-type'
-                        ? (init.contentType ?? null)
-                        : null,
+                    ({
+                        'content-type': init.contentType,
+                        'proxy-status': init.proxyStatus,
+                    })[name.toLowerCase()] ?? null,
             },
             body: { getReader: () => reader },
         },
@@ -90,6 +91,27 @@ describe('stream head reader', () => {
         ).resolves.toBeNull();
     });
 
+    it('reports a connection limit only for a 503 that names it', async () => {
+        const limit = 'media-gateway; error=connection_limit_reached';
+        const read = (status: number, proxyStatus?: string) => {
+            globalThis.fetch = jest.fn(
+                async () =>
+                    streamingResponse([], { status, proxyStatus }).response
+            ) as never;
+            return fetchStreamHead(
+                'https://fixture.test/movie/u/p/5.mp4',
+                new AbortController().signal
+            );
+        };
+
+        await expect(read(503, limit)).resolves.toEqual({
+            connectionLimitReached: true,
+        });
+        // The field is absent, or hidden from a page on another origin.
+        await expect(read(503)).resolves.toBeNull();
+        await expect(read(429, limit)).resolves.toBeNull();
+    });
+
     it('asks the Electron main process with the playlist headers', async () => {
         const head = new Uint8Array([1, 2, 3]);
         const sniffStreamUrl = jest.fn(async () => ({
@@ -132,5 +154,20 @@ describe('stream head reader', () => {
                 new AbortController().signal
             )
         ).resolves.toBeNull();
+    });
+
+    it('passes on a connection limit the Electron main process found', async () => {
+        (window as { electron?: unknown }).electron = {
+            sniffStreamUrl: jest.fn(async () => ({
+                status: 503,
+                connectionLimitReached: true,
+            })),
+        };
+        await expect(
+            readStreamHead(
+                { streamUrl: 'https://x.test/1', title: 't' },
+                new AbortController().signal
+            )
+        ).resolves.toEqual({ connectionLimitReached: true });
     });
 });

@@ -1259,6 +1259,10 @@
         "LICENSE_RESPONSE_REJECTED": "A DRM-modul elutasította a licencválaszt. Forduljon a szolgáltatóhoz a licenc ellenőrzéséhez.",
         "LICENSE_SERVER_MISSING": "Ehhez a védett adatfolyamhoz nincs licenckiszolgáló beállítva. Kérje el a szükséges lejátszási beállításokat a szolgáltatótól.",
         "SEGMENT_ACCESS_DENIED": "A kiszolgáló megtagadta a médiaszegmensek elérését. Ellenőrizze a lejátszási jogosultságot a szolgáltatónál.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Minden adatfolyam használatban van",
+            "DESCRIPTION": "Állítson le egy másik adatfolyamot, vagy próbálja újra később."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Diagnosztika másolása",
         "REPORT_COPIED": "Diagnosztika másolva",
         "COPY_FAILED": "Sikertelen másolás. Próbálja újra.",

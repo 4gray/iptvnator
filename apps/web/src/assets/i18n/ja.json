@@ -1259,6 +1259,10 @@
         "LICENSE_RESPONSE_REJECTED": "DRMモジュールがライセンス応答を拒否しました。ライセンスについて配信元にお問い合わせください。",
         "LICENSE_SERVER_MISSING": "この保護されたストリームにはライセンスサーバーが設定されていません。必要な再生設定を配信元にお問い合わせください。",
         "SEGMENT_ACCESS_DENIED": "サーバーがメディアセグメントへのアクセスを拒否しました。視聴権限を配信元に確認してください。",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "すべてのストリームが使用中です",
+            "DESCRIPTION": "他のストリームを停止するか、しばらくしてから再試行してください。"
+        },
         "ACTION_COPY_DIAGNOSTIC": "診断情報をコピー",
         "REPORT_COPIED": "診断情報をコピーしました",
         "COPY_FAILED": "コピーできませんでした。再試行してください。",

@@ -13,7 +13,11 @@
 
 import axios, { AxiosRequestConfig } from 'axios';
 import { ipcMain } from 'electron';
-import { XTREAM_CLIENT_USER_AGENT } from '@iptvnator/shared/interfaces';
+import {
+    isConnectionLimitProxyStatus,
+    PROXY_STATUS_HEADER,
+    XTREAM_CLIENT_USER_AGENT,
+} from '@iptvnator/shared/interfaces';
 import { UnsafeUrlError } from './url-safety';
 import { requestWithValidatedRedirects } from '../util/validated-axios';
 
@@ -134,6 +138,8 @@ export interface StreamSniffResponse {
     contentType?: string;
     /** First bytes of the body (up to 1 KiB), after redirects. */
     head?: Uint8Array;
+    /** A 503 whose `Proxy-Status` field reports `connection_limit_reached`. */
+    connectionLimitReached?: true;
 }
 
 /**
@@ -179,10 +185,16 @@ export async function runStreamSniff(
                 ? await readHead(body, SNIFF_BYTES, SNIFF_TIMEOUT_MS)
                 : undefined;
         (body as { destroy?: () => void } | undefined)?.destroy?.();
+        const connectionLimitReached =
+            response.status === 503 &&
+            isConnectionLimitProxyStatus(
+                headerValue(response.headers, PROXY_STATUS_HEADER)
+            );
         return {
             status: response.status,
             ...(contentType ? { contentType } : {}),
             ...(head ? { head } : {}),
+            ...(connectionLimitReached ? { connectionLimitReached } : {}),
         };
     } catch {
         return { status: 0 };

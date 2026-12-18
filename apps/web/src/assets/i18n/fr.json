@@ -1259,6 +1259,10 @@
         "LICENSE_RESPONSE_REJECTED": "Le module DRM a rejeté la réponse de licence. Contactez votre fournisseur pour la vérifier.",
         "LICENSE_SERVER_MISSING": "Aucun serveur de licences n’est configuré pour ce flux protégé. Demandez les paramètres de lecture à votre fournisseur.",
         "SEGMENT_ACCESS_DENIED": "Le serveur a refusé l’accès aux segments multimédias. Vérifiez vos droits de lecture auprès du fournisseur.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Tous les flux sont utilisés",
+            "DESCRIPTION": "Arrêtez un autre flux ou réessayez plus tard."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Copier le diagnostic",
         "REPORT_COPIED": "Diagnostic copié",
         "COPY_FAILED": "Échec de la copie. Réessayez.",

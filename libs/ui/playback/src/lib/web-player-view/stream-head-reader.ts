@@ -1,6 +1,10 @@
 import { InjectionToken } from '@angular/core';
 import { PLAYBACK_SNIFF_BYTES } from '@iptvnator/playback/util';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    isConnectionLimitProxyStatus,
+    PROXY_STATUS_HEADER,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
 import type { StreamHead, StreamHeadReader } from './web-player-source-sniff';
 
 const SNIFF_TIMEOUT_MS = 6000;
@@ -14,6 +18,9 @@ const SNIFF_TIMEOUT_MS = 6000;
  * the browser lets this request through too. Where it does not (a native
  * `<video>` source on a host without CORS headers), the read fails and the
  * original diagnostic stands.
+ *
+ * A refusal yields `null`, except a 503 that reports a connection limit. A
+ * browser shows that field only same-origin or when the server exposes it.
  */
 export async function readStreamHead(
     playback: ResolvedPortalPlayback,
@@ -27,9 +34,11 @@ export async function readStreamHead(
             referer: playback.referer ?? playback.headers?.['Referer'],
             origin: playback.origin ?? playback.headers?.['Origin'],
         });
-        if (signal.aborted || result.status < 200 || result.status >= 300) {
-            return null;
+        if (signal.aborted) return null;
+        if (result.connectionLimitReached) {
+            return { connectionLimitReached: true };
         }
+        if (result.status < 200 || result.status >= 300) return null;
         return { head: result.head, contentType: result.contentType };
     }
     if (typeof fetch !== 'function') return null;
@@ -52,7 +61,14 @@ export async function fetchStreamHead(
             cache: 'no-store',
             credentials: 'omit',
         });
-        if (!response.ok) return null;
+        if (!response.ok) {
+            return response.status === 503 &&
+                isConnectionLimitProxyStatus(
+                    response.headers.get(PROXY_STATUS_HEADER)
+                )
+                ? { connectionLimitReached: true }
+                : null;
+        }
         const contentType = response.headers.get('content-type') ?? undefined;
         const reader = response.body?.getReader();
         if (!reader) return { contentType };

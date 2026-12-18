@@ -674,6 +674,47 @@ describe('PlaybackDiagnosticPanelComponent', () => {
         );
     });
 
+    it.each([
+        ['.web-player-diagnostic__headline', 'INLINE_FAILURE_TITLE'],
+        ['.web-player-diagnostic__description', 'NETWORK_ERROR.DESCRIPTION'],
+        ['.web-player-diagnostic__android-header h2', 'NETWORK_ERROR.TITLE'],
+    ])('names a confirmed connection limit in %s', (selector, genericKey) => {
+        const refused: PlaybackDiagnostic = {
+            ...DIAGNOSTIC,
+            code: PlaybackDiagnosticCode.NetworkError,
+            httpStatus: 503,
+        };
+        const text = () =>
+            (
+                fixture.nativeElement.querySelector(selector) as HTMLElement
+            ).textContent?.trim();
+        if (selector.includes('android')) {
+            fixture.componentRef.setInput('androidRecovery', {
+                builtIn: true,
+                external: false,
+                bothFailed: false,
+                opening: false,
+                returning: false,
+                returnPending: false,
+            });
+        }
+
+        fixture.componentRef.setInput('diagnostic', {
+            ...refused,
+            connectionLimitReached: true,
+        });
+        fixture.detectChanges();
+        expect(text()).toBe(
+            'PLAYBACK_DIAGNOSTICS.CONNECTION_LIMIT_REACHED.' +
+                (selector.includes('description') ? 'DESCRIPTION' : 'TITLE')
+        );
+
+        // The same refusal without the confirmation stays generic.
+        fixture.componentRef.setInput('diagnostic', refused);
+        fixture.detectChanges();
+        expect(text()).toBe(`PLAYBACK_DIAGNOSTICS.${genericKey}`);
+    });
+
     it('shows the temporary hint only for built-in player targets', () => {
         fixture.componentRef.setInput('recommendations', [
             recommendation('player', {

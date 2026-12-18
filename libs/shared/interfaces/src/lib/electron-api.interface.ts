@@ -404,6 +404,8 @@ export interface ElectronBridgeStreamSniffResult {
     status: number;
     contentType?: string;
     head?: Uint8Array;
+    /** A 503 whose `Proxy-Status` field reports `connection_limit_reached`. */
+    connectionLimitReached?: true;
 }
 
 export interface ElectronBridgeXtreamProbeResult {

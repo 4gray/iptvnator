@@ -1259,6 +1259,10 @@
         "LICENSE_RESPONSE_REJECTED": "De DRM-module heeft het licentieantwoord geweigerd. Neem contact op met uw aanbieder om de licentie te controleren.",
         "LICENSE_SERVER_MISSING": "Er is geen licentieserver ingesteld voor deze beveiligde stream. Vraag uw aanbieder om de afspeelinstellingen.",
         "SEGMENT_ACCESS_DENIED": "De server heeft toegang tot de mediasegmenten geweigerd. Controleer uw afspeelrechten bij uw aanbieder.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Alle streams zijn in gebruik",
+            "DESCRIPTION": "Stop een andere stream of probeer het later opnieuw."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Diagnose kopiëren",
         "REPORT_COPIED": "Diagnose gekopieerd",
         "COPY_FAILED": "Kopiëren mislukt. Probeer opnieuw.",
