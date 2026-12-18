@@ -1,21 +1,22 @@
 import {
+    AfterContentChecked,
     ChangeDetectorRef,
     computed,
     DestroyRef,
     Directive,
     HostAttributeToken,
     inject,
-    OnInit,
     signal,
 } from '@angular/core';
 import {
+    AbstractControl,
     FormGroupDirective,
     NgControl,
     NgForm,
     Validators,
 } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { merge } from 'rxjs';
+import { merge, Subscription } from 'rxjs';
 
 let nextId = 0;
 
@@ -42,7 +43,7 @@ let nextId = 0;
         '[attr.aria-required]': 'required() ? "true" : null',
     },
 })
-export class FieldControlDirective implements OnInit {
+export class FieldControlDirective implements AfterContentChecked {
     private readonly ngControl = inject(NgControl, {
         self: true,
         optional: true,
@@ -60,8 +61,8 @@ export class FieldControlDirective implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly changeDetector = inject(ChangeDetectorRef);
 
-    /** Bumped on every control or form event, so the computeds re-read it. */
-    private readonly revision = signal(0);
+    private subscribedControl: AbstractControl | null = null;
+    private subscription: Subscription | null = null;
 
     readonly id =
         inject(new HostAttributeToken('id'), { optional: true }) ??
@@ -77,36 +78,44 @@ export class FieldControlDirective implements OnInit {
                 .join(' ') || null
     );
 
-    readonly errorShown = computed(() => {
-        this.revision();
+    /** Whether the error shows; recomputed on every check, as `matInput` does. */
+    readonly errorShown = signal(false);
+    readonly required = signal(this.requiredAttribute);
+
+    constructor() {
+        this.destroyRef.onDestroy(() => this.subscription?.unsubscribe());
+    }
+
+    /**
+     * Like `matInput`, re-read the error state on every check, so a value
+     * set with `emitEvent: false` or a replaced `[formControl]` shows at
+     * once. After content, not in `ngDoCheck`: a replaced `[formControl]` is
+     * bound by then, and the host bindings and `app-field` read the result
+     * later in the same pass. Control and submit events mark an OnPush host
+     * for check, so the check runs there too.
+     */
+    ngAfterContentChecked(): void {
         const control = this.ngControl?.control ?? null;
-        return (
-            !!control && this.errorStateMatcher.isErrorState(control, this.form)
-        );
-    });
-
-    readonly required = computed(() => {
-        this.revision();
-        return (
+        if (control !== this.subscribedControl) this.listen(control);
+        const error =
+            !!control &&
+            this.errorStateMatcher.isErrorState(control, this.form);
+        if (error !== this.errorShown()) this.errorShown.set(error);
+        const required =
             this.requiredAttribute ||
-            !!this.ngControl?.control?.hasValidator(Validators.required)
-        );
-    });
+            !!control?.hasValidator(Validators.required);
+        if (required !== this.required()) this.required.set(required);
+    }
 
-    ngOnInit(): void {
-        // `formControlName` resolves its control only after its own init.
-        const control = this.ngControl?.control;
-        if (!control) return;
-        const subscription = merge(
-            control.events,
-            this.form?.ngSubmit ?? []
-        ).subscribe(() => {
-            this.revision.update((value) => value + 1);
-            // As mat-form-field does on its control's state changes: an
-            // OnPush host that reads the control in a getter refreshes too.
-            this.changeDetector.markForCheck();
-        });
-        this.revision.update((value) => value + 1);
-        this.destroyRef.onDestroy(() => subscription.unsubscribe());
+    private listen(control: AbstractControl | null): void {
+        this.subscription?.unsubscribe();
+        this.subscribedControl = control;
+        this.subscription = control
+            ? merge(control.events, this.form?.ngSubmit ?? []).subscribe(() =>
+                  // As mat-form-field does on its control's state changes:
+                  // an OnPush host that reads the control refreshes too.
+                  this.changeDetector.markForCheck()
+              )
+            : null;
     }
 }

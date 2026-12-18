@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     FormControl,
@@ -76,6 +76,18 @@ class NgModelHost {
     `,
 })
 class UnboundHost {}
+
+@Component({
+    imports: [FieldComponent, FieldControlDirective, ReactiveFormsModule],
+    template: `
+        <app-field label="Address" error="Enter an address">
+            <input appFieldControl [formControl]="control()" />
+        </app-field>
+    `,
+})
+class BoundControlHost {
+    readonly control = signal(new FormControl('', Validators.required));
+}
 
 function setup<T>(host: new () => T) {
     const fixture = TestBed.createComponent(host);
@@ -271,5 +283,35 @@ describe('FieldComponent', () => {
         expect(label.hasAttribute('for')).toBe(false);
         label.click();
         expect(document.activeElement).toBe(select);
+    });
+
+    it('re-reads a value set without events', () => {
+        const { fixture, root } = setup(BoundControlHost);
+        const input = root.querySelector('input') as HTMLInputElement;
+        const control = fixture.componentInstance.control();
+        control.markAsTouched();
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+
+        control.setValue('nas.example.test', { emitEvent: false });
+        fixture.changeDetectorRef.markForCheck();
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(root.querySelector('.app-field__error')).toBeNull();
+    });
+
+    it('follows a replaced [formControl]', () => {
+        const { fixture, root } = setup(BoundControlHost);
+        const input = root.querySelector('input') as HTMLInputElement;
+        const replacement = new FormControl('', Validators.required);
+        replacement.markAsTouched();
+
+        fixture.componentInstance.control.set(replacement);
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+
+        replacement.setValue('nas.example.test');
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('false');
     });
 });
