@@ -122,6 +122,8 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
 
     effect(() => {
         const id = personId();
+        // The app language picks the main request: a change reloads too
+        tmdbRuntime.language();
         const languages = extraLanguages();
         if (Number.isInteger(id) && id > 0) {
             untracked(() => void loadPerson(id, languages));

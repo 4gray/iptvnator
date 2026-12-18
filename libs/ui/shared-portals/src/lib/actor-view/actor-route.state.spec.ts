@@ -37,6 +37,7 @@ describe('createActorRouteState', () => {
     let getPersonDetails: jest.Mock;
     let matchTitles: jest.Mock;
     let catalogMatchAvailable: boolean;
+    const appLanguage = signal('en-US');
     const pending = new Map<number, (value: unknown) => void>();
 
     function create(catalogTitles?: () => readonly string[]) {
@@ -66,6 +67,7 @@ describe('createActorRouteState', () => {
         );
         matchTitles = jest.fn().mockResolvedValue([]);
         catalogMatchAvailable = false;
+        appLanguage.set('en-US');
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: { navigate: jest.fn() } },
@@ -86,7 +88,7 @@ describe('createActorRouteState', () => {
                 },
                 {
                     provide: TmdbRuntimeService,
-                    useValue: { language: () => 'en-US' },
+                    useValue: { language: () => appLanguage() },
                 },
                 {
                     provide: CatalogTitleMatchService,
@@ -201,6 +203,20 @@ describe('createActorRouteState', () => {
         await settle();
 
         expect(state.items()[0].translatedTitles).toEqual(['Ночной поезд']);
+    });
+
+    it('reloads the person when the app language changes', async () => {
+        getPersonDetails.mockResolvedValue(person(1, 'Ada'));
+        // A Latin catalog: German and French apps both add only English
+        create(() => ['Night Train']);
+        appLanguage.set('de-DE');
+        TestBed.tick();
+        await settle();
+        const before = getPersonDetails.mock.calls.length;
+
+        appLanguage.set('fr-FR');
+        TestBed.tick();
+        expect(getPersonDetails.mock.calls.length).toBeGreaterThan(before);
     });
 
     it('drops a slow answer for the previous person', async () => {
