@@ -1,7 +1,10 @@
 import { createReadStream } from 'fs';
 import { stat } from 'fs/promises';
 import { PassThrough, Readable, pipeline } from 'stream';
-import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
+import {
+    ElectronBridgeTrustOptions,
+    ResolvedProxy,
+} from '@iptvnator/shared/interfaces';
 import { isPrivateNetworkUrlAccessAllowed } from '../events/url-safety';
 import { epgLogger } from '../util/epg-logger';
 import { resolveLocalEpgSourcePath } from '../util/epg-local-source-path';
@@ -44,7 +47,8 @@ export type EpgWorkerFetchOptions = ElectronBridgeTrustOptions & {
  */
 export async function openEpgSourceStream(
     url: string,
-    options: EpgWorkerFetchOptions = {}
+    options: EpgWorkerFetchOptions = {},
+    manualProxy?: ResolvedProxy
 ): Promise<Readable> {
     const localPath = resolveLocalEpgSourcePath(url);
     if (localPath) {
@@ -53,7 +57,7 @@ export async function openEpgSourceStream(
         }
         return openLocalEpgSource(localPath);
     }
-    return openRemoteEpgSource(url, options);
+    return openRemoteEpgSource(url, options, manualProxy);
 }
 
 async function openLocalEpgSource(filePath: string): Promise<Readable> {
@@ -86,7 +90,8 @@ async function openLocalEpgSource(filePath: string): Promise<Readable> {
 
 async function openRemoteEpgSource(
     url: string,
-    options: ElectronBridgeTrustOptions
+    options: ElectronBridgeTrustOptions,
+    manualProxy?: ResolvedProxy
 ): Promise<Readable> {
     // EPG URLs can originate from an untrusted M3U `url-tvg` attribute.
     // Validate every redirect and require an explicit operator opt-in for
@@ -100,6 +105,8 @@ async function openRemoteEpgSource(
             decompress: false,
             method: 'GET',
             responseType: 'stream',
+            // Handed in from workerData; the worker cannot resolve it (#153).
+            manualProxy,
         },
         {
             allowPrivateNetworks:

@@ -147,6 +147,7 @@ export type {
     ContentCertification,
     AgeRatingDisplay,
 } from './lib/content-certification';
+export * from './lib/proxy-config.interface';
 
 export * from './lib/m3u-favorite-mutation';
 export * from './lib/m3u-history-mutation';

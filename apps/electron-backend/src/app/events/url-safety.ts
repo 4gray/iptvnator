@@ -29,6 +29,18 @@ export interface RemoteUrlPolicy {
      * for socket pinning. Private/reserved resolved addresses are accepted.
      */
     pinAllowedPrivateNetworkHosts?: boolean;
+    /**
+     * When true, a manual proxy is carrying this request (issue #153). The
+     * socket connects to the proxy, not to the target address, so the target
+     * hostname is resolved remotely by the proxy. Local resolution and socket
+     * pinning are skipped: they prove nothing here, and on some blocking
+     * networks local DNS answers a private address for a blocked host, which
+     * would wrongly reject the request before the proxy is ever tried. Only the
+     * hostname-literal rules still apply, and only when private networks are not
+     * already permitted; no addresses are returned, so the request is not
+     * pinned.
+     */
+    resolveThroughProxy?: boolean;
     /** Injectable DNS resolver. Defaults to `dns.lookup`; overridable in tests. */
     resolveHostname?: (hostname: string) => Promise<readonly string[]>;
 }
@@ -225,6 +237,18 @@ export async function validateRemoteUrl(
     }
 
     const hostname = normalizeHostname(url.hostname);
+    if (policy.resolveThroughProxy) {
+        if (
+            !policy.allowPrivateNetworks &&
+            (isLocalHostname(hostname) || isPrivateOrReservedIp(hostname))
+        ) {
+            throw new UnsafeUrlError(
+                'URL points to a private or local network address'
+            );
+        }
+        return { url };
+    }
+
     if (policy.allowPrivateNetworks) {
         if (!policy.pinAllowedPrivateNetworkHosts) {
             return { url };

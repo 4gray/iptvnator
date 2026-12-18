@@ -10,11 +10,44 @@ import { Agent as HttpsAgent } from 'node:https';
 import { isIP, LookupFunction, SocketAddress } from 'node:net';
 import { observeAgentSocketConnections } from '@iptvnator/shared/host-health';
 import { getProxyForUrl } from 'proxy-from-env';
+import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 import {
     RemoteUrlPolicy,
     UnsafeUrlError,
     validateRemoteUrl,
 } from '../events/url-safety';
+import { createProxyAgentFactory, proxyAppliesToUrl } from './proxy-agent';
+
+/**
+ * How the request layer finds the manual proxy when a caller does not pass one
+ * (issue #153). The main process installs this at startup so that every
+ * main-process axios call site is proxied without each having to thread the
+ * config through. Worker threads cannot reach `safeStorage`, so they never
+ * install a resolver; they pass `manualProxy` explicitly from `workerData`
+ * instead. A caller's explicit `manualProxy` always wins over the resolver.
+ */
+let manualProxyResolver: (() => ResolvedProxy | null) | undefined;
+
+export function setManualProxyResolver(
+    resolver: (() => ResolvedProxy | null) | undefined
+): void {
+    manualProxyResolver = resolver;
+}
+
+/**
+ * How the request layer learns the proxy *mode* when no manual proxy is in
+ * play (issue #153, point 6). `off` must ignore the `HTTP_PROXY` / `HTTPS_PROXY`
+ * environment variables entirely, so direct is forced even on the unpinned
+ * path; `system` (and an unknown/absent provider) keep axios' environment-proxy
+ * handling. The main process installs this alongside the manual resolver.
+ */
+let proxyModeProvider: (() => 'off' | 'system' | 'manual') | undefined;
+
+export function setProxyModeProvider(
+    provider: (() => 'off' | 'system' | 'manual') | undefined
+): void {
+    proxyModeProvider = provider;
+}
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const SENSITIVE_HEADERS = new Set([
@@ -49,6 +82,26 @@ export type ValidatedAxiosRequestConfig = Omit<
      * proxy's, and its handshake proves nothing about the portal.
      */
     onConnect?: () => void;
+    /**
+     * A manual proxy to carry the request (issue #153). When set and the
+     * target host is not in the proxy's bypass list, every hop goes through the
+     * proxy: the proxy resolves the hostname (so no local DNS lookup or socket
+     * pinning), axios' own environment-proxy handling is turned off, and the
+     * connect observer is skipped because the observed socket would be the
+     * proxy's, not the portal's. A redirect to a bypassed host, or to a host
+     * the proxy does not cover, falls back to the normal direct path for that
+     * hop.
+     */
+    manualProxy?: ResolvedProxy;
+    /**
+     * Evaluate one specific proxy selection, overriding the ambient manual
+     * resolver and mode provider for this request alone (the settings "test"
+     * button, issue #153, point 5/6). A {@link ResolvedProxy} routes through
+     * that proxy; `'off'` forces direct with the environment proxy ignored;
+     * `'system'` follows the environment proxy. Left unset, the ambient
+     * resolver and mode provider apply as normal.
+     */
+    overrideProxy?: ResolvedProxy | 'off' | 'system';
 };
 
 /**
@@ -243,6 +296,34 @@ function getRedirectValidationPolicy(
     };
 }
 
+/** Whether the manual proxy carries `rawUrl`; a bad URL is left for validation. */
+function proxyCoversUrl(proxy: ResolvedProxy, rawUrl: string): boolean {
+    try {
+        return proxyAppliesToUrl(proxy, new URL(rawUrl));
+    } catch {
+        return false;
+    }
+}
+
+/** The pinned address a HEAD actually connected to, or throws if unverifiable. */
+function headAddress(
+    response: AxiosResponse<unknown>,
+    addresses: readonly string[] | undefined
+): string {
+    const remote = (response.request as ClientRequest | undefined)?.socket
+        ?.remoteAddress;
+    const peer = remote && canonicalAddress(remote);
+    const address = remote
+        ? addresses?.find((candidate) => canonicalAddress(candidate) === peer)
+        : addresses?.length === 1
+          ? addresses[0]
+          : undefined;
+    if (!address) {
+        throw new UnsafeUrlError('Could not verify the HEAD address', 502);
+    }
+    return address;
+}
+
 /**
  * Runs an Axios request while validating the initial URL and every redirect.
  * Redirects are followed manually so each target passes through the same
@@ -255,6 +336,8 @@ export async function requestWithValidatedRedirects<T = unknown>(
         onConnect,
         headersForUnsafeRedirect,
         getAfterHead,
+        manualProxy,
+        overrideProxy,
         ...config
     }: ValidatedAxiosRequestConfig = {},
     policy: RemoteUrlPolicy = {},
@@ -267,11 +350,42 @@ export async function requestWithValidatedRedirects<T = unknown>(
     let requestConfig = { ...config };
     let initialOrigin: string | undefined;
     let initialAddresses: readonly string[] | undefined;
+    // `overrideProxy` evaluates one selection and ignores the ambient resolver
+    // and mode provider; otherwise an explicit `manualProxy` wins and the main
+    // process's resolver supplies the rest.
+    const overriding = overrideProxy !== undefined;
+    const effectiveProxy = overriding
+        ? typeof overrideProxy === 'object'
+            ? overrideProxy
+            : undefined
+        : (manualProxy ?? manualProxyResolver?.() ?? undefined);
+    // Off mode forces direct even on the unpinned path, so no environment proxy
+    // is ever used (issue #153, point 6). System and an absent provider keep
+    // axios' environment-proxy handling. Only relevant with no manual proxy.
+    const offMode = overriding
+        ? overrideProxy === 'off'
+        : !effectiveProxy && proxyModeProvider?.() === 'off';
+    // One factory reused across hops; each create call still makes its own
+    // agent, so no socket is shared between hops.
+    const proxyFactory = effectiveProxy
+        ? createProxyAgentFactory(effectiveProxy)
+        : undefined;
 
     for (let redirectCount = 0; ; redirectCount += 1) {
+        // Decide per hop: a redirect may land on a bypassed host, or on one the
+        // proxy does not cover, which then takes the normal direct path. A bad
+        // URL here is left for validateRemoteUrl to reject with its own error.
+        const proxied = effectiveProxy
+            ? proxyCoversUrl(effectiveProxy, currentUrl)
+            : false;
+        const hopPolicy = getRedirectValidationPolicy(
+            currentUrl,
+            initialOrigin,
+            policy
+        );
         const validatedTarget = await validateRemoteUrl(
             currentUrl,
-            getRedirectValidationPolicy(currentUrl, initialOrigin, policy)
+            proxied ? { ...hopPolicy, resolveThroughProxy: true } : hopPolicy
         );
         const validatedUrl = validatedTarget.url;
         const isInitialRequest = !initialOrigin;
@@ -286,15 +400,27 @@ export async function requestWithValidatedRedirects<T = unknown>(
             validatedUrl.origin === initialOrigin
                 ? initialAddresses
                 : validatedTarget.addresses;
-        const pinnedConfig = observeHopConnections(
-            pinRequestToValidatedAddresses(
-                requestConfig,
-                validatedUrl,
-                addresses
-            ),
+        const hopConfig =
+            proxied && proxyFactory
+                ? { ...requestConfig, agentFactory: proxyFactory }
+                : requestConfig;
+        const pinnedHop = pinRequestToValidatedAddresses(
+            hopConfig,
             validatedUrl,
-            onConnect
+            addresses
         );
+        // Through the proxy axios' own environment-proxy handling is turned
+        // off (the agent is the proxy), and the connect observer is skipped:
+        // the observed socket is the proxy's, not the portal's. In off mode a
+        // direct hop sets `proxy: false` *before* the observer so the socket is
+        // still observed (it is the portal's) while the environment proxy is
+        // ignored; pinned hops already carry `proxy: false`.
+        const directHop = offMode
+            ? { ...pinnedHop, proxy: false as const }
+            : pinnedHop;
+        const pinnedConfig = proxied
+            ? { ...pinnedHop, proxy: false as const }
+            : observeHopConnections(directHop, validatedUrl, onConnect);
         const response = await axios<T>({
             ...pinnedConfig,
             maxRedirects: 0,
@@ -309,27 +435,18 @@ export async function requestWithValidatedRedirects<T = unknown>(
                 requestConfig.method?.toUpperCase() === 'HEAD' &&
                 getAfterHead?.(response, validatedUrl)
             ) {
-                const remote = (response.request as ClientRequest | undefined)
-                    ?.socket?.remoteAddress;
-                const peer = remote && canonicalAddress(remote);
-                const address = remote
-                    ? addresses?.find(
-                          (candidate) => canonicalAddress(candidate) === peer
-                      )
-                    : addresses?.length === 1
-                      ? addresses[0]
-                      : undefined;
-                if (!address)
-                    throw new UnsafeUrlError(
-                        'Could not verify the HEAD address',
-                        502
-                    );
+                // Through the proxy the socket is the proxy's and the request
+                // is not pinned, so there is no local address to re-pin the
+                // GET to; it reuses the same proxy agent instead.
+                const getConfig = proxied
+                    ? { ...pinnedConfig }
+                    : pinRequestToValidatedAddresses(
+                          requestConfig,
+                          validatedUrl,
+                          [headAddress(response, addresses)]
+                      );
                 const result = await axios<T>({
-                    ...pinRequestToValidatedAddresses(
-                        requestConfig,
-                        validatedUrl,
-                        [address]
-                    ),
+                    ...getConfig,
                     method: 'GET',
                     data: undefined,
                     maxRedirects: 0,

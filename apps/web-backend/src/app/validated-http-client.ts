@@ -112,6 +112,9 @@ export class ValidatedHttpClient implements WebBackendHttpClient {
                 const lookup = pinnedLookup(target.addresses);
                 // Fresh agents prevent socket-pool reuse across validations.
                 // Empty proxyEnv also disables Node's native env proxy support.
+                // Routing the hosted web-backend and the Docker/PWA server
+                // through a configured proxy is a FOLLOW-UP PR (issue #153,
+                // point 7); this layer stays direct for now.
                 const agentOptions = { lookup, proxyEnv: {} };
                 const httpAgent = new HttpAgent(agentOptions);
                 const httpsAgent = new HttpsAgent(agentOptions);

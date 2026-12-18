@@ -1,0 +1,215 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    effect,
+    inject,
+    OnInit,
+    signal,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+    FormBuilder,
+    ReactiveFormsModule,
+    Validators,
+} from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatRadioModule } from '@angular/material/radio';
+import { TranslateModule } from '@ngx-translate/core';
+import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import type { ProxyConfig, ProxyMode } from '@iptvnator/shared/interfaces';
+import { SettingsProxyFacade } from './settings-proxy.facade';
+
+/** A manual proxy URL: http(s) or socks, `scheme://host[:port]`. */
+const PROXY_URL_PATTERN = /^(https?|socks|socks5|socks5h):\/\/[^\s/]+$/i;
+
+/** A SOCKS proxy URL (socks/socks5/socks5h), for the in-app-auth warning. */
+const SOCKS_URL_PATTERN = /^socks(5h?)?:\/\//i;
+
+@Component({
+    selector: 'app-settings-proxy-section',
+    templateUrl: './settings-proxy-section.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [provideFormFieldDefaults()],
+    imports: [
+        ReactiveFormsModule,
+        MatButtonModule,
+        MatFormFieldModule,
+        MatIconModule,
+        MatInputModule,
+        MatProgressSpinnerModule,
+        MatRadioModule,
+        TranslateModule,
+    ],
+    styles: [':host { display: contents; }'],
+})
+export class SettingsProxySectionComponent implements OnInit {
+    private readonly fb = inject(FormBuilder);
+    protected readonly facade = inject(SettingsProxyFacade);
+
+    protected readonly form = this.fb.nonNullable.group({
+        mode: this.fb.nonNullable.control<ProxyMode>('system'),
+        url: this.fb.nonNullable.control(''),
+        username: this.fb.nonNullable.control(''),
+        password: this.fb.nonNullable.control(''),
+        bypass: this.fb.nonNullable.control(''),
+    });
+
+    private readonly mode = toSignal(this.form.controls.mode.valueChanges, {
+        initialValue: this.form.controls.mode.value,
+    });
+    protected readonly isManual = computed(() => this.mode() === 'manual');
+
+    private readonly url = toSignal(this.form.controls.url.valueChanges, {
+        initialValue: this.form.controls.url.value,
+    });
+    private readonly username = toSignal(
+        this.form.controls.username.valueChanges,
+        { initialValue: this.form.controls.username.value }
+    );
+
+    /** Whether a password is already stored, so the field can say so. */
+    protected readonly passwordSet = computed(
+        () => this.facade.state()?.passwordSet ?? false
+    );
+
+    /**
+     * Whether the password field was edited this session. The store removes a
+     * saved password only when handed `''`, and keeps it on `undefined`, so a
+     * cleared-but-untouched field must stay `undefined` (issue #153, point 8c).
+     */
+    private readonly passwordDirty = signal(false);
+
+    /**
+     * A SOCKS proxy with a username set: the in-app player (Chromium) cannot
+     * authenticate SOCKS5 yet, so warn without blocking the save (issue #153,
+     * point 3 — a later PR adds a local bridge; playlist/EPG requests already
+     * use the credentials through the main-process agent).
+     */
+    protected readonly socksAuthWarning = computed(
+        () =>
+            this.isManual() &&
+            this.username().trim().length > 0 &&
+            SOCKS_URL_PATTERN.test(this.url().trim())
+    );
+
+    /** Suppresses the draft/dirty listeners while the form is being hydrated. */
+    private hydrating = true;
+
+    constructor() {
+        // URL validators apply only in Manual mode: a stale invalid URL must
+        // not block saving Off/System (issue #153, point 8a).
+        effect(() => this.applyUrlValidators(this.mode()));
+
+        this.form.controls.password.valueChanges
+            .pipe(takeUntilDestroyed())
+            .subscribe(() => {
+                if (!this.hydrating) this.passwordDirty.set(true);
+            });
+
+        // Persist every edit so it survives a switch to another settings
+        // section and back (issue #153, point 8b).
+        this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+            if (!this.hydrating) this.persistDraft();
+        });
+    }
+
+    async ngOnInit(): Promise<void> {
+        await this.facade.load();
+
+        const draft = this.facade.draft();
+        if (draft) {
+            this.form.setValue({
+                mode: draft.mode,
+                url: draft.url,
+                username: draft.username,
+                password: draft.password,
+                bypass: draft.bypass,
+            });
+            this.passwordDirty.set(draft.passwordDirty);
+        } else {
+            const config = this.facade.state()?.config;
+            if (config) {
+                this.form.patchValue({
+                    mode: config.mode,
+                    url: config.url ?? '',
+                    username: config.username ?? '',
+                    bypass: (config.bypass ?? []).join('\n'),
+                });
+            }
+            this.passwordDirty.set(false);
+        }
+
+        // Validators depend on the now-hydrated mode; the constructor effect
+        // ran once against the default before the value was applied.
+        this.applyUrlValidators(this.form.controls.mode.value);
+        this.hydrating = false;
+    }
+
+    private applyUrlValidators(mode: ProxyMode): void {
+        const url = this.form.controls.url;
+        if (mode === 'manual') {
+            url.setValidators([
+                Validators.required,
+                Validators.pattern(PROXY_URL_PATTERN),
+            ]);
+        } else {
+            url.clearValidators();
+            url.setErrors(null);
+        }
+        url.updateValueAndValidity({ emitEvent: false });
+    }
+
+    private persistDraft(): void {
+        const value = this.form.getRawValue();
+        this.facade.draft.set({
+            mode: value.mode,
+            url: value.url,
+            username: value.username,
+            password: value.password,
+            bypass: value.bypass,
+            passwordDirty: this.passwordDirty(),
+        });
+    }
+
+    protected buildConfig(): ProxyConfig {
+        const value = this.form.getRawValue();
+        if (value.mode !== 'manual') {
+            return { mode: value.mode };
+        }
+        const bypass = value.bypass
+            .split(/[\n,]/)
+            .map((entry) => entry.trim())
+            .filter(Boolean);
+        return {
+            mode: 'manual',
+            url: value.url.trim(),
+            username: value.username.trim() || undefined,
+            // Untouched keeps the saved password (`undefined`); an edited field
+            // sends its value, which is `''` when cleared so the store removes
+            // the saved password (issue #153, point 8c).
+            password: this.passwordDirty() ? value.password : undefined,
+            bypass,
+            scope: 'global',
+        };
+    }
+
+    protected async save(): Promise<void> {
+        if (this.form.invalid) return;
+        await this.facade.save(this.buildConfig());
+        // A failed save keeps the form and the typed password so the user can
+        // retry; the facade exposes the error for the template.
+        if (this.facade.error()) return;
+        this.form.controls.password.reset('', { emitEvent: false });
+        this.passwordDirty.set(false);
+    }
+
+    protected test(): void {
+        if (this.form.invalid) return;
+        void this.facade.test(this.buildConfig());
+    }
+}

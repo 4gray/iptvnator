@@ -1,0 +1,245 @@
+import { AddressInfo } from 'node:net';
+import * as http from 'node:http';
+import * as net from 'node:net';
+import {
+    requestWithValidatedRedirects,
+    setProxyModeProvider,
+} from './validated-axios';
+import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
+
+function port(server: http.Server | net.Server): number {
+    return (server.address() as AddressInfo).port;
+}
+
+function listen<T extends http.Server | net.Server>(server: T): Promise<T> {
+    return new Promise((resolve) =>
+        server.listen(0, '127.0.0.1', () => resolve(server))
+    );
+}
+
+function close(server: http.Server | net.Server): Promise<void> {
+    return new Promise((resolve) => server.close(() => resolve()));
+}
+
+/** A minimal SOCKS5 server that answers no-auth and tunnels CONNECT. */
+function createSocks5Server(onConnect: () => void): net.Server {
+    return net.createServer((socket) => {
+        socket.once('data', () => {
+            socket.write(Buffer.from([0x05, 0x00])); // no authentication
+            socket.once('data', (request) => {
+                const atyp = request[3];
+                let host: string;
+                let offset: number;
+                if (atyp === 0x01) {
+                    host = `${request[4]}.${request[5]}.${request[6]}.${request[7]}`;
+                    offset = 8;
+                } else {
+                    const length = request[4];
+                    host = request.slice(5, 5 + length).toString();
+                    offset = 5 + length;
+                }
+                const targetPort = request.readUInt16BE(offset);
+                onConnect();
+                const upstream = net.connect(targetPort, host, () => {
+                    socket.write(
+                        Buffer.from([0x05, 0, 0, 0x01, 0, 0, 0, 0, 0, 0])
+                    );
+                    socket.pipe(upstream);
+                    upstream.pipe(socket);
+                });
+                upstream.on('error', () => socket.destroy());
+            });
+        });
+    });
+}
+
+function proxy(url: string, bypass: string[] = []): ResolvedProxy {
+    return { url, bypass };
+}
+
+describe('requestWithValidatedRedirects through a manual proxy', () => {
+    const PRIVATE = { allowPrivateNetworks: true };
+    const servers: Array<http.Server | net.Server> = [];
+
+    afterEach(async () => {
+        await Promise.all(servers.map(close));
+        servers.length = 0;
+    });
+
+    it('tunnels an HTTP target through a SOCKS5 proxy', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        let socksHits = 0;
+        const socks = await listen(createSocks5Server(() => (socksHits += 1)));
+        servers.push(target, socks);
+
+        const response = await requestWithValidatedRedirects<string>(
+            `http://127.0.0.1:${port(target)}/`,
+            { method: 'GET', manualProxy: proxy(`socks5h://127.0.0.1:${port(socks)}`) },
+            PRIVATE
+        );
+
+        expect(response.data).toBe('ok');
+        expect(socksHits).toBe(1);
+    });
+
+    it('forwards an HTTP target through an HTTP proxy', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        let proxyHits = 0;
+        const httpProxy = await listen(
+            http.createServer((req, res) => {
+                proxyHits += 1;
+                const url = new URL(req.url as string);
+                const upstream = http.request(
+                    {
+                        host: url.hostname,
+                        port: url.port,
+                        path: url.pathname,
+                        method: req.method,
+                    },
+                    (upstreamResponse) => {
+                        res.writeHead(upstreamResponse.statusCode ?? 502);
+                        upstreamResponse.pipe(res);
+                    }
+                );
+                upstream.on('error', () => res.destroy());
+                req.pipe(upstream);
+            })
+        );
+        servers.push(target, httpProxy);
+
+        const response = await requestWithValidatedRedirects<string>(
+            `http://127.0.0.1:${port(target)}/`,
+            { method: 'GET', manualProxy: proxy(`http://127.0.0.1:${port(httpProxy)}`) },
+            PRIVATE
+        );
+
+        expect(response.data).toBe('ok');
+        expect(proxyHits).toBe(1);
+    });
+
+    it('tunnels an HTTPS target through an HTTP CONNECT proxy', async () => {
+        // The "HTTPS" target is a plain TCP listener that resets the socket as
+        // soon as it receives the TLS ClientHello, so the handshake always
+        // fails. That the request reached a TLS handshake at all proves it was
+        // tunneled through the CONNECT proxy: the proxy saw exactly one CONNECT
+        // for the target's host:port. Using a non-TLS listener keeps a private
+        // key out of the test fixtures entirely.
+        const target = await listen(
+            net.createServer((socket) => {
+                socket.on('data', () => socket.destroy());
+                socket.on('error', () => socket.destroy());
+            })
+        );
+        let connectTarget = '';
+        const connectProxy = http.createServer((_req, res) => {
+            res.writeHead(405);
+            res.end();
+        });
+        connectProxy.on('connect', (req, clientSocket, head) => {
+            connectTarget = req.url as string;
+            const [host, targetPort] = (req.url as string).split(':');
+            const upstream = net.connect(Number(targetPort), host, () => {
+                clientSocket.write(
+                    'HTTP/1.1 200 Connection Established\r\n\r\n'
+                );
+                if (head.length) upstream.write(head);
+                upstream.pipe(clientSocket);
+                clientSocket.pipe(upstream);
+            });
+            upstream.on('error', () => clientSocket.destroy());
+        });
+        await listen(connectProxy);
+        servers.push(target, connectProxy);
+
+        await expect(
+            requestWithValidatedRedirects<string>(
+                `https://127.0.0.1:${port(target)}/`,
+                {
+                    method: 'GET',
+                    manualProxy: proxy(
+                        `http://127.0.0.1:${port(connectProxy)}`
+                    ),
+                },
+                PRIVATE
+            )
+        ).rejects.toThrow();
+
+        expect(connectTarget).toBe(`127.0.0.1:${port(target)}`);
+    });
+
+    it('connects directly for a bypassed host', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        let proxyHits = 0;
+        const httpProxy = await listen(
+            http.createServer((_req, res) => {
+                proxyHits += 1;
+                res.end('from-proxy');
+            })
+        );
+        servers.push(target, httpProxy);
+
+        const response = await requestWithValidatedRedirects<string>(
+            `http://127.0.0.1:${port(target)}/`,
+            {
+                method: 'GET',
+                manualProxy: proxy(`http://127.0.0.1:${port(httpProxy)}`, [
+                    '127.0.0.1',
+                ]),
+            },
+            PRIVATE
+        );
+
+        expect(response.data).toBe('ok');
+        expect(proxyHits).toBe(0);
+    });
+
+    it('ignores an environment proxy in off mode on the unpinned path', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        servers.push(target);
+
+        // A proxy address nothing listens on: if axios used the environment
+        // proxy the request would be refused, so a success proves off mode
+        // ignored it. A pinned request already sets `proxy: false`; PRIVATE
+        // (allowPrivateNetworks, no pinning) exercises the unpinned path that
+        // off mode now has to force direct (issue #153, point 6).
+        const dead = await listen(http.createServer());
+        const deadUrl = `http://127.0.0.1:${port(dead)}`;
+        await close(dead);
+
+        const envKeys = [
+            'HTTP_PROXY',
+            'http_proxy',
+            'NO_PROXY',
+            'no_proxy',
+        ] as const;
+        const saved = new Map(envKeys.map((key) => [key, process.env[key]]));
+        process.env.HTTP_PROXY = deadUrl;
+        process.env.http_proxy = deadUrl;
+        delete process.env.NO_PROXY;
+        delete process.env.no_proxy;
+        setProxyModeProvider(() => 'off');
+
+        try {
+            const response = await requestWithValidatedRedirects<string>(
+                `http://127.0.0.1:${port(target)}/`,
+                { method: 'GET' },
+                PRIVATE
+            );
+            expect(response.data).toBe('ok');
+        } finally {
+            setProxyModeProvider(undefined);
+            for (const [key, value] of saved) {
+                if (value === undefined) delete process.env[key];
+                else process.env[key] = value;
+            }
+        }
+    });
+});
