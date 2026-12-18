@@ -69,11 +69,33 @@ export class WorkspaceShellCatalogSyncService {
         return store;
     });
 
+    /** The routed source is in the first, deleting phase of a refresh. */
+    private readonly isPreparingRefresh = computed(() => {
+        const context = this.routeState.currentContext();
+        return (
+            context?.provider === 'xtreams' &&
+            this.xtreamImport.activeRefreshPreparation()?.playlistId ===
+                context.playlistId
+        );
+    });
+
     readonly view = computed<CatalogSyncView | null>(() => {
         this.languageTick();
         const syncing = this.xtreamImport.catalogSyncView();
         if (syncing) {
             return syncing;
+        }
+        if (this.isPreparingRefresh()) {
+            // The catalog is being removed: nothing to count yet.
+            return {
+                title: this.translateText('WORKSPACE.SHELL.CATALOG_SYNC_TITLE'),
+                status: '',
+                ariaLabel: this.translateText(
+                    'WORKSPACE.SHELL.CATALOG_SYNC_BUTTON'
+                ),
+                percent: null,
+                rows: [],
+            };
         }
         const store = this.restingStore();
         const playlist = this.routeState.activePlaylist();

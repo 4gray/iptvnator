@@ -174,15 +174,6 @@ export class WorkspaceShellXtreamImportService {
     );
 
     /**
-     * Whether the overlay covers only the content pane. An import leaves
-     * the rail and header usable; refresh preparation removes the saved
-     * catalog, so it still covers the whole window.
-     */
-    readonly isXtreamImportOverlayContained = computed(
-        () => !this.activeRefreshPreparation()
-    );
-
-    /**
      * Header sync indicator: shown while a remote import runs for the
      * loaded source, one row per enabled content type. `null` hides it,
      * which covers warm opens that only read the saved catalog.

@@ -181,6 +181,19 @@ describe('WorkspaceShellCatalogSyncService', () => {
         expect(service.view()?.status).toContain('CATALOG_SYNC_UPDATED');
     });
 
+    it('keeps a progress ring while a refresh removes the old catalog', () => {
+        refreshPreparation.set({ playlistId: 'portal-1' });
+
+        const view = service.view();
+        expect(view?.state).toBeUndefined();
+        expect(view?.percent).toBeNull();
+        expect(view?.actionLabel).toBeUndefined();
+
+        // Another source being refreshed does not concern this header.
+        refreshPreparation.set({ playlistId: 'portal-2' });
+        expect(service.view()).toBeNull();
+    });
+
     it.each([
         [
             'the browser build',
@@ -197,10 +210,6 @@ describe('WorkspaceShellCatalogSyncService', () => {
         [
             'a catalog that is not loaded yet',
             () => isContentInitialized.set(false),
-        ],
-        [
-            'refresh preparation',
-            () => refreshPreparation.set({ playlistId: 'portal-1' }),
         ],
     ])('stays hidden for %s', (_name, arrange) => {
         arrange();

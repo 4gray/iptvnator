@@ -126,19 +126,17 @@ export class WorkspaceShellFacade {
         () =>
             this.routeState.showContextPanel() &&
             !this.header.headerShortcut()?.hidesContextPanel?.() &&
-            !this.header.isSourceSignalBlocked()
+            !this.header.isCategoryColumnHidden()
     );
     readonly hasContextPanelContent = computed(
         () =>
             this.routeState.hasContextPanelContent() &&
             !this.header.headerShortcut()?.hidesContextPanel?.() &&
-            !this.header.isSourceSignalBlocked()
+            !this.header.isCategoryColumnHidden()
     );
     readonly contextDrawerLabelKeys = this.routeState.contextDrawerLabelKeys;
     readonly showXtreamImportOverlay =
         this.xtreamImport.showXtreamImportOverlay;
-    readonly isXtreamImportOverlayContained =
-        this.xtreamImport.isXtreamImportOverlayContained;
     readonly catalogSyncView = this.catalogSync.view;
     readonly searchCapability = this.search.searchCapability;
     readonly canUseSearch = this.search.canUseSearch;

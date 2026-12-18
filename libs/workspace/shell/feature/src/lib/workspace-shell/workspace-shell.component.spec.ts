@@ -204,7 +204,6 @@ class MockWorkspaceShellFacade {
     readonly showExternalPlaybackBar = signal(true);
     readonly externalPlaybackSession = signal({ id: 'session-1' });
     readonly showXtreamImportOverlay = signal(false);
-    readonly isXtreamImportOverlayContained = signal(true);
     readonly catalogSyncView = signal<unknown>(null);
     runCatalogSyncAction = jest.fn();
     readonly xtreamImportCount = signal(0);
@@ -436,27 +435,11 @@ describe('WorkspaceShellComponent', () => {
         fixture.detectChanges();
         await deferredBlocksRendered(fixture);
 
-        // An import covers only the content pane, so the rail and header
-        // stay usable.
+        // An import or refresh covers only the content pane, so the rail
+        // and header stay usable.
         expect(
             fixture.nativeElement.querySelector(
                 '.workspace-content-frame app-workspace-shell-import-overlay'
-            )
-        ).not.toBeNull();
-
-        // Refresh preparation covers the whole window.
-        facade.isXtreamImportOverlayContained.set(false);
-        fixture.detectChanges();
-        await deferredBlocksRendered(fixture);
-
-        expect(
-            fixture.nativeElement.querySelector(
-                '.workspace-content-frame app-workspace-shell-import-overlay'
-            )
-        ).toBeNull();
-        expect(
-            fixture.nativeElement.querySelector(
-                'app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
     });

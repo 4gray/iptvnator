@@ -274,11 +274,6 @@ describe('WorkspaceShellXtreamImportService', () => {
             it('still covers a ready section while a refresh prepares it', () => {
                 refreshPreparation.set({ playlistId: 'portal-1' });
                 expect(service.showXtreamImportOverlay()).toBe(true);
-                expect(service.isXtreamImportOverlayContained()).toBe(false);
-            });
-
-            it('contains the import overlay to the content pane', () => {
-                expect(service.isXtreamImportOverlayContained()).toBe(true);
             });
         });
 

@@ -510,6 +510,7 @@ describe('WorkspaceShellFacade', () => {
     });
 
     it('shows the Xtream overlay during refresh preparation for the active playlist', () => {
+        expect(facade.showContextPanel()).toBe(true);
         refreshPreparationSignal.set({
             playlistId: 'pl-1',
             operationId: 'xtream-refresh-op',
@@ -517,6 +518,8 @@ describe('WorkspaceShellFacade', () => {
         });
 
         expect(facade.showXtreamImportOverlay()).toBe(true);
+        // Its categories are being deleted, so the column steps aside.
+        expect(facade.showContextPanel()).toBe(false);
     });
 
     it('keeps a slow cache-only Xtream import session blocking and cancellable', () => {

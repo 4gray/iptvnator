@@ -82,10 +82,7 @@
                 xPosition="after"
                 [attr.data-test-id]="'rail-profile-menu'"
             >
-                @for (
-                    profile of switcher?.others() ?? [];
-                    track profile.id
-                ) {
+                @for (profile of switcher?.others() ?? []; track profile.id) {
                     <button
                         type="button"
                         mat-menu-item
@@ -109,9 +106,7 @@
                     (click)="switcher?.manage()"
                 >
                     <mat-icon aria-hidden="true">manage_accounts</mat-icon>
-                    <span>{{
-                        'PROFILES.SWITCHER.MANAGE' | translate
-                    }}</span>
+                    <span>{{ 'PROFILES.SWITCHER.MANAGE' | translate }}</span>
                 </button>
             </mat-menu>
         }
