@@ -207,11 +207,17 @@ function buildFlussonicCatchupTemplate(
     streamUrl: string,
     preferTs: boolean
 ): string | null {
-    const named = streamUrl.match(
-        /^(https?:\/\/[^/]+)\/(.*)\/([^/]*)(mpegts|\.m3u8)(\?.+=.+)?$/
+    // Split the query off first: its values may hold `/` (e.g. Base64
+    // tokens), which the path patterns below must not swallow.
+    const queryStart = streamUrl.indexOf('?');
+    const path = queryStart === -1 ? streamUrl : streamUrl.slice(0, queryStart);
+    const query = queryStart === -1 ? '' : streamUrl.slice(queryStart);
+
+    const named = path.match(
+        /^(https?:\/\/[^/]+)\/(.*)\/([^/]*)(mpegts|\.m3u8)$/
     );
     if (named) {
-        const [, host, channelId, listType, streamType, query = ''] = named;
+        const [, host, channelId, listType, streamType] = named;
         if (streamType === 'mpegts') {
             return `${host}/${channelId}/timeshift_abs-\${start}.ts${query}`;
         }
@@ -219,13 +225,11 @@ function buildFlussonicCatchupTemplate(
         return `${host}/${channelId}/${prefix}timeshift_rel-{offset:1}.m3u8${query}`;
     }
 
-    const generic = streamUrl.match(
-        /^(https?:\/\/[^/]+)\/(.*)\/([^?]*)(\?.+=.+)?$/
-    );
+    const generic = path.match(/^(https?:\/\/[^/]+)\/(.*)\/[^/]*$/);
     if (!generic) {
         return null;
     }
-    const [, host, channelId, , query = ''] = generic;
+    const [, host, channelId] = generic;
     return preferTs
         ? `${host}/${channelId}/timeshift_abs-\${start}.ts${query}`
         : `${host}/${channelId}/timeshift_rel-{offset:1}.m3u8${query}`;

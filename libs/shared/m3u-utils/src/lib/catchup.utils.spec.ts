@@ -478,6 +478,11 @@ describe('catchup.utils', () => {
                 `http://fs.example.com/151/timeshift_abs-${start}.ts?token=t`,
             ],
             [
+                'fs',
+                'https://fs.example.com/ch/live?token=YWJj/ZA==',
+                `https://fs.example.com/ch/timeshift_abs-${start}.ts?token=YWJj/ZA==`,
+            ],
+            [
                 'flussonic',
                 'http://fs.example.com/151/live?token=t',
                 'http://fs.example.com/151/timeshift_rel-7200.m3u8?token=t',
