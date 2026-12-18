@@ -1173,11 +1173,14 @@ views**, chosen by the **`epgViewMode`** setting (`'timeline'` default, or
 Both are shared by all four live surfaces: the M3U video player, the unified live
 tab, and the Xtream and Stalker live-stream layouts (replacing the former
 vertical `app-epg-list` / `app-epg-view`). `EpgListViewComponent` mirrors
-`EpgTimelineComponent`'s input/output contract **1:1**, so each host swaps them
-with a plain `@if (epgViewMode() === 'list') { <app-epg-list-view … /> } @else {
-<app-epg-timeline … /> }` — identical bindings in both branches. Hosts read
-`epgViewMode` from `SettingsStore` (a signal), so flipping the setting swaps the
-panel live. The setting flows end-to-end (`Settings.epgViewMode` →
+`EpgTimelineComponent`'s input/output contract **1:1**, so hosts bind one
+`<app-live-epg-panel [viewMode]="epgPanel.viewMode()" … />`
+(`libs/ui/epg/src/lib/live-epg-panel/`) that renders whichever view is chosen
+with the same bindings and passes an `[epgToolbarAction]` child through. The
+panel's collapsed state, selected day and view mode come from
+`createLiveEpgPanelState()` (`libs/portal/shared/ui/src/lib/live-epg-panel/`),
+which reads `epgViewMode` from `SettingsStore` (a signal), so flipping the
+setting swaps the panel live. The setting flows end-to-end (`Settings.epgViewMode` →
 `DEFAULT_SETTINGS` → `SettingsStore`/`StorageMap` → the segmented control in
 `settings-epg-section`) and needs no backend change. The control and the
 offset below are the EPG page's display rows: they render wherever a guide

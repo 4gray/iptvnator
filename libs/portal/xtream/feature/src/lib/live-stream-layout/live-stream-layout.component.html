@@ -208,9 +208,9 @@
             <div
                 class="epg"
                 [class.epg--inline]="isEmbeddedPlayer"
-                [class.epg--list]="epgViewMode() === 'list'"
+                [class.epg--list]="epgPanel.viewMode() === 'list'"
                 [class.epg-collapsed]="
-                    isEmbeddedPlayer && isLiveEpgPanelCollapsed()
+                    isEmbeddedPlayer && epgPanel.isCollapsed()
                 "
             >
                 <ng-container *ngTemplateOutlet="epgPanelContent" />
@@ -298,57 +298,31 @@
 
 <ng-template #epgPanelContent>
     <div class="epg-content">
-        @if (epgViewMode() === 'list') {
-            <app-epg-list-view
-                [guideAvailable]="guide.available()"
-                (openGuide)="guide.open()"
-                [programs]="controlledEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="activePlayback()?.title ?? ''"
-                [channelLogo]="activePlayback()?.thumbnail ?? ''"
-                [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
-                [archiveContextKey]="archiveContextKey()"
-                [archiveDownloadAvailable]="archiveDownloadsAvailable()"
-                [archivePlaybackAvailable]="archivePlaybackAvailable()"
-                [archiveDays]="controlledArchiveDays()"
-                [activeProgram]="activeCatchupProgram()"
-                [isLivePlayback]="!showReturnToLive()"
-                [loading]="isLoadingEpg()"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="usesEmbeddedPlayer() && isLiveEpgPanelCollapsed()"
-                [summary]="liveEpgPanelSummary()"
-                [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                (programActivated)="onProgramActivated($event)"
-                (returnToLive)="returnToLivePlayback()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        } @else {
-            <app-epg-timeline
-                [guideAvailable]="guide.available()"
-                (openGuide)="guide.open()"
-                [programs]="controlledEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="activePlayback()?.title ?? ''"
-                [channelLogo]="activePlayback()?.thumbnail ?? ''"
-                [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
-                [archiveContextKey]="archiveContextKey()"
-                [archiveDownloadAvailable]="archiveDownloadsAvailable()"
-                [archivePlaybackAvailable]="archivePlaybackAvailable()"
-                [archiveDays]="controlledArchiveDays()"
-                [activeProgram]="activeCatchupProgram()"
-                [isLivePlayback]="!showReturnToLive()"
-                [loading]="isLoadingEpg()"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="usesEmbeddedPlayer() && isLiveEpgPanelCollapsed()"
-                [summary]="liveEpgPanelSummary()"
-                [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                (programActivated)="onProgramActivated($event)"
-                (returnToLive)="returnToLivePlayback()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        }
+        <app-live-epg-panel
+            [viewMode]="epgPanel.viewMode()"
+            [guideAvailable]="guide.available()"
+            (openGuide)="guide.open()"
+            [programs]="controlledEpgPrograms()"
+            [offsetMinutes]="epgOffsetMinutes()"
+            [channelName]="activePlayback()?.title ?? ''"
+            [channelLogo]="activePlayback()?.thumbnail ?? ''"
+            [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
+            [archiveContextKey]="archiveContextKey()"
+            [archiveDownloadAvailable]="archiveDownloadsAvailable()"
+            [archivePlaybackAvailable]="archivePlaybackAvailable()"
+            [archiveDays]="controlledArchiveDays()"
+            [activeProgram]="activeCatchupProgram()"
+            [isLivePlayback]="!showReturnToLive()"
+            [loading]="isLoadingEpg()"
+            [selectedDate]="epgPanel.selectedDate()"
+            [collapsed]="usesEmbeddedPlayer() && epgPanel.isCollapsed()"
+            [summary]="liveEpgPanelSummary()"
+            [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+            (programActivated)="onProgramActivated($event)"
+            (returnToLive)="returnToLivePlayback()"
+            (selectedDateChange)="epgPanel.selectDate($event)"
+            (collapsedChange)="epgPanel.setCollapsed($event)"
+        />
     </div>
 </ng-template>
 

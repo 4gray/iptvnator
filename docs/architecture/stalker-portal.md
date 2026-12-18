@@ -2134,7 +2134,7 @@ See full backend and web-remote flow in [Remote Control Architecture](./remote-c
 Stalker ITV now splits EPG usage:
 
 - active channel panel: bulk `get_epg_info` cached once per playlist and rendered
-  through the shared EPG panel (`app-epg-timeline`, or `app-epg-list-view` in list mode)
+  through the shared EPG panel (`app-live-epg-panel`: the timeline, or the list view in list mode)
 - channel row preview: once ITV channels render, a post-reset effect eagerly
   starts the de-duplicated bulk `get_epg_info` load; rows issue no per-row
   request and derive previews from that cache

@@ -41,18 +41,14 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgArchiveCopyService,
     EPG_GUIDE_SOURCE,
-    EpgDateNavigationDirection,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
-    EpgListViewComponent,
     EpgProgramActivationEvent,
     EpgPanelTimelineComponent,
-    EpgTimelineComponent,
+    LiveEpgPanelComponent,
     EpgTimelineEmptyReason,
-    getTodayEpgDateKey,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
-    shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
 import { EpgService, pickChannelLogo } from '@iptvnator/epg/data-access';
 import {
@@ -88,18 +84,16 @@ import {
     getAdjacentChannelItem,
     getChannelItemByNumber,
     isTypingInInput,
-    LiveEpgPanelState,
     LiveLayoutSidebarStateService,
-    persistLiveEpgPanelState,
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
     WorkspaceHeaderContextService,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     AudioPlayerComponent,
@@ -215,9 +209,8 @@ function isInsideScrollableRegion(
         CommonModule,
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
-        EpgListViewComponent,
         EpgPanelTimelineComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
         MatButtonModule,
@@ -633,16 +626,8 @@ export class VideoPlayerComponent
     readonly sidebarWidth = signal(M3U_SIDEBAR_DEFAULT_WIDTH);
     readonly sidebarMinWidth = M3U_SIDEBAR_MIN_WIDTH;
     readonly sidebarMaxWidth = M3U_SIDEBAR_MAX_WIDTH;
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
     /** Shared with the workspace header toggle; persisted per surface. */
     readonly isSidebarCollapsed =
         this.liveSidebarStateService.isCollapsedFor('m3u');
@@ -1209,24 +1194,8 @@ export class VideoPlayerComponent
         this.persistSidebarWidth(this.sidebarStorageKey(), width);
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     toggleSidebar(): void {
         this.liveSidebarStateService.toggle('m3u');
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     returnToLivePlayback(): void {

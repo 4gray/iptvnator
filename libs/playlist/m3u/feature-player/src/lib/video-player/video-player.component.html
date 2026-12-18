@@ -169,87 +169,42 @@
                 <div
                     class="epg"
                     [class.epg--inline]="canCollapseEpgPanel"
-                    [class.epg--list]="epgViewMode() === 'list'"
+                    [class.epg--list]="epgPanel.viewMode() === 'list'"
                     [class.epg-collapsed]="
-                        canCollapseEpgPanel && isLiveEpgPanelCollapsed()
+                        canCollapseEpgPanel && epgPanel.isCollapsed()
                     "
                 >
                     <div class="epg-content">
-                        @if (epgViewMode() === 'list') {
-                            <app-epg-list-view
-                                [programs]="epgPrograms()"
-                                [offsetMinutes]="epgOffsetMinutes()"
-                                [channelName]="timelineChannelName()"
-                                [channelLogo]="timelineChannelLogo()"
-                                [archiveContextKey]="archiveContextKey()"
-                                [archivePlaybackAvailable]="
-                                    archivePlaybackAvailable()
-                                "
-                                [archiveDays]="epgArchiveDays()"
-                                [activeProgram]="activeEpgProgramOrNull()"
-                                [isLivePlayback]="!showReturnToLive()"
-                                [selectedDate]="selectedLiveEpgDate()"
-                                [collapsed]="
-                                    canCollapseEpgPanel &&
-                                    isLiveEpgPanelCollapsed()
-                                "
-                                [summary]="liveEpgPanelSummary()"
-                                [summaryLabelKey]="
-                                    liveEpgPanelSummaryLabelKey()
-                                "
-                                [emptyReason]="liveEpgEmptyReason()"
-                                [guideAvailable]="canOpenGuide()"
-                                (programActivated)="
-                                    onTimelineProgramActivated($event)
-                                "
-                                (returnToLive)="returnToLivePlayback()"
-                                (selectedDateChange)="
-                                    onLiveEpgSelectedDateChange($event)
-                                "
-                                (collapsedChange)="
-                                    onLiveEpgPanelCollapsedChange($event)
-                                "
-                                (openEpgSettings)="openEpgSettings()"
-                                (openGuide)="openGuide()"
-                            />
-                        } @else {
-                            <app-epg-timeline
-                                [programs]="epgPrograms()"
-                                [offsetMinutes]="epgOffsetMinutes()"
-                                [channelName]="timelineChannelName()"
-                                [channelLogo]="timelineChannelLogo()"
-                                [archiveContextKey]="archiveContextKey()"
-                                [archivePlaybackAvailable]="
-                                    archivePlaybackAvailable()
-                                "
-                                [archiveDays]="epgArchiveDays()"
-                                [activeProgram]="activeEpgProgramOrNull()"
-                                [isLivePlayback]="!showReturnToLive()"
-                                [selectedDate]="selectedLiveEpgDate()"
-                                [collapsed]="
-                                    canCollapseEpgPanel &&
-                                    isLiveEpgPanelCollapsed()
-                                "
-                                [summary]="liveEpgPanelSummary()"
-                                [summaryLabelKey]="
-                                    liveEpgPanelSummaryLabelKey()
-                                "
-                                [emptyReason]="liveEpgEmptyReason()"
-                                [guideAvailable]="canOpenGuide()"
-                                (programActivated)="
-                                    onTimelineProgramActivated($event)
-                                "
-                                (returnToLive)="returnToLivePlayback()"
-                                (selectedDateChange)="
-                                    onLiveEpgSelectedDateChange($event)
-                                "
-                                (collapsedChange)="
-                                    onLiveEpgPanelCollapsedChange($event)
-                                "
-                                (openEpgSettings)="openEpgSettings()"
-                                (openGuide)="openGuide()"
-                            />
-                        }
+                        <app-live-epg-panel
+                            [viewMode]="epgPanel.viewMode()"
+                            [programs]="epgPrograms()"
+                            [offsetMinutes]="epgOffsetMinutes()"
+                            [channelName]="timelineChannelName()"
+                            [channelLogo]="timelineChannelLogo()"
+                            [archiveContextKey]="archiveContextKey()"
+                            [archivePlaybackAvailable]="
+                                archivePlaybackAvailable()
+                            "
+                            [archiveDays]="epgArchiveDays()"
+                            [activeProgram]="activeEpgProgramOrNull()"
+                            [isLivePlayback]="!showReturnToLive()"
+                            [selectedDate]="epgPanel.selectedDate()"
+                            [collapsed]="
+                                canCollapseEpgPanel && epgPanel.isCollapsed()
+                            "
+                            [summary]="liveEpgPanelSummary()"
+                            [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+                            [emptyReason]="liveEpgEmptyReason()"
+                            [guideAvailable]="canOpenGuide()"
+                            (programActivated)="
+                                onTimelineProgramActivated($event)
+                            "
+                            (returnToLive)="returnToLivePlayback()"
+                            (selectedDateChange)="epgPanel.selectDate($event)"
+                            (collapsedChange)="epgPanel.setCollapsed($event)"
+                            (openEpgSettings)="openEpgSettings()"
+                            (openGuide)="openGuide()"
+                        />
                     </div>
                 </div>
             }
