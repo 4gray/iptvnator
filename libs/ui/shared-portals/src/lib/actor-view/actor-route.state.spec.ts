@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -151,6 +152,55 @@ describe('createActorRouteState', () => {
             'Le Train de nuit',
             'Ночной поезд',
         ]);
+    });
+
+    it('keeps the newest load when the catalog arrives during an older one', async () => {
+        const calls: {
+            language?: string;
+            resolve: (value: unknown) => void;
+        }[] = [];
+        getPersonDetails.mockImplementation(
+            (_id: number, language?: string) =>
+                new Promise((resolve) => calls.push({ language, resolve }))
+        );
+        const titleFor = (language?: string) =>
+            language === 'ru-RU' ? 'Ночной поезд' : 'Night Train';
+        const answer = (language?: string) => ({
+            id: 1,
+            name: 'Ada',
+            combined_credits: {
+                cast: [
+                    {
+                        id: 10,
+                        media_type: 'movie',
+                        title: titleFor(language),
+                        release_date: '2001-01-01',
+                    },
+                ],
+                crew: [],
+            },
+        });
+        const catalog = signal<readonly string[]>([]);
+        const state = create(() => catalog());
+        expect(calls.map((call) => call.language)).toEqual([undefined]);
+
+        // The catalog loads while the first request is pending
+        catalog.set(['Первый фильм', 'Второй фильм']);
+        TestBed.tick();
+        expect(calls.map((call) => call.language)).toEqual([
+            undefined,
+            undefined,
+            'ru-RU',
+        ]);
+
+        // The newer load answers first, the older one last
+        calls[1].resolve(answer());
+        calls[2].resolve(answer('ru-RU'));
+        await settle();
+        calls[0].resolve(answer());
+        await settle();
+
+        expect(state.items()[0].translatedTitles).toEqual(['Ночной поезд']);
     });
 
     it('drops a slow answer for the previous person', async () => {

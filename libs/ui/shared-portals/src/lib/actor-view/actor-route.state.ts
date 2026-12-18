@@ -1,4 +1,4 @@
-import { computed, effect, inject, signal } from '@angular/core';
+import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -13,7 +13,10 @@ import {
     withTranslatedTitles,
 } from '@iptvnator/shared/tmdb-runtime';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import { workspacePortalCommands } from '@iptvnator/portal/shared/util';
+import {
+    createLatestRequestGuard,
+    workspacePortalCommands,
+} from '@iptvnator/portal/shared/util';
 import {
     createTitleScopeState,
     type PortalTitleMatch,
@@ -69,24 +72,41 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
         portalMatchFor: deps.portalMatchFor,
     });
 
-    const loadPerson = async (id: number): Promise<void> => {
-        isLoading.set(true);
+    // Extra TMDB languages for the catalog's titles. A catalog that loads
+    // after the page re-runs the load only when the languages change.
+    const extraLanguages = computed(
+        () =>
+            filmographyTitleLanguages(
+                tmdbRuntime.language(),
+                deps.catalogTitles?.() ?? []
+            ),
+        { equal: (a, b) => a.join() === b.join() }
+    );
+    const loadRequest = createLatestRequestGuard();
+    let loadedId: number | null = null;
+
+    const loadPerson = async (
+        id: number,
+        languages: readonly string[]
+    ): Promise<void> => {
+        const token = loadRequest.start();
+        // Same person, new languages: keep the list on screen meanwhile
+        if (id !== loadedId) isLoading.set(true);
         titleScope.resetMatches();
-        const extraLanguages = filmographyTitleLanguages(
-            tmdbRuntime.language(),
-            deps.catalogTitles?.() ?? []
-        );
         // In parallel, each cached per language: the extra languages cost
         // one more TMDB request per person the first time only
         const [person, ...translations] = await Promise.all([
             tmdbEnrichment.getPersonDetails(id),
-            ...extraLanguages.map((language) =>
+            ...languages.map((language) =>
                 tmdbEnrichment.getPersonDetails(id, language)
             ),
         ]);
-        if (id !== personId()) {
+        // Only the newest load may write: an older one for the same person
+        // lacks the languages a later catalog asked for
+        if (!loadRequest.isLatest(token) || id !== personId()) {
             return;
         }
+        loadedId = id;
         profile.set(person ? mapPersonProfile(person) : null);
         filmography.set(
             person
@@ -102,8 +122,9 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
 
     effect(() => {
         const id = personId();
+        const languages = extraLanguages();
         if (Number.isInteger(id) && id > 0) {
-            void loadPerson(id);
+            untracked(() => void loadPerson(id, languages));
         }
     });
 
