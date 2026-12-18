@@ -896,6 +896,43 @@ remain local when the meaning is explicit.
   programme partly on screen at the edge does not scroll when focused, and
   its neighbour must already be in the DOM.
 
+### EPG programme actions
+
+A programme in the timeline (`.epg-timeline__block`), the list
+(`app-epg-list-view-row`) and the guide grid (`.epg-guide-row__block`) is a
+plain container with sibling controls, like a
+[Sources row](#source-row-keyboard-access). Never give the container a
+`role="button"`, a `tabindex` or Enter/Space handlers: Watch and Details would
+sit inside a button.
+
+- The main action is one real `<button>` (`.epg-timeline__block-main`,
+  `.main`, `.epg-guide-row__card`) around the programme's text. Its native
+  click bubbles to the container, whose click handler keeps the whole card
+  usable with the pointer; Watch and Details stop propagation.
+- The button takes its name from that text, so it contains the time and title
+  on screen. Only blocks too small for text set an `aria-label`. The wide
+  timeline block and the list row hide their description preview from the name
+  (`aria-hidden`); Details has the full text.
+- The container draws the button's focus ring through `:has()`, and the
+  timeline shows Watch while one of the block's controls has keyboard focus.
+  At rest Watch is transparent and out of the flow, never `display: none`,
+  which Tab would skip. Starting catch-up removes a finished programme's
+  Watch, so its focus moves to the main button first.
+- A `narrow` timeline block has no room for Details, so it shows only while it
+  has keyboard focus itself, over the title, with an inset ring. A `micro` block (under 30 px) has just the
+  main button; zooming in brings the rest.
+- A guide card answers Space like the grid's Enter: switch and close. Its
+  click opens the programme dialog, and so does I.
+- Space stays inside the EPG, with or without a modifier (a raw `keydown`
+  checks `key === ' '`; `keydown.space` matches only a bare Space), because
+  the embedded MPV shortcuts listen on the document and do not skip buttons.
+- The panel's collapse toggle keeps the channel and programme in its name: the
+  action's label sits on the arrow (`role="img"`), not on the button.
+
+`epg-accessibility.e2e.ts` (Electron) runs axe's `nested-interactive` over all
+three views and `label-content-name-mismatch` over the timeline and the list,
+and operates a timeline programme from the keyboard.
+
 ### Collapsible Live Sidebar
 
 - Live-TV panels fold from the outside in, in three nested levels owned by

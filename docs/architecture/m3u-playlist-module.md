@@ -2030,13 +2030,13 @@ keyboard — and the `G` key additionally ignores a press raised inside a
 `.cdk-overlay-pane`, `[role="menu"]` or `[role="dialog"]`, the same surfaces
 the PageUp/PageDown zapping yields to. Inside the guide: single click on a row or an
 "on now" card switches the channel and keeps the guide open, double-click or
-Enter switches and closes, other cards open the programme dialog; ↑/↓ ←/→
+Enter (or Space on a card) switches and closes, other cards open the programme dialog; ↑/↓ ←/→
 navigate, I details, N now, PgUp/PgDn day, Esc close — the keyboard controller
 ignores keys on any element matching its interactive-target selector
 (inputs, buttons, menu/option items, links, editable content) unless that
 element carries `data-epg-guide-grid`, which the guide's own channel cells and
-programme cards set so their `role="button"` does not shadow the grid's own
-keys; a real control nested inside one (the catch-up button) still wins.
+programme card buttons set so that being a button does not shadow the grid's own
+keys; the catch-up button beside a card does not carry it and keeps its keys.
 Density (`epg-guide:density`, comfortable 60 px / compact 44 px), zoom
 (`epg-guide:zoom`, 120–480 px per hour, default 240) and the "Only with EPG"
 toggle (`epg-guide:only-with-epg`) persist in localStorage; coverage is loaded
