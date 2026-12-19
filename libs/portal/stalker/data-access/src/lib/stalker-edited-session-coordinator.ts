@@ -7,7 +7,12 @@ import {
 import type { PlaylistsService } from '@iptvnator/services';
 import { acquireCrossContextEditReservation } from './stalker-edit-cross-context-reservation';
 import { stalkerSessionFingerprint } from './stalker-session-store';
-import type { StalkerTokenCache } from './stalker-token-cache';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
+import {
+    runtimeSessionFingerprint,
+    stalkerPortalKey,
+    type StalkerTokenCache,
+} from './stalker-token-cache';
 import type { StalkerWatchdogController } from './stalker-watchdog.controller';
 
 /** Opaque ownership proof for one discovery-to-persistence Edit attempt. */
@@ -78,7 +83,7 @@ export class StalkerEditedSessionCoordinator {
         // text-only URL edit whose normalized session fingerprint is equal.
         this.assertNoPendingEdit(playlistId);
         if (stalkerSessionFingerprint(playlist) !== sessionFingerprint) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
         const authoritative = this.authoritativeConfigurations.get(playlistId);
         if (
@@ -86,7 +91,7 @@ export class StalkerEditedSessionCoordinator {
             authoritative !==
                 stalkerConfigurationFingerprint(playlist, sessionFingerprint)
         ) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 
@@ -140,9 +145,13 @@ export class StalkerEditedSessionCoordinator {
             this.assertFenceCurrent(fence, configurationFingerprint);
             await this.replacements.get(playlistId)?.catch(() => undefined);
             this.assertFenceCurrent(fence, configurationFingerprint);
-            await this.tokens
-                .getPending(playlistId)
-                ?.promise.catch(() => undefined);
+            await Promise.all(
+                [sourcePlaylist, playlist].map((configuration) =>
+                    this.tokens
+                        .getPending(stalkerPortalKey(configuration))
+                        ?.promise.catch(() => undefined)
+                )
+            );
             this.assertFenceCurrent(fence, configurationFingerprint);
             return fence;
         } catch (error) {
@@ -230,9 +239,8 @@ export class StalkerEditedSessionCoordinator {
             { playlistId, owner },
             configurationFingerprint
         );
-        await this.tokens
-            .getPending(playlistId)
-            ?.promise.catch(() => undefined);
+        const portalKey = stalkerPortalKey(playlist);
+        await this.tokens.getPending(portalKey)?.promise.catch(() => undefined);
         this.assertFenceCurrent(
             { playlistId, owner },
             configurationFingerprint
@@ -290,20 +298,24 @@ export class StalkerEditedSessionCoordinator {
             playlistId,
             configurationFingerprint
         );
+        const runtimeFingerprint = runtimeSessionFingerprint(playlist);
         if (!sessionPatch) {
-            this.tokens.clear(playlistId);
+            this.tokens.clear(portalKey, runtimeFingerprint);
+            this.tokens.forgetPlaylist(playlistId);
             return persistedPlaylist;
         }
 
-        this.tokens.set(
-            playlistId,
-            sessionPatch.stalkerToken,
-            sessionFingerprint
-        );
-        this.watchdog.applyProfileTiming(playlistId, {
+        this.tokens.bind(playlistId, portalKey, runtimeFingerprint);
+        const timing = {
             watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
             timeslotSeconds: playlist.stalkerTimeslot,
-        });
+        };
+        this.tokens.set(
+            portalKey,
+            { token: sessionPatch.stalkerToken, timing },
+            runtimeFingerprint
+        );
+        this.watchdog.applyProfileTiming(playlistId, timing);
         return persistedPlaylist;
     }
 
@@ -323,7 +335,7 @@ export class StalkerEditedSessionCoordinator {
 
     private assertNoPendingEdit(playlistId: string): void {
         if (this.pendingEdits.has(playlistId)) {
-            throw new Error('Stale Stalker playlist configuration');
+            throw new StalkerStalePlaylistError();
         }
     }
 

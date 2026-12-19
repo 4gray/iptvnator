@@ -115,7 +115,7 @@ export class StalkerWatchdogController {
      */
     applyProfileTiming(
         playlistId: string,
-        timing: { watchdogTimeoutSeconds?: number; timeslotSeconds?: number }
+        timing: StalkerWatchdogProfileTiming
     ): void {
         const next = normalizeTiming(timing);
         const current = this.timings.get(playlistId);
@@ -279,10 +279,14 @@ export class StalkerWatchdogController {
     }
 }
 
-function normalizeTiming(timing: {
+export interface StalkerWatchdogProfileTiming {
     watchdogTimeoutSeconds?: number;
     timeslotSeconds?: number;
-}): StalkerWatchdogTiming {
+}
+
+function normalizeTiming(
+    timing: StalkerWatchdogProfileTiming
+): StalkerWatchdogTiming {
     const period = clamp(
         Math.floor(
             timing.watchdogTimeoutSeconds ??

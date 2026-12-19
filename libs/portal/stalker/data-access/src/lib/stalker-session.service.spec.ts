@@ -180,18 +180,23 @@ describe('StalkerSessionService identity-tagged token cache', () => {
     it('does not hand an in-flight authentication result to an edited identity', async () => {
         // Deferred transport: the first auth (old identity) is still in
         // flight when the edited identity asks for a token.
-        const pendingResolvers: Array<(value: unknown) => void> = [];
-        sendIpcEvent.mockImplementation(
-            () =>
-                new Promise((resolve) => {
-                    pendingResolvers.push(resolve);
-                })
-        );
+        let finishOldHandshake: (value: unknown) => void = () => undefined;
+        const oldHandshake = new Promise((resolve) => {
+            finishOldHandshake = resolve;
+        });
+        sendIpcEvent.mockImplementation(async (_, { macAddress, params }) => {
+            if (params.action === 'handshake') {
+                return macAddress === playlistA.macAddress
+                    ? oldHandshake
+                    : { js: { token: 'TOKEN-NEW', random: 'r' } };
+            }
+            return { js: {} };
+        });
 
         const oldAuth = service.ensureToken(playlistA);
         // ensureToken reads the persisted session before the handshake, so
         // wait for the transport call rather than a fixed microtask count.
-        while (pendingResolvers.length === 0) {
+        while (!sendIpcEvent.mock.calls.length) {
             await new Promise((resolve) => setTimeout(resolve));
         }
 
@@ -201,27 +206,12 @@ describe('StalkerSessionService identity-tagged token cache', () => {
         } as Playlist;
         const editedAuth = service.ensureToken(editedIdentity);
 
-        // Settle the OLD identity's handshake + profile.
-        pendingResolvers[0]({ js: { token: 'TOKEN-OLD', random: 'r' } });
-        while (pendingResolvers.length < 2) {
-            await new Promise((resolve) => setTimeout(resolve));
-        }
-        pendingResolvers[1]({ js: {} });
-        await expect(oldAuth).resolves.toMatchObject({ token: 'TOKEN-OLD' });
-
-        // The edited identity re-enters and negotiates its OWN session.
-        for (let i = 0; i < 10; i += 1) {
-            await Promise.resolve();
-        }
-        pendingResolvers[2]?.({ js: { token: 'TOKEN-NEW', random: 'r' } });
-        for (let i = 0; i < 10; i += 1) {
-            await Promise.resolve();
-        }
-        pendingResolvers[3]?.({ js: {} });
-
         await expect(editedAuth).resolves.toMatchObject({
             token: 'TOKEN-NEW',
         });
+        finishOldHandshake({ js: { token: 'TOKEN-OLD', random: 'r' } });
+        await expect(oldAuth).resolves.toMatchObject({ token: 'TOKEN-OLD' });
+        expect(service.getCachedToken(playlistA._id)).toBe('TOKEN-NEW');
     });
 
     it('treats IPC-wrapped HTTP 401/403 as an authorization failure', async () => {

@@ -198,7 +198,7 @@ describe('Stalker edited-session coordination', () => {
     });
 
     it('blocks runtime authentication while portal repair discovery owns the playlist', async () => {
-        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist._id);
+        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist);
         await repairFence.drained;
 
         const authentication = service.ensureToken(oldPlaylist);
@@ -224,7 +224,7 @@ describe('Stalker edited-session coordination', () => {
             await Promise.resolve();
         }
 
-        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist._id);
+        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist);
         let drained = false;
         void repairFence.drained.then(() => {
             drained = true;

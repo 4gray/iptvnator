@@ -97,8 +97,8 @@ describe('StalkerPortalRepairService', () => {
         adoptDiscoveredSimplePortal = jest.fn();
         clearCachedToken = jest.fn();
         refreshActiveWatchdogPlaylist = jest.fn();
-        beginPortalRepairDiscovery = jest.fn((playlistId: string) => ({
-            playlistId,
+        beginPortalRepairDiscovery = jest.fn((playlist: PlaylistMeta) => ({
+            playlistId: playlist._id,
             owner: Symbol('portal-repair'),
             drained: Promise.resolve(),
         }));
@@ -520,7 +520,7 @@ describe('StalkerPortalRepairService', () => {
 
             expect(repairSettled).toBe(false);
             expect(beginPortalRepairDiscovery).toHaveBeenCalledWith(
-                MISCLASSIFIED._id
+                MISCLASSIFIED
             );
             expect(completePortalRepairDiscovery).not.toHaveBeenCalled();
 

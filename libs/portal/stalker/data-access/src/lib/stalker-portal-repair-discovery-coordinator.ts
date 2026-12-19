@@ -1,4 +1,9 @@
-import type { StalkerTokenCache } from './stalker-token-cache';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
+import {
+    stalkerPortalKey,
+    type StalkerTokenCache,
+} from './stalker-token-cache';
 
 /** Opaque ownership proof for one lazy-repair authentication fence. */
 export interface StalkerPortalRepairDiscoveryFence {
@@ -17,29 +22,44 @@ interface PendingPortalRepairDiscovery {
 /** Serializes runtime authentication against lazy endpoint repair. */
 export class StalkerPortalRepairDiscoveryCoordinator {
     private readonly pending = new Map<string, PendingPortalRepairDiscovery>();
+    private readonly portalTails = new Map<string, Promise<void>>();
 
     constructor(private readonly tokens: StalkerTokenCache) {}
 
-    begin(playlistId: string): StalkerPortalRepairDiscoveryFence {
+    begin(playlist: PlaylistMeta): StalkerPortalRepairDiscoveryFence {
+        const playlistId = playlist._id;
         if (this.pending.has(playlistId)) {
             throw new Error('Stalker portal repair already in progress');
         }
 
         const owner = Symbol('stalker-portal-repair');
+        const portalKey = stalkerPortalKey(playlist);
+        const previous = this.portalTails.get(portalKey);
         let release: () => void = () => undefined;
         const settled = new Promise<void>((resolve) => {
             release = resolve;
         });
-        this.pending.set(playlistId, { owner, settled, release });
-        const pendingAuthentication = this.tokens.getPending(playlistId);
-        const drained = (
-            pendingAuthentication?.promise.catch(() => undefined) ??
-            Promise.resolve()
-        ).then(() => {
+        const tail = previous ? previous.then(() => settled) : settled;
+        this.portalTails.set(portalKey, tail);
+        this.pending.set(playlistId, {
+            owner,
+            settled,
+            release: () => {
+                if (this.portalTails.get(portalKey) === tail) {
+                    this.portalTails.delete(portalKey);
+                }
+                release();
+            },
+        });
+        const drained = (async () => {
+            await previous;
+            await this.tokens
+                .getPending(portalKey)
+                ?.promise.catch(() => undefined);
             if (this.pending.get(playlistId)?.owner !== owner) {
                 throw new Error('Stale Stalker portal repair fence');
             }
-        });
+        })();
 
         return { playlistId, owner, drained };
     }
@@ -53,27 +73,27 @@ export class StalkerPortalRepairDiscoveryCoordinator {
         pending.release();
     }
 
-    /** Returns synchronously when no repair owns the playlist. */
-    waitIfPending(playlistId: string): Promise<void> | null {
-        if (!this.pending.has(playlistId)) {
-            return null;
-        }
-        return this.waitUntilAvailable(playlistId);
+    /** Returns the repair blocking this row or its portal, if any. */
+    waitIfPending(playlist: PlaylistMeta): Promise<void> | undefined {
+        return (
+            this.pending.get(playlist._id)?.settled ??
+            this.portalTails.get(stalkerPortalKey(playlist))
+        );
+    }
+
+    authenticationBlocker(
+        playlist: PlaylistMeta,
+        portalKey: string
+    ): Promise<unknown> | undefined {
+        return (
+            this.waitIfPending(playlist) ??
+            this.tokens.getPending(portalKey)?.promise
+        );
     }
 
     assertAvailable(playlistId: string): void {
         if (this.pending.has(playlistId)) {
-            throw new Error('Stale Stalker playlist configuration');
-        }
-    }
-
-    private async waitUntilAvailable(playlistId: string): Promise<void> {
-        for (;;) {
-            const pending = this.pending.get(playlistId);
-            if (!pending) {
-                return;
-            }
-            await pending.settled;
+            throw new StalkerStalePlaylistError();
         }
     }
 }

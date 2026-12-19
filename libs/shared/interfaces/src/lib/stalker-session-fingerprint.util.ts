@@ -68,7 +68,7 @@ export function stalkerSessionFingerprint(
     >
 ): string {
     return JSON.stringify([
-        portalEndpoint(playlist.portalUrl),
+        normalizeStalkerSessionEndpoint(playlist.portalUrl),
         stalkerIdentityFingerprint(playlist as Playlist),
         playlist.username ?? '',
         playlist.password ?? '',
@@ -86,7 +86,9 @@ export function stalkerSessionFingerprint(
  * machinery whose only failure mode is aliasing two genuinely different
  * endpoints — the exact thing this key exists to prevent.
  */
-function portalEndpoint(portalUrl: string | undefined): string {
+export function normalizeStalkerSessionEndpoint(
+    portalUrl: string | undefined
+): string {
     if (!portalUrl) {
         return '';
     }

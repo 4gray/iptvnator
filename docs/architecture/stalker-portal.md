@@ -855,6 +855,21 @@ with no recorded fingerprint (written before this existed) counts as
 unverified and is never re-presented — such a row owes a full profile anyway,
 and the write-back then records the fingerprint.
 
+In memory, playlists share a token and its watchdog cadence only if their
+normalized portal endpoint, exact wire MAC and session fingerprint match.
+Different MAC spellings, device identities or logins have separate cache
+entries. Runtime authentication is serialized by normalized endpoint and MAC
+even when the exact wire MAC differs, since a portal may treat those spellings
+as one device. Lazy repair reserves its source portal and MAC through
+discovery and token adoption, so a sibling cannot renew that session in
+between. If an Edit or repair makes the playlist that started authentication
+stale, a waiting sibling checks its own configuration again and can
+authenticate independently.
+On a portal that invalidates older tokens for a MAC, a rejected request retires
+the failed cache entry and follows the existing renewal policy. The watchdog
+still runs per active playlist and applies the shared cadence to that playlist
+when it reuses the session.
+
 The Edit coordinator deliberately keeps a separate, in-run configuration
 authority key containing that session fingerprint plus the observed portal
 mode. The mode is not added to `stalkerSessionIdentity`, so existing persisted
