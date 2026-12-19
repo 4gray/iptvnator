@@ -155,6 +155,40 @@ describe('EpgRuntimeBridgeService', () => {
         expect(clearEpgDataForSource).toHaveBeenCalledWith(
             'https://playlist.example.com/guide.xml'
         );
+        expect(service.clearRevision()).toBe(2);
+    });
+
+    it('does not advance the clear revision for failed or unavailable clears', async () => {
+        const clearEpgData = jest
+            .fn()
+            .mockResolvedValueOnce({ success: false })
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error('clear failed'));
+        window.electron = {
+            ...window.electron,
+            clearEpgData,
+        } as unknown as typeof window.electron;
+        runtimeCapabilities.supportsEpgDataManagement = true;
+
+        await expect(service.clearEpgData()).resolves.toEqual({
+            success: false,
+        });
+        await expect(service.clearEpgData()).resolves.toBeNull();
+        await expect(service.clearEpgData()).rejects.toThrow('clear failed');
+
+        expect(service.clearRevision()).toBe(0);
+    });
+
+    it('returns null when the freshness bridge method is unavailable', async () => {
+        runtimeCapabilities.supportsEpgSourceFreshness = true;
+        window.electron = {
+            ...window.electron,
+            checkEpgFreshness: undefined,
+        } as unknown as typeof window.electron;
+
+        await expect(
+            service.checkFreshness(['https://example.com/epg.xml'], 12, true)
+        ).resolves.toBeNull();
     });
 
     it('delegates read-side EPG calls through the typed Electron bridge', async () => {
@@ -192,6 +226,7 @@ describe('EpgRuntimeBridgeService', () => {
             sourceUrls: ['https://playlist.example.com/guide.xml'],
         });
         await service.checkFreshness(['https://example.com/epg.xml'], 12);
+        await service.checkFreshness(['https://example.com/epg.xml'], 12, true);
         await service.searchPrograms('news', 20);
 
         expect(getChannelPrograms).toHaveBeenCalledWith('channel-1');
@@ -203,7 +238,13 @@ describe('EpgRuntimeBridgeService', () => {
         });
         expect(checkEpgFreshness).toHaveBeenCalledWith(
             ['https://example.com/epg.xml'],
-            12
+            12,
+            false
+        );
+        expect(checkEpgFreshness).toHaveBeenCalledWith(
+            ['https://example.com/epg.xml'],
+            12,
+            true
         );
         expect(searchEpgPrograms).toHaveBeenCalledWith('news', 20);
     });

@@ -28,7 +28,8 @@ export class EpgImportStaging {
             clear: boolean
         ) => void,
         private readonly applyProgrammes: (rows: ParsedProgram[]) => void,
-        private readonly replaceCoveredProgrammes: () => void
+        private readonly replaceCoveredProgrammes: () => void,
+        private readonly preparePublication?: () => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
         // hold no live-database write lock while the source is downloading.
@@ -133,6 +134,7 @@ export class EpgImportStaging {
     ): void {
         this.assertPending();
         this.assertNotCancelled(cancelHooks);
+        this.preparePublication?.();
         this.db.exec(PREPARE_EPG_COVERAGE);
         this.assertNotCancelled(cancelHooks);
         const publish = this.db.transaction(() => {

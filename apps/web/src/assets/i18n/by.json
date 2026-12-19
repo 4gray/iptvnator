@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "Актуальна",
         "EPG_STATUS_STALE": "Патрабуе абнаўлення",
         "EPG_STATUS_ERROR": "Памылка",
+        "EPG_OLDEST_KEPT": "Самы стары захаваны: {{date}}",
         "VIDEO_PLAYER_LABEL": "Відэапрайгравальнік",
         "PLAYER_HTML5": "HTML5 відэапрайгравальнік",
         "PLAYER_VIDEOJS": "Прайгравальнік Video.js",
