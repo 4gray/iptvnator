@@ -94,7 +94,8 @@ const HEADERS = [
 ] as const;
 
 /**
- * `#EXTVLCOPT` lines for the entry's headers that `block` does not declare:
+ * `#EXTVLCOPT` lines for the entry's headers that `block` does not declare
+ * with a value (an empty one falls back, as in playback):
  * as an option line, an `#EXTINF` attribute or a `|name=value` URL suffix.
  */
 function headerOptions(entry: M3uExportEntry, block: string): string[] {
@@ -102,9 +103,9 @@ function headerOptions(entry: M3uExportEntry, block: string): string[] {
         if (!entry[field]?.trim()) return false;
         const declared = new RegExp(
             [
-                `^\\s*#EXTVLCOPT:http-(${names})=`,
-                `^\\s*#EXTINF:.*\\s(http-)?(${names})="`,
-                `^[^#][^|\\n]*\\|(.*&)?(http-)?(${names})=`,
+                `^\\s*#EXTVLCOPT:http-(${names})=[ \\t]*\\S`,
+                `^\\s*#EXTINF:.*\\s(http-)?(${names})="[ \\t]*[^"\\s]`,
+                `^[^#][^|\\n]*\\|(.*&)?(http-)?(${names})=[^&\\s]`,
             ].join('|'),
             'im'
         );

@@ -198,6 +198,30 @@ describe('buildM3uPlaylist', () => {
         );
     });
 
+    it('adds fallback headers over empty declarations', () => {
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8',
+                    raw: '#EXTINF:-1 http-referrer="",Alpha\n#EXTVLCOPT:http-user-agent=\nhttps://stream.example.test/a.m3u8',
+                    userAgent: 'PlaylistAgent/2.0',
+                    referrer: 'https://example.test/',
+                },
+            ])
+        ).toBe(
+            [
+                '#EXTM3U',
+                '#EXTINF:-1 http-referrer="",Alpha',
+                '#EXTVLCOPT:http-user-agent=',
+                '#EXTVLCOPT:http-user-agent=PlaylistAgent/2.0',
+                '#EXTVLCOPT:http-referrer=https://example.test/',
+                'https://stream.example.test/a.m3u8',
+                '',
+            ].join('\n')
+        );
+    });
+
     it('drops entries without a URL', () => {
         expect(buildM3uPlaylist([{ name: 'Empty', url: ' ' }])).toBe(
             '#EXTM3U\n'
