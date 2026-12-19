@@ -126,7 +126,9 @@
                                 type="button"
                                 class="explore__unfilter"
                                 data-test-id="explore-filter-reset"
-                                (click)="filter.set({ scope: 'all', kind: 'all' })"
+                                (click)="
+                                    filter.set({ scope: 'all', kind: 'all' })
+                                "
                             >
                                 <mat-icon>filter_alt_off</mat-icon>
                                 {{ 'EXPLORE.FILTER.RESET' | translate }}

@@ -9,7 +9,6 @@
     [defaultWidth]="360"
     storageKey="unified-live-tab-sidebar-width"
 >
-    <ng-content select="[unifiedLiveHeader]" />
     <app-global-favorites-list
         [channels]="channelsForList()"
         [folderView]="folderView()"
@@ -91,109 +90,67 @@
             <div
                 class="epg"
                 [class.epg--inline]="shouldUseInlinePlayer()"
-                [class.epg--list]="epgViewMode() === 'list'"
+                [class.epg--list]="epgPanel.viewMode() === 'list'"
                 [class.epg-collapsed]="
-                    shouldUseInlinePlayer() && isLiveEpgPanelCollapsed()
+                    shouldUseInlinePlayer() && epgPanel.isCollapsed()
                 "
             >
                 <div class="epg-content">
-                    @if (epgViewMode() === 'list') {
-                        <app-epg-list-view
-                            [programs]="timelinePrograms()"
-                            [offsetMinutes]="epgOffsetMinutes()"
-                            [channelName]="timelineChannelName()"
-                            [channelLogo]="timelineChannelLogo()"
-                            [archiveContextKey]="archiveContextKey()"
-                            [archivePlaybackAvailable]="
-                                timelineArchiveAvailable()
-                            "
-                            [archiveDays]="timelineArchiveDays()"
-                            [activeProgram]="activeTimeshiftProgram()"
-                            [isLivePlayback]="!activeTimeshift()"
-                            [selectedDate]="selectedLiveEpgDate()"
-                            [collapsed]="
-                                shouldUseInlinePlayer() &&
-                                isLiveEpgPanelCollapsed()
-                            "
-                            [summary]="liveEpgPanelSummary()"
-                            [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                            (programActivated)="
-                                onTimelineProgramActivated($event)
-                            "
-                            (returnToLive)="returnToLivePlayback()"
-                            (selectedDateChange)="
-                                onLiveEpgSelectedDateChange($event)
-                            "
-                            (collapsedChange)="
-                                onLiveEpgPanelCollapsedChange($event)
-                            "
-                        >
-                            <!-- ngProjectAs: a control-flow block only reaches
-                                 a selected slot when the wrapper names it -->
-                            <ng-container ngProjectAs="[epgToolbarAction]">
-                                @if (openInPlaylistTarget()) {
-                                    <app-open-in-playlist-chip
-                                        [playlistName]="openInPlaylistName()"
-                                        (activated)="openActiveItemInPlaylist()"
-                                    />
-                                }
-                            </ng-container>
-                        </app-epg-list-view>
-                    } @else {
-                        <app-epg-timeline
-                            [programs]="timelinePrograms()"
-                            [offsetMinutes]="epgOffsetMinutes()"
-                            [channelName]="timelineChannelName()"
-                            [channelLogo]="timelineChannelLogo()"
-                            [archiveContextKey]="archiveContextKey()"
-                            [archivePlaybackAvailable]="
-                                timelineArchiveAvailable()
-                            "
-                            [archiveDays]="timelineArchiveDays()"
-                            [activeProgram]="activeTimeshiftProgram()"
-                            [isLivePlayback]="!activeTimeshift()"
-                            [selectedDate]="selectedLiveEpgDate()"
-                            [collapsed]="
-                                shouldUseInlinePlayer() &&
-                                isLiveEpgPanelCollapsed()
-                            "
-                            [summary]="liveEpgPanelSummary()"
-                            [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                            (programActivated)="
-                                onTimelineProgramActivated($event)
-                            "
-                            (returnToLive)="returnToLivePlayback()"
-                            (selectedDateChange)="
-                                onLiveEpgSelectedDateChange($event)
-                            "
-                            (collapsedChange)="
-                                onLiveEpgPanelCollapsedChange($event)
-                            "
-                        >
-                            <!-- ngProjectAs: a control-flow block only reaches
-                                 a selected slot when the wrapper names it -->
-                            <ng-container ngProjectAs="[epgToolbarAction]">
-                                @if (openInPlaylistTarget()) {
-                                    <app-open-in-playlist-chip
-                                        [playlistName]="openInPlaylistName()"
-                                        (activated)="openActiveItemInPlaylist()"
-                                    />
-                                }
-                            </ng-container>
-                        </app-epg-timeline>
-                    }
+                    <app-live-epg-panel
+                        [viewMode]="epgPanel.viewMode()"
+                        [programs]="timelinePrograms()"
+                        [offsetMinutes]="epgOffsetMinutes()"
+                        [channelName]="timelineChannelName()"
+                        [channelLogo]="timelineChannelLogo()"
+                        [archiveContextKey]="archiveContextKey()"
+                        [archivePlaybackAvailable]="timelineArchiveAvailable()"
+                        [archiveNoticeKey]="timelineArchiveNoticeKey()"
+                        [archiveDays]="timelineArchiveDays()"
+                        [activeProgram]="activeTimeshiftProgram()"
+                        [isLivePlayback]="!activeTimeshift()"
+                        [selectedDate]="epgPanel.selectedDate()"
+                        [collapsed]="
+                            shouldUseInlinePlayer() && epgPanel.isCollapsed()
+                        "
+                        [summary]="liveEpgPanelSummary()"
+                        [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+                        (programActivated)="onTimelineProgramActivated($event)"
+                        (returnToLive)="returnToLivePlayback()"
+                        (selectedDateChange)="epgPanel.selectDate($event)"
+                        (collapsedChange)="epgPanel.setCollapsed($event)"
+                    >
+                        <!-- ngProjectAs: a control-flow block only reaches
+                             a selected slot when the wrapper names it -->
+                        <ng-container ngProjectAs="[epgToolbarAction]">
+                            @if (openInPlaylistTarget()) {
+                                <app-open-in-playlist-chip
+                                    [playlistName]="openInPlaylistName()"
+                                    (activated)="openActiveItemInPlaylist()"
+                                />
+                            }
+                        </ng-container>
+                    </app-live-epg-panel>
                 </div>
             </div>
         }
-    } @else if (isSidebarCollapsed()) {
-        <app-channel-list-hidden-state
-            (restore)="restoreSidebarRequested.emit()"
-        />
     } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
-        />
+        <!-- The page projects its scoped empty state here when "This
+             playlist" holds nothing; it then replaces the prompt below. -->
+        <div class="live-tab-projected-slot">
+            <ng-content select="[unifiedLiveEmpty]" />
+        </div>
+        @if (isSidebarCollapsed()) {
+            <app-channel-list-hidden-state
+                class="live-tab-select-prompt"
+                (restore)="restoreSidebarRequested.emit()"
+            />
+        } @else {
+            <app-portal-empty-state
+                class="live-tab-select-prompt"
+                icon="live_tv"
+                [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+            />
+        }
     }
 </div>
 

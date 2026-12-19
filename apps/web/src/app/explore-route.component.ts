@@ -12,6 +12,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { buildXtreamNavigationTarget } from '@iptvnator/portal/shared/util';
+import { SettingsStore } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     ExploreAiring,
     ExploreAirings,
@@ -28,9 +30,7 @@ import {
     nextExploreTrail,
     parseExploreNodeKey,
     parseExploreTrail,
-    SettingsStore,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     EXPLORE_LAB,
     ExploreLabOptions,
@@ -48,7 +48,7 @@ import {
 import {
     countMissingLabRequirements,
     injectLabRequirements,
-} from './settings/lab-requirements';
+} from '@iptvnator/workspace/shell/util';
 
 /** Titles fetched per ring when only available ones are kept. */
 const AVAILABLE_ONLY_POOL = 40;

@@ -17,7 +17,7 @@ import {
     type ExploreAirings,
     type ExploreLink,
     type ExploreNode,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 
 interface RelatedAiring {
     node: ExploreNode;

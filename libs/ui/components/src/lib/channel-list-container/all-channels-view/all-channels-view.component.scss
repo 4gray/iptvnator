@@ -21,7 +21,7 @@
 }
 
 .search-panel {
-    padding: 10px 0 0 0;
+    padding: var(--app-space-2-5) 0 0 0;
     display: flex;
     justify-content: center;
 }
@@ -41,7 +41,7 @@
 .all-channels-header__top {
     @include layout.list-header-row($actions: true);
 
-    h2 {
+    .all-channels-title {
         @include layout.list-header-title-type;
         flex: 1;
         min-width: 0;
@@ -53,6 +53,7 @@
     }
 }
 
+.all-channels-reveal-button,
 .all-channels-sort-button,
 .all-channels-sidebar-toggle {
     @include layout.list-header-action;

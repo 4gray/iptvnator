@@ -16,7 +16,7 @@ import {
 import { RouterTestingHarness } from '@angular/router/testing';
 import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { XtreamLiveChannelNavigationService } from './xtream-live-channel-navigation.service';
 

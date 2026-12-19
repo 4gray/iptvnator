@@ -15,7 +15,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
-import type { ExploreNode } from '@iptvnator/services';
+import type { ExploreNode } from '@iptvnator/shared/tmdb-runtime';
 
 /** Keystrokes settle this long before a query goes out. */
 export const EXPLORE_SEARCH_DEBOUNCE_MS = 250;

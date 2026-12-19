@@ -2,6 +2,10 @@ import { eq } from 'drizzle-orm';
 import * as schema from '@iptvnator/shared/database/schema';
 import type { AppDatabase } from '../database.types';
 import { buildPlaylistRow } from './playlist.operations';
+import {
+    selectPlaylistRows,
+    writePlaylistRow,
+} from './playlist-payload.operations';
 
 export const PLAYLIST_MIGRATION_KEY = 'm3u-playlists-indexeddb-to-sqlite-v1';
 export const LEGACY_PROFILE_MIGRATION_KEY =
@@ -33,9 +37,7 @@ export function migrateAppPlaylists(
                 if (!row || ids.has(row.id))
                     throw new Error('Invalid legacy playlist');
                 ids.add(row.id);
-                const existing = tx
-                    .select()
-                    .from(schema.playlists)
+                const existing = selectPlaylistRows(tx)
                     .where(eq(schema.playlists.id, row.id))
                     .get();
                 // A payload identifies an authoritative application source. A
@@ -49,13 +51,7 @@ export function migrateAppPlaylists(
                     dateCreated: existing?.dateCreated ?? row.dateCreated,
                     lastUpdated: row.lastUpdated ?? existing?.lastUpdated,
                 };
-                tx.insert(schema.playlists)
-                    .values(merged)
-                    .onConflictDoUpdate({
-                        target: schema.playlists.id,
-                        set: merged,
-                    })
-                    .run();
+                writePlaylistRow(tx, merged, merged);
                 count++;
             }
             tx.insert(schema.appState)

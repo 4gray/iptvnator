@@ -99,7 +99,8 @@ test('@epg @xtream @electron opens the multi-channel guide without remounting th
         await expect(firstRow).toBeVisible();
         await expect(secondRow).toBeVisible();
         await expect(
-            guide.getByRole('button', { name: currentTitle, exact: true })
+            // The card's name is its visible text: the time, then the title.
+            guide.locator('.epg-guide-row__card', { hasText: currentTitle })
         ).toBeVisible();
         await expect(player).toHaveAttribute(
             'data-guide-test-player',
@@ -1073,7 +1074,10 @@ function isContiguousRun(run: string[], all: string[]): boolean {
 async function getProgressWidthPercent(
     row: ReturnType<typeof channelItemByTitle>
 ) {
+    // The fill scales with transform; the width bar is the kill switch's.
     const style = await row.locator('.epg-progress-fill').getAttribute('style');
+    const scale = style?.match(/scaleX\(([\d.]+)\)/)?.[1];
+    if (scale !== undefined) return Number.parseFloat(scale) * 100;
     const width = style?.match(/width:\s*([\d.]+)%/)?.[1] ?? '0';
     return Number.parseFloat(width);
 }

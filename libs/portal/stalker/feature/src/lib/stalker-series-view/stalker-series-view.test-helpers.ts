@@ -40,6 +40,11 @@ export class StubSeasonContainerComponent {
     readonly playbackToggleRequested = output<unknown>();
     readonly seasonPlaybackToggleRequested = output<unknown>();
     readonly selectedSeason = signal<string | undefined>(undefined);
+    readonly randomEpisode = { requestVersion: signal(0) };
+    cancelRandomEpisodeCalls = 0;
+    cancelRandomEpisode(): void {
+        this.cancelRandomEpisodeCalls++;
+    }
 }
 
 @Component({

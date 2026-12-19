@@ -13,7 +13,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+    takeUntilDestroyed,
+    toObservable,
+    toSignal,
+} from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -29,6 +33,7 @@ import {
     resolveChannelEpgLookupKey,
     selectActive,
     selectFavorites,
+    selectFavoritesReady,
 } from '@iptvnator/m3u-state';
 import {
     BehaviorSubject,
@@ -52,6 +57,7 @@ import {
     foldSearchText,
     Channel,
     EpgProgram,
+    epgProviderClockMs,
     isM3uRecentlyViewedItem,
     normalizeStalkerDate,
     PlaylistMeta,
@@ -60,6 +66,19 @@ import {
 import { normalizeEpgUrls } from '@iptvnator/shared/m3u-utils';
 import { AllChannelsViewComponent } from './all-channels-view/all-channels-view.component';
 import { isM3uChannelListFastPathEnabled } from './epg-enrichment.util';
+import {
+    EPG_REFRESH_GAP_DELAY_MS,
+    EpgGapTracker,
+    EpgRefreshTimer,
+    nextEpgRefreshDelayMs,
+} from './epg-refresh-schedule';
+import {
+    isVisibleRowsEpgEnabled,
+    mergeVisibleEpg,
+    missingEpgKeys,
+    VISIBLE_EPG_FETCH_DEBOUNCE_MS,
+    VisibleEpgKeys,
+} from './visible-epg-keys';
 import { FavoritesViewComponent } from './favorites-view/favorites-view.component';
 import { GroupsViewComponent } from './groups-view/groups-view.component';
 import type { GroupManagementDialogGroup } from './groups-view/group-management-dialog/group-management-dialog.component';
@@ -70,15 +89,18 @@ import {
 import { ChannelListLoadingStateComponent } from '../channel-list-loading-state/channel-list-loading-state.component';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
-function groupChannelsByTitle(channels: Channel[]): Record<string, Channel[]> {
-    return channels.reduce<Record<string, Channel[]>>((groups, channel) => {
+function groupChannelsByTitle(channels: Channel[]): Map<string, Channel[]> {
+    const groups = new Map<string, Channel[]>();
+    for (const channel of channels) {
         const key = channel.group?.title ?? '';
-        if (!groups[key]) {
-            groups[key] = [];
+        const list = groups.get(key);
+        if (list) {
+            list.push(channel);
+        } else {
+            groups.set(key, [channel]);
         }
-        groups[key].push(channel);
-        return groups;
-    }, {});
+    }
+    return groups;
 }
 
 function mapChannelsByFirstUrl(channels: Channel[]): Map<string, Channel> {
@@ -96,11 +118,15 @@ function mapChannelsByFirstUrl(channels: Channel[]): Map<string, Channel> {
 
 const EPG_AVAILABILITY_REFRESH_DEBOUNCE_MS = 2000;
 
+/** Full refreshes that retry a metadata read which found nothing. */
+const EPG_METADATA_RETRIES = 3;
+
 @Component({
     selector: 'app-channel-list-container',
     templateUrl: './channel-list-container.component.html',
     styleUrls: ['./channel-list-container.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    providers: [VisibleEpgKeys],
     imports: [
         StateViewComponent,
         AllChannelsViewComponent,
@@ -134,10 +160,20 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     readonly channelEpgMap = signal(new Map<string, EpgProgram | null>());
     readonly channelIconMap = signal(new Map<string, string>());
 
-    /** Interval for refreshing EPG data */
+    /** Rollback path only: the fixed one-minute refetch of every channel. */
     private epgRefreshInterval?: number;
+    /** Refetches the current programmes when the earliest one ends. */
+    private readonly epgRefreshTimer = new EpgRefreshTimer();
+    private readonly epgGaps = new EpgGapTracker();
+    private epgMetadataEmptyReads = 0;
     /** In-flight EPG fetches; cancelled on supersede so stale maps never land. */
     private epgProgramFetchSubscription?: Subscription;
+    /** Keys of the rendered rows; see visible-epg-keys.ts. */
+    private readonly visibleEpgKeys = inject(VisibleEpgKeys);
+    private epgVisibleFetchSubscription?: Subscription;
+    private readonly visibleEpgKeyChanges = this.visibleEpgKeys.changes
+        .pipe(debounceTime(VISIBLE_EPG_FETCH_DEBOUNCE_MS), takeUntilDestroyed())
+        .subscribe(() => this.fetchMissingVisiblePrograms());
     private epgMetadataFetchSubscription?: Subscription;
 
     /** Global progress tick signal - triggers re-computation of progress percentages */
@@ -180,8 +216,14 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         return JSON.stringify({
             globalUrls: Array.from(new Set(globalUrls)).sort(),
             playlistUrls: Array.from(new Set(playlistUrls)).sort(),
+            // Preferring guide logos widens the icon lookup to channels that
+            // carry their own tvg-logo, so a change refetches the metadata.
+            preferEpgLogos: this.preferEpgLogos(),
         });
     });
+    private readonly preferEpgLogos = computed(
+        () => this.settingsStore.preferEpgChannelLogos?.() ?? false
+    );
     readonly openStreamOnDoubleClick = computed(() =>
         this.settingsStore.openStreamOnDoubleClick()
     );
@@ -209,6 +251,11 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * the sidebar's persisted choice.
      */
     readonly compact = input(false);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
     /**
      * A second list instance beside the sidebar (the fullscreen channel
      * panel) must not stop playback when it unmounts; only the page's own
@@ -316,6 +363,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this._channelList = safeValue;
         this.channelListSignal.set(safeValue);
         this.channelList$.next(safeValue);
+        this.epgMetadataEmptyReads = 0;
         this.fetchEpgForChannels(safeValue);
     }
 
@@ -403,7 +451,8 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     );
     /** Every group with its size, locked ones included, for the management dialog. */
     readonly managementGroups = computed<GroupManagementDialogGroup[]>(() =>
-        Object.entries(groupChannelsByTitle(this.channelListSignal())).map(
+        Array.from(
+            groupChannelsByTitle(this.channelListSignal()).entries(),
             ([key, channels]) => ({ key, count: channels.length })
         )
     );
@@ -411,6 +460,19 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     /** Displayed channels - the playlist minus the parental lock's withheld groups */
     readonly displayedChannels = computed(() => {
         return this.visibleChannelList();
+    });
+
+    /** Channels shown in All Channels: excludes both parental-locked and hidden groups. */
+    readonly allViewChannels = computed(() => {
+        const channels = this.visibleChannelList();
+        const hidden = this.hiddenGroupTitles();
+        if (hidden.length === 0) {
+            return channels;
+        }
+        const hiddenSet = new Set(hidden);
+        return channels.filter(
+            (channel) => !hiddenSet.has(channel.group?.title ?? '')
+        );
     });
 
     /** Object with channels sorted by groups */
@@ -476,6 +538,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
     readonly activeChannelUrl = computed(() => this.activeChannel()?.url);
 
     /** Set of favorite channel URLs for quick lookup */
+    readonly canFavorite = this.store.selectSignal(selectFavoritesReady);
     private readonly _favorites = this.store.selectSignal(selectFavorites);
     readonly favoriteIds = computed(() => new Set(this._favorites()));
 
@@ -504,7 +567,9 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         const epgInvalidations$ = [
-            this.epgService.epgAvailable$.pipe(filter((available) => available)),
+            this.epgService.epgAvailable$.pipe(
+                filter((available) => available)
+            ),
             ...(this.epgService.epgDataRefreshed$
                 ? [this.epgService.epgDataRefreshed$]
                 : []),
@@ -515,10 +580,13 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 this.fetchEpgForChannels(this._channelList);
             });
 
-        // Set up EPG refresh interval (every 60 seconds)
-        this.epgRefreshInterval = window.setInterval(() => {
-            this.fetchEpgForChannels(this._channelList);
-        }, 60000);
+        // The fast path refetches at programme boundaries instead (see
+        // scheduleProgramRefresh); the kill switch restores the old poll.
+        if (!isM3uChannelListFastPathEnabled()) {
+            this.epgRefreshInterval = window.setInterval(() => {
+                this.fetchEpgForChannels(this._channelList);
+            }, 60000);
+        }
 
         // Set up global progress update interval (every 30 seconds)
         this.progressInterval = window.setInterval(() => {
@@ -539,6 +607,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         if (this.epgRefreshInterval) {
             clearInterval(this.epgRefreshInterval);
         }
+        this.epgRefreshTimer.cancel();
 
         if (this.progressInterval) {
             clearInterval(this.progressInterval);
@@ -546,6 +615,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
 
         this.epgAvailabilitySubscription?.unsubscribe();
         this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
         this.channelList$.complete();
     }
@@ -559,7 +629,10 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         // A fetch started for a previous channel list, EPG scope or display
         // offset must not install its map after this one: cancel it first.
         this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription?.unsubscribe();
         this.epgMetadataFetchSubscription?.unsubscribe();
+        this.epgRefreshTimer.cancel();
+        this.epgGaps.restartDiscovery();
 
         const epgEnabled = this.epgPreferences.enabled();
         if (!channels || channels.length === 0 || (fastPath && !epgEnabled)) {
@@ -575,30 +648,23 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         const epgLookupOptions = this.getPlaylistEpgLookupOptions();
         const fetchPrograms = !fastPath || this.shouldShowEpg();
         if (fetchPrograms) {
-            const programChannelIds = Array.from(
-                new Set(
-                    channels
-                        .map((channel) => resolveChannelEpgLookupKey(channel))
-                        .filter((id) => !!id)
-                )
-            );
-            this.epgProgramFetchSubscription = this.epgService
-                .getCurrentProgramsForChannels(
-                    programChannelIds,
-                    epgLookupOptions
-                )
-                .subscribe((epgMap) => {
-                    this.channelEpgMap.set(epgMap);
-                });
+            this.fetchCurrentPrograms(channels, epgLookupOptions);
         } else if (this.channelEpgMap().size > 0) {
             this.channelEpgMap.set(new Map());
         }
 
+        // Without the preference only logo-less channels need the guide's
+        // icon; with it every channel does. The main process answers either
+        // in one batched, indexed read.
+        const preferEpgLogos = this.preferEpgLogos();
         const metadataChannelIds = Array.from(
             new Set(
                 channels
                     .filter(
-                        (channel) => !fastPath || !channel.tvg?.logo?.trim()
+                        (channel) =>
+                            !fastPath ||
+                            preferEpgLogos ||
+                            !channel.tvg?.logo?.trim()
                     )
                     .map((channel) => resolveChannelEpgLookupKey(channel))
                     .filter((id) => !!id)
@@ -614,6 +680,27 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
         this.epgMetadataFetchSubscription = this.epgService
             .getChannelMetadataForChannels(metadataChannelIds, epgLookupOptions)
             .subscribe((metadataMap) => {
+                // A failed read looks like a guide with no metadata at all
+                // (an empty map, or null for every id): retry it at the next
+                // few refreshes, a bounded cost for a list the guide lacks.
+                const empty = ![...metadataMap.values()].some(Boolean);
+                this.epgMetadataEmptyReads =
+                    metadataChannelIds.length > 0 && empty
+                        ? this.epgMetadataEmptyReads + 1
+                        : 0;
+                // Without programme lookups no boundary timer runs; retry
+                // on the gap pace instead.
+                if (
+                    fastPath &&
+                    !fetchPrograms &&
+                    this.epgMetadataEmptyReads > 0 &&
+                    this.epgMetadataEmptyReads <= EPG_METADATA_RETRIES
+                ) {
+                    this.epgRefreshTimer.schedule(
+                        EPG_REFRESH_GAP_DELAY_MS,
+                        () => this.fetchEpgForChannels(this._channelList)
+                    );
+                }
                 const iconMap = new Map<string, string>();
                 metadataMap.forEach((metadata, channelId) => {
                     const iconUrl = metadata?.iconUrl?.trim() || '';
@@ -623,6 +710,115 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
                 });
                 this.channelIconMap.set(iconMap);
             });
+    }
+
+    /**
+     * Current programmes only; channel icons do not change with the clock,
+     * so a boundary refresh leaves the metadata fetch out.
+     */
+    private fetchCurrentPrograms(
+        channels: Channel[],
+        epgLookupOptions: { sourceUrls: string[] } | undefined
+    ): void {
+        this.epgProgramFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription?.unsubscribe();
+        this.epgGaps.scopeTo(this.epgSourceRefreshKey());
+        // Only the rendered rows show a programme, so only they are asked
+        // for; rows that scroll in later are added by
+        // fetchMissingVisiblePrograms.
+        const visibleOnly = isVisibleRowsEpgEnabled();
+        const programChannelIds = visibleOnly
+            ? this.visibleEpgKeys.keys()
+            : Array.from(
+                  new Set(
+                      channels
+                          .map((channel) => resolveChannelEpgLookupKey(channel))
+                          .filter((id) => !!id)
+                  )
+              );
+        this.epgProgramFetchSubscription = this.epgService
+            .getCurrentProgramsForChannels(programChannelIds, epgLookupOptions)
+            .subscribe((answer) => {
+                const epgMap = visibleOnly
+                    ? mergeVisibleEpg(
+                          new Map(),
+                          programChannelIds,
+                          answer,
+                          programChannelIds
+                      )
+                    : answer;
+                this.channelEpgMap.set(epgMap);
+                this.scheduleProgramRefresh(epgMap);
+                // Rows rendered while this lookup was in flight.
+                this.fetchMissingVisiblePrograms();
+            });
+    }
+
+    /** Adds the programmes of rows that were rendered since the last fetch. */
+    private fetchMissingVisiblePrograms(): void {
+        if (
+            !isVisibleRowsEpgEnabled() ||
+            !this.shouldShowEpg() ||
+            !this.epgPreferences.enabled() ||
+            this._channelList.length === 0
+        ) {
+            return;
+        }
+        const missing = missingEpgKeys(
+            this.visibleEpgKeys.keys(),
+            this.channelEpgMap()
+        );
+        if (missing.length === 0) {
+            return;
+        }
+        this.epgVisibleFetchSubscription?.unsubscribe();
+        this.epgVisibleFetchSubscription = this.epgService
+            .getCurrentProgramsForChannels(
+                missing,
+                this.getPlaylistEpgLookupOptions()
+            )
+            .subscribe((answer) => {
+                const merged = mergeVisibleEpg(
+                    this.channelEpgMap(),
+                    missing,
+                    answer,
+                    this.visibleEpgKeys.keys()
+                );
+                this.channelEpgMap.set(merged);
+                this.scheduleProgramRefresh(merged, true);
+            });
+    }
+
+    private scheduleProgramRefresh(
+        epgMap: ReadonlyMap<string, EpgProgram | null>,
+        partialUpdate = false
+    ): void {
+        if (!isM3uChannelListFastPathEnabled()) {
+            return;
+        }
+        const timer = this.epgRefreshTimer;
+        const schedule = partialUpdate
+            ? timer.scheduleNoLater.bind(timer)
+            : timer.schedule.bind(timer);
+        const providerNowMs = epgProviderClockMs(
+            Date.now(),
+            this.settingsStore.resolvedEpgOffsetMinutes()
+        );
+        schedule(
+            nextEpgRefreshDelayMs(
+                epgMap,
+                providerNowMs,
+                this.epgGaps.hasGaps(epgMap)
+            ),
+            () =>
+                this.epgMetadataEmptyReads > 0 &&
+                this.epgMetadataEmptyReads <= EPG_METADATA_RETRIES
+                    ? this.fetchEpgForChannels(this._channelList)
+                    : this.fetchCurrentPrograms(
+                          this._channelList,
+                          this.getPlaylistEpgLookupOptions()
+                      )
+        );
     }
 
     private getPlaylistEpgLookupOptions():
@@ -636,6 +832,17 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      */
     onChannelSelected(channel: Channel): void {
         this.store.dispatch(ChannelActions.setActiveChannel({ channel }));
+    }
+
+    onClearSearchRequested(): void {
+        if (this.searchTerm() !== null) {
+            return;
+        }
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
     }
 
     onChannelPlaybackRequested(channel: Channel): void {
@@ -652,6 +859,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      */
     onFavoriteToggled(event: { channel: Channel; event: MouseEvent }): void {
         event.event.stopPropagation();
+        if (!this.canFavorite()) return;
         this.store.dispatch(
             FavoritesActions.updateFavorites({ channel: event.channel })
         );
@@ -730,6 +938,7 @@ export class ChannelListContainerComponent implements OnInit, OnDestroy {
      * Handles favorites reorder from drag-drop
      */
     onFavoritesReordered(channelIds: string[]): void {
+        if (!this.canFavorite()) return;
         this.store.dispatch(FavoritesActions.setFavorites({ channelIds }));
     }
 

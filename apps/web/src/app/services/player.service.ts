@@ -1,3 +1,4 @@
+import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
 import { Injectable, inject } from '@angular/core';
 import { DataService } from '@iptvnator/services';
@@ -12,7 +13,10 @@ import {
 import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
-import { SettingsStore } from './settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player');
 
 @Injectable({
     providedIn: 'root',
@@ -105,7 +109,7 @@ export class PlayerService {
             )
             .catch((error: unknown) => {
                 // Informational only: playback is already starting.
-                console.error(
+                logger.error(
                     'Could not load the external player info dialog:',
                     error
                 );
@@ -120,7 +124,11 @@ export class PlayerService {
         playback: ResolvedPortalPlayback,
         player: ExternalPlayerName
     ): Promise<ExternalPlayerSession | void> {
-        if (playback.contentInfo)
+        if (playback.contentInfo) {
+            const scope = activePersonalScope();
+            // Default keeps its historic payload; the native echo carries other launch owners.
+            if (scope === 'shared') delete playback.contentInfo.personalScope;
+            else playback.contentInfo.personalScope = scope;
             void this.activity
                 ?.begin(
                     playback.contentInfo,
@@ -128,6 +136,7 @@ export class PlayerService {
                     playback.title
                 )
                 .catch(() => undefined);
+        }
         const ipcEvent = player === 'mpv' ? OPEN_MPV_PLAYER : OPEN_VLC_PLAYER;
 
         return await this.dataService.sendIpcEvent<ExternalPlayerSession>(

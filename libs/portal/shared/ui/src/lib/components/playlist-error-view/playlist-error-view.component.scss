@@ -13,10 +13,24 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px;
+    gap: var(--app-space-1);
 }
 
 // Delete keeps the app's destructive role (`.app-destructive-button`).
 .error-view__link:not(.app-destructive-button) {
     @include controls.ghost-button;
+}
+
+// Actions on the signal screen, which pins the ink tokens to its dark stage
+// (see app-source-signal-view), so the shared roles read on it in any theme.
+.signal-action {
+    @include controls.secondary-button;
+}
+
+.signal-action--accent {
+    @include controls.accent-button;
+}
+
+.signal-more {
+    @include controls.ghost-icon-button(40px, 20px);
 }

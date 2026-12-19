@@ -1,6 +1,6 @@
 :host {
     display: flex;
-    margin: 10px;
+    margin: var(--app-space-2-5);
     justify-content: center;
 }
 
@@ -9,14 +9,14 @@
 }
 
 .auto-import__privacy {
-    margin: 0 0 12px;
+    margin: 0 0 var(--app-space-3);
     font-size: var(--app-text-xs);
     color: var(--app-muted-color);
     line-height: 1.45;
 }
 
 .auto-import__empty {
-    margin: 0 0 8px;
+    margin: 0 0 var(--app-space-2);
     font-size: var(--app-text-sm);
     color: var(--app-muted-color);
 }
@@ -24,19 +24,19 @@
 .auto-import__candidate {
     border: 1px solid var(--app-widget-header-border);
     border-radius: 10px;
-    padding: 10px 12px;
-    margin-bottom: 10px;
+    padding: var(--app-space-2-5) var(--app-space-3);
+    margin-bottom: var(--app-space-2-5);
     background: color-mix(in srgb, var(--app-shell-bg) 60%, transparent);
 }
 
 .auto-import__candidate-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     // Narrow phone dialogs (~320–375px) cannot fit icon + title + badge +
     // action on one line; wrapping the action below beats horizontal clipping.
     flex-wrap: wrap;
-    row-gap: 6px;
+    row-gap: var(--app-space-1-5);
 }
 
 .auto-import__candidate-icon {
@@ -52,7 +52,7 @@
 .auto-import__confidence {
     font-size: var(--app-text-2xs);
     border-radius: 999px;
-    padding: 2px 8px;
+    padding: var(--app-space-0-5) var(--app-space-2);
     border: 1px solid var(--app-widget-header-border);
     color: var(--app-muted-color);
     margin-right: auto;
@@ -69,15 +69,15 @@
 }
 
 .auto-import__rows {
-    margin: 10px 0 0;
+    margin: var(--app-space-2-5) 0 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--app-space-1);
 }
 
 .auto-import__row {
     display: flex;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-width: 0;
     font-size: var(--app-text-sm);
 
@@ -96,7 +96,7 @@
 }
 
 .auto-import__candidate-note {
-    margin: 8px 0 0;
+    margin: var(--app-space-2) 0 0;
     font-size: var(--app-text-sm);
     color: var(--app-muted-color);
 }

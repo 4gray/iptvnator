@@ -2,6 +2,7 @@ import { setSourceStateWriteFailure } from './source-sync-sqlite-fault';
 import { verifySharedStalkerSessionEditing } from './source-sync-stalker-session';
 import { verifyDelayedSharedM3uRefresh } from './source-sync-m3u-refresh';
 import { verifySourceRestartStopsPlayer } from './source-sync-player-restart';
+import { expectSourceNoticeTypography } from './source-sync-typography';
 import { test, expect, type Page } from '@playwright/test';
 import {
     mkdtempSync,
@@ -80,14 +81,12 @@ async function browserClient(page: Page, apiUrl: string, token = '') {
     }
     await page.goto(`${frontendUrl}/workspace/sources`);
     await expect(
-        page.getByRole('button', { name: 'Add playlist', exact: true })
+        page.locator('[data-test-id="header-add-source"]')
     ).toBeVisible();
 }
 
 async function addTextSource(page: Page, title: string) {
-    await page
-        .getByRole('button', { name: 'Add playlist', exact: true })
-        .click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.locator('mat-dialog-container');
     await dialog.getByRole('radio', { name: /file/i }).click();
     await dialog.locator('input[type="file"]').setInputFiles({
@@ -98,7 +97,7 @@ async function addTextSource(page: Page, title: string) {
         ),
     });
     await dialog
-        .getByRole('button', { name: 'Add playlist', exact: true })
+        .getByRole('button', { name: 'Add source', exact: true })
         .click();
     await expect(dialog).toBeHidden();
 }
@@ -594,6 +593,10 @@ test('hides the Electron server outage until restart without leaving the shared 
         await page.evaluate(() => window.dispatchEvent(new Event('online')));
         const notice = page.getByTestId('source-sync-status');
         await expect(notice).toContainText('Saved sources are available.');
+        await expect(notice.locator('.server-status__message')).toHaveCSS(
+            'font-size',
+            '13px'
+        );
         await notice
             .getByRole('button', {
                 name: 'Hide server notice until next launch',
@@ -623,7 +626,7 @@ test('hides the Electron server outage until restart without leaving the shared 
 
 test('authenticates the PWA and retains its isolated source cache while NAS is offline @web @m3u', async ({
     browser,
-}) => {
+}, testInfo) => {
     const token = 'synthetic-instance-token';
     const server = await startSourceSyncServer(token);
     const context = await browser.newContext({ serviceWorkers: 'block' });
@@ -652,6 +655,7 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         await expect(settings).toHaveCount(0);
         await expect(status).not.toContainText('token');
         await expect(status.locator('input')).toHaveCount(0);
+        await expectSourceNoticeTypography(page, status, testInfo, 'uncached');
         await page.unroute(discovery);
         await retry.click();
         await settings.click();
@@ -660,7 +664,7 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         await expect(status).toHaveCount(0);
         await openSources(page);
         await expect(
-            page.getByRole('button', { name: 'Add playlist', exact: true })
+            page.locator('[data-test-id="header-add-source"]')
         ).toBeVisible();
         await addTextSource(page, 'Authenticated NAS source');
         await openSources(page);
@@ -695,6 +699,7 @@ test('authenticates the PWA and retains its isolated source cache while NAS is o
         await expect(notice).toContainText('Saved sources are available.', {
             timeout: 25000,
         });
+        await expectSourceNoticeTypography(page, notice, testInfo, 'cached');
         await expect(retry).toBeVisible();
         await expect(settings).toHaveCount(0);
         await expect(notice).not.toContainText('token');
@@ -993,7 +998,10 @@ test('keeps standalone pending favorites out of a server profile with the same s
         ).toBe(archive);
         await openWorkspaceSection(page, 'Global favorites');
         await expect(
-            page.getByRole('heading', { name: 'No favorites yet', exact: true })
+            page.getByRole('heading', {
+                name: 'No live TV favorites yet',
+                exact: true,
+            })
         ).toBeVisible();
         expect(
             await page.evaluate(() => window.electron.dbGetAllGlobalFavorites())

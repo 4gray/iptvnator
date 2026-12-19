@@ -1,3 +1,4 @@
+import { PlayerVideoFitComponent } from '../player-controls/player-video-fit.component';
 import {
     Component,
     ElementRef,
@@ -13,14 +14,14 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
-import '@yangkghjh/videojs-aspect-ratio-panel';
 import { createDevLogger } from '@iptvnator/shared/interfaces';
-import videoJs from 'video.js';
+import { injectStyledVideoJs } from './vjs-player-styles';
 import 'videojs-contrib-quality-levels';
 import 'videojs-quality-selector-hls';
 import { type PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { createVideoJsPlaybackDiagnostic } from './vjs-playback-diagnostics';
 import {
+    injectWebVideoControls,
     type LegacyPlayerShortcuts,
     PlayerControlsComponent,
     type PlayerMediaTitle,
@@ -40,8 +41,9 @@ import { VjsPlayerControlsBridge } from './vjs-player-controls.bridge';
 import {
     createVjsPlayerOptions,
     exitOwnedVjsFullscreen,
-    initializeVjsPlugins,
+    initializeVjsQualitySelector,
     queueVjsTask,
+    bindVjsPlayerEvents,
     shouldChangeVjsSource,
 } from './vjs-player-setup';
 import { VjsPlayerResetCoordinator } from './vjs-player-reset-coordinator';
@@ -65,6 +67,7 @@ const debugVjsPlayer = createDevLogger('VjsPlayer');
     styleUrls: ['./vjs-player.component.scss'],
     encapsulation: ViewEncapsulation.None,
     imports: [
+        PlayerVideoFitComponent,
         PlayerControlsComponent,
         SeriesPlaybackNavigationControlsComponent,
         TranslatePipe,
@@ -103,7 +106,8 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly nextEpisodeRequested = output<void>();
 
     readonly sharedControls = inject(WEB_PLAYER_SHARED_CONTROLS);
-    readonly controlsAdapter = inject(WebVideoControlsAdapter);
+    readonly controlsAdapter = injectWebVideoControls();
+    private readonly createVideoJsPlayer = injectStyledVideoJs();
     player!: VideoJsPlayer;
 
     private readonly seriesNavigationSignal =
@@ -142,22 +146,23 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
+                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         }
 
         const vjsOptions = createVjsPlayerOptions(
             this.options(),
-            this.mpegTsSession.isSupportedSource(this.desiredSource?.src),
+            this.mpegTsSession.supports(this.desiredSource),
             this.sharedControls
         );
-        this.player = videoJs(
+        this.player = this.createVideoJsPlayer(
             this.target().nativeElement,
             vjsOptions,
             this.handlePlayerReady
         ) as unknown as VideoJsPlayer;
         this.bindPlayerEvents(true);
-        initializeVjsPlugins(this.player);
+        initializeVjsQualitySelector(this.player, this.sharedControls);
         if (!this.sharedControls) {
             this.legacyShortcuts = attachVjsLegacyShortcuts({
                 player: () => this.player ?? null,
@@ -178,16 +183,16 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.seriesNavigationSignal.set(this.seriesNavigation());
         }
         if (changes['options']?.previousValue && this.player) {
-            const previousOptions = changes['options']
-                .previousValue as VideoPlayerOptions;
-            const currentOptions = changes['options']
-                .currentValue as VideoPlayerOptions;
+            const { previousValue, currentValue } = changes['options'] as {
+                previousValue: VideoPlayerOptions;
+                currentValue: VideoPlayerOptions;
+            };
             if (
-                shouldChangeVjsSource(previousOptions, currentOptions, (url) =>
-                    this.mpegTsSession.isSupportedSource(url)
+                shouldChangeVjsSource(previousValue, currentValue, (source) =>
+                    this.mpegTsSession.supports(source)
                 )
             ) {
-                this.changeSource(currentOptions.sources?.[0] ?? null);
+                this.changeSource(currentValue.sources?.[0] ?? null);
             } else {
                 this.controlsBridge?.refreshInputs();
             }
@@ -318,7 +323,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.desiredSource = source;
         this.resetCoordinator.clearSourceApplied();
 
-        if (!source || this.mpegTsSession.isSupportedSource(source.src)) {
+        if (!source || this.mpegTsSession.supports(source)) {
             this.resetCoordinator.requestReset();
             return;
         }
@@ -350,7 +355,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             this.resetCoordinator.markSourceApplied();
             return;
         }
-        if (this.mpegTsSession.isSupportedSource(source.src)) {
+        if (this.mpegTsSession.supports(source)) {
             this.activateSource(source, video);
             return;
         }
@@ -372,7 +377,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         }
         this.controlsBridge?.setSource();
         this.legacyTracks?.bind();
-        if (this.mpegTsSession.isSupportedSource(source.src)) {
+        if (this.mpegTsSession.supports(source)) {
             debugVjsPlayer('Using mpegts.js for TS stream:', source.src);
             this.mpegTsSession.start(source.src, video);
         }
@@ -414,17 +419,13 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     private bindPlayerEvents(bind: boolean): void {
-        const events = {
+        bindVjsPlayerEvents(this.player, bind, {
             loadedmetadata: this.handleLoadedMetadata,
             error: this.handleVideoJsError,
             volumechange: this.handleVolumeChange,
             timeupdate: this.handleTimeUpdate,
             pause: this.handlePauseForReset,
             playerreset: this.handlePlayerReset,
-        };
-        for (const [event, listener] of Object.entries(events)) {
-            if (bind) this.player.on(event, listener);
-            else this.player.off(event, listener);
-        }
+        });
     }
 }

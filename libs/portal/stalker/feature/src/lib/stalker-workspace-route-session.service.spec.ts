@@ -9,7 +9,7 @@ import {
 } from '@angular/router';
 import { EMPTY, Observable, Subject, of } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PlaylistsService } from '@iptvnator/services';
 import { SourceSyncService } from '@iptvnator/services/source-sync';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';

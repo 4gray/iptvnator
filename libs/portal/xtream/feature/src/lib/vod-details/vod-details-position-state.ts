@@ -83,6 +83,14 @@ export class VodDetailsPositionState {
         this.loadGeneration++;
     }
 
+    /** A new profile must never inherit either cached row or an outstanding read. */
+    reset(): void {
+        this.discardPendingLoads();
+        this.last.set(null);
+        this.route.set(null);
+        this.loaded.set(false);
+    }
+
     /** The page is gone: no read still in flight may land. */
     destroy(): void {
         this.destroyed = true;

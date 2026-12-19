@@ -15,6 +15,7 @@ import {
     buildPlayerStartError,
     classifyPlayerError,
     sendPlayerErrorNotification,
+    sendPlaybackPositionUpdate,
 } from './external-player-runtime';
 
 describe('external player error notifications', () => {
@@ -68,4 +69,25 @@ describe('external player error notifications', () => {
             'Failed to start MPV player: spawn ENOENT'
         );
     });
+});
+
+it('echoes a native checkpoint with its original personal scope', () => {
+    const personalScope = 'profile:11111111-1111-4111-8111-111111111111';
+    sendPlaybackPositionUpdate(
+        'synthetic-session',
+        {
+            playlistId: 'synthetic-source',
+            contentXtreamId: 7,
+            contentType: 'vod',
+            personalScope,
+        },
+        { positionSeconds: 30, durationSeconds: 100 }
+    );
+    expect(send).toHaveBeenCalledWith(
+        'playback-position-update',
+        expect.objectContaining({
+            personalScope,
+            sessionId: 'synthetic-session',
+        })
+    );
 });

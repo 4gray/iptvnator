@@ -1,3 +1,4 @@
+import { activePersonalScope } from './profiles/active-scope';
 import { inject, Injectable } from '@angular/core';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
@@ -318,7 +319,11 @@ export class PlaybackPositionRuntimeBridgeService {
         }
 
         return this.bridge?.onPlaybackPositionUpdate?.((data) => {
-            if (!data.activityOnly) callback(data);
+            if (
+                !data.activityOnly &&
+                (data.personalScope ?? 'shared') === activePersonalScope()
+            )
+                callback(data);
         });
     }
 

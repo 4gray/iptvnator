@@ -12,7 +12,7 @@ import {
     type ExploreAirings,
     type ExploreNode,
     type ExploreStartPoint,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 
 /**
  * Explore's start screen: titles the user watched ("because you watched")

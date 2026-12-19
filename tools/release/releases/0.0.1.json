@@ -1,0 +1,434 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/4gray/iptvnator",
+  "version": "0.0.1",
+  "date": "2020-09-05",
+  "tag": "v0.0.1",
+  "source": {
+    "kind": "changelog",
+    "path": "CHANGELOG.md",
+    "digest": "293624ffb89a6983d93c435e3a07014ef84ded2de25fefb06b286dcb78293695"
+  },
+  "entries": [
+    {
+      "id": "changelog:6:4243a364fee14151",
+      "type": "fix",
+      "area": null,
+      "body": "full screen permissions ([fff2aaa](https://github.com/4gray/iptvnator/commit/fff2aaa5416cb29b12c60ff0cbe615e409689808))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "fff2aaa5416cb29b12c60ff0cbe615e409689808"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 6,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:7:ec0f986a6d532b85",
+      "type": "fix",
+      "area": null,
+      "body": "full screen permissions ([f0d0fb1](https://github.com/4gray/iptvnator/commit/f0d0fb1c31651106ae5a2e1e1920b0d6efdfb489))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "f0d0fb1c31651106ae5a2e1e1920b0d6efdfb489"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 7,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:8:e7d31e45c046b348",
+      "type": "fix",
+      "area": null,
+      "body": "start_url fix in manifest file ([e05b7eb](https://github.com/4gray/iptvnator/commit/e05b7ebdfe58fe8b4bb8a169eaa8c0ab62947a32))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "e05b7ebdfe58fe8b4bb8a169eaa8c0ab62947a32"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 8,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:9:2ccacb3fe36660c3",
+      "type": "fix",
+      "area": null,
+      "body": "start_url fix in manifest file ([3929655](https://github.com/4gray/iptvnator/commit/392965595581b38229975475562c839e30146920))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "392965595581b38229975475562c839e30146920"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 9,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:10:07c96f8e52809d00",
+      "type": "fix",
+      "area": null,
+      "body": "update paths to make app installable ([fd9fc53](https://github.com/4gray/iptvnator/commit/fd9fc5360692030b4ce70eb9cdc44b79239a3fa8))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "fd9fc5360692030b4ce70eb9cdc44b79239a3fa8"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 10,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:11:7eb0c2fc446db0ad",
+      "type": "fix",
+      "area": null,
+      "body": "update paths to make app installable ([4b7d1b5](https://github.com/4gray/iptvnator/commit/4b7d1b561ca04a8c0ed32a0b6a4ce48e695b310f))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "4b7d1b561ca04a8c0ed32a0b6a4ce48e695b310f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 11,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:16:161347b78e431444",
+      "type": "feature",
+      "area": null,
+      "body": "add channel search function ([d1b9461](https://github.com/4gray/iptvnator/commit/d1b94615f0d1a420d320babfc3e866dd2520cf72))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "d1b94615f0d1a420d320babfc3e866dd2520cf72"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 16,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:17:1e00ba94168651b2",
+      "type": "feature",
+      "area": null,
+      "body": "add channel search function ([7a039af](https://github.com/4gray/iptvnator/commit/7a039af3f1e0619ce7a97622668705698380609a))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "7a039af3f1e0619ce7a97622668705698380609a"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 17,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:18:b40397f75f6240bd",
+      "type": "feature",
+      "area": null,
+      "body": "add favorites and tab based navigation ([8d333d9](https://github.com/4gray/iptvnator/commit/8d333d95203ec4344f44df0678c70d6840ae1bb0))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "8d333d95203ec4344f44df0678c70d6840ae1bb0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 18,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:19:c18b2b91931eb906",
+      "type": "feature",
+      "area": null,
+      "body": "add favorites and tab based navigation ([c6e3e1f](https://github.com/4gray/iptvnator/commit/c6e3e1f02550b83914e284b95943bc05a53ad509))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "c6e3e1f02550b83914e284b95943bc05a53ad509"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 19,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:20:8f770cc1c84fc42c",
+      "type": "feature",
+      "area": null,
+      "body": "add icon, about dialog and menu ([bcf49b8](https://github.com/4gray/iptvnator/commit/bcf49b84c7626c3e87bbdab8ad382df4546f42e9))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "bcf49b84c7626c3e87bbdab8ad382df4546f42e9"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 20,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:21:6d9bb42b1f0e291c",
+      "type": "feature",
+      "area": null,
+      "body": "change sidebar mode ([22f2bc1](https://github.com/4gray/iptvnator/commit/22f2bc1df9a588d38e507c1a2b6a5b0a5aadd830))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "22f2bc1df9a588d38e507c1a2b6a5b0a5aadd830"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 21,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:22:e7b996847a7c2c62",
+      "type": "feature",
+      "area": null,
+      "body": "change sidebar mode ([ca9f7a2](https://github.com/4gray/iptvnator/commit/ca9f7a254b2551592cc543698b25d622bc262df6))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "ca9f7a254b2551592cc543698b25d622bc262df6"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 22,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:23:c1e113a8292a001f",
+      "type": "feature",
+      "area": null,
+      "body": "electron based app ([0feb657](https://github.com/4gray/iptvnator/commit/0feb65786ab3caf7775195cc266a2789eb3093ed))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "0feb65786ab3caf7775195cc266a2789eb3093ed"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 23,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:24:c37eb065e52b8a68",
+      "type": "feature",
+      "area": null,
+      "body": "electron based app ([998e7e9](https://github.com/4gray/iptvnator/commit/998e7e92557aff5cf86bd362abdde051275797b0))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "998e7e92557aff5cf86bd362abdde051275797b0"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 24,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:25:1ccde255a34c911a",
+      "type": "feature",
+      "area": null,
+      "body": "implement channel groups view ([20e0a40](https://github.com/4gray/iptvnator/commit/20e0a4019c6a3db09fa54a3118c67eb348787a18))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "20e0a4019c6a3db09fa54a3118c67eb348787a18"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 25,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:26:5beade046630f03e",
+      "type": "feature",
+      "area": null,
+      "body": "implement channel groups view ([773e1ed](https://github.com/4gray/iptvnator/commit/773e1edf63df735d517fd11dda6dfd6b3181258f))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "773e1edf63df735d517fd11dda6dfd6b3181258f"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 26,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:27:9eabcdc81c206b80",
+      "type": "feature",
+      "area": null,
+      "body": "initial commit ([79332aa](https://github.com/4gray/iptvnator/commit/79332aa6de5dd2a10fad187e809057e2cbac4abd))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "79332aa6de5dd2a10fad187e809057e2cbac4abd"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 27,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:28:2565a4574111fdf9",
+      "type": "feature",
+      "area": null,
+      "body": "initial commit ([2f1701a](https://github.com/4gray/iptvnator/commit/2f1701a3db04beb2fc6aca1e3a05f04c0a04b8af))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "2f1701a3db04beb2fc6aca1e3a05f04c0a04b8af"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 28,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:29:284def3f0f54e723",
+      "type": "feature",
+      "area": null,
+      "body": "list with recent playlists ([1735026](https://github.com/4gray/iptvnator/commit/1735026c201591c4192317f3a5371c8548f8fa1c))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "1735026c201591c4192317f3a5371c8548f8fa1c"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 29,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    },
+    {
+      "id": "changelog:30:70e7ec9d0198cb55",
+      "type": "feature",
+      "area": null,
+      "body": "list with recent playlists ([8ee96ee](https://github.com/4gray/iptvnator/commit/8ee96eeebe0ca422d7bc183296f896c49e827b19))",
+      "issues": [],
+      "pullRequests": [],
+      "commits": [
+        "8ee96eeebe0ca422d7bc183296f896c49e827b19"
+      ],
+      "highlight": null,
+      "screenshot": null,
+      "sectionLine": 30,
+      "unavailableFields": [
+        "highlight",
+        "screenshot",
+        "notePath",
+        "area"
+      ]
+    }
+  ]
+}

@@ -118,9 +118,11 @@ the subsystem's document.
 - Theme tokens:
   `apps/web/src/m3-theme.scss`
 - Settings surfaces:
-  `apps/web/src/app/settings/settings.component.scss`
+  `libs/workspace/settings/feature/src/lib/settings.component.scss`
 - Detail view shell styles:
   `libs/ui/styles/_detail-view.scss`
+- Downloads workspace (header, queue rows, ready cards, status tags):
+  `libs/portal/downloads/feature/src/lib/`, contract in the Downloads section
 
 ## Shared Tokens
 
@@ -143,6 +145,11 @@ in `apps/web/src/m3-theme.scss`):
 - `--app-widget-border` / `--app-rail-border` — hairlines
 - `--app-on-surface` — primary text
 - `--app-eyebrow-color` — secondary/muted text
+- `--app-muted-on-tint-color` — muted text on a tint: a selected or hovered
+  row, a count badge, a neutral pill. `--app-muted-color` is fitted to plain
+  surfaces and falls under 4.5:1 there. It sits halfway between the muted and
+  heading colours; `_editor-themes.scss` fits it per palette
+  (`muted-on-tint`) where that mix is not enough
 - `--app-status-*` — status hues (see Scales)
 - `--app-list-selected-bg` / `--app-list-selected-fg` /
   `--app-list-selected-outline` — the chosen row of a side list and the
@@ -234,6 +241,12 @@ in the overlay chunk. Everything else is lazy by these rules:
   while a runtime template renders `mat-fab` or `mat-mini-fab`, since the
   button import carries the directives either way and the fab tokens alone
   are about 6 KB).
+- **Scripted scrolls.** Browsers glide a `behavior: 'smooth'` scroll even
+  under `prefers-reduced-motion`. Pass `smoothScrollBehavior()` from
+  `@iptvnator/ui/motion` instead; it answers `'auto'` (a jump) there, and
+  ESLint rejects a literal `'smooth'` in production code. The same library
+  has `prefersReducedMotion()` for other scripted motion. The EPG timeline's
+  scroll controller is the one exemption left.
 - **No animations module.** Nothing declares an Angular animation trigger and
   Material 22 animates with CSS, deciding from `prefers-reduced-motion` itself,
   so `app.config.ts` does not call `provideAnimations()`; the Electron
@@ -339,6 +352,12 @@ Use this pattern for:
 - `.nav-item.selected` / `.nav-item.active`
 - `.channel-list-item.active`
 - `.epg-item.current-program`
+
+Text in the accent on a tint of that accent (episode chips, "Current" source badges,
+selected filter chips) uses `--app-selection-text-color`, never
+`--app-selection-color`, which falls to 2.7:1 there. Do not stack a second
+selection tint under text: a count badge in a selected row takes an inset
+`--app-content-bg` fill instead (`_nav-list.scss`).
 
 Do not add extra badges, left rails, or second selection systems unless there is a strong reason.
 
@@ -529,6 +548,38 @@ sizes, not from `offsetWidth`. Hosts may be `content-box` (the workspace
 context panels and the Favorites sidebar) or `border-box` (live-layout and
 groups rails); starting from the border box widened a padded `content-box`
 host by its padding and border on the first move.
+
+## Headings And Landmarks
+
+Screen reader users move by headings and landmarks, so every screen offers the
+same outline (UI-45):
+
+- Exactly one `<h1>` names the current screen: the Settings section title,
+  `.category-title` in catalogs and live lists, `.collection-title` in
+  Favorites and Recently viewed, the item's title on a detail page. Promote
+  the visible title; the tag never sets the size, so give the title its own
+  type, weight and margin.
+- A `.visually-hidden` `<h1>` is for a screen with no visible title only: the
+  dashboard, a live page whose title is folded into the category dropdown or
+  whose panel is hidden, the open programme guide, a list still loading.
+- Where a detail opens beside or over its list, the list's title steps down or
+  leaves. The M3U channel list takes `pageHeading`, which the player turns off
+  while a movie's detail is open. In a detail's watch state the hero is hidden
+  and the inline player's title is the `<h1>`.
+- Levels never skip on the way down. Panel titles ("Movie categories",
+  "Settings") and section headers are `<h2>`, episodes `<h3>`.
+- Repeated items are not headings: settings row titles and cover-card titles
+  are styled blocks. A card is a button, and a button's content has no
+  structure of its own.
+- Every `nav` and `aside` has its own translated `aria-label`. The rail's link
+  groups take a required `label`; the context panel takes `panelLabel`, the
+  same text as the drawer button that opens it. The shell owns the only
+  `<main>`.
+
+`page-headings.e2e.ts` (Electron) walks the M3U, Xtream, Stalker, collection
+and Settings screens, counts the main headings and runs axe's
+`page-has-heading-one`, `heading-order` and `landmark-unique`. Add a new route
+to it.
 
 ## Keyboard Focus
 
@@ -748,8 +799,9 @@ row under VOD and series covers so the grid shows more rows per screen.
 - **Reveal.** The title is a `.cover-title-overlay` inside the poster
   wrapper: bottom gradient scrim, two clamped lines, 150 ms ease-out
   opacity, shown on `:hover` and `:focus-visible` of the card, none under
-  `prefers-reduced-motion`. It is `aria-hidden`; the card itself carries the
-  accessible name.
+  `prefers-reduced-motion`. It is `aria-hidden`; the cover's `alt` carries
+  the title instead. With titles shown the cover's `alt` is empty, and a
+  catalog card never sets `aria-label`: its content names it.
 - **Pinned caption.** When the item has no cover to identify it — no
   poster URL, or the image failed and the default poster / placeholder is
   showing — the overlay is pinned open (`--pinned`). Both components track
@@ -840,7 +892,46 @@ remain local when the meaning is explicit.
   scroll the ribbon to it first. Keyboard access must keep working: focusing
   a block scrolls it into view, which renders its neighbours before the next
   Tab (`epg-timeline-interaction.e2e.ts` walks past the rendered range both
-  ways).
+  ways). The window also renders one programme past each edge: a long
+  programme partly on screen at the edge does not scroll when focused, and
+  its neighbour must already be in the DOM.
+
+### EPG programme actions
+
+A programme in the timeline (`.epg-timeline__block`), the list
+(`app-epg-list-view-row`) and the guide grid (`.epg-guide-row__block`) is a
+plain container with sibling controls, like a
+[Sources row](#source-row-keyboard-access). Never give the container a
+`role="button"`, a `tabindex` or Enter/Space handlers: Watch and Details would
+sit inside a button.
+
+- The main action is one real `<button>` (`.epg-timeline__block-main`,
+  `.main`, `.epg-guide-row__card`) around the programme's text. Its native
+  click bubbles to the container, whose click handler keeps the whole card
+  usable with the pointer; Watch and Details stop propagation.
+- The button takes its name from that text, so it contains the time and title
+  on screen. Only blocks too small for text set an `aria-label`. The wide
+  timeline block and the list row hide their description preview from the name
+  (`aria-hidden`); Details has the full text.
+- The container draws the button's focus ring through `:has()`, and the
+  timeline shows Watch while one of the block's controls has keyboard focus.
+  At rest Watch is transparent and out of the flow, never `display: none`,
+  which Tab would skip. Starting catch-up removes a finished programme's
+  Watch, so its focus moves to the main button first.
+- A `narrow` timeline block has no room for Details, so it shows only while it
+  has keyboard focus itself, over the title, with an inset ring. A `micro` block (under 30 px) has just the
+  main button; zooming in brings the rest.
+- A guide card answers Space like the grid's Enter: switch and close. Its
+  click opens the programme dialog, and so does I.
+- Space stays inside the EPG, with or without a modifier (a raw `keydown`
+  checks `key === ' '`; `keydown.space` matches only a bare Space), because
+  the embedded MPV shortcuts listen on the document and do not skip buttons.
+- The panel's collapse toggle keeps the channel and programme in its name: the
+  action's label sits on the arrow (`role="img"`), not on the button.
+
+`epg-accessibility.e2e.ts` (Electron) runs axe's `nested-interactive` over all
+three views and `label-content-name-mismatch` over the timeline and the list,
+and operates a timeline programme from the keyboard.
 
 ### Collapsible Live Sidebar
 
@@ -1002,6 +1093,13 @@ remain local when the meaning is explicit.
   screen, so its own header toggle beside the content switch stays the owner.
   At the phone breakpoint (≤640px) the header toggle is hidden: the rail is a
   bottom drawer there with its own toggle and the header has no spare width.
+- The workspace rail's footer holds the household profile switcher on a
+  self-hosted server with profiles on: a 44px `nav-item` button, `app-region:
+  no-drag`, showing the active profile's avatar, named by `aria-label`, that
+  opens a `mat-menu` of the other profiles and "Manage profiles". It sits
+  after the server-storage status, not inside it, so it shows with a connected
+  server even where that status does not; a host without a connected server
+  renders no extra DOM.
 - While the rail is collapsed and nothing is playing, every live host renders
   `app-channel-list-hidden-state` (`@iptvnator/portal/shared/ui`) instead of
   the "select a channel" empty state: a title that says the list is hidden, a
@@ -1228,7 +1326,7 @@ and scroll ownership described below.
 ### Reload with content on screen: non-destructive indicator
 
 A reload of a list that is already rendered (the collection page's
-"This playlist ↔ All playlists" scope switch, a favorites reload) must never
+"This source ↔ All sources" scope switch, a favorites reload) must never
 swap back to the skeleton: that unmounts a playing channel, drops focus from
 the toggle the user just clicked, and flashes on fast IndexedDB/SQLite answers.
 Instead keep everything mounted and layer feedback on top:
@@ -1336,10 +1434,53 @@ Hero action edges use matching pixels from rendered screenshots with the border
 visible and transparent, retaining the artwork and gradient behind the button;
 flat ancestor-color compositing is only appropriate outside that layered hero.
 
+## Downloads
+
+The Downloads workspace (`libs/portal/downloads/feature`) is ordinary app
+chrome, not a feature-specific skin. Behaviour lives in the
+[download manager contract](download-manager.md); its look follows this
+document.
+
+- Header: the collection-page header (`.collection-header` in
+  `unified-collection-page.component.scss`): transparent, a `--app-separator`
+  hairline, `--app-space-2-5` / `--app-space-4` padding and a
+  `section-title` heading. The folder path is muted mono text, not a field.
+- Sections: the dashboard rail title (`.rail__title`) with an
+  `.app-count-badge`; queue rows sit in one bordered `--app-widget-bg`
+  panel with `--app-radius-xl`.
+- Ready cards follow the dashboard rail cards: `--app-radius-xl` artwork with
+  the widget-header border, a `card-title-type` title that turns
+  `--app-selection-color` on hover, and an episode chip tinted from the
+  selection color. No image zoom, no primary-tinted placeholder.
+- Status tags map one-to-one to status tokens, tinted with
+  `color-mix(in srgb, <token> 12%, transparent)` and the token as text:
+  queued and paused are neutral (`--app-neutral-tag-surface`), downloading is
+  `--app-status-info`, failed and canceled `--app-status-danger`, a missing
+  file `--app-status-warning`, and a recording in progress
+  `--app-status-live`. A row needing attention is marked by its tag, not by
+  a tinted row background.
+- Transfer progress is the house track (6px pill, `--app-progress-color`
+  fill) set through `mat.progress-bar-overrides`; recordings use
+  `--app-status-live` for the fill.
+- Byte counts and paths use `scales.mono` (`--app-font-mono`), skeletons the
+  shared `skeleton-shimmer` block, radii and spacing the `--app-radius-*`
+  and `--app-space-*` scales.
+- Download queue rows never show a raw `errorMessage` (it can hold paths,
+  URLs or system errors): the status tag and a translated reason from
+  `download-error-reason.ts` carry the failure.
+- Offline season tabs stay on the kit's segmented track rather than
+  `app-season-tabs`: they must render unknown season numbers and own their
+  tab/panel pairing.
+- Offline episodes reuse `app-episode-item` and `app-episode-view-toggle`
+  with the layouts from `libs/ui/styles/_episode-layout.scss`. A host that
+  projects an action through `[episodeItemActions]` styles it with
+  `episode-layout.action` (and `action-on-artwork` in grid cards), because the
+  item's encapsulated styles do not reach projected content.
+
 ## Settings Surfaces
 
 Settings use the same system but are flatter than content-heavy views.
-Reference: `apps/web/src/app/settings/settings.component.scss` and the
+Reference: `libs/workspace/settings/feature/src/lib/settings.component.scss` and the
 per-theme tokens in `apps/web/src/_settings-theme.scss`.
 
 ### Structure
@@ -1364,7 +1505,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   and rows stack under 600px of pane width. Keep `data-setting-id` on every row: settings search and the
   command palette reveal rows by it, and the registry spec checks the index
   against the templates.
-- No page adds its own `<h1>` or page header. Form-heavy pages
+- The section title is the page's `<h1>` and the card titles (and the About
+  page's Support card) are its `<h2>`s;
+  a row title is a `<div class="setting-item__title">`, not a heading (see
+  [Headings And Landmarks](#headings-and-landmarks)). Form-heavy pages
   (Connectivity) use the same rows: fields stack full width in a
   `.setting-item--full-control` row with a `.setting-item__control--stack`
   column, button rows use `.inline-actions`, and status lines sit in a
@@ -1544,7 +1688,7 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   never depends on the entry point: `EpgProgrammeDialogService` opens the
   programme dialog at the `md` preset from the timeline, list, guide and
   channel rows, with a panel class that names its pane.
-  Playlist editors use `playlistInfoDialogConfig()` from every entry point:
+  Playlist editors use `openPlaylistInfoDialog()` from every entry point:
   its `md` preset supplies both width and the explicit viewport height cap that
   the short-window surface scroller needs. EPG rows keep their action buttons in
   one horizontal group below the full-width field on phones; field columns have
@@ -1574,6 +1718,16 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
 
 ## Floating Panels And Toasts
 
+- **Connection banners.** Source-sync notices (including lazy-load recovery)
+  and the workspace server-storage banner use the shared `scales.body(20px)`
+  role: 13px/400, the app font family and normal tracking. They must not
+  inherit the page's 16px body size. Recovery actions retain the small kit
+  button's 13px/600 role; dismiss controls retain their accessible target.
+  The global source-sync notice sits below the app viewport in both Electron
+  and PWA. A cached-library outage can be dismissed until the next launch;
+  blocking recovery states keep their recovery actions without a close button.
+  PWA update cards clear connection notices with the same responsive bottom
+  spacing used for save bars and toasts, keeping recovery actions reachable.
 - **Frame.** A floating, non-modal card anchored to a viewport corner (the
   EPG import panel at the bottom left, the update notification at the bottom
   right) takes `controls.floating-panel` from `_app-controls.scss`: the
@@ -1610,8 +1764,10 @@ per-theme tokens in `apps/web/src/_settings-theme.scss`.
   failure, values carry only names, counts and dates, and the `code` option
   appends a bounded machine code such as `(ETIMEDOUT)`. A toast whose body
   is a component (the source removal's Undo) opens through
-  `fromComponent`. No toast reports a non-event (the EPG being up to
-  date). A failure the import panel already reports (a source's error row
+  `fromComponent`. A toast about something that can end first (the
+  playback a silent-audio notice describes) passes `signal`: aborting it
+  dismisses the toast and disarms its action. No toast reports a
+  non-event (the EPG being up to date). A failure the import panel already reports (a source's error row
   with Retry) gets no toast; `EpgService` toasts only when the bridge call
   itself fails, a programme lookup errors, or the runtime imports without
   reporting progress (`supportsProgress` false: no row can carry the
@@ -1707,6 +1863,37 @@ vocabulary, so a field reads the same wherever it appears:
   outcomes that close the dialog. `add-source-forms.e2e.ts` in `web-e2e`
   covers the shared labels, the toggle and the URL errors.
 
+### Compact field
+
+The maintainer chose `app-field` over a denser `mat-form-field` (December
+2026). It is in use on the Xtream form of the Add source dialog and on
+Settings > Connectivity; new text inputs and textareas use it, and the other
+forms move to it one surface at a time. Until a form moves it keeps
+`mat-form-field`.
+
+- `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
+  (`@iptvnator/ui/components/form-field`). `formControlName`,
+  `[formControl]` and `ngModel` bind the native element directly; there is
+  no ControlValueAccessor. Inputs: `label`, `hint`, `error`. Slots:
+  `appFieldPrefix` and `appFieldSuffix` inside the box (the password toggle
+  as a `mat-icon-button`, a Browse `mat-button`).
+- The label sits above a 36px box (44px with 16px text on a coarse
+  pointer, so iOS does not zoom); a textarea starts at about four lines and
+  resizes vertically. Hint or error sit 4px under the box.
+- Accessibility replaces what `mat-form-field` did: the label's `for`,
+  `aria-describedby` with the hint or the error, `aria-invalid`,
+  `aria-required` and an `aria-hidden` required marker, and a polite live
+  region for the message. The error shows when the injected Material
+  `ErrorStateMatcher` says so, as in `mat-form-field`: by default invalid
+  and touched, or its form submitted; Settings provides a per-field policy.
+- No fill; the boundary is `--app-muted-color` at 78%, which
+  `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
+  every preset. Focus rings the box with `--app-focus-ring`.
+- A `mat-select` keeps its behaviour: put its `mat-form-field` inside
+  `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
+- Short related fields share a row in `.app-field-row` (two columns of at
+  least 14rem, one column when narrower).
+
 ## Translated Text
 
 The UI language can change while views stay mounted: Settings → Language
@@ -1729,14 +1916,49 @@ after the first render. Text on screen must follow the current language:
   and `createVodDetailsHeroState` take the tick as `language`.
 - `instant` is fine at event time, for snackbar, dialog and confirm text.
 
+## Terminology And Copy
+
+English (`apps/web/src/assets/i18n/en.json`) is the source text, and the
+other locales follow its meaning. Use these nouns in UI copy, tooltips and
+ARIA labels:
+
+| Term | Meaning | Use it when |
+| --- | --- | --- |
+| source | Any configured entry: an M3U playlist, an Xtream account or a Stalker portal | The text applies to every type: "Add source", "Remove source", "Search all sources", "This source" |
+| M3U playlist | An M3U/M3U8 file, URL or pasted text | Only M3U behavior is meant: URL fetch, file refresh, `url-tvg`, export as M3U |
+| Xtream account | An Xtream Codes server plus username and password | Only Xtream is meant: account refresh, "Xtream accounts" filter |
+| Stalker portal | A Stalker/Ministra portal URL plus MAC address | Only Stalker is meant: portal URL, MAC, device IDs |
+| provider | The company that sells or runs the service behind a source | Its data, guide, DRM or support: "ask your provider". Never the configured entry |
+| favorite | An item the user starred (US spelling, as in en) | "Favorites", "Add to favorites"; "Global favorites" for all sources |
+| recently viewed | The watch history collection | The rail, page and clear dialogs; the dashboard rail "Recently watched" is the only exception |
+| catch-up | Replaying a past programme from the source's archive | "EPG & catch-up"; "archive" names the server-side storage, not the feature |
+
+Translation keys keep their historical names (`HOME.PLAYLISTS.*`,
+`*_PLAYLIST*`, `PORTALS.*`) even when the English text says "source". Do not
+rename a key only to match its text.
+
+Write UI strings in sentence case: capitalize the first word and proper nouns
+only. This covers buttons, menu items, headings, dialog titles, settings rows,
+tab labels, tooltips and ARIA labels. Keep these capitalized:
+
+- product and format names: IPTVnator, Xtream, Xtream Codes, Stalker,
+  Ministra, M3U, EPG, XMLTV, TMDB, MPV, VLC, IINA, YouTube;
+- keyboard keys: Esc, Enter, Space, Ctrl/Cmd+K;
+- names of other UI places, written as they appear there: "Go to Sources",
+  "Hide from Continue watching", "Settings → Server";
+- theme names, which are proper names: "Night Owl".
+
+A locale follows its own language's capitalization rules. Fix casing in a
+locale only where it copied English Title Case.
+
 ## Source Type Icons
 
 `SOURCE_TYPE_ICONS` in `@iptvnator/shared/interfaces` is the only source of
-provider icons: Xtream `cloud`, Stalker `cast`, the M3U family
+source-type icons: Xtream `cloud`, Stalker `cast`, the M3U family
 `playlist_play`, and per playlist `link` (URL), `description` (local file or
 text) and `subject` (pasted text in the add flow). Use
-`getPlaylistSourceIcon()` for a stored playlist. An icon never stands for two
-providers, and the Dashboard rail icon is never a provider icon.
+`getPlaylistSourceIcon()` for a stored source. An icon never stands for two
+source types, and the Dashboard rail icon is never a source-type icon.
 
 ## Empty, Error And Offline States
 
@@ -1756,6 +1978,9 @@ button. There is no illustration, glow or gradient, and the entrance is a
 - An `error` or `offline` state whose caller can load again sets `retryable`
   and handles `retry`: Retry then leads. The Stalker category list, the
   catalog, search, the Xtream content gate and the EPG timeline all do.
+- `headingLevel` is 2 by default in both sizes, which never skips a level
+  under the screen's `<h1>`. Pass 3 or 4 below a section heading, and 1 only
+  where the state is the whole screen and nothing else names it.
 - `appStateIcon` replaces the tile (the first-run glyph); the default slot
   takes extra content under the actions (source-type links, the source
   error's Home and Delete). A host that must fit a short area sets
@@ -1779,6 +2004,42 @@ each remaining file records why it stays bespoke. Counts only go down
 (`pnpm run ui:states:update` lowers them). Classes on `app-state-view` are
 hooks and do not count.
 
+### Source Signal Screen
+
+A source whose server fails is not an empty list: the whole catalog is gone.
+`app-playlist-error-view` with a `signal` renders `app-source-signal-view`
+(`@iptvnator/portal/shared/ui`), the one exception to the no-illustration
+rule above: the content area becomes a broken TV picture, the mascot points
+back at the picture, and a lower-third block carries the
+copy. One look per cause, so the reason reads before the text:
+
+| Cause (Xtream block reason)      | `signal`       | Picture                | Plate        |
+| -------------------------------- | -------------- | ---------------------- | ------------ |
+| Server unreachable (unavailable) | `no-signal`    | live static, slow roll | No signal    |
+| Account expired                  | `off-air`      | dim test card          | Off air      |
+| Login refused or inactive        | `scrambled`    | sliding lines          | Scrambled    |
+| Server answered with an error    | `interference` | static with tears      | Interference |
+
+- The stage is fixed dark in every theme, like the player: it is a picture,
+  not app chrome. Copy uses heading and body ink pinned on the host.
+- Copy: the plate (status lamp, plate, source name), a heading that names
+  the source ("Demo isn't answering"), one description saying what to do,
+  and one note of facts: the next automatic retry or the expiry date.
+- Actions: the fix leads as the accent button. Unreachable and error lead
+  with Retry; expired and refused lead with Update login, then Check again.
+  Switch source appears while the header switcher is on screen; Home and
+  Delete move to the "More actions" menu.
+- An unreachable source retries by itself after 30 s, 60 s, 120 s, then every
+  5 min, with the countdown in the note; a catalog that loads resets it.
+- The category column is hidden (icon rail and header stay), because it has
+  nothing to list; the header drops its sidebar toggle.
+- Canvas frames are drawn at 240x134 and scaled with pixelated rendering,
+  outside Angular: 24 fps (8 for the test card), paused while the document
+  is hidden, one still frame under reduced motion. The mascot hides below
+  the `laptop` width or the `compact` height step.
+- A cancelled import and an oversized catalog are not the source failing:
+  they keep the plain `app-state-view`.
+
 ### Spinner scale
 
 Spinners use one of three diameters, `SPINNER_DIAMETERS` in
@@ -1790,7 +2051,9 @@ diameter, and Material's 100px default.
 ## Icon Names
 
 `<mat-icon>` draws its text through the ligatures of the Material Icons font
-from `material-design-icons-iconfont`, imported in `apps/web/src/styles.scss`.
+from `material-design-icons-iconfont`. `apps/web/src/styles.scss` declares the
+face and the `.material-icons` class itself; the package stylesheet is not
+imported, because its per-icon class rules (about 113 KB) are never used.
 The font renders a name it does not know as plain text, so pick names from its
 `dist/fonts/MaterialIcons-Regular.json` codepoints file: newer Material Symbols
 names such as `file_off` or `arrow_outward` are not in it.
@@ -1829,6 +2092,20 @@ named, and text under `aria-hidden="true"` never does.
 on a channel list, the channel details dialog, Sources, the playlist info
 dialog and an Xtream search.
 
+### Label in name and target size
+
+- A control that shows text has that text in its accessible name (WCAG
+  2.5.3), so speech input can address it. Prefer no `aria-label` at all; when
+  one adds context, it contains the visible text in the same order and not in
+  parentheses, which speech input and axe ignore ("Open command palette, ⌘K").
+- A pointer target is at least 24 × 24px (WCAG 2.5.8). A control drawn
+  smaller includes `hit-area.min-target` (`libs/ui/styles/_hit-area.scss`),
+  which grows the target and not the look. Its container must not clip it:
+  `app-meta-chip` clips the inline axis only.
+
+`control-names-and-targets.e2e.ts` in `web-e2e` checks both on the header, a
+catalog page and the detail hero's links.
+
 ## Phone Layout
 
 `640px` is the phone breakpoint, the `phone` step of the breakpoint map. Use
@@ -1843,8 +2120,10 @@ already stacked but the component has not.
   it has to opt into the row direction — a nested list that keeps
   `flex-direction: column` stacks its links out of the bar and over the header.
   The bar scrolls sideways once a portal contributes its sections, and the
-  settings link is `position: sticky` so it never scrolls out of reach. In
-  standalone mode, the inset for the status bar sits above the 52px scroller.
+  settings link is `position: sticky` so it never scrolls out of reach, with
+  the server status and profile switcher buttons beside it (all 44px, 375px
+  fits). In standalone mode, the inset for the status bar sits above the 52px
+  scroller.
 - In narrow catalog panes, Refine shares a row with the category title and
   count. Sort and filter chips wrap below when present.
 - The shell context panel (categories, filters, settings sections) is an
@@ -2038,7 +2317,7 @@ for `matchMedia`, and its spec fails when the two files disagree.
 | `compact` | 720px | narrow windows and tablets: rails and toolbars tighten |
 | `tablet` | 800px | detail pages and catalog panes drop to one column |
 | `laptop` | 960px | the header yields room to the search field (window minimum 900px) |
-| `desktop` | 1100px | live TV's compact band (`phone` to `desktop`) collapses the categories rail |
+| `desktop` | 1100px | the compact band above `phone` collapses the live TV categories rail and stacks the Favorites filter groups |
 
 | Step | Height | Where the layout changes |
 | --- | --- | --- |
@@ -2069,23 +2348,31 @@ The built-in catalog and theme-value normalization live in
 identifiers stable. Unknown saved values normalize to System; partial settings
 updates that omit the theme preserve the saved choice.
 
-The palette picker uses the existing keyboard-accessible radio directives. Seven
-named miniature samples use the same app tokens as the real theme, arranged in
-three columns on wide settings containers and two on narrow ones. System is a
-separate row in the same group. While System is selected, a pair of rows below
-it chooses the preset for a light device (Light or Cream) and for a dark one
-(Dark, Mocha, Night Owl, Black OLED or High Contrast). These choices are stored
-as `systemLightTheme` and `systemDarkTheme`. `normalizeSystemTheme()` falls
-back to Light or Dark for a missing value or one of the other mode. Selection
-previews immediately, Save persists it, and Discard restores the saved choice
-and its System listener when needed. The pair is applied before the theme,
-since System resolves through it.
+The palette picker uses the existing keyboard-accessible radio directives in
+one group. System leads as a full-width row. Below it the named miniature
+samples, which use the same app tokens as the real theme, sit in a five-column
+grid (three on narrow settings containers) under Light, Dark and Special
+headings; Special holds Black OLED and High Contrast. While System is selected,
+two menus below the group choose the preset for a light device and for a dark
+one, each listing only presets of that mode in the picker's order. These
+choices are stored as `systemLightTheme` and `systemDarkTheme`.
+`normalizeSystemTheme()` falls back to Light or Dark for a missing value or one
+of the other mode. Selection previews immediately, Save persists it, and
+Discard restores the saved choice and its System listener when needed. The pair
+is applied before the theme, since System resolves through it.
 
 App palette declarations live in `apps/web/src/_theme-palettes.scss`.
 `m3-theme.scss` includes them for body contexts, and the lazy settings theme
 picker includes them for decorative preview contexts.
 `_warm-theme.scss` supplies the Material color ramps for Cream/Mocha;
 `_dark-variant-themes.scss` supplies Night Owl, Black OLED and High Contrast.
+`_editor-themes.scss` holds the presets taken from editor colour schemes
+(Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, Rosé Pine, Monokai) as one
+map of surface, text and accent colours; one mixin emits each preset's app
+roles and sample, another its Material roles over a neutral ramp interpolated
+from those surfaces. Surfaces come from each scheme's own UI palette, not the
+terminal file's single background; text, accent-text and focus-ring shades
+are fitted to the contrast checks in `m3-theme.spec.ts`.
 Night Owl uses navy surfaces and cool accents. Black OLED uses a black
 background and raised graphite surfaces for cards, inputs and overlays. High
 Contrast uses black surfaces, white text, a yellow selection, visible widget
@@ -2112,6 +2399,8 @@ preset. A missing or `null` value keeps the preset's own selection colour.
 including a saved accent at startup. The module derives the roles against the
 active preset's surface tokens. The service sets the roles inline on `<body>`
 with a `data-theme-accent` attribute. Only the accent's OKLCH lightness moves.
+Where a selected row's `--app-muted-on-tint-color` would fall under 4.5:1 on the
+accent's tint, `--app-selection-surface` is set to a weaker mix.
 The accent is also text (badges, selected labels), so it keeps 4.5:1 against
 every surface and its plain selection tint; the selection-text role keeps
 4.5:1 on the strongest tint too. One on-accent colour, used for

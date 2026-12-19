@@ -560,6 +560,20 @@ describe('GridListComponent posters-only wall', () => {
         expect(overlay()).not.toBeNull();
     });
 
+    it('names a card by its cover while the title is not rendered', () => {
+        fixture.componentRef.setInput('items', [
+            { title: 'Blade Runner', poster_url: 'blade-runner.jpg' },
+            { title: 'No Cover' },
+        ]);
+        fixture.componentRef.setInput('type', 'vod');
+        fixture.detectChanges();
+
+        const covers = fixture.debugElement.queryAll(By.css('.stream-icon'));
+        expect(
+            covers.map((cover) => cover.nativeElement.getAttribute('alt'))
+        ).toEqual(['Blade Runner', 'No Cover']);
+    });
+
     it('restores the title row as soon as the setting is switched back on', () => {
         fixture.componentRef.setInput('items', [
             { title: 'Blade Runner', poster_url: 'blade-runner.jpg' },
@@ -614,12 +628,13 @@ describe('GridListComponent keyboard access', () => {
 
         expect(card.getAttribute('role')).toBe('button');
         expect(card.getAttribute('tabindex')).toBe('0');
-        expect(card.getAttribute('aria-label')).toBe('Blade Runner');
-        expect(
-            fixture.debugElement
-                .query(By.css('.stream-icon'))
-                .nativeElement.getAttribute('alt')
-        ).toBe('Blade Runner');
+        // Named by its content: the title is on the card, so the cover must
+        // not repeat it.
+        expect(card.hasAttribute('aria-label')).toBe(false);
+        expect(card.querySelector('.title')?.textContent).toBe('Blade Runner');
+        expect(card.querySelector('.stream-icon')?.getAttribute('alt')).toBe(
+            ''
+        );
     });
 
     it('activates a card with Enter and Space without scrolling the grid', () => {

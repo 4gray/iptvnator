@@ -18,12 +18,14 @@ import {
     resolveExternalPlayerLaunchContext as resolveLaunchContext,
 } from './external-player-launch-context';
 import { externalPlayerAvailable } from './external-player-availability';
+import { launchExternalPlayer } from './external-player-launch';
 import {
     externalPlayerSessions,
     traceExternalPlayer,
 } from './external-player-runtime';
 import { openMpvPlayer, setMpvReuseInstance } from './mpv-session.service';
 import { openVlcPlayer, setVlcReuseInstance } from './vlc-session.service';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 export {
     buildExternalPlayerSpawnSpec,
@@ -64,8 +66,9 @@ export default class PlayerEvents {
     }
 }
 
-ipcMain.handle(
-    'GET_EXTERNAL_PLAYER_AVAILABILITY',
+handleBridgeInvoke(
+    ipcMain,
+    'getExternalPlayerAvailability',
     async (_event, paths?: { mpv?: string; vlc?: string }) => {
         const mpv =
             typeof paths?.mpv === 'string'
@@ -106,25 +109,30 @@ ipcMain.handle(
         launchId?: string,
         requestId?: string
     ) => {
-        await waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH));
-        return openMpvPlayer({
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId,
-            requestId,
-        });
+        return launchExternalPlayer(
+            'mpv',
+            waitForPathIfBareName('mpv', store.get(MPV_PLAYER_PATH)),
+            {
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            },
+            openMpvPlayer
+        );
     }
 );
 
-ipcMain.handle(
-    'SET_MPV_PLAYER_PATH',
+handleBridgeInvoke(
+    ipcMain,
+    'setMpvPlayerPath',
     (_event, mpvPlayerPath: string | null | undefined) => {
         const normalizedPlayerPath = normalizePlayerPathForStore(mpvPlayerPath);
         traceExternalPlayer('set mpv player path', {
@@ -154,25 +162,30 @@ ipcMain.handle(
         launchId?: string,
         requestId?: string
     ) => {
-        await waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH));
-        return openVlcPlayer({
-            url,
-            title,
-            thumbnail,
-            userAgent,
-            referer,
-            origin,
-            contentInfo,
-            startTime,
-            headers,
-            launchId,
-            requestId,
-        });
+        return launchExternalPlayer(
+            'vlc',
+            waitForPathIfBareName('vlc', store.get(VLC_PLAYER_PATH)),
+            {
+                url,
+                title,
+                thumbnail,
+                userAgent,
+                referer,
+                origin,
+                contentInfo,
+                startTime,
+                headers,
+                launchId,
+                requestId,
+            },
+            openVlcPlayer
+        );
     }
 );
 
-ipcMain.handle(
-    'SET_VLC_PLAYER_PATH',
+handleBridgeInvoke(
+    ipcMain,
+    'setVlcPlayerPath',
     (_event, vlcPlayerPath: string | null | undefined) => {
         const normalizedPlayerPath = normalizePlayerPathForStore(vlcPlayerPath);
         traceExternalPlayer('set vlc player path', {

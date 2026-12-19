@@ -1,3 +1,4 @@
+import { removeCollectionCard } from './collection-page.helpers';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
@@ -61,7 +62,7 @@ test.use({ serviceWorkers: 'block' });
 
 async function openPlaylistDetailsDialog(page: Page, title: string) {
     const playlistSettingsButton = page.getByRole('button', {
-        name: 'Playlist Settings',
+        name: 'Source settings',
     });
 
     if (await playlistSettingsButton.isVisible()) {
@@ -77,7 +78,7 @@ async function openPlaylistDetailsDialog(page: Page, title: string) {
             .first();
         await expect(sourceRow).toBeVisible();
         await sourceRow.locator('.source-row__more').click();
-        await page.getByRole('menuitem', { name: 'Playlist info' }).click();
+        await page.getByRole('menuitem', { name: 'Source details' }).click();
     }
 
     const dialog = page.locator('mat-dialog-container');
@@ -536,8 +537,7 @@ test('@xtream @collections PWA recent items require confirmed playback and retai
 
     await selectCollectionType(page, collisionItems[0]);
     const movie = collisionCollectionItem(page, collisionItems[0]);
-    await movie.hover();
-    await movie.locator('.remove-button').click();
+    await removeCollectionCard(page, movie);
     await expect(movie).toHaveCount(0);
     await page.reload();
     await expectCollisionCollection(page, collisionItems.slice(1));
@@ -1377,10 +1377,9 @@ for (const theme of ['light', 'dark']) {
             await page.locator('app-grid-list mat-card').first().click();
             const shell = page.locator('app-portal-detail-shell');
             // The loading skeleton is a scrollable shell of its own; a key
-            // sent to it is lost when the loaded shell replaces it.
-            await expect(
-                shell.getByRole('heading', { level: 1 })
-            ).toBeVisible();
+            // sent to it is lost when the loaded shell replaces it. Wait for
+            // the loaded title, not any h1: the skeleton has a hidden one.
+            await expect(shell.locator('.details__title')).toBeVisible();
             await applyUiTheme(page, theme === 'dark');
             await expect(shell).toBeFocused();
             await expect(shell).toHaveCSS('overscroll-behavior-y', 'auto');
@@ -1410,9 +1409,7 @@ for (const theme of ['light', 'dark']) {
                 .click();
             await page.locator('app-grid-list mat-card').first().click();
             const shell = page.locator('app-portal-detail-shell');
-            await expect(
-                shell.getByRole('heading', { level: 1 })
-            ).toBeVisible();
+            await expect(shell.locator('.details__title')).toBeVisible();
             await shell.focus();
             await applyUiTheme(page, theme === 'dark');
             // Back is the header's leading control, not a page overlay.
@@ -1442,9 +1439,7 @@ for (const theme of ['light', 'dark']) {
             await back.click();
             await expect(shell).toHaveCount(0);
             await page.locator('app-grid-list mat-card').first().click();
-            await expect(
-                shell.getByRole('heading', { level: 1 })
-            ).toBeVisible();
+            await expect(shell.locator('.details__title')).toBeVisible();
             await shell.focus();
             await page.keyboard.press('End');
             // Hover/focus must not make a tooltip consume the advertised Esc,

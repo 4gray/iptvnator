@@ -110,6 +110,13 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             group: 'data',
         },
         {
+            id: 'storage',
+            navLabelKey: 'SETTINGS.NAV_STORAGE',
+            icon: 'pie_chart',
+            requires: ['storage-usage'],
+            group: 'data',
+        },
+        {
             id: 'backup',
             navLabelKey: 'SETTINGS.NAV_BACKUP',
             icon: 'backup',

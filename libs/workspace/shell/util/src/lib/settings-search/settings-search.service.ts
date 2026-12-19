@@ -6,7 +6,7 @@ import {
     getAndroidSettingsControls,
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
-    SETTINGS_PROFILES_AVAILABLE,
+    SETTINGS_PROFILES_STATE,
     SettingsStore,
 } from '@iptvnator/services';
 import {
@@ -39,7 +39,7 @@ import {
 export class SettingsSearchService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly serverStorageStatus = inject(ServerStorageStatusService);
-    private readonly profilesAvailable = inject(SETTINGS_PROFILES_AVAILABLE);
+    private readonly profilesState = inject(SETTINGS_PROFILES_STATE);
     private readonly settingsStore = inject(SettingsStore);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly router = inject(Router);
@@ -81,7 +81,10 @@ export class SettingsSearchService {
             'embedded-mpv-frame-copy':
                 !!this.embeddedMpvSupport()?.frameCopyAvailable,
             'server-storage': this.serverStorageStatus.isActive(),
-            profiles: this.profilesAvailable(),
+            'storage-usage': runtime.supportsStorageUsage,
+            'web-version': runtime.isPwa === true,
+            profiles: this.profilesState() !== 'unsupported',
+            'profiles-on': this.profilesState() === 'on',
             // Optional call: hosts and tests may provide a partial store.
             ...labCapabilities(this.settingsStore.labs?.()),
         };

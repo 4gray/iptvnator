@@ -14,3 +14,17 @@
 .channel-list {
     overflow-x: hidden;
 }
+
+.scroll-viewport {
+    width: 100%;
+
+    // Wheel and trackpad scrolling would move the rendered window mid-drag.
+    &.scroll-viewport--locked {
+        overflow-y: hidden;
+    }
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
+}

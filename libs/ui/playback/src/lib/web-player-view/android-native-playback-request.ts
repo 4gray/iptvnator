@@ -1,3 +1,4 @@
+import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import { getPlaybackMediaExtensionFromUrl } from '@iptvnator/playback/util';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import {
@@ -11,14 +12,21 @@ import { readVideoVolume } from '../player-controls/web-video-controls.media-hel
 export type AndroidPlaybackWindow = Window & {
     TvShell?: { postMessage(message: string): void };
     iptvnatorAndroidPlaybackEnabled?: boolean;
+    iptvnatorAndroidScopedCheckpoints?: boolean;
 };
 
 export function stopAndroidNativePlayback(
     window: AndroidPlaybackWindow | null,
-    id: string
+    id: string,
+    preserveCheckpoint = false
 ): void {
     try {
-        window?.TvShell?.postMessage(JSON.stringify(['stopNative', id]));
+        const command =
+            preserveCheckpoint &&
+            window?.iptvnatorAndroidScopedCheckpoints === true
+                ? 'finishNative'
+                : 'stopNative';
+        window?.TvShell?.postMessage(JSON.stringify([command, id]));
     } catch {
         // A destroyed document may have already lost access to its bridge.
     }
@@ -120,6 +128,7 @@ export function createAndroidNativePlaybackMessage(options: {
     live: boolean;
     id: string;
     profile: string;
+    personalScope?: PersonalScope;
     startTime: number;
     captions: boolean;
     volume: number;
@@ -130,6 +139,7 @@ export function createAndroidNativePlaybackMessage(options: {
         live,
         id,
         profile,
+        personalScope = 'shared',
         startTime,
         captions,
         volume,
@@ -169,6 +179,7 @@ export function createAndroidNativePlaybackMessage(options: {
             // Only resume metadata crosses this bridge alongside the stream request.
             checkpoint: contentInfo && {
                 profile,
+                ...(personalScope === 'shared' ? {} : { personalScope }),
                 playlistId: contentInfo.playlistId,
                 contentXtreamId: contentInfo.contentXtreamId,
                 contentType: contentInfo.contentType,

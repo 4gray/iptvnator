@@ -25,6 +25,7 @@ import {
     withStalkerLocks,
     withXtreamLocks,
 } from './parental-lock-store.util';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * The lock store: WHICH categories are locked, per playlist, persisted
@@ -111,7 +112,7 @@ export class ParentalLockLockStore {
             this.loading = (async () => {
                 const locks = await this.storage.readLocks();
                 if (locks === null) {
-                    console.error('The parental lock store could not be read.');
+                    logger.error('The parental lock store could not be read.');
                     this.unreadable.set(true);
                 } else {
                     this.locks.set(locks);
@@ -353,7 +354,7 @@ export class ParentalLockLockStore {
     private async rewritePersistedStore(): Promise<boolean> {
         const written = await this.storage.writeLocks(this.locks());
         if (!written) {
-            console.error('The parental lock store could not be rewritten.');
+            logger.error('The parental lock store could not be rewritten.');
         }
         if (written === this.pendingRewrite()) {
             this.pendingRewrite.set(!written);
@@ -471,7 +472,7 @@ export class ParentalLockLockStore {
             restored &&
             (await this.stampXtreamLocks(playlistId, categoryTypes));
         if (!restored || !restamped) {
-            console.error('Failed to roll back the parental lock index.');
+            logger.error('Failed to roll back the parental lock index.');
             this.staleIndex.mark(playlistId);
         } else {
             this.staleIndex.unmark(playlistId);
@@ -498,7 +499,7 @@ export class ParentalLockLockStore {
         categoryTypes: readonly ParentalLockXtreamCategoryType[]
     ): Promise<void> {
         if (!(await this.stampXtreamLocks(playlistId, categoryTypes, locks))) {
-            console.error('Failed to restore the parental lock index.');
+            logger.error('Failed to restore the parental lock index.');
             this.staleIndex.mark(playlistId);
         } else {
             this.staleIndex.unmark(playlistId);

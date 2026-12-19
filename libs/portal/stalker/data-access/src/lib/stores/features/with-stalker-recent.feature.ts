@@ -1,3 +1,4 @@
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import { inject } from '@angular/core';
 import { signalStoreFeature, withMethods } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
@@ -49,16 +50,30 @@ export function withStalkerRecent() {
                         );
                         playlistService
                             .addPortalRecentlyViewed(portalId, recentItem)
-                            .subscribe((updatedPlaylist) => {
-                                dispatchStalkerPlaylistMetaUpdate(
-                                    ngrxStore,
-                                    portalId,
-                                    {
-                                        recentlyViewed:
-                                            updatedPlaylist?.recentlyViewed,
-                                    },
-                                    false
-                                );
+                            .subscribe({
+                                next: (updatedPlaylist) => {
+                                    dispatchStalkerPlaylistMetaUpdate(
+                                        ngrxStore,
+                                        portalId,
+                                        {
+                                            recentlyViewed:
+                                                updatedPlaylist?.recentlyViewed,
+                                        },
+                                        false
+                                    );
+                                },
+                                error: (error) => {
+                                    if (
+                                        !(
+                                            error instanceof
+                                            ProfileStateUnavailableError
+                                        )
+                                    )
+                                        logger.error(
+                                            'Failed to record playback history',
+                                            error
+                                        );
+                                },
                             });
                     },
                     removeFromRecentlyViewed(

@@ -338,6 +338,9 @@ describe('SeasonContainerComponent', () => {
             '2': [createEpisode({ id: '201', season: 2 })],
         });
         fixture.detectChanges();
+        const row = () =>
+            fixture.nativeElement.querySelector('app-episode-item');
+        const firstSeasonRow = row();
 
         const pills =
             fixture.nativeElement.querySelectorAll('.season-tabs__pill');
@@ -346,6 +349,8 @@ describe('SeasonContainerComponent', () => {
 
         expect(component.selectedSeason()).toBe('2');
         expect(emittedSeasons).toEqual(['1', '2']);
+        // A new row, not the old one re-filled: no still lingers from S1.
+        expect(row()).not.toBe(firstSeasonRow);
         expect(
             fixture.nativeElement.querySelector('[data-episode-id="201"]')
         ).not.toBeNull();
@@ -904,7 +909,7 @@ describe('SeasonContainerComponent', () => {
                     'downloading',
                 ],
                 [104, false, 'Resume Paused', 'play_arrow'],
-                [105, false, 'Play Local: Local', 'folder_open'],
+                [105, false, 'Play local: Local', 'folder_open'],
                 [106, true, 'Download Unknown', 'block'],
                 [107, true, 'Download N/A', 'block'],
                 [108, false, 'Download Failed', 'download'],

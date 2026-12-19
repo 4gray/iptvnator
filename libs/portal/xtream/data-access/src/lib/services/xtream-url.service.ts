@@ -8,6 +8,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
+import { probeXtreamCatchupInBrowser } from './xtream-catchup-browser-probe';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
 
 const XTREAM_CATCHUP_SCHEME = {
@@ -316,7 +317,7 @@ export class XtreamUrlService {
         }
 
         // Nothing proved playable: a network failure, a programme without
-        // archive, or no probe at all (PWA). Use the REST MPEG-TS fallback,
+        // archive, or a web version whose panel serves no HLS archive. Use the REST MPEG-TS fallback,
         // but never persist it: that would pin every later catch-up of the
         // playlist to a URL the panel may not serve. A short in-memory hold
         // keeps replaying the same programme from costing every probe again;
@@ -362,7 +363,7 @@ export class XtreamUrlService {
             ?.probeStreamUrl;
 
         if (typeof probeUrl !== 'function') {
-            return 0;
+            return probeXtreamCatchupInBrowser(url);
         }
 
         try {

@@ -18,6 +18,7 @@ import {
     playbackPositions,
     playlists,
     recentlyViewed,
+    reconcilePlaylistPayloadTable,
 } from '@iptvnator/shared/database';
 
 import {
@@ -212,6 +213,13 @@ async function generateLargeLibraryProfile(
         });
     });
 
+    // As a profile the desktop app has started once: M3U documents live in
+    // `playlist_payloads`, not in the playlists row.
+    timed('m3u-documents', () => {
+        if (reconcilePlaylistPayloadTable(sqlite, true) !== 'moved') {
+            throw new Error('M3U documents were not moved out of the row');
+        }
+    });
     const counts = timed('verify', () => countRows(sqlite, spec));
     sqlite.pragma('synchronous = NORMAL');
     timed('checkpoint', () => {

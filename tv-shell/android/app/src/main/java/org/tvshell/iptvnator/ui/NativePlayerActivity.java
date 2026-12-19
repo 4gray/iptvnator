@@ -43,12 +43,14 @@ import com.google.common.util.concurrent.ListenableFuture;
 import org.tvshell.iptvnator.R;
 
 import java.util.UUID;
+import java.lang.ref.WeakReference;
 
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 
 @OptIn(markerClass = UnstableApi.class)
 public final class NativePlayerActivity extends Activity {
+    private static WeakReference<NativePlayerActivity> current = new WeakReference<>(null);
     private static String checkpointId;
     private static Intent pausedCheckpoint;
     private ExoPlayer player;
@@ -93,6 +95,7 @@ public final class NativePlayerActivity extends Activity {
     protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         requestId = getIntent().getStringExtra("requestId");
+        current = new WeakReference<>(this);
         if (requestId == null || !requestId.equals(checkpointId)) pausedCheckpoint = null;
         checkpointId = requestId;
         String url = getIntent().getStringExtra("url");
@@ -489,6 +492,20 @@ public final class NativePlayerActivity extends Activity {
         // Android can route media buttons to this session until onStop runs.
         releaseMediaSession();
         super.finish();
+    }
+
+    /** Run the child's final snapshot path before the framework marks it finishing. */
+    static boolean finishRequest(String id) {
+        NativePlayerActivity activity = current.get();
+        if (activity == null || !id.equals(activity.requestId)) return false;
+        if (!activity.isFinishing()) activity.finish();
+        return true;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (current.get() == this) current.clear();
+        super.onDestroy();
     }
 
     static Intent takeCheckpoint(String id) {

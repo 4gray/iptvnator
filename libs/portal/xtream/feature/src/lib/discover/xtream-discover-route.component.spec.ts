@@ -6,12 +6,12 @@ import {
     WorkspaceBackNavigationService,
     WorkspaceBackParent,
 } from '@iptvnator/portal/shared/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
-    CatalogTitleMatchService,
     DiscoverTitle,
     TmdbEnrichmentService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { XtreamDiscoverRouteComponent } from './xtream-discover-route.component';
 
 /**

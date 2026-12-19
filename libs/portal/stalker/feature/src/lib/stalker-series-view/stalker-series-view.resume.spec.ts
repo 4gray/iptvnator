@@ -12,11 +12,11 @@ import {
     type SeriesResumeTarget,
 } from '@iptvnator/portal/shared/util';
 import {
-    StalkerStore,
     StalkerEpisodeResolver,
     type StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
-import { TmdbEnrichmentService } from '@iptvnator/services';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type {
     PlaybackPositionData,
     ResolvedPortalPlayback,

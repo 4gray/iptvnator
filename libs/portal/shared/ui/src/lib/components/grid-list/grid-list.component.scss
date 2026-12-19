@@ -86,7 +86,7 @@ mat-card {
 
             .stream-icon {
                 object-fit: contain;
-                padding: 12px;
+                padding: var(--app-space-3);
                 border-radius: 0;
                 box-sizing: border-box;
             }
@@ -106,8 +106,8 @@ mat-card {
         }
 
         .title {
-            margin-top: 8px;
-            padding: 0 2px;
+            margin-top: var(--app-space-2);
+            padding: 0 var(--app-space-0-5);
             word-break: break-word;
             text-align: center;
             display: -webkit-box;
@@ -163,15 +163,16 @@ mat-card {
     right: 6px;
     // Use a solid or highly opaque dark pill to avoid expensive backdrop-filter
     background: rgba(0, 0, 0, 0.85);
-    color: #4ade80; // green-400, readable across themes
+    // Rating Gold, dark value: this pill is dark over artwork in every theme.
+    color: #ffcf5c;
     font-size: var(--app-text-xs);
     font-weight: 600;
     border-radius: 6px;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 2px 5px;
-    gap: 2px;
+    padding: var(--app-space-0-5) 5px;
+    gap: var(--app-space-0-5);
 
     mat-icon {
         font-size: 13px;
@@ -229,8 +230,8 @@ mat-card {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    padding: 18px 0 6px;
+    gap: var(--app-space-3);
+    padding: 18px 0 var(--app-space-1-5);
     color: var(--app-muted-color, inherit);
 
     &.grid-list__tail--error {
@@ -275,7 +276,7 @@ mat-card {
         mat-card-actions {
             display: block;
             min-height: 0;
-            padding: 12px;
+            padding: var(--app-space-3);
         }
 
         .title {
@@ -305,7 +306,7 @@ mat-card {
         box-sizing: border-box;
         height: 44px;
         margin: 0;
-        padding: 12px;
+        padding: var(--app-space-3);
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -314,19 +315,19 @@ mat-card {
     .grid-skeleton-epg {
         box-sizing: border-box;
         height: 48px;
-        padding: 0 12px 12px;
+        padding: 0 var(--app-space-3) var(--app-space-3);
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: var(--app-space-1-5);
     }
 }
 
 .grid-epg {
     min-height: 40px;
-    margin-top: 8px;
+    margin-top: var(--app-space-2);
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     color: var(--app-muted-color);
 }
 
@@ -342,7 +343,7 @@ mat-card {
 .grid-epg-timeline {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     font-size: var(--app-text-2xs);
     line-height: 14px;
     font-variant-numeric: tabular-nums;

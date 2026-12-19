@@ -24,8 +24,8 @@ import {
     type TmdbMatchChoice,
     type TmdbMatchContext,
     type TmdbSearchResult,
-} from '@iptvnator/services';
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+} from '@iptvnator/shared/tmdb-runtime';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import { cleanTitleForSearch } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { DialogFooterDirective } from '@iptvnator/ui/dialog';

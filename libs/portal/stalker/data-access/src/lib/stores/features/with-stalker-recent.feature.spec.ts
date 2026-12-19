@@ -1,7 +1,8 @@
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
-import { of, throwError } from 'rxjs';
+import { config, of, throwError } from 'rxjs';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { PlaylistsService } from '@iptvnator/services';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
@@ -75,6 +76,31 @@ describe('withStalkerRecent', () => {
         });
 
         store = TestBed.inject(TestRecentStore);
+    });
+
+    it('handles a refused playback history write and still records the next confirmation', async () => {
+        const previous = config.onUnhandledError;
+        const unhandled = jest.fn();
+        config.onUnhandledError = unhandled;
+        playlistService.addPortalRecentlyViewed.mockReturnValueOnce(
+            throwError(() => new ProfileStateUnavailableError())
+        );
+        try {
+            store.addToRecentlyViewed({ id: '42', title: 'Synthetic movie' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            expect(ngrxStore.dispatch).not.toHaveBeenCalled();
+            expect(unhandled).not.toHaveBeenCalled();
+            store.addToRecentlyViewed({
+                id: '43',
+                title: 'Synthetic next movie',
+            });
+            expect(
+                playlistService.addPortalRecentlyViewed
+            ).toHaveBeenCalledTimes(2);
+            expect(ngrxStore.dispatch).toHaveBeenCalledTimes(1);
+        } finally {
+            config.onUnhandledError = previous;
+        }
     });
 
     describe('addToRecentlyViewed', () => {

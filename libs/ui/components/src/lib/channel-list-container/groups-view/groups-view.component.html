@@ -1,4 +1,7 @@
 @if (!hasAnyGroups() && withheldGroupCount() === 0) {
+    @if (showHeader() && pageHeading()) {
+        <h1 class="visually-hidden">{{ 'CHANNELS.GROUPS' | translate }}</h1>
+    }
     <app-state-view
         class="groups-view-empty-state"
         size="panel"
@@ -21,6 +24,7 @@
     <div class="groups-view-layout">
         <aside
             class="groups-nav-panel"
+            [attr.aria-label]="'CHANNELS.GROUPS' | translate"
             [class.groups-nav-panel--compact]="compact()"
             appResizable
             [minWidth]="navMinWidth()"
@@ -56,6 +60,77 @@
                             >
                                 <mat-icon>search</mat-icon>
                             </button>
+                            @if (!compact()) {
+                                <button
+                                    type="button"
+                                    mat-icon-button
+                                    class="groups-nav-action groups-nav-action--sort"
+                                    [class.groups-nav-action--active]="
+                                        groupSortMode() !== 'server'
+                                    "
+                                    [matMenuTriggerFor]="groupSortMenu"
+                                    [matTooltip]="
+                                        ('WORKSPACE.SORT_LABEL' | translate) +
+                                        (groupSortLabelKey() | translate)
+                                    "
+                                    [attr.aria-label]="
+                                        'WORKSPACE.CATEGORY_SORT_ARIA'
+                                            | translate
+                                    "
+                                >
+                                    <mat-icon>sort_by_alpha</mat-icon>
+                                </button>
+                                <mat-menu #groupSortMenu="matMenu">
+                                    <button
+                                        mat-menu-item
+                                        [appMenuItemRadio]="
+                                            groupSortMode() === 'server'
+                                        "
+                                        (click)="setGroupSortMode('server')"
+                                    >
+                                        <mat-icon appMenuItemRadioCheck>
+                                            check
+                                        </mat-icon>
+                                        <mat-icon>drag_indicator</mat-icon>
+                                        <span>{{
+                                            'CHANNELS.SORT_PLAYLIST_ORDER'
+                                                | translate
+                                        }}</span>
+                                    </button>
+                                    <button
+                                        mat-menu-item
+                                        [appMenuItemRadio]="
+                                            groupSortMode() === 'name-asc'
+                                        "
+                                        (click)="setGroupSortMode('name-asc')"
+                                    >
+                                        <mat-icon appMenuItemRadioCheck>
+                                            check
+                                        </mat-icon>
+                                        <mat-icon>sort_by_alpha</mat-icon>
+                                        <span>{{
+                                            'WORKSPACE.SORT_NAME_ASC'
+                                                | translate
+                                        }}</span>
+                                    </button>
+                                    <button
+                                        mat-menu-item
+                                        [appMenuItemRadio]="
+                                            groupSortMode() === 'name-desc'
+                                        "
+                                        (click)="setGroupSortMode('name-desc')"
+                                    >
+                                        <mat-icon appMenuItemRadioCheck>
+                                            check
+                                        </mat-icon>
+                                        <mat-icon>sort_by_alpha</mat-icon>
+                                        <span>{{
+                                            'WORKSPACE.SORT_NAME_DESC'
+                                                | translate
+                                        }}</span>
+                                    </button>
+                                </mat-menu>
+                            }
                             <button
                                 type="button"
                                 mat-icon-button
@@ -145,6 +220,7 @@
                         <app-state-view
                             class="groups-nav-empty"
                             size="panel"
+                            [headingLevel]="3"
                             [variant]="
                                 hasSearchQuery() ? 'no-results' : 'empty'
                             "
@@ -195,13 +271,15 @@
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
                         <div class="category-meta category-meta--stacked">
-                            <h2 class="category-title">
-                                @if (group.key) {
-                                    {{ group.key | titlecase }}
-                                } @else {
-                                    {{ 'CHANNELS.UNGROUPED' | translate }}
-                                }
-                            </h2>
+                            @let groupTitle =
+                                group.key.trim()
+                                    ? (group.key | titlecase)
+                                    : ('CHANNELS.UNGROUPED' | translate);
+                            @if (pageHeading()) {
+                                <h1 class="category-title">{{ groupTitle }}</h1>
+                            } @else {
+                                <h2 class="category-title">{{ groupTitle }}</h2>
+                            }
                             <span class="category-subtitle">
                                 {{
                                     (group.count === 1
@@ -211,6 +289,22 @@
                                 }}
                             </span>
                         </div>
+                        @if (canRevealPlayingChannel()) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="groups-content-header__action groups-reveal-playing-button"
+                                [attr.aria-label]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                [matTooltip]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                (click)="revealPlayingChannel()"
+                            >
+                                <mat-icon>list_alt</mat-icon>
+                            </button>
+                        }
                         <button
                             mat-icon-button
                             class="groups-content-header__action"
@@ -309,6 +403,7 @@
                             folderMenu?.available() ?? false
                         "
                         [isRadio]="channel?.radio === 'true'"
+                        [epgLookupKey]="getChannelEpgKey(channel)"
                         [epgProgram]="
                             $safeNavigationMigration(
                                 epgMetadataMap().get(getChannelEpgKey(channel))
@@ -321,6 +416,7 @@
                         "
                         [selected]="activeChannelUrl() === channel?.url"
                         [showFavoriteButton]="true"
+                        [canFavorite]="canFavorite()"
                         [isFavorite]="
                             favoriteIds().has(channel.url) ||
                             favoriteIds().has(channel.id)
@@ -340,16 +436,40 @@
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
                         <div class="category-meta">
-                            <h2 class="category-title">
-                                {{ 'CHANNELS.GROUPS' | translate }}
-                            </h2>
+                            @if (pageHeading()) {
+                                <h1 class="category-title">
+                                    {{ 'CHANNELS.GROUPS' | translate }}
+                                </h1>
+                            } @else {
+                                <h2 class="category-title">
+                                    {{ 'CHANNELS.GROUPS' | translate }}
+                                </h2>
+                            }
                         </div>
+                        @if (canRevealPlayingChannel()) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="groups-content-header__action groups-reveal-playing-button"
+                                [attr.aria-label]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                [matTooltip]="
+                                    'CHANNELS.SHOW_PLAYING_CHANNEL' | translate
+                                "
+                                (click)="revealPlayingChannel()"
+                            >
+                                <mat-icon>list_alt</mat-icon>
+                            </button>
+                        }
                     </header>
                 }
 
+                <!-- Below the group title, an h2 beside a movie detail. -->
                 <app-state-view
                     class="groups-content-empty-state"
                     size="panel"
+                    [headingLevel]="showHeader() && !pageHeading() ? 3 : 2"
                     [variant]="hasSearchQuery() ? 'no-results' : 'empty'"
                     icon="visibility_off"
                     [heading]="

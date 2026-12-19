@@ -43,7 +43,13 @@
                     isReconnecting() ? 'sync' : 'error_outline'
                 }}</mat-icon>
                 <p>{{ statusLabel() }}</p>
-                <button mat-flat-button class="embedded-mpv-player__retry" type="button" [disabled]="!retryEnabled()" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -71,7 +77,13 @@
             >
                 <mat-icon>warning_amber</mat-icon>
                 <p>{{ 'EMBEDDED_MPV.PLAYER.STALLED' | translate }}</p>
-                <button mat-flat-button class="embedded-mpv-player__retry" type="button" [disabled]="!retryEnabled()" (click)="retry()">
+                <button
+                    mat-flat-button
+                    class="embedded-mpv-player__retry"
+                    type="button"
+                    [disabled]="!retryEnabled()"
+                    (click)="retry()"
+                >
                     <mat-icon>refresh</mat-icon>
                     <span>{{ 'EMBEDDED_MPV.PLAYER.RETRY' | translate }}</span>
                 </button>
@@ -123,10 +135,34 @@
                 controlsAreVisible()
             "
             [class.embedded-mpv-player__controls--panel]="
-                dockPanels.active() !== null
+                dockPanels.active() !== null || menus.pictureOpen()
             "
         >
-            @if (dockPanels.active(); as dockPanel) {
+            @if (menus.pictureOpen() && capabilities().pictureAdjust) {
+                <div
+                    class="embedded-mpv-player__picture-dock"
+                    data-test-id="embedded-mpv-picture-dock"
+                    (keydown.escape)="dockPanels.close()"
+                >
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="embedded-mpv-player__control-button"
+                        data-test-id="embedded-mpv-dock-panel-back"
+                        (click)="dockPanels.close()"
+                        [attr.aria-label]="dockPanelBackLabel()"
+                        [matTooltip]="dockPanelBackLabel()"
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>arrow_back</mat-icon>
+                    </button>
+                    <app-player-picture-settings
+                        mode="strip"
+                        [values]="sharedControls.state().picture"
+                        (changed)="changePicture($event)"
+                    />
+                </div>
+            } @else if (dockPanels.active(); as dockPanel) {
                 <app-embedded-mpv-dock-panel
                     [panel]="dockPanel"
                     [backLabel]="dockPanelBackLabel()"
@@ -297,7 +333,9 @@
                                     class="embedded-mpv-player__live-dot"
                                     aria-hidden="true"
                                 ></span>
-                                {{ 'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate }}
+                                {{
+                                    'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate
+                                }}
                             </span>
                         } @else {
                             <span
@@ -456,6 +494,49 @@
                             matTooltipPosition="above"
                         >
                             <mat-icon>speed</mat-icon>
+                        </button>
+                    }
+
+                    @if (videoFitCommand()) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="fit"
+                            data-test-id="player-controls-video-fit"
+                            (click)="toggleFitMenu()"
+                            [attr.aria-expanded]="menus.fitOpen()"
+                            [attr.aria-label]="
+                                ('EMBEDDED_MPV.PLAYER.SETTINGS' | translate) +
+                                ': ' +
+                                ('PLAYER_VIDEO_FIT.' +
+                                    videoFitMode().toUpperCase() | translate)
+                            "
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SETTINGS' | translate
+                            "
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>tune</mat-icon>
+                        </button>
+                    }
+
+                    @if (capabilities().pictureAdjust) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="picture"
+                            data-test-id="embedded-mpv-picture-button"
+                            (click)="togglePictureMenu()"
+                            [attr.aria-expanded]="menus.pictureOpen()"
+                            [attr.aria-label]="
+                                'PLAYER_PICTURE.TITLE' | translate
+                            "
+                            [matTooltip]="'PLAYER_PICTURE.TITLE' | translate"
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>tonality</mat-icon>
                         </button>
                     }
 

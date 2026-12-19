@@ -147,6 +147,36 @@ describe('SecondStreamPickerComponent', () => {
             SecondStreamPickerComponent
         ).componentInstance;
     });
+    it('labels and counts the side list by playlist only in a collection', async () => {
+        const other = {
+            ...row,
+            group: 'q',
+            item: { ...row.item, uid: 'other' },
+        };
+        load.mockResolvedValue({
+            groups: [
+                { id: 'p', name: 'Synthetic source' },
+                { id: 'q', name: 'Other source' },
+            ],
+            channels: [
+                { ...row, group: 'p' },
+                other,
+                { ...other, item: { ...other.item, uid: 'third' } },
+            ],
+        });
+        for (const scope of ['', SECOND_STREAM_HISTORY]) {
+            component.source.set(scope);
+            await component.reload();
+            expect(component.groupsLabel()).toBe('PLAYLISTS');
+            expect(component.groupCounts()?.get('p')).toBe(1);
+            expect(component.groupCounts()?.get('q')).toBe(2);
+        }
+        component.source.set('portal');
+        await component.reload();
+        expect(component.groupsLabel()).toBe('CHANNELS.GROUPS');
+        expect(component.groupCounts()).toBeNull();
+    });
+
     it('keeps playlist choices when the first live catalog fails', async () => {
         const source = { id: 'portal', name: 'Synthetic portal', portal: true };
         sources.mockResolvedValue([source]);

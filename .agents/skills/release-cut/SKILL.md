@@ -5,11 +5,11 @@ description: Use when preparing, cutting, tagging, publishing, or verifying an I
 
 # Release Cut
 
-Full contract, asset table and rationale: `docs/architecture/release-pipeline.md`.
+Contract: `docs/architecture/release-pipeline.md`.
 
-For imagegen announcement covers, reuse [the approved artwork prompt](../../../docs/development/release-cover-artwork.md).
+Imagegen covers: [approved artwork prompt](../../../docs/development/release-cover-artwork.md).
 
-The tag workflow authors the public GitHub body with
+Tag builds run
 `node tools/release/extract-changelog-section.mjs --public "${VERSION}"`.
 Keep the full changelog, including internal notes, committed before tagging.
 
@@ -27,7 +27,8 @@ pnpm run i18n:check
 ## Generate
 
 1. Set `package.json.version`.
-2. Run `pnpm run release:notes:changelog`.
+2. Run `pnpm run release:notes:changelog`; review the updated changelog and
+   `tools/release/release-index.json`. Check it with `pnpm run release:index:check`.
 3. Minor release: run `pnpm run release:notes:blog` and finish every editorial
    field. Patch release: edit the existing `vX-Y` post; do not scaffold or
    force-overwrite it.
@@ -43,11 +44,11 @@ pnpm run i18n:check
 7. Consume notes only after reviewing all generated output:
    `node tools/release/build-release-notes.mjs --consume`.
 
-Steps 5 and 6 must precede `--consume`: `highlight:` exists only in the note
-files it deletes. Publishing announcements is manual, after the release.
+Steps 5 and 6 read note files: run before `--consume`. The index retains metadata;
+consumption requires matching notes. Publish announcements manually after release.
 
-The consume command is the destructive boundary: it deletes the direct note
-files. Stage only release-owned files, including exact website post/assets and
+`--consume` deletes note files. Stage only release-owned files: `package.json`, `CHANGELOG.md`, the index,
+release JSONs and website post/assets. Stage consumed notes with
 `git add -A -- .changes`, then commit and create the exact tag.
 
 ```bash
@@ -69,7 +70,7 @@ git push upstream v0.25.1
 Master and `v*` pushes can publish Docker images. The tag build creates a draft
 GitHub release. Run `pnpm run release:verify:draft` — it waits for the tag
 build, then checks draft status, warns on an empty authored body, and verifies
-the complete 27-asset set documented in `docs/architecture/release-pipeline.md`.
+the complete 28-asset set documented in `docs/architecture/release-pipeline.md`.
 It is read-only, and fails on an already-published release. Still review the
 authored text and generated commits by eye.
 
@@ -82,8 +83,8 @@ never use the development/nightly version for this pin.
 
 ## Failure Safety
 
-Missing CHANGELOG section: regenerate, commit, delete the bad tag locally and
-remotely only after resolving its exact target, then retag. Never publish a
+Missing CHANGELOG section: verify the exact failed tag and target, remove that
+unpublished tag locally and remotely, regenerate, commit, then retag. Never publish a
 draft until the source archive and Snap contract pass.
 
 Canonical source: `.agents/skills/`; Claude Code follows a symlink.

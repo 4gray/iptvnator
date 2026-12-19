@@ -96,7 +96,12 @@
 
                         <div class="recording-queue__metadata">
                             @if (row.attentionReason !== null) {
-                                <span class="recording-queue__warn-chip">
+                                <span
+                                    class="recording-queue__warn-chip"
+                                    [class.recording-queue__warn-chip--missing]="
+                                        row.attentionReason === 'file-missing'
+                                    "
+                                >
                                     <mat-icon aria-hidden="true">
                                         {{
                                             row.attentionReason ===

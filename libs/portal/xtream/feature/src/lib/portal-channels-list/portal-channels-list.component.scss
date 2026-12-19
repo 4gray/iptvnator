@@ -17,7 +17,7 @@
 .scroll-viewport-portals {
     height: 100%;
     width: 100%;
-    padding: 4px 8px 12px;
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-3);
     box-sizing: border-box;
 
     ::ng-deep .cdk-virtual-scroll-content-wrapper {
@@ -28,7 +28,7 @@
 }
 
 .search-panel {
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     flex-shrink: 0;
     height: 56px;
     box-sizing: border-box;
@@ -57,8 +57,8 @@
         rgba(127, 127, 127, 0.08);
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 12px;
+    gap: var(--app-space-2);
+    padding: 0 var(--app-space-3);
     box-sizing: border-box;
     cursor: text;
     transition:
@@ -104,11 +104,11 @@
     display: grid;
     gap: 14px;
     height: 100%;
-    padding: 16px 12px 18px;
+    padding: var(--app-space-4) var(--app-space-3) 18px;
 }
 
 .channels-loading-state__copy {
-    padding: 0 4px;
+    padding: 0 var(--app-space-1);
 }
 
 .channels-loading-state__title {
@@ -125,7 +125,7 @@
 
 @container (max-width: 350px) {
     .scroll-viewport-portals {
-        padding-inline: 6px;
+        padding-inline: var(--app-space-1-5);
     }
 }
 

@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     computed,
     effect,
     inject,
@@ -36,7 +37,7 @@ import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
 import { ContentCardComponent } from '@iptvnator/portal/shared/ui';
 import { SearchLayoutComponent } from '@iptvnator/portal/shared/ui';
 import { StalkerInlineDetailComponent } from '../stalker-inline-detail/stalker-inline-detail.component';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import {
@@ -246,6 +247,23 @@ export class StalkerSearchComponent {
     readonly isSelectedVodFavorite = signal<boolean>(false);
 
     constructor() {
+        const switched = () => {
+            this.vodPlayback.retirePendingStart(this.currentPlaybackOwnerKey);
+            this.closeInlinePlayer();
+            this.vodPlayback.discardPendingPositionLoad();
+            this.selectedVodPosition.set(null);
+            this.isSelectedVodFavorite.set(false);
+            const item = this.vodDetailsItem();
+            if (item?.type === 'stalker')
+                void this.loadSelectedVodPosition(
+                    this.currentPlaylist()?._id ?? '',
+                    Number(item.data.id)
+                ).catch(() => undefined);
+        };
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', switched)
+        );
         this.currentPlaybackOwnerKey = this.playbackOwnerKey();
         effect(() => {
             const ownerKey = this.playbackOwnerKey();

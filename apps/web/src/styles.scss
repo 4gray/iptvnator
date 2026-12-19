@@ -14,8 +14,38 @@
 @tailwind components;
 @tailwind utilities;
 
-// ─── Third-party ─────────────────────────────────────────────────────────────
-@import 'material-design-icons-iconfont/dist/material-design-icons.css';
+// ─── Icon font ───────────────────────────────────────────────────────────────
+// `<mat-icon>` draws its text through the font's ligatures and only needs the
+// face and the `.material-icons` class Material puts on the element. The
+// package stylesheet also ships one `.material-icons.<name>:before` rule per
+// icon (2,194 rules, about 113 KB of render-blocking CSS) that nothing here
+// uses, so it is not imported. `pnpm run styles:icon-ligatures:check` reads
+// the codepoints of this same package.
+@font-face {
+    font-family: 'Material Icons';
+    font-style: normal;
+    font-weight: 400;
+    font-display: block;
+    src: url('material-design-icons-iconfont/dist/fonts/MaterialIcons-Regular.woff2')
+        format('woff2');
+}
+
+.material-icons {
+    font-family: 'Material Icons';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    display: inline-block;
+    line-height: 1;
+    text-transform: none;
+    letter-spacing: normal;
+    word-wrap: normal;
+    white-space: nowrap;
+    direction: inherit;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: 'liga';
+}
 
 // ─── Bundled Fonts ────────────────────────────────────────────────────────────
 // Inter Variable is the one UI face for Latin, Cyrillic and Greek, so a name
@@ -77,7 +107,8 @@
 
 // Shared count-badge pill. Section headers (dashboard rails, content rails)
 // and dense list rows (category sidebars) share a single visual treatment so
-// "count" reads consistently across the app. Theme-aware via --app-muted-color.
+// "count" reads consistently across the app. The text stays above 4.5:1 on the
+// tint, on a hovered row too; a selected row swaps the fill (_nav-list.scss).
 .app-count-badge {
     display: inline-flex;
     align-items: center;
@@ -85,15 +116,11 @@
     font-size: var(--app-text-xs);
     font-weight: 500;
     line-height: 1;
-    color: var(--app-muted-color, #8891a4);
+    color: var(--app-muted-on-tint-color);
     font-variant-numeric: tabular-nums;
     padding: 2px 8px;
     border-radius: 999px;
-    background: color-mix(
-        in srgb,
-        var(--app-muted-color, #8891a4) 18%,
-        transparent
-    );
+    background: color-mix(in srgb, var(--app-muted-color) 10%, transparent);
     letter-spacing: 0;
 }
 
@@ -347,9 +374,13 @@ body.dark-theme {
     );
 }
 
-// Reserve room for active bottom controls, including wrapped save buttons on
-// narrow settings panes and settings toasts that already clear the save bar.
-body:has(.unsaved-bar, .mat-mdc-snack-bar-container)
+// Reserve room for active bottom controls, including connection recovery,
+// wrapped save buttons and settings toasts that already clear the save bar.
+body:has(
+        .unsaved-bar,
+        .mat-mdc-snack-bar-container,
+        app-source-sync-status section
+    )
     app-pwa-update-notification {
     --pwa-update-bottom-clearance: 96px;
 

@@ -47,10 +47,10 @@ try {
         '-disposition:s:0', '0', mkv]);
     createNativeControlFixtures(fixtures, mp4, subtitles);
     const unsupported = join(fixtures, 'synthetic-unsupported-video.mkv');
-    // Theora has no Android video decoder. Leave an ordinary AAC track to
+    // FFV1 has no Android video decoder. Leave an ordinary AAC track to
     // distinguish unsupported video from a source that is meant to be audio-only.
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
-        '-t', '4', '-c:v', 'libtheora', '-c:a', 'copy', unsupported]);
+        '-t', '4', '-c:v', 'ffv1', '-c:a', 'copy', unsupported]);
     const unsupportedAudio = join(fixtures, 'synthetic-unsupported-audio.mkv');
     execFileSync('ffmpeg', ['-nostdin', '-loglevel', 'error', '-i', mp4,
         '-t', '4', '-c:v', 'copy', '-c:a', 'dca', '-strict', 'experimental', unsupportedAudio]);
@@ -212,19 +212,19 @@ try {
         origin + '/synthetic-unplayable.mp4',
     ].join('\n');
     await page.goto(new URL('/', page.url()).href);
-    await page.getByRole('button', { name: 'Add playlist' }).click();
+    await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
     await dialog.getByLabel('Insert m3u(8) playlist as text').fill(playlist);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
-        dialog.getByRole('button', { name: 'Add playlist', exact: true }).click(),
+        dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
     const entry = (name) => page.locator('[data-test-id="channel-item"]').filter({ hasText: name });
     await expect(entry('Synthetic Feature')).toBeVisible({ timeout: 60000 });
     await entry('Synthetic Feature').click();
     const stage = page.locator('app-web-player-view');
-    const playerMenu = stage.getByRole('button', { name: 'Playback options' });
+    const playerMenu = stage.locator('[data-tv-player-menu]');
     const recovery = stage.locator('app-playback-diagnostic-panel');
     const action = page.locator('[data-tv-native-playback]');
     const openMedia3 = async () => {
@@ -239,7 +239,16 @@ try {
     };
     const video = stage.locator('video');
     await expect(video).toBeAttached();
-    await expect(playerMenu).toHaveCount(0);
+    await expect(playerMenu).toBeVisible();
+    await playerMenu.click();
+    await page.locator('[data-test-id="android-enable-built-in"]').click();
+    settingsOpen = true;
+    await expect.poll(topActivity).toContain('.ui.SettingsActivity');
+    await expect.poll(() => dumpLayout().match(/<node [^>]*resource-id="org\.tvshell\.iptvnator:id\/native_playback"[^>]*>/)?.[0]).toContain('focused="true"');
+    await back();
+    settingsOpen = false;
+    assert.equal(await page.evaluate(() => window.iptvnatorAndroidPlaybackEnabled), false,
+        'Opening playback settings does not enable Media3 or launch playback.');
     await setExperiment(true);
     await expect(playerMenu).toBeVisible();
     for (const request of [
@@ -504,7 +513,7 @@ try {
         'Natural completion must reach autoplay after the foreground guard clears.');
     await expect.poll(topActivity).toContain('.ui.MainActivity');
     await setExperiment(false);
-    await expect(playerMenu).toHaveCount(0);
+    await expect(playerMenu).toBeVisible();
     await setExperiment(true);
     const systemCaptionSettings = ['accessibility_captioning_enabled', 'accessibility_captioning_locale'];
     const previousCaptionSettings = systemCaptionSettings.map((key) =>
@@ -644,6 +653,43 @@ try {
         return Boolean(bar && bar.includes('enabled="false"'));
     }).toBe(true);
     await back();
+
+    assert.equal(await page.evaluate(() => window.iptvnatorAndroidScopedCheckpoints), true);
+    // A profile switch closes Media3 without revoking the outgoing checkpoint.
+    // Default must leave the other profile's checkpoint pending for recovery.
+    const scopedLaunch = await page.evaluate((url) => {
+        const id = crypto.randomUUID();
+        window.__scopedCheckpoint = null;
+        window.addEventListener('iptvnator:android-playback-checkpoint', event => {
+            if (event.detail.id === id) window.__scopedCheckpoint = event.detail;
+        });
+        window.TvShell.postMessage(JSON.stringify(['playNative', id, {
+            url, startTime: 8, checkpoint: {
+                profile: 'iptvnator',
+                personalScope: 'profile:11111111-1111-4111-8111-111111111111',
+                playlistId: 'synthetic-profile-source',
+                contentType: 'episode', contentXtreamId: 17, seriesXtreamId: 3,
+            },
+        }]));
+        return id;
+    }, origin + '/synthetic-ac3.mkv');
+    await waitNative();
+    await waitAudio();
+    await page.evaluate(id => window.TvShell.postMessage(
+        JSON.stringify(['finishNative', id])
+    ), scopedLaunch);
+    await page.waitForFunction(() => window.__scopedCheckpoint !== null);
+    const scopedCheckpoint = await page.evaluate(() => window.__scopedCheckpoint);
+    const launchContent = JSON.parse(scopedCheckpoint.content);
+    assert.equal(launchContent.personalScope, 'profile:11111111-1111-4111-8111-111111111111');
+    assert.equal(launchContent.playlistId, 'synthetic-profile-source');
+    assert.ok(scopedCheckpoint.positionMs >= 8000, 'The outgoing position survives the stop.');
+    assert.ok(adb('shell', 'run-as', app, 'cat', 'shared_prefs/native_playback_checkpoints.xml')
+        .includes(scopedLaunch), "Default cannot acknowledge another profile's checkpoint.");
+    // Remove only this synthetic fixture after checking durable retention.
+    await page.evaluate(id => window.TvShell.postMessage(
+        JSON.stringify(['acknowledgeNativePlaybackCheckpoint', id])
+    ), scopedLaunch);
 
     const playlistId = 'synthetic-reload-' + randomUUID();
     const beforeRotation = await page.evaluate(() => ({

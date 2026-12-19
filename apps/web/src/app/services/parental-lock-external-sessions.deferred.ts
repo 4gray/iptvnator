@@ -5,6 +5,9 @@ import {
     sourceIdOfRoute,
 } from '@iptvnator/services';
 import type { ParentalLockExternalSessions } from './parental-lock-external-sessions';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Parental lock');
 
 type IdleScheduler = (run: () => void, options: { timeout: number }) => number;
 
@@ -160,7 +163,7 @@ export class DeferredExternalSessions {
                         setTimeout(() => attempt(retries - 1), retryMs);
                         return;
                     }
-                    console.error(
+                    logger.error(
                         'Failed to load the external player parental lock.',
                         error
                     );

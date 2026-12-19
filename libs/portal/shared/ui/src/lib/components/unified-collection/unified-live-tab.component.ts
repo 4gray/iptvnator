@@ -32,10 +32,8 @@ import {
 import { setupUnifiedLiveTabRemoteControl } from './unified-live-tab-remote-control';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import {
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
+    LiveEpgPanelComponent,
 } from '@iptvnator/ui/epg';
 import { GlobalFavoritesListComponent } from '../global-favorites-list/global-favorites-list.component';
 import { OpenInPlaylistChipComponent } from '../open-in-playlist-chip/open-in-playlist-chip.component';
@@ -66,6 +64,7 @@ import {
     createUnifiedLiveEpgVisibility,
 } from './unified-live-epg-map';
 import { createUnifiedLiveEpgView } from './unified-live-epg-view';
+import { createLiveEpgPanelState } from '../../live-epg-panel/live-epg-panel-state';
 import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
 import { createUnifiedLiveSelection } from './unified-live-selection';
 import { createUnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
@@ -78,8 +77,7 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AudioPlayerComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         GlobalFavoritesListComponent,
         MatButtonModule,
         MatIconModule,
@@ -209,16 +207,15 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
         currentPortalEpgItems: this.view.currentPortalEpgItems,
         progressTick: this.progressTick,
     });
-    readonly epgViewMode = this.epgView.viewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.epgView.offsetMinutes;
-    readonly selectedLiveEpgDate = this.epgView.selectedDate;
-    readonly isLiveEpgPanelCollapsed = this.epgView.isPanelCollapsed;
     readonly liveEpgPanelSummary = this.epgView.panelSummary;
     readonly liveEpgPanelSummaryLabelKey = this.epgView.panelSummaryLabelKey;
     readonly timelinePrograms = this.epgView.timelinePrograms;
     readonly timelineChannelName = this.epgView.timelineChannelName;
     readonly timelineChannelLogo = this.epgView.timelineChannelLogo;
     readonly timelineArchiveAvailable = this.epgView.timelineArchiveAvailable;
+    readonly timelineArchiveNoticeKey = this.epgView.timelineArchiveNoticeKey;
     readonly timelineArchiveDays = this.epgView.timelineArchiveDays;
     readonly catchupTimelineSegments = this.epgView.catchupTimelineSegments;
 
@@ -397,18 +394,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             .map((channel) => this.itemFor(channel))
             .filter((item) => item !== undefined);
         this.reorderItems.emit(reordered);
-    }
-
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        this.epgView.setPanelCollapsed(collapsed);
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.epgView.navigateDate(direction);
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.epgView.selectDate(selectedDate);
     }
 
     onTimelineProgramActivated(event: EpgProgramActivationEvent): void {

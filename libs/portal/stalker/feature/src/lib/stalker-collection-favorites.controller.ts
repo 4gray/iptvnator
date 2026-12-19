@@ -3,9 +3,9 @@ import {
     createPortalFavoritesResource,
     createRefreshTrigger,
     isSelectedStalkerVodFavorite,
-    StalkerStore,
     toggleStalkerVodFavorite,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaylistsService } from '@iptvnator/services';
 import {
     StalkerPortalItem,

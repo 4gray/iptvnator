@@ -1,3 +1,5 @@
+import type { SyntheticEpgTemplate } from './synthetic-epg';
+
 /**
  * Provider-neutral fictional live TV fixtures shared by the Xtream and
  * Stalker marketing mocks, plus the generated logo artwork both serve from
@@ -20,8 +22,7 @@ export interface MarketingLiveCategoryFixture {
 export interface MarketingLiveChannelFixture {
     categoryKey: MarketingLiveCategoryKey;
     name: string;
-    /** Cycled through the generated schedule, so the guide always has titles. */
-    epgTitles: readonly string[];
+    epgProgrammes: readonly SyntheticEpgTemplate[];
 }
 
 export const MARKETING_LIVE_CATEGORIES: readonly MarketingLiveCategoryFixture[] =
@@ -36,42 +37,160 @@ export const MARKETING_LIVE_CHANNELS: readonly MarketingLiveChannelFixture[] = [
     {
         categoryKey: 'newsroom',
         name: 'Aurora News',
-        epgTitles: ['Morning Briefing', 'City Desk', 'Global Window'],
+        epgProgrammes: [
+            {
+                title: 'Morning Briefing',
+                category: 'News',
+                durations: [10, 15, 20],
+            },
+            { title: 'City Desk', category: 'News', durations: [25, 40, 55] },
+            {
+                title: 'Global Window',
+                category: 'News',
+                durations: [45, 60, 75],
+            },
+        ],
     },
     {
         categoryKey: 'newsroom',
         name: 'Civic One',
-        epgTitles: ['Town Hall Live', 'Policy Today', 'Open Forum'],
+        epgProgrammes: [
+            {
+                title: 'Town Hall Live',
+                category: 'News',
+                durations: [60, 90, 105],
+            },
+            { title: 'Policy Today', category: 'News', durations: [25, 45] },
+            { title: 'Open Forum', category: 'News', durations: [45, 60, 75] },
+        ],
     },
     {
         categoryKey: 'sports',
         name: 'Fieldside Sports',
-        epgTitles: ['Training Ground', 'Matchday Studio', 'Final Whistle'],
+        epgProgrammes: [
+            {
+                title: 'Training Ground',
+                category: 'Sports',
+                durations: [15, 25, 40],
+            },
+            {
+                title: 'Football: Vale Rovers vs Port United',
+                category: 'Sports',
+                durations: [105, 120],
+            },
+            {
+                title: 'American Football: Ridge Foxes vs Bay Comets',
+                category: 'Sports',
+                durations: [180, 195, 210],
+            },
+            {
+                title: 'Final Whistle',
+                category: 'Sports',
+                durations: [15, 20, 35],
+            },
+        ],
     },
     {
         categoryKey: 'sports',
         name: 'Motion Arena',
-        epgTitles: ['Court Vision', 'Trackside', 'Night Highlights'],
+        epgProgrammes: [
+            {
+                title: 'Court Vision',
+                category: 'Sports',
+                durations: [60, 90, 120],
+            },
+            {
+                title: 'Ice Hockey: Frost Owls vs Lake Sparks',
+                category: 'Sports',
+                durations: [135, 150, 165],
+            },
+            { title: 'Trackside', category: 'Sports', durations: [105, 120] },
+            {
+                title: 'Night Highlights',
+                category: 'Sports',
+                durations: [15, 25, 45],
+            },
+        ],
     },
     {
         categoryKey: 'family',
         name: 'Horizon Kids',
-        epgTitles: ['Rocket Workshop', 'Tiny Explorers', 'Story Lantern'],
+        epgProgrammes: [
+            {
+                title: 'Rocket Workshop',
+                category: 'Kids',
+                durations: [15, 20, 25],
+            },
+            {
+                title: 'Tiny Explorers',
+                category: 'Kids',
+                durations: [10, 15, 20],
+            },
+            {
+                title: 'Story Lantern',
+                category: 'Kids',
+                durations: [25, 40, 55],
+            },
+        ],
     },
     {
         categoryKey: 'family',
         name: 'Kitchen Lab',
-        epgTitles: ['Breakfast Builders', 'Family Table', 'Sweet Science'],
+        epgProgrammes: [
+            {
+                title: 'Breakfast Builders',
+                category: 'Entertainment',
+                durations: [20, 35, 50],
+            },
+            {
+                title: 'Family Table',
+                category: 'Entertainment',
+                durations: [45, 60, 75],
+            },
+            {
+                title: 'Sweet Science',
+                category: 'Entertainment',
+                durations: [15, 25, 40],
+            },
+        ],
     },
     {
         categoryKey: 'culture',
         name: 'Atlas Docs',
-        epgTitles: ['Ocean Notes', 'Museum Hour', 'Wide Angle'],
+        epgProgrammes: [
+            {
+                title: 'Ocean Notes',
+                category: 'Documentary',
+                durations: [45, 60, 75],
+            },
+            {
+                title: 'Museum Hour',
+                category: 'Documentary',
+                durations: [55, 60, 65],
+            },
+            {
+                title: 'Wide Angle',
+                category: 'Documentary',
+                durations: [90, 105, 120],
+            },
+        ],
     },
     {
         categoryKey: 'culture',
         name: 'Night Music',
-        epgTitles: ['Studio Session', 'Late Set', 'Ambient City'],
+        epgProgrammes: [
+            {
+                title: 'Studio Session',
+                category: 'Music',
+                durations: [45, 60, 75],
+            },
+            { title: 'Late Set', category: 'Music', durations: [90, 105, 120] },
+            {
+                title: 'Ambient City',
+                category: 'Music',
+                durations: [60, 90, 120],
+            },
+        ],
     },
 ];
 

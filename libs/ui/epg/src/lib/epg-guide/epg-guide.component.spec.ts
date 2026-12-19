@@ -498,7 +498,7 @@ describe('EpgGuideComponent', () => {
         expect(component.rows().map((row) => row.id)).toEqual(['a', 'c']);
         expect(component.focus()).toEqual({ row: 1, block: 0 });
         const card = fixture.nativeElement.querySelector(
-            '.epg-guide-row__block[tabindex="0"]'
+            '.epg-guide-row__card[tabindex="0"]'
         ) as HTMLElement;
         expect(document.activeElement).toBe(card);
         component.onKeydown(keydown('i', card));
@@ -641,7 +641,7 @@ describe('EpgGuideComponent', () => {
         async (present, moved, failed) => {
             await settle(fixture);
             const card = fixture.nativeElement.querySelector(
-                '.epg-guide-row__block'
+                '.epg-guide-row__card'
             ) as HTMLElement;
             component.focusCell(0, 0);
             await settle(fixture);
@@ -688,9 +688,7 @@ describe('EpgGuideComponent', () => {
             const target = fixture.nativeElement
                 .querySelectorAll('app-epg-guide-row')
                 [row].querySelector(
-                    present
-                        ? '.epg-guide-row__block'
-                        : '.epg-guide-row__channel'
+                    present ? '.epg-guide-row__card' : '.epg-guide-row__channel'
                 ) as HTMLElement;
             expect(card.isConnected).toBe(false);
             expect(target.getAttribute('tabindex')).toBe('0');
@@ -756,7 +754,7 @@ describe('EpgGuideComponent', () => {
     it('moves the roving focus to a clicked programme card', async () => {
         await settle(fixture);
         const card = fixture.debugElement.query(
-            By.css('app-epg-guide-row .epg-guide-row__block')
+            By.css('app-epg-guide-row .epg-guide-row__card')
         );
         expect(card).toBeTruthy();
 

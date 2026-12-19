@@ -7,7 +7,7 @@
     min-height: 0;
     overflow-y: auto;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     justify-content: center;
 }
 
@@ -16,21 +16,14 @@
     width: auto;
 }
 
-// Selected row: tint the badge surface with the selection accent. Text colour
-// is already swapped to --app-selection-color by the parent `.nav-item.selected
-// *` rule in nav-list.scss, so we only need to override the background here.
-.category-item--selected .item-count.app-count-badge {
-    background: color-mix(in srgb, var(--app-selection-color) 18%, transparent);
-}
-
 mat-card-content {
     overflow-wrap: break-word;
-    padding: 12px;
+    padding: var(--app-space-3);
 }
 
 @include bp.width-below(tablet) {
     .category-item {
         width: 100%;
-        margin: 4px;
+        margin: var(--app-space-1);
     }
 }

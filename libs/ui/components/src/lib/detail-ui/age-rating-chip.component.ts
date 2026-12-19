@@ -13,13 +13,27 @@ import { injectTranslationTick } from '@iptvnator/services';
 import { type ContentCertification } from '@iptvnator/shared/interfaces';
 import { MetaChipComponent } from './meta-chip.component';
 
-/** Informational classification, shared by provider and M3U detail views. */
+/**
+ * Informational classification, shared by provider and M3U detail views.
+ * Without one the host leaves the layout, so the chip row keeps no gap.
+ */
 @Component({
     selector: 'app-age-rating-chip',
     imports: [MetaChipComponent, MatTooltipModule],
     templateUrl: './age-rating-chip.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    styles: ':host { display: inline-flex; max-width: 100%; app-region: no-drag; }',
+    styles: `
+        :host {
+            display: inline-flex;
+            max-width: 100%;
+            app-region: no-drag;
+        }
+
+        :host([hidden]) {
+            display: none;
+        }
+    `,
+    host: { '[hidden]': '!selected()' },
 })
 export class AgeRatingChipComponent {
     readonly certifications = input<
@@ -28,7 +42,7 @@ export class AgeRatingChipComponent {
     private readonly ratings = inject(AgeRatingPresentationService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
-    private readonly selected = computed(() =>
+    protected readonly selected = computed(() =>
         selectAgeRating(this.certifications(), this.ratings.country())
     );
     private text(key: string, params?: Record<string, string>): string {
@@ -38,13 +52,12 @@ export class AgeRatingChipComponent {
 
     readonly label = computed(() => {
         const selected = this.selected();
-        return selected
-            ? `${selected.values.join(' / ')} · ${selected.countryCode || this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER')}`
-            : this.text('PORTALS.DETAIL.AGE_RATING_UNKNOWN');
+        if (!selected) return '';
+        return `${selected.values.join(' / ')} · ${selected.countryCode || this.text('PORTALS.DETAIL.AGE_RATING_PROVIDER')}`;
     });
     readonly description = computed(() => {
         const selected = this.selected();
-        if (!selected) return this.label();
+        if (!selected) return '';
         const source =
             selected.source === 'tmdb'
                 ? 'TMDB'

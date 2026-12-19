@@ -1,0 +1,102 @@
+---
+title: Lists for Favorite Movies and Series - "Watch Later" and Friends
+description: Sort favorite movies and series into your own lists such as Watch later or For the weekend. Create a list, add titles from the poster menu, open, rename and delete lists. Plus folders for channels.
+pubDate: 2026-12-12
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-lists-open.webp
+tags:
+    - guide
+draft: false
+faq:
+    - q: Can one movie be in several lists?
+      a: Yes. Lists are labels, not folders. A title can be in "Watch later" and "For the weekend" at the same time.
+    - q: Does deleting a list delete the movies?
+      a: No. The titles stay in favorites and in your other lists. Only the list itself goes away.
+    - q: Do movies and series share the same lists?
+      a: Yes. The lists are the same on the Movies and Series tabs; each tab shows the titles of its own kind.
+    - q: Are lists per profile?
+      a: Yes. If you use profiles, every profile has its own lists, just like its own favorites.
+    - q: Which sources work with lists?
+      a: Movies and series from Xtream Codes and Stalker portals. M3U playlists have channels only, and channels use folders instead.
+---
+
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+Favorites fill up fast. After a few months the Movies tab holds a hundred posters: things you want
+to watch tonight, films saved for a rainy weekend, cartoons for the kids. Since 0.26 you can sort
+them into **lists of your own**.
+
+<ContentDisclaimer />
+
+## 1. Open Favorites
+
+Open **Favorites** and switch to **Movies** or **Series**.
+
+![Favorite movies with the lists rail hidden](/iptvnator/blog/guides/screenshots/guide-lists-favorites.webp)
+
+## 2. Create your first list
+
+Open the ⋮ menu at the right of the header and choose **New list…**, or use **New list…** in a
+poster's ⋮ menu (step 3). Type a name and press **Create**.
+
+![New list dialog with a name typed in](/iptvnator/blog/guides/screenshots/guide-lists-new.webp)
+
+As soon as the first list exists, the **Lists** rail appears on the left. It always has
+**All movies** (or **All series**) and **Not in a list** at the top, then your own lists. Create
+more lists with the icon at the top of the rail, and fold the rail away with the small arrow at the
+start of the header.
+
+![Lists rail with Watch later, For the weekend and Kids night](/iptvnator/blog/guides/screenshots/guide-lists-rail.webp)
+
+## 3. Add titles
+
+<StepRail
+  title="From any poster"
+  steps={[
+    'Press ⋮ on a poster.',
+    'Open "Add to list".',
+    'Tick one or more lists. Untick to remove the title from a list.',
+  ]}
+/>
+
+![Poster menu with the Add to list submenu and its checkboxes](/iptvnator/blog/guides/screenshots/guide-lists-add.webp)
+
+The same ⋮ menu is on posters in **Recently viewed** and **Watched**, so you can file a title
+right after you notice it. A title can be in as many lists as you like.
+
+## 4. Open a list
+
+Click a list in the rail. The grid shows only its titles, and the header reads
+**Favorites › Watch later**. Click **All movies** to see everything again, or **Not in a list** to
+find titles you haven't sorted yet.
+
+![A Watch later list showing only its posters](/iptvnator/blog/guides/screenshots/guide-lists-open.webp)
+
+## 5. Rename or delete a list
+
+Right-click the list in the rail, or open it and use the ⋮ menu in the header, then choose **Rename list** or
+**Delete list**. Deleting a list never deletes titles: they stay in favorites and in your other
+lists.
+
+![List actions menu with rename and delete](/iptvnator/blog/guides/screenshots/guide-lists-actions.webp)
+
+## Bonus: folders for channels
+
+Live channels get **folders** instead of lists. On the **Live TV** tab of Global Favorites, create
+a folder in the same rail and move channels into it one by one, several at once, or by dragging
+them onto a folder. A channel sits in one folder at a time; channels without one appear under
+**Without folder**. Folders can hold channels from all your sources.
+
+![Channel folders in Global Favorites](/iptvnator/blog/v0-26/screenshots/favorites-folders-dark.webp)
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Keep your library tidy', href: '/iptvnator/blog/library-organization-guide/', hint: 'Sources, favorites and watched titles.', icon: 'docs' },
+    { label: 'Profiles for the whole household', href: '/iptvnator/blog/profiles-guide/', hint: 'Each profile keeps its own favorites and lists.', icon: 'docs' },
+    { label: 'What is new in 0.26', href: '/iptvnator/blog/v0-26-release-notes/', hint: 'Lists, multiview, profiles and the rest of the release.', icon: 'docs' },
+  ]}
+/>

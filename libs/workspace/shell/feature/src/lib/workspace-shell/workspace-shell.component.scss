@@ -1,5 +1,6 @@
 @use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/breakpoints' as bp;
+@use '../../../../../../ui/styles/scales';
 
 :host {
     display: block;
@@ -175,6 +176,9 @@ app-workspace-shell-context-sidebar {
     min-width: 0;
 
     .server-banner {
+        @include scales.body(20px);
+        font-family: var(--app-font-family);
+        letter-spacing: normal;
         display: flex;
         align-items: center;
         gap: 12px;
@@ -182,7 +186,6 @@ app-workspace-shell-context-sidebar {
         background: var(--app-expiry-warn-surface);
         border-bottom: 1px solid var(--app-separator);
         color: var(--app-heading-color);
-        font-size: var(--app-text-md);
 
         mat-icon {
             flex-shrink: 0;

@@ -1,9 +1,13 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import {
+    CdkVirtualScrollViewport,
+    ScrollingModule,
+} from '@angular/cdk/scrolling';
 
 import {
     ChangeDetectionStrategy,
     Component,
+    afterRenderEffect,
     computed,
     inject,
     input,
@@ -35,6 +39,7 @@ import {
     restorePlaylistChannelSortMode,
     sortPlaylistChannelItems,
 } from '../channel-list-sort.util';
+import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
 import { ChannelDetailsDialogComponent } from '../channel-details-dialog/channel-details-dialog.component';
@@ -81,6 +86,7 @@ export class AllChannelsViewComponent {
         );
     }
 
+    readonly canFavorite = input(true);
     readonly channelContextMenu = viewChild.required(
         ChannelContextMenuComponent
     );
@@ -95,6 +101,11 @@ export class AllChannelsViewComponent {
      * applies.
      */
     readonly showHeader = input(true);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
 
     /** EPG map for channel enrichment */
     readonly channelEpgMap = input.required<Map<string, EpgProgram | null>>();
@@ -128,6 +139,59 @@ export class AllChannelsViewComponent {
 
     /** Emits when the user clicks the inline collapse toggle in the list header */
     readonly sidebarToggleRequested = output<void>();
+    /** Emits when revealing the playing channel requires clearing an active search filter */
+    readonly clearSearchRequested = output<void>();
+
+    private readonly viewport = viewChild(CdkVirtualScrollViewport);
+    private readonly revealRequest = signal<{
+        url: string;
+        sequence: number;
+    } | null>(null);
+    private revealSequence = 0;
+
+    readonly canRevealPlayingChannel = computed(() => {
+        const url = this.activeChannelUrl();
+        return !!url && this.channels().some((channel) => channel.url === url);
+    });
+
+    constructor() {
+        let appliedReveal = -1;
+        // A filtered-out viewport recreates on reveal; defer to next animation
+        // frame so CDK attaches its scroll strategy before scrollToOffset runs.
+        afterRenderEffect((onCleanup) => {
+            const request = this.revealRequest();
+            const viewport = this.viewport();
+            const channels = this.filteredChannels();
+            const activeUrl = this.activeChannelUrl();
+            if (
+                !request ||
+                !viewport ||
+                appliedReveal === request.sequence ||
+                request.url !== activeUrl
+            ) {
+                return;
+            }
+            const index = channels.findIndex(
+                (channel) => channel.url === request.url
+            );
+            if (index < 0) {
+                return;
+            }
+            const frame = requestAnimationFrame(() => {
+                if (
+                    this.revealRequest()?.sequence !== request.sequence ||
+                    this.viewport() !== viewport ||
+                    this.activeChannelUrl() !== request.url
+                ) {
+                    return;
+                }
+                appliedReveal = request.sequence;
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
+                this.revealRequest.set(null);
+            });
+            onCleanup(() => cancelAnimationFrame(frame));
+        });
+    }
 
     readonly contextMenuChannel = signal<Channel | null>(null);
     readonly allChannelsSortMode = signal<PlaylistChannelSortMode>(
@@ -189,7 +253,11 @@ export class AllChannelsViewComponent {
      * cheaper than rebuilding a separate logo map per channels/iconMap change.
      */
     getLogoForChannel(channel: Channel): string {
-        return resolveChannelLogo(channel, this.channelIconMap());
+        return resolveChannelLogo(
+            channel,
+            this.channelIconMap(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        );
     }
 
     trackByFn(_: number, channel: Channel): string {
@@ -208,6 +276,23 @@ export class AllChannelsViewComponent {
 
     onFavoriteToggle(channel: Channel, event: MouseEvent): void {
         this.favoriteToggled.emit({ channel, event });
+    }
+
+    revealPlayingChannel(): void {
+        if (!this.canRevealPlayingChannel()) {
+            return;
+        }
+        const url = this.activeChannelUrl();
+        if (!url) {
+            return;
+        }
+        if (
+            this.searchTerm().trim() &&
+            !this.filteredChannels().some((channel) => channel.url === url)
+        ) {
+            this.clearSearchRequested.emit();
+        }
+        this.revealRequest.set({ url, sequence: ++this.revealSequence });
     }
 
     setAllChannelsSortMode(mode: PlaylistChannelSortMode): void {

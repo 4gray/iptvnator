@@ -51,6 +51,44 @@ describe('DashboardRailComponent', () => {
         TestBed.resetTestingModule();
     });
 
+    it('marks the chevrons for the blur kill switch only when it is set', async () => {
+        const resizeObserver = globalThis.ResizeObserver;
+        globalThis.ResizeObserver = class {
+            observe = jest.fn();
+            disconnect = jest.fn();
+        } as unknown as typeof ResizeObserver;
+        const chevrons = async (): Promise<Element[]> => {
+            await createComponent(true);
+            const fixture = TestBed.createComponent(DashboardRailComponent);
+            fixture.componentRef.setInput('label', 'Rail');
+            fixture.componentRef.setInput('items', []);
+            fixture.detectChanges();
+            return Array.from(
+                fixture.nativeElement.querySelectorAll('.rail__chev')
+            );
+        };
+
+        const dense = await chevrons();
+        expect(dense).toHaveLength(2);
+        expect(
+            dense.some((el) => el.classList.contains('rail__chev--legacy-blur'))
+        ).toBe(false);
+
+        TestBed.resetTestingModule();
+        localStorage.setItem('ui:rail-chevron-blur', 'legacy');
+        try {
+            const legacy = await chevrons();
+            expect(
+                legacy.every((el) =>
+                    el.classList.contains('rail__chev--legacy-blur')
+                )
+            ).toBe(true);
+        } finally {
+            localStorage.removeItem('ui:rail-chevron-blur');
+            globalThis.ResizeObserver = resizeObserver;
+        }
+    });
+
     it('strips the prefix from live card titles when the setting is enabled', async () => {
         const component = await createComponent(true);
 
@@ -468,7 +506,9 @@ describe('DashboardRailComponent', () => {
             const fills = Array.from(
                 (
                     fixture.nativeElement as HTMLElement
-                ).querySelectorAll<HTMLElement>('.rail__channel-progress i')
+                ).querySelectorAll<HTMLElement>(
+                    '.live-channel-card__progress i'
+                )
             );
             expect(fills).toHaveLength(2);
             expect(fills[0].style.getPropertyValue('--live-progress')).toBe(
@@ -500,18 +540,18 @@ describe('DashboardRailComponent', () => {
             ]);
             const rows = Array.from(
                 (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.rail__channel-now'
+                    '.live-channel-card__now'
                 )
             );
             expect(
-                rows[0].querySelector('.rail__channel-now-placeholder')
+                rows[0].querySelector('.live-channel-card__now-placeholder')
             ).not.toBeNull();
             expect(rows[0].textContent?.trim()).toBe('');
             expect(rows[1].textContent?.trim()).toBe('Evening news');
             expect(rows[2].textContent?.trim()).toBe('M3U · TV');
             expect(
                 (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.rail__channel-now-placeholder'
+                    '.live-channel-card__now-placeholder'
                 )
             ).toHaveLength(1);
         });

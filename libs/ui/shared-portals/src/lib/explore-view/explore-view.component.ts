@@ -22,7 +22,7 @@ import {
     type ExploreLibraryMatch,
     type ExploreNode,
     type ExploreStartPoint,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ExploreMapComponent } from './explore-map.component';
 import { ExplorePanelComponent } from './explore-panel.component';

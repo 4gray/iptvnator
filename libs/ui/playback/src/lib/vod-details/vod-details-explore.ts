@@ -1,5 +1,5 @@
 import type { Signal } from '@angular/core';
-import type { TmdbMatchContext } from '@iptvnator/services';
+import type { TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import type { NormalizedVodMeta } from '@iptvnator/shared/interfaces';
 import { injectExploreMenuEntry } from '@iptvnator/ui/components';
 

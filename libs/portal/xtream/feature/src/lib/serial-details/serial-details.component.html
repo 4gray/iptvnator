@@ -17,86 +17,14 @@
         (closePlayerRequested)="closeInlinePlayer()"
     >
         <ng-template appDetailTags>
-            @if (hero.seasonChip(); as season) {
-                <app-meta-chip data-test-id="series-season-chip">
-                    {{ 'PORTALS.SEASON_TAB' | translate: { number: season } }}
-                </app-meta-chip>
-            }
-            @if (hero.statusLabel(); as status) {
-                <app-meta-chip
-                    variant="status"
-                    data-test-id="series-status-chip"
-                >
-                    {{ status }}
-                </app-meta-chip>
-            }
-            @if (hero.year(); as year) {
-                <app-meta-chip>
-                    @if (
-                        info.releaseDate &&
-                        discover.canOpenYear(info.releaseDate)
-                    ) {
-                        <button
-                            type="button"
-                            class="meta-chip__facet"
-                            (click)="discover.openYear(info.releaseDate)"
-                        >
-                            {{ year }}
-                        </button>
-                    } @else {
-                        {{ year }}
-                    }
-                </app-meta-chip>
-            }
-            <app-age-rating-chip [certifications]="info.tmdb_certifications" />
-            @if (hero.genreChips().length) {
-                <app-meta-chip>
-                    @for (genre of hero.genreChips(); track genre.label) {
-                        @if (!$first) {
-                            <span class="meta-chip__sep" aria-hidden="true"
-                                >·</span
-                            >
-                        }
-                        @if (genre.facet; as facet) {
-                            <button
-                                type="button"
-                                class="meta-chip__facet"
-                                (click)="discover.openGenre(facet)"
-                            >
-                                {{ genre.label }}
-                            </button>
-                        } @else {
-                            {{ genre.label }}
-                        }
-                    }
-                </app-meta-chip>
-            }
-            @if (info.episode_run_time) {
-                <app-meta-chip>{{
-                    'XTREAM.EPISODE_RUN_TIME_MINUTES'
-                        | translate: { minutes: info.episode_run_time }
-                }}</app-meta-chip>
-            }
-            @for (country of hero.countryChips(); track country.label) {
-                <app-meta-chip>
-                    @if (country.facet; as facet) {
-                        <button
-                            type="button"
-                            class="meta-chip__facet"
-                            (click)="discover.openCountry(facet)"
-                        >
-                            {{ country.label }}
-                        </button>
-                    } @else {
-                        {{ country.label }}
-                    }
-                </app-meta-chip>
-            }
-            @if (info.rating) {
-                <app-meta-chip variant="rating"
-                    >★ {{ info.rating }}</app-meta-chip
-                >
-            }
+            <app-series-detail-tags
+                [hero]="hero"
+                [discover]="discover"
+                [releaseDate]="info.releaseDate"
+                [certifications]="info.tmdb_certifications"
+                [runTimeMinutes]="info.episode_run_time"
+                [rating]="info.rating"
+            />
         </ng-template>
 
         <ng-template appDetailMeta>
@@ -222,11 +150,21 @@
             />
         </div>
     </app-portal-detail-shell>
-} @else if (detailsError()) {
+} @else if (detailsError() || detailsStalled()) {
     <app-portal-detail-shell
-        [errorMessage]="detailsError() ?? undefined"
+        [errorMessage]="
+            detailsError() ?? ('PORTALS.DETAILS_LOAD_FAILED' | translate)
+        "
         (backClicked)="goBack()"
-    />
+    >
+        <app-detail-action-button
+            hero-error-actions
+            [label]="'RETRY' | translate"
+            icon="refresh"
+            testId="details-retry"
+            (pressed)="retryDetails()"
+        />
+    </app-portal-detail-shell>
 } @else {
     <app-portal-detail-shell [isLoading]="true" (backClicked)="goBack()">
         <!-- The episodes section's place under the hero skeleton, so the

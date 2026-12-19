@@ -3,7 +3,7 @@ import {
     CdkDragRelease,
     DragDropModule,
 } from '@angular/cdk/drag-drop';
-import { DatePipe, NgStyle } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -24,6 +24,8 @@ import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { favoriteIcon } from '../../app-icons/app-icons';
+import { isM3uChannelListFastPathEnabled } from '../epg-enrichment.util';
+import { VisibleEpgKeys } from '../visible-epg-keys';
 
 @Component({
     selector: 'app-channel-list-item',
@@ -37,13 +39,14 @@ import { favoriteIcon } from '../../app-icons/app-icons';
         MatCheckbox,
         MatIconButton,
         MatTooltip,
-        NgStyle,
         TranslatePipe,
     ],
 })
 export class ChannelListItemComponent {
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
-    private readonly logoFailed = signal(false);
+    // Bound in the template, not set on the element: a recycled virtual row
+    // must show the next channel's logo again.
+    protected readonly logoFailed = signal(false);
     private readonly settingsStore = inject(SettingsStore);
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
 
@@ -66,6 +69,7 @@ export class ChannelListItemComponent {
         )
     );
     readonly showFavoriteButton = input(false);
+    readonly canFavorite = input(true);
     readonly showAuxActionButton = input(false);
     readonly showProgramInfoButton = input(true);
     readonly showDetailsContextMenu = input(false);
@@ -87,8 +91,35 @@ export class ChannelListItemComponent {
             : 'CHANNELS.CATCHUP_AVAILABLE'
     );
     readonly epgProgram = input<EpgProgram | null | undefined>();
+    /**
+     * The key this row's programme is looked up by. While the row exists the
+     * key counts as on screen, so the list fetches its programme. Absent
+     * outside the M3U channel list.
+     */
+    readonly epgLookupKey = input('');
+    private readonly visibleEpgKeys = inject(VisibleEpgKeys, {
+        optional: true,
+    });
+    private readonly epgKeyRegistration = effect((onCleanup) => {
+        const key = this.epgLookupKey();
+        const registry = this.visibleEpgKeys;
+        if (!key || !registry) return;
+        registry.add(key);
+        onCleanup(() => registry.remove(key));
+    });
     /** Progress percentage pre-computed by parent for performance */
     readonly progressPercentage = input(0);
+
+    /**
+     * The fill scales on the compositor instead of animating `width` (a
+     * layout per frame on every row). The M3U fast-path kill switch restores
+     * the old width animation; it goes with that switch.
+     */
+    readonly legacyProgressWidth = !isM3uChannelListFastPathEnabled();
+    readonly progressTransform = computed(
+        () =>
+            `scaleX(${Math.min(Math.max(this.progressPercentage(), 0), 100) / 100})`
+    );
     readonly auxActionIcon = input('delete');
     readonly auxActionTooltip = input('');
 
@@ -176,11 +207,7 @@ export class ChannelListItemComponent {
         return !this.logo() || this.logoFailed();
     }
 
-    onLogoError(event: Event): void {
+    onLogoError(): void {
         this.logoFailed.set(true);
-        (event.target as HTMLImageElement | null)?.style.setProperty(
-            'display',
-            'none'
-        );
     }
 }

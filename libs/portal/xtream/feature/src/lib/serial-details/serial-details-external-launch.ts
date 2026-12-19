@@ -1,4 +1,8 @@
-import { signal } from '@angular/core';
+import {
+    capturePersonalScopeGuard,
+    personalScopeGeneration,
+    profileSummarySignal,
+} from '@iptvnator/services/profiles/active-scope';
 import type {
     PortalExternalPlayback,
     PortalPlayer,
@@ -15,6 +19,19 @@ import {
 import { closeRunningExternalSession } from '../vod-details/vod-details-external-session';
 
 const logger = createLogger('SerialDetailsPlayback');
+
+/** Queue waits retain the launching profile even after switching away and back. */
+function captureProfileOwner(): () => boolean {
+    const requireProfile = capturePersonalScopeGuard();
+    return () => {
+        try {
+            requireProfile();
+            return true;
+        } catch {
+            return false;
+        }
+    };
+}
 
 /** The episode ids an external session contributes to the series page. */
 export interface ExternalEpisodeSessionIds {
@@ -71,7 +88,11 @@ const launchesInFlight = new Set<string>();
 /** Per owner, the tail of its launch chain: a second episode waits its turn. */
 const launchChains = new Map<string, Promise<unknown>>();
 /** Owners with a launch in flight, reactive for the hosts' start guards. */
-const pendingOwners = signal<ReadonlyMap<string, number>>(new Map());
+const pendingOwners = profileSummarySignal<ReadonlyMap<string, number>>(
+    new Map()
+);
+/** A return to the same profile never revives its earlier pending launch gate. */
+const scopedOwner = (owner: string) => `${personalScopeGeneration()}:${owner}`;
 
 function countPending(owner: string, delta: number): void {
     pendingOwners.update((owners) => {
@@ -88,12 +109,12 @@ function countPending(owner: string, delta: number): void {
 
 /** Whether a forced launch of this owner (`playlist:series`) has not settled yet. */
 export function isEpisodeLaunchPending(owner: string | null): boolean {
-    return !!owner && (pendingOwners().get(owner) ?? 0) > 0;
+    return !!owner && (pendingOwners().get(scopedOwner(owner)) ?? 0) > 0;
 }
 
 /** Resolves once every queued launch of the owner settled (at once when none is pending). */
 export function whenEpisodeLaunchesSettle(owner: string | null): Promise<void> {
-    const tail = owner ? launchChains.get(owner) : undefined;
+    const tail = owner ? launchChains.get(scopedOwner(owner)) : undefined;
     return tail ? tail.then(() => undefined) : Promise.resolve();
 }
 
@@ -104,6 +125,7 @@ type QueuedChoiceHost = Pick<
 >;
 
 interface QueuedEpisodeChoice {
+    readonly profileCurrent: () => boolean;
     readonly host: QueuedChoiceHost;
     readonly episode: unknown;
     readonly start: (episode: never) => void;
@@ -124,8 +146,10 @@ export function queueEpisodeChoice<TEpisode>(
     episode: TEpisode,
     start: (episode: TEpisode) => void
 ): void {
-    const handlerRegistered = queuedChoices.has(owner);
-    queuedChoices.set(owner, {
+    const key = scopedOwner(owner);
+    const handlerRegistered = queuedChoices.has(key);
+    queuedChoices.set(key, {
+        profileCurrent: captureProfileOwner(),
         host,
         episode,
         start: start as (episode: never) => void,
@@ -133,7 +157,9 @@ export function queueEpisodeChoice<TEpisode>(
     if (handlerRegistered) {
         return;
     }
-    void whenEpisodeLaunchesSettle(owner).then(() => replayQueuedChoice(owner));
+    void whenEpisodeLaunchesSettle(owner).then(() =>
+        replayQueuedChoice(owner, key)
+    );
 }
 
 /**
@@ -142,28 +168,33 @@ export function queueEpisodeChoice<TEpisode>(
  * player closes so no other start slips in between. The choice is dropped
  * when the page moved on meanwhile or the player has to stay.
  */
-async function replayQueuedChoice(owner: string): Promise<void> {
-    const queued = queuedChoices.get(owner);
+async function replayQueuedChoice(owner: string, key: string): Promise<void> {
+    const queued = queuedChoices.get(key);
     if (!queued) {
         return;
     }
-    if (queued.host.launchOwner() !== owner) {
-        queuedChoices.delete(owner);
+    if (!queued.profileCurrent() || queued.host.launchOwner() !== owner) {
+        queuedChoices.delete(key);
         return;
     }
-    countPending(owner, 1);
+    countPending(key, 1);
     let replaced = false;
     try {
         replaced = await closeOwnedEpisodeSession(queued.host, owner);
     } finally {
-        countPending(owner, -1);
+        countPending(key, -1);
     }
     // The entry stayed in the map while the player closed, so a choice made
     // meanwhile replaced it instead of registering a second replay: the
     // latest choice wins.
-    const latest = queuedChoices.get(owner);
-    queuedChoices.delete(owner);
-    if (latest && replaced && latest.host.launchOwner() === owner) {
+    const latest = queuedChoices.get(key);
+    queuedChoices.delete(key);
+    if (
+        latest &&
+        replaced &&
+        latest.profileCurrent() &&
+        latest.host.launchOwner() === owner
+    ) {
         latest.start(latest.episode as never);
     }
 }
@@ -213,28 +244,30 @@ export async function openEpisodeExternally(
     if (!owner) {
         return;
     }
+    const ownerKey = scopedOwner(owner);
     // Keyed by the visit, not the owner: a launch left behind by an earlier
     // visit of the same series must not swallow the reopened page's click,
     // which instead queues behind it on the owner's chain.
-    const key = `${host.pageToken()}:${playback.contentInfo?.contentXtreamId ?? playback.streamUrl}`;
+    const key = `${ownerKey}:${host.pageToken()}:${playback.contentInfo?.contentXtreamId ?? playback.streamUrl}`;
     if (launchesInFlight.has(key)) {
         return;
     }
     launchesInFlight.add(key);
-    countPending(owner, 1);
-    const previous = launchChains.get(owner) ?? Promise.resolve();
+    countPending(ownerKey, 1);
+    const profileCurrent = captureProfileOwner();
+    const previous = launchChains.get(ownerKey) ?? Promise.resolve();
     const run = previous.then(() =>
-        launchEpisode(host, owner, playback, player)
+        launchEpisode(host, owner, playback, player, profileCurrent)
     );
     const tail = run.catch(() => undefined);
-    launchChains.set(owner, tail);
+    launchChains.set(ownerKey, tail);
     try {
         return await run;
     } finally {
         launchesInFlight.delete(key);
-        countPending(owner, -1);
-        if (launchChains.get(owner) === tail) {
-            launchChains.delete(owner);
+        countPending(ownerKey, -1);
+        if (launchChains.get(ownerKey) === tail) {
+            launchChains.delete(ownerKey);
         }
     }
 }
@@ -243,15 +276,16 @@ async function launchEpisode(
     host: SeriesExternalLaunchHost,
     owner: string,
     playback: ResolvedPortalPlayback,
-    player: ExternalPlayerName
+    player: ExternalPlayerName,
+    profileCurrent: () => boolean
 ): Promise<ExternalPlayerSession | void> {
     // Queued behind another launch: the page may have moved on meanwhile,
     // and the running player then belongs to a series the viewer left.
-    if (host.launchOwner() !== owner) {
+    if (!profileCurrent() || host.launchOwner() !== owner) {
         return;
     }
     const replaced = await closeOwnedEpisodeSession(host, owner);
-    if (!replaced || host.launchOwner() !== owner) {
+    if (!replaced || !profileCurrent() || host.launchOwner() !== owner) {
         return;
     }
     const session = await host.portalPlayer.openExternalPlayback(
@@ -261,7 +295,7 @@ async function launchEpisode(
     // The page moved on while the launch sat inside the player IPC: pending
     // launches are owner-scoped, so the new title may already play, and the
     // player this one opened must not stay beside it.
-    if (session && host.launchOwner() !== owner) {
+    if (session && (!profileCurrent() || host.launchOwner() !== owner)) {
         try {
             await host.externalPlayback.closeSession(session);
         } catch (error) {

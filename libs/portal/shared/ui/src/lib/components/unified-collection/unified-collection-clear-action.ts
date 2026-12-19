@@ -40,8 +40,10 @@ export function createClearCollectionAction(options: {
 
     const clear = async (
         itemsToRemove: UnifiedCollectionItem[],
-        isFavorites: boolean
+        isFavorites: boolean,
+        stillCurrent: () => boolean
     ): Promise<void> => {
+        if (!stillCurrent()) return;
         options.dropCurrentType();
         let cleared = false;
         try {
@@ -52,7 +54,7 @@ export function createClearCollectionAction(options: {
         } catch {
             // Reload the persisted rows after a partial or failed write.
         }
-        if (!cleared) await options.reload();
+        if (!cleared && stillCurrent()) await options.reload();
     };
 
     return {
@@ -62,6 +64,7 @@ export function createClearCollectionAction(options: {
                 return;
             }
 
+            const stillCurrent = options.data.captureProfile();
             const isFavorites = options.mode() === 'favorites';
             const type = translate.instant(options.typeLabelKey());
             const { titleKey, messageKey } = resolveClearCollectionDialogKeys(
@@ -75,7 +78,8 @@ export function createClearCollectionAction(options: {
                 message: translate.instant(messageKey, { type }),
                 confirmLabel: translate.instant('CLEAR'),
                 tone: 'destructive',
-                onConfirm: () => clear(itemsToRemove, isFavorites),
+                onConfirm: () =>
+                    clear(itemsToRemove, isFavorites, stillCurrent),
             });
         },
     };

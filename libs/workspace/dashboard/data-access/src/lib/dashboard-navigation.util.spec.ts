@@ -1,3 +1,7 @@
+import {
+    currentPersonalNavigationState,
+    setActivePersonalScope,
+} from '@iptvnator/services/profiles';
 import type {
     PlaybackPositionData,
     PortalRecentItem,
@@ -190,4 +194,22 @@ describe('getRecentItemResumeNavigation', () => {
             )
         ).toBeNull();
     });
+});
+
+it('owns dashboard detail and Resume handoffs by the profile that produced them', () => {
+    setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+    const states = [
+        getRecentItemNavigationState(recentSeries, episodePosition()),
+        getRecentItemDetailNavigationState(recentSeries, episodePosition()),
+        getRecentItemResumeNavigation(recentSeries, episodePosition())?.state,
+    ];
+    for (const state of states)
+        expect(currentPersonalNavigationState(state)).toBe(state);
+    setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+    try {
+        for (const state of states)
+            expect(currentPersonalNavigationState(state)).toBeNull();
+    } finally {
+        setActivePersonalScope('shared');
+    }
 });

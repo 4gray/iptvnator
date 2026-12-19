@@ -466,6 +466,9 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.locator('.epg-progress-panel .status-complete')
             ).toHaveCount(1);
+            await expect(
+                app.mainWindow.locator('app-epg-source-status .status--archive')
+            ).toHaveText(/Oldest kept:\s*Mar 2[78], 2026/);
             epgServer.setBody(
                 epgFixtureXml.replace('Guide Bulletin', 'Updated Bulletin')
             );
@@ -481,6 +484,16 @@ test.describe('Electron EPG', () => {
                     )
                 )
                 .toEqual(['Updated Bulletin']);
+            const searchResults = await app.mainWindow.evaluate(() =>
+                window.electron.searchEpgPrograms('Updated Bulletin', 1)
+            );
+            expect(searchResults).toEqual([
+                expect.objectContaining({
+                    channel: 'guide-news',
+                    channelName: 'Guide News',
+                    title: 'Updated Bulletin',
+                }),
+            ]);
 
             await saveSettings(app.mainWindow);
 
@@ -1152,7 +1165,7 @@ test.describe('Electron EPG', () => {
                 .filter({ hasText: 'Mirror News' })
                 .first();
             await expect(card).toBeVisible({ timeout: 20000 });
-            await expect(card.locator('.rail__channel-now')).toContainText(
+            await expect(card.locator('.live-channel-card__now')).toContainText(
                 'Other Playlist Bulletin',
                 { timeout: 30000 }
             );

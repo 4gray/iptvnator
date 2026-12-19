@@ -6,7 +6,8 @@ import { VodSourceDiscoveryService } from '@iptvnator/portal/shared/data-access'
 import {
     RuntimeCapabilitiesService,
     ServerStorageStatusService,
-    SETTINGS_PROFILES_AVAILABLE,
+    SETTINGS_PROFILES_STATE,
+    type SettingsProfilesState,
     SettingsStore,
 } from '@iptvnator/services';
 import {
@@ -41,12 +42,14 @@ interface RuntimeStub {
     supportsManagedExternalPlayers: boolean;
     supportsExternalPlayerPathSettings: boolean;
     supportsEmbeddedMpv: boolean;
+    supportsStorageUsage: boolean;
+    isPwa: boolean;
 }
 
 function setup(
     runtime: Partial<RuntimeStub> = {},
     serverStorage = false,
-    profiles = false,
+    profiles: SettingsProfilesState = 'unsupported',
     labExplore = false
 ) {
     const router = { navigate: jest.fn().mockResolvedValue(true) };
@@ -70,6 +73,7 @@ function setup(
                     supportsManagedExternalPlayers: false,
                     supportsExternalPlayerPathSettings: false,
                     supportsEmbeddedMpv: false,
+                    supportsStorageUsage: false,
                     ...runtime,
                 },
             },
@@ -79,8 +83,8 @@ function setup(
             },
             { provide: Router, useValue: router },
             {
-                provide: SETTINGS_PROFILES_AVAILABLE,
-                useValue: signal(profiles).asReadonly(),
+                provide: SETTINGS_PROFILES_STATE,
+                useValue: signal<SettingsProfilesState>(profiles).asReadonly(),
             },
             {
                 provide: SettingsStore,
@@ -111,41 +115,52 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsPortalConnectivityGuard: true,
     supportsManagedExternalPlayers: true,
     supportsExternalPlayerPathSettings: true,
+    supportsStorageUsage: true,
 };
 
 describe('SettingsSearchService', () => {
     describe('profiles', () => {
-        const PROFILES_ROWS = ['profiles-enabled', 'profiles-start'];
+        const PROFILES_ROWS = [
+            'profiles-enabled',
+            'profiles-start',
+            'profiles-consent',
+        ];
 
-        it('hides the Profiles section and its rows while profiles are unavailable', () => {
+        const rowsOf = (service: ReturnType<typeof setup>['service']) =>
+            service
+                .visibleEntries()
+                .filter((entry) => entry.section === 'profiles')
+                .map(({ id }) => id);
+
+        it('hides the Profiles section and its rows while profiles are unsupported', () => {
             const { service } = setup();
 
             expect(service.visibleSections().map(({ id }) => id)).not.toContain(
                 'profiles'
             );
-            expect(service.visibleEntries().map(({ id }) => id)).not.toEqual(
-                expect.arrayContaining(PROFILES_ROWS)
-            );
-            expect(
-                service
-                    .visibleEntries()
-                    .some((entry) => entry.section === 'profiles')
-            ).toBe(false);
+            expect(rowsOf(service)).toEqual([]);
             expect(service.search('profiles')).toEqual([]);
         });
 
-        it('shows the section, its rows and the search results once available', () => {
-            const { service } = setup({}, true, true);
+        it('offers only the switch while profiles are off', () => {
+            const { service } = setup({}, true, 'off');
 
             expect(service.visibleSections().map(({ id }) => id)).toContain(
                 'profiles'
             );
-            expect(service.visibleEntries().map(({ id }) => id)).toEqual(
-                expect.arrayContaining(PROFILES_ROWS)
-            );
+            expect(rowsOf(service)).toEqual(['profiles-enabled']);
             expect(
                 service.search('household').map(({ entry }) => entry.id)
             ).toContain('profiles-enabled');
+        });
+
+        it('shows the section and all its rows while profiles are on', () => {
+            const { service } = setup({}, true, 'on');
+
+            expect(service.visibleSections().map(({ id }) => id)).toContain(
+                'profiles'
+            );
+            expect(rowsOf(service)).toEqual(PROFILES_ROWS);
         });
     });
 
@@ -206,6 +221,15 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-sources');
         expect(entries).not.toContain('prefer-uploaded-epg');
         expect(entries).not.toContain('epg-clear-data');
+        expect(entries).not.toContain('web-xtream-catchup');
+    });
+
+    it('offers the web catch-up switch only in the web version', () => {
+        const { service } = setup({ supportsProviderEpg: true, isPwa: true });
+
+        const entries = service.visibleEntries().map(({ id }) => id);
+
+        expect(entries).toContain('web-xtream-catchup');
     });
 
     it('offers the desktop rows that need no probe on a capable runtime', () => {
@@ -220,11 +244,13 @@ describe('SettingsSearchService', () => {
         // Embedded MPV rows wait for the support probe.
         expect(entries).not.toContain('embedded-mpv-extra-options');
         expect(entries).not.toContain('embedded-mpv-frame-copy');
+        expect(entries).not.toContain('embedded-mpv-screen-resolution');
         // Connecting a server is available before any connection exists.
         expect(entries).toContain('source-server');
-        // The two Profiles rows stay out until profiles are available, and
+        expect(entries).toContain('storage-usage');
+        // The three Profiles rows stay out until profiles are available, and
         // the two Explore option rows until that lab is on.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 10);
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 13);
     });
 
     it('offers the Explore options page only while that lab is on', () => {
@@ -238,7 +264,7 @@ describe('SettingsSearchService', () => {
         );
 
         TestBed.resetTestingModule();
-        const on = setup(DESKTOP, false, false, true).service;
+        const on = setup(DESKTOP, false, 'unsupported', true).service;
         expect(on.visibleSections().map(({ id }) => id)).toContain('explore');
         expect(on.visibleEntries().map(({ id }) => id)).toEqual(
             expect.arrayContaining([

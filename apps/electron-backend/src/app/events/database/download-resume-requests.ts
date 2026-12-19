@@ -10,13 +10,16 @@ import { sanitizeFilename, createFileName } from './download-request-options';
 import { assertDownloadMediaFile } from './download-media-file';
 import { resolveStoredDownloadHeaders } from './download-request-headers';
 import { enqueueDownload, hasRuntimeDownload } from './download-runtime';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 export async function retryDownloadRequest(
     downloadId: number,
     downloadFolder: string,
     authorizer: DownloadDirectoryAuthorizer
 ): Promise<{ success: boolean; error?: string }> {
-    console.log('[Downloads] Retry download:', downloadId);
+    logger.info('Retry download:', downloadId);
     const db = await getDatabase();
     const existing = await db
         .select()
@@ -102,7 +105,7 @@ export async function resumeDownloadRequest(
     downloadFolder: string,
     authorizer: DownloadDirectoryAuthorizer
 ): Promise<{ success: boolean; error?: string }> {
-    console.log('[Downloads] Resume download:', downloadId);
+    logger.info('Resume download:', downloadId);
     const db = await getDatabase();
     const existing = await db
         .select()

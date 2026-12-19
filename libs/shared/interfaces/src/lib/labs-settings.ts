@@ -83,7 +83,9 @@ function normalizeExploreLabOptions(value: unknown): ExploreLabOptions {
     const options = isRecord(value) ? value : {};
     const maxLinks = options['maxLinks'];
     return {
-        maxLinks: EXPLORE_MAX_LINKS_OPTIONS.includes(maxLinks as ExploreMaxLinks)
+        maxLinks: EXPLORE_MAX_LINKS_OPTIONS.includes(
+            maxLinks as ExploreMaxLinks
+        )
             ? (maxLinks as ExploreMaxLinks)
             : DEFAULT_EXPLORE_LAB_OPTIONS.maxLinks,
         availableOnly: options['availableOnly'] === true,

@@ -19,14 +19,12 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgArchiveDownloadService,
     EpgArchiveCopyService,
-    EpgListViewComponent,
-    EpgTimelineComponent,
 } from '@iptvnator/ui/epg';
 import {
     type PlaybackFallbackRequest,
@@ -48,6 +46,7 @@ import {
     sampleChannel,
     playlist,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGridListComponent,
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
@@ -249,8 +248,6 @@ describe('LiveStreamLayoutComponent', () => {
                 remove: {
                     imports: [
                         EpgArchiveCopyService,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -270,6 +267,7 @@ describe('LiveStreamLayoutComponent', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
@@ -375,7 +373,7 @@ describe('LiveStreamLayoutComponent', () => {
         component.playLive(sampleChannel);
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         const timeline = fixture.debugElement.query(
             By.directive(StubEpgTimelineComponent)
         );
@@ -396,14 +394,14 @@ describe('LiveStreamLayoutComponent', () => {
         );
         timeline.componentInstance.collapsedChange.emit(true);
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'collapsed'
         );
 
         timeline.componentInstance.collapsedChange.emit(false);
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(false);
+        expect(component.epgPanel.isCollapsed()).toBe(false);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'expanded'
         );

@@ -21,25 +21,26 @@
     margin: 0;
     display: inline-flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--app-space-2);
     font-size: var(--app-text-xl); // 18px — matches Netflix rail-title scale
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.012em;
-    color: var(--app-heading-color, #1a1d23);
+    color: var(--app-heading-color);
 }
 
 .rail__see-all {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 4px 8px 4px 10px;
+    gap: var(--app-space-0-5);
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-1)
+        var(--app-space-2-5);
     border-radius: 999px;
     font-size: var(--app-text-xs);
     font-weight: 500;
     line-height: 1;
     letter-spacing: 0.005em;
-    color: var(--app-muted-color, #8891a4);
+    color: var(--app-muted-color);
     text-decoration: none;
     transition:
         color 0.15s ease,
@@ -53,10 +54,10 @@
     }
 
     &:hover {
-        color: var(--app-selection-color, #2f7bff);
+        color: var(--app-selection-text-color);
         background: color-mix(
             in srgb,
-            var(--app-selection-color, #2f7bff) 12%,
+            var(--app-selection-color) 12%,
             transparent
         );
 
@@ -95,7 +96,7 @@
         left: calc(-1 * var(--rail-bleed));
         background: linear-gradient(
             to right,
-            var(--app-content-bg, #161a22) 0%,
+            var(--app-content-bg) 0%,
             transparent 100%
         );
     }
@@ -104,7 +105,7 @@
         right: calc(-1 * var(--rail-bleed));
         background: linear-gradient(
             to left,
-            var(--app-content-bg, #161a22) 0%,
+            var(--app-content-bg) 0%,
             transparent 100%
         );
     }
@@ -156,7 +157,7 @@
         }
 
         .rail__card-title {
-            color: var(--app-selection-color, #2f7bff);
+            color: var(--app-selection-color);
         }
     }
 }
@@ -174,7 +175,7 @@
 
 .rail__art {
     @include geometry.art-frame;
-    background: var(--app-widget-bg, #1e2330);
+    background: var(--app-widget-bg);
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
     transition: box-shadow 0.2s ease;
 
@@ -198,13 +199,13 @@
             var(--app-selection-surface, rgba(120, 173, 255, 0.18)) 0%,
             transparent 55%
         ),
-        var(--app-widget-bg, #1e2330);
+        var(--app-widget-bg);
 
     mat-icon {
         font-size: 44px;
         width: 44px;
         height: 44px;
-        color: var(--app-selection-color, #78adff);
+        color: var(--app-selection-color);
         opacity: 0.55;
     }
 }
@@ -303,7 +304,7 @@
 .rail__card-title {
     @include geometry.card-title-type;
     font-weight: 600;
-    color: var(--app-heading-color, #1a1d23);
+    color: var(--app-heading-color);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -320,14 +321,14 @@
     font-size: var(--app-text-2xs);
     font-weight: 700;
     line-height: 1;
-    padding: 2px 6px;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 4px;
     background: color-mix(
         in srgb,
-        var(--app-selection-color, #2f86ff) 14%,
+        var(--app-selection-color) 14%,
         transparent
     );
-    color: var(--app-selection-color, #2f86ff);
+    color: var(--app-selection-text-color);
     letter-spacing: 0.02em;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -342,13 +343,13 @@
     font-size: var(--app-text-2xs);
     font-weight: 700;
     line-height: 1;
-    padding: 2px 6px;
+    padding: var(--app-space-0-5) var(--app-space-1-5);
     border-radius: 4px;
     background: var(
         --app-expiry-warn-surface,
         color-mix(in srgb, #d97706 16%, transparent)
     );
-    color: var(--app-status-expiry, #8a5300);
+    color: var(--app-status-expiry);
     letter-spacing: 0.02em;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -359,7 +360,7 @@
         --app-expiry-expired-surface,
         color-mix(in srgb, #f44336 14%, transparent)
     );
-    color: var(--app-expiry-expired-text, #b3261e);
+    color: var(--app-expiry-expired-text);
 }
 
 // "12 min left" beside the episode chip: same tone as the subtitle, but it
@@ -369,7 +370,7 @@
     flex: 0 1 auto;
     min-width: 0;
     font-weight: 500;
-    color: var(--app-muted-color, #8891a4);
+    color: var(--app-muted-color);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -381,7 +382,7 @@
     flex: 1 1 auto;
     min-width: 0;
     font-weight: 500;
-    color: var(--app-muted-color, #8891a4);
+    color: var(--app-muted-color);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -403,9 +404,16 @@
     padding: 0;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.72);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    // A denser fill instead of a backdrop blur: every rail had two blurred
+    // chevrons composited over the posters even while hidden.
+    background: rgba(0, 0, 0, 0.8);
+
+    // Kill switch (ui:rail-chevron-blur=legacy): the previous blurred glass.
+    &--legacy-blur {
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
     color: #fff;
     cursor: pointer;
     opacity: 0;
@@ -485,185 +493,21 @@
 }
 
 .rail__card--channel {
-    @include geometry.channel-card-box;
-    background: var(--app-widget-bg, #1e2330);
-    transition:
-        transform 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
+    // The box, hover and contents belong to `app-live-channel-card`.
+    transition: none;
 
     &:hover {
-        transform: translateY(-1px);
-        border-color: var(--app-selection-border, rgba(47, 123, 255, 0.4));
-        box-shadow:
-            0 6px 16px -10px rgba(0, 0, 0, 0.45),
-            0 0 0 1px var(--app-selection-border, rgba(47, 123, 255, 0.3));
-
-        .rail__channel-name {
-            color: var(--app-selection-color, #2f7bff);
-        }
+        transform: none;
     }
 }
 
 .rail__channel-link {
-    @include geometry.channel-stack;
+    display: block;
     color: inherit;
     text-decoration: none;
-    border-radius: inherit;
+    border-radius: var(--rail-radius);
 
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 3px);
     }
-}
-
-.rail__channel-row {
-    @include geometry.channel-row;
-}
-
-.rail__channel-logo {
-    @include geometry.channel-logo-box;
-    background: var(--app-content-bg, #161a22);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-
-    img {
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-        // Drop-shadow gives small logos some lift against the card surface
-        // without the dark wash from the poster-style live treatment.
-        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
-    }
-
-    &--fallback mat-icon {
-        font-size: 22px;
-        width: 22px;
-        height: 22px;
-        color: var(--app-selection-color, #78adff);
-        opacity: 0.7;
-    }
-}
-
-.rail__channel-meta {
-    @include geometry.channel-meta-stack;
-}
-
-.rail__channel-name {
-    @include geometry.channel-name-type;
-    font-weight: 600;
-    color: var(--app-heading-color, #1a1d23);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: color 0.15s ease;
-}
-
-.rail__channel-now {
-    @include geometry.channel-now-type;
-    font-weight: 500;
-    color: var(--app-muted-color, #8891a4);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-height: 1.35em;
-}
-
-// Shown while a portal card's first "now on air" answer is on its way: a
-// quiet shimmer bar in the programme slot, sized like one line of text.
-.rail__channel-now-placeholder {
-    display: inline-block;
-    width: 62%;
-    height: 0.66em;
-    margin-top: 0.3em;
-    border-radius: 4px;
-    vertical-align: top;
-    background: linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--app-muted-color, #8891a4) 18%, transparent) 25%,
-        color-mix(in srgb, var(--app-muted-color, #8891a4) 34%, transparent) 50%,
-        color-mix(in srgb, var(--app-muted-color, #8891a4) 18%, transparent) 75%
-    );
-    background-size: 200% 100%;
-    animation: rail-now-placeholder-shimmer 1.4s ease-in-out infinite;
-
-    @media (prefers-reduced-motion: reduce) {
-        animation: none;
-    }
-}
-
-@keyframes rail-now-placeholder-shimmer {
-    from {
-        background-position: 200% 0;
-    }
-    to {
-        background-position: -200% 0;
-    }
-}
-
-.rail__channel-progress-row {
-    @include geometry.channel-progress-row-box;
-    color: var(--app-muted-color, #8891a4);
-}
-
-.rail__channel-live-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: var(--app-text-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--app-status-live, #ff8f8f);
-    text-transform: uppercase;
-
-    &::before {
-        content: '';
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--app-status-live, #ff8f8f);
-        box-shadow: 0 0 5px var(--app-status-live, #ff8f8f);
-    }
-}
-
-.rail__channel-progress {
-    position: relative;
-    flex: 1;
-    height: 3px;
-    border-radius: 2px;
-    background: color-mix(
-        in srgb,
-        var(--app-on-surface, #e6e1e5) 12%,
-        transparent
-    );
-    overflow: hidden;
-
-    i {
-        display: block;
-        width: 100%;
-        height: 100%;
-        background: var(--app-status-live, #ff8f8f);
-        border-radius: 2px;
-        // A full-width fill slid into place, neither a width nor animated: a
-        // live-EPG tick moves it by under one percent, so an animation was
-        // invisible yet cost a layout pass (width) or a burst of compositor
-        // frames (transform transition) on every tick.
-        transform: translateX(calc(var(--live-progress, 0) * 1% - 100%));
-    }
-
-    &--idle i {
-        // No EPG data yet — keep the bar neutral so it doesn't look like
-        // "0% watched".
-        background: color-mix(
-            in srgb,
-            var(--app-on-surface, #e6e1e5) 18%,
-            transparent
-        );
-    }
-}
-
-.rail__channel-time {
-    flex: 0 0 auto;
-    font-variant-numeric: tabular-nums;
 }

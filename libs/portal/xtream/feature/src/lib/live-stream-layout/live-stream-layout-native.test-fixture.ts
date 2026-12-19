@@ -12,15 +12,13 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgArchiveCopyService,
     EpgArchiveDownloadService,
     EpgGuideComponent,
-    EpgListViewComponent,
-    EpgTimelineComponent,
 } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { GridListComponent } from '@iptvnator/portal/shared/ui';
@@ -40,6 +38,7 @@ import { PortalChannelsListComponent } from '../portal-channels-list/portal-chan
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     playlist,
+    EPG_PANEL_STUB,
     sampleChannel,
     StubEpgTimelineComponent,
     StubGridListComponent,
@@ -267,8 +266,6 @@ export function setupLiveStreamLayoutNativeFixture() {
                 remove: {
                     imports: [
                         EpgGuideComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -289,6 +286,7 @@ export function setupLiveStreamLayoutNativeFixture() {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
     });
 

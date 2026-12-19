@@ -1,3 +1,16 @@
+@if (
+    pageHeading() && !compact() && (channelsLoading() || !showChannelViews())
+) {
+    <!-- The skeleton and the empty state below have no title of their own. -->
+    <h1 class="visually-hidden">
+        {{
+            (activeView() === 'groups'
+                ? 'CHANNELS.GROUPS'
+                : 'CHANNELS.ALL_CHANNELS'
+            ) | translate
+        }}
+    </h1>
+}
 @if (channelsLoading()) {
     <app-channel-list-loading-state
         [view]="activeView()"
@@ -22,9 +35,11 @@
     @switch (activeView()) {
         @case ('all') {
             <app-all-channels-view
-                [channels]="displayedChannels()"
+                [canFavorite]="canFavorite()"
+                [channels]="allViewChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
+                [pageHeading]="pageHeading()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
@@ -37,13 +52,16 @@
                 (channelPlaybackRequested)="onChannelPlaybackRequested($event)"
                 (favoriteToggled)="onFavoriteToggled($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
+                (clearSearchRequested)="onClearSearchRequested()"
             />
         }
         @case ('groups') {
             <app-groups-view
+                [canFavorite]="canFavorite()"
                 [groupedChannels]="groupedChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
+                [pageHeading]="pageHeading()"
                 [compact]="compact()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
@@ -68,18 +86,21 @@
                 (sidebarWidthRequestEnded)="onSidebarWidthRequestEnded($event)"
                 (sidebarToggleRequested)="sidebarToggleRequested.emit()"
                 (selectedGroupChange)="selectedGroupChange.emit($event)"
+                (clearSearchRequested)="onClearSearchRequested()"
             />
         }
         @case ('favorites') {
             @let favorites = favorites$ | async;
             @if (favorites) {
                 <app-favorites-view
+                    [canFavorite]="canFavorite()"
                     [favorites]="favorites"
                     [searchTerm]="workspaceSearchTerm()"
                     [channelEpgMap]="channelEpgMap()"
                     [channelIconMap]="channelIconMap()"
                     [progressTick]="progressTick()"
                     [shouldShowEpg]="shouldShowEpg()"
+                    [itemSize]="itemSize()"
                     [openOnDoubleClick]="openStreamOnDoubleClick()"
                     [activeChannelUrl]="activeChannelUrl()"
                     (channelSelected)="onChannelSelected($event)"
@@ -99,6 +120,7 @@
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
                 [shouldShowEpg]="shouldShowEpg()"
+                [itemSize]="itemSize()"
                 [openOnDoubleClick]="openStreamOnDoubleClick()"
                 [activeChannelUrl]="activeChannelUrl()"
                 (channelSelected)="onChannelSelected($event)"

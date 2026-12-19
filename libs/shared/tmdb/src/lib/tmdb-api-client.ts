@@ -81,7 +81,11 @@ export class TmdbApiClient {
     ): Promise<TmdbMultiSearchResult[]> {
         const response = await this.request<{
             results?: TmdbMultiSearchResult[];
-        }>('/search/multi', { query, language, include_adult: 'false' }, apiKey);
+        }>(
+            '/search/multi',
+            { query, language, include_adult: 'false' },
+            apiKey
+        );
         return response.results ?? [];
     }
 

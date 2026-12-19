@@ -1,3 +1,4 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -171,6 +172,23 @@ describe('source-scoped Xtream favorite storage after opt-out', () => {
                 localStorage.getItem('global-favorites-channel-order-v1')!
             )
         ).toEqual(rows.map((row) => row.uid));
+    });
+    it('keeps a profile reorder away from Default’s saved order and native rows', async () => {
+        const key = 'global-favorites-channel-order-v1';
+        const scope = 'profile:11111111-1111-4111-8111-111111111111';
+        const row = item('synthetic-new', 77);
+        localStorage.setItem(key, '["household"]');
+        try {
+            setActivePersonalScope(scope);
+            await service.reorder([row], { scope: 'all' });
+            expect(localStorage.getItem(key)).toBe('["household"]');
+            expect(
+                JSON.parse(localStorage.getItem(`${key}:${scope}`)!)
+            ).toEqual([row.uid]);
+            expect(reorder).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
     it('keeps other sources in place when reordering one portable playlist', async () => {
         const a = {

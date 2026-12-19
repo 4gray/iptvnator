@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startSourceSyncServer } from './source-sync-test-server';
 import {
+    catalogCardByTitle,
     launchElectronApp,
     closeElectronApp,
     openSources,
@@ -86,11 +87,11 @@ async function movie(
     if (!previousPath && !selectedTitles.has(key))
         selectedTitles.set(
             key,
-            (await cards.first().getAttribute('aria-label'))!
+            (await cards.first().locator('.title, h3').innerText()).trim()
         );
     const title = selectedTitles.get(key)!;
     const card = cards
-        .and(page.getByRole('button', { name: title, exact: true }))
+        .filter({ has: page.getByText(title, { exact: true }) })
         .first();
     if (!selectItem) return card;
     await card.click();
@@ -120,9 +121,7 @@ async function series(
             })
             .first()
             .click();
-    await page
-        .getByRole('button', { name: fixture.title, exact: true })
-        .click();
+    await catalogCardByTitle(page, fixture.title).click();
     await expect(
         page.locator('[data-testid="episode-watched-toggle"]').first()
     ).toBeVisible({ timeout: 25000 });

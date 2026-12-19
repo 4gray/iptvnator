@@ -22,7 +22,9 @@
     cursor: pointer;
     border-radius: var(--app-radius-lg);
     overflow: hidden;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 
     &:hover {
         transform: translateY(-3px);
@@ -108,6 +110,48 @@
     }
 }
 
+// The ⋮ that opens a poster's actions (Favorites, Recently viewed, Watched),
+// the grid counterpart of the dashboard rail's card menu. It shows while the
+// card is hovered or holds focus, and stays while its menu is open; touch
+// screens, which cannot hover, always show it.
+@mixin card-action-trigger {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transition:
+        opacity 120ms ease-out,
+        background-color 120ms ease-out;
+    --mat-icon-button-state-layer-size: 28px;
+
+    &:hover {
+        background: rgba(0, 0, 0, 0.8);
+    }
+
+    &[aria-expanded='true'],
+    &:focus-visible {
+        opacity: 1;
+    }
+
+    mat-icon {
+        color: inherit;
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+    }
+
+    :host-context(.content-card:hover) &,
+    :host-context(.content-card:focus-within) & {
+        opacity: 1;
+    }
+
+    @media (hover: none) {
+        opacity: 1;
+    }
+}
+
 // Hover/focus caption for the posters-only wall (Settings > General >
 // "Show titles under covers" off). Placed inside the poster wrapper, which
 // must be `position: relative` with `overflow: hidden`; the consumer reveals
@@ -172,7 +216,7 @@
 @mixin card-info {
     padding: var(--app-space-2) var(--app-space-2-5);
 
-    h3 {
+    .card-title {
         margin: 0;
         font-size: var(--app-text-sm);
         font-weight: 500;

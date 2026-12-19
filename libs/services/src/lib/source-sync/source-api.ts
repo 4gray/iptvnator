@@ -14,8 +14,7 @@ import {
     invalidateSourceVerification,
     pairedBrowserTokenKey,
 } from './source-connection';
-import { sourceRequestRoute } from './source-request-route';
-export { sourceRequestRoute } from './source-request-route';
+import { sourceRequestRoute } from '@iptvnator/shared/interfaces/source-request-route';
 
 export async function requestSourceServer(
     request: SourceServerRequest
@@ -85,7 +84,17 @@ export async function requestSourceServer(
     if (!connection) throw new Error('SOURCE_SYNC.OFFLINE');
     const route = sourceRequestRoute(request);
     const url = `${connection.apiUrl}${route.path}`;
-    if (request.operation !== 'instance') assertSourceRequestAllowed(url);
+    if (request.operation !== 'instance') {
+        try {
+            assertSourceRequestAllowed(url);
+        } catch (error) {
+            // An outage clears verification without proving an identity change.
+            // Keep the request blocked, but allow a deferred local favorite edit.
+            if (request.operation === 'favorites-context' && !refusal)
+                throw new Error('SOURCE_SYNC.OFFLINE');
+            throw error;
+        }
+    }
     const authorization =
         request.operation === 'instance' ? {} : sourceAuthorization(url);
     let discoveryRefusal: number | undefined;
@@ -148,6 +157,12 @@ export async function requestSourceServer(
                     request.operation === 'tmdb-transfer'))
                 ? undefined
                 : await response.json().catch((error) => {
+                      // Preserve status and let context validation reject malformed bodies.
+                      // A parsing failure is not permission to create an offline namespace.
+                      if (
+                          request.operation === 'favorites-context' &&
+                          (response.status !== 200 || error instanceof SyntaxError)
+                      ) return undefined;
                       // A proxy's HTML or empty 403 is a refusal, not downtime.
                       if (
                           response.status === 403 &&

@@ -13,7 +13,7 @@
 .epg-schedule-notice__popover {
     box-sizing: border-box;
     max-width: min(300px, calc(100vw - 24px));
-    padding: 10px 12px;
+    padding: var(--app-space-2-5) var(--app-space-3);
     border: 1px solid var(--app-line-strong);
     border-radius: controls.$radius;
     background: var(--app-widget-bg);

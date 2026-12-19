@@ -11,7 +11,6 @@ import {
     viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -61,23 +60,19 @@ import {
     buildWatchedEpisodePosition,
     resolveEpisodeInfo,
 } from './season-watch-toggle.util';
+import {
+    type SeasonRandomEpisodeState,
+    createSeasonRandomEpisodeState,
+} from './season-random-episode.state';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
-
-const EPISODE_VIEW_MODE_KEY = 'iptvnator_episode_view_mode';
-
-export type EpisodeViewMode = 'grid' | 'list';
-
-/** The viewer's saved list/grid choice for episodes; list by default. */
-export function readSavedEpisodeViewMode(): EpisodeViewMode {
-    try {
-        return localStorage.getItem(EPISODE_VIEW_MODE_KEY) === 'grid'
-            ? 'grid'
-            : 'list';
-    } catch {
-        return 'list';
-    }
-}
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
+import {
+    readSavedEpisodeViewMode,
+    saveEpisodeViewMode,
+    type EpisodeViewMode,
+} from './episode-view-mode';
+import { EpisodeViewToggleComponent } from './episode-view-toggle.component';
 
 @Component({
     selector: 'app-season-container',
@@ -92,9 +87,9 @@ export function readSavedEpisodeViewMode(): EpisodeViewMode {
         EpisodeSkeletonComponent,
         ExpandableTextComponent,
         MatButtonModule,
-        MatButtonToggleModule,
         MatIcon,
         MatTooltipModule,
+        EpisodeViewToggleComponent,
         SeasonTabsComponent,
         TranslateModule,
     ],
@@ -107,6 +102,7 @@ export class SeasonContainerComponent implements OnInit {
     private readonly logger = createLogger('SeasonContainer');
     /** Auto-select + `seasonSelected` emission; wired in the constructor. */
     private readonly autoSelect: SeasonAutoSelectState;
+    readonly randomEpisode: SeasonRandomEpisodeState;
     readonly downloadPresenter = inject(SeasonDownloadPresenter);
     readonly watchPresenter = inject(SeasonWatchPresenter);
 
@@ -353,6 +349,8 @@ export class SeasonContainerComponent implements OnInit {
             emitSeasonSelected: (seasonKey) =>
                 this.seasonSelected.emit(seasonKey),
         });
+
+        this.randomEpisode = createSeasonRandomEpisodeState(this);
     }
 
     ngOnInit() {
@@ -361,7 +359,7 @@ export class SeasonContainerComponent implements OnInit {
 
     setViewMode(mode: EpisodeViewMode) {
         this.viewMode.set(mode);
-        localStorage.setItem(EPISODE_VIEW_MODE_KEY, mode);
+        saveEpisodeViewMode(mode);
     }
 
     hasSeasons(): boolean {
@@ -396,15 +394,25 @@ export class SeasonContainerComponent implements OnInit {
             const target = this.host.nativeElement.querySelector(
                 `[data-episode-id="${this.playingEpisodeId()}"]`
             );
-            target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            target?.scrollIntoView({
+                block: 'center',
+                behavior: smoothScrollBehavior(),
+            });
         });
     }
 
     selectEpisode(episode: XtreamSerieEpisode) {
+        this.randomEpisode.cancel();
         this.episodeClicked.emit(episode);
     }
 
+    /** The host accepts newer playback: a shuffle still waiting yields. */
+    cancelRandomEpisode() {
+        this.randomEpisode.cancel();
+    }
+
     restartEpisode(episode: XtreamSerieEpisode) {
+        this.randomEpisode.cancel();
         this.episodeRestartRequested.emit(episode);
     }
 

@@ -102,6 +102,12 @@ test.describe('Electron Catalog Sorting', () => {
             request,
             xtreamCredentials
         );
+        const expectedVodProviderOrder = vodFixture.items
+            .map(getXtreamTitle)
+            .slice(0, visibleComparisonSize);
+        const expectedSeriesProviderOrder = seriesFixture.items
+            .map(getXtreamTitle)
+            .slice(0, visibleComparisonSize);
         const expectedVodDateDesc = [...vodFixture.items]
             .sort(
                 (left, right) =>
@@ -141,10 +147,28 @@ test.describe('Electron Catalog Sorting', () => {
                 vodFixture.categoryName
             );
             await expectVisibleGridTitles(app.mainWindow, expectedVodDateDesc);
+            expect(expectedVodProviderOrder).not.toEqual(expectedVodDateDesc);
+            await app.mainWindow
+                .getByRole('button', { name: 'Refine', exact: true })
+                .click();
+            const providerOrder = app.mainWindow.getByRole('menuitemradio', {
+                name: 'Provider order',
+                exact: true,
+            });
+            await expect(providerOrder).toBeVisible();
+            await test.info().attach('xtream-catalog-sort-menu', {
+                body: await app.mainWindow.screenshot(),
+                contentType: 'image/png',
+            });
+            await providerOrder.click();
+            await expectVisibleGridTitles(
+                app.mainWindow,
+                expectedVodProviderOrder
+            );
 
             await setContentSortMode(
                 app.mainWindow,
-                'Date Added (Oldest First)'
+                'Date added (oldest first)'
             );
             await expectVisibleGridTitles(app.mainWindow, expectedVodDateAsc);
 
@@ -165,6 +189,12 @@ test.describe('Electron Catalog Sorting', () => {
                 expectedSeriesNameAsc
             );
 
+            await setContentSortMode(app.mainWindow, 'Provider order');
+            await expectVisibleGridTitles(
+                app.mainWindow,
+                expectedSeriesProviderOrder
+            );
+
             await openWorkspaceSection(app.mainWindow, 'Live TV');
             await openWorkspaceSection(app.mainWindow, 'Series');
             await clickCategoryByNameExact(
@@ -173,20 +203,26 @@ test.describe('Electron Catalog Sorting', () => {
             );
             await expectVisibleGridTitles(
                 app.mainWindow,
-                expectedSeriesNameAsc
+                expectedSeriesProviderOrder
             );
         } finally {
             await closeElectronApp(app);
         }
     });
 
-    test('offers Stalker movie watch refinement without local catalog sorting', async ({
+    test('offers Stalker portal sort orders and movie watch refinement', async ({
         dataDir,
         request,
     }) => {
         await resetMockServers(request, ['stalker']);
         const app = await launchElectronApp(dataDir);
         const page = app.mainWindow;
+        const portalSortOrders = [
+            'Date added (latest first)',
+            'Provider order',
+            'Name A-Z',
+        ];
+        const sortRows = () => page.getByRole('menuitemradio');
 
         try {
             await addStalkerPortal(page);
@@ -201,13 +237,14 @@ test.describe('Electron Catalog Sorting', () => {
                 page.getByRole('button', { name: 'Sort channels' })
             ).toHaveCount(0);
             await refine.click();
+            // Portals sort on the server: only the orders they know.
+            await expect(sortRows()).toContainText(portalSortOrders);
             const checkbox = page.getByRole('menuitemcheckbox', {
                 name: 'Hide watched',
                 exact: true,
             });
             await expect(checkbox).toBeEnabled();
             await expect(checkbox).toHaveAttribute('aria-checked', 'false');
-            await expect(page.getByRole('menuitemradio')).toHaveCount(0);
             await expect(
                 page.locator('.refine-rating-trigger, .refine-watch-trigger')
             ).toHaveCount(0);
@@ -219,9 +256,23 @@ test.describe('Electron Catalog Sorting', () => {
                 })
             ).toBeVisible();
 
+            await refine.click();
+            await sortRows().filter({ hasText: 'Name A-Z' }).click();
+            await expect(page.locator('.sort-refinement-chip')).toContainText(
+                'Name A-Z'
+            );
+
+            // Series share the order; hide watched stays a Movies refinement.
             await openWorkspaceSection(page, 'Series');
             await expectPathname(page, /\/series$/);
-            await expect(refine).toHaveCount(0);
+            await expect(refine).toBeVisible();
+            await expect(page.locator('.sort-refinement-chip')).toContainText(
+                'Name A-Z'
+            );
+            await refine.click();
+            await expect(sortRows()).toContainText(portalSortOrders);
+            await expect(checkbox).toHaveCount(0);
+            await page.keyboard.press('Escape');
 
             await openWorkspaceSection(page, 'Movies');
             await expectPathname(page, /\/vod$/);
@@ -234,7 +285,9 @@ test.describe('Electron Catalog Sorting', () => {
             ).toBeVisible();
             await refine.click();
             await expect(checkbox).toHaveAttribute('aria-checked', 'true');
-            await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+            await expect(
+                sortRows().filter({ hasText: 'Name A-Z' })
+            ).toHaveAttribute('aria-checked', 'true');
         } finally {
             await closeElectronApp(app);
         }
@@ -397,8 +450,9 @@ async function setLiveSortMode(
 async function setContentSortMode(
     page: Page,
     label:
-        | 'Date Added (Latest First)'
-        | 'Date Added (Oldest First)'
+        | 'Date added (latest first)'
+        | 'Date added (oldest first)'
+        | 'Provider order'
         | 'Name A-Z'
         | 'Name Z-A'
 ): Promise<void> {

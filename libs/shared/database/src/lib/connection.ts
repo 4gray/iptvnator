@@ -7,6 +7,16 @@ import {
     ensurePlaylistsPayloadLast,
     playlistsTableSql,
 } from './playlists-table';
+import { PLAYLIST_PAYLOADS_TABLE_SQL } from './playlist-payloads-table';
+import {
+    M3U_SEARCH_FTS_TABLE_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+    M3U_SEARCH_INDEX_TRIGGERS_SQL,
+} from './m3u-search-index-table';
+import {
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+} from './playlist-document-meta-table';
 import {
     ensureDurableFavorites,
     favoritesTableSql,
@@ -33,15 +43,25 @@ import Database from 'better-sqlite3';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import {
+    createLogger,
     redactSensitiveData,
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
 import * as schema from './schema';
+import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
+import {
+    registerEpgChannelKeyFoldFunction,
+    registerEpgTimestampFunction,
+} from './epg-time';
 
-export type DatabaseInstance = BetterSQLite3Database<typeof schema>;
+const logger = createLogger('DB');
+
+export type DatabaseInstance = BetterSQLite3Database<typeof schema> & {
+    $client: Database.Database;
+};
 
 const TRACE_ENV_TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
@@ -77,10 +97,12 @@ function isSqlTraceEnabled(): boolean {
 
 function traceSql(scope: string, message: string, payload?: unknown): void {
     if (payload === undefined) {
+        // eslint-disable-next-line no-console -- opt-in trace sink: E2E and CDP tooling parse the bare `[IPTVnator Trace]` line; the payload is redacted below
         console.log(`[IPTVnator Trace][${scope}] ${message}`);
         return;
     }
 
+    // eslint-disable-next-line no-console -- opt-in trace sink, see above
     console.log(
         `[IPTVnator Trace][${scope}] ${message} ${JSON.stringify(
             redactSensitiveData(payload)
@@ -146,6 +168,12 @@ const RECORDINGS_INDEX_STATEMENTS = [
 
 const CREATE_TABLE_STATEMENTS = [
     playlistsTableSql('playlists'),
+    PLAYLIST_PAYLOADS_TABLE_SQL,
+    PLAYLIST_DOCUMENT_META_TABLE_SQL,
+    ...PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
+    M3U_SEARCH_INDEX_TABLE_SQL,
+    M3U_SEARCH_FTS_TABLE_SQL,
+    ...M3U_SEARCH_INDEX_TRIGGERS_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,
@@ -169,6 +197,7 @@ const CREATE_TABLE_STATEMENTS = [
       title TEXT NOT NULL,
       rating TEXT,
       added TEXT,
+      catalog_added INTEGER,
       poster_url TEXT,
       backdrop_url TEXT,
       tmdb_id INTEGER,
@@ -240,6 +269,17 @@ const CREATE_TABLE_STATEMENTS = [
       FOREIGN KEY (channel_id) REFERENCES epg_channels(id) ON DELETE CASCADE
   )`,
     `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_source ON epg_channel_sources(source_url)`,
+    `CREATE TABLE IF NOT EXISTS epg_channel_names (
+      channel_id TEXT NOT NULL,
+      source_url TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      PRIMARY KEY (channel_id, source_url, display_name),
+      FOREIGN KEY (channel_id, source_url)
+        REFERENCES epg_channel_sources(channel_id, source_url) ON DELETE CASCADE
+  )`,
+    `CREATE INDEX IF NOT EXISTS idx_epg_channel_names_source ON epg_channel_names(source_url)`,
+    `CREATE INDEX IF NOT EXISTS idx_epg_channel_names_display_name ON epg_channel_names(display_name)`,
+    `CREATE INDEX IF NOT EXISTS idx_epg_channel_sources_name ON epg_channel_sources(display_name, source_url)`,
     `CREATE TABLE IF NOT EXISTS epg_programs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       channel_id TEXT NOT NULL,
@@ -261,29 +301,6 @@ const CREATE_TABLE_STATEMENTS = [
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_start ON epg_programs(start)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_stop ON epg_programs(stop)`,
     `CREATE INDEX IF NOT EXISTS idx_epg_programs_time_range ON epg_programs(channel_id, start, stop)`,
-    // FTS5 virtual table for full-text search on EPG programs
-    `CREATE VIRTUAL TABLE IF NOT EXISTS epg_programs_fts USING fts5(
-      title,
-      description,
-      category,
-      content='epg_programs',
-      content_rowid='id'
-  )`,
-    // Triggers to keep FTS index in sync with epg_programs table
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_ai AFTER INSERT ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_ad AFTER DELETE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-  END`,
-    `CREATE TRIGGER IF NOT EXISTS epg_programs_au AFTER UPDATE ON epg_programs BEGIN
-      INSERT INTO epg_programs_fts(epg_programs_fts, rowid, title, description, category)
-      VALUES ('delete', old.id, old.title, old.description, old.category);
-      INSERT INTO epg_programs_fts(rowid, title, description, category)
-      VALUES (new.id, new.title, new.description, new.category);
-  END`,
     // EPG channel mappings (manual user overrides)
     `CREATE TABLE IF NOT EXISTS epg_channel_mappings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -376,6 +393,7 @@ const COLUMN_MIGRATION_STATEMENTS = [
     `ALTER TABLE content ADD COLUMN tmdb_id INTEGER`,
     `ALTER TABLE content ADD COLUMN release_year INTEGER`,
     `ALTER TABLE content ADD COLUMN original_title TEXT`,
+    `ALTER TABLE content ADD COLUMN catalog_added INTEGER`,
     // v1.7.1: Scope XMLTV programs to their source URL for playlist-local EPG lookup
     `ALTER TABLE epg_programs ADD COLUMN source_url TEXT`,
     // Preserve writer order independently of wall-clock precision or changes.
@@ -421,6 +439,7 @@ export const __databaseConnectionTestHooks = {
     backfillEpgProgramSourceUrls,
     cleanupLegacyTmdbSearchCache,
     runMigrations,
+    dropEpgProgrammeFts,
     traceSqlStatement,
 } as const;
 
@@ -637,7 +656,7 @@ function normalizeXtreamContentAddedEpochs(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `Xtream added timestamp normalization failed (continuing): ${message}`
         );
     }
@@ -708,7 +727,7 @@ function backfillEpgProgramSourceUrls(sqliteDb: Database.Database): void {
                 ? String((error as { message?: unknown }).message ?? error)
                 : String(error);
 
-        console.warn(
+        logger.warn(
             `EPG program source URL backfill failed (continuing): ${message}`
         );
     }
@@ -735,7 +754,7 @@ function runMigrationStatements(
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Migration failed (continuing): ${compactStmt} :: ${message}`
             );
         }
@@ -764,11 +783,11 @@ function widenTmdbMetadataMediaTypeCheck(sqliteDb: Database.Database): void {
             sqliteDb.prepare(TMDB_METADATA_INDEX_SQL).run();
         });
         rebuild();
-        console.log(
-            '[DB] Rebuilt tmdb_metadata cache with widened media_type CHECK'
+        logger.info(
+            'Rebuilt tmdb_metadata cache with widened media_type CHECK'
         );
     } catch (error) {
-        console.warn('[DB] tmdb_metadata CHECK widening failed:', error);
+        logger.warn('tmdb_metadata CHECK widening failed:', error);
     }
 }
 
@@ -853,7 +872,7 @@ function cleanupLegacyTmdbSearchCache(sqliteDb: Database.Database): void {
                     ? String((error as { message?: unknown }).message ?? error)
                     : String(error);
 
-            console.warn(
+            logger.warn(
                 `Legacy TMDB search cache cleanup failed (continuing): ${message}`
             );
         }
@@ -977,9 +996,9 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
         });
 
         rebuild();
-        console.log('[DB] Rebuilt downloads table with local ownership schema');
+        logger.info('Rebuilt downloads table with local ownership schema');
     } catch (error) {
-        console.warn('[DB] downloads ownership migration failed:', error);
+        logger.warn('downloads ownership migration failed:', error);
     }
 }
 
@@ -1001,9 +1020,48 @@ function prepareContentTitleFtsAtStartup(sqliteDb: Database.Database): void {
 }
 
 /**
+ * Earlier releases kept `epg_programs_fts` current through three triggers, but no
+ * query ever read it: programme search matches substrings with LIKE. The
+ * triggers were more than half of every EPG publication's write-lock time.
+ * One transaction, so a database never keeps a trigger without its table; a
+ * failure (another writer holding the lock) leaves both for the next start.
+ * Dropping 1.5 million indexed programmes took 30 ms: the pages go to the
+ * freelist and the next import reuses them.
+ */
+function dropEpgProgrammeFts(sqliteDb: Database.Database): void {
+    try {
+        const leftovers = sqliteDb
+            .prepare(
+                `SELECT type, name FROM sqlite_master
+                 WHERE (type = 'table' AND name = 'epg_programs_fts')
+                    OR (type = 'trigger' AND name IN
+                        ('epg_programs_ai', 'epg_programs_ad', 'epg_programs_au'))`
+            )
+            .all() as { type: string; name: string }[];
+        if (leftovers.length === 0) return;
+        sqliteDb
+            .transaction(() => {
+                // Triggers first: one left without its table fails every
+                // programme write.
+                for (const { type, name } of leftovers) {
+                    if (type === 'trigger')
+                        sqliteDb
+                            .prepare(`DROP TRIGGER IF EXISTS ${name}`)
+                            .run();
+                }
+                sqliteDb.prepare('DROP TABLE IF EXISTS epg_programs_fts').run();
+            })
+            .immediate();
+    } catch (error) {
+        logger.warn('Dropping the unused EPG programme index failed:', error);
+    }
+}
+
+/**
  * Run migrations that may fail if already applied
  */
 function runMigrations(sqliteDb: Database.Database): void {
+    dropEpgProgrammeFts(sqliteDb);
     widenTmdbMetadataMediaTypeCheck(sqliteDb);
     cleanupLegacyTmdbSearchCache(sqliteDb);
     ensureDownloadsPauseResumeSchema(sqliteDb);
@@ -1050,6 +1108,8 @@ export async function initDatabase(
                 : undefined,
         });
         notifyDatabaseConnectionOpened(sqlite);
+        registerEpgTimestampFunction(sqlite);
+        registerEpgChannelKeyFoldFunction(sqlite);
 
         if (isSqlTraceEnabled()) {
             traceSql('sql-main', 'open', {
@@ -1075,6 +1135,7 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
+            prepareSmallEpgStartSearchIndex(sqlite);
         }
 
         const database = drizzle(sqlite, { schema });

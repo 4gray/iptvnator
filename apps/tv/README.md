@@ -62,6 +62,17 @@ locally built `.ipk` package. The TV application has its own package version,
 declared in [`public/appinfo.json`](public/appinfo.json), independently of the
 desktop app.
 
+IPTVnator runs on LG webOS without root. Choose the installation method that
+matches your TV. You are responsible for changes to your device and for the
+packages you install. Use only software and repositories you trust.
+
+- **Standard LG TV** — follow steps 2–4 below to use LG Developer Mode.
+- **Already-rooted LG with Homebrew Channel** — build the same IPK in step 2,
+  then skip steps 3–4 and follow [Install with Homebrew Channel](#install-with-homebrew-channel).
+  webOS Brew warns that installing LG's Developer Mode app on a rooted TV
+  can break the setup and may require a factory reset.
+  [webOS Brew setup guidance](https://www.webosbrew.org/pages/sdk-configuration.html)
+
 ### 1. Optional: prepare the backend
 
 Skip this step unless you want phone setup, the server source library, or
@@ -149,6 +160,39 @@ pnpm exec ares-install --device living-room-tv dist/tv-package/com.iptvnator.tv.
 pnpm exec ares-launch --device living-room-tv com.iptvnator.tv.prototype
 ```
 
+Developer Mode has a session timer. Use **EXTEND** in LG's Developer Mode app
+before it expires; LG removes developer-installed apps when Developer Mode is
+disabled. See the LG guide above for the session lifecycle.
+
+### Install with Homebrew Channel
+
+This optional route assumes Homebrew Channel is already installed on a rooted
+LG. The TV can download the build directly from your computer over the local
+network, without SSH or a NAS.
+
+1. [Start a temporary repository](../../docs/development/tv-development.md#temporary-homebrew-channel-repository)
+   on the computer where you built the IPK. Keep the terminal open.
+2. On the TV, open **Homebrew Channel → Settings → Add repository**, enter the
+   printed URL ending in `/repo.json` and confirm. Return to the app list.
+3. Open **IPTVnator TV** and choose **Install** or **Update**. If **Update** is
+   greyed out because the package version is the same, press **5** on the
+   remote while viewing the app details, then choose **Reinstall**.
+4. Wait for installation to finish, then choose **Launch**. After verification,
+   remove the temporary URL in Homebrew Channel settings and stop the server
+   with Ctrl+C.
+
+If your computer already has authorized SSH access to the TV, you can skip
+the repository and install the IPK directly with
+[webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop).
+Choose the rooted TV connection, select **Apps → Install** and open the IPK.
+
+### Verify the build and connect your sources
+
+Open **Settings → About** in IPTVnator TV. For a build from a clean Git checkout,
+compare **Revision** with the first 12 characters of `git rev-parse HEAD` in
+the checkout used for the build. Different commits can share a TV app version.
+**Built · UTC** shows the build time.
+
 On first launch, add your sources under **Sources**. Leave the backend URL empty
 to connect from the TV itself. To use a home server, choose **Find backend** or
 enter the backend URL and access token under **Sources** or
@@ -156,10 +200,6 @@ enter the backend URL and access token under **Sources** or
 limited set of local addresses and ports; manual entry remains available for
 custom deployments. **Stop using home server** returns saved sources to
 connecting from the TV.
-
-Developer Mode has a session timer. Use **EXTEND** in LG's Developer Mode app
-before it expires; LG removes developer-installed apps when Developer Mode is
-disabled. See the LG guide above for the session lifecycle.
 
 ## Add playlists from your phone
 
@@ -196,7 +236,7 @@ separate address or token:
 | M3U URLs and uploaded/pasted M3U content, Xtream and Stalker source definitions | Read from the connected server library.                  |
 | Source edits and removals made in the PWA                                       | Applied to linked TV entries on refresh.                 |
 | A source entered locally on the TV                                              | Uploaded only when you select **Copy source to server**. |
-| Favorites, watch history and resume positions                                   | Stay local to the TV; not synchronized across devices.   |
+| Favorites, watch history and resume positions                                   | Favorites optionally sync with the server’s Default profile; history and resume stay local. |
 | TV settings and TMDB preferences                                                | Stay local to the TV.                                    |
 
 Sources refresh on launch, when returning to the app and every minute while

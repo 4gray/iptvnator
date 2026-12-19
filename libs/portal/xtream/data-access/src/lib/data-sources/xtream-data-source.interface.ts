@@ -57,6 +57,8 @@ export interface XtreamPlaylistData {
     name: string;
     title?: string; // Alias for name, used in some templates
     updateDate?: number;
+    /** When the source was added (ISO); the catalog date until a refresh. */
+    importDate?: string;
     serverUrl: string;
     username: string;
     password: string;
@@ -80,6 +82,7 @@ export interface XtreamContentItem {
     title: string;
     rating: string;
     added: string;
+    catalog_added?: number | null;
     poster_url: string;
     backdrop_url?: string | null;
     tmdb_id?: number | null;

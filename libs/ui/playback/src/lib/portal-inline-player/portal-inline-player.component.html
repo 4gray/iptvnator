@@ -9,14 +9,14 @@
                     <div class="player-shell__eyebrow">
                         {{ 'PORTALS.NOW_PLAYING' | translate }}
                     </div>
-                    <h3 class="player-shell__title" [matTooltip]="title()">
+                    <h1 class="player-shell__title" [matTooltip]="title()">
                         {{ title() }}
                         @if (episodeMetadataText(); as episodeText) {
                             <span class="player-shell__episode-meta">
                                 · {{ episodeText }}
                             </span>
                         }
-                    </h3>
+                    </h1>
                 </div>
                 <div class="player-shell__actions">
                     @if (allSources().length > 1) {

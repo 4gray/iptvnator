@@ -1,3 +1,4 @@
+import { VIDEO_FIT_MODES } from './video-fit';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -8,16 +9,18 @@ import {
     inject,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ANDROID_EXTERNAL_ACTION } from './android-external-action';
 import type { ControlsMenuSelection } from './controls-menu-selection';
 import type { ControlsSettings } from './controls-settings';
 import type { ControlsSubtitleSettings } from './controls-subtitle-settings';
 import type { PlayerController } from './player-controls.model';
+import { changedPictureEntries } from './picture-adjustments-format';
+import { PlayerPictureSettingsComponent } from './player-picture-settings.component';
 import {
     SettingsRadioDirective,
     SettingsRadioGroupDirective,
@@ -48,6 +51,7 @@ let nextPanelId = 0;
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
+        PlayerPictureSettingsComponent,
         SettingsRadioDirective,
         SettingsRadioGroupDirective,
         TranslatePipe,
@@ -68,9 +72,6 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
         inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     /** Several players can be mounted at once: heading ids stay unique. */
     private readonly idPrefix = `player-settings-${nextPanelId++}`;
-    readonly androidExternal = inject(ANDROID_EXTERNAL_ACTION, {
-        optional: true,
-    });
     readonly controller = input.required<PlayerController>();
     readonly settings = input.required<ControlsSettings>();
     readonly selection = input.required<ControlsMenuSelection>();
@@ -84,6 +85,16 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
     readonly groups = computed(() => this.settings().groups());
     readonly defaultAspect = computed(() => this.settings().defaultAspect());
 
+    /** The "Color and brightness" sub-view replaces the groups while open. */
+    private readonly pictureRequested = signal(false);
+    readonly pictureOpen = computed(
+        () => this.pictureRequested() && this.groups().picture
+    );
+    readonly pictureSummary = computed(() =>
+        changedPictureEntries(this.state().picture)
+    );
+
+    readonly videoFitModes = VIDEO_FIT_MODES;
     readonly subtitleSizePresets = SUBTITLE_SIZE_PRESETS;
     readonly subtitleColorPresets = SUBTITLE_COLOR_PRESETS;
     readonly subtitleDelayStep = SUBTITLE_DELAY_STEP_SECONDS;
@@ -148,9 +159,31 @@ export class PlayerSettingsPanelComponent implements OnDestroy {
         );
     }
 
+    /** Keeps keyboard focus inside the panel when the view switches. */
+    private focusAfterRender(selector: string): void {
+        if (!this.host.contains(document.activeElement)) {
+            return;
+        }
+        requestAnimationFrame(() =>
+            this.host
+                .querySelector<HTMLElement>(selector)
+                ?.focus({ preventScroll: true })
+        );
+    }
+
     /** The id of a heading that names the dialog or one of its groups. */
     headingId(name: string): string {
         return `${this.idPrefix}-${name}`;
+    }
+
+    openPicture(): void {
+        this.pictureRequested.set(true);
+        this.focusAfterRender('.player-picture__slider');
+    }
+
+    closePicture(): void {
+        this.pictureRequested.set(false);
+        this.focusAfterRender('.player-settings__drill');
     }
 
     loadExternalSubtitle(): void {

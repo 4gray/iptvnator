@@ -224,7 +224,14 @@ public class SettingsActivity extends Activity {
 
         ((TextView) findViewById(R.id.diagnostics)).setText(diagnostics());
         updateConnectionActions();
-        if (tvDevice) done.requestFocus();
+        if (tvDevice) {
+            if (PhoneSection.fromKey(getIntent().getStringExtra(EXTRA_PHONE_SECTION)) == PhoneSection.PLAYBACK) {
+                nativePlayback.setFocusableInTouchMode(true);
+                nativePlayback.requestFocus();
+            } else {
+                done.requestFocus();
+            }
+        }
         pairing.open(getIntent());
     }
 

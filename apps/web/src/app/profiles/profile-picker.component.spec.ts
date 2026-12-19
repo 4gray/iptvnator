@@ -5,7 +5,11 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { ParentalLockService } from '@iptvnator/services';
 import { DEFAULT_PROFILE_ID } from '@iptvnator/shared/interfaces/profiles';
-import { ProfilesRuntime } from '../services/profiles-runtime';
+import {
+    ProfileSwitchService,
+    ProfilesRuntime,
+    ProfilesKidsLock,
+} from '@iptvnator/workspace/runtime/data-access';
 import { ProfilePickerComponent } from './profile-picker.component';
 import {
     profilePickedThisSession,
@@ -18,15 +22,23 @@ import {
     KIDS_ID,
     ok,
     PIN_ID,
-} from './profiles.stub';
+} from '@iptvnator/workspace/runtime/data-access/testing';
+
+const kidsLockBuilt = jest.fn(() => ({}));
 
 async function setup(
-    options: { returnUrl?: string | null; parental?: boolean } = {}
+    options: {
+        returnUrl?: string | null;
+        parental?: boolean;
+        hasPin?: boolean;
+        switchFails?: boolean;
+    } = {}
 ) {
     const fake = fakeRuntime();
     const navigateByUrl = jest.fn(async () => true);
     const dialogOpen = jest.fn();
     const confirmPin = jest.fn(async () => options.parental ?? true);
+    const apply = jest.fn(async (_scope: string) => undefined);
     TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot(), ProfilePickerComponent],
         providers: [
@@ -54,7 +66,24 @@ async function setup(
                 },
             },
             { provide: MatDialog, useValue: { open: dialogOpen } },
-            { provide: ParentalLockService, useValue: { confirmPin } },
+            {
+                provide: ParentalLockService,
+                useValue: {
+                    confirmPin,
+                    initialize: async () => undefined,
+                    hasPin: () => options.hasPin ?? true,
+                    forced: () => false,
+                },
+            },
+            { provide: ProfilesKidsLock, useFactory: kidsLockBuilt },
+            options.switchFails
+                ? {
+                      provide: ProfileSwitchService,
+                      useFactory: () => {
+                          throw new Error('Synthetic chunk failure');
+                      },
+                  }
+                : { provide: ProfileSwitchService, useValue: { apply } },
         ],
     });
     const fixture = TestBed.createComponent(ProfilePickerComponent);
@@ -95,6 +124,7 @@ async function setup(
         navigateByUrl,
         dialogOpen,
         confirmPin,
+        apply,
     };
 }
 
@@ -112,6 +142,12 @@ describe('ProfilePickerComponent', () => {
     beforeEach(() => {
         localStorage.clear();
         resetProfilePickedForTests();
+    });
+
+    it('builds the kids lock itself, for a direct load that skipped the runtime loader', async () => {
+        kidsLockBuilt.mockClear();
+        await setup();
+        expect(kidsLockBuilt).toHaveBeenCalledTimes(1);
     });
 
     it('renders one button per profile in order, with kids and PIN marks', async () => {
@@ -160,7 +196,11 @@ describe('ProfilePickerComponent', () => {
                 { provide: MatDialog, useValue: { open: jest.fn() } },
                 {
                     provide: ParentalLockService,
-                    useValue: { confirmPin: jest.fn() },
+                    useValue: {
+                        confirmPin: jest.fn(),
+                        setForced: jest.fn(),
+                        lock: jest.fn(),
+                    },
                 },
             ],
         });
@@ -196,6 +236,83 @@ describe('ProfilePickerComponent', () => {
         press(tiles()[3], 'Home');
         expect(document.activeElement).toBe(tiles()[0]);
         fixture.nativeElement.remove();
+    });
+
+    it('finishes the switch before it opens the workspace', async () => {
+        const { choose, apply, navigateByUrl, fake } = await setup();
+        let release!: () => void;
+        apply.mockImplementationOnce(
+            () =>
+                new Promise<undefined>(
+                    (resolve) => (release = () => resolve(undefined))
+                )
+        );
+        void choose(ADULT_ID);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(apply).toHaveBeenCalledWith(
+            `profile:${ADULT_ID}`,
+            expect.any(Function)
+        );
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        release();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(navigateByUrl).toHaveBeenCalled();
+    });
+
+    it('keeps the old profile and shows the error when the switch cannot be made', async () => {
+        const { fake, choose, navigateByUrl, el } = await setup();
+        fake.runtime.switchTo.mockResolvedValueOnce(false);
+        await choose(ADULT_ID);
+        expect(fake.runtime.select).not.toHaveBeenCalled();
+        expect(fake.activeId()).toBe(DEFAULT_PROFILE_ID);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
+    });
+
+    it('shows the error and keeps the tile usable when the switch cannot load', async () => {
+        const { fake, choose, navigateByUrl, el, tile } = await setup({
+            switchFails: true,
+        });
+        await choose(ADULT_ID);
+        expect(fake.runtime.switchTo).not.toHaveBeenCalled();
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(el.textContent).toContain('PROFILES.ERRORS.GENERIC');
+        expect(tile(ADULT_ID)?.disabled).toBe(false);
+    });
+
+    it('says a parent must set a parental PIN first, and stays on the picker', async () => {
+        const { choose, el, navigateByUrl, fake } = await setup({
+            hasPin: false,
+        });
+        await choose(KIDS_ID);
+        expect(fake.runtime.select).not.toHaveBeenCalled();
+        expect(navigateByUrl).not.toHaveBeenCalled();
+        expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+            'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN'
+        );
+    });
+
+    it('offers a link to Settings > Parental lock beside the message, and only then', async () => {
+        const { choose, el, navigateByUrl } = await setup({ hasPin: false });
+        const link = () =>
+            el.querySelector('[data-test-id="profile-picker-parental"]');
+        expect(link()).toBeNull();
+        await choose(KIDS_ID);
+        expect(link()).not.toBeNull();
+        expect(link()?.textContent).toContain(
+            'PROFILES.PICKER.OPEN_PARENTAL_LOCK'
+        );
+        // Showing it never lets the kid in.
+        expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('drops the Settings link once the next choice succeeds', async () => {
+        const { choose, el } = await setup({ hasPin: false });
+        await choose(KIDS_ID);
+        await choose(ADULT_ID);
+        expect(
+            el.querySelector('[data-test-id="profile-picker-parental"]')
+        ).toBeNull();
     });
 
     it('selects a plain profile and goes to the return url', async () => {
@@ -299,6 +416,9 @@ describe('ProfilePickerComponent', () => {
         fake.state.set('offline');
         fixture.detectChanges();
         expect(el.querySelector('app-state-view')).toBeTruthy();
+        // The offline state is the whole screen, so it names the page.
+        expect(el.querySelectorAll('h1')).toHaveLength(1);
+        expect(el.querySelector('.app-state-view__title')?.tagName).toBe('H1');
         fixture.componentInstance.continueAsDefault();
         expect(navigateByUrl).toHaveBeenCalledWith('/workspace/dashboard');
         expect(profilePickedThisSession()).toBe(true);

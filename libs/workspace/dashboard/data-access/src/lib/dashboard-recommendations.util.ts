@@ -1,14 +1,11 @@
-import {
-    extractYear,
-    groupTitleMatchesByKey,
-    pickTitleMatch,
-    tmdbPosterUrl,
-} from '@iptvnator/services';
+import { extractYear } from '@iptvnator/shared/interfaces';
+import { groupTitleMatchesByKey, pickTitleMatch } from '@iptvnator/services';
+import { tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
+import type { CatalogTitleLookup } from '@iptvnator/services';
 import type {
-    CatalogTitleLookup,
     TmdbMatchIdentity,
     TmdbSearchResult,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     CatalogTitleMatch,
     normalizeTitleKeys,

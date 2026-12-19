@@ -9,6 +9,8 @@ import {
     getPlaybackMediaExtensionFromUrl,
 } from '@iptvnator/playback/util';
 
+export const MPEG_TS_SOURCE_TYPE = 'video/mp2t';
+
 interface VjsDurationPlayer {
     duration(value?: number): unknown;
 }
@@ -34,13 +36,25 @@ export class VjsMpegTsSession {
 
     constructor(private readonly config: VjsMpegTsSessionConfig) {}
 
-    isSupportedSource(url?: string): boolean {
+    /**
+     * `type` is the source MIME type the web player view chose. When present
+     * it decides, so an engine learned from the response (#1959, #2429)
+     * overrides the URL shape; without one the URL decides as before.
+     */
+    isSupportedSource(url?: string, type?: string): boolean {
         if (!url) {
             return false;
+        }
+        if (type) {
+            return type === MPEG_TS_SOURCE_TYPE && mpegts.isSupported();
         }
 
         const extension = getPlaybackMediaExtensionFromUrl(url);
         return (extension === 'ts' || !extension) && mpegts.isSupported();
+    }
+
+    supports(source?: { src?: string; type?: string } | null): boolean {
+        return this.isSupportedSource(source?.src, source?.type);
     }
 
     start(url: string, video: HTMLVideoElement): void {

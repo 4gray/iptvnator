@@ -84,11 +84,11 @@ test.describe('Xtream VOD Details', () => {
                 app.mainWindow.locator(
                     '[data-testid="xtream-vod-fallback-status"]'
                 )
-            ).toContainText('Portal metadata unavailable');
+            ).toContainText('Source metadata unavailable');
             await expect(
                 app.mainWindow.locator('[data-testid="xtream-vod-fallback"]')
             ).toContainText(
-                'Extended metadata was not provided by this portal.'
+                'Extended metadata was not provided by this source.'
             );
 
             const playButton = app.mainWindow
@@ -135,7 +135,7 @@ test.describe('Xtream VOD Details', () => {
             const player = page.locator('app-portal-inline-player');
             const header = player.locator('.player-shell__header');
             const copy = player.getByRole('button', {
-                name: 'Copy Stream URL',
+                name: 'Copy stream URL',
             });
             const close = player.getByRole('button', { name: 'Close player' });
             // Exercise the real button without overwriting the host clipboard.
@@ -184,9 +184,7 @@ for (const theme of ['light', 'dark']) {
             ]) {
                 await page.locator('app-grid-list mat-card').first().click();
                 const shell = page.locator('app-portal-detail-shell');
-                await expect(
-                    shell.getByRole('heading', { level: 1 })
-                ).toBeVisible();
+                await expect(shell.locator('.details__title')).toBeVisible();
                 const button = shell.locator(`[data-testid="${action}"]`);
                 await button.focus();
                 await button.hover();

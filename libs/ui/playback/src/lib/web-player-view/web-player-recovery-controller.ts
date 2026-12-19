@@ -43,7 +43,14 @@ export interface WebPlayerRecoveryControllerDeps {
     readonly playbackExternallyTransferable: Signal<boolean>;
     readonly alternativeSourceCount: () => number;
     readonly managedExternalPlayersAvailable: () => boolean;
-    readonly tryAutoLiveFormat?: (issue: PlaybackDiagnostic) => boolean;
+    /**
+     * Live Auto HLS -> TS (`true`), then a restart with the engine the bytes
+     * name (`'deferred'`: `reportOriginal` runs if no restart follows).
+     */
+    readonly tryFormatRecovery?: (
+        issue: PlaybackDiagnostic,
+        reportOriginal: () => void
+    ) => boolean | 'deferred';
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
     readonly emitExternalFallbackRequested: (
         request: PlaybackFallbackRequest
@@ -208,7 +215,13 @@ export class WebPlayerRecoveryController {
             this.clearDiagnostic();
             return;
         }
-        if (this.deps.tryAutoLiveFormat?.(issue)) {
+        const format = this.deps.tryFormatRecovery?.(issue, () =>
+            this.handlePlaybackIssue(issue, binding)
+        );
+        if (format === 'deferred') {
+            return;
+        }
+        if (format) {
             applicationHandoff.invalidate();
             recoverySession.clearPlaybackBinding();
             this.clearDiagnostic();

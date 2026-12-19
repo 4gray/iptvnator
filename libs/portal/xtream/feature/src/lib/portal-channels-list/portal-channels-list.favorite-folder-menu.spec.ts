@@ -27,6 +27,7 @@ describe('Xtream live channel folder menu', () => {
                 },
                 contextMenuChannel: signal(null),
                 favorites: new Map<string, boolean>(),
+                favoritesReady: true,
                 showFavoriteFolderMenu,
                 channelContextMenu: () => ({ open }),
                 folderDialogs: { move },

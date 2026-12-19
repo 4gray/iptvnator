@@ -1,15 +1,16 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import {
     DatabaseService,
     RuntimeCapabilitiesService,
     SourceActivityService,
-    type TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { type TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     enrichSerialSelectionWithTmdb,
     enrichVodSelectionWithTmdb,
@@ -24,6 +25,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore } from '@ngrx/signals';
 import { XTREAM_DATA_SOURCE } from './data-sources/xtream-data-source.interface';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
 import { withFavorites } from './with-favorites.feature';
 
 const ERROR_TOAST = expect.objectContaining({
@@ -160,6 +162,7 @@ describe('withFavorites', () => {
             expect(removed).toHaveBeenCalledWith({
                 sourceType: 'xtream',
                 playlistId: 'synthetic-source',
+                contentType: 'live',
                 xtreamId: 42,
             });
         } finally {
@@ -460,6 +463,18 @@ describe('withFavorites', () => {
         }
     );
 
+    it('adds no error toast when the write was refused for lack of sync, so the sync prompt stays', async () => {
+        dataSource.getContentByXtreamId.mockResolvedValue({ id: 42 });
+        dataSource.addFavorite.mockRejectedValue(
+            new ProfileStateUnavailableError()
+        );
+        await expect(
+            store.toggleFavorite(7, 'playlist-1', 'movie')
+        ).resolves.toBe(false);
+        expect(store.isFavorite()).toBe(false);
+        expect(snackBar.open).not.toHaveBeenCalled();
+    });
+
     it.each([false, true])(
         'toggles the typed target using its persisted status %s rather than the previous detail state',
         async (persistedStatus) => {
@@ -706,6 +721,34 @@ describe('withFavorites', () => {
             if (priorConsent == null) localStorage.removeItem(consentKey);
             else localStorage.setItem(consentKey, priorConsent);
             await prepareSourceConnection();
+        }
+    });
+
+    it('clears the heart and keeps another profile away from retained household favorites', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        dataSource.getContentByXtreamId.mockResolvedValue(null);
+        db.getFavorites.mockResolvedValue([
+            {
+                favorite_id: 7,
+                type: 'live',
+                xtream_id: 42,
+                catalog_status: 'missing',
+            },
+        ]);
+        await store.checkFavoriteStatus(42, 'synthetic-source', 'live');
+        expect(store.isFavorite()).toBe(true);
+        db.getFavorites.mockClear();
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(store.isFavorite()).toBe(false);
+            await store.toggleFavorite(42, 'synthetic-source', 'live');
+            expect(db.getFavorites).not.toHaveBeenCalled();
+            expect(db.removeFromFavorites).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
         }
     });
 

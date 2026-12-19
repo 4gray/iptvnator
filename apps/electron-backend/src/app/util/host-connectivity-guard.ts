@@ -17,6 +17,9 @@ import {
     OPEN_DURATION_MS,
     portalEndpointKeyOf,
 } from '@iptvnator/shared/host-health';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('HostConnectivityGuard');
 
 export { HostConnectivityGuardError };
 export type { HostRequestToken };
@@ -38,8 +41,8 @@ export function getHostConnectivityGuard(): HostConnectivityGuard {
     if (!sharedGuard) {
         sharedGuard = new HostConnectivityGuard({
             onOpen: (endpoint) =>
-                console.warn(
-                    `[HostConnectivityGuard] ${endpoint} is not answering; skipping requests to it for ${
+                logger.warn(
+                    `${endpoint} is not answering; skipping requests to it for ${
                         OPEN_DURATION_MS / 1000
                     }s`
                 ),

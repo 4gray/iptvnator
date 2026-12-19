@@ -4,8 +4,8 @@
 :host {
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: 92px 1fr auto;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--app-space-4);
     align-items: center;
     padding: 11px 18px 11px 22px;
     position: relative;
@@ -13,9 +13,9 @@
     transition: background 120ms ease;
 }
 
-/* The row is a Tab stop (role=button). Its ring sits inside: the list's
- * scroller would cut one drawn outside the full-width row. */
-:host(:focus-visible) {
+/* The row draws its main button's ring, inside: the list's scroller would cut
+ * one drawn outside the full-width row. */
+:host(:has(> .main:focus-visible)) {
     @include focus-ring.focus-ring-declarations($offset: -2px);
 }
 :host *,
@@ -24,6 +24,27 @@
 }
 :host(:hover) {
     background: $surface-1;
+}
+
+/* The main action, a real button without button chrome: time and programme. */
+.main {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: var(--app-space-4);
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: pointer;
+    /* focusing it scrolls the row's edge into view, not the text's */
+    scroll-margin-block: 11px;
 }
 
 .time {
@@ -53,6 +74,12 @@
     box-shadow: 0 0 6px $accent-live;
 }
 
+.title,
+.desc,
+.g-now-bar {
+    display: block;
+}
+
 .body {
     min-width: 0;
 }
@@ -76,7 +103,7 @@
     height: 3px;
     border-radius: 2px;
     background: var(--app-separator);
-    margin-top: 8px;
+    margin-top: var(--app-space-2);
     max-width: 320px;
     overflow: hidden;
 }
@@ -89,7 +116,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    margin-top: 8px;
+    margin-top: var(--app-space-2);
     font-family: $font-mono;
     font-size: var(--app-text-2xs);
     font-weight: 700;
@@ -106,12 +133,12 @@
 .aux {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 .nowtag {
     font-size: var(--app-text-xs);
     color: $text-tertiary;
-    padding-right: 4px;
+    padding-right: var(--app-space-1);
     white-space: nowrap;
 }
 .icbtn {
@@ -182,8 +209,11 @@
 }
 
 /* ── NOW — selected surface ── */
-:host([data-when='now']) {
+:host([data-when='now']),
+:host([data-when='now']) .main {
     align-items: start;
+}
+:host([data-when='now']) {
     background: var(--app-selection-surface);
 }
 :host([data-when='now']) .time {

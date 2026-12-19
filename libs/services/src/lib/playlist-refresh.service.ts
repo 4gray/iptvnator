@@ -6,6 +6,9 @@ import {
     PlaylistRefreshEvent,
     PlaylistRefreshPayload,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist refresh');
 
 export interface PlaylistRefreshOptions {
     onEvent?: (event: PlaylistRefreshEvent) => void;
@@ -73,7 +76,7 @@ export class PlaylistRefreshService {
                 await window.electron.cancelPlaylistRefresh(operationId);
             return result.success;
         } catch (error) {
-            console.error('Failed to cancel playlist refresh:', error);
+            logger.error('Failed to cancel playlist refresh:', error);
             return false;
         }
     }

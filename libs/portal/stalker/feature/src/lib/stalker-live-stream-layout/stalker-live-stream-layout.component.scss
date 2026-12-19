@@ -39,8 +39,8 @@
 .full-list-progress {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-1-5) var(--app-space-3);
     font-size: var(--app-text-xs);
     line-height: 1.2;
     color: var(--mat-sys-on-surface-variant);
@@ -70,16 +70,16 @@
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 4px 8px 12px;
+    padding: var(--app-space-1) var(--app-space-2) var(--app-space-3);
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--app-space-0-5);
 }
 
 .loading-indicator {
     display: flex;
     justify-content: center;
-    padding: 16px;
+    padding: var(--app-space-4);
 }
 
 // Wrapper of the list stamped into the player's fullscreen channel panel:
@@ -94,11 +94,11 @@
 .load-more-epg {
     display: flex;
     justify-content: center;
-    padding: 8px 0;
+    padding: var(--app-space-2) 0;
 }
 
 @container (max-width: 350px) {
     .channels-list {
-        padding-inline: 6px;
+        padding-inline: var(--app-space-1-5);
     }
 }

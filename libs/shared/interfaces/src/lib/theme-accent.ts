@@ -2,7 +2,7 @@
  * Accent colours a user can lay over any theme preset. The hex is the
  * accent's hue and saturation only: the applied colour is moved lighter or
  * darker per theme until it keeps its contrast against that theme's
- * surfaces (`apps/web/src/app/services/theme-accent-tokens.ts`).
+ * surfaces (`libs/workspace/runtime/data-access/src/lib/theme-accent-tokens.ts`).
  *
  * The ids are persisted in settings; keep them stable.
  */

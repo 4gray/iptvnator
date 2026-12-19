@@ -71,18 +71,45 @@ for browsing and visible-only portal search, which defaults on. The editor
 and saved-item lookups retain access to raw rows, subject to the parental lock.
 Global recent-item collection reads and clears belong to
 `UnifiedRecentDataService`; `withRecentItems` retains playlist-local history and
-played-content metadata work only.
+played-content metadata work only. Overlapping refreshes publish only the newest
+request for the mounted source; an unsubscribed older promise cannot restore a
+removed row or an older order after the latest read completes.
 
 Category initialization starts live, VOD and series reads in parallel, then
 publishes the results together. A failed session waits for every sibling
 category request to settle before releasing its busy hold and cleaning up.
 
 Content initialization runs one sequential import sequence for enabled live,
-VOD and series types, in that order. Each type persists completion before
+VOD and series types, in that order, except that the route session passes the
+section on screen (`initializeContent(firstType)`) and that type goes first, so
+its first page does not wait for the others. Each type persists completion before
 publishing rows or starting the next type. Publication retains its distinct
 state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
+
+While a session imports, the workspace shell blocks only what waits for it.
+A Live TV, Movies or Series section is covered until its own entry in
+`contentLoadStateByType` is `ready`; Search and Recently added read every type
+and stay covered until the session ends. The import overlay is rendered inside
+the content frame (`contained`), so the rail, header and context panel remain
+usable. Refresh preparation removes the saved catalog: it uses the same
+contained overlay, and the category column of that source keeps its place but
+is frozen (dimmed and inert) until the refresh's re-import reopens the sections,
+so the content pane does not shift. During a refresh the sync panel calls a stored type "Saved" and says
+that sections reopen when the sync finishes. After a refresh the store reports `isAwaitingRestoreImport`
+until the parked user data is replayed: the content gate renders nothing and
+the contained overlay stays, instead of the error view. The remaining types
+are reported by the header sync button (`app-catalog-sync-indicator` from
+`@iptvnator/ui/components`), which `WorkspaceShellCatalogSyncService.view`
+feeds. During a remote import it is a progress ring with one row per enabled
+type (`WorkspaceShellXtreamImportService.catalogSyncView`) and a stop action.
+Where the SQLite catalog exists (Electron) the button stays afterwards as a
+sync icon: its panel lists the saved counts and the last sync time and offers
+Refresh source, and a check mark replaces the icon for a few seconds after a
+sync has finished. The browser build shows the button only during an import.
+`CatalogSyncView` carries localized strings only, so other providers can
+publish the same model.
 
 Persisted Xtream identity is playlist-scoped and content-type-aware:
 `playlist_id + content.type + xtream_id`. Mixed collection keys likewise
@@ -1047,7 +1074,9 @@ playing channel replaces that entry in the saved queue and preserves its order.
 
 Xtream supplies full schedules per stream. The guide starts with the rendered
 rows, shares in-flight work and a bounded five-minute in-memory cache, and
-limits request concurrency. Switching channels from the guide uses that
+limits request concurrency. Schedule identity includes the name used for XMLTV
+recovery, so category copies with different recovery names keep separate cached
+schedules and search attempts. Switching channels from the guide uses that
 same schedule for the player panel. The grid releases rows outside its rendered range
 and buffer. Rendered rows and the playing stream's dock revalidate after their
 schedules expire, even if the playing row is outside the current scope. The
@@ -1524,17 +1553,31 @@ duplicate guard, queued choice), `serial-details-playback.service.spec.ts`
 while a launch is pending) and, for the external-player and reset rows,
 `libs/ui/components/src/lib/detail-ui/series-hero.state.spec.ts`.
 
-## Framework-free TV catalog recency
+## Catalog order and recency
 
-The provider client entrypoint exports `xtreamCatalogTimestamp` for the TV
-adapter. It uses the shared recently-added epoch validator, accepts ISO provider
-dates, and falls back to `last_modified` for series without a usable `added`
-value. It does not infer addition time from release dates or IDs. TV applies
-this timestamp before client pagination; see [TV application](tv-application.md).
-The Angular selection store's sort behavior is unchanged.
+Desktop, web, and TV Xtream movie and series catalogs offer Provider order
+and default to Date added (latest first). The API-backed catalogs keep response
+order. The desktop SQLite importer writes rows in that order, so the desktop
+catalog can recover it from local row IDs even when the cache is read by date.
+Titles with the same date keep the provider order.
+
+The catalog timestamp helper uses the shared epoch validator, accepts ISO dates,
+and falls back to `last_modified` for series without a usable `added` value.
+TV applies it before client pagination. Desktop and web catalog rows keep
+the timestamp in milliseconds as `catalog_added`, with zero for an undated
+item. The dashboard continues to rank by its legacy `added` field. Desktop
+caches from before the change use the existing date until a catalog refresh.
+See [TV application](tv-application.md).
 
 
 ## Optional shared favorites
+
+Mounted channel lists clear their own favorite marks at profile commit, cancel
+outgoing reads and disable hearts and favorite-folder actions until the incoming
+membership read succeeds. A failed read leaves the incoming marks empty and
+unavailable until a later refresh; sidebar and fullscreen lists follow the same rule.
+Membership follows late arrival or replacement of the current playlist ID.
+Acknowledged row marks retire older reads before updating either list instance.
 
 The [self-hosted favorites opt-in](pwa-self-hosted.md#favorites-synchronization)
 projects typed provider membership through the selected data source in both
@@ -1604,7 +1647,11 @@ Ordinary native sources still require that row; metadata backfill remains row-on
 The series detail menu can hide portable history without a native catalog row,
 using the typed provider ID and the same source/profile ownership fence.
 The active recent-items cache reloads on shared-history invalidation, keeping an
-open series menu's Hide action current. Reloads discard retired source/profile
+open series menu's Hide action current. A superseded or failed read is caught inside
+the request, so later menu reads remain subscribed even after a source switch.
+Refused clear/remove operations likewise keep their per-request error boundary,
+so a later explicit edit can still run.
+Reloads discard retired source/profile
 results, and the store removes its listener when destroyed.
 Both active-store and late-confirmation writers recheck source ownership after
 asynchronous lookups. Shared native Dashboard rows retain TMDB, year and original

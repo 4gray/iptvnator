@@ -8,6 +8,35 @@ import { favoritesReducers } from './favorites.reducers';
 const reducer = createReducer(initialState, ...favoritesReducers);
 
 describe('favoritesReducers', () => {
+    it('reconciles the edited source after navigation without overwriting the selected source', () => {
+        const source = {
+            _id: 'source',
+            favorites: ['optimistic-channel'],
+        } as PlaylistMeta;
+        const selected = {
+            _id: 'selected',
+            favorites: ['other-channel'],
+        } as PlaylistMeta;
+        const state = {
+            ...initialState,
+            playlists: playlistsAdapter.addMany([source, selected], {
+                ...initialState.playlists,
+                selectedId: selected._id,
+            }),
+        };
+        const next = reducer(
+            state,
+            FavoritesActions.hydrateFavorites({
+                playlistId: source._id,
+                channelIds: [],
+            })
+        );
+        expect(next.playlists.entities[source._id]?.favorites).toEqual([]);
+        expect(next.playlists.entities[selected._id]?.favorites).toEqual([
+            'other-channel',
+        ]);
+    });
+
     it('removes a favorite stored under both legacy keys and appends the URL on re-add', () => {
         const channel = {
             id: 'legacy-a',

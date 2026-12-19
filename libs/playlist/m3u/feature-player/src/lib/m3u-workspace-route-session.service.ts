@@ -15,13 +15,20 @@ import {
     selectPlaylistEntities,
 } from '@iptvnator/m3u-state';
 import {
+    createLogger,
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
 import { filter, firstValueFrom, map, Subscription, take } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PlaylistsService } from '@iptvnator/services';
+import {
+    capturePersonalScopeGuard,
+    PersonalScopeChangedError,
+} from '@iptvnator/services/profiles/active-scope';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+
+const logger = createLogger('M3uWorkspaceRouteSession');
 
 type M3uLoadedSection = 'all' | 'groups';
 
@@ -57,7 +64,7 @@ export class M3uWorkspaceRouteSession {
         void this.syncRouteContext();
     }
 
-    private async syncRouteContext(): Promise<void> {
+    private async syncRouteContext(reload = false): Promise<void> {
         const routeContext = this.playlistContext.syncFromUrl(this.router.url);
         const playlistId =
             routeContext.provider === 'playlists'
@@ -94,7 +101,7 @@ export class M3uWorkspaceRouteSession {
             return;
         }
 
-        if (!playlistChanged && !enteringLoadedSection) {
+        if (!reload && !playlistChanged && !enteringLoadedSection) {
             return;
         }
 
@@ -106,15 +113,20 @@ export class M3uWorkspaceRouteSession {
         const hiddenGroupTitlesBeforeRead =
             this.playlistEntities()[playlistId]?.hiddenGroupTitles;
 
+        const requireCurrentProfile = capturePersonalScopeGuard();
         try {
             const playlist = await firstValueFrom(
                 this.playlistsService.getPlaylist(playlistId)
-            );
+            ).catch((error: unknown) => {
+                requireCurrentProfile();
+                throw error;
+            });
 
             if (!this.isCurrentLoadRequest(requestId, playlistId, section)) {
                 return;
             }
 
+            requireCurrentProfile();
             this.hydrateHiddenGroupTitles(
                 playlistId,
                 playlist.hiddenGroupTitles,
@@ -124,8 +136,8 @@ export class M3uWorkspaceRouteSession {
             void window.electron
                 ?.setUserAgent(playlist.userAgent, playlist.referrer)
                 .catch((error: unknown) => {
-                    console.warn(
-                        '[M3uWorkspaceRouteSession] Failed to configure Electron request headers:',
+                    logger.warn(
+                        'Failed to configure Electron request headers:',
                         error
                     );
                 });
@@ -150,15 +162,18 @@ export class M3uWorkspaceRouteSession {
                     channelIds: favorites,
                 })
             );
-        } catch {
+        } catch (error) {
             if (!this.isCurrentLoadRequest(requestId, playlistId, section)) {
                 return;
             }
 
+            if (error instanceof PersonalScopeChangedError) {
+                await this.syncRouteContext(true);
+                return;
+            }
             this.store.dispatch(ChannelActions.setChannels({ channels: [] }));
-            this.store.dispatch(
-                FavoritesActions.hydrateFavorites({ channelIds: [] })
-            );
+            // A failed projection is unknown, not verified empty membership.
+            // Retain any earlier verified projection; only a successful read hydrates it.
         }
     }
 

@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    ParentalLockService,
-    type ExploreStartPoint,
-} from '@iptvnator/services';
+import { ParentalLockService } from '@iptvnator/services';
+import { type ExploreStartPoint } from '@iptvnator/shared/tmdb-runtime';
 import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,

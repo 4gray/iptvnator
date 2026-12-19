@@ -1,3 +1,4 @@
+import { hydrateStalkerFavorite } from './favorites-stalker';
 import {
     resolveStalkerStaticPlaybackUrl,
     resolveStalkerPlaybackUrl,
@@ -115,12 +116,15 @@ export class StalkerProvider implements ProviderClient {
                     signal
                 )
             )
-        ).map((c) => ({ id: text(c.id), name: text(c.title ?? c.name) }));
+        ).map((c) => ({
+            id: text(c.category_id ?? c.id),
+            name: text(c.category_name ?? c.title ?? c.name),
+        }));
         const response = await this.pages.load(
             {
                 type,
                 category: category || '*',
-                genre: category || '*',
+                genre: kind === 'movie' ? '0' : category || '*',
                 search: query,
                 ...(kind !== 'live' && sort !== 'provider'
                     ? { sortby: sort === 'recent' ? 'added' : 'name' }
@@ -140,7 +144,15 @@ export class StalkerProvider implements ProviderClient {
             categories,
         };
     }
-    async details(item: Media) {
+    async details(
+        item: Media,
+        signal: AbortSignal = new AbortController().signal
+    ) {
+        item = await hydrateStalkerFavorite(
+            item,
+            (params, abort) => this.session.request(params, abort),
+            signal
+        );
         return {
             ...item,
             poster:
@@ -203,6 +215,11 @@ export class StalkerProvider implements ProviderClient {
     }
 
     async resolve(item: Media, signal: AbortSignal) {
+        item = await hydrateStalkerFavorite(
+            item,
+            (params, abort) => this.session.request(params, abort),
+            signal
+        );
         let cmd =
             item.kind === 'episode'
                 ? await stalkerEpisodeCommand(
@@ -239,7 +256,9 @@ export class StalkerProvider implements ProviderClient {
                 {
                     type:
                         item.kind === 'live'
-                            ? 'itv'
+                            ? item.raw.favoriteContentType === 'radio'
+                                ? 'radio'
+                                : 'itv'
                             : item.raw.origin === 'series'
                               ? 'series'
                               : 'vod',

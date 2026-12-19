@@ -350,6 +350,13 @@ describe('classifyStalkerProbeResponse', () => {
         );
     });
 
+    it('classifies an empty 200 body as auth-required', () => {
+        // Reseller panels that drop token-less requests silently still
+        // answer the handshake; skipping them left the portal unreachable.
+        expect(classifyStalkerProbeResponse('')).toBe('auth-required');
+        expect(classifyStalkerProbeResponse(' \n')).toBe('auth-required');
+    });
+
     it('classifies the JSON-envelope auth failure as auth-required, not data', () => {
         // Some panels answer HTTP 200 + {js:{error:"Authorization failed"}}
         // instead of the plain-text body; treating it as data would persist

@@ -37,6 +37,8 @@ export function reportsPlaybackFailures(
     );
 }
 
+export type CollectionScopeSetting = 'all' | 'switch';
+
 export enum StartupBehavior {
     FirstView = 'first-view',
     RestoreLastView = 'restore-last-view',
@@ -215,6 +217,13 @@ export interface Settings {
      * stable release exists.
      */
     updateChannel?: AppUpdateChannel;
+    /**
+     * Desktop: look for a new release once at launch. Electron only; a
+     * missing value means `true`. Mirrored into the main-process config on
+     * Save because the startup check runs before any renderer exists. The
+     * manual check in Settings → About keeps working when this is off.
+     */
+    checkForUpdatesOnStartup?: boolean;
     /** Show the desktop footer bar for external playback status */
     showExternalPlaybackBar?: boolean;
     /** Strip country/group prefixes like "US | " or "UK - " from channel names */
@@ -268,6 +277,14 @@ export interface Settings {
      */
     embeddedMpvExtraOptions?: string;
     /**
+     * Frame-copy engine: always render at the viewport's (screen) size.
+     * Off by default: while no subtitle track is selected, the helper
+     * renders at the video's own size and the canvas scales it up, which
+     * saves most of the copy and upload energy on large windows. Mirrored
+     * into the main-process config; applies to the next session.
+     */
+    embeddedMpvScreenResolution?: boolean;
+    /**
      * Reload a dropped embedded MPV stream automatically (mpv error, or EOF
      * on a live stream) with capped backoff. Default on; only a stream that
      * already played is retried, so a dead URL stays on the manual Retry.
@@ -287,6 +304,12 @@ export interface Settings {
      * carry meta rows the overlay cannot hold.
      */
     showCoverTitles?: boolean;
+    /**
+     * Favorites, Recently viewed and Watched: a "This source / All sources"
+     * switch in their header while a source is open (default), or always
+     * every source. A link that names a scope, such as "See all", wins.
+     */
+    collectionScope?: CollectionScopeSetting;
     /** Live EPG panel layout: horizontal timeline (default) or vertical list */
     epgViewMode?: EpgViewMode;
     /**
@@ -308,6 +331,20 @@ export interface Settings {
      * Only meaningful for Xtream playlists in Electron.
      */
     preferUploadedEpgOverXtream?: boolean;
+    /**
+     * When true, a channel logo from the XMLTV guide (`<channel><icon>`)
+     * replaces the logo the playlist or provider supplies. When false
+     * (default), the guide's logo only fills channels that have none.
+     * Applies to M3U playlists and Xtream live channels.
+     */
+    preferEpgChannelLogos?: boolean;
+    /**
+     * Experimental: play Xtream catch-up (archive) in the browser PWA and the
+     * self-hosted web version. Desktop always offers catch-up; the web build
+     * keeps it off by default until provider archive URLs are verified to
+     * play in the web players. Ignored in Electron.
+     */
+    webXtreamCatchUp?: boolean;
     /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF

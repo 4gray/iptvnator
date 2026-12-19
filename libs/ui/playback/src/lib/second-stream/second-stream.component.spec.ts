@@ -9,6 +9,7 @@ import {
 } from '@iptvnator/portal/shared/data-access';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { SourceActivityService } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { TranslateModule } from '@ngx-translate/core';
@@ -216,6 +217,7 @@ describe('SecondStreamComponent', () => {
 
     afterEach(() => {
         TestBed.resetTestingModule();
+        setActivePersonalScope('shared');
         if (originalElectron)
             Object.defineProperty(window, 'electron', originalElectron);
         else Reflect.deleteProperty(window, 'electron');
@@ -293,10 +295,10 @@ describe('SecondStreamComponent', () => {
         expect(component.layout()).toBe('focus');
         const second = await choose(2);
         const fourth = await choose(4);
-        component.selectControls(4);
+        expect(await component.selectSound(4)).toBe(true);
         expect(component.layout()).toBe('focus');
         expect(component.controlsSlot()).toBe(4);
-        expect(component.audioSlot()).toBe(1);
+        expect(component.audioSlot()).toBe(4);
         expect(first.controller.sessionId()).toBe('session-1');
         expect(second.controller.sessionId()).toBe('session-2');
         expect(fourth.controller.sessionId()).toBe('session-4');
@@ -423,6 +425,77 @@ describe('SecondStreamComponent', () => {
         expect(component.active()).toBe(false);
     });
 
+    it('closes the old picker and allows a new one while the same live primary stays mounted', async () => {
+        const live = { ...playback, isLive: true };
+        Object.defineProperty(first, 'playback', { value: signal(live) });
+        const { result } = await dialogFor(2);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(dialogClose).toHaveBeenCalledTimes(1);
+        expect(component.editing()).toBe(false);
+        // Reopen before the old afterClosed continuation gets a turn.
+        const incoming = dialogFor(2);
+        expect(await result).toBeNull();
+        const openedIncoming = await incoming;
+        expect(component.editing()).toBe(true);
+        afterClosed.next(vodSelection(42, 18));
+        expect(await openedIncoming.result).toBe(2);
+        expect(first.playback()).toBe(live);
+        expect(component.selectionAt(2)?.playback.startTime).toBe(18);
+    });
+
+    it.each([false, true])(
+        'rejects a pending movie resume after a profile change (return=%s)',
+        async (returnToDefault) => {
+            const live = { ...playback, isLive: true };
+            Object.defineProperty(first, 'playback', { value: signal(live) });
+            const { result } = await dialogFor(2);
+            // The resolver read Default's resume before finishing its provider request.
+            const oldResume = vodSelection(42, 75);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            if (returnToDefault) setActivePersonalScope('shared');
+            afterClosed.next(oldResume);
+            expect(await result).toBeNull();
+            expect(first.playback()).toBe(live);
+            expect(component.selectionAt(2)).toBeNull();
+            expect(savePlaybackPosition).not.toHaveBeenCalled();
+            expect(recordPlayback).not.toHaveBeenCalled();
+            const incoming = await choose(2, vodSelection(42, 18));
+            expect(incoming.playback()?.startTime).toBe(18);
+            report(2, incoming, 24);
+            expect(savePlaybackPosition).toHaveBeenCalled();
+        }
+    );
+
+    it('rejects a profile change while the companion picker chunk is loading', async () => {
+        const pending = component.openPicker(2);
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        setActivePersonalScope('shared');
+        // Also drain the old dialog on the unfixed implementation, avoiding a hung test.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        afterClosed.next(vodSelection(42, 75));
+        expect(await pending).toBeNull();
+        expect(openDialog).not.toHaveBeenCalled();
+    });
+
+    it('rejects a replacement resume when the profile changes during audio handoff', async () => {
+        await choose(2, vodSelection(41));
+        await component.swap();
+        const { result } = await dialogFor(2, true);
+        const mute = deferredAck();
+        volume.mockReturnValueOnce(mute.promise);
+        afterClosed.next(vodSelection(42, 75));
+        await Promise.resolve();
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        mute.confirm();
+        expect(await result).toBeNull();
+        expect(
+            component.selectionAt(2)?.playback.contentInfo?.contentXtreamId
+        ).toBe(41);
+    });
+
     it('reclamps the floating window on viewport changes and removes listeners on destroy', () => {
         const stage = document.createElement('section');
         const measure = jest.spyOn(component.placement, 'measure');
@@ -483,25 +556,25 @@ describe('SecondStreamComponent', () => {
         expect(pause).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps paired layout order and audio independent of selected controls', async () => {
+    it('keeps paired layout order and moves sound with the chosen window', async () => {
         const fourth = await choose(4);
         expect(await component.swap()).toBe(true);
-        volume.mockClear();
         component.setLayout('side-by-side');
         expect(component.controlsSlot()).toBe(4);
+        expect(component.audioController()).toBe(fourth.controller);
         expect(component.openStreams().map((stream) => stream.slot)).toEqual([
             1, 4,
         ]);
-        component.selectControls(1);
+        expect(await component.selectSound(1)).toBe(true);
         expect(component.controlsSlot()).toBe(1);
-        expect(component.audioSlot()).toBe(4);
-        expect(component.audioController()).toBe(fourth.controller);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.flashSlot()).toBe(1);
+        expect(component.audioController()).toBe(first.controller);
         component.setLayout('pip');
-        expect(component.controlsSlot()).toBe(4);
-        expect(component.openStreams()[0]?.slot).toBe(4);
+        expect(component.controlsSlot()).toBe(1);
+        expect(component.openStreams()[0]?.slot).toBe(1);
         component.setLayout('grid');
         expect(component.controlsSlot()).toBe(1);
-        expect(volume).not.toHaveBeenCalled();
     });
 
     it('returns to the original player and floating default when a pair closes', async () => {
@@ -516,6 +589,60 @@ describe('SecondStreamComponent', () => {
         expect(component.layout()).toBe('pip');
     });
 
+    it.each(['live', 'vod'] as const)(
+        'keeps a %s companion confirmation with the profile that launched it',
+        async (kind) => {
+            activity.active.mockReturnValue(true);
+            const choice =
+                kind === 'vod'
+                    ? {
+                          ...vodSelection(42),
+                          item: {
+                              ...selection.item,
+                              sourceType: 'xtream' as const,
+                              contentType: 'movie' as const,
+                              xtreamId: 42,
+                          },
+                      }
+                    : {
+                          ...selection,
+                          playback: { ...playback, isLive: true },
+                      };
+            const second = await choose(2, choice);
+            report(2, second, 10);
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            report(2, second, 12);
+            expect(recordPlayback).not.toHaveBeenCalled();
+
+            const third = await choose(
+                3,
+                kind === 'vod'
+                    ? {
+                          ...vodSelection(43),
+                          item: {
+                              ...distinctSelection(3).item,
+                              sourceType: 'xtream' as const,
+                              contentType: 'movie' as const,
+                              xtreamId: 43,
+                          },
+                      }
+                    : {
+                          ...distinctSelection(3),
+                          playback: { ...playback, isLive: true },
+                      }
+            );
+            report(3, third, 10);
+            report(3, third, 12);
+            expect(recordPlayback).toHaveBeenCalledTimes(1);
+            expect(recordPlayback).toHaveBeenCalledWith(
+                component.selectionAt(3)?.item
+            );
+        }
+    );
+
     it('records independent local progress and history, flushing only the closed companion', async () => {
         const second = await choose(2, vodSelection(42, 20));
         const third = await choose(3, vodSelection(43));
@@ -528,7 +655,7 @@ describe('SecondStreamComponent', () => {
         report(2, second, 28);
         report(3, third, 17);
         expect(recordPlayback).toHaveBeenCalledTimes(2);
-        component.selectControls(3);
+        expect(await component.selectSound(3)).toBe(true);
         savePlaybackPosition.mockClear();
         await component.close(2);
         expect(component.controlsSlot()).toBe(3);
@@ -868,12 +995,11 @@ describe('SecondStreamComponent', () => {
         expect(volume.mock.lastCall).toEqual(['session-1', 0.5]);
     });
 
-    it('serializes 2-to-3 audio handoff while keeping window four controls selected', async () => {
+    it('serializes a 2-to-3 handoff and ignores another choice meanwhile', async () => {
         const second = await choose(2);
         expect(await component.swap()).toBe(true);
         const third = await choose(3);
         await choose(4);
-        component.selectControls(4);
         volume.mockClear();
         const muted = deferredAck();
         volume.mockReturnValueOnce(muted.promise);
@@ -885,7 +1011,7 @@ describe('SecondStreamComponent', () => {
         expect(volume.mock.calls).toEqual([['session-2', 0]]);
         muted.confirm();
         expect(await pending).toBe(true);
-        expect(component.controlsSlot()).toBe(4);
+        expect(component.controlsSlot()).toBe(3);
         expect(component.audioController()).toBe(third.controller);
         expect(second.controller.sessionId()).toBe('session-2');
         expect(volume.mock.calls).toEqual([
@@ -922,6 +1048,45 @@ describe('SecondStreamComponent', () => {
             ['session-2', 0.5],
             ['session-1', 0.5],
         ]);
+    });
+
+    it('keeps the active window when a tiled handoff fails', async () => {
+        await choose(2);
+        component.setLayout('side-by-side');
+        expect(component.controlsSlot()).toBe(1);
+        volume
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error('helper stopped'));
+        expect(await component.selectSound(2)).toBe(false);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.controlsSlot()).toBe(1);
+        expect(component.flashSlot()).toBeNull();
+    });
+
+    it('moves the active window back to the heard primary when replacing the audible tile', async () => {
+        await choose(2);
+        component.setLayout('side-by-side');
+        expect(await component.selectSound(2)).toBe(true);
+        expect(component.controlsSlot()).toBe(2);
+        await choose(2, distinctSelection(3), true);
+        expect(component.audioSlot()).toBe(1);
+        expect(component.controlsSlot()).toBe(1);
+    });
+
+    it('gives the controls to the new sound owner while another window closes', async () => {
+        await choose(2);
+        await choose(4);
+        component.setLayout('grid');
+        const muted = deferredAck();
+        volume.mockReturnValueOnce(muted.promise);
+        const moving = component.selectSound(2);
+        const closing = component.close(4);
+        muted.confirm();
+
+        expect(await moving).toBe(true);
+        await closing;
+        expect(component.audioSlot()).toBe(2);
+        expect(component.controlsSlot()).toBe(2);
     });
 
     it('serializes exit with handoff, leaving the same primary mounted', async () => {

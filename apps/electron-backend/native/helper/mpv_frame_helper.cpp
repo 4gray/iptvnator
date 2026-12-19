@@ -16,7 +16,7 @@
  * Usage:
  *   iptvnator_mpv_helper --shm-base /impv-<id> --width 1280 --height 720
  *                        [--volume 0..1] [--hwdec auto]
- *                        [--mpv-options-stdin]
+ *                        [--mpv-options-stdin] [--render-at-video-size]
  */
 #include <mpv/client.h>
 
@@ -139,6 +139,10 @@ struct SnapshotState {
 
 struct HelperState {
     mpv_handle* mpv = nullptr;
+    bool fitBaselineCaptured = false;
+    int originalKeepaspect = 1;
+    double originalPanscan = 0;
+    bool viewportVideoFit = false;
     RenderPipeline pipeline;
 
     std::mutex mutex;
@@ -153,6 +157,11 @@ struct HelperState {
      * rendered (and frames stay as small as possible). */
     int viewportWidth = 0;
     int viewportHeight = 0;
+    /* `--render-at-video-size`: while no subtitle track is selected, never
+     * render more pixels than the video carries; the renderer canvas
+     * scales the frame up. Subtitles are rasterised into the frame, so a
+     * selected track renders at viewport size to keep them sharp. */
+    bool renderAtVideoSize = false;
 
     std::atomic<bool> running{true};
 };
@@ -331,17 +340,28 @@ void markDirtyLocked() { g_state.dirty = true; }
 
 /* Aspect-fit of the current video inside the requested viewport. Caller
  * holds g_state.mutex. Letterbox bars are handled by the renderer layout,
- * not baked into frames. */
+ * not baked into frames. With renderAtVideoSize and no subtitle track
+ * selected, the fit is capped at the video's own size (never upscaled by
+ * mpv); Crop/Stretch keep the viewport shape, shrunk until the more
+ * demanding axis matches the video. */
 std::pair<int, int> computeRenderSizeLocked() {
     const int vpW = g_state.viewportWidth;
     const int vpH = g_state.viewportHeight;
     const int64_t vw = g_state.snapshot.videoWidth;
     const int64_t vh = g_state.snapshot.videoHeight;
-    if (vw < 16 || vh < 16 || vpW < 16 || vpH < 16) {
-        return {vpW, vpH};
+    const bool known = vw >= 16 && vh >= 16 && vpW >= 16 && vpH >= 16;
+    const bool capAtVideo = g_state.renderAtVideoSize &&
+                            g_state.snapshot.selectedSubtitleTrackId < 0;
+    if (g_state.viewportVideoFit) {
+        if (!capAtVideo || !known) return {vpW, vpH};
+        const double shrink = std::min(
+            1.0, std::max(vw / (double)vpW, vh / (double)vpH));
+        return {std::max(16, (int)llround(vpW * shrink)) & ~1,
+                std::max(16, (int)llround(vpH * shrink)) & ~1};
     }
-    const double scale =
-        std::min(vpW / (double)vw, vpH / (double)vh);
+    if (!known) return {vpW, vpH};
+    double scale = std::min(vpW / (double)vw, vpH / (double)vh);
+    if (capAtVideo) scale = std::min(scale, 1.0);
     const int width =
         std::max(16, (int)llround((double)vw * scale)) & ~1;
     const int height =
@@ -539,6 +559,7 @@ void handlePropertyChange(const mpv_event_property& property) {
         } else {
             s.selectedSubtitleTrackId = -1;
         }
+        applyRenderSizeLocked();
     } else if (name == "speed" && property.format == MPV_FORMAT_DOUBLE &&
                property.data) {
         s.playbackSpeed = *static_cast<double*>(property.data);
@@ -847,6 +868,35 @@ void handleCommand(const Command& command) {
     } else if (command.name == "speed") {
         double speed = std::clamp(command.getDouble("value", 1), 0.25, 4.0);
         mpv_set_property(g_state.mpv, "speed", MPV_FORMAT_DOUBLE, &speed);
+    } else if (command.name == "video-fit") {
+        const auto mode = command.get("value", "original");
+        if (mode != "original" && mode != "crop" && mode != "stretch") return;
+        if (mode == "original" && !g_state.fitBaselineCaptured) return;
+        if (!g_state.fitBaselineCaptured) {
+            if (mpv_get_property(g_state.mpv, "keepaspect", MPV_FORMAT_FLAG, &g_state.originalKeepaspect) < 0 ||
+                mpv_get_property(g_state.mpv, "panscan", MPV_FORMAT_DOUBLE, &g_state.originalPanscan) < 0) return;
+            g_state.fitBaselineCaptured = true;
+        }
+        const bool keepaspect = mode == "original" ? g_state.originalKeepaspect != 0 : mode != "stretch";
+        const double panscan = mode == "original" ? g_state.originalPanscan : (mode == "crop" ? 1.0 : 0.0);
+        setPropertyString("keepaspect", keepaspect ? "yes" : "no");
+        setPropertyString("panscan", std::to_string(panscan));
+        {
+            std::lock_guard<std::mutex> lock(g_state.mutex);
+            g_state.viewportVideoFit = mode != "original";
+            applyRenderSizeLocked();
+        }
+    } else if (command.name == "video-eq") {
+        /* Picture adjustments (video equalizer). Each value is an integer in
+         * mpv's -100..100 range; a missing key is left unchanged. Strings go
+         * through mpv's option parser, which accepts the value whether the
+         * linked mpv declares the property as int or float. */
+        for (const char* key : {"brightness", "contrast", "saturation", "gamma", "hue"}) {
+            const std::string raw = command.get(key);
+            if (raw.empty()) continue;
+            const int value = (int)std::clamp(command.getDouble(key, 0), -100.0, 100.0);
+            setPropertyString(key, std::to_string(value));
+        }
     } else if (command.name == "aspect") {
         setPropertyString("video-aspect-override", command.get("value", "no"));
     } else if (command.name == "record") {
@@ -860,6 +910,8 @@ void handleCommand(const Command& command) {
             g_state.viewportHeight = height;
             applyRenderSizeLocked();
         }
+    } else if (command.name == "render") {
+        g_state.pipeline.setPublishing(command.getDouble("value", 1) != 0);
     } else if (command.name == "quit") {
         g_state.running.store(false);
         mpv_wakeup(g_state.mpv);
@@ -924,6 +976,7 @@ struct HelperArgs {
     int height = 720;
     double volume = 1;
     bool runtimeProbe = false;
+    bool renderAtVideoSize = false;
 };
 
 HelperArgs parseArgs(int argc, char** argv) {
@@ -941,6 +994,7 @@ HelperArgs parseArgs(int argc, char** argv) {
         else if (arg == "--audio-delay") args.audioDelay = next();
         else if (arg == "--mpv-options-stdin") args.mpvOptionsOnStdin = true;
         else if (arg == "--runtime-probe") args.runtimeProbe = true;
+        else if (arg == "--render-at-video-size") args.renderAtVideoSize = true;
     }
     args.width = std::max(16, args.width);
     args.height = std::max(16, args.height);
@@ -1228,6 +1282,7 @@ int main(int argc, char** argv) {
 
     g_state.viewportWidth = args.width;
     g_state.viewportHeight = args.height;
+    g_state.renderAtVideoSize = args.renderAtVideoSize;
 
     std::string startError;
     if (!g_state.pipeline.start(g_state.mpv, args.shmBase, args.width,

@@ -1,0 +1,134 @@
+---
+title: IPTVnator on LG and Samsung TVs Without a Home Server
+description: Since 0.26 the LG webOS and Samsung Tizen apps connect to your sources by themselves. Add an Xtream account or an M3U playlist right on the TV, keep lists on the TV, and know when a home server still helps.
+pubDate: 2026-12-13
+author: 4gray
+heroImage: /iptvnator/blog/guides/screenshots/guide-tv-home.webp
+tags:
+    - guide
+    - xtream-codes
+    - m3u
+draft: false
+faq:
+    - q: Which sources work without a server?
+      a: On LG, Xtream Codes accounts, Stalker portals and M3U playlists. On Samsung, Xtream Codes accounts and M3U playlists; Stalker portals still need a home server, because the Samsung web runtime cannot send the cookie and User-Agent those portals expect.
+    - q: Where are my sources and favorites kept?
+      a: On the TV. Sources, favorites, history and playback positions stay on the television, and the provider is contacted from the TV itself.
+    - q: When is a home server still useful?
+      a: For Stalker on Samsung, to add sources from your phone instead of typing with the remote, and to share one source library with your other devices.
+    - q: I used a home server before. How do I switch?
+      a: Open Settings → Connection on the TV and choose Stop using home server. Your sources then connect from the TV directly.
+---
+
+import Alert from '../../components/blog/Alert.astro';
+import ContentDisclaimer from '../../components/blog/ContentDisclaimer.astro';
+import StepRail from '../../components/blog/StepRail.astro';
+import LinkCards from '../../components/blog/LinkCards.astro';
+
+Until 0.25 the TV app needed a home server: a computer or NAS that stayed on and talked to your
+provider on the TV's behalf. Since 0.26 the **TV talks to your provider itself**. Install the
+app, add a source with the remote, and watch.
+
+<ContentDisclaimer />
+
+| TV | Xtream Codes | M3U | Stalker portal |
+| --- | --- | --- | --- |
+| LG webOS | Direct | Direct | Direct |
+| Samsung Tizen | Direct | Direct | Needs a home server |
+
+On LG a small service built into the app does the provider requests. On Samsung the app makes
+them itself.
+
+## Install the app
+
+The TV apps are experimental and are installed in **Developer Mode**.
+
+**LG webOS.** [Download the 0.26 IPK](https://github.com/4gray/iptvnator/releases/download/v0.26.0/iptvnator-tv-webos-0.26.0.ipk).
+Turn on Developer Mode and pair the TV with LG's webOS CLI as described in
+[Install IPTVnator on LG webOS](/iptvnator/blog/lg-webos-install-guide/#enable-developer-mode-and-pair-the-tv),
+then run from the download folder:
+
+```sh
+ares-install --device living-room-tv iptvnator-tv-webos-0.26.0.ipk
+```
+
+You can skip the backend part of that older guide: since 0.26 the app works without one. If the
+0.25 IPK is already on the TV, this one replaces it.
+
+**Samsung Tizen.** A Samsung package has to be signed with a certificate made for your own TV, so
+there is no ready-made download. Build and install it from source with the
+[Samsung TV instructions](https://github.com/4gray/iptvnator/blob/master/apps/tv/tizen/README.md).
+
+## 1. Open the app the first time
+
+On first launch with no sources, the app opens **Sources** and looks for a home server on your
+network for a moment. When it says **No backend found**, that is fine: you can continue without
+one.
+
+![First launch of the TV app with no sources](/iptvnator/blog/guides/screenshots/guide-tv-first-launch.webp)
+
+## 2. Add an Xtream account
+
+<StepRail
+  title="Sources → Xtream"
+  steps={[
+    'Choose XTREAM.',
+    'Leave the IPTVnator backend URL under Home server empty. The form says Not using a home server.',
+    'Enter a name, the provider URL, user name and password with the remote.',
+    'Choose Save and connect.',
+  ]}
+/>
+
+![Home server section of the form with the backend URL left empty](/iptvnator/blog/guides/screenshots/guide-tv-add-xtream-no-server.webp)
+
+![Xtream form filled in, with Save and connect](/iptvnator/blog/guides/screenshots/guide-tv-add-xtream.webp)
+
+## 3. Or add an M3U playlist
+
+Choose **M3U**, give it a name and enter the **Playlist URL**. Same rule: no backend URL.
+
+![Add a source form for an M3U playlist URL](/iptvnator/blog/guides/screenshots/guide-tv-add-m3u.webp)
+
+On Samsung, choosing **STALKER** without a home server shows a note that the portal needs one,
+and the form won't save it until you enter a backend URL. On LG the built-in service handles
+Stalker portals, so this note doesn't appear.
+
+![Stalker form on a TV without a home server](/iptvnator/blog/guides/screenshots/guide-tv-stalker-needs-server.webp)
+
+## 4. Watch
+
+Home fills with your movies, series and live channels.
+
+![TV Home with rails of posters](/iptvnator/blog/guides/screenshots/guide-tv-home.webp)
+
+The app keeps the lists **on the TV**, even a large provider's, so Home, Movies, Series and Live TV
+open straight away next time. Lists older than six hours refresh in the background. The header
+shows when a list was last updated, and **Update now** refreshes it on the spot.
+
+![Movies grid with the last update time and Update now](/iptvnator/blog/guides/screenshots/guide-tv-movies-updated.webp)
+
+![Live TV with a test channel](/iptvnator/blog/guides/screenshots/guide-tv-live.webp)
+
+## Switching from a home server
+
+If you set the TV up with a home server before, open **Settings → Connection** and choose
+**Stop using home server**. The TV forgets the address and connects to your sources directly.
+
+![Settings → Connection on a TV without a home server](/iptvnator/blog/guides/screenshots/guide-tv-settings.webp)
+
+## When a home server still helps
+
+- **Stalker portals on Samsung.**
+- **Adding sources from your phone** with a QR code instead of typing with the remote. Without a
+  server, **Add from phone** stays greyed out.
+- **One library for all devices**, shared with the desktop app and browsers.
+
+## Related
+
+<LinkCards
+  links={[
+    { label: 'Install IPTVnator on LG webOS', href: '/iptvnator/blog/lg-webos-install-guide/', hint: 'Developer Mode and pairing the TV with the webOS CLI.', icon: 'docs' },
+    { label: 'Share your library from your computer', href: '/iptvnator/blog/host-server-pairing-guide/', hint: 'A home server on the desktop app, with QR pairing.', icon: 'docs' },
+    { label: 'What is new in 0.26', href: '/iptvnator/blog/v0-26-release-notes/', hint: 'TV apps without a home server and the rest of the release.', icon: 'docs' },
+  ]}
+/>

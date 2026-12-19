@@ -1,3 +1,4 @@
+import { createXtreamPanelTimeline, lazyInject } from './xtream-panel-timeline';
 import {
     activateXtreamArchiveAction,
     getProgramTimestampSeconds,
@@ -40,6 +41,7 @@ import {
     InfiniteScrollDirective,
     ChannelListHiddenStateComponent,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     createLivePanelsController,
@@ -48,32 +50,29 @@ import {
     getPortalChannelSortModeLabelKey,
     getAdjacentChannelItem,
     getChannelItemByNumber,
-    isTypingInInput,
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
     persistPortalChannelSortMode,
     queryParamSignal,
-    REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
     restorePortalChannelSortMode,
+    isLiveSidebarShortcut,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
-    findCurrentEpgItem,
+    EpgQueueService,
     XTREAM_DATA_SOURCE,
     XtreamUrlService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import {
+    findCurrentEpgItem,
+    XtreamStore,
+} from '@iptvnator/portal/xtream/data-access/store';
 import {
     EPG_GUIDE_SOURCE,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
     EpgArchiveCopyService,
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
+    EpgPanelTimelineComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
+    LiveEpgPanelComponent,
 } from '@iptvnator/ui/epg';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
@@ -90,13 +89,13 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
     ResolvedPortalPlayback,
     toRecordingProgramSnapshot,
     VideoPlayer,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalChannelsListComponent,
@@ -108,6 +107,7 @@ import {
     DatabaseService,
     ParentalLockService,
     RecordingsService,
+    ProviderCatchUpService,
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
@@ -136,6 +136,7 @@ import { retainXtreamPlayingSchedule } from './xtream-guide-now-playing';
 import { XtreamTuneRequests } from './xtream-tune-requests.service';
 import { readRefreshedLivePlayback } from './xtream-refreshed-live-playback';
 import { toSharedEpgProgram } from '../portal-channels-list/epg-preview-program';
+import { EpgRefreshCoordinator } from '../portal-channels-list/epg-refresh-coordinator.service';
 
 const LIVE_CHANNEL_SORT_STORAGE_KEY = 'xtream-live-channel-sort-mode';
 
@@ -168,8 +169,8 @@ interface LiveTune {
     imports: [
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        EpgPanelTimelineComponent,
+        LiveEpgPanelComponent,
         MatButtonModule,
         MatIcon,
         MatMenuModule,
@@ -214,6 +215,7 @@ export class LiveStreamLayoutComponent
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly xtreamUrlService = inject(XtreamUrlService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly providerCatchUp = inject(ProviderCatchUpService);
     private readonly epgPreferences = inject(EpgPreferencesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly portalPlayer = inject(PORTAL_PLAYER);
@@ -296,6 +298,34 @@ export class LiveStreamLayoutComponent
         const item = selectedItem as XtreamLiveChannelItem;
         return item.xtream_id ? item : null;
     });
+    private readonly fullscreenTimelineTemplate =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>(
+            'fullscreenTimeline'
+        );
+    private readonly epgRefreshCoordinator = lazyInject(EpgRefreshCoordinator);
+    readonly panelTimeline = createXtreamPanelTimeline({
+        items: this.fullscreenPanelChannels,
+        sortMode: this.liveChannelSortMode,
+        activeItem: this.selectedLiveItem,
+        stripCountryPrefix: computed(() =>
+            this.settingsStore.stripCountryPrefix?.()
+        ),
+        playlist: this.xtreamStore.currentPlaylist,
+        offsetMinutes: () => this.epgOffsetMinutes(),
+        supportsCatchUp: this.providerCatchUp.enabled(),
+        queue: lazyInject(EpgQueueService),
+        joinRefresh: (participant) =>
+            this.epgRefreshCoordinator().register(participant),
+        tune: (item, displayed) => this.playLive(item, undefined, displayed),
+        playArchive: (program, item, displayed) =>
+            void this.playCatchup(program, item, displayed),
+    });
+    /** FULLSCREEN_CHANNEL_PANEL: the category as a short-EPG timeline. */
+    readonly timelineTemplate = computed(() =>
+        this.panelTemplate() && this.supportsProviderEpg
+            ? (this.fullscreenTimelineTemplate() ?? null)
+            : null
+    );
     readonly controlledEpgPrograms = computed<EpgProgram[]>(() =>
         this.epgItems().map(toSharedEpgProgram)
     );
@@ -337,20 +367,10 @@ export class LiveStreamLayoutComponent
 
     /** Stop enrichment: programs overlapping the recorded window. */
     onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.controlledEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.controlledEpgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -375,8 +395,13 @@ export class LiveStreamLayoutComponent
     );
     readonly archivePlaybackAvailable = computed(
         () =>
-            this.runtime.supportsProviderCatchUp &&
+            this.providerCatchUp.enabled() &&
             supportsXtreamArchive(this.selectedLiveItem())
+    );
+    readonly archiveNoticeKey = computed(() =>
+        this.providerCatchUp.archiveNoticeKey(
+            supportsXtreamArchive(this.selectedLiveItem())
+        )
     );
     readonly hasPastPrograms = computed(() => {
         const now = this.currentTimeMs();
@@ -394,15 +419,7 @@ export class LiveStreamLayoutComponent
             this.hasPastPrograms() &&
             !this.archivePlaybackAvailable()
     );
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     // `viewChild()` must be a direct field initializer for the compiler to
     // register the query, so the refs live here and feed the controller.
@@ -484,8 +501,7 @@ export class LiveStreamLayoutComponent
         () => this.selectedCategoryInfo()?.count ?? this.liveRootItemCount()
     );
 
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private readonly tuneRequests = inject(XtreamTuneRequests);
     private readonly inlinePlayer =
         viewChild<WebPlayerViewComponent>('inlinePlayer');
@@ -916,27 +932,14 @@ export class LiveStreamLayoutComponent
     }
 
     ngOnInit() {
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (direction) =>
+                    this.handleRemoteChannelChange(direction),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
 
         this.liveChannelSortMode.set(
             restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
@@ -1099,7 +1102,8 @@ export class LiveStreamLayoutComponent
                 ? crypto.randomUUID()
                 : undefined;
         if (startPlayback && streamUrl) {
-            const providerCategoryId = this.runtime.supportsXtreamSqliteDataSource
+            const providerCategoryId = this.runtime
+                .supportsXtreamSqliteDataSource
                 ? this.readLiveProviderCategoryId(item)
                 : null;
             this.recordRecentItem(
@@ -1219,39 +1223,15 @@ export class LiveStreamLayoutComponent
         );
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
         this.guide.handleKey(event);
         if (event.defaultPrevented || this.guide.isOpen()) return;
 
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured sidebar.
-            !this.hostElement.nativeElement.closest('[inert]')
-        ) {
+        if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     returnToLivePlayback(): void {
@@ -1265,13 +1245,7 @@ export class LiveStreamLayoutComponent
 
     ngOnDestroy(): void {
         this.tuneRequests.invalidate();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
     }
 
     private handleRemoteChannelChange(direction: 'up' | 'down'): void {

@@ -1,6 +1,7 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import {
     Component,
+    DestroyRef,
     effect,
     ElementRef,
     HostListener,
@@ -9,11 +10,14 @@ import {
     viewChild,
     ChangeDetectionStrategy,
 } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components';
-// File-level entry: the @iptvnator/ui/playback barrel would put the web players on the first route.
+import { map } from 'rxjs';
+import { SettingsStore } from '@iptvnator/services';
+import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
+import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
 import {
     PlaylistDropOverlayComponent,
     PlaylistDropZoneDirective,
@@ -26,6 +30,7 @@ import { WorkspaceShellServerBannerComponent } from './components/workspace-shel
 import { LayoutSlideDirective } from './layout-slide.directive';
 import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+import { WorkspaceShellCatalogSyncService } from './services/workspace-shell-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './services/workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
@@ -66,6 +71,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellSearchService,
         WorkspaceShellHeaderService,
         WorkspaceShellXtreamImportService,
+        WorkspaceShellCatalogSyncService,
         WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
         // Mouse Back, the Back chord and the Electron window gestures; the
@@ -92,9 +98,28 @@ export class WorkspaceShellComponent {
         viewChild<ElementRef<HTMLElement>>('workspaceContent');
 
     constructor() {
-        // The web players are not on the first route: load them once it has
-        // rendered, so the first list or portal opens without waiting for them.
-        warmPlayerChunk(inject(Router));
+        const settingsStore = inject(SettingsStore);
+        warmPlayerChunk(
+            inject(Router),
+            toObservable(this.facade.hasNoPlaylists).pipe(
+                map((empty) => !empty)
+            ),
+            inject(DestroyRef),
+            () =>
+                Promise.all([
+                    import('@iptvnator/playlist/m3u/feature-player'),
+                    loadWebPlaybackEngine(settingsStore.player()),
+                ])
+        );
+
+        // Kill switch for the compositor skeleton shimmer, removal within two
+        // releases (see libs/ui/styles/_skeleton-shimmer.scss).
+        try {
+            if (localStorage.getItem('ui:skeleton-shimmer') === 'legacy')
+                document.documentElement.dataset['legacyShimmer'] = '';
+        } catch {
+            // Storage unavailable: keep the default shimmer.
+        }
 
         // A tab can remove its context panel without navigating.
         effect(() => {

@@ -37,12 +37,18 @@ export function detectPlatform(): DownloadPlatform | null {
   return null;
 }
 
-/** `null` means "a phone or tablet, offer nothing"; `undefined` means "no opinion". */
+/** A handset, where neither a desktop installer nor a desktop screenshot is the next step. */
+export function isPhone(): boolean {
+  const hints = (navigator as Navigator & { userAgentData?: { mobile?: boolean } }).userAgentData;
+  return hints?.mobile === true || /iphone|ipod|android.*mobile/i.test(navigator.userAgent);
+}
+
+/** `null` means "a phone, tablet or TV, offer nothing"; `undefined` means "no opinion". */
 function classify(source: string): DownloadPlatform | null | undefined {
   if (!source) {
     return undefined;
   }
-  if (/android|iphone|ipad|ipod|mobile/i.test(source)) {
+  if (/android|iphone|ipad|ipod|mobile|web0s|webos|tizen|smart-?tv/i.test(source)) {
     return null;
   }
   if (/mac/i.test(source)) {

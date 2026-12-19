@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 export { reconcileStalkerSeriesPositions } from '@iptvnator/portal/stalker/data-access';
 import type { PortalPlaybackPositions } from '@iptvnator/portal/shared/util';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
@@ -41,6 +42,7 @@ export async function saveStalkerSeriesPosition(options: {
     position: PlaybackPositionData;
     legacyPosition?: PlaybackPositionData;
 }): Promise<boolean> {
+    const current = capturePersonalScopeGuard();
     await options.repository.savePlaybackPosition(
         options.playlistId,
         options.position
@@ -56,6 +58,7 @@ export async function saveStalkerSeriesPosition(options: {
         return false;
     }
 
+    current();
     try {
         await options.repository.clearPlaybackPosition(
             options.playlistId,
@@ -74,6 +77,7 @@ export async function clearStalkerSeriesPosition(options: {
     position: PlaybackPositionData;
     legacyPosition?: PlaybackPositionData;
 }): Promise<boolean> {
+    const current = capturePersonalScopeGuard();
     if (
         ownsLegacyPosition(
             options.playlistId,
@@ -86,6 +90,7 @@ export async function clearStalkerSeriesPosition(options: {
             options.legacyPosition.contentXtreamId,
             options.legacyPosition.contentType
         );
+        current();
         await options.repository.clearPlaybackPosition(
             options.playlistId,
             options.position.contentXtreamId,

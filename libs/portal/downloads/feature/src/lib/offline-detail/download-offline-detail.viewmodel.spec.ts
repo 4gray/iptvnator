@@ -780,6 +780,27 @@ describe('buildDownloadOfflineDetail', () => {
         expect(reversed.snapshot).toBe(greaterId);
     });
 
+    it('shows a cached episode still without rewriting the stored metadata', () => {
+        const remote = 'https://media.example.test/still.jpg';
+        const cached = `iptvnator-artwork://image/${'c'.repeat(64)}`;
+        const episode: DownloadEpisodeMetadata = {
+            stillUrl: remote,
+            seasonNumber: 1,
+            episodeNumber: 1,
+        };
+        const row = download(61, {
+            episodeNumber: 1,
+            metadataSnapshot: snapshot('series', 'Series title', { episode }),
+            offlineArtwork: { [remote]: cached },
+        });
+
+        const [view] = expectSeries(build(61, deepFreeze([row]))).seasons[0]
+            .episodes;
+
+        expect(view.stillUrl).toBe(cached);
+        expect(view.episodeMetadata?.stillUrl).toBe(remote);
+    });
+
     it('keeps each episode tied to its own snapshot episode metadata', () => {
         const firstEpisode: DownloadEpisodeMetadata = {
             title: 'Pilot',
@@ -822,6 +843,7 @@ describe('buildDownloadOfflineDetail', () => {
                 episodeNumber: 1,
                 episodeNumberState: 'known',
                 episodeMetadata: firstEpisode,
+                stillUrl: firstEpisode.stillUrl,
             },
             {
                 item: second,

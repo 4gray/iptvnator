@@ -8,6 +8,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { of } from 'rxjs';
 import { By } from '@angular/platform-browser';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import { EpgService } from '@iptvnator/epg/data-access';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
@@ -16,8 +17,8 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     EpgProgram,
     Settings,
@@ -50,6 +51,7 @@ import {
     StubEpgGuideComponent,
     StubEpgGuideNowPlayingComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubPortalEmptyStateComponent,
     StubResizableDirective,
     StubSidebarComponent,
@@ -59,7 +61,6 @@ import {
 jest.unstable_mockModule('video.js', () => ({
     default: jest.fn(),
 }));
-jest.unstable_mockModule('@yangkghjh/videojs-aspect-ratio-panel', () => ({}));
 jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
 jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
 
@@ -176,6 +177,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                         StubChannelListLoadingStateComponent,
                         StubEpgGuideComponent,
                         StubEpgGuideNowPlayingComponent,
+                        LiveEpgPanelComponent,
                         StubEpgTimelineComponent,
                         StubPortalEmptyStateComponent,
                         StubResizableDirective,
@@ -188,6 +190,7 @@ describe('VideoPlayerComponent — catch-up timeline segments', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(VideoPlayerComponent);

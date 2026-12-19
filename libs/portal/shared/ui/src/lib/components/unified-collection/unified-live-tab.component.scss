@@ -74,9 +74,21 @@
     display: flex;
     flex-direction: column;
 
-    > app-epg-timeline,
-    > app-epg-list-view {
+    > app-live-epg-panel {
         flex: 1;
         min-height: 0;
+    }
+}
+
+// Comments do not count for :empty, so an unused slot stays out of layout.
+.live-tab-projected-slot {
+    display: contents;
+
+    &:empty {
+        display: none;
+    }
+
+    &:not(:empty) ~ .live-tab-select-prompt {
+        display: none;
     }
 }

@@ -67,8 +67,13 @@ export function sanitizeFilename(name: string): string {
 }
 
 export function createFileName(title: string, url: string): string {
+    // Some Xtream providers wrap container_extension in brackets ("[mkv]"),
+    // which ends up in the episode URL as ".[mkv]".
     const extension =
-        getPlaybackMediaExtensionFromUrl(new URL(url).href) || 'mp4';
+        getPlaybackMediaExtensionFromUrl(new URL(url).href).replace(
+            /^\[([^[\]]+)\]$/,
+            '$1'
+        ) || 'mp4';
     const filename = `${sanitizeFilename(title)}.${extension}`;
     assertDownloadMediaFile(filename);
     return filename;

@@ -12,7 +12,7 @@
  */
 
 /** Bump when the layout of the generated rows changes. */
-export const LARGE_LIBRARY_PROFILE_VERSION = 1;
+export const LARGE_LIBRARY_PROFILE_VERSION = 2;
 
 /** Loopback port 1 is unassigned: every connection is refused at once. */
 export const LARGE_LIBRARY_ORIGIN = 'http://127.0.0.1:1';

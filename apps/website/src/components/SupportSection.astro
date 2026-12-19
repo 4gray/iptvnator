@@ -7,11 +7,11 @@ const supportLinks = [
 ---
 
 <section class="relative pb-8">
-  <div class="mx-auto max-w-6xl px-6">
-    <div class="flex flex-col gap-6 rounded-xl border border-surface-800 bg-surface-900/40 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+  <div class="wrap">
+    <div class="flex flex-col gap-6 rounded-xl bg-surface-900 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
       <div class="max-w-xl">
-        <h2 class="font-display text-xl font-semibold tracking-tight text-surface-50">IPTVnator stays open source</h2>
-        <p class="mt-1.5 text-sm leading-relaxed text-surface-400">
+        <h2 class="font-display text-2xl font-bold text-surface-50">IPTVnator stays open source</h2>
+        <p class="mt-2 text-base leading-relaxed text-surface-300">
           MIT-licensed since 2020. If it saves you an evening, a star or a coffee keeps the updates coming.
         </p>
       </div>
@@ -22,7 +22,7 @@ const supportLinks = [
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center rounded-lg border border-surface-700 px-4 py-2.5 text-sm font-medium text-surface-100 transition-colors duration-200 hover:border-surface-500 hover:bg-surface-900"
+              class="btn-secondary"
             >
               {link.label}
             </a>

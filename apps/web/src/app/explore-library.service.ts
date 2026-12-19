@@ -8,11 +8,11 @@ import {
     type UnifiedCollectionItem,
     type WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
+import { ParentalLockService } from '@iptvnator/services';
 import {
-    ParentalLockService,
     type ExploreKnownTitle,
     type ExploreStartPoint,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 
 /** Collection rows → known titles; live rows and rows without a name drop. */
 export function toExploreKnownTitles(

@@ -8,7 +8,8 @@ description: Use when changing IPTVnator SCSS tokens, shared layout mixins, port
 ## Canonical Sources
 
 - Theme contexts: `apps/web/src/m3-theme.scss`; app palettes and warm Material
-  colors: `apps/web/src/_theme-palettes.scss`, `apps/web/src/_warm-theme.scss`
+  colors: `apps/web/src/_theme-palettes.scss`, `apps/web/src/_warm-theme.scss`,
+  `apps/web/src/_editor-themes.scss`
 - Shared forwarding inventory: `libs/ui/styles/_index.scss`
 - Shared partials: `libs/ui/styles/_portal-layout.scss`,
   `libs/ui/styles/_content-grid.scss`, `libs/ui/styles/_portal-sidebar.scss`,

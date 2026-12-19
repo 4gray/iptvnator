@@ -1,5 +1,5 @@
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
-import type { TmdbEnrichmentService } from '@iptvnator/services';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
+import type { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { StalkerVodSource } from '../models';
 import { mergeStalkerDisplayInfo } from '../stalker-display-info';
 import { enrichStalkerSelectionWithTmdb } from './stalker-tmdb-enrichment';

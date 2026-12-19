@@ -182,6 +182,7 @@ describe('PlaylistOpenRequestService', () => {
         await settle();
 
         expect(log).toHaveBeenCalledWith(
+            '[Playlists]',
             'Failed to open a playlist file:',
             expect.objectContaining({
                 message: expect.stringContaining('chunk unavailable'),
@@ -215,6 +216,7 @@ describe('PlaylistOpenRequestService', () => {
         await settle();
 
         expect(log).toHaveBeenCalledWith(
+            '[Playlists]',
             'Failed to open a playlist file:',
             expect.objectContaining({
                 message: 'NG0201: No provider found for file importer',
@@ -306,6 +308,44 @@ describe('PlaylistOpenRequestService', () => {
             '/tmp/healthy.m3u',
             'healthy.m3u'
         );
+    });
+
+    it('logs a failed listener announcement under the Playlists scope', async () => {
+        const log = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        bridge.announcePlaylistOpenListener.mockRejectedValueOnce(
+            new Error('synthetic announce failure')
+        );
+
+        service.start();
+        await settle();
+
+        expect(log).toHaveBeenCalledWith(
+            '[Playlists]',
+            'Failed to announce the playlist open listener:',
+            expect.objectContaining({ message: 'synthetic announce failure' })
+        );
+    });
+
+    it('logs an import that rejects and shows the file-open error', async () => {
+        const log = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        importService.importFromPath.mockRejectedValueOnce(
+            new Error('synthetic import failure')
+        );
+
+        service.start();
+        pushRequest(request('broken'));
+        await settle();
+
+        expect(log).toHaveBeenCalledWith(
+            '[Playlists]',
+            'Failed to open a playlist file:',
+            expect.objectContaining({ message: 'synthetic import failure' })
+        );
+        expect(snackBar.open).toHaveBeenCalledTimes(1);
     });
 
     it('starts only once', () => {

@@ -23,8 +23,14 @@ export type SettingsSearchRequirement =
     | 'embedded-mpv-frame-copy'
     /** The PWA runs against self-hosted server storage. */
     | 'server-storage'
-    /** Household profiles: the UI switch is on, a server is connected and it supports them. */
+    /** Household profiles: a connected server supports them, whether they are off or on. */
     | 'profiles'
+    /** The desktop measures and cleans its own disk usage. */
+    | 'storage-usage'
+    /** The browser PWA or self-hosted web version, not the desktop app. */
+    | 'web-version'
+    /** Household profiles are turned on. */
+    | 'profiles-on'
     /** A Settings → Labs experiment is on: its options page exists. */
     | `lab-${LabId}`;
 

@@ -1,4 +1,7 @@
-import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
+import {
+    EpgArchiveDownloadService,
+    LiveEpgPanelComponent,
+} from '@iptvnator/ui/epg';
 import { EpgArchiveCopyService } from '@iptvnator/ui/epg';
 import {
     Component,
@@ -25,11 +28,10 @@ import {
 } from '@iptvnator/portal/shared/ui';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
@@ -215,8 +217,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                 remove: {
                     imports: [
                         ChannelListHiddenStateComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
+                        LiveEpgPanelComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,

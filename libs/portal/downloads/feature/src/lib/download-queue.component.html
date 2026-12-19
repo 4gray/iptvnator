@@ -93,7 +93,7 @@
                         </div>
 
                         @if (row.item.contentType === 'catchup') {
-                            <p class="download-queue__episode">
+                            <p class="download-queue__note">
                                 {{
                                     'DOWNLOADS.ARCHIVE_RESTART_NOTE' | translate
                                 }}
@@ -122,9 +122,9 @@
                                     {{ formatBytes(row.item.totalBytes) }}
                                 }
                             </span>
-                            @if (row.item.errorMessage?.trim(); as error) {
+                            @if (errorReasonKey(row.item); as reasonKey) {
                                 <span class="download-queue__error">
-                                    {{ error }}
+                                    {{ reasonKey | translate }}
                                 </span>
                             }
                         </div>

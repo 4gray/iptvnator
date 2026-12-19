@@ -1,19 +1,71 @@
+import { SettingsStore } from '@iptvnator/services';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
     getGlobalFavoriteNavigation,
     OPEN_COLLECTION_DETAIL_STATE_KEY,
-    ScopeToggleService,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import { of } from 'rxjs';
 import { createCollectionDetailState } from './unified-collection-detail-state';
-import { CollectionViewStateHistory } from './unified-collection-history';
+import {
+    CollectionViewStateHistory,
+    pushOpenCollectionDetailState,
+} from './unified-collection-history';
+import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import { createCollectionScopeState } from './unified-collection-scope';
 
 describe('dashboard favorite detail handoff', () => {
     afterEach(() => window.history.replaceState({}, document.title));
+
+    it('rejects Back/Forward detail state belonging to another profile', () => {
+        const saved = {
+            uid: 'xtream::source::series:77',
+            name: 'Synthetic series',
+            contentType: 'series',
+            sourceType: 'xtream',
+            playlistId: 'source',
+            playlistName: 'Synthetic source',
+            xtreamId: 77,
+        } as UnifiedCollectionItem;
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        pushOpenCollectionDetailState(saved);
+        const oldEntry = window.history.state;
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: Router,
+                    useValue: { url: '/workspace/global-recent' },
+                },
+            ],
+        });
+        const detail = TestBed.runInInjectionContext(() =>
+            createCollectionDetailState({
+                mode: signal('recent'),
+                items: signal([]),
+                isLoading: signal(false),
+                portalType: signal(undefined),
+                detailTemplate: signal({}),
+                onOpen: jest.fn(),
+                onClear: jest.fn(),
+            })
+        );
+        detail.syncFromHistory();
+        expect(detail.item()?.uid).toBe(saved.uid);
+        setActivePersonalScope('profile:22222222-2222-4222-8222-222222222222');
+        detail.clear();
+        // A previous entry survives clearing the entry shown at the switch.
+        window.history.replaceState(oldEntry, document.title);
+        try {
+            detail.syncFromHistory();
+            expect(detail.item()).toBeNull();
+            expect(detail.seriesResume()).toBeNull();
+            expect(detail.isPending()).toBe(false);
+        } finally {
+            setActivePersonalScope('shared');
+        }
+    });
 
     it('clears pending presentation on Back and rejects a removed favorite after loading', () => {
         const saved: UnifiedCollectionItem = {
@@ -102,8 +154,8 @@ describe('dashboard favorite detail handoff', () => {
                         },
                     },
                     {
-                        provide: ScopeToggleService,
-                        useValue: { getScope: () => signal('playlist') },
+                        provide: SettingsStore,
+                        useValue: { collectionScope: signal('switch') },
                     },
                 ],
             });
@@ -123,7 +175,6 @@ describe('dashboard favorite detail handoff', () => {
             const detail = TestBed.runInInjectionContext(() => {
                 const history = new CollectionViewStateHistory();
                 const scope = createCollectionScopeState({
-                    scopeKey: signal('favorites'),
                     playlistId: signal('active-A'),
                     defaultScope: signal('playlist'),
                     historyScope: computed(() => history.current()?.scope),

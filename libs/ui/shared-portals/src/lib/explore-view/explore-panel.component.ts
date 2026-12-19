@@ -24,7 +24,7 @@ import {
     type ExploreNode,
     type ExploreRelation,
     type ExploreScopeFilter,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ExploreOnAirComponent } from './explore-on-air.component';
 
@@ -116,7 +116,10 @@ export class ExplorePanelComponent {
             { value: 'all', labelKey: 'XTREAM.ACTOR_FILTER_ALL' },
         ];
         if (this.canMatchLibrary() || scope === 'library')
-            chips.push({ value: 'library', labelKey: 'EXPLORE.FILTER.LIBRARY' });
+            chips.push({
+                value: 'library',
+                labelKey: 'EXPLORE.FILTER.LIBRARY',
+            });
         if (this.airings().size > 0 || scope === 'on-air')
             chips.push({ value: 'on-air', labelKey: 'EXPLORE.FILTER.ON_AIR' });
         return chips;

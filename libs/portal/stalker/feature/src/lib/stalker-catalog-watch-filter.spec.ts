@@ -1,9 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    StalkerStore,
-    StalkerVodSource,
-} from '@iptvnator/portal/stalker/data-access';
+import { StalkerVodSource } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util';
 import { PlaybackPositionRuntimeBridgeService } from '@iptvnator/services';
 import { PlaybackPositionData } from '@iptvnator/shared/interfaces';
@@ -31,6 +29,25 @@ const deferred = <T>() => {
 };
 
 describe('Stalker catalog hide watched', () => {
+    it('drops the outgoing profile snapshot and its pending read immediately', async () => {
+        expect(positions.getItemProgress({ id: 1 }).progress).toBe(100);
+        const old = deferred<PlaybackPositionData[]>();
+        const next = deferred<PlaybackPositionData[]>();
+        read.mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
+        const pending = positions.refresh('a');
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(positions.hasSnapshot()).toBe(false);
+        expect(positions.getItemProgress({ id: 1 }).progress).toBe(0);
+        old.resolve([position(1)]);
+        await pending;
+        expect(positions.hasSnapshot()).toBe(false);
+        next.resolve([]);
+        await next.promise;
+        await flush();
+        expect(positions.hasSnapshot()).toBe(true);
+        expect(positions.getItemProgress({ id: 1 }).progress).toBe(0);
+    });
+
     let runtimeUpdate: (row: PlaybackPositionData) => void;
     const read = jest.fn<Promise<PlaybackPositionData[]>, [string]>();
     const write = jest.fn<Promise<void>, [string, PlaybackPositionData]>();
@@ -45,6 +62,7 @@ describe('Stalker catalog hide watched', () => {
             selectedContentType: signal('vod'),
             selectedCategoryId: signal('*'),
             searchPhrase: signal(''),
+            contentSortMode: signal('date-desc'),
             selectedItem: signal<StalkerVodSource | null>(null),
             page: signal(0),
             getPaginatedContent: signal<StalkerVodSource[]>([{ id: 1 }]),
@@ -307,7 +325,7 @@ describe('Stalker catalog hide watched', () => {
         expect(store.page()).toBe(1);
     });
 
-    it.each(['category', 'search', 'filter', 'portal'])(
+    it.each(['category', 'search', 'sort', 'filter', 'portal'])(
         'cancels continuation when %s changes',
         async (change) => {
             filter.setEnabled(true);
@@ -316,6 +334,7 @@ describe('Stalker catalog hide watched', () => {
             await flush();
             if (change === 'category') store.selectedCategoryId.set('2');
             if (change === 'search') store.searchPhrase.set('new');
+            if (change === 'sort') store.contentSortMode.set('name-asc');
             if (change === 'filter') filter.setEnabled(false);
             if (change === 'portal') store.currentPlaylist.set({ _id: 'b' });
             await flush();

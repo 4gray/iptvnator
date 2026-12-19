@@ -1,3 +1,6 @@
+import { setActivePersonalScope } from '@iptvnator/services/profiles';
+import { ProfileStateUnavailableError } from '@iptvnator/services/profiles/active-scope';
+import { config } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withState } from '@ngrx/signals';
@@ -76,11 +79,129 @@ describe('withRecentItems', () => {
     });
 
     afterEach(() => {
+        setActivePersonalScope('shared');
         Object.defineProperty(window, 'electron', {
             configurable: true,
             writable: true,
             value: originalElectron,
         });
+    });
+
+    it('does not republish a stale overlapping history read after a newer empty result', async () => {
+        await store.prepareRecentActions();
+        const finish: Array<(rows: unknown[]) => void> = [];
+        dataSource.getRecentItems.mockImplementation(
+            () => new Promise((resolve) => finish.push(resolve))
+        );
+        store.loadRecentItems({ id: 'playlist-1' });
+        while (finish.length < 1)
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        store.loadRecentItems({ id: 'playlist-1' });
+        while (finish.length < 2)
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        finish[1]([]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        finish[0]([
+            {
+                id: 42,
+                xtream_id: 42,
+                title: 'Synthetic removed movie',
+                type: 'movie',
+                viewed_at: '2026-12-01T10:00:00Z',
+            },
+        ]);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.recentItems()).toEqual([]);
+    });
+
+    it.each(['clear', 'remove'] as const)(
+        'keeps %s actions alive after a refused profile history edit',
+        async (kind) => {
+            await store.prepareRecentActions();
+            dataSource.getRecentItems.mockResolvedValue([]);
+            const target =
+                kind === 'clear'
+                    ? dataSource.clearRecentItems
+                    : dataSource.removeRecentItem;
+            target.mockRejectedValueOnce(new ProfileStateUnavailableError());
+            const previous = config.onUnhandledError;
+            const unhandled = jest.fn();
+            config.onUnhandledError = unhandled;
+            const act = () =>
+                kind === 'clear'
+                    ? store.clearRecentItems({ id: 'playlist-1' })
+                    : store.removeRecentItem({
+                          itemId: 42,
+                          playlistId: 'playlist-1',
+                      });
+            try {
+                setActivePersonalScope(
+                    'profile:11111111-1111-4111-8111-111111111111'
+                );
+                act();
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                setActivePersonalScope('shared');
+                act();
+                await new Promise((resolve) => setTimeout(resolve, 10));
+                expect(target).toHaveBeenCalledTimes(2);
+                expect(unhandled).not.toHaveBeenCalled();
+            } finally {
+                config.onUnhandledError = previous;
+            }
+        }
+    );
+
+    it('keeps the recent reader alive when an old profile read rejects after a source switch', async () => {
+        await store.prepareRecentActions();
+        let reject!: (error: Error) => void;
+        dataSource.getRecentItems.mockReturnValueOnce(
+            new Promise((_resolve, fail) => (reject = fail))
+        );
+        const previous = config.onUnhandledError;
+        const unhandled = jest.fn();
+        config.onUnhandledError = unhandled;
+        try {
+            store.loadRecentItems({ id: 'playlist-1' });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            patchState(store, { playlistId: 'playlist-2' });
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            reject(new ProfileStateUnavailableError());
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            dataSource.getRecentItems.mockResolvedValue([]);
+            store.loadRecentItems({ id: 'playlist-2' });
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            expect(dataSource.getRecentItems).toHaveBeenLastCalledWith(
+                'playlist-2'
+            );
+            expect(dataSource.getRecentItems).toHaveBeenCalledTimes(2);
+            expect(unhandled).not.toHaveBeenCalled();
+            expect(store.recentItems()).toEqual([]);
+        } finally {
+            config.onUnhandledError = previous;
+        }
+    });
+
+    it('keeps recording after a non-Default history write is refused', async () => {
+        await store.prepareRecentActions();
+        dataSource.getRecentItems.mockResolvedValue([]);
+        dataSource.addRecentItem.mockRejectedValueOnce(
+            new ProfileStateUnavailableError()
+        );
+        const input = {
+            xtreamId: 7,
+            contentType: 'movie' as const,
+            playlist: signal({ id: 'playlist-1' }),
+        };
+        setActivePersonalScope('profile:11111111-1111-4111-8111-111111111111');
+        store.addRecentItem(input);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        setActivePersonalScope('shared');
+        store.addRecentItem(input);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(dataSource.addRecentItem).toHaveBeenCalledTimes(2);
     });
 
     it('records confirmed live playback after its catalog rows are reinserted', async () => {
@@ -150,6 +271,27 @@ describe('withRecentItems', () => {
             viewedAt,
             liveCategoryXtreamId: 7,
         });
+    });
+
+    it('keeps unsynced live history out of the household queue when the catalog row is missing', async () => {
+        runtime.supportsXtreamSqliteDataSource = true;
+        await store.prepareRecentActions();
+        dataSource.getContentByXtreamId.mockResolvedValue(null);
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            store.addRecentItem({
+                xtreamId: 42,
+                contentType: 'live',
+                playlist: signal({ id: 'synthetic-source' }),
+            });
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.getContentByXtreamId).toHaveBeenCalled();
+            expect(dataSource.deferLiveHistory).not.toHaveBeenCalled();
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('holds a standalone source clear until replacement has recovered its history', async () => {
@@ -308,6 +450,38 @@ describe('withRecentItems', () => {
         window.dispatchEvent(new Event('iptvnator-history-changed'));
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(dataSource.getRecentItems).toHaveBeenCalledTimes(calls);
+    });
+
+    it('clears the visible history and follows the same source into the next profile', async () => {
+        const source = 'playlist-1';
+        store.loadRecentItems({ id: source });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(store.recentItems()).toHaveLength(1);
+        try {
+            setActivePersonalScope(
+                'profile:11111111-1111-4111-8111-111111111111'
+            );
+            dataSource.getRecentItems.mockResolvedValue([]);
+            window.dispatchEvent(new Event('iptvnator-profile-switched'));
+            expect(store.recentItems()).toEqual([]);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(dataSource.getRecentItems).toHaveBeenCalledTimes(2);
+            dataSource.getRecentItems.mockResolvedValue([
+                {
+                    id: 2,
+                    xtream_id: 2,
+                    type: 'series',
+                    title: 'Synthetic new series',
+                },
+            ]);
+            window.dispatchEvent(new Event('iptvnator-history-changed'));
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(store.recentItems()).toEqual([
+                expect.objectContaining({ xtream_id: 2 }),
+            ]);
+        } finally {
+            setActivePersonalScope('shared');
+        }
     });
 
     it('discards a delayed history reload and stops refreshing a replaced source', async () => {

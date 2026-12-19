@@ -7,7 +7,7 @@
 .category-management {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     flex: 1 1 auto;
     min-height: 0;
 }
@@ -17,8 +17,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 40px;
-    gap: 16px;
+    padding: var(--app-space-10);
+    gap: var(--app-space-4);
 }
 
 .header-actions {
@@ -26,7 +26,7 @@
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: var(--app-space-3);
 }
 
 .selection-info {
@@ -41,14 +41,14 @@
 .bulk-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--app-space-2);
 }
 
 .search-inline {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 10px;
+    gap: var(--app-space-2);
+    padding: 0 var(--app-space-2-5);
     min-height: 36px;
     border-radius: 10px;
     border: 1px solid var(--app-search-border, var(--app-separator));
@@ -120,9 +120,9 @@
 .category-item {
     display: flex;
     align-items: center;
-    padding: 0 10px;
+    padding: 0 var(--app-space-2-5);
     min-height: 30px;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     &:has(mat-checkbox:not(.mat-mdc-checkbox-disabled)) {
         cursor: pointer;
     }
@@ -160,7 +160,7 @@
 }
 
 .selection-info__locks {
-    margin-left: 4px;
+    margin-left: var(--app-space-1);
 }
 
 .lock-toggle {
@@ -189,7 +189,7 @@
 .censored-chip {
     font-size: var(--app-text-2xs);
     font-weight: 600;
-    padding: 1px 6px;
+    padding: 1px var(--app-space-1-5);
     border-radius: 999px;
     background: var(--app-danger-surface);
     color: var(--app-danger-text);

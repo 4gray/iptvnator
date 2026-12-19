@@ -126,8 +126,9 @@ const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
 // Past the last rail link, Down enters the welcome: its "Add source" action,
 // then the source types, one per row.
+// The header's add button has the same name, so scope to the welcome.
 await key('ArrowDown', 3);
-await expect(page.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
+await expect(page.locator('app-state-view').getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
 await key('ArrowDown');
 await expect(addM3u).toBeFocused();
 await key('ArrowDown');
@@ -142,14 +143,18 @@ check(await page.evaluate(() => /Xtream/i.test((document.querySelector('.apd-met
 const fields = [
     [/title|titre/i, 'Mock portal'],
     [/server|serveur|url/i, PROVIDER],
-    [/username|utilisateur/i, 'user'],
-    [/password|mot de passe/i, 'pass'],
 ];
 for (const [re, value] of fields) {
     const field = await reach(new RegExp('^input.*' + re.source, 'i'), ['ArrowDown'], 12);
     expect(field, `D-pad reaches the ${re.source} field`).toBeTruthy();
     await page.keyboard.type(value, { delay: 5 });
 }
+// Username and Password share a row under the full-width Server URL: one Down enters
+// the row at Username (not at the narrower Password), one Right moves on to Password.
+check(/^input#username/i.test(await key('ArrowDown')), 'one Down from Server URL lands on Username');
+await page.keyboard.type('user', { delay: 5 });
+check(/^input#password/i.test(await key('ArrowRight')), 'one Right from Username lands on Password');
+await page.keyboard.type('pass', { delay: 5 });
 await snap('form-filled');
 // Arrows reach the page only while the caret can still move: Left at the end of the
 // typed value is the browser's, Left at the start is the D-pad's (the layer stops it).

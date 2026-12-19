@@ -3,6 +3,9 @@ import {
     buildContentTitleFtsBatch,
     type ContentTitleFtsBatch,
 } from '@iptvnator/shared/database/content-title-fts';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB Worker');
 
 /**
  * Fills the title index that `initDatabase()` left for the database worker,
@@ -49,7 +52,7 @@ export async function runContentTitleFtsBuild(
     const wait = deps.wait ?? defaultWait;
     const yieldToRequests = deps.yieldToRequests ?? defaultYield;
     const batchSize = deps.batchSize ?? CONTENT_TITLE_FTS_BUILD_BATCH_SIZE;
-    const log = deps.log ?? ((message) => console.warn(message));
+    const log = deps.log ?? ((message) => logger.warn(message));
 
     await wait(deps.startDelayMs ?? CONTENT_TITLE_FTS_BUILD_START_DELAY_MS);
     let failures = 0;

@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import { navigationPortalResponse } from '@iptvnator/shared/testing';
+import type { Locator } from '@playwright/test';
 import {
     addXtreamPortal,
     closeElectronApp,
@@ -14,6 +15,36 @@ import { applyTheme } from './theme-contrast';
 
 let server: Server;
 let serverUrl: string;
+
+async function positionMenuTrigger(
+    trigger: Locator,
+    position: { top: number; left: number }
+): Promise<() => Promise<void>> {
+    const placement = await trigger
+        .locator('..')
+        .evaluateHandle((element, position) => {
+            const host = element as HTMLElement;
+            const placeholder = document.createComment('More menu test origin');
+            const style = host.style.cssText;
+            host.replaceWith(placeholder);
+            // Use viewport coordinates outside the hero's containing/stacking blocks.
+            document.body.appendChild(host);
+            Object.assign(host.style, {
+                position: 'fixed',
+                zIndex: '1',
+                top: `${position.top}px`,
+                left: `${position.left}px`,
+            });
+            return { host, placeholder, style };
+        }, position);
+    return async () => {
+        await placement.evaluate(({ host, placeholder, style }) => {
+            placeholder.replaceWith(host);
+            host.style.cssText = style;
+        });
+        await placement.dispose();
+    };
+}
 
 test.beforeAll(async () => {
     server = createServer((request, response) => {
@@ -97,7 +128,7 @@ for (const type of ['movie', 'series'] as const) {
             });
             if (type === 'series') {
                 const hide = page.getByRole('menuitem', {
-                    name: 'Hide from Continue Watching',
+                    name: 'Hide from Continue watching',
                     exact: true,
                 });
                 await trigger.click();
@@ -133,97 +164,118 @@ for (const type of ['movie', 'series'] as const) {
                 { top: 344, left: 584 },
                 null,
             ]) {
-                await trigger.locator('..').evaluate((host, position) => {
-                    const style = (host as HTMLElement).style;
-                    if (!position) {
-                        style.cssText = '';
-                        return;
-                    }
-                    Object.assign(style, {
-                        position: 'fixed',
-                        zIndex: '1',
-                        top: '0',
-                        left: '0',
-                    });
-                    // Size containers establish a containing block for fixed descendants.
-                    const origin = host.getBoundingClientRect();
-                    style.top = `${position.top - origin.top}px`;
-                    style.left = `${position.left - origin.left}px`;
-                }, position);
-                if (!position) {
-                    const scroller = page.locator('app-portal-detail-shell');
-                    await scroller.evaluate((element) => {
-                        element.scrollTop = element.scrollHeight;
-                    });
-                    if (type === 'series') {
+                const restore = position
+                    ? await positionMenuTrigger(trigger, position)
+                    : undefined;
+                let restored = false;
+                try {
+                    if (position) {
                         await expect
                             .poll(() =>
-                                scroller.evaluate(
-                                    (element) => element.scrollTop
-                                )
+                                trigger.evaluate((element) => {
+                                    const { top, left } =
+                                        element.getBoundingClientRect();
+                                    return {
+                                        top: Math.round(top),
+                                        left: Math.round(left),
+                                    };
+                                })
                             )
-                            .toBeGreaterThan(0);
+                            .toEqual(position);
                     }
-                }
-                await trigger.scrollIntoViewIfNeeded();
-                await trigger.click();
-                await expect(portal).toBeFocused();
-                for (const theme of ['light', 'dark'] as const) {
-                    await applyTheme(page, theme);
-                    await expect(panel).toBeVisible();
-                    const bounds = await panel.evaluate((element) => {
-                        const rect = element.getBoundingClientRect();
-                        return {
-                            top: rect.top,
-                            left: rect.left,
-                            right: rect.right,
-                            bottom: rect.bottom,
-                            width: innerWidth,
-                            height: innerHeight,
-                        };
-                    });
-                    expect(bounds.top).toBeGreaterThanOrEqual(12);
-                    expect(bounds.left).toBeGreaterThanOrEqual(12);
-                    expect(bounds.right).toBeLessThanOrEqual(bounds.width - 12);
-                    expect(bounds.bottom).toBeLessThanOrEqual(
-                        bounds.height - 12
-                    );
-                    await portal.click({ trial: true });
-                    if (position?.top === 200) {
-                        await test.info().attach(`more-menu-${type}-${theme}`, {
-                            body: await page.screenshot(),
-                            contentType: 'image/png',
+                    if (!position) {
+                        const scroller = page.locator(
+                            'app-portal-detail-shell'
+                        );
+                        await scroller.evaluate((element) => {
+                            element.scrollTop = element.scrollHeight;
                         });
+                        if (type === 'series') {
+                            await expect
+                                .poll(() =>
+                                    scroller.evaluate(
+                                        (element) => element.scrollTop
+                                    )
+                                )
+                                .toBeGreaterThan(0);
+                        }
                     }
+                    await trigger.scrollIntoViewIfNeeded();
+                    await trigger.click();
+                    await expect(portal).toBeFocused();
+                    for (const theme of ['light', 'dark'] as const) {
+                        await applyTheme(page, theme);
+                        await expect(panel).toBeVisible();
+                        const bounds = await panel.evaluate((element) => {
+                            const rect = element.getBoundingClientRect();
+                            return {
+                                top: rect.top,
+                                left: rect.left,
+                                right: rect.right,
+                                bottom: rect.bottom,
+                                width: innerWidth,
+                                height: innerHeight,
+                            };
+                        });
+                        expect(bounds.top).toBeGreaterThanOrEqual(12);
+                        expect(bounds.left).toBeGreaterThanOrEqual(12);
+                        expect(bounds.right).toBeLessThanOrEqual(
+                            bounds.width - 12
+                        );
+                        expect(bounds.bottom).toBeLessThanOrEqual(
+                            bounds.height - 12
+                        );
+                        await portal.click({ trial: true });
+                        if (position?.top === 200) {
+                            await test
+                                .info()
+                                .attach(`more-menu-${type}-${theme}`, {
+                                    body: await page.screenshot(),
+                                    contentType: 'image/png',
+                                });
+                        }
+                    }
+                    await page.keyboard.press('End');
+                    const last = panel
+                        .locator('[role="menuitem"]:not([disabled])')
+                        .last();
+                    await expect(last).toBeFocused();
+                    await expect(last).toBeInViewport({ ratio: 1 });
+                    await page.keyboard.press('Home');
+                    await expect(portal).toBeFocused();
+                    await expect(portal).toBeInViewport({ ratio: 1 });
+                    await page.keyboard.press('ArrowDown');
+                    await expect(
+                        panel
+                            .locator('[role="menuitem"]:not([disabled])')
+                            .nth(1)
+                    ).toBeFocused();
+                    await page.keyboard.press('ArrowUp');
+                    await expect(portal).toBeFocused();
+                    await page.keyboard.press('Escape');
+                    await expect(panel).toHaveCount(0);
+                    await expect(trigger).toBeFocused();
+                    await trigger.click();
+                    const openedBounds = await panel.boundingBox();
+                    // Angular must own the original DOM again before navigation destroys the view.
+                    await restore?.();
+                    restored = true;
+                    // The actual pointer action still uses the geometry checked above.
+                    expect(await panel.boundingBox()).toEqual(openedBounds);
+                    await portal.click();
+                    await expect(page).toHaveURL(
+                        type === 'movie'
+                            ? /\/vod\/[^/]+\/[^/]+$/
+                            : /\/series\/[^/]+\/[^/]+$/
+                    );
+                    await page.getByTestId('workspace-header-back').click();
+                    await expect(page).toHaveURL(
+                        /\/workspace\/global-favorites$/
+                    );
+                    await expect(trigger).toBeVisible();
+                } finally {
+                    if (!restored) await restore?.();
                 }
-                await page.keyboard.press('End');
-                const last = panel
-                    .locator('[role="menuitem"]:not([disabled])')
-                    .last();
-                await expect(last).toBeFocused();
-                await expect(last).toBeInViewport({ ratio: 1 });
-                await page.keyboard.press('Home');
-                await expect(portal).toBeFocused();
-                await expect(portal).toBeInViewport({ ratio: 1 });
-                await page.keyboard.press('ArrowDown');
-                await expect(
-                    panel.locator('[role="menuitem"]:not([disabled])').nth(1)
-                ).toBeFocused();
-                await page.keyboard.press('ArrowUp');
-                await expect(portal).toBeFocused();
-                await page.keyboard.press('Escape');
-                await expect(panel).toHaveCount(0);
-                await expect(trigger).toBeFocused();
-                await trigger.click();
-                await portal.click();
-                await expect(page).toHaveURL(
-                    type === 'movie'
-                        ? /\/vod\/[^/]+\/[^/]+$/
-                        : /\/series\/[^/]+\/[^/]+$/
-                );
-                await page.getByTestId('workspace-header-back').click();
-                await expect(page).toHaveURL(/\/workspace\/global-favorites$/);
-                await expect(trigger).toBeVisible();
             }
         } finally {
             await closeElectronApp(app);

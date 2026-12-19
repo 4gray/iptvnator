@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * Electron bridge calls of the parental lock. Both are no-ops in the PWA,
@@ -21,7 +22,7 @@ export async function syncParentalLockStateToMainProcess(
         await bridge.setParentalLockState(active);
         return true;
     } catch (error) {
-        console.error('Failed to sync the parental lock state.', error);
+        logger.error('Failed to sync the parental lock state.', error);
         return false;
     }
 }
@@ -44,7 +45,7 @@ export async function mirrorParentalLockEnabledSetting(
         await bridge.updateSettings({ parentalLockEnabled: enabled });
         return true;
     } catch (error) {
-        console.error('Failed to mirror the parental lock switch.', error);
+        logger.error('Failed to mirror the parental lock switch.', error);
         return false;
     }
 }
@@ -62,7 +63,7 @@ export function isParentalLockWorkerFilterMissing(runtime: {
         runtime.supportsXtreamSqliteDataSource &&
         !runtime.supportsParentalLockSqliteFilter;
     if (missing) {
-        console.error(
+        logger.error(
             'The parental lock bridge is incomplete; locked sessions withhold every category.'
         );
     }

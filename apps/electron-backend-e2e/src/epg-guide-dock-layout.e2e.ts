@@ -13,8 +13,8 @@ import {
 } from './electron-test-fixtures';
 import { fetchXtreamLiveFixture } from './portal-mock-fixtures';
 
-// The marketing fixture schedules 30-minute slots, which at the default zoom
-// give ~117px blocks: the width where the ON NOW tag used to sit on the time.
+// This layout regression prescribes 30-minute slots (~117px at default zoom),
+// the width where the ON NOW tag used to sit on the time.
 const credentials = { username: 'marketing', password: 'marketing' };
 
 interface NowBlockGeometry {
@@ -158,6 +158,72 @@ test('@epg @xtream @electron docks a compact mini player and keeps ON NOW clear 
             { width, height }
         );
     try {
+        // Ordinary marketing EPG varies in length. Keep this width regression
+        // independent of whichever short bulletin happens to be on air.
+        await app.electronApp.evaluate(({ ipcMain }) => {
+            const now = Math.floor(Date.now() / 1000);
+            ipcMain.removeHandler('XTREAM_REQUEST');
+            ipcMain.handle(
+                'XTREAM_REQUEST',
+                async (_event, { url, params }) => {
+                    const action = params.action;
+                    if (
+                        ![
+                            'get_short_epg',
+                            'get_simple_data_table',
+                            'get_simple_date_table',
+                        ].includes(action)
+                    ) {
+                        const endpoint = new URL('/player_api.php', url);
+                        endpoint.search = new URLSearchParams(
+                            params
+                        ).toString();
+                        const response = await fetch(endpoint);
+                        return { payload: await response.json(), action };
+                    }
+                    const channelId = `marketing-channel-${params.stream_id}`;
+                    const listings = Array.from({ length: 8 }, (_, index) => {
+                        const start = now + (index - 2) * 1800 - 900;
+                        const stop = start + 1800;
+                        const date = (seconds: number) =>
+                            new Date(seconds * 1000)
+                                .toISOString()
+                                .replace('T', ' ')
+                                .replace('.000Z', '');
+                        return {
+                            id: `${channelId}-layout-${index}`,
+                            epg_id: channelId,
+                            channel_id: channelId,
+                            lang: 'en',
+                            title: Buffer.from(
+                                `Layout Programme ${index}`
+                            ).toString('base64'),
+                            description: Buffer.from(
+                                'Synthetic half-hour layout fixture.'
+                            ).toString('base64'),
+                            start: date(start),
+                            end: date(stop),
+                            start_timestamp: String(start),
+                            stop_timestamp: String(stop),
+                        };
+                    });
+                    return {
+                        action,
+                        payload: {
+                            epg_listings:
+                                action === 'get_short_epg'
+                                    ? listings
+                                          .filter(
+                                              (p) =>
+                                                  Number(p.stop_timestamp) > now
+                                          )
+                                          .slice(0, Number(params.limit ?? 2))
+                                    : listings,
+                        },
+                    };
+                }
+            );
+        });
         await resize(1600, 1000);
         await addXtreamPortal(page, {
             name: 'Synthetic Mini Player Portal',

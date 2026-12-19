@@ -5,7 +5,7 @@ import type {
     ExploreGraph,
     ExploreLibraryMatch,
     ExploreNode,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { ExplorePanelComponent } from './explore-panel.component';
 import {
     EXPLORE_SEARCH_DEBOUNCE_MS,
@@ -50,7 +50,10 @@ const personGraph: ExploreGraph = {
     filmography: [
         { relation: 'acted-in', node: node('tv:21', 'Polar Station', 2022) },
         { relation: 'directed', node: node('movie:20', 'Quiet Harbour', 2021) },
-        { relation: 'acted-in', node: node('movie:10', 'Northern Route', 2019) },
+        {
+            relation: 'acted-in',
+            node: node('movie:10', 'Northern Route', 2019),
+        },
     ],
 };
 
@@ -230,7 +233,9 @@ describe('ExploreSearchComponent', () => {
         ]);
         fixture.detectChanges();
         expect(input.getAttribute('aria-expanded')).toBe('true');
-        expect(texts(fixture, '[role="option"] .search__title')).toHaveLength(2);
+        expect(texts(fixture, '[role="option"] .search__title')).toHaveLength(
+            2
+        );
 
         press('ArrowDown');
         fixture.detectChanges();

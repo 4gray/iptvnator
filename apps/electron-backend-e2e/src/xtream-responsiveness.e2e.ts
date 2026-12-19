@@ -35,7 +35,9 @@ async function openSources(page: Parameters<typeof addXtreamPortal>[0]) {
 }
 
 function xtreamBlockedStateTitle(page: Parameters<typeof addXtreamPortal>[0]) {
-    return page.locator('.xtream-content-gate .app-state-view__title');
+    return page.locator(
+        '.xtream-content-gate :is(.source-signal__title, .app-state-view__title)'
+    );
 }
 
 test.describe('Electron Xtream Responsiveness', () => {
@@ -201,7 +203,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             });
 
             await expect(xtreamBlockedStateTitle(app.mainWindow)).toHaveText(
-                'Account expired',
+                'Your Expired Xtream Portal subscription has ended',
                 { timeout: 20000 }
             );
             await expect(
@@ -217,7 +219,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             });
 
             await expect(xtreamBlockedStateTitle(app.mainWindow)).toHaveText(
-                'Account inactive',
+                "Inactive Xtream Portal didn't accept the login",
                 { timeout: 20000 }
             );
             await expect(
@@ -245,7 +247,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             });
 
             await expect(xtreamBlockedStateTitle(app.mainWindow)).toHaveText(
-                'Portal unavailable',
+                "Unavailable Xtream Portal isn't answering",
                 { timeout: 20000 }
             );
             await expect(
@@ -294,7 +296,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             await playlistRow.locator('.source-row__more').click();
             await app.mainWindow
                 .locator('.cdk-overlay-pane [mat-menu-item]')
-                .filter({ hasText: 'Remove playlist' })
+                .filter({ hasText: 'Remove source' })
                 .click();
 
             await waitForDbOperationEvent(app.mainWindow, {
@@ -396,7 +398,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             await playlistRow.locator('.source-row__more').click();
             await page
                 .locator('.cdk-overlay-pane [mat-menu-item]')
-                .filter({ hasText: 'Remove playlist' })
+                .filter({ hasText: 'Remove source' })
                 .click();
 
             // Cancel once catalog rows are already gone.

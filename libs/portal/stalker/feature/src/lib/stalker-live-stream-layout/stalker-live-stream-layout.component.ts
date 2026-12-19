@@ -1,3 +1,4 @@
+import { personalScopeGeneration } from '@iptvnator/services/profiles';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     ChannelContextMenuComponent,
@@ -57,7 +58,6 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
@@ -65,14 +65,9 @@ import {
     shortEpgWindowSize,
     StalkerPortalItem,
     toRecordingProgramSnapshot,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
-import {
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
-    EpgTimelineComponent,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
-} from '@iptvnator/ui/epg';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import {
     AudioPlayerComponent,
     ElectronStreamHeadersService,
@@ -90,27 +85,27 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
     createLogger,
-    isTypingInInput,
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
-    REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
+    isLiveSidebarShortcut,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
     FavoriteFolderDialogs,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
-    ACTIVE_EPG_FALLBACK_SIZE,
     firstNonBlankStalkerIdText,
     StalkerFavoriteItem,
     StalkerItvChannel,
-    StalkerStore,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
 } from '@iptvnator/portal/stalker/data-access';
+import {
+    ACTIVE_EPG_FALLBACK_SIZE,
+    StalkerStore,
+} from '@iptvnator/portal/stalker/data-access/store';
 import {
     PanelSearchWindow,
     resolvePanelSearchScroll,
@@ -169,8 +164,7 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         AudioPlayerComponent,
         ChannelListItemComponent,
         ChannelListSkeletonComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -522,20 +516,10 @@ export class StalkerLiveStreamLayoutComponent
         if (this.stalkerStore.selectedContentType() !== 'itv') {
             return;
         }
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.activeEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.activeEpgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -543,15 +527,7 @@ export class StalkerLiveStreamLayoutComponent
         }
         void this.recordingsService.updatePrograms(event.targetPath, programs);
     }
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     // `viewChild()` must be a direct field initializer for the compiler to
     // register the query, so the refs live here and feed the controller.
@@ -704,8 +680,7 @@ export class StalkerLiveStreamLayoutComponent
         },
     });
     private epgPreviewRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private epgLoadRequestId = 0;
     private playbackRequestId = 0;
     /** Stream URL of the radio playback whose header override this layout configured. */
@@ -716,6 +691,7 @@ export class StalkerLiveStreamLayoutComponent
     } | null>(null);
     private lastPlaylistId: string | null | undefined = undefined;
     private favoritesRequestId = 0;
+    favoritesReady = false;
 
     constructor() {
         void this.folderStore.load().catch(() => undefined);
@@ -749,37 +725,56 @@ export class StalkerLiveStreamLayoutComponent
                 this.playlistService
                     .getPortalFavorites(playlistId)
                     .pipe(takeUntilDestroyed(destroyRef))
-                    .subscribe((favs) => {
-                        if (
-                            requestId !== this.favoritesRequestId ||
-                            playlistId !==
-                                this.stalkerStore.currentPlaylist()?._id
-                        )
-                            return;
-                        this.favorites.clear();
-                        favs.forEach((fav: StalkerFavoriteItem) => {
-                            const reference = stalkerFavoriteReference(
-                                fav as StalkerPortalItem
-                            );
+                    .subscribe({
+                        next: (favs) => {
                             if (
-                                reference &&
-                                reference.kind !==
-                                    (this.isRadioMode() ? 'radio' : 'live')
+                                requestId !== this.favoritesRequestId ||
+                                playlistId !==
+                                    this.stalkerStore.currentPlaylist()?._id
                             )
                                 return;
-                            if (fav.id !== undefined) {
-                                this.favorites.set(
-                                    normalizeStalkerEntityId(fav.id),
-                                    true
+                            this.favorites.clear();
+                            this.favoritesReady = true;
+                            favs.forEach((fav: StalkerFavoriteItem) => {
+                                const reference = stalkerFavoriteReference(
+                                    fav as StalkerPortalItem
                                 );
-                            }
-                        });
-                        // OnPush: the Map changed outside any template event.
-                        this.cdr.markForCheck();
+                                if (
+                                    reference &&
+                                    reference.kind !==
+                                        (this.isRadioMode() ? 'radio' : 'live')
+                                )
+                                    return;
+                                if (fav.id !== undefined) {
+                                    this.favorites.set(
+                                        normalizeStalkerEntityId(fav.id),
+                                        true
+                                    );
+                                }
+                            });
+                            // OnPush: the Map changed outside any template event.
+                            this.cdr.markForCheck();
+                        },
+                        error: () => {
+                            /* Keep unknown incoming membership unavailable until a retry. */
+                        },
                     });
             }
         };
-        refreshFavorites();
+        const profileSwitched = () => {
+            this.favoritesRequestId++;
+            this.favorites.clear();
+            this.favoritesReady = false;
+            this.cdr.markForCheck();
+            refreshFavorites();
+        };
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
+        destroyRef.onDestroy(() =>
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            )
+        );
         window.addEventListener(
             'iptvnator-favorites-changed',
             refreshFavorites
@@ -884,6 +879,7 @@ export class StalkerLiveStreamLayoutComponent
             }
 
             this.lastPlaylistId = playlistId;
+            untracked(profileSwitched);
             this.epgLoadRequestId += 1;
             this.fallbackEpgPrograms.set(null);
             this.isLoadingFallbackEpg.set(false);
@@ -976,38 +972,19 @@ export class StalkerLiveStreamLayoutComponent
             });
         });
 
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (direction) =>
+                    this.handleRemoteChannelChange(direction),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
     }
 
     ngOnDestroy() {
         this.navigation.reset();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
         this.removeScrollListener();
         if (this.epgClockTimer !== null) {
             clearInterval(this.epgClockTimer);
@@ -1250,6 +1227,8 @@ export class StalkerLiveStreamLayoutComponent
     }
 
     toggleFavorite(item: StalkerItvChannel) {
+        if (this.favoritesReady === false) return;
+        const owner = personalScopeGeneration();
         const playlistId = this.stalkerStore.currentPlaylist()?._id;
         const providerId = firstNonBlankStalkerIdText(item.stream_id, item.id);
         const itemId = this.favorites.has(providerId)
@@ -1266,7 +1245,10 @@ export class StalkerLiveStreamLayoutComponent
             this.stalkerStore.removeFromFavorites(
                 itemId,
                 () => {
-                    if (this.stalkerStore.currentPlaylist()?._id !== playlistId)
+                    if (
+                        owner !== personalScopeGeneration() ||
+                        this.stalkerStore.currentPlaylist()?._id !== playlistId
+                    )
                         return;
                     this.favoritesRequestId++;
                     this.favorites.delete(itemId);
@@ -1276,7 +1258,10 @@ export class StalkerLiveStreamLayoutComponent
             );
         } else {
             this.stalkerStore.addToFavorites(favorite, () => {
-                if (this.stalkerStore.currentPlaylist()?._id !== playlistId)
+                if (
+                    owner !== personalScopeGeneration() ||
+                    this.stalkerStore.currentPlaylist()?._id !== playlistId
+                )
                     return;
                 this.favoritesRequestId++;
                 this.favorites.set(providerId, true);
@@ -1390,40 +1375,16 @@ export class StalkerLiveStreamLayoutComponent
         void this.stalkerStore.refreshItvChannels();
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     handleRadioChannelSwitch(direction: 'next' | 'previous'): void {
         this.handleAdjacentChannelChange(direction === 'next' ? 'down' : 'up');
     }
 
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured sidebar.
-            !this.hostElement.nativeElement.closest('[inert]')
-        ) {
+        if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     // ── Context menu (Map EPG) ─────────────────────────────────────

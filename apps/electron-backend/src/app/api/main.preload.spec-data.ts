@@ -19,6 +19,14 @@ type PreloadInvokeCase = {
 };
 
 const playlistId = 'playlist-1';
+const m3uHistoryItem = {
+    source: 'm3u',
+    id: 'https://streams.example.test/a',
+    url: 'https://streams.example.test/a',
+    title: 'Synthetic Channel',
+    category_id: 'live',
+    added_at: '2026-06-21T10:00:00.000Z',
+};
 const startupCondition = {
     playlistId,
     serverUrl: 'https://provider.example.test',
@@ -75,6 +83,12 @@ const vodSourcePin = {
 
 export const dbPreloadCases: PreloadInvokeCase[] = [
     {
+        method: 'searchEpgPrograms',
+        args: ['news', 50],
+        channel: 'DB_SEARCH_EPG_PROGRAMS',
+        forwardedArgs: ['news', 50],
+    },
+    {
         method: 'historyLocalRequest',
         args: [{ instanceId: 'history-test-instance', operation: 'read' }],
         channel: 'DB_HISTORY_LOCAL',
@@ -115,6 +129,36 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [playlistId],
         channel: 'DB_GET_PLAYLIST',
         forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbMutateM3uFavorites',
+        args: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
+        channel: 'DB_MUTATE_M3U_FAVORITES',
+        forwardedArgs: [
+            playlistId,
+            { kind: 'remove', url: 'https://streams.example.test/a' },
+        ],
+    },
+    {
+        method: 'dbTouchM3uHistory',
+        args: [playlistId, m3uHistoryItem],
+        channel: 'DB_TOUCH_M3U_HISTORY',
+        forwardedArgs: [playlistId, m3uHistoryItem],
+    },
+    {
+        method: 'dbGetM3uDocumentMeta',
+        args: [playlistId],
+        channel: 'DB_GET_M3U_DOCUMENT_META',
+        forwardedArgs: [playlistId],
+    },
+    {
+        method: 'dbSaveM3uDocumentMeta',
+        args: [playlist],
+        channel: 'DB_SAVE_M3U_DOCUMENT_META',
+        forwardedArgs: [playlist],
     },
     {
         method: 'dbUpsertAppPlaylist',
@@ -254,7 +298,14 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
     },
     {
         method: 'dbSaveCategories',
-        args: [playlistId, categories, 'live', categoryIds, categoryIds, [[17, 42]]],
+        args: [
+            playlistId,
+            categories,
+            'live',
+            categoryIds,
+            categoryIds,
+            [[17, 42]],
+        ],
         channel: 'DB_SAVE_CATEGORIES',
         forwardedArgs: [
             playlistId,
@@ -774,11 +825,5 @@ export const epgPreloadCases: PreloadInvokeCase[] = [
         args: [epgUrls, 24],
         channel: 'EPG_CHECK_FRESHNESS',
         forwardedArgs: [{ urls: epgUrls, maxAgeHours: 24 }],
-    },
-    {
-        method: 'searchEpgPrograms',
-        args: ['news', 50],
-        channel: 'EPG_DB_SEARCH_PROGRAMS',
-        forwardedArgs: ['news', 50],
     },
 ];

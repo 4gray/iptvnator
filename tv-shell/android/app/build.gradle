@@ -126,8 +126,8 @@ dependencies {
 // Pure-Java origin and redirect rules run without an emulator or Android stubs.
 def hostedTestClasses = layout.buildDirectory.dir('hostedConnectionTests')
 tasks.register('compileHostedConnectionTests', JavaCompile) {
-    source fileTree('src/main/java') { include '**/LayoutPolicy.java', '**/HostedOrigin.java', '**/HostedAccessRedirect.java', '**/HostedServerDiscovery.java', '**/PairingLink.java', '**/PairingTransport.java', '**/PairingAttempts.java', '**/QrImageDecoder.java' }
-    source fileTree('src/test/java') { include '**/LayoutPolicyTest.java', '**/HostedOriginTest.java', '**/HostedAccessRedirectTest.java', '**/HostedServerDiscoveryTest.java', '**/PairingLinkTest.java', '**/PairingTransportTest.java', '**/PairingAttemptsTest.java', '**/PairingQrTest.java' }
+    source fileTree('src/main/java') { include '**/LayoutPolicy.java', '**/HostedOrigin.java', '**/HostedAccessRedirect.java', '**/HostedServerDiscovery.java', '**/PairingLink.java', '**/PairingTransport.java', '**/PairingAttempts.java', '**/QrImageDecoder.java', '**/NativeCheckpointMetadata.java' }
+    source fileTree('src/test/java') { include '**/LayoutPolicyTest.java', '**/HostedOriginTest.java', '**/HostedAccessRedirectTest.java', '**/HostedServerDiscoveryTest.java', '**/PairingLinkTest.java', '**/PairingTransportTest.java', '**/PairingAttemptsTest.java', '**/PairingQrTest.java', '**/NativeCheckpointMetadataTest.java' }
     classpath = configurations.hostedTestRuntime
     destinationDirectory = hostedTestClasses
     sourceCompatibility = '11'

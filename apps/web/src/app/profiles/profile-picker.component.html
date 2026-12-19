@@ -1,10 +1,14 @@
 <main class="profile-picker" data-test-id="profile-picker">
     @if (loading()) {
+        <h1 class="visually-hidden">
+            {{ 'PROFILES.PICKER.TITLE' | translate }}
+        </h1>
         <p class="profile-picker__status" role="status">
             {{ 'PROFILES.PICKER.LOADING' | translate }}
         </p>
     } @else if (failed()) {
         <app-state-view
+            [headingLevel]="1"
             variant="offline"
             [heading]="'PROFILES.PICKER.OFFLINE_TITLE' | translate"
             [description]="'PROFILES.PICKER.OFFLINE_DESCRIPTION' | translate"
@@ -69,6 +73,15 @@
             <p class="profile-picker__error" role="alert">
                 {{ key | translate }}
             </p>
+        }
+        @if (needsParentalPin()) {
+            <a
+                class="profile-picker__manage"
+                data-test-id="profile-picker-parental"
+                [routerLink]="['/workspace/settings', 'parental']"
+                (click)="markPicked()"
+                >{{ 'PROFILES.PICKER.OPEN_PARENTAL_LOCK' | translate }}</a
+            >
         }
         <a
             class="profile-picker__manage"

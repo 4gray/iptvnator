@@ -40,6 +40,9 @@ import {
     snapshotSettings,
     TMDB_KEY_CHANGE,
 } from './settings-store.defaults';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Settings');
 
 export type { SettingsStorageFailure } from './settings-store.defaults';
 
@@ -126,7 +129,7 @@ export const SettingsStore = signalStore(
                         committedEpg = pickEpg(this.getSettings());
                         void this.sanitizeEmbeddedMpvSelection().catch(
                             (error) => {
-                                console.warn(
+                                logger.warn(
                                     'Failed to verify embedded MPV support while loading settings.',
                                     error
                                 );
@@ -139,7 +142,7 @@ export const SettingsStore = signalStore(
                             this.getSettings().epgEnabled !== false
                         )
                         .catch((error) => {
-                            console.warn(
+                            logger.warn(
                                 'Could not reconcile cached EPG sources on startup.',
                                 error
                             );
@@ -147,7 +150,7 @@ export const SettingsStore = signalStore(
                 })()
                     .catch((error) => {
                         settingsLoadPromise = undefined;
-                        console.error('Failed to load settings:', error);
+                        logger.error('Failed to load settings:', error);
                         // Keep default settings if loading fails, but remember
                         // that they are defaults-by-failure rather than by choice
                         // so the settings UI can warn about it.
@@ -218,7 +221,7 @@ export const SettingsStore = signalStore(
                     previousEpgUrls = committedEpg.epgUrl;
                     committedEpg = pickEpg(completeSettings);
                 } catch (error) {
-                    console.error('Failed to save settings:', error);
+                    logger.error('Failed to save settings:', error);
                     storageFailure = 'save';
                     throw error;
                 } finally {

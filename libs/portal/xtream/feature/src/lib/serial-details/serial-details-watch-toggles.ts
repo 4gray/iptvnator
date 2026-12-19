@@ -1,3 +1,4 @@
+import { capturePersonalScopeGuard } from '@iptvnator/services/profiles/active-scope';
 import {
     createLogger,
     type PortalPlaybackPositions,
@@ -38,6 +39,23 @@ export interface SerialDetailsWatchToggleDeps {
 export class SerialDetailsWatchToggles {
     constructor(private readonly deps: SerialDetailsWatchToggleDeps) {}
 
+    private captureOwner(): () => boolean {
+        const requireProfile = capturePersonalScopeGuard();
+        const playlistId = this.deps.playlistId();
+        const seriesId = this.deps.seriesXtreamId();
+        return () => {
+            try {
+                requireProfile();
+            } catch {
+                return false;
+            }
+            return (
+                this.deps.playlistId() === playlistId &&
+                this.deps.seriesXtreamId() === seriesId
+            );
+        };
+    }
+
     async toggleEpisode(
         request: SeasonContainerPlaybackToggleRequest
     ): Promise<void> {
@@ -46,11 +64,13 @@ export class SerialDetailsWatchToggles {
             return;
         }
 
+        const current = this.captureOwner();
         if (request.nextPosition) {
             await this.deps.playbackPositions.savePlaybackPosition(
                 playlistId,
                 request.nextPosition
             );
+            if (!current()) return;
             this.deps.state.update(request.nextPosition);
         } else {
             await this.deps.playbackPositions.clearPlaybackPosition(
@@ -58,6 +78,7 @@ export class SerialDetailsWatchToggles {
                 request.contentXtreamId,
                 'episode'
             );
+            if (!current()) return;
             this.deps.state.remove(request.contentXtreamId);
         }
         await this.refreshStorePositions(playlistId);
@@ -69,17 +90,16 @@ export class SerialDetailsWatchToggles {
     ): Promise<void> {
         const playlistId = this.deps.playlistId();
         const seriesXtreamId = this.deps.seriesXtreamId();
+        const current = this.captureOwner();
         const persisted = await this.deps.seasonWatch.handle(
             request,
             playlistId,
             this.deps.state,
-            () =>
-                this.deps.playlistId() === playlistId &&
-                this.deps.seriesXtreamId() === seriesXtreamId,
+            current,
             scope,
             seriesXtreamId
         );
-        if (persisted) {
+        if (persisted && current()) {
             await this.refreshStorePositions(playlistId);
         }
     }

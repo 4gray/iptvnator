@@ -10,6 +10,7 @@ import { join } from 'node:path';
 interface FakeConnection {
     open: boolean;
     pragma: jest.Mock;
+    function: jest.Mock;
     close: jest.Mock;
 }
 
@@ -27,6 +28,7 @@ jest.mock('better-sqlite3', () => ({
         }
         const connection: FakeConnection = {
             open: true,
+            function: jest.fn(),
             pragma: jest.fn((statement: string) => {
                 if (
                     behaviour !== 'ok' &&

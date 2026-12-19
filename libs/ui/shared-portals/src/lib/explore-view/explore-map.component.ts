@@ -19,7 +19,7 @@ import {
     type ExploreGraph,
     type ExploreLink,
     type ExploreNode,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { layoutExploreMap, shortenExploreLabel } from './explore-map.layout';
 
 interface MapNodeView {

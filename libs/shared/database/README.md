@@ -38,6 +38,10 @@ import { content, categories, playlists, type Content } from '@iptvnator/shared/
 - `closeDatabase()` - Close connection
 - `getDatabasePath()` - Get database file path
 
+The EPG search index stores start instants that SQLite can normalize with its
+built-in functions. Changes to the index expression must rebuild the versioned
+index so previously indexed rows use the new rules.
+
 ### Connection observer (`connection-observer.ts`)
 - `setDatabaseConnectionObserver(observer | null)` - Called by `initDatabase` with each connection it opens, before any statement runs on it. The Electron main process registers one only with `IPTVNATOR_PERF_CAPTURE=1`, to count main-thread SQL statements. The module has no runtime dependencies and is also importable as `@iptvnator/shared/database/connection-observer`.
 
@@ -97,6 +101,10 @@ The main process chooses this profile before opening a database or starting
 its worker. Disconnecting returns to the retained standalone database.
 
 ## Upgrade Compatibility And Migrations
+
+Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
+in milliseconds. Existing rows keep `content.added` for date ordering until the
+next catalog refresh. Newly imported undated rows store zero in `catalog_added`.
 
 Xtream startup refresh records the latest server order in nullable
 `categories.provider_order` so retained categories can keep their SQLite IDs.
@@ -191,6 +199,55 @@ playlists) are guarded in `runMigrations()`, and measured weekly by the
   before `payload` and to
   `COLUMN_MIGRATION_STATEMENTS`, and the rebuild moves it on the next start.
 
+The desktop app stores an M3U playlist's document in `playlist_payloads`
+(`src/lib/playlist-payloads-table.ts`; one row per playlist, foreign key to
+`playlists` with `ON DELETE CASCADE`), because SQLite rewrites a whole row
+when any column changes: with a 57 MB document in the row, adding a favorite
+took 194 ms, and takes 0.07 ms without it. `createTables()` creates the
+table for every runtime. `reconcilePlaylistPayloadTable()` is not part of
+`runMigrations()`: the Electron main process calls it after `initDatabase()`,
+and the self-hosted server never does, so its documents stay in
+`playlists.payload`, as do Xtream and Stalker documents everywhere.
+
+`playlist_document_meta` holds an M3U document's fields without its
+channels, written by settings, favorites and history changes
+(`playlist-document-meta-table.ts`). Where a row exists it supersedes the
+fields of the document in `playlist_payloads`; `parseAppPlaylist` takes it
+as its second argument. Triggers on `playlist_payloads` delete the row
+whenever the document itself is written, so a release that does not know
+the table cannot leave stale fields behind. Both are created by
+`CREATE_TABLE_STATEMENTS`; there is nothing to migrate, an existing profile
+simply has no rows.
+
+`m3u_search_index` and the FTS5 table `m3u_search_fts`
+(`m3u-search-index-table.ts`) are the channel index of global search over
+M3U playlists, derived from the documents in `playlist_payloads` by the
+Electron database worker. Triggers on `playlist_payloads` mark a
+playlist's rows stale whenever its document is written or removed. The
+tables are created empty by `CREATE_TABLE_STATEMENTS`; other runtimes never
+fill or read them.
+
+- The move copies each M3U row's `payload` into the table and sets the column
+  to NULL in one transaction. It probes first, so later starts pay one read.
+  Moving 71 MB of documents took about 0.5 s; the freed pages are reused, the
+  file does not shrink.
+- A failure (a lock held by another writer) rolls back, is logged with the
+  error message only, and leaves the move for the next start. Readers accept
+  either location, the column first.
+- Downgrade: an older release reads only the column, so it shows a moved M3U
+  playlist without channels until that playlist is refreshed or the newer
+  release is started again; nothing is deleted. A document the older release
+  writes into the column is newer than the copy in the table: readers use
+  it at once, and it replaces the copy on the next move.
+- `IPTVNATOR_DISABLE_PLAYLIST_PAYLOAD_TABLE=1` skips the move and writes
+  documents to the column again; a table copy that a column document
+  supersedes is dropped at start.
+- `src/lib/playlist-payloads-table.spec.ts` covers the move on real SQLite.
+  The historical upgrade cases (`src/lib/testing/playlist-payload-move-assertions.ts`)
+  run it after each upgraded and fresh schema: only the M3U document moves,
+  every other playlist column is unchanged, foreign keys and integrity hold,
+  and the next `initDatabase()` (payload-last rebuild included) keeps it.
+
 The #1580 index-ordering fix is included in 0.24 through PR #1550.
 `src/lib/connection-upgrades.spec.ts` exercises `initDatabase()` with real
 SQLite under the Electron runtime, using fresh-install schema snapshots from
@@ -207,6 +264,20 @@ end up as the last `playlists` column (the 0.19 snapshot reaches the current
 schema through the ALTER list, so it reproduces an upgraded profile's order). Snapshots live in
 `src/lib/testing/fixtures/` and are independent of the current schema, so moving
 the index ahead of its column migration makes the 0.19 case fail again.
+
+Releases up to 0.25 created `epg_programs_fts`, an FTS5 index of programme
+titles, descriptions and categories, with three triggers on `epg_programs`.
+Nothing read it, and the triggers were more than half of an EPG publication's
+write-lock time (11.9 s against 6.0 s for 500,000 new programmes).
+`dropEpgProgrammeFts()` removes the triggers and the table in one transaction
+at the start of `runMigrations()`; it probes `sqlite_master` first, so a
+migrated or fresh database pays one read. Dropping the index of 1.5 million
+programmes took 30 ms; its pages go to the freelist and the file does not
+shrink until they are reused. A lock held by another writer leaves the drop
+for the next start. An older release opened on the same profile recreates an
+empty index and its triggers, which the next upgrade drops again. The upgrade
+cases assert that no `epg_programs_fts` object or `epg_programs` trigger
+remains and that programme inserts, updates and deletes still succeed.
 
 Run this coverage with `pnpm nx test database --runInBand`. The Electron UI and
 worker upgrade flow is also covered by

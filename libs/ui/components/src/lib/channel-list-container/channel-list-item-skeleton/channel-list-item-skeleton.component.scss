@@ -11,8 +11,9 @@
     min-height: 68px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 8px 10px 8px 12px;
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-2-5) var(--app-space-2)
+        var(--app-space-3);
     border: 1px solid transparent;
     border-radius: 12px;
     background: transparent;
@@ -22,7 +23,7 @@
     &.compact {
         height: 52px;
         min-height: 52px;
-        padding-block: 6px;
+        padding-block: var(--app-space-1-5);
     }
 }
 
@@ -35,7 +36,7 @@
     flex: 1;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--app-space-3);
 }
 
 .channel-logo-skeleton {
@@ -56,7 +57,7 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
 }
 
 .channel-name-skeleton {
@@ -81,7 +82,7 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     margin-inline-start: auto;
 }
 
@@ -93,8 +94,8 @@
 
 @container (max-width: 360px) {
     .channel-list-item-skeleton {
-        gap: 10px;
-        padding-inline: 10px 8px;
+        gap: var(--app-space-2-5);
+        padding-inline: var(--app-space-2-5) var(--app-space-2);
     }
 
     .channel-logo-skeleton {
@@ -109,8 +110,8 @@
 
 @container (max-width: 270px) {
     .channel-list-item-skeleton {
-        gap: 8px;
-        padding-inline: 8px 6px;
+        gap: var(--app-space-2);
+        padding-inline: var(--app-space-2) var(--app-space-1-5);
     }
 
     .channel-list-item-skeleton:not(.compact) {

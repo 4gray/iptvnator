@@ -41,19 +41,16 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgArchiveCopyService,
     EPG_GUIDE_SOURCE,
-    EpgDateNavigationDirection,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
-    EpgListViewComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
+    EpgPanelTimelineComponent,
+    LiveEpgPanelComponent,
     EpgTimelineEmptyReason,
-    getTodayEpgDateKey,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
-    shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
-import { EpgService } from '@iptvnator/epg/data-access';
+import { EpgService, pickChannelLogo } from '@iptvnator/epg/data-access';
 import {
     ChannelActions,
     EpgActions,
@@ -87,18 +84,17 @@ import {
     getAdjacentChannelItem,
     getChannelItemByNumber,
     isTypingInInput,
-    LiveEpgPanelState,
     LiveLayoutSidebarStateService,
-    persistLiveEpgPanelState,
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
     WorkspaceHeaderContextService,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     AudioPlayerComponent,
@@ -125,8 +121,8 @@ import {
     RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     Channel,
@@ -134,7 +130,6 @@ import {
     EpgProgram,
     epgProviderClockMs,
     ExternalPlayerSession,
-    filterRecordingProgramsOverlap,
     OPEN_MPV_PLAYER,
     OPEN_VLC_PLAYER,
     PLAYLIST_PARSE_BY_URL,
@@ -148,11 +143,16 @@ import {
     STORE_KEY,
     Settings,
     VideoPlayer,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
 import { M3uFullscreenChannelListComponent } from './fullscreen-channel-list/m3u-fullscreen-channel-list.component';
 import { createM3uChannelPlaybackRequest } from './m3u-channel-playback-actions';
+import { createM3uPanelTimeline } from './m3u-panel-timeline';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player');
 
 const M3U_EPG_GUIDE_HEADER_ACTION_ID = 'm3u-epg-guide';
 const M3U_SIDEBAR_STORAGE_KEY = 'm3u-sidebar-width';
@@ -210,8 +210,8 @@ function isInsideScrollableRegion(
         CommonModule,
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        EpgPanelTimelineComponent,
+        LiveEpgPanelComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
         MatButtonModule,
@@ -336,16 +336,57 @@ export class VideoPlayerComponent
     );
     private readonly archiveCopy = inject(EpgArchiveCopyService);
     private readonly guideSource = inject(M3uEpgGuideSourceService);
+    private readonly fullscreenTimelineTemplate =
+        viewChild<TemplateRef<FullscreenChannelPanelContext>>(
+            'fullscreenTimeline'
+        );
+    readonly panelTimeline = createM3uPanelTimeline({
+        // The list removes locked and hidden groups itself; the timeline
+        // gets the same rows so a locked group never shows up here.
+        channels: computed(() =>
+            this.filterVisibleChannels(this.fullscreenPanelChannels())
+        ),
+        activeChannel: computed(() => this.activeChannel()),
+        stripCountryPrefix: computed(() =>
+            this.settingsStore.stripCountryPrefix?.()
+        ),
+        guideSource: this.guideSource,
+        store: this.store,
+    });
+    /** FULLSCREEN_CHANNEL_PANEL: the panel's channels as a programme timeline. */
+    readonly timelineTemplate = computed(() =>
+        this.panelTemplate() && this.supportsEpg
+            ? (this.fullscreenTimelineTemplate() ?? null)
+            : null
+    );
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
-    /** Rows the guide may show: everything that keeps the live host mounted. */
-    readonly guideChannels = computed(() =>
-        this.channels().filter(
-            (channel) =>
-                channel.radio !== 'true' && !this.opensMovieDetail(channel)
+    private readonly hiddenGroupTitleSet = computed(
+        () => new Set(this.activePlaylistMeta()?.hiddenGroupTitles ?? [])
+    );
+    private readonly visibilityRevision$ = toObservable(
+        computed(
+            () =>
+                [
+                    this.parentalLock.version?.() ?? 0,
+                    this.parentalLock.withholdsEverything?.() ?? false,
+                    this.hiddenGroupTitleSet(),
+                ] as const
         )
     );
+
+    /** Rows the guide may show: live channels outside locked or hidden groups. */
+    readonly guideChannels = computed(() => {
+        this.parentalLock.version?.();
+        return this.channels().filter(
+            (channel) =>
+                channel.radio !== 'true' &&
+                !this.opensMovieDetail(channel) &&
+                !this.isGroupLocked(channel) &&
+                !this.isGroupHidden(channel)
+        );
+    });
     /**
      * Group the sidebar's groups view is showing, mirrored from its
      * `selectedGroupChange` output. The guide opens on the group the user was
@@ -490,8 +531,12 @@ export class VideoPlayerComponent
         ),
         { initialValue: '' }
     );
-    readonly timelineChannelLogo = computed(
-        () => this.activeChannel()?.tvg?.logo?.trim() || this.epgChannelLogo()
+    readonly timelineChannelLogo = computed(() =>
+        pickChannelLogo(
+            this.activeChannel()?.tvg?.logo,
+            this.epgChannelLogo(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        )
     );
     private readonly epgNowMs = signal(Date.now());
     readonly playbackChannel = computed<Channel | null>(() => {
@@ -582,16 +627,8 @@ export class VideoPlayerComponent
     readonly sidebarWidth = signal(M3U_SIDEBAR_DEFAULT_WIDTH);
     readonly sidebarMinWidth = M3U_SIDEBAR_MIN_WIDTH;
     readonly sidebarMaxWidth = M3U_SIDEBAR_MAX_WIDTH;
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
     /** Shared with the workspace header toggle; persisted per surface. */
     readonly isSidebarCollapsed =
         this.liveSidebarStateService.isCollapsedFor('m3u');
@@ -663,28 +700,10 @@ export class VideoPlayerComponent
      * boundary). Fire-and-forget — a failed update leaves the start snapshot.
      */
     onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        // The EPG key alone cannot tell two same-keyed channels apart —
-        // the channel id must also match the exact recorded selection.
-        if (
-            event.sourceItemKey &&
-            event.sourceItemKey !== this.recordingMetadata()?.sourceItemKey
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.epgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.epgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -740,8 +759,7 @@ export class VideoPlayerComponent
         return this.epgPreferences.enabled() && this.runtime.supportsEpg;
     }
 
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private statusSubscription?: Subscription;
     private lastKnownVolume = 1;
     private lastRecordedRecentKey = '';
@@ -1011,32 +1029,20 @@ export class VideoPlayerComponent
         this.registerHeaderShortcut();
 
         // Setup remote control channel change listener (Electron only)
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (direction) =>
+                    this.handleRemoteChannelChange(direction),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
 
         this.statusSubscription = combineLatest([
             this.channels$,
             this.store.select(selectActive),
             this.store.select(selectCurrentEpgProgram).pipe(startWith(null)),
+            this.visibilityRevision$.pipe(startWith(null)),
         ]).subscribe(([channels, activeChannel, epgProgram]) => {
             const remoteControl = this.remoteControlBridge;
             if (!remoteControl?.updateRemoteControlStatus) {
@@ -1056,7 +1062,7 @@ export class VideoPlayerComponent
             const currentEpgProgram = this.epgPreferences.enabled()
                 ? (epgProgram as EpgProgram | null | undefined)
                 : null;
-            const currentIndex = channels.findIndex(
+            const currentIndex = this.filterVisibleChannels(channels).findIndex(
                 (channel) => channel.url === activeChannel.url
             );
 
@@ -1097,41 +1103,42 @@ export class VideoPlayerComponent
             )
             .subscribe({
                 next: ({ channels, activeChannel }) => {
-                    const nextChannel = getAdjacentChannelItem(
-                        this.isLivePlayerFullscreen()
-                            ? channels.filter((channel) =>
-                                  this.keepsInlinePlayer(channel)
-                              )
-                            : channels,
-                        activeChannel.url,
-                        direction,
-                        (channel) => channel.url
-                    );
-
-                    if (!nextChannel) {
+                    const inFullscreen = this.isLivePlayerFullscreen();
+                    const visible = this.filterVisibleChannels(channels);
+                    const zappable = inFullscreen
+                        ? visible.filter((channel) =>
+                              this.keepsInlinePlayer(channel)
+                          )
+                        : visible;
+                    if (zappable.length === 0) {
                         return;
                     }
+
+                    const nextChannel =
+                        getAdjacentChannelItem(
+                            zappable,
+                            activeChannel.url,
+                            direction,
+                            (channel) => channel.url
+                        ) ??
+                        (direction === 'up'
+                            ? zappable[zappable.length - 1]
+                            : zappable[0]);
 
                     this.store.dispatch(
                         createM3uChannelPlaybackRequest(nextChannel)
                     );
                 },
                 error: (err) => {
-                    console.error('Error changing channel:', err);
+                    logger.error('Error changing channel:', err);
                 },
             });
     }
 
     ngOnDestroy(): void {
         this.workspaceHeaderContext.clearAction(M3U_EPG_GUIDE_HEADER_ACTION_ID);
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
         this.statusSubscription?.unsubscribe();
-        // Leaving the player would otherwise keep the last channel advertised
-        // as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
     }
 
     onSidebarWidthChange(width: number): void {
@@ -1150,24 +1157,8 @@ export class VideoPlayerComponent
         this.persistSidebarWidth(this.sidebarStorageKey(), width);
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     toggleSidebar(): void {
         this.liveSidebarStateService.toggle('m3u');
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     returnToLivePlayback(): void {
@@ -1307,7 +1298,9 @@ export class VideoPlayerComponent
                 playlistId,
                 recentlyViewedItem
             )
-        );
+        ).catch(() => undefined);
+        // A refused/offline confirmation must not escape this fire-and-forget callback.
+        if (!updatedPlaylist) return;
 
         this.store.dispatch(
             PlaylistActions.updatePlaylistMeta({
@@ -1516,30 +1509,22 @@ export class VideoPlayerComponent
     }
 
     /**
-     * Switch to channel by number (1-based index)
+     * Switch to channel by number (1-based index of visible channels)
      */
     switchToChannelByNumber(channelNumber: number): void {
         this.channels$
             .pipe(
                 take(1),
                 map((channels) =>
-                    getChannelItemByNumber(channels, channelNumber)
+                    getChannelItemByNumber(
+                        this.filterVisibleChannels(channels),
+                        channelNumber
+                    )
                 )
             )
             .subscribe((channel) => {
-                // The number indexes the full list; a channel of a locked
-                // group is not zapped to (the enforcement service would
-                // reset it anyway, after playback had started).
-                const playlistId = this.activePlaylistMeta()?._id;
                 if (
                     channel &&
-                    !(
-                        playlistId &&
-                        this.parentalLock.isM3uGroupLocked(
-                            playlistId,
-                            channel.group?.title ?? ''
-                        )
-                    ) &&
                     (!this.isLivePlayerFullscreen() ||
                         this.keepsInlinePlayer(channel))
                 ) {
@@ -1548,6 +1533,33 @@ export class VideoPlayerComponent
                     );
                 }
             });
+    }
+
+    private filterVisibleChannels(channels: readonly Channel[]): Channel[] {
+        return channels.filter(
+            (channel) =>
+                !this.isGroupLocked(channel) && !this.isGroupHidden(channel)
+        );
+    }
+
+    private isGroupLocked(channel: Channel): boolean {
+        this.parentalLock.version?.();
+        if (this.parentalLock.withholdsEverything?.()) {
+            return true;
+        }
+        const playlistId =
+            this.activePlaylistMeta()?._id ?? this.activePlaylistId();
+        return (
+            !!playlistId &&
+            this.parentalLock.isM3uGroupLocked(
+                playlistId,
+                channel.group?.title ?? ''
+            )
+        );
+    }
+
+    private isGroupHidden(channel: Channel): boolean {
+        return this.hiddenGroupTitleSet().has(channel.group?.title ?? '');
     }
 
     private keepsInlinePlayer(channel: Channel): boolean {

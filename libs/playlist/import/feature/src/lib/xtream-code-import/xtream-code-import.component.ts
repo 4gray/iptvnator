@@ -1,4 +1,5 @@
 import {
+    afterRenderEffect,
     Component,
     EventEmitter,
     Output,
@@ -18,9 +19,7 @@ import {
     Validators,
 } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
@@ -38,8 +37,14 @@ import {
     XTREAM_CONTENT_TYPES,
     Playlist,
 } from '@iptvnator/shared/interfaces';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('XtreamImport');
 
 function xtreamServerUrlValidator(
     control: AbstractControl
@@ -60,18 +65,17 @@ function xtreamServerUrlValidator(
 @Component({
     imports: [
         XtreamContentSelectionComponent,
+        FieldComponent,
+        FieldControlDirective,
         FormsModule,
-        MatFormFieldModule,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
         TranslatePipe,
         RevealDetailsDirective,
     ],
     selector: 'app-xtream-code-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './xtream-code-import.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styles: [
@@ -82,7 +86,11 @@ function xtreamServerUrlValidator(
                 justify-content: center;
             }
 
-            form {
+            /* Outranks the dialog's 4px form gap, sized for Material fields. */
+            :host form {
+                display: flex;
+                flex-direction: column;
+                gap: var(--app-space-3);
                 width: 100%;
             }
         `,
@@ -116,11 +124,25 @@ export class XtreamCodeImportComponent {
     });
     readonly runtime = inject(RuntimeCapabilitiesService);
     readonly connectionTest = createXtreamConnectionTestState(this.form);
+    private readonly testStatus =
+        viewChild<ElementRef<HTMLElement>>('testStatus');
     private readonly passwordToggle = viewChild(
         PasswordVisibilityToggleDirective
     );
     private readonly titleInput =
         viewChild<ElementRef<HTMLInputElement>>('titleInput');
+
+    constructor() {
+        // The result renders under the server URL while Test sits in the
+        // dialog footer, so on a short window (a TV, or with the on-screen
+        // keyboard up) it lands out of view. Same as the Stalker feedback.
+        afterRenderEffect(() => {
+            const status = this.testStatus();
+            if (this.connectionTest.result() && status) {
+                status.nativeElement.scrollIntoView?.({ block: 'nearest' });
+            }
+        });
+    }
 
     focusTitle(): void {
         this.titleInput()?.nativeElement.focus();
@@ -187,7 +209,7 @@ export class XtreamCodeImportComponent {
             this.form.get('username')?.setValue(credentials.username);
             this.form.get('password')?.setValue(credentials.password);
         } catch (error) {
-            console.error('Invalid URL', error);
+            logger.error('Invalid URL', error);
         }
     }
 

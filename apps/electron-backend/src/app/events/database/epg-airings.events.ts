@@ -5,6 +5,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { ipcMain } from 'electron';
+import { createLogger } from '@iptvnator/shared/logging';
 import { getDatabase } from '../../database/connection';
 import {
     indexAiringRows,
@@ -15,6 +16,8 @@ import {
     type EpgAiringRow,
     type EpgAiringStreamRow,
 } from './epg-airings';
+
+const logger = createLogger('EPG DB');
 
 /** One scan serves every graph opened within this long. */
 const SCAN_CACHE_MS = 5 * 60 * 1000;
@@ -99,7 +102,7 @@ ipcMain.handle('EPG_DB_FIND_AIRINGS', async (_event, request: unknown) => {
         }
         return toAirings(matched, await streamsFor([...channelIds]));
     } catch (error) {
-        console.error('[EPG DB]', 'Error finding airings:', error);
+        logger.error('Error finding airings:', error);
         throw error;
     }
 });
