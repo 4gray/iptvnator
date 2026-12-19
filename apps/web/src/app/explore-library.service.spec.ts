@@ -172,6 +172,13 @@ describe('ExploreLibraryService', () => {
         window.dispatchEvent(new Event('iptvnator-profile-switched'));
         await uids();
         expect(getRecentItems).toHaveBeenCalledTimes(3);
+
+        // Watching or favoriting something makes the snapshot stale.
+        window.dispatchEvent(new Event('iptvnator-history-changed'));
+        await uids();
+        window.dispatchEvent(new Event('iptvnator-favorites-changed'));
+        await uids();
+        expect(getRecentItems).toHaveBeenCalledTimes(5);
     });
 });
 
@@ -209,5 +216,25 @@ describe('resolveExploreStartPoints', () => {
             ['found', 42],
         ]);
         expect(resolve).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not count ids resolved for other candidates', async () => {
+        // Left over from another profile's history.
+        const ids = signal<ReadonlyMap<string, number | null>>(
+            new Map([
+                ['old-a', 1],
+                ['old-b', 2],
+            ])
+        );
+        const resolve = jest.fn(async () => 42);
+        await resolveExploreStartPoints(
+            ['new-a', 'new-b', 'new-c'].map(point),
+            ids,
+            2,
+            resolve
+        );
+        expect(ids().get('new-a')).toBe(42);
+        expect(ids().get('new-b')).toBe(42);
+        expect(ids().has('new-c')).toBe(false);
     });
 });

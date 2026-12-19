@@ -61,13 +61,22 @@ export async function resolveExploreStartPoints(
     wanted: number,
     resolve: (point: ExploreStartPoint) => Promise<number | null>
 ): Promise<void> {
+    // Only these candidates count: ids kept from another profile's history
+    // must not use up the quota.
+    const resolved = () =>
+        candidates.filter((candidate) => !!ids().get(candidate.key)).length;
     for (const point of candidates) {
         if (ids().has(point.key)) continue;
-        if ([...ids().values()].filter(Boolean).length >= wanted) return;
+        if (resolved() >= wanted) return;
         const id = await resolve(point).catch(() => null);
         ids.update((map) => new Map(map).set(point.key, id));
     }
 }
+
+const LIBRARY_CHANGE_EVENTS = [
+    'iptvnator-history-changed',
+    'iptvnator-favorites-changed',
+] as const;
 
 /**
  * What Explore knows the user has beyond the Xtream catalogs: movies and
@@ -97,10 +106,17 @@ export class ExploreLibraryService {
 
     constructor() {
         const switched = () => this.profileSwitches.update((n) => n + 1);
+        // Watching or favoriting elsewhere makes the snapshot stale; the next
+        // visit to Explore reads it again.
+        const stale = () => (this.loaded = null);
         window.addEventListener('iptvnator-profile-switched', switched);
-        inject(DestroyRef).onDestroy(() =>
-            window.removeEventListener('iptvnator-profile-switched', switched)
-        );
+        for (const name of LIBRARY_CHANGE_EVENTS)
+            window.addEventListener(name, stale);
+        inject(DestroyRef).onDestroy(() => {
+            window.removeEventListener('iptvnator-profile-switched', switched);
+            for (const name of LIBRARY_CHANGE_EVENTS)
+                window.removeEventListener(name, stale);
+        });
     }
 
     /**
