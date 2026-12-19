@@ -1,26 +1,33 @@
-import { signal } from '@angular/core';
-import { applyVideoFit, videoFitModes, type VideoFitMode } from './video-fit';
+import { effect, signal, untracked } from '@angular/core';
+import type { PlayerVideoFitStore } from '@iptvnator/services/player-video-fit';
+import { applyVideoFit, type VideoFitMode } from './video-fit';
 
 /** Owns fit for one web engine, including Tech replacement and standard PiP. */
 export class WebVideoFitController {
     readonly mode = signal<VideoFitMode>('original');
-    private owner: HTMLElement | null = null;
+    private store?: PlayerVideoFitStore;
     private video: HTMLVideoElement | null = null;
     private restore: (() => void) | null = null;
     private readonly sync = () => this.apply();
 
-    setOwner(owner: HTMLElement | null): void {
-        if (owner === this.owner) return;
-        this.owner = owner;
-        this.mode.set(
-            owner ? (videoFitModes.get(owner) ?? 'original') : 'original'
-        );
-        this.apply();
+    /** Connect from the host injection context, for shared and vendor controls. */
+    connect(store: PlayerVideoFitStore): void {
+        this.store = store;
+        this.update(untracked(store.mode));
+        effect(() => {
+            const mode = store.mode();
+            untracked(() => this.update(mode));
+        });
     }
 
     select(mode: VideoFitMode): void {
+        this.store?.select(mode);
+        this.update(mode);
+    }
+
+    private update(mode: VideoFitMode): void {
+        if (this.mode() === mode) return;
         this.mode.set(mode);
-        if (this.owner) videoFitModes.set(this.owner, mode);
         this.apply();
     }
 

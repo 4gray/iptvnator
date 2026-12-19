@@ -77,7 +77,6 @@ export interface WebVideoPictureSource {
 }
 
 interface WebVideoControlsContext {
-    fitOwner?: Signal<HTMLElement | null>;
     seriesNavigation: Signal<SeriesPlaybackNavigation | null>;
 }
 
@@ -90,7 +89,6 @@ export class WebVideoControlsAdapter implements PlayerController {
     readonly videoFit = new WebVideoFitController();
     private readonly picture = new WebVideoPictureController();
     private readonly pictureSource = signal<WebVideoPictureSource | null>(null);
-    private fitOwner: Signal<HTMLElement | null> | null = null;
     private video: HTMLVideoElement | null = null;
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
@@ -265,10 +263,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 this.refresh()
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
-        setVideoFit: (mode) => {
-            this.videoFit.setOwner(this.fitOwner?.() ?? null);
-            this.videoFit.select(mode);
-        },
+        setVideoFit: (mode) => this.videoFit.select(mode),
         setAspectRatio: () => undefined,
         toggleRecording: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
@@ -285,7 +280,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detach();
         const generation = this.bindingGeneration;
         this.video = video;
-        this.videoFit.setOwner(this.fitOwner?.() ?? null);
         this.videoFit.attach(video);
         this.picture.attach(
             video,
@@ -317,7 +311,6 @@ export class WebVideoControlsAdapter implements PlayerController {
      * corrected duration, or live/VOD classification).
      */
     refresh(): void {
-        this.videoFit.setOwner(this.fitOwner?.() ?? null);
         this.tick.update((value) => value + 1);
     }
 
@@ -353,6 +346,5 @@ export class WebVideoControlsAdapter implements PlayerController {
     /** Pushes reactive context (series navigation) used for capability gating. */
     setContext(context: WebVideoControlsContext): void {
         this.seriesNavigationSource.set(context.seriesNavigation);
-        this.fitOwner = context.fitOwner ?? null;
     }
 }

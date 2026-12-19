@@ -239,6 +239,9 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/player-video-fit": [
+                "libs/services/src/lib/player-video-fit.store.ts"
+            ],
             "@iptvnator/services/player-picture": [
                 "libs/services/src/lib/player-picture.store.ts"
             ],
