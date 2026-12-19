@@ -15,7 +15,7 @@
     (keydown.escape)="onSelectionEscape($event)"
     (cdkDropListDropped)="onDrop($event)"
 >
-    @if (enrichedChannels().length === 0 && !quietEmpty()) {
+    @if (enrichedChannels().length === 0) {
         @let folderFiltered = folderView()?.hasFolderAssignments();
         @if (folderView()?.currentFolder() && !folderFiltered) {
             <!-- Below the folder toolbar's h2. -->
@@ -31,6 +31,21 @@
                     'WORKSPACE.FAVORITE_FOLDERS.OPEN_UNFILED' | translate
                 "
                 (action)="folderView()?.selectUnfiled()"
+            />
+        } @else if (hasSearchTerm() && !folderFiltered && searchClearable()) {
+            <!-- The result is expected here, so the way out sits here too. -->
+            <app-state-view
+                size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
+                variant="no-results"
+                data-test-id="live-search-no-matches"
+                [heading]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate: { term: searchTermInput().trim() }
+                "
+                [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearchRequested.emit()"
             />
         } @else {
             @let noResults = hasSearchTerm() || folderFiltered;

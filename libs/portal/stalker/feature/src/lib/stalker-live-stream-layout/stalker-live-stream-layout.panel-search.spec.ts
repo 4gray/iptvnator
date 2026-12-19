@@ -417,7 +417,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         fixture.detectChanges();
         expect(component.visibleChannels()).toHaveLength(0);
         expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
-        // The only empty state on screen: the list beside it stays quiet.
+        // The only empty state on screen: the content area stays quiet.
         expect(
             fixture.nativeElement.querySelectorAll('app-portal-empty-state')
         ).toHaveLength(1);

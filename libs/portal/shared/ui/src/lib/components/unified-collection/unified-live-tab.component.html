@@ -19,7 +19,8 @@
         [progressTick]="progressTick()"
         [activeUid]="activeUid()"
         [searchTermInput]="searchTerm()"
-        [quietEmpty]="searchMatchedNothing() && !activeDetail()"
+        [searchClearable]="true"
+        (clearSearchRequested)="clearSearch()"
         [draggable]="mode() === 'favorites'"
         [sortMode]="sortMode()"
         (channelSelected)="onChannelSelected($event)"
@@ -146,21 +147,8 @@
                 (restore)="restoreSidebarRequested.emit()"
             />
         } @else if (searchMatchedNothing()) {
-            <!-- Nothing to select: say what was searched and offer the way
-                 out instead of asking for a channel. -->
-            <app-portal-empty-state
-                class="live-tab-select-prompt"
-                variant="no-results"
-                icon="search_off"
-                data-test-id="live-search-no-matches"
-                [message]="
-                    'CHANNELS.NO_MATCHES_FOR'
-                        | translate: { term: searchTerm() }
-                "
-                [hint]="'CHANNELS.NO_MATCHES_HINT' | translate"
-                [actionLabel]="'CLEAR_SEARCH' | translate"
-                (action)="clearSearch()"
-            />
+            <!-- Nothing to select: the list explains the empty search and
+                 holds the way out, so this pane does not ask for a channel. -->
         } @else {
             <app-portal-empty-state
                 class="live-tab-select-prompt"

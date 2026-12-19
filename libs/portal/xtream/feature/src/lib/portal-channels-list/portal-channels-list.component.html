@@ -70,7 +70,21 @@
             (mapEpg)="openEpgMapping()"
             (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
         />
-    } @else if (!quietEmpty()) {
+    } @else if (searchTermInput() && searchClearable()) {
+        <!-- The result is expected here, so the way out sits here too. -->
+        <app-state-view
+            size="panel"
+            variant="no-results"
+            data-test-id="live-search-no-matches"
+            [heading]="
+                'CHANNELS.NO_MATCHES_FOR'
+                    | translate: { term: searchTermInput().trim() }
+            "
+            [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+            [actionLabel]="'CLEAR_SEARCH' | translate"
+            (action)="clearSearchRequested.emit()"
+        />
+    } @else {
         <app-state-view
             size="panel"
             [variant]="searchTermInput() ? 'no-results' : 'empty'"

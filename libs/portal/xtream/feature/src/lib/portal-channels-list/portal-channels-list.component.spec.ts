@@ -845,12 +845,16 @@ describe('PortalChannelsListComponent', () => {
         epgQueueService.enqueue.mockClear();
         // The layout words its header count and prompt from this.
         expect(counts.at(-1)).toBe(0);
-        const state = () =>
-            fixture.nativeElement.querySelector('app-state-view');
-        expect(state()).not.toBeNull();
-        fixture.componentRef.setInput('quietEmpty', true);
-        fixture.detectChanges();
+        const state = (): HTMLElement | null =>
+            fixture.nativeElement.querySelector('[data-test-id$="no-matches"]');
         expect(state()).toBeNull();
+        // A host that owns the search gets the term and the way out here.
+        const cleared = jest.fn();
+        fixture.componentInstance.clearSearchRequested.subscribe(cleared);
+        fixture.componentRef.setInput('searchClearable', true);
+        fixture.detectChanges();
+        state()?.querySelector('button')?.click();
+        expect(cleared).toHaveBeenCalledTimes(1);
 
         jest.advanceTimersByTime(5 * 60 * 1000);
 

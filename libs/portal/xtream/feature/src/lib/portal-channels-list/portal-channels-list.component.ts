@@ -138,10 +138,11 @@ export class PortalChannelsListComponent implements OnDestroy {
      */
     readonly visibleCountChange = output<number>();
     /**
-     * The layout's content area already explains the empty search and holds
-     * the way out, so this list keeps its own empty state to itself.
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
      */
-    readonly quietEmpty = input(false);
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     /**
      * The fullscreen channel panel stamps a second instance of this list
      * beside the sidebar's. Only the sidebar's pane may carry the

@@ -164,11 +164,8 @@
             [revealRequest]="channelNavigation.revealRequest()"
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
-            [quietEmpty]="
-                searchMatchedNothing() &&
-                !showPlayerPane &&
-                !isSidebarCollapsed()
-            "
+            [searchClearable]="true"
+            (clearSearchRequested)="clearSearch()"
             (visibleCountChange)="listedChannelCount.set($event)"
             (playClicked)="playLive($event)"
             (playbackRequested)="playLive($event, true)"
@@ -316,20 +313,8 @@
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
     } @else if (searchMatchedNothing()) {
-        <!-- Nothing to select: say what was searched and offer the way out
-             instead of asking for a channel. -->
-        <app-portal-empty-state
-            variant="no-results"
-            icon="search_off"
-            data-test-id="live-search-no-matches"
-            [message]="
-                'CHANNELS.NO_MATCHES_FOR'
-                    | translate: { term: workspaceSearchTerm() }
-            "
-            [hint]="'CHANNELS.NO_MATCHES_HINT' | translate"
-            [actionLabel]="'CLEAR_SEARCH' | translate"
-            (action)="clearSearch()"
-        />
+        <!-- Nothing to select: the list explains the empty search and holds
+             the way out, so this pane does not ask for a channel. -->
     } @else {
         <app-portal-empty-state
             icon="live_tv"

@@ -125,10 +125,11 @@ export class GlobalFavoritesListComponent {
     readonly activeUid = input<string | null>(null);
     readonly searchTermInput = input('');
     /**
-     * The host's content area already explains the empty search and holds
-     * the way out, so this list keeps its own empty state to itself.
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
      */
-    readonly quietEmpty = input(false);
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly draggable = input(true);
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE

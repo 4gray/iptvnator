@@ -55,7 +55,8 @@ class StubPortalChannelsListComponent {
     readonly sortMode = input('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
-    readonly quietEmpty = input(false);
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     readonly filteredChannels = signal<unknown[]>([]);
@@ -397,22 +398,23 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         const component = fixture.componentInstance;
         const count = () => query('.category-count')?.textContent?.trim();
 
+        const prompt = () => query('app-portal-empty-state');
         // The list has not reported yet: the plain total, the usual prompt.
         expect(count()).toBe('7');
-        expect(query('[data-test-id="live-search-no-matches"]')).toBeNull();
+        expect(prompt()).not.toBeNull();
 
         component.listedChannelCount.set(0);
         fixture.detectChanges();
         expect(count()).toBe('CHANNELS.COUNT_OF_TOTAL');
-        // The content area carries the message: the list beside it is quiet.
+        // The list carries the message and the way out; the content area
+        // no longer asks for a channel there is none of.
         const list = fixture.debugElement.query(
             By.directive(StubPortalChannelsListComponent)
         ).componentInstance as StubPortalChannelsListComponent;
-        expect(list.quietEmpty()).toBe(true);
-        const state = query('[data-test-id="live-search-no-matches"]');
-        expect(state?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+        expect(list.searchClearable()).toBe(true);
+        expect(prompt()).toBeNull();
 
-        state?.querySelector('button')?.click();
+        list.clearSearchRequested.emit();
         expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
             [],
             expect.objectContaining({
@@ -426,7 +428,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         component.listedChannelCount.set(7);
         fixture.detectChanges();
         expect(count()).toBe('7');
-        expect(query('[data-test-id="live-search-no-matches"]')).toBeNull();
+        expect(prompt()).not.toBeNull();
     });
 
     it('turns the heading into a category dropdown that opens the shell popover', () => {
