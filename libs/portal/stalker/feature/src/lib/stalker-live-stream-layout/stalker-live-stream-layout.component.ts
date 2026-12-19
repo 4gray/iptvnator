@@ -1327,11 +1327,24 @@ export class StalkerLiveStreamLayoutComponent
         return this.panelSearch.rows(term, this.searchableChannels());
     }
 
+    /**
+     * A search has no rows yet, but channels are still arriving (an uncached
+     * category, the full list, a further page): too early to call it empty.
+     */
+    readonly isSearchResultPending = computed(
+        () =>
+            !!this.searchTerm() &&
+            this.visibleChannels().length === 0 &&
+            (this.isFullListLoading() ||
+                this.isLoadingMore() ||
+                this.stalkerStore.isPaginatedContentLoading())
+    );
+
     /** The sidebar's search matched nothing: there is no channel to select. */
     readonly searchMatchedNothing = computed(
         () =>
             !!this.searchTerm() &&
-            !this.isInitialChannelsLoading() &&
+            !this.isSearchResultPending() &&
             this.visibleChannels().length === 0
     );
 

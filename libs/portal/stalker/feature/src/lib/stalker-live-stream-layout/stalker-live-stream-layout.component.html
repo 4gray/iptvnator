@@ -312,7 +312,7 @@
         [attr.id]="panelSearchTerm ? null : 'live-channels'"
         [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
     >
-        @if (isInitialChannelsLoading()) {
+        @if (isInitialChannelsLoading() || isSearchResultPending()) {
             <app-channel-list-skeleton
                 [count]="9"
                 [showEpg]="supportsProviderEpg && !isRadioMode()"

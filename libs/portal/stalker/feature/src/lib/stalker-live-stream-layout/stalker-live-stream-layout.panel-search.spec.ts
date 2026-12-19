@@ -405,6 +405,15 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         expect(state()).toBeNull();
 
         searchPhrase.set('xyzzy');
+        // Rows still arriving (an uncached category): not an empty search yet.
+        store.isPaginatedContentLoading.set(true);
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-channel-list-skeleton')
+        ).not.toBeNull();
+
+        store.isPaginatedContentLoading.set(false);
         fixture.detectChanges();
         expect(component.visibleChannels()).toHaveLength(0);
         expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
