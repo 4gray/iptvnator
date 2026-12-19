@@ -251,6 +251,16 @@
     }
 }
 
+// With a mouse the buttons can be aimed at while the header is faded out: the
+// pointer has to travel to them, which shows the header before any click, and
+// resting on one keeps it shown. Touch has no such travel, so there a faded
+// button stays inert and the first tap only brings the controls up.
+@media (hover: hover) and (pointer: fine) {
+    .player-shell__header--overlay .player-shell__actions > * {
+        pointer-events: auto;
+    }
+}
+
 // The controls paint their own top scrim for Stream info; do not darken twice.
 ::ng-deep
     .player-shell__screen:has(.player-controls__top-scrim)

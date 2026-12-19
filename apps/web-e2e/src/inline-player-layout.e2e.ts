@@ -161,3 +161,30 @@ for (const language of ['en', 'ru']) {
         await expect(episodes).toBeVisible();
     });
 }
+
+test('@xtream inline player can be closed with a mouse while its header is faded out', async ({
+    page,
+    request,
+}) => {
+    test.setTimeout(60_000);
+    await request.post(`${MOCK_SERVER}/reset?username=user1&password=pass1`);
+    await page.goto('/');
+    await interceptXtreamRequests(page);
+    await routeEpisodeClip(page);
+    const { video } = await playFirstSeriesEpisode(page, request);
+    await expect(video).toBeVisible();
+
+    // Off the stage, so the controls and the header go idle and fade.
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.player-shell__header--overlay')).toHaveCSS(
+        'opacity',
+        '0',
+        { timeout: 15_000 }
+    );
+
+    // Travelling to the button brings the header back before the click.
+    await page
+        .getByRole('button', { name: 'Close player', exact: true })
+        .click({ timeout: 5_000 });
+    await expect(page.locator('app-portal-inline-player')).toHaveCount(0);
+});
