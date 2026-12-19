@@ -1,8 +1,14 @@
 import { HttpProxyAgent } from 'http-proxy-agent';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import { SocksProxyAgent } from 'socks-proxy-agent';
+import createDebug from 'debug';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
-import { createProxyAgentFactory, proxyAppliesToUrl } from './proxy-agent';
+import {
+    createProxyAgentFactory,
+    proxyAppliesToUrl,
+    suppressProxyAgentDebug,
+    withConnectDeadline,
+} from './proxy-agent';
 
 function proxy(overrides: Partial<ResolvedProxy> = {}): ResolvedProxy {
     return { url: 'http://proxy.test:8080', bypass: [], ...overrides };
@@ -99,5 +105,81 @@ describe('createProxyAgentFactory', () => {
         // https-proxy-agent exposes the parsed upstream URL as `proxy`.
         expect(agent.proxy.username).toBe('a%20b');
         expect(agent.proxy.password).toBe('p%40ss');
+    });
+
+    it('still builds agents when a negotiation timeout is given', () => {
+        const factory = createProxyAgentFactory(proxy(), 10000);
+        expect(factory.createHttpsAgent?.()).toBeInstanceOf(HttpsProxyAgent);
+        expect(factory.createHttpAgent?.()).toBeInstanceOf(HttpProxyAgent);
+    });
+});
+
+describe('suppressProxyAgentDebug (#2579 P1)', () => {
+    afterEach(() => createDebug.disable());
+
+    it('disables the credential-bearing proxy namespaces but keeps the rest', () => {
+        createDebug.enable('*');
+        suppressProxyAgentDebug();
+        expect(createDebug('https-proxy-agent').enabled).toBe(false);
+        expect(createDebug('http-proxy-agent').enabled).toBe(false);
+        expect(createDebug('socks-proxy-agent').enabled).toBe(false);
+        expect(createDebug('agent-base').enabled).toBe(false);
+        // An unrelated namespace stays enabled.
+        expect(createDebug('app:portal').enabled).toBe(true);
+    });
+
+    it('enables nothing new when DEBUG is unset', () => {
+        createDebug.disable();
+        suppressProxyAgentDebug();
+        expect(createDebug('https-proxy-agent').enabled).toBe(false);
+        expect(createDebug('app:portal').enabled).toBe(false);
+    });
+});
+
+describe('withConnectDeadline (#2579 P2)', () => {
+    it('returns the agent untouched when no timeout is given', () => {
+        const agent = { connect: () => 'sync-socket' };
+        expect(withConnectDeadline(agent)).toBe(agent);
+        expect(agent.connect()).toBe('sync-socket');
+    });
+
+    it('passes a synchronous connect() straight through', () => {
+        const socket = {};
+        const agent = { connect: () => socket };
+        withConnectDeadline(agent, 50);
+        expect(
+            (agent.connect as (...a: unknown[]) => unknown)({}, {})
+        ).toBe(socket);
+    });
+
+    it('resolves with the socket and does not destroy it when negotiation beats the deadline', async () => {
+        const socket = { destroy: jest.fn() };
+        const agent = { connect: () => Promise.resolve(socket) };
+        withConnectDeadline(agent, 1000);
+        await expect(
+            (agent.connect as (...a: unknown[]) => Promise<unknown>)({}, {})
+        ).resolves.toBe(socket);
+        expect(socket.destroy).not.toHaveBeenCalled();
+    });
+
+    it('rejects and destroys the pending socket when negotiation exceeds the deadline', async () => {
+        const destroy = jest.fn();
+        let settle!: (socket: unknown) => void;
+        const slow = new Promise<unknown>((resolve) => {
+            settle = resolve;
+        });
+        const agent = { connect: () => slow };
+        withConnectDeadline(agent, 20);
+        const result = (
+            agent.connect as (...a: unknown[]) => Promise<unknown>
+        )({}, {});
+        await expect(result).rejects.toThrow(
+            /did not complete CONNECT within 20 ms/
+        );
+        // The agent eventually produces its socket; the wrapper must destroy it
+        // rather than leak the proxy connection.
+        settle({ destroy });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(destroy).toHaveBeenCalledTimes(1);
     });
 });

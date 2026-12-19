@@ -368,7 +368,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
     // One factory reused across hops; each create call still makes its own
     // agent, so no socket is shared between hops.
     const proxyFactory = effectiveProxy
-        ? createProxyAgentFactory(effectiveProxy)
+        ? createProxyAgentFactory(effectiveProxy, config.timeout)
         : undefined;
 
     for (let redirectCount = 0; ; redirectCount += 1) {

@@ -3,6 +3,7 @@ import { Agent as HttpsAgent } from 'node:https';
 import { HttpProxyAgent } from 'http-proxy-agent';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 import { SocksProxyAgent } from 'socks-proxy-agent';
+import createDebug from 'debug';
 import type { ResolvedProxy } from '@iptvnator/shared/interfaces';
 import type { ValidatedRequestAgentFactory } from './validated-axios';
 
@@ -18,6 +19,36 @@ import type { ValidatedRequestAgentFactory } from './validated-axios';
  * for turning off address pinning and the connect observer for a proxied
  * request; this module only makes the agents.
  */
+
+/**
+ * The proxy agent libraries log their full proxy URL — credentials and all —
+ * and, for the HTTP proxy, the raw CONNECT output buffer (which carries the
+ * `Proxy-Authorization` header) through the `debug` module whenever `DEBUG`
+ * enables their namespaces. Those writes bypass the shared redacting logger
+ * (AGENTS.md), so force those namespaces off while leaving every other `DEBUG`
+ * namespace untouched. `debug` is a process-wide singleton, so this reaches the
+ * instances the libraries have already created.
+ */
+const CREDENTIAL_BEARING_DEBUG_NAMESPACES = [
+    'https-proxy-agent',
+    'http-proxy-agent',
+    'socks-proxy-agent',
+    'agent-base',
+];
+
+export function suppressProxyAgentDebug(): void {
+    const stillEnabled = createDebug.disable();
+    createDebug.enable(
+        [
+            stillEnabled,
+            ...CREDENTIAL_BEARING_DEBUG_NAMESPACES.map((name) => `-${name}`),
+        ]
+            .filter(Boolean)
+            .join(',')
+    );
+}
+
+suppressProxyAgentDebug();
 
 /**
  * Whether `url` should go through the proxy, or bypass it and connect directly.
@@ -101,14 +132,71 @@ function isSocks(proxy: ResolvedProxy): boolean {
  * axios' agent options at runtime; the cast records that intent for the
  * compiler, which types the https libraries' agents as plain `http.Agent`.
  */
+/**
+ * Wrap a proxy agent so its asynchronous `connect()` — the CONNECT/SOCKS
+ * negotiation — cannot hang past `timeoutMs`. With `maxRedirects: 0` the native
+ * transport is used, so axios' own socket timeout cannot fire while the agent
+ * is still negotiating and no socket is attached yet; a proxy that accepts TCP
+ * but never answers CONNECT would otherwise stall the request forever (issue
+ * #153). The deadline rejects and destroys the still-pending proxy socket. A
+ * zero or missing timeout, or a synchronous `connect()` (already connected), is
+ * left untouched.
+ */
+export function withConnectDeadline<T>(agent: T, timeoutMs?: number): T {
+    if (!timeoutMs || timeoutMs <= 0) return agent;
+    const target = agent as unknown as {
+        connect: (...args: unknown[]) => unknown;
+    };
+    const negotiate = target.connect.bind(target);
+    target.connect = (...args: unknown[]): unknown => {
+        const pending = negotiate(...args);
+        if (!(pending instanceof Promise)) return pending;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const deadline = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+                reject(
+                    new Error(
+                        `Proxy did not complete CONNECT within ${timeoutMs} ms`
+                    )
+                );
+            }, timeoutMs);
+            (timer as unknown as { unref?: () => void }).unref?.();
+        });
+        return Promise.race([pending, deadline]).then(
+            (socket) => {
+                clearTimeout(timer);
+                return socket;
+            },
+            (error) => {
+                clearTimeout(timer);
+                // The deadline won the race: the agent is still negotiating, so
+                // destroy the socket it eventually produces rather than leak it.
+                void pending.then(
+                    (socket) =>
+                        (
+                            socket as { destroy?: () => void } | undefined
+                        )?.destroy?.(),
+                    () => undefined
+                );
+                throw error;
+            }
+        );
+    };
+    return agent;
+}
+
 export function createProxyAgentFactory(
-    proxy: ResolvedProxy
+    proxy: ResolvedProxy,
+    negotiationTimeoutMs?: number
 ): ValidatedRequestAgentFactory {
     const proxyUrl = proxyUrlWithCredentials(proxy);
 
     if (isSocks(proxy)) {
         const makeAgent = () =>
-            new SocksProxyAgent(proxyUrl) as unknown as HttpsAgent;
+            withConnectDeadline(
+                new SocksProxyAgent(proxyUrl),
+                negotiationTimeoutMs
+            ) as unknown as HttpsAgent;
         return {
             createHttpAgent: () => makeAgent() as unknown as HttpAgent,
             createHttpsAgent: () => makeAgent(),
@@ -117,8 +205,14 @@ export function createProxyAgentFactory(
 
     return {
         createHttpAgent: () =>
-            new HttpProxyAgent(proxyUrl) as unknown as HttpAgent,
+            withConnectDeadline(
+                new HttpProxyAgent(proxyUrl),
+                negotiationTimeoutMs
+            ) as unknown as HttpAgent,
         createHttpsAgent: () =>
-            new HttpsProxyAgent(proxyUrl) as unknown as HttpsAgent,
+            withConnectDeadline(
+                new HttpsProxyAgent(proxyUrl),
+                negotiationTimeoutMs
+            ) as unknown as HttpsAgent,
     };
 }

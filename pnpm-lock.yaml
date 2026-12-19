@@ -145,13 +145,16 @@ importers:
         version: 5.4.0
       axios:
         specifier: 1.22.0
-        version: 1.22.0
+        version: 1.22.0(debug@4.4.3)
       better-sqlite3:
         specifier: 13.2.0
         version: 13.2.0
       date-fns:
         specifier: 4.4.0
         version: 4.4.0
+      debug:
+        specifier: ^4.3.4
+        version: 4.4.3
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)
@@ -329,7 +332,7 @@ importers:
         version: 24.1.1(@babel/traverse@7.29.18)(@nx/jest@24.1.1(b87fb3bcb5c3c9b32cdeaa2520d22748))(@playwright/test@1.66.0)(@swc-node/register@1.12.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(typescript@6.0.3))(@swc/core@1.16.30(@swc/helpers@0.5.24))(@zkochan/js-yaml@0.0.7)(eslint@10.17.0(jiti@1.21.7))(nx@24.1.1(@swc-node/register@1.12.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(typescript@6.0.3))(@swc/core@1.16.30(@swc/helpers@0.5.24))(typescript@6.0.3))(typescript@6.0.3)
       '@nx/web':
         specifier: 24.1.1
-        version: 24.1.1(bc940c7eacd8ece11f332f0f81c26c91)
+        version: 24.1.1(dd37d1426d3a8df93e6bf5e5808ba239)
       '@nx/workspace':
         specifier: 24.1.1
         version: 24.1.1(@swc-node/register@1.12.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(typescript@6.0.3))(@swc/core@1.16.30(@swc/helpers@0.5.24))(typescript@6.0.3)
@@ -360,6 +363,9 @@ importers:
       '@types/cors':
         specifier: 2.8.19
         version: 2.8.19
+      '@types/debug':
+        specifier: ^4.1.12
+        version: 4.1.12
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -9410,7 +9416,6 @@ packages:
 
   shaka-player@5.2.19:
     resolution: {integrity: sha512-Mdt7gDeeZ5yc10Dc5ZfjIHqdhKI+WNiXJ7XO2PN5zd2QUDKUm7A9DMdrtWLgZZIeXIehpEo7DXh3QEy/QhokAQ==}
-    engines: {node: '>=18'}
 
   shallow-clone@3.0.1:
     resolution: {integrity: sha512-/6KqX+GVUdqPuPPd2LxDDxzX6CAbjJehAAOKlNpqqUpAqPM6HeL8f+o3a+JsyGjn2lv0WY8UsTgUJjU9Ok55NA==}
@@ -13705,12 +13710,12 @@ snapshots:
       - typescript
       - verdaccio
 
-  '@nx/web@24.1.1(bc940c7eacd8ece11f332f0f81c26c91)':
+  '@nx/web@24.1.1(dd37d1426d3a8df93e6bf5e5808ba239)':
     dependencies:
       '@nx/devkit': 24.1.1(nx@24.1.1(@swc-node/register@1.12.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(typescript@6.0.3))(@swc/core@1.16.30(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/js': 24.1.1(@babel/traverse@7.29.18)(@swc-node/register@1.12.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(typescript@6.0.3))(@swc/core@1.16.30(@swc/helpers@0.5.24))(nx@24.1.1(@swc-node/register@1.12.1(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(typescript@6.0.3))(@swc/core@1.16.30(@swc/helpers@0.5.24))(typescript@6.0.3))(typescript@6.0.3)
       detect-port: 2.1.0
-      http-server: 14.1.1
+      http-server: 14.1.1(debug@4.4.3)
       picocolors: 1.1.1
       tslib: 2.9.1
     optionalDependencies:
@@ -15570,9 +15575,9 @@ snapshots:
 
   axe-core@4.14.1: {}
 
-  axios@1.22.0:
+  axios@1.22.0(debug@4.4.3):
     dependencies:
-      follow-redirects: 1.16.3
+      follow-redirects: 1.16.3(debug@4.4.3)
       form-data: 4.0.7
       https-proxy-agent: 5.0.1
     transitivePeerDependencies:
@@ -17015,9 +17020,13 @@ snapshots:
 
   flru@1.0.2: {}
 
-  follow-redirects@1.16.2: {}
+  follow-redirects@1.16.2(debug@4.4.3):
+    optionalDependencies:
+      debug: 4.4.3
 
-  follow-redirects@1.16.3: {}
+  follow-redirects@1.16.3(debug@4.4.3):
+    optionalDependencies:
+      debug: 4.4.3
 
   fontace@0.4.1:
     dependencies:
@@ -17531,22 +17540,22 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  http-proxy@1.18.1:
+  http-proxy@1.18.1(debug@4.4.3):
     dependencies:
       eventemitter3: 4.0.7
-      follow-redirects: 1.16.2
+      follow-redirects: 1.16.2(debug@4.4.3)
       requires-port: 1.0.0
     transitivePeerDependencies:
       - debug
 
-  http-server@14.1.1:
+  http-server@14.1.1(debug@4.4.3):
     dependencies:
       basic-auth: 2.0.1
       chalk: 4.1.2
       corser: 2.0.1
       he: 1.2.0
       html-encoding-sniffer: 3.0.0
-      http-proxy: 1.18.1
+      http-proxy: 1.18.1(debug@4.4.3)
       mime: 1.6.0
       minimist: 1.2.8
       opener: 1.5.2
