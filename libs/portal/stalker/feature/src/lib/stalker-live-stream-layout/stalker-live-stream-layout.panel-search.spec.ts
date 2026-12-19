@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type TemplateRef } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -433,6 +433,31 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         searchPhrase.set('');
         fixture.detectChanges();
         expect(state()).toBeNull();
+    });
+
+    it('keeps the fullscreen panel rows while the sidebar search waits for a page', () => {
+        // The panel's own field is blank: it shows the category, whatever the
+        // sidebar's search is doing with the same page request.
+        fixture.detectChanges();
+        const template = (
+            component as unknown as {
+                fullscreenChannelPanelTemplate: () => TemplateRef<unknown>;
+            }
+        ).fullscreenChannelPanelTemplate();
+        const panel = template.createEmbeddedView({ searchTerm: signal('') });
+        const root = panel.rootNodes[0] as HTMLElement;
+        searchPhrase.set('xyzzy');
+        store.isPaginatedContentLoading.set(true);
+        fixture.detectChanges();
+        panel.detectChanges();
+
+        expect(component.isSearchResultPending()).toBe(true);
+        expect(root.querySelector('app-channel-list-skeleton')).toBeNull();
+        expect(root.querySelectorAll('app-channel-list-item')).toHaveLength(
+            channels.length
+        );
+        panel.destroy();
+        store.isPaginatedContentLoading.set(false);
     });
 
     it('marks the sidebar copy as the live-channels keyboard pane', () => {
