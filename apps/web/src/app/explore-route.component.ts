@@ -19,8 +19,12 @@ import {
     ExploreAvailability,
     ExploreGraph,
     ExploreGraphService,
+    ExploreKnownTitle,
+    ExploreLibraryMatch,
     ExploreNode,
     exploreNodeKey,
+    ExploreStartPoint,
+    exploreStartPoints,
     nextExploreTrail,
     parseExploreNodeKey,
     parseExploreTrail,
@@ -28,7 +32,7 @@ import {
     TmdbEnrichmentService,
 } from '@iptvnator/services';
 import {
-    CatalogTitleMatch,
+    EXPLORE_LAB,
     ExploreLabOptions,
     extractYear,
 } from '@iptvnator/shared/interfaces';
@@ -37,6 +41,11 @@ import {
     ExploreViewComponent,
     ExploreViewState,
 } from '@iptvnator/ui/shared-portals';
+import { ExploreLibraryService } from './explore-library.service';
+import {
+    countMissingLabRequirements,
+    injectLabRequirements,
+} from './settings/lab-requirements';
 
 /** Titles fetched per ring when only available ones are kept. */
 const AVAILABLE_ONLY_POOL = 40;
@@ -46,7 +55,7 @@ const SEED_COUNT = 18;
  * `/workspace/explore` (Settings → Labs → Explore). Query parameters carry
  * the state so Back, reload and links work: `node` is the centre
  * (`movie:603`), `path` the trail, and `kind`/`title`/`year` hand over a
- * details page's title when it has no TMDB id yet.
+ * title that has no TMDB id yet (a details page, a watched title).
  */
 @Component({
     selector: 'app-explore-route',
@@ -57,12 +66,19 @@ const SEED_COUNT = 18;
         [availability]="availability()"
         [trail]="trail()"
         [seeds]="seeds()"
-        [canMatchLibrary]="explore.canMatchLibrary"
+        [startPoints]="startPoints()"
+        [canMatchLibrary]="canMatchLibrary()"
         [isMatching]="isMatching()"
         [airings]="airings()"
         [nowMs]="nowMs()"
+        [searchResults]="searchResults()"
+        [searching]="searching()"
+        [setupMissing]="setupMissing()"
         (nodeSelected)="select($event)"
+        (startPointSelected)="selectStartPoint($event)"
         (trailSelected)="selectKey($event)"
+        (homeSelected)="goHome()"
+        (searchChanged)="search($event)"
         (matchOpened)="open($event)"
         (watch)="watch($event)"
         (settingsRequested)="openSettings($event)"
@@ -73,7 +89,8 @@ const SEED_COUNT = 18;
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExploreRouteComponent {
-    readonly explore = inject(ExploreGraphService);
+    private readonly explore = inject(ExploreGraphService);
+    private readonly library = inject(ExploreLibraryService);
     private readonly onAir = inject(ExploreAiringsService);
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly settings = inject(SettingsStore);
@@ -103,6 +120,15 @@ export class ExploreRouteComponent {
     private readonly labels = signal(new Map<string, string>());
     private readonly reloads = signal(0);
     private request = 0;
+    private searchRequest = 0;
+
+    /** Watched and favorite titles of every source type. */
+    private readonly known = signal<readonly ExploreKnownTitle[]>([]);
+    private readonly knownLoaded = this.library
+        .load()
+        .then((known) => this.known.set(known))
+        .catch(() => undefined);
+    private readonly requirements = injectLabRequirements(EXPLORE_LAB);
 
     readonly state = signal<ExploreViewState>('loading');
     readonly graph = signal<ExploreGraph | null>(null);
@@ -110,9 +136,19 @@ export class ExploreRouteComponent {
     readonly isMatching = signal(false);
     readonly seeds = signal<ExploreNode[]>([]);
     readonly airings = signal<ExploreAirings>(new Map());
+    readonly searchResults = signal<readonly ExploreNode[]>([]);
+    readonly searching = signal(false);
     /** Ticks each minute so "now" and "until" labels stay true. */
     readonly nowMs = signal(Date.now());
 
+    readonly startPoints = computed(() => exploreStartPoints(this.known()));
+    /** The Xtream catalog matcher, or at least history to match against. */
+    readonly canMatchLibrary = computed(
+        () => this.explore.canMatchLibrary || this.known().length > 0
+    );
+    readonly setupMissing = computed(() =>
+        countMissingLabRequirements(this.requirements())
+    );
     readonly trail = computed<ExploreTrailStep[]>(() =>
         this.trailKeys().map((key) => ({
             key,
@@ -147,14 +183,53 @@ export class ExploreRouteComponent {
         });
     }
 
-    open(match: CatalogTitleMatch): void {
-        void this.router.navigate([
-            '/workspace/xtreams',
-            match.playlistId,
-            match.type === 'movie' ? 'vod' : 'series',
-            match.categoryId,
-            match.xtreamId,
-        ]);
+    /** A watched title: the matcher turns its name into a TMDB id. */
+    selectStartPoint(point: ExploreStartPoint): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: {
+                kind: point.kind,
+                title: point.title,
+                ...(point.year ? { year: String(point.year) } : {}),
+            },
+        });
+    }
+
+    goHome(): void {
+        void this.router.navigate([], { relativeTo: this.route });
+    }
+
+    async search(query: string): Promise<void> {
+        const request = ++this.searchRequest;
+        if (!query) {
+            this.searchResults.set([]);
+            this.searching.set(false);
+            return;
+        }
+        this.searching.set(true);
+        const results = await this.explore.search(query).catch(() => []);
+        if (request !== this.searchRequest) return;
+        this.searchResults.set(results);
+        this.searching.set(false);
+    }
+
+    /** Opens the title's own page in the source that has it. */
+    open(match: ExploreLibraryMatch): void {
+        if (match.catalog) {
+            void this.router.navigate([
+                '/workspace/xtreams',
+                match.catalog.playlistId,
+                match.catalog.type === 'movie' ? 'vod' : 'series',
+                match.catalog.categoryId,
+                match.catalog.xtreamId,
+            ]);
+            return;
+        }
+        const target = match.knownUid
+            ? this.library.target(match.knownUid)
+            : null;
+        if (target)
+            void this.router.navigate(target.link, { state: target.state });
     }
 
     /** Plays the airing's channel through the Xtream live handoff. */
@@ -236,36 +311,46 @@ export class ExploreRouteComponent {
             this.state.set('not-found');
             return;
         }
-        this.remember([graph.centre, ...graph.links.map((link) => link.node)]);
+        const ring = [graph.centre, ...graph.links.map((link) => link.node)];
+        // A person's filmography beyond the ring is matched in a second pass.
+        const rest = (graph.filmography ?? [])
+            .map((link) => link.node)
+            .filter((node) => !ring.some((item) => item.key === node.key));
+        this.remember(ring);
         this.availability.set(new Map());
-        this.loadAirings(
-            [graph.centre, ...graph.links.map((l) => l.node)],
-            current
-        );
+        this.loadAirings([...ring, ...rest], current);
         this.graph.set(
             filter
                 ? { ...graph, links: graph.links.slice(0, options.maxLinks) }
                 : graph
         );
         this.state.set('ready');
-        if (!this.explore.canMatchLibrary) return;
+        await this.knownLoaded;
+        if (!current() || !this.canMatchLibrary()) return;
         this.isMatching.set(true);
-        const availability = await this.explore
-            .availability([graph.centre, ...graph.links.map((l) => l.node)])
-            .finally(() => current() && this.isMatching.set(false));
-        if (!current()) return;
-        this.availability.set(availability);
-        if (filter) {
-            this.graph.set({
-                ...graph,
-                links: graph.links
-                    .filter(
-                        (link) =>
-                            link.node.kind === 'person' ||
-                            availability.has(link.node.key)
-                    )
-                    .slice(0, options.maxLinks),
-            });
+        try {
+            const known = this.known();
+            const onRing = await this.explore.availability(ring, known);
+            if (!current()) return;
+            this.availability.set(onRing);
+            if (filter) {
+                this.graph.set({
+                    ...graph,
+                    links: graph.links
+                        .filter(
+                            (link) =>
+                                link.node.kind === 'person' ||
+                                onRing.has(link.node.key)
+                        )
+                        .slice(0, options.maxLinks),
+                });
+            }
+            if (rest.length === 0) return;
+            const beyond = await this.explore.availability(rest, known);
+            if (current())
+                this.availability.set(new Map([...onRing, ...beyond]));
+        } finally {
+            if (current()) this.isMatching.set(false);
         }
     }
 

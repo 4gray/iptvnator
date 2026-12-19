@@ -1,5 +1,6 @@
 import { extractYear } from '@iptvnator/shared/interfaces';
 import {
+    mapPersonFilmography,
     tmdbPosterUrl,
     tmdbProfileUrl,
     type TmdbMovieDetails,
@@ -49,7 +50,15 @@ export interface ExploreCentre extends ExploreNode {
 export interface ExploreGraph {
     centre: ExploreCentre;
     links: ExploreLink[];
+    /**
+     * A person's whole filmography, newest first: the ring shows only the
+     * best-known titles, the panel lists all of these.
+     */
+    filmography?: ExploreLink[];
 }
+
+/** Filmography rows listed (and matched) for one person. */
+export const EXPLORE_FILMOGRAPHY_LIMIT = 60;
 
 export const EXPLORE_NODE_KINDS: readonly ExploreNodeKind[] = [
     'movie',
@@ -98,7 +107,7 @@ export function balanceExploreLinks(
     return picked;
 }
 
-function personNode(
+export function explorePersonNode(
     person: { id?: number; name: string; profile_path?: string | null },
     detail?: string
 ): ExploreNode | null {
@@ -114,7 +123,7 @@ function personNode(
     };
 }
 
-function titleNode(
+export function exploreTitleNode(
     result: TmdbSearchResult & { media_type?: string },
     fallbackKind: 'movie' | 'tv',
     detail?: string
@@ -157,7 +166,7 @@ export function buildMovieExploreGraph(
     const directors = (details.credits?.crew ?? []).filter(
         (member) => member.job === 'Director'
     );
-    const centre = titleNode(details as TmdbSearchResult, 'movie');
+    const centre = exploreTitleNode(details as TmdbSearchResult, 'movie');
     return {
         centre: {
             ...(centre ?? fallbackCentre('movie', details.id)),
@@ -166,16 +175,16 @@ export function buildMovieExploreGraph(
         links: balanceExploreLinks(
             [
                 links(
-                    cast.map((member) => personNode(member, member.character)),
+                    cast.map((member) => explorePersonNode(member, member.character)),
                     'cast'
                 ),
                 links(
-                    directors.map((member) => personNode(member)),
+                    directors.map((member) => explorePersonNode(member)),
                     'director'
                 ),
                 links(
                     (details.recommendations?.results ?? []).map((item) =>
-                        titleNode(item, 'movie')
+                        exploreTitleNode(item, 'movie')
                     ),
                     'similar'
                 ),
@@ -193,14 +202,14 @@ export function buildTvExploreGraph(
     const aggregate = [...(details.aggregate_credits?.cast ?? [])]
         .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
         .map((member) =>
-            personNode(member, member.roles?.[0]?.character ?? undefined)
+            explorePersonNode(member, member.roles?.[0]?.character ?? undefined)
         );
     const cast = aggregate.length
         ? aggregate
         : (details.credits?.cast ?? []).map((member) =>
-              personNode(member, member.character)
+              explorePersonNode(member, member.character)
           );
-    const centre = titleNode(details as TmdbSearchResult, 'tv');
+    const centre = exploreTitleNode(details as TmdbSearchResult, 'tv');
     return {
         centre: {
             ...(centre ?? fallbackCentre('tv', details.id)),
@@ -211,13 +220,13 @@ export function buildTvExploreGraph(
                 links(cast, 'cast'),
                 links(
                     (details.created_by ?? []).map((member) =>
-                        personNode(member)
+                        explorePersonNode(member)
                     ),
                     'creator'
                 ),
                 links(
                     (details.recommendations?.results ?? []).map((item) =>
-                        titleNode(item, 'tv')
+                        exploreTitleNode(item, 'tv')
                     ),
                     'similar'
                 ),
@@ -246,13 +255,13 @@ export function buildPersonExploreGraph(
         );
     const credits = person.combined_credits;
     const acted = byFame(credits?.cast ?? []).map((credit) =>
-        titleNode(credit as TmdbSearchResult, 'movie', credit.character)
+        exploreTitleNode(credit as TmdbSearchResult, 'movie', credit.character)
     );
     const directed = byFame(
         (credits?.crew ?? []).filter(
             (credit) => credit.job === 'Director' || credit.job === 'Creator'
         )
-    ).map((credit) => titleNode(credit as TmdbSearchResult, 'movie'));
+    ).map((credit) => exploreTitleNode(credit as TmdbSearchResult, 'movie'));
     return {
         centre: {
             key: exploreNodeKey('person', person.id),
@@ -267,6 +276,25 @@ export function buildPersonExploreGraph(
             [links(acted, 'acted-in'), links(directed, 'directed')],
             limit
         ),
+        filmography: mapPersonFilmography(
+            person,
+            EXPLORE_FILMOGRAPHY_LIMIT
+        ).map((credit) => ({
+            relation: credit.crewJob ? 'directed' : 'acted-in',
+            node: {
+                key: exploreNodeKey(credit.mediaType, credit.tmdbId),
+                kind: credit.mediaType,
+                tmdbId: credit.tmdbId,
+                title: credit.title,
+                ...(credit.originalTitle &&
+                credit.originalTitle !== credit.title
+                    ? { originalTitle: credit.originalTitle }
+                    : {}),
+                year: credit.year,
+                imageUrl: credit.posterUrl,
+                ...(credit.character ? { detail: credit.character } : {}),
+            },
+        })),
     };
 }
 

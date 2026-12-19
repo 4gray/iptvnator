@@ -1,11 +1,12 @@
 import { inject, Injectable } from '@angular/core';
-import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import {
     CatalogTitleMatchService,
     groupTitleMatchesByKey,
     pickTitleMatch,
 } from '../catalog-title-match.service';
+import { TmdbApiService } from '../tmdb/tmdb-api.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
+import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
 import type { TmdbMovieDetails, TmdbTvDetails } from '../tmdb/tmdb.types';
 import {
     buildMovieExploreGraph,
@@ -15,19 +16,29 @@ import {
     ExploreNode,
     ExploreNodeKind,
 } from './explore-graph';
-
-/** Node key → the catalog row that holds it, for titles the user has. */
-export type ExploreAvailability = ReadonlyMap<string, CatalogTitleMatch>;
+import {
+    catalogLibraryMatch,
+    indexKnownTitles,
+    pickKnownTitle,
+    type ExploreAvailability,
+    type ExploreKnownTitle,
+    type ExploreLibraryMatch,
+} from './explore-library';
+import {
+    EXPLORE_SEARCH_MIN_LENGTH,
+    mapExploreSearchResults,
+} from './explore-search';
 
 /**
- * Loads Explore graphs from TMDB (cached on disk by the TMDB clients) and
- * marks which titles the user's own sources hold. Availability needs the
- * Electron catalog matcher; elsewhere every title is simply explorable.
+ * Loads Explore graphs from TMDB (cached on disk by the TMDB clients),
+ * searches TMDB and marks which titles the user has.
  */
 @Injectable({ providedIn: 'root' })
 export class ExploreGraphService {
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
+    private readonly api = inject(TmdbApiService);
+    private readonly runtime = inject(TmdbRuntimeService);
 
     get tmdbEnabled(): boolean {
         return this.tmdb.isEnabled();
@@ -70,34 +81,70 @@ export class ExploreGraphService {
         return details?.id ?? null;
     }
 
-    /** Which title nodes the user's sources hold (people never match). */
+    /** Titles and people for the search box; empty for a short query. */
+    async search(query: string): Promise<ExploreNode[]> {
+        const text = query.trim();
+        if (!this.tmdbEnabled || text.length < EXPLORE_SEARCH_MIN_LENGTH)
+            return [];
+        return mapExploreSearchResults(
+            await this.api.searchMulti(
+                text,
+                this.runtime.language(),
+                this.runtime.apiKey()
+            )
+        );
+    }
+
+    /**
+     * Which title nodes the user has (people never match): rows of the
+     * imported Xtream catalogs where the desktop matcher runs, then titles
+     * known from history and favorites of any source type.
+     */
     async availability(
-        nodes: readonly ExploreNode[]
+        nodes: readonly ExploreNode[],
+        known: readonly ExploreKnownTitle[] = []
     ): Promise<ExploreAvailability> {
         const titles = nodes.filter((node) => node.kind !== 'person');
-        if (!this.canMatchLibrary || titles.length === 0) return new Map();
-        const queries: string[] = [];
-        for (const node of titles) {
-            queries.push(node.title);
-            if (node.originalTitle) queries.push(node.originalTitle);
-        }
-        const matches = await this.titleMatch.matchTitles(queries);
-        const grouped = groupTitleMatchesByKey(
-            this.titleMatch.visibleMatches(matches)
-        );
-        const available = new Map<string, CatalogTitleMatch>();
-        for (const node of titles) {
-            const match = pickTitleMatch(
-                {
-                    type: node.kind === 'movie' ? 'movie' : 'series',
-                    titles: node.originalTitle
-                        ? [node.title, node.originalTitle]
-                        : [node.title],
-                    year: node.year,
-                },
-                grouped
+        const available = new Map<string, ExploreLibraryMatch>();
+        if (titles.length === 0) return available;
+        if (this.canMatchLibrary) {
+            const queries: string[] = [];
+            for (const node of titles) {
+                queries.push(node.title);
+                if (node.originalTitle) queries.push(node.originalTitle);
+            }
+            const matches = await this.titleMatch.matchTitles(queries);
+            const grouped = groupTitleMatchesByKey(
+                this.titleMatch.visibleMatches(matches)
             );
-            if (match) available.set(node.key, match);
+            for (const node of titles) {
+                const match = pickTitleMatch(
+                    {
+                        type: node.kind === 'movie' ? 'movie' : 'series',
+                        titles: node.originalTitle
+                            ? [node.title, node.originalTitle]
+                            : [node.title],
+                        year: node.year,
+                    },
+                    grouped
+                );
+                if (match) available.set(node.key, catalogLibraryMatch(match));
+            }
+        }
+        if (known.length === 0) return available;
+        const index = indexKnownTitles(known);
+        for (const node of titles) {
+            if (available.has(node.key)) continue;
+            const item = pickKnownTitle(node, index);
+            if (item) {
+                available.set(node.key, {
+                    sourceType: item.sourceType,
+                    playlistId: item.playlistId,
+                    playlistName: item.playlistName,
+                    catalog: null,
+                    knownUid: item.uid,
+                });
+            }
         }
         return available;
     }

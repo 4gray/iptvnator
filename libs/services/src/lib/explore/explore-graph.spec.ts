@@ -172,4 +172,53 @@ describe('buildPersonExploreGraph', () => {
             ['acted-in', 'movie:20'],
         ]);
     });
+
+    it('lists the whole filmography newest first for the panel', () => {
+        const graph = buildPersonExploreGraph(
+            {
+                id: 1,
+                name: 'Anna Vell',
+                combined_credits: {
+                    cast: [
+                        {
+                            id: 20,
+                            media_type: 'movie',
+                            title: 'Small Part',
+                            character: 'Clerk',
+                            release_date: '2015-01-01',
+                        },
+                        {
+                            id: 21,
+                            media_type: 'tv',
+                            name: 'Big Show',
+                            first_air_date: '2022-01-01',
+                        },
+                    ],
+                    crew: [
+                        {
+                            id: 22,
+                            media_type: 'movie',
+                            title: 'Her Film',
+                            job: 'Director',
+                            release_date: '2018-01-01',
+                        },
+                    ],
+                },
+            },
+            1
+        );
+        expect(graph.links).toHaveLength(1);
+        expect(
+            graph.filmography?.map((link) => [
+                link.relation,
+                link.node.key,
+                link.node.year,
+            ])
+        ).toEqual([
+            ['acted-in', 'tv:21', 2022],
+            ['directed', 'movie:22', 2018],
+            ['acted-in', 'movie:20', 2015],
+        ]);
+        expect(graph.filmography?.[2].node.detail).toBe('Clerk');
+    });
 });

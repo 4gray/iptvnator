@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "这里没有可探索的内容",
         "NOT_FOUND_DESCRIPTION": "TMDB 中没有该作品的条目，因此无法显示关联。",
         "START_TITLE": "从哪里开始",
-        "START_DESCRIPTION": "从本周热门中选择一部作品，或在任意电影的菜单中选择“探索关联”。",
+        "START_DESCRIPTION": "搜索影片或人物，从看过的内容继续，或从本周热门开始。",
         "PERSON_AVAILABLE": "其中 {{count}} 部在你的来源中",
         "IN_SOURCE": "在 {{source}} 中",
         "OPEN": "打开",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "在 {{channel}} 观看 {{title}}",
             "BADGE_LIVE": "正在播出",
             "BADGE_SOON": "即将播出"
+        },
+        "HOME": "起点",
+        "SEARCH": {
+            "LABEL": "搜索电影、剧集和人物",
+            "PLACEHOLDER": "查找影片或人物"
+        },
+        "START": {
+            "HISTORY": "因为你看过",
+            "HISTORY_EMPTY": "你观看的电影和剧集会作为起点显示在这里。",
+            "SETUP": "探索还能做得更多。",
+            "SETUP_DESCRIPTION": "尚未设置：{{count}} 项。",
+            "SETUP_ACTION": "查看需要开启的项目"
+        },
+        "FILTER": {
+            "LABEL": "筛选",
+            "LIBRARY": "在我的媒体库中",
+            "ON_AIR": "电视播出",
+            "PEOPLE": "人物",
+            "EMPTY": "没有符合这些筛选条件的内容",
+            "RESET": "显示全部"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "作品年表",
+            "IN_LIBRARY": "在你的媒体库中",
+            "CHECKING": "正在核对你的媒体库…"
         }
     }
 }

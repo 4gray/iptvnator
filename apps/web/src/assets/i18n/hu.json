@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "Itt nincs mit felfedezni",
         "NOT_FOUND_DESCRIPTION": "A TMDB-ben nincs bejegyzés erről a címről, így nincs megjeleníthető kapcsolat.",
         "START_TITLE": "Hol kezdjük",
-        "START_DESCRIPTION": "Válassz egy címet a heti népszerűek közül, vagy használd a „Kapcsolatok felfedezése” menüpontot bármelyik filmnél.",
+        "START_DESCRIPTION": "Keress egy címet vagy személyt, folytasd valamivel, amit már néztél, vagy indulj a hét felkapott címeiből.",
         "PERSON_AVAILABLE": "Ezek közül {{count}} cím megvan a forrásaidban",
         "IN_SOURCE": "Itt: {{source}}",
         "OPEN": "Megnyitás",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "{{title}} megnézése: {{channel}}",
             "BADGE_LIVE": "Most adásban",
             "BADGE_SOON": "Hamarosan a tévében"
+        },
+        "HOME": "Kezdőlap",
+        "SEARCH": {
+            "LABEL": "Filmek, sorozatok és személyek keresése",
+            "PLACEHOLDER": "Cím vagy személy keresése"
+        },
+        "START": {
+            "HISTORY": "Mert ezt nézted",
+            "HISTORY_EMPTY": "Az általad nézett filmek és sorozatok kiindulópontként jelennek meg itt.",
+            "SETUP": "A Felfedezés többre is képes.",
+            "SETUP_DESCRIPTION": "Még nincs beállítva: {{count}}.",
+            "SETUP_ACTION": "Mit érdemes bekapcsolni"
+        },
+        "FILTER": {
+            "LABEL": "Szűrők",
+            "LIBRARY": "A könyvtáramban",
+            "ON_AIR": "A tévében",
+            "PEOPLE": "Személyek",
+            "EMPTY": "Egyetlen elem sem felel meg a szűrőknek",
+            "RESET": "Összes megjelenítése"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmográfia",
+            "IN_LIBRARY": "A könyvtáradban",
+            "CHECKING": "A könyvtár ellenőrzése…"
         }
     }
 }

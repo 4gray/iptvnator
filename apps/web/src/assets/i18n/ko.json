@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "탐색할 것이 없습니다",
         "NOT_FOUND_DESCRIPTION": "TMDB에 이 작품 정보가 없어 연결을 표시할 수 없습니다.",
         "START_TITLE": "어디서 시작할까요",
-        "START_DESCRIPTION": "이번 주 인기작에서 작품을 고르거나 영화 메뉴에서 '연결 탐색'을 선택하세요.",
+        "START_DESCRIPTION": "작품이나 인물을 검색하거나, 시청한 작품에서 이어가거나, 이번 주 인기 작품에서 시작하세요.",
         "PERSON_AVAILABLE": "이 중 {{count}}편이 내 소스에 있습니다",
         "IN_SOURCE": "{{source}}에 있음",
         "OPEN": "열기",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "{{channel}}에서 {{title}} 시청",
             "BADGE_LIVE": "지금 방송 중",
             "BADGE_SOON": "곧 방송"
+        },
+        "HOME": "시작",
+        "SEARCH": {
+            "LABEL": "영화, 시리즈, 인물 검색",
+            "PLACEHOLDER": "작품 또는 인물 찾기"
+        },
+        "START": {
+            "HISTORY": "시청한 작품 기반",
+            "HISTORY_EMPTY": "시청한 영화와 시리즈가 출발점으로 여기에 표시됩니다.",
+            "SETUP": "탐색을 더 활용할 수 있습니다.",
+            "SETUP_DESCRIPTION": "아직 설정되지 않음: {{count}}개.",
+            "SETUP_ACTION": "켜야 할 항목 보기"
+        },
+        "FILTER": {
+            "LABEL": "필터",
+            "LIBRARY": "내 라이브러리에 있음",
+            "ON_AIR": "TV 방송",
+            "PEOPLE": "인물",
+            "EMPTY": "이 필터와 일치하는 항목이 없습니다",
+            "RESET": "모두 표시"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "필모그래피",
+            "IN_LIBRARY": "내 라이브러리에 있음",
+            "CHECKING": "라이브러리 확인 중…"
         }
     }
 }

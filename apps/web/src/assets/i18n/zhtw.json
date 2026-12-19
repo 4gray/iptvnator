@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "這裡沒有可探索的內容",
         "NOT_FOUND_DESCRIPTION": "TMDB 中沒有這部作品的條目，因此無法顯示關聯。",
         "START_TITLE": "從哪裡開始",
-        "START_DESCRIPTION": "從本週熱門中選擇一部作品，或在任一電影的選單中選擇「探索關聯」。",
+        "START_DESCRIPTION": "搜尋影片或人物，從看過的內容繼續，或從本週熱門開始。",
         "PERSON_AVAILABLE": "其中 {{count}} 部在你的來源中",
         "IN_SOURCE": "在 {{source}} 中",
         "OPEN": "開啟",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
             "BADGE_LIVE": "現正播出",
             "BADGE_SOON": "即將播出"
+        },
+        "HOME": "起點",
+        "SEARCH": {
+            "LABEL": "搜尋電影、影集和人物",
+            "PLACEHOLDER": "尋找影片或人物"
+        },
+        "START": {
+            "HISTORY": "因為你看過",
+            "HISTORY_EMPTY": "你觀看的電影和影集會作為起點顯示在這裡。",
+            "SETUP": "探索還能做得更多。",
+            "SETUP_DESCRIPTION": "尚未設定：{{count}} 項。",
+            "SETUP_ACTION": "查看需要開啟的項目"
+        },
+        "FILTER": {
+            "LABEL": "篩選",
+            "LIBRARY": "在我的媒體庫中",
+            "ON_AIR": "電視播出",
+            "PEOPLE": "人物",
+            "EMPTY": "沒有符合這些篩選條件的內容",
+            "RESET": "顯示全部"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "作品年表",
+            "IN_LIBRARY": "在你的媒體庫中",
+            "CHECKING": "正在核對你的媒體庫…"
         }
     }
 }

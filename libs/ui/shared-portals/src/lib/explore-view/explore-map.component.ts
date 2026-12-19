@@ -70,6 +70,7 @@ export class ExploreMapComponent {
     private static nextId = 0;
     private readonly uid = `explore-map-${ExploreMapComponent.nextId++}`;
 
+    readonly hasAirings = computed(() => this.airings().size > 0);
     readonly width = computed(() => this.size().width);
     readonly height = computed(() => this.size().height);
 

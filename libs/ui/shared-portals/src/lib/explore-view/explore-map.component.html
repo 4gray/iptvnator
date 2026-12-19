@@ -93,6 +93,7 @@
                 (focus)="hovered.set(n.link.node.key)"
                 (blur)="hovered.set(null)"
             >
+                <title>{{ n.link.node.title }}</title>
                 @if (n.link.node.kind === 'person') {
                     <circle
                         class="explore-map__plate"
@@ -252,4 +253,24 @@
             }
         </g>
     </svg>
+    @if (dimUnavailable() || hasAirings()) {
+        <ul class="explore-map__legend" data-test-id="explore-legend">
+            @if (dimUnavailable()) {
+                <li>
+                    <span class="explore-map__key explore-map__key--on"></span>
+                    {{ 'EXPLORE.FILMOGRAPHY.IN_LIBRARY' | translate }}
+                </li>
+                <li>
+                    <span class="explore-map__key"></span>
+                    {{ 'EXPLORE.NOT_IN_SOURCES' | translate }}
+                </li>
+            }
+            @if (hasAirings()) {
+                <li>
+                    <span class="explore-map__key explore-map__key--air"></span>
+                    {{ 'EXPLORE.ON_AIR.BADGE_SOON' | translate }}
+                </li>
+            }
+        </ul>
+    }
 </div>

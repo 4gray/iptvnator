@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "Hier gibt es nichts zu erkunden",
         "NOT_FOUND_DESCRIPTION": "TMDB hat keinen Eintrag für diesen Titel, daher gibt es keine Verbindungen.",
         "START_TITLE": "Wo anfangen",
-        "START_DESCRIPTION": "Wähle einen Titel aus den Trends dieser Woche oder wähle „Verbindungen erkunden“ im Menü eines Films.",
+        "START_DESCRIPTION": "Suche einen Titel oder eine Person, mach bei etwas weiter, das du gesehen hast, oder beginne bei den Trends dieser Woche.",
         "PERSON_AVAILABLE": "{{count}} dieser Titel sind in deinen Quellen",
         "IN_SOURCE": "Vorhanden in {{source}}",
         "OPEN": "Öffnen",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "{{title}} auf {{channel}} ansehen",
             "BADGE_LIVE": "Jetzt im TV",
             "BADGE_SOON": "Bald im TV"
+        },
+        "HOME": "Start",
+        "SEARCH": {
+            "LABEL": "Filme, Serien und Personen suchen",
+            "PLACEHOLDER": "Titel oder Person finden"
+        },
+        "START": {
+            "HISTORY": "Weil du das gesehen hast",
+            "HISTORY_EMPTY": "Filme und Serien, die du ansiehst, erscheinen hier als Startpunkte.",
+            "SETUP": "Erkunden kann mehr.",
+            "SETUP_DESCRIPTION": "Noch nicht eingerichtet: {{count}}.",
+            "SETUP_ACTION": "Ansehen, was fehlt"
+        },
+        "FILTER": {
+            "LABEL": "Filter",
+            "LIBRARY": "In meiner Bibliothek",
+            "ON_AIR": "Im TV",
+            "PEOPLE": "Personen",
+            "EMPTY": "Nichts passt zu diesen Filtern",
+            "RESET": "Alle anzeigen"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografie",
+            "IN_LIBRARY": "In deiner Bibliothek",
+            "CHECKING": "Bibliothek wird abgeglichen…"
         }
     }
 }

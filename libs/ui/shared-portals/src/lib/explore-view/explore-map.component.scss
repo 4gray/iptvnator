@@ -140,6 +140,45 @@
     }
 }
 
+// What the outlines and the dot mean, out of the ring's way.
+.explore-map__legend {
+    position: absolute;
+    bottom: 4px;
+    left: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    padding: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    list-style: none;
+    pointer-events: none;
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+}
+
+.explore-map__key {
+    width: 10px;
+    height: 10px;
+    border: 1px dashed var(--app-line-strong);
+    border-radius: 3px;
+}
+
+.explore-map__key--on {
+    border: 2px solid var(--app-selection-color);
+}
+
+.explore-map__key--air {
+    border: 0;
+    border-radius: 50%;
+    background: var(--app-selection-color);
+}
+
 // On TV soon (accent) or right now (live colour, pulsing).
 .explore-map__air-ring {
     fill: var(--app-content-bg);

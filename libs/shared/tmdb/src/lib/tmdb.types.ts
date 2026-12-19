@@ -213,6 +213,13 @@ export interface TmdbPersonCredit {
     popularity?: number;
 }
 
+/** One `/search/multi` row: a title, or a person with a profile image. */
+export interface TmdbMultiSearchResult extends TmdbSearchResult {
+    media_type?: string;
+    profile_path?: string | null;
+    known_for_department?: string;
+}
+
 export interface TmdbPersonDetails {
     id: number;
     name?: string;

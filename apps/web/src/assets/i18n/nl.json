@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "Hier valt niets te verkennen",
         "NOT_FOUND_DESCRIPTION": "TMDB heeft geen vermelding voor deze titel, dus er zijn geen verbanden.",
         "START_TITLE": "Waar te beginnen",
-        "START_DESCRIPTION": "Kies een titel uit de trends van deze week of kies ‘Verbanden verkennen’ in het menu van een film.",
+        "START_DESCRIPTION": "Zoek een titel of een persoon, ga verder vanaf iets dat je hebt gekeken of begin bij de trends van deze week.",
         "PERSON_AVAILABLE": "{{count}} van deze titels staan in je bronnen",
         "IN_SOURCE": "Aanwezig in {{source}}",
         "OPEN": "Openen",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "{{title}} kijken op {{channel}}",
             "BADGE_LIVE": "Nu op tv",
             "BADGE_SOON": "Binnenkort op tv"
+        },
+        "HOME": "Begin",
+        "SEARCH": {
+            "LABEL": "Films, series en personen zoeken",
+            "PLACEHOLDER": "Zoek een titel of een persoon"
+        },
+        "START": {
+            "HISTORY": "Omdat je hebt gekeken",
+            "HISTORY_EMPTY": "Films en series die je kijkt, verschijnen hier als startpunten.",
+            "SETUP": "Verkennen kan meer.",
+            "SETUP_DESCRIPTION": "Nog niet ingesteld: {{count}}.",
+            "SETUP_ACTION": "Bekijk wat je kunt inschakelen"
+        },
+        "FILTER": {
+            "LABEL": "Filters",
+            "LIBRARY": "In mijn bibliotheek",
+            "ON_AIR": "Op tv",
+            "PEOPLE": "Personen",
+            "EMPTY": "Niets voldoet aan deze filters",
+            "RESET": "Alles tonen"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografie",
+            "IN_LIBRARY": "In je bibliotheek",
+            "CHECKING": "Je bibliotheek wordt gecontroleerd…"
         }
     }
 }

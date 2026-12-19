@@ -4,6 +4,7 @@ import {
     computed,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,19 +12,22 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
 import {
-    isExploreAiringLive,
+    EXPLORE_FILTER_ALL,
+    filterExploreLinks,
     type ExploreAiring,
     type ExploreAirings,
     type ExploreAvailability,
+    type ExploreFilter,
     type ExploreGraph,
-    type ExploreLink,
+    type ExploreLibraryMatch,
     type ExploreNode,
-    type ExploreRelation,
+    type ExploreStartPoint,
 } from '@iptvnator/services';
-import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ExploreMapComponent } from './explore-map.component';
-import { ExploreOnAirComponent } from './explore-on-air.component';
+import { ExplorePanelComponent } from './explore-panel.component';
+import { ExploreSearchComponent } from './explore-search.component';
+import { ExploreStartComponent } from './explore-start.component';
 
 export type ExploreViewState =
     'start' | 'loading' | 'ready' | 'not-found' | 'error' | 'tmdb-off';
@@ -33,31 +37,19 @@ export interface ExploreTrailStep {
     title: string;
 }
 
-interface ExploreLinkGroup {
-    relation: ExploreRelation;
-    links: ExploreLink[];
-}
-
-/** Panel order: people before titles, the way the ring balances them. */
-const RELATION_ORDER: readonly ExploreRelation[] = [
-    'cast',
-    'director',
-    'creator',
-    'acted-in',
-    'directed',
-    'similar',
-];
-
 /**
- * Explore (Settings → Labs): the trail of where the user has been, the
- * one-hop map and a panel with the centre and its links grouped by
- * relation. Pure view: the route owns loading, availability and routing.
+ * Explore (Settings → Labs): the bar (the trail of where the user has
+ * been, search), then the start screen or the one-hop map with its
+ * panel. Pure view: the route owns loading, availability and routing; the
+ * filter is view state and stays while the user moves through the map.
  */
 @Component({
     selector: 'app-explore-view',
     imports: [
         ExploreMapComponent,
-        ExploreOnAirComponent,
+        ExplorePanelComponent,
+        ExploreSearchComponent,
+        ExploreStartComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -74,66 +66,75 @@ export class ExploreViewComponent {
     readonly availability = input<ExploreAvailability>(new Map());
     readonly trail = input<readonly ExploreTrailStep[]>([]);
     readonly seeds = input<readonly ExploreNode[]>([]);
-    /** Availability can be shown (desktop catalog matcher present) */
+    /** Watched titles offered as starting points. */
+    readonly startPoints = input<readonly ExploreStartPoint[]>([]);
+    /** Availability can be shown (some way to match the library exists). */
     readonly canMatchLibrary = input(false);
     readonly isMatching = input(false);
     /** "On air" airings by node key (desktop with an XMLTV schedule). */
     readonly airings = input<ExploreAirings>(new Map());
     readonly nowMs = input(0);
+    readonly searchResults = input<readonly ExploreNode[]>([]);
+    readonly searching = input(false);
+    /** Lab requirements still to set up, for the start screen's notice. */
+    readonly setupMissing = input(0);
 
     readonly nodeSelected = output<ExploreNode>();
-    readonly matchOpened = output<CatalogTitleMatch>();
+    readonly startPointSelected = output<ExploreStartPoint>();
+    readonly matchOpened = output<ExploreLibraryMatch>();
     readonly trailSelected = output<string>();
+    /** Back to the start screen. */
+    readonly homeSelected = output<void>();
+    readonly searchChanged = output<string>();
     readonly settingsRequested = output<'tmdb' | 'explore'>();
     readonly retry = output<void>();
     readonly watch = output<ExploreAiring>();
+    /** Leave Explore (the workspace's own Back). */
     readonly backClicked = output<void>();
 
-    readonly centreMatch = computed(() => {
+    readonly filter = signal<ExploreFilter>(EXPLORE_FILTER_ALL);
+
+    /** The graph as filtered: what the map draws and the panel lists. */
+    readonly visibleGraph = computed<ExploreGraph | null>(() => {
         const graph = this.graph();
-        return graph
-            ? (this.availability().get(graph.centre.key) ?? null)
-            : null;
+        if (!graph) return null;
+        const keep = (links: ExploreGraph['links']) =>
+            filterExploreLinks(
+                links,
+                this.filter(),
+                this.availability(),
+                this.airings()
+            );
+        return {
+            ...graph,
+            links: keep(graph.links),
+            ...(graph.filmography
+                ? { filmography: keep(graph.filmography) }
+                : {}),
+        };
     });
 
-    /** For a person: how many of the titles on the map the user has. */
-    readonly availableCount = computed(
+    /** Links the filter hides from the map. */
+    readonly hiddenCount = computed(
         () =>
-            (this.graph()?.links ?? []).filter((link) =>
-                this.availability().has(link.node.key)
-            ).length
+            (this.graph()?.links.length ?? 0) -
+            (this.visibleGraph()?.links.length ?? 0)
     );
 
-    readonly groups = computed<ExploreLinkGroup[]>(() => {
-        const links = this.graph()?.links ?? [];
-        return RELATION_ORDER.map((relation) => ({
-            relation,
-            links: links.filter((link) => link.relation === relation),
-        })).filter((group) => group.links.length > 0);
-    });
-
     constructor() {
-        registerWorkspaceBack({ run: () => this.backClicked.emit() });
+        // The workspace header's Back is Explore's Back: no arrow of its own.
+        registerWorkspaceBack({ run: () => this.stepBack() });
     }
 
-    relationKey(relation: ExploreRelation): string {
-        return `EXPLORE.RELATION.${relation.toUpperCase().replace('-', '_')}`;
-    }
-
-    kindKey(node: ExploreNode): string {
-        return `EXPLORE.KIND.${node.kind.toUpperCase()}`;
-    }
-
-    /** Seed card badge: on now, soon, or nothing. */
-    seedOnAir(node: ExploreNode): string | null {
-        const next = this.airings().get(node.key)?.[0];
-        if (!next) return null;
-        return isExploreAiringLive(next, this.nowMs())
-            ? 'EXPLORE.ON_AIR.BADGE_LIVE'
-            : 'EXPLORE.ON_AIR.BADGE_SOON';
-    }
-
-    matchFor(node: ExploreNode): CatalogTitleMatch | null {
-        return this.availability().get(node.key) ?? null;
+    /** One step back along the trail, then the start screen, then out. */
+    stepBack(): void {
+        const trail = this.trail();
+        if (trail.length > 1) {
+            this.trailSelected.emit(trail[trail.length - 2].key);
+        } else if (this.state() !== 'start') {
+            this.homeSelected.emit();
+        } else {
+            this.backClicked.emit();
+        }
     }
 }

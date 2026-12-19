@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "ここには探索するものがありません",
         "NOT_FOUND_DESCRIPTION": "TMDB にこの作品の情報がないため、つながりを表示できません。",
         "START_TITLE": "どこから始める？",
-        "START_DESCRIPTION": "今週のトレンドから作品を選ぶか、映画のメニューで「つながりを探索」を選んでください。",
+        "START_DESCRIPTION": "作品や人物を検索するか、視聴した作品から続けるか、今週のトレンドから始めましょう。",
         "PERSON_AVAILABLE": "このうち {{count}} 作品があなたのソースにあります",
         "IN_SOURCE": "{{source}} にあり",
         "OPEN": "開く",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "{{channel}}で{{title}}を視聴",
             "BADGE_LIVE": "放送中",
             "BADGE_SOON": "近日放送"
+        },
+        "HOME": "スタート",
+        "SEARCH": {
+            "LABEL": "映画・シリーズ・人物を検索",
+            "PLACEHOLDER": "作品や人物を探す"
+        },
+        "START": {
+            "HISTORY": "視聴した作品から",
+            "HISTORY_EMPTY": "視聴した映画やシリーズが、出発点としてここに表示されます。",
+            "SETUP": "探索はもっと活用できます。",
+            "SETUP_DESCRIPTION": "未設定: {{count}} 件。",
+            "SETUP_ACTION": "有効にする項目を見る"
+        },
+        "FILTER": {
+            "LABEL": "フィルター",
+            "LIBRARY": "ライブラリにあり",
+            "ON_AIR": "テレビ放送",
+            "PEOPLE": "人物",
+            "EMPTY": "このフィルターに一致するものはありません",
+            "RESET": "すべて表示"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "フィルモグラフィー",
+            "IN_LIBRARY": "ライブラリにあり",
+            "CHECKING": "ライブラリを確認中…"
         }
     }
 }

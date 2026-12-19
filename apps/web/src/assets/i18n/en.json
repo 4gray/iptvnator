@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "Nothing to explore here",
         "NOT_FOUND_DESCRIPTION": "TMDB has no entry for this title, so there are no connections to show.",
         "START_TITLE": "Where to start",
-        "START_DESCRIPTION": "Pick a title from this week's trending, or choose Explore connections in the menu of any movie.",
+        "START_DESCRIPTION": "Search for a title or a person, pick up from something you watched, or start from this week's trending.",
         "PERSON_AVAILABLE": "{{count}} of these titles are in your sources",
         "IN_SOURCE": "In {{source}}",
         "OPEN": "Open",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "Watch {{title}} on {{channel}}",
             "BADGE_LIVE": "On air now",
             "BADGE_SOON": "On TV soon"
+        },
+        "HOME": "Start",
+        "SEARCH": {
+            "LABEL": "Search movies, series and people",
+            "PLACEHOLDER": "Find a title or a person"
+        },
+        "START": {
+            "HISTORY": "Because you watched",
+            "HISTORY_EMPTY": "Movies and series you watch will show up here as starting points.",
+            "SETUP": "Explore can do more.",
+            "SETUP_DESCRIPTION": "Not set up yet: {{count}}.",
+            "SETUP_ACTION": "See what to enable"
+        },
+        "FILTER": {
+            "LABEL": "Filters",
+            "LIBRARY": "In my library",
+            "ON_AIR": "On TV",
+            "PEOPLE": "People",
+            "EMPTY": "Nothing matches these filters",
+            "RESET": "Show all"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmography",
+            "IN_LIBRARY": "In your library",
+            "CHECKING": "Checking your library…"
         }
     }
 }

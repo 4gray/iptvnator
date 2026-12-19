@@ -5,3 +5,6 @@ export * from './lib/live-epg-panel-summary';
 export * from './lib/title-results/title-results.component';
 export * from './lib/explore-view/explore-view.component';
 export * from './lib/explore-view/explore-map.component';
+export * from './lib/explore-view/explore-panel.component';
+export * from './lib/explore-view/explore-search.component';
+export * from './lib/explore-view/explore-start.component';

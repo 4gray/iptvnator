@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "Rien à explorer ici",
         "NOT_FOUND_DESCRIPTION": "TMDB n’a pas de fiche pour ce titre, il n’y a donc aucun lien à afficher.",
         "START_TITLE": "Par où commencer",
-        "START_DESCRIPTION": "Choisissez un titre parmi les tendances de la semaine ou « Explorer les liens » dans le menu d’un film.",
+        "START_DESCRIPTION": "Cherchez un titre ou une personne, repartez de ce que vous avez regardé ou commencez par les tendances de la semaine.",
         "PERSON_AVAILABLE": "{{count}} de ces titres sont dans vos sources",
         "IN_SOURCE": "Dans {{source}}",
         "OPEN": "Ouvrir",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "Regarder {{title}} sur {{channel}}",
             "BADGE_LIVE": "En direct",
             "BADGE_SOON": "Bientôt à la télé"
+        },
+        "HOME": "Départ",
+        "SEARCH": {
+            "LABEL": "Rechercher des films, des séries et des personnes",
+            "PLACEHOLDER": "Trouver un titre ou une personne"
+        },
+        "START": {
+            "HISTORY": "Parce que vous avez regardé",
+            "HISTORY_EMPTY": "Les films et séries que vous regardez apparaîtront ici comme points de départ.",
+            "SETUP": "Explorer peut faire plus.",
+            "SETUP_DESCRIPTION": "Pas encore configuré : {{count}}.",
+            "SETUP_ACTION": "Voir ce qu’il faut activer"
+        },
+        "FILTER": {
+            "LABEL": "Filtres",
+            "LIBRARY": "Dans ma bibliothèque",
+            "ON_AIR": "À la télé",
+            "PEOPLE": "Personnes",
+            "EMPTY": "Rien ne correspond à ces filtres",
+            "RESET": "Tout afficher"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmographie",
+            "IN_LIBRARY": "Dans votre bibliothèque",
+            "CHECKING": "Vérification de votre bibliothèque…"
         }
     }
 }

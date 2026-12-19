@@ -2974,7 +2974,7 @@
         "NOT_FOUND": "Burada keşfedilecek bir şey yok",
         "NOT_FOUND_DESCRIPTION": "TMDB’de bu yapım için bir kayıt yok, bu yüzden gösterilecek bağlantı yok.",
         "START_TITLE": "Nereden başlamalı",
-        "START_DESCRIPTION": "Bu haftanın popülerlerinden bir yapım seçin ya da herhangi bir filmin menüsünde “Bağlantıları keşfet”i kullanın.",
+        "START_DESCRIPTION": "Bir yapım veya kişi arayın, izlediğiniz bir şeyden devam edin ya da bu haftanın trendlerinden başlayın.",
         "PERSON_AVAILABLE": "Bu yapımlardan {{count}} tanesi kaynaklarınızda",
         "IN_SOURCE": "{{source}} içinde",
         "OPEN": "Aç",
@@ -3006,6 +3006,31 @@
             "WATCH_ON": "{{title}} filmini {{channel}} kanalında izle",
             "BADGE_LIVE": "Şu an yayında",
             "BADGE_SOON": "Yakında TV’de"
+        },
+        "HOME": "Başlangıç",
+        "SEARCH": {
+            "LABEL": "Film, dizi ve kişi ara",
+            "PLACEHOLDER": "Bir yapım veya kişi bulun"
+        },
+        "START": {
+            "HISTORY": "Bunu izlediğiniz için",
+            "HISTORY_EMPTY": "İzlediğiniz filmler ve diziler burada başlangıç noktası olarak görünür.",
+            "SETUP": "Keşfet daha fazlasını yapabilir.",
+            "SETUP_DESCRIPTION": "Henüz ayarlanmadı: {{count}}.",
+            "SETUP_ACTION": "Nelerin açılacağını gör"
+        },
+        "FILTER": {
+            "LABEL": "Filtreler",
+            "LIBRARY": "Kitaplığımda",
+            "ON_AIR": "TV’de",
+            "PEOPLE": "Kişiler",
+            "EMPTY": "Bu filtrelere uyan bir şey yok",
+            "RESET": "Tümünü göster"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografi",
+            "IN_LIBRARY": "Kitaplığınızda",
+            "CHECKING": "Kitaplığınız kontrol ediliyor…"
         }
     }
 }
