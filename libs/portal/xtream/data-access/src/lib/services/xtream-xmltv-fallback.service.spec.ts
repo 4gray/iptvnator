@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { SettingsStore } from '@iptvnator/services';
-import { EpgPreferencesService, EpgSourceSettingsService } from '@iptvnator/services';
+import {
+    EpgPreferencesService,
+    EpgSourceSettingsService,
+} from '@iptvnator/services';
 import { signal } from '@angular/core';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { normalizeEpgName } from './epg-name-normalization';
@@ -24,7 +27,10 @@ describe('XtreamXmltvFallbackService', () => {
             Promise<Record<string, EpgProgram | null>>,
             [string[], { nowMs?: number }?]
         >;
-        getEpgChannels: jest.Mock<Promise<{ channels: Array<{ id: string; displayName: string }> }>, []>;
+        getEpgChannels: jest.Mock<
+            Promise<{ channels: Array<{ id: string; displayName: string }> }>,
+            []
+        >;
     };
 
     let bridge: Bridge;
@@ -63,7 +69,9 @@ describe('XtreamXmltvFallbackService', () => {
                 {
                     provide: EpgRuntimeBridgeService,
                     useValue: {
-                        onProgress: (callback: (progress: { status: string }) => void) => {
+                        onProgress: (
+                            callback: (progress: { status: string }) => void
+                        ) => {
                             reportProgress = callback;
                         },
                     },
@@ -74,10 +82,16 @@ describe('XtreamXmltvFallbackService', () => {
                         resolvedEpgOffsetMinutes: () => epgOffsetMinutes,
                     },
                 },
-                { provide: EpgPreferencesService, useValue: { enabled: () => true } },
+                {
+                    provide: EpgPreferencesService,
+                    useValue: { enabled: () => true },
+                },
                 {
                     provide: EpgSourceSettingsService,
-                    useValue: { revision: sourceRevision, changed$: sourceChanged },
+                    useValue: {
+                        revision: sourceRevision,
+                        changed$: sourceChanged,
+                    },
                 },
             ],
         });
@@ -124,24 +138,28 @@ describe('XtreamXmltvFallbackService', () => {
         });
         bridge.getChannelPrograms
             .mockResolvedValueOnce([])
-            .mockResolvedValueOnce([{
-                channel: 'fresh.guide',
-                start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z',
-                title: 'Uploaded Programme',
-                desc: null,
-                category: null,
-            }]);
-        const provider = jest.fn().mockResolvedValue([
-            { title: 'Provider Programme' },
-        ]);
+            .mockResolvedValueOnce([
+                {
+                    channel: 'fresh.guide',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Uploaded Programme',
+                    desc: null,
+                    category: null,
+                },
+            ]);
+        const provider = jest
+            .fn()
+            .mockResolvedValue([{ title: 'Provider Programme' }]);
 
-        await expect(service.resolveCurrentEpg({
-            epgChannelId: 'stale.guide',
-            channelName: 'Sample Channel',
-            preferUploaded: true,
-            fetchProvider: provider,
-        })).resolves.toEqual([
+        await expect(
+            service.resolveCurrentEpg({
+                epgChannelId: 'stale.guide',
+                channelName: 'Sample Channel',
+                preferUploaded: true,
+                fetchProvider: provider,
+            })
+        ).resolves.toEqual([
             expect.objectContaining({ title: 'Uploaded Programme' }),
         ]);
         expect(provider).not.toHaveBeenCalled();
@@ -187,7 +205,10 @@ describe('XtreamXmltvFallbackService', () => {
             const errors = {
                 xmltv: new Error('Synthetic guide read failed'),
                 provider: new Error('Synthetic provider read failed'),
-                abort: new DOMException('Synthetic request cancelled', 'AbortError'),
+                abort: new DOMException(
+                    'Synthetic request cancelled',
+                    'AbortError'
+                ),
             };
             bridge.getEpgChannels.mockResolvedValue({ channels: [] });
             bridge.getChannelPrograms.mockImplementation(async () => {
@@ -198,7 +219,9 @@ describe('XtreamXmltvFallbackService', () => {
             });
             const fetchProvider = jest.fn(async () => {
                 if (providerFailure) {
-                    throw errors[providerFailure === 'abort' ? 'abort' : 'provider'];
+                    throw errors[
+                        providerFailure === 'abort' ? 'abort' : 'provider'
+                    ];
                 }
                 return [];
             });
@@ -248,9 +271,9 @@ describe('XtreamXmltvFallbackService', () => {
         delete (window as { electron?: unknown }).electron;
         const service = makeService();
 
-        await expect(service.getProgramsForChannel('sample.guide')).resolves.toEqual(
-            []
-        );
+        await expect(
+            service.getProgramsForChannel('sample.guide')
+        ).resolves.toEqual([]);
         await expect(
             service.getCurrentProgramsBatch(['sample.guide'])
         ).resolves.toEqual({});
@@ -407,17 +430,24 @@ describe('XtreamXmltvFallbackService', () => {
 
     it('matches normalized channel names and rejects duplicate normalized names', async () => {
         const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'xml.one', displayName: 'Sample News HD' },
-            { id: 'xml.two', displayName: 'Ambiguous Channel' },
-            { id: 'xml.three', displayName: 'Ambiguous-Channel FHD' },
-            { id: 'xml.four', displayName: 'Sample Sports 1' },
-            { id: 'xml.five', displayName: 'Sample Sports 2' },
-        ] });
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'xml.one', displayName: 'Sample News HD' },
+                { id: 'xml.two', displayName: 'Ambiguous Channel' },
+                { id: 'xml.three', displayName: 'Ambiguous-Channel FHD' },
+                { id: 'xml.four', displayName: 'Sample Sports 1' },
+                { id: 'xml.five', displayName: 'Sample Sports 2' },
+            ],
+        });
 
-        await expect(service.findChannelIdsByName([
-            'Sample-News 4K', 'Ambiguous Channel', 'Sample Sports 1 UHD', 'Sample Sports 2 HD',
-        ])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName([
+                'Sample-News 4K',
+                'Ambiguous Channel',
+                'Sample Sports 1 UHD',
+                'Sample Sports 2 HD',
+            ])
+        ).resolves.toEqual({
             'sample news': 'xml.one',
             'ambiguous channel': null,
             'sample sports 1': 'xml.four',
@@ -428,20 +458,33 @@ describe('XtreamXmltvFallbackService', () => {
 
     it('matches XMLTV display-name aliases for compact Xtream channel names', async () => {
         const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'guide.synthetic1', displayName: 'Sample League 2' },
-            { id: 'guide.synthetic1', displayName: 'Sample League 2 HD' },
-            { id: 'guide.synthetic1', displayName: 'Sample League 2 FULL HD' },
-            { id: 'sample.league.synthetic9', displayName: 'Sample League 10' },
-            { id: 'sample.league.synthetic9', displayName: 'SampleLeague10' },
-        ] });
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'guide.synthetic1', displayName: 'Sample League 2' },
+                { id: 'guide.synthetic1', displayName: 'Sample League 2 HD' },
+                {
+                    id: 'guide.synthetic1',
+                    displayName: 'Sample League 2 FULL HD',
+                },
+                {
+                    id: 'sample.league.synthetic9',
+                    displayName: 'Sample League 10',
+                },
+                {
+                    id: 'sample.league.synthetic9',
+                    displayName: 'SampleLeague10',
+                },
+            ],
+        });
 
-        await expect(service.findChannelIdsByName([
-            'Sample League 2 HD',
-            'SampleLeague10',
-        ])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName([
+                'Sample League 2 HD',
+                'SampleLeague10',
+            ])
+        ).resolves.toEqual({
             'sample league 2': 'guide.synthetic1',
-            'sampleleague10': 'sample.league.synthetic9',
+            sampleleague10: 'sample.league.synthetic9',
         });
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
     });
@@ -456,21 +499,25 @@ describe('XtreamXmltvFallbackService', () => {
         });
         bridge.getChannelPrograms.mockImplementation(async (id: string) =>
             id === 'archive.future'
-                ? [{
-                      channel: id,
-                      start: '2099-01-02T08:00:00Z',
-                      stop: '2099-01-02T09:00:00Z',
-                      title: 'Future Programme',
-                      desc: null,
-                      category: null,
-                  }]
+                ? [
+                      {
+                          channel: id,
+                          start: '2099-01-02T08:00:00Z',
+                          stop: '2099-01-02T09:00:00Z',
+                          title: 'Future Programme',
+                          desc: null,
+                          category: null,
+                      },
+                  ]
                 : []
         );
 
-        await expect(service.findChannelIdsByName(['Sample Event Channel'], {
-            scheduleWindow: true,
-            archiveDays: 2,
-        })).resolves.toEqual({ 'sample event channel': 'archive.future' });
+        await expect(
+            service.findChannelIdsByName(['Sample Event Channel'], {
+                scheduleWindow: true,
+                archiveDays: 2,
+            })
+        ).resolves.toEqual({ 'sample event channel': 'archive.future' });
         expect(bridge.getCurrentProgramsBatch).not.toHaveBeenCalled();
     });
 
@@ -479,49 +526,69 @@ describe('XtreamXmltvFallbackService', () => {
         async (reverse) => {
             const service = makeService();
             const candidates = [
-                { id: 'guide.synthetic.z', displayName: 'Shared Alternate Name' },
-                { id: 'guide.synthetic.a', displayName: 'Shared Alternate Name' },
+                {
+                    id: 'guide.synthetic.z',
+                    displayName: 'Shared Alternate Name',
+                },
+                {
+                    id: 'guide.synthetic.a',
+                    displayName: 'Shared Alternate Name',
+                },
             ];
             bridge.getEpgChannels.mockResolvedValue({
                 channels: reverse ? candidates.reverse() : candidates,
             });
             bridge.getCurrentProgramsBatch.mockResolvedValue({
                 'guide.synthetic.z': {
-                    channel: 'guide.synthetic.z', start: '2026-05-07T08:00:00Z',
-                    stop: '2026-05-07T09:00:00Z', title: 'Programme Z', desc: null, category: null,
+                    channel: 'guide.synthetic.z',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Programme Z',
+                    desc: null,
+                    category: null,
                 },
                 'guide.synthetic.a': {
-                    channel: 'guide.synthetic.a', start: '2026-05-07T08:00:00Z',
-                    stop: '2026-05-07T09:00:00Z', title: 'Programme A', desc: null, category: null,
+                    channel: 'guide.synthetic.a',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Programme A',
+                    desc: null,
+                    category: null,
                 },
             });
 
             await expect(
                 service.findChannelIdsByName(['Shared Alternate Name'])
-            ).resolves.toEqual({ 'shared alternate name': 'guide.synthetic.a' });
+            ).resolves.toEqual({
+                'shared alternate name': 'guide.synthetic.a',
+            });
             expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
         }
     );
 
     it('matches attached separators and terminal quality suffixes flexibly', async () => {
         const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'field.unique', displayName: 'Sample Sport 2' },
-            { id: 'sample.basketball', displayName: 'Sample Basketball 2' },
-            { id: 'sample.racing', displayName: 'Sample Racing' },
-            { id: 'sample.plus', displayName: 'Sample Plus+' },
-        ] });
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'field.unique', displayName: 'Sample Sport 2' },
+                { id: 'sample.basketball', displayName: 'Sample Basketball 2' },
+                { id: 'sample.racing', displayName: 'Sample Racing' },
+                { id: 'sample.plus', displayName: 'Sample Plus+' },
+            ],
+        });
 
-        await expect(service.findChannelIdsByName([
-            'SampleBasketball2',
-            'Sample Racing FULL HD',
-            'Sample Plus+ FULL HD',
-            'SAMPLESPORT2HD',
-        ])).resolves.toEqual({
-            'samplebasketball2': 'sample.basketball',
+        await expect(
+            service.findChannelIdsByName([
+                'SampleBasketball2',
+                'Sample Racing FULL HD',
+                'Sample Plus+ FULL HD',
+                'SAMPLESPORT2HD',
+            ])
+        ).resolves.toEqual({
+            samplebasketball2: 'sample.basketball',
             'sample racing full': 'sample.racing',
             'sample plus full': 'sample.plus',
-            'samplesport2hd': 'field.unique',
+            samplesport2hd: 'field.unique',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
     });
@@ -530,7 +597,10 @@ describe('XtreamXmltvFallbackService', () => {
         const service = makeService();
         const xmltv = Array.from({ length: 12 }, (_, index) => {
             const number = index + 2;
-            const id = number <= 5 ? `guide.synthetic${number - 1}` : `sample.league.synthetic${number - 1}`;
+            const id =
+                number <= 5
+                    ? `guide.synthetic${number - 1}`
+                    : `sample.league.synthetic${number - 1}`;
             return {
                 id,
                 displayName: `SampleChannel League ${number}`,
@@ -559,41 +629,62 @@ describe('XtreamXmltvFallbackService', () => {
                 const number = index + 2;
                 return `SampleChannel ${number} ${suffixes[index % suffixes.length]}`;
             }),
-            ...Array.from({ length: 12 }, (_, index) => `SampleChannel${index + 2}`),
+            ...Array.from(
+                { length: 12 },
+                (_, index) => `SampleChannel${index + 2}`
+            ),
         ];
         const expected = Object.fromEntries(
             requests.map((request, index) => {
                 const number = (index % 12) + 2;
-                const id = number <= 5 ? `guide.synthetic${number - 1}` : `sample.league.synthetic${number - 1}`;
+                const id =
+                    number <= 5
+                        ? `guide.synthetic${number - 1}`
+                        : `sample.league.synthetic${number - 1}`;
                 return [normalizeEpgName(request), id];
             })
         );
 
-        await expect(service.findChannelIdsByName(requests)).resolves.toEqual(expected);
+        await expect(service.findChannelIdsByName(requests)).resolves.toEqual(
+            expected
+        );
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
         expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
     });
 
     it('rejects fuzzy matches with a different channel number or weak similarity', async () => {
         const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'guide.two', displayName: 'SampleChannel League 2' },
-            { id: 'guide.abacus', displayName: 'Abacus Network' },
-        ] });
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'guide.two', displayName: 'SampleChannel League 2' },
+                { id: 'guide.abacus', displayName: 'Abacus Network' },
+            ],
+        });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
             'guide.two': {
-                channel: 'guide.two', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Programme', desc: null, category: null,
+                channel: 'guide.two',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Programme',
+                desc: null,
+                category: null,
             },
             'guide.abacus': {
-                channel: 'guide.abacus', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Programme', desc: null, category: null,
+                channel: 'guide.abacus',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Programme',
+                desc: null,
+                category: null,
             },
         });
 
-        await expect(service.findChannelIdsByName([
-            'SampleChannel 3 HD', 'Sample Guide Channel',
-        ])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName([
+                'SampleChannel 3 HD',
+                'Sample Guide Channel',
+            ])
+        ).resolves.toEqual({
             'samplechannel 3': null,
             'sample guide channel': null,
         });
@@ -628,59 +719,87 @@ describe('XtreamXmltvFallbackService', () => {
 
     it('rejects close fuzzy candidates without a clear winner', async () => {
         const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'guide.a', displayName: 'Sample League Central' },
-            { id: 'guide.b', displayName: 'Sample League Channel' },
-        ] });
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'guide.a', displayName: 'Sample League Central' },
+                { id: 'guide.b', displayName: 'Sample League Channel' },
+            ],
+        });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
             'guide.a': {
-                channel: 'guide.a', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Programme', desc: null, category: null,
+                channel: 'guide.a',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Programme',
+                desc: null,
+                category: null,
             },
             'guide.b': {
-                channel: 'guide.b', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Programme', desc: null, category: null,
+                channel: 'guide.b',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Programme',
+                desc: null,
+                category: null,
             },
         });
 
-        await expect(service.findChannelIdsByName(['Sample League'])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName(['Sample League'])
+        ).resolves.toEqual({
             'sample league': null,
         });
     });
 
     it('ranks multiple flexible matches by the original name and requires current programmes', async () => {
         const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'field.one', displayName: 'Sample Sport 2' },
-            { id: 'field.two', displayName: 'Sample Sport 2 HD' },
-            { id: 'league.one', displayName: 'Sample League TV' },
-            { id: 'league.two', displayName: 'Sample League TV HD' },
-            { id: 'sample.channel.two', displayName: 'Sample Channel 2' },
-        ] });
+        bridge.getEpgChannels.mockResolvedValue({
+            channels: [
+                { id: 'field.one', displayName: 'Sample Sport 2' },
+                { id: 'field.two', displayName: 'Sample Sport 2 HD' },
+                { id: 'league.one', displayName: 'Sample League TV' },
+                { id: 'league.two', displayName: 'Sample League TV HD' },
+                { id: 'sample.channel.two', displayName: 'Sample Channel 2' },
+            ],
+        });
         bridge.getCurrentProgramsBatch.mockResolvedValue({
             'field.one': null,
             'field.two': {
-                channel: 'field.two', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Sports', desc: null, category: null,
+                channel: 'field.two',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Sports',
+                desc: null,
+                category: null,
             },
             'league.one': {
-                channel: 'league.one', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
+                channel: 'league.one',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Football',
+                desc: null,
+                category: null,
             },
             'league.two': {
-                channel: 'league.two', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football HD', desc: null, category: null,
+                channel: 'league.two',
+                start: '2026-05-07T08:00:00Z',
+                stop: '2026-05-07T09:00:00Z',
+                title: 'Football HD',
+                desc: null,
+                category: null,
             },
         });
 
-        await expect(service.findChannelIdsByName([
-            'SAMPLESPORT2HD',
-            'Sample League TV HD+',
-            'SampleChannel1HD',
-        ])).resolves.toEqual({
-            'samplesport2hd': 'field.two',
+        await expect(
+            service.findChannelIdsByName([
+                'SAMPLESPORT2HD',
+                'Sample League TV HD+',
+                'SampleChannel1HD',
+            ])
+        ).resolves.toEqual({
+            samplesport2hd: 'field.two',
             [normalizeEpgName('Sample League TV HD+')]: 'league.two',
-            'samplechannel1hd': null,
+            samplechannel1hd: null,
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
         expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
@@ -689,125 +808,205 @@ describe('XtreamXmltvFallbackService', () => {
     it.each([
         ['SPORT HD PLUS', 'SPORT PLUS'],
         ['SPORT PLUS', 'SPORT HD PLUS'],
-    ])('breaks equal-score candidates deterministically regardless of input order (%s first)', async (...names) => {
-        const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'sport.hd', displayName: 'SPORTHDPLUS' },
-            { id: 'sport.base', displayName: 'SPORTPLUS' },
-        ] });
-        bridge.getCurrentProgramsBatch.mockResolvedValue({
-            'sport.hd': {
-                channel: 'sport.hd', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Sports HD', desc: null, category: null,
-            },
-            'sport.base': {
-                channel: 'sport.base', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Sports', desc: null, category: null,
-            },
-        });
+    ])(
+        'breaks equal-score candidates deterministically regardless of input order (%s first)',
+        async (...names) => {
+            const service = makeService();
+            bridge.getEpgChannels.mockResolvedValue({
+                channels: [
+                    { id: 'sport.hd', displayName: 'SPORTHDPLUS' },
+                    { id: 'sport.base', displayName: 'SPORTPLUS' },
+                ],
+            });
+            bridge.getCurrentProgramsBatch.mockResolvedValue({
+                'sport.hd': {
+                    channel: 'sport.hd',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Sports HD',
+                    desc: null,
+                    category: null,
+                },
+                'sport.base': {
+                    channel: 'sport.base',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Sports',
+                    desc: null,
+                    category: null,
+                },
+            });
 
-        await expect(service.findChannelIdsByName(names)).resolves.toEqual({
-            'sport plus': 'sport.base',
-        });
-        expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
-    });
-
-    it.each([
-        ['xml.z', 'xml.a'],
-        ['xml.a', 'xml.z'],
-    ])('does not depend on SQLite row order for tied names (%s first)', async (firstId, secondId) => {
-        const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: firstId, displayName: 'Same Channel' },
-            { id: secondId, displayName: 'Same-Channel' },
-        ] });
-        bridge.getCurrentProgramsBatch.mockResolvedValue({
-            [firstId]: {
-                channel: firstId, start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Show', desc: null, category: null,
-            },
-            [secondId]: {
-                channel: secondId, start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Show', desc: null, category: null,
-            },
-        });
-
-        await expect(service.findChannelIdsByName(['Same Channel'])).resolves.toEqual({
-            'same channel': 'xml.a',
-        });
-    });
+            await expect(service.findChannelIdsByName(names)).resolves.toEqual({
+                'sport plus': 'sport.base',
+            });
+            expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
+        }
+    );
 
     it.each([
         ['xml.z', 'xml.a'],
         ['xml.a', 'xml.z'],
-    ])('selects the closest programmed Sample League candidate with stable ties (%s first)', async (firstId, secondId) => {
-        const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: firstId, displayName: 'Sample League TV' },
-            { id: 'sampleleague.hd', displayName: 'Sample League TV UHD' },
-            { id: secondId, displayName: 'Sample League TV' },
-        ] });
-        bridge.getCurrentProgramsBatch.mockResolvedValue({
-            [firstId]: {
-                channel: firstId, start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
-            },
-            'sampleleague.hd': {
-                channel: 'sampleleague.hd', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football UHD', desc: null, category: null,
-            },
-            [secondId]: {
-                channel: secondId, start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
-            },
-        });
+    ])(
+        'does not depend on SQLite row order for tied names (%s first)',
+        async (firstId, secondId) => {
+            const service = makeService();
+            bridge.getEpgChannels.mockResolvedValue({
+                channels: [
+                    { id: firstId, displayName: 'Same Channel' },
+                    { id: secondId, displayName: 'Same-Channel' },
+                ],
+            });
+            bridge.getCurrentProgramsBatch.mockResolvedValue({
+                [firstId]: {
+                    channel: firstId,
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Show',
+                    desc: null,
+                    category: null,
+                },
+                [secondId]: {
+                    channel: secondId,
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Show',
+                    desc: null,
+                    category: null,
+                },
+            });
 
-        await expect(service.findChannelIdsByName(['Sample League TV HD+'])).resolves.toEqual({
-            [normalizeEpgName('Sample League TV HD+')]: 'sampleleague.hd',
-        });
+            await expect(
+                service.findChannelIdsByName(['Same Channel'])
+            ).resolves.toEqual({
+                'same channel': 'xml.a',
+            });
+        }
+    );
 
-        const serviceWithNoProgramForClosest = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'sampleleague.base', displayName: 'Sample League TV' },
-            { id: 'sampleleague.hd', displayName: 'Sample League TV UHD' },
-            { id: 'metro.league', displayName: 'Sample League TV' },
-        ] });
-        bridge.getCurrentProgramsBatch.mockResolvedValue({
-            'sampleleague.base': {
-                channel: 'sampleleague.base', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
-            },
-            'sampleleague.hd': null,
-            'metro.league': {
-                channel: 'metro.league', start: '2026-05-07T08:00:00Z',
-                stop: '2026-05-07T09:00:00Z', title: 'Football', desc: null, category: null,
-            },
-        });
-        await expect(serviceWithNoProgramForClosest.findChannelIdsByName([
-            'Sample League TV HD+',
-        ])).resolves.toEqual({
-            [normalizeEpgName('Sample League TV HD+')]: 'metro.league',
-        });
-    });
+    it.each([
+        ['xml.z', 'xml.a'],
+        ['xml.a', 'xml.z'],
+    ])(
+        'selects the closest programmed Sample League candidate with stable ties (%s first)',
+        async (firstId, secondId) => {
+            const service = makeService();
+            bridge.getEpgChannels.mockResolvedValue({
+                channels: [
+                    { id: firstId, displayName: 'Sample League TV' },
+                    {
+                        id: 'sampleleague.hd',
+                        displayName: 'Sample League TV UHD',
+                    },
+                    { id: secondId, displayName: 'Sample League TV' },
+                ],
+            });
+            bridge.getCurrentProgramsBatch.mockResolvedValue({
+                [firstId]: {
+                    channel: firstId,
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Football',
+                    desc: null,
+                    category: null,
+                },
+                'sampleleague.hd': {
+                    channel: 'sampleleague.hd',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Football UHD',
+                    desc: null,
+                    category: null,
+                },
+                [secondId]: {
+                    channel: secondId,
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Football',
+                    desc: null,
+                    category: null,
+                },
+            });
+
+            await expect(
+                service.findChannelIdsByName(['Sample League TV HD+'])
+            ).resolves.toEqual({
+                [normalizeEpgName('Sample League TV HD+')]: 'sampleleague.hd',
+            });
+
+            const serviceWithNoProgramForClosest = makeService();
+            bridge.getEpgChannels.mockResolvedValue({
+                channels: [
+                    {
+                        id: 'sampleleague.base',
+                        displayName: 'Sample League TV',
+                    },
+                    {
+                        id: 'sampleleague.hd',
+                        displayName: 'Sample League TV UHD',
+                    },
+                    { id: 'metro.league', displayName: 'Sample League TV' },
+                ],
+            });
+            bridge.getCurrentProgramsBatch.mockResolvedValue({
+                'sampleleague.base': {
+                    channel: 'sampleleague.base',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Football',
+                    desc: null,
+                    category: null,
+                },
+                'sampleleague.hd': null,
+                'metro.league': {
+                    channel: 'metro.league',
+                    start: '2026-05-07T08:00:00Z',
+                    stop: '2026-05-07T09:00:00Z',
+                    title: 'Football',
+                    desc: null,
+                    category: null,
+                },
+            });
+            await expect(
+                serviceWithNoProgramForClosest.findChannelIdsByName([
+                    'Sample League TV HD+',
+                ])
+            ).resolves.toEqual({
+                [normalizeEpgName('Sample League TV HD+')]: 'metro.league',
+            });
+        }
+    );
 
     it.each([
         ['SAMPLESPORT2HD', 'SAMPLESPORT2HD+'],
         ['SAMPLESPORT2HD+', 'SAMPLESPORT2HD'],
-    ])('keeps the SAMPLESPORT2HD collision order-independent (%s first)', async (...names) => {
-        const service = makeService();
-        bridge.getEpgChannels.mockResolvedValue({ channels: [
-            { id: 'field.unique', displayName: 'Sample Sport 2' },
-        ] });
+    ])(
+        'keeps the SAMPLESPORT2HD collision order-independent (%s first)',
+        async (...names) => {
+            const service = makeService();
+            bridge.getEpgChannels.mockResolvedValue({
+                channels: [
+                    { id: 'field.unique', displayName: 'Sample Sport 2' },
+                ],
+            });
 
-        await expect(service.findChannelIdsByName(names)).resolves.toEqual({
-            'samplesport2hd': 'field.unique',
-        });
-    });
+            await expect(service.findChannelIdsByName(names)).resolves.toEqual({
+                samplesport2hd: 'field.unique',
+            });
+        }
+    );
 
     it('skips blank and quality-only provider names without reading the guide', async () => {
         const service = makeService();
         await expect(
-            service.findChannelIdsByName([null, undefined, '', ' ', 'HD', '---'])
+            service.findChannelIdsByName([
+                null,
+                undefined,
+                '',
+                ' ',
+                'HD',
+                '---',
+            ])
         ).resolves.toEqual({});
         expect(bridge.getEpgChannels).not.toHaveBeenCalled();
     });
@@ -817,10 +1016,16 @@ describe('XtreamXmltvFallbackService', () => {
         bridge.getEpgChannels
             .mockRejectedValueOnce(new Error('Synthetic index unavailable'))
             .mockResolvedValueOnce({
-                channels: [{ id: 'synthetic.guide', displayName: 'Synthetic Guide' }],
+                channels: [
+                    { id: 'synthetic.guide', displayName: 'Synthetic Guide' },
+                ],
             });
-        await expect(service.findChannelIdsByName(['Synthetic Guide'])).resolves.toEqual({});
-        await expect(service.findChannelIdsByName(['Synthetic Guide'])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName(['Synthetic Guide'])
+        ).resolves.toEqual({});
+        await expect(
+            service.findChannelIdsByName(['Synthetic Guide'])
+        ).resolves.toEqual({
             'synthetic guide': 'synthetic.guide',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(2);
@@ -835,9 +1040,11 @@ describe('XtreamXmltvFallbackService', () => {
             })),
         });
         let finish!: (value: Record<string, EpgProgram | null>) => void;
-        bridge.getCurrentProgramsBatch.mockReturnValue(new Promise((resolve) => {
-            finish = resolve;
-        }));
+        bridge.getCurrentProgramsBatch.mockReturnValue(
+            new Promise((resolve) => {
+                finish = resolve;
+            })
+        );
         const result = service.findChannelIdsByName(['Synthetic Shared']);
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         expect(bridge.getCurrentProgramsBatch).toHaveBeenCalledTimes(1);
@@ -848,22 +1055,33 @@ describe('XtreamXmltvFallbackService', () => {
 
     it('shares the pending name-index read and caches the normalized index for a source revision', async () => {
         const service = makeService();
-        let finish!: (value: { channels: Array<{ id: string; displayName: string }> }) => void;
-        bridge.getEpgChannels.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+        let finish!: (value: {
+            channels: Array<{ id: string; displayName: string }>;
+        }) => void;
+        bridge.getEpgChannels.mockImplementation(
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
+        );
 
         const first = service.findChannelIdsByName(['Channel One']);
         const second = service.findChannelIdsByName(['Channel Two']);
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
 
-        finish({ channels: [
-            { id: 'guide.one', displayName: 'Channel One HD' },
-            { id: 'guide.two', displayName: 'Channel Two' },
-        ] });
+        finish({
+            channels: [
+                { id: 'guide.one', displayName: 'Channel One HD' },
+                { id: 'guide.two', displayName: 'Channel Two' },
+            ],
+        });
         await expect(Promise.all([first, second])).resolves.toEqual([
             { 'channel one': 'guide.one' },
             { 'channel two': 'guide.two' },
         ]);
-        await expect(service.findChannelIdsByName(['Channel One FHD'])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName(['Channel One FHD'])
+        ).resolves.toEqual({
             'channel one': 'guide.one',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(1);
@@ -871,9 +1089,14 @@ describe('XtreamXmltvFallbackService', () => {
 
     it('invalidates after a completed import and discards a pending pre-import index', async () => {
         const service = makeService();
-        let finish!: (value: { channels: Array<{ id: string; displayName: string }> }) => void;
+        let finish!: (value: {
+            channels: Array<{ id: string; displayName: string }>;
+        }) => void;
         bridge.getEpgChannels.mockImplementationOnce(
-            () => new Promise((resolve) => { finish = resolve; })
+            () =>
+                new Promise((resolve) => {
+                    finish = resolve;
+                })
         );
         const staleRead = service.findChannelIdsByName(['Channel One']);
         reportProgress?.({ status: 'complete' });
@@ -883,7 +1106,9 @@ describe('XtreamXmltvFallbackService', () => {
         finish({ channels: [{ id: 'old.guide', displayName: 'Channel One' }] });
 
         await expect(staleRead).resolves.toEqual({});
-        await expect(service.findChannelIdsByName(['Channel One'])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName(['Channel One'])
+        ).resolves.toEqual({
             'channel one': 'fresh.guide',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(2);
@@ -892,14 +1117,22 @@ describe('XtreamXmltvFallbackService', () => {
     it('reloads the name index after the EPG source revision changes', async () => {
         const service = makeService();
         bridge.getEpgChannels
-            .mockResolvedValueOnce({ channels: [{ id: 'old.guide', displayName: 'Channel One' }] })
-            .mockResolvedValueOnce({ channels: [{ id: 'new.guide', displayName: 'Channel One' }] });
+            .mockResolvedValueOnce({
+                channels: [{ id: 'old.guide', displayName: 'Channel One' }],
+            })
+            .mockResolvedValueOnce({
+                channels: [{ id: 'new.guide', displayName: 'Channel One' }],
+            });
 
-        await expect(service.findChannelIdsByName(['Channel One'])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName(['Channel One'])
+        ).resolves.toEqual({
             'channel one': 'old.guide',
         });
         sourceRevision.update((revision) => revision + 1);
-        await expect(service.findChannelIdsByName(['Channel One'])).resolves.toEqual({
+        await expect(
+            service.findChannelIdsByName(['Channel One'])
+        ).resolves.toEqual({
             'channel one': 'new.guide',
         });
         expect(bridge.getEpgChannels).toHaveBeenCalledTimes(2);

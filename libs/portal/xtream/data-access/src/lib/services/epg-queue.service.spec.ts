@@ -303,7 +303,10 @@ describe('EpgQueueService', () => {
     it('batch-prefetches XMLTV for entries with epgChannelId on enqueue', async () => {
         fallback.getCurrentProgramsBatch.mockResolvedValue({
             'sample.guide': makeEpgItem('sample.guide', 'Sample Evening News'),
-            'sample.secondary.guide': makeEpgItem('sample.secondary.guide', 'Sample Case'),
+            'sample.secondary.guide': makeEpgItem(
+                'sample.secondary.guide',
+                'Sample Case'
+            ),
         });
         xtreamApi.getShortEpg.mockResolvedValue([]);
 
@@ -326,7 +329,10 @@ describe('EpgQueueService', () => {
 
     it('uses XMLTV directly when the user prefers uploaded EPG', async () => {
         fallback.getCurrentProgramsBatch.mockResolvedValue({
-            'sample.guide': makeEpgItem('sample.guide', 'Sample Evening News (XMLTV)'),
+            'sample.guide': makeEpgItem(
+                'sample.guide',
+                'Sample Evening News (XMLTV)'
+            ),
         });
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
 
@@ -349,16 +355,39 @@ describe('EpgQueueService', () => {
         });
         fallback.getCurrentProgramsBatch
             .mockResolvedValueOnce({})
-            .mockImplementation((ids: string[]) => Promise.resolve(
-                Object.fromEntries(ids.map((id) => [id, makeEpgItem(id, `${id} programme`)]))
-            ));
+            .mockImplementation((ids: string[]) =>
+                Promise.resolve(
+                    Object.fromEntries(
+                        ids.map((id) => [
+                            id,
+                            makeEpgItem(id, `${id} programme`),
+                        ])
+                    )
+                )
+            );
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
 
-        await service.enqueue([
-            { streamId: 1, epgChannelId: 'missing', channelName: 'Alpha One HD' },
-            { streamId: 2, epgChannelId: 'missing', channelName: 'Béta-Two FHD' },
-            { streamId: 3, epgChannelId: 'missing', channelName: 'Gamma Three 4K' },
-        ], new Set([1, 2, 3]), credentials);
+        await service.enqueue(
+            [
+                {
+                    streamId: 1,
+                    epgChannelId: 'missing',
+                    channelName: 'Alpha One HD',
+                },
+                {
+                    streamId: 2,
+                    epgChannelId: 'missing',
+                    channelName: 'Béta-Two FHD',
+                },
+                {
+                    streamId: 3,
+                    epgChannelId: 'missing',
+                    channelName: 'Gamma Three 4K',
+                },
+            ],
+            new Set([1, 2, 3]),
+            credentials
+        );
 
         expect(service.getCached(1)?.[0].channel_id).toBe('xml.alpha');
         expect(service.getCached(2)?.[0].channel_id).toBe('xml.beta');
@@ -376,11 +405,17 @@ describe('EpgQueueService', () => {
             });
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
 
-        await service.enqueue([{
-            streamId: 31,
-            epgChannelId: 'missing',
-            channelName: 'Sample League TV HD+',
-        }], new Set([31]), credentials);
+        await service.enqueue(
+            [
+                {
+                    streamId: 31,
+                    epgChannelId: 'missing',
+                    channelName: 'Sample League TV HD+',
+                },
+            ],
+            new Set([31]),
+            credentials
+        );
 
         expect(fallback.findChannelIdsByName).toHaveBeenCalledWith([
             'Sample League TV HD+',
@@ -398,7 +433,10 @@ describe('EpgQueueService', () => {
         });
         const providerResolvers: Array<(items: EpgItem[]) => void> = [];
         xtreamApi.getShortEpg.mockImplementation(
-            () => new Promise((resolve) => { providerResolvers.push(resolve); })
+            () =>
+                new Promise((resolve) => {
+                    providerResolvers.push(resolve);
+                })
         );
 
         await service.enqueue(
@@ -406,10 +444,18 @@ describe('EpgQueueService', () => {
             new Set([88, 89]),
             credentials
         );
-        expect(priv().xmltvPreviewByStreamId.get(88)?.title).toBe('Uploaded Preview');
+        expect(priv().xmltvPreviewByStreamId.get(88)?.title).toBe(
+            'Uploaded Preview'
+        );
 
-        await service.enqueue([{ streamId: 89 }], new Set([88, 89]), credentials);
-        expect(priv().xmltvPreviewByStreamId.get(88)?.title).toBe('Uploaded Preview');
+        await service.enqueue(
+            [{ streamId: 89 }],
+            new Set([88, 89]),
+            credentials
+        );
+        expect(priv().xmltvPreviewByStreamId.get(88)?.title).toBe(
+            'Uploaded Preview'
+        );
         providerResolvers[0]([]);
         await Promise.resolve();
         await Promise.resolve();
@@ -425,21 +471,46 @@ describe('EpgQueueService', () => {
         });
         fallback.getCurrentProgramsBatch
             .mockResolvedValueOnce({})
-            .mockImplementation((ids: string[]) => Promise.resolve(
-                Object.fromEntries(ids.map((id) => [id, makeEpgItem(id, `${id} programme`)]))
-            ));
+            .mockImplementation((ids: string[]) =>
+                Promise.resolve(
+                    Object.fromEntries(
+                        ids.map((id) => [
+                            id,
+                            makeEpgItem(id, `${id} programme`),
+                        ])
+                    )
+                )
+            );
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
 
-        await service.enqueue([
-            { streamId: 10, epgChannelId: 'missing', channelName: 'Sample Sports 1 HD' },
-            { streamId: 11, epgChannelId: 'missing', channelName: 'Sample Sports 2 UHD' },
-            { streamId: 12, epgChannelId: 'missing', channelName: 'Ambiguous Channel' },
-        ], new Set([10, 11, 12]), credentials);
+        await service.enqueue(
+            [
+                {
+                    streamId: 10,
+                    epgChannelId: 'missing',
+                    channelName: 'Sample Sports 1 HD',
+                },
+                {
+                    streamId: 11,
+                    epgChannelId: 'missing',
+                    channelName: 'Sample Sports 2 UHD',
+                },
+                {
+                    streamId: 12,
+                    epgChannelId: 'missing',
+                    channelName: 'Ambiguous Channel',
+                },
+            ],
+            new Set([10, 11, 12]),
+            credentials
+        );
 
         expect(service.getCached(10)?.[0].channel_id).toBe('xml.one');
         expect(service.getCached(11)?.[0].channel_id).toBe('xml.two');
         expect(service.getCached(12)).toBeNull();
-        expect(xtreamApi.getShortEpg).toHaveBeenCalledWith(credentials, 12, 3, { suppressErrorLog: true });
+        expect(xtreamApi.getShortEpg).toHaveBeenCalledWith(credentials, 12, 3, {
+            suppressErrorLog: true,
+        });
     });
 
     it('keeps exact valid shared IDs and manual mappings ahead of name recovery', async () => {
@@ -449,15 +520,34 @@ describe('EpgQueueService', () => {
         });
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
         const originalElectron = window.electron;
-        window.electron = { getEpgMappingsBatch: jest.fn().mockResolvedValue({
-            [buildXtreamEpgMappingKey('playlist', 21)]: 'manual.epg',
-        }) } as unknown as typeof window.electron;
+        window.electron = {
+            getEpgMappingsBatch: jest.fn().mockResolvedValue({
+                [buildXtreamEpgMappingKey('playlist', 21)]: 'manual.epg',
+            }),
+        } as unknown as typeof window.electron;
         try {
-            await service.enqueue([
-                { streamId: 20, epgChannelId: 'valid.epg', channelName: 'Other Name' },
-                { streamId: 21, epgChannelId: 'missing', channelName: 'Other Name', playlistId: 'playlist' },
-                { streamId: 22, epgChannelId: 'valid.epg', channelName: 'Different Name' },
-            ], new Set([20, 21, 22]), credentials);
+            await service.enqueue(
+                [
+                    {
+                        streamId: 20,
+                        epgChannelId: 'valid.epg',
+                        channelName: 'Other Name',
+                    },
+                    {
+                        streamId: 21,
+                        epgChannelId: 'missing',
+                        channelName: 'Other Name',
+                        playlistId: 'playlist',
+                    },
+                    {
+                        streamId: 22,
+                        epgChannelId: 'valid.epg',
+                        channelName: 'Different Name',
+                    },
+                ],
+                new Set([20, 21, 22]),
+                credentials
+            );
         } finally {
             window.electron = originalElectron;
         }
@@ -472,18 +562,22 @@ describe('EpgQueueService', () => {
             [buildXtreamEpgMappingKey('playlist', 23)]: 'manual.empty',
         });
         const originalElectron = window.electron;
-        window.electron = { getEpgMappingsBatch: mappings } as unknown as typeof window.electron;
+        window.electron = {
+            getEpgMappingsBatch: mappings,
+        } as unknown as typeof window.electron;
         settings.preferUploadedEpgOverXtream.mockReturnValue(true);
         fallback.getCurrentProgramsBatch.mockResolvedValue({});
         xtreamApi.getShortEpg.mockResolvedValue([]);
         try {
             await service.enqueue(
-                [{
-                    streamId: 23,
-                    epgChannelId: 'provider.id',
-                    channelName: 'A plausible name match',
-                    playlistId: 'playlist',
-                }],
+                [
+                    {
+                        streamId: 23,
+                        epgChannelId: 'provider.id',
+                        channelName: 'A plausible name match',
+                        playlistId: 'playlist',
+                    },
+                ],
                 new Set([23]),
                 credentials
             );
@@ -497,12 +591,9 @@ describe('EpgQueueService', () => {
         ]);
         expect(fallback.findChannelIdsByName).not.toHaveBeenCalled();
         await jest.advanceTimersByTimeAsync(201);
-        expect(xtreamApi.getShortEpg).toHaveBeenCalledWith(
-            credentials,
-            23,
-            3,
-            { suppressErrorLog: true }
-        );
+        expect(xtreamApi.getShortEpg).toHaveBeenCalledWith(credentials, 23, 3, {
+            suppressErrorLog: true,
+        });
         expect(service.getCached(23)).toEqual([]);
     });
 
@@ -576,11 +667,16 @@ describe('EpgQueueService', () => {
         let resolveOldName!: (matches: Record<string, string | null>) => void;
         let resolveLatestBatch!: (items: Record<string, EpgItem>) => void;
         fallback.findChannelIdsByName.mockImplementationOnce(
-            () => new Promise((resolve) => { resolveOldName = resolve; })
+            () =>
+                new Promise((resolve) => {
+                    resolveOldName = resolve;
+                })
         );
         fallback.getCurrentProgramsBatch.mockImplementation((ids: string[]) => {
             if (ids.includes('new.xml')) {
-                return new Promise((resolve) => { resolveLatestBatch = resolve; });
+                return new Promise((resolve) => {
+                    resolveLatestBatch = resolve;
+                });
             }
             return Promise.resolve({});
         });
