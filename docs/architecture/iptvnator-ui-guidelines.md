@@ -1893,9 +1893,10 @@ moves it keeps `mat-form-field`.
   `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
 - `labelHidden` keeps the label as the control's accessible name but hides
   it, where the row already shows the same text: a Settings row title next
-  to its select, or a repeated list row such as an EPG source URL. Settings
-  row controls set `class="settings-select"` (220px) or
-  `settings-text-field` (up to 340px) on the `app-field`.
+  to its select, text field or full-width textarea, or a repeated list row
+  such as an EPG source URL. Settings row controls set
+  `class="settings-select"` (220px) or `settings-text-field` (280px)
+  on the `app-field`; Settings dialogs keep visible labels.
 - `[errorStateMatcher]` on the control sets a policy for that field alone,
   as on `matInput`: the profile dialog shows a field's error only once Save
   refused it.

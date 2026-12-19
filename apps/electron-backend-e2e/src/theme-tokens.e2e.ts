@@ -183,6 +183,9 @@ test.describe('Theme tokens', () => {
                 // Form-field overrides must reach Material's --mat-* tokens
                 // (the retired --mdc-* names were ignored): the outline takes
                 // the app's 10px shape instead of the 4px M3 default.
+                // General's selects carry one; the loop's second pass starts
+                // on the page the label check below leaves open.
+                await openSettingsSection(page, 'general');
                 const outline = page
                     .locator(
                         'mat-form-field.mat-form-field-appearance-outline .mdc-notched-outline__leading'
@@ -206,12 +209,13 @@ test.describe('Theme tokens', () => {
                 ).toBeGreaterThanOrEqual(3);
 
                 // A field label must stay legible. Settings fields are
-                // compact fields (`app-field`) with the label above the box:
-                // the recording folder field on Playback shows one.
-                await openSettingsSection(page, 'playback');
+                // compact fields (`app-field`) with the label above the box;
+                // row controls hide it (the row title names them), the
+                // server address on Connectivity shows one.
+                await openSettingsSection(page, 'server');
                 const label = page
                     .locator(
-                        'app-field:has(#recordingFolder) .app-field__label'
+                        'app-field:has([data-test-id="source-server-url"]) .app-field__label'
                     )
                     .first();
                 await expect(label).toBeVisible();

@@ -108,6 +108,7 @@
                     </div>
                     <div class="setting-item__control">
                         <app-field
+                            labelHidden
                             class="settings-text-field"
                             [label]="'SETTINGS.MPV_PLAYER_PATH' | translate"
                         >
@@ -140,6 +141,7 @@
                     </div>
                     <div class="setting-item__control">
                         <app-field
+                            labelHidden
                             class="settings-text-field"
                             [label]="'SETTINGS.VLC_PLAYER_PATH' | translate"
                         >
@@ -415,6 +417,7 @@
                             @let extraOptionsErrors =
                                 form().get('embeddedMpvExtraOptions')?.errors;
                             <app-field
+                                labelHidden
                                 [label]="
                                     'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
                                         | translate
@@ -551,6 +554,7 @@
                     </div>
                     <div class="setting-item__control">
                         <app-field
+                            labelHidden
                             [label]="
                                 'SETTINGS.MPV_PLAYER_ARGUMENTS' | translate
                             "
@@ -624,6 +628,7 @@
                     </div>
                     <div class="setting-item__control">
                         <app-field
+                            labelHidden
                             [label]="
                                 'SETTINGS.VLC_PLAYER_ARGUMENTS' | translate
                             "
@@ -964,6 +969,7 @@
                     </div>
                     <div class="setting-item__control">
                         <app-field
+                            labelHidden
                             class="settings-text-field"
                             [label]="'SETTINGS.RECORDING_FOLDER' | translate"
                         >

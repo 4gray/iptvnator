@@ -281,8 +281,10 @@
     width: 220px;
 }
 
+// A fixed width: a percentage resolves against the row's auto column and
+// would shrink the field to the input's intrinsic size.
 .app-field.settings-text-field {
-    width: min(100%, 340px);
+    width: 280px;
 }
 
 .settings-chip {

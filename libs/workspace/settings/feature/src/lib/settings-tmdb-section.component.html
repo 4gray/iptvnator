@@ -48,6 +48,7 @@
                         class="setting-item__control setting-item__control--stack"
                     >
                         <app-field
+                            labelHidden
                             class="settings-text-field"
                             [label]="'SETTINGS.TMDB_API_KEY' | translate"
                         >
@@ -225,6 +226,7 @@
                     </div>
                     <div class="setting-item__control">
                         <app-field
+                            labelHidden
                             class="settings-text-field"
                             #ageRatingCountryField="appField"
                             [label]="
