@@ -1618,17 +1618,18 @@ export class LiveStreamLayoutComponent
                 this.sourceActivity.liveCatalogRevision(playlist.id) &&
             !this.isLiveCategoryWithheld(playlist.id, resolved);
         if (!playbackAllowed()) return;
+        const credentials = {
+            allowedOutputFormats: playlist.allowedOutputFormats,
+            serverUrl: playlist.serverUrl,
+            username: playlist.username,
+            password: playlist.password,
+            userAgent: playlist.userAgent?.trim() || undefined,
+            referrer: playlist.referrer,
+            origin: playlist.origin,
+        };
         const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
             playlist.id,
-            {
-                allowedOutputFormats: playlist.allowedOutputFormats,
-                serverUrl: playlist.serverUrl,
-                username: playlist.username,
-                password: playlist.password,
-                userAgent: playlist.userAgent?.trim() || undefined,
-                referrer: playlist.referrer,
-                origin: playlist.origin,
-            },
+            credentials,
             channel.xtream_id,
             startTimestamp,
             stopTimestamp,
@@ -1642,8 +1643,14 @@ export class LiveStreamLayoutComponent
         // the same header requirements.
         const playback: ResolvedPortalPlayback = {
             streamUrl: catchupUrl,
-            archiveTsUrl:
-                this.xtreamUrlService.getCatchupTsFallbackUrl(catchupUrl),
+            ...this.xtreamUrlService.getCatchupPlaybackExtras(
+                catchupUrl,
+                credentials,
+                channel.xtream_id,
+                startTimestamp,
+                stopTimestamp,
+                playlist.serverTimezone
+            ),
             title: this.getCatchupPlaybackTitle(channel, program),
             thumbnail: channel.poster_url ?? channel.stream_icon ?? null,
             isLive: false,

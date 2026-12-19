@@ -1254,7 +1254,7 @@
     },
     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts": {
         "complexity": {
-            "Arrow function": [28]
+            "Arrow function": [23]
         }
     },
     "libs/ui/playback/src/lib/player-controls/web-video-stream-stats.ts": {
