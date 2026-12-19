@@ -16,6 +16,7 @@ describe('EpgSourceStatusComponent', () => {
     let fixture: ComponentFixture<EpgSourceStatusComponent>;
     let component: EpgSourceStatusComponent;
     let epgBridge: EpgBridgeStub;
+    const clearRevision = signal(0);
     const imports = signal<
         Array<{
             url: string;
@@ -26,7 +27,9 @@ describe('EpgSourceStatusComponent', () => {
     >([]);
 
     beforeEach(async () => {
+        clearRevision.set(0);
         epgBridge = {
+            clearRevision,
             checkFreshness: jest.fn().mockResolvedValue({
                 freshUrls: ['https://example.com/epg.xml'],
                 staleUrls: [],
@@ -175,6 +178,33 @@ describe('EpgSourceStatusComponent', () => {
         await fixture.whenStable();
 
         expect(epgBridge.checkFreshness).toHaveBeenCalledTimes(1);
+    });
+
+    it('resets and reloads archive details after EPG data is cleared', async () => {
+        const url = 'https://example.com/epg.xml';
+        epgBridge.supportsSourceFreshness = true;
+        createComponent(url);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.oldestProgrammeStart()).toBe(
+            '2026-11-25T10:00:00.000Z'
+        );
+        (epgBridge.checkFreshness as jest.Mock).mockClear();
+        (epgBridge.checkFreshness as jest.Mock).mockResolvedValue({
+            freshUrls: [url],
+            staleUrls: [],
+            oldestProgrammeStartByUrl: {},
+        });
+
+        clearRevision.set(1);
+        fixture.detectChanges();
+
+        expect(component.oldestProgrammeStart()).toBeNull();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(epgBridge.checkFreshness).toHaveBeenCalledTimes(1);
+        expect(epgBridge.checkFreshness).toHaveBeenCalledWith([url], 12, true);
+        expect(component.oldestProgrammeStart()).toBeNull();
     });
 
     it('resets and reloads archive details when the source URL changes', async () => {

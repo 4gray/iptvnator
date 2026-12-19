@@ -45,6 +45,7 @@ export class EpgSourceStatusComponent {
     readonly oldestProgrammeStart = signal<string | null>(null);
 
     private observedUrl: string | null = null;
+    private observedClearRevision: number | null = null;
     private completedImportKey: string | null = null;
     private loadVersion = 0;
 
@@ -73,6 +74,7 @@ export class EpgSourceStatusComponent {
     constructor() {
         effect(() => {
             const url = this.url();
+            const clearRevision = this.epgBridge.clearRevision();
             const progress = this.epgProgress
                 .imports()
                 .find((item) => item.url === url);
@@ -80,24 +82,33 @@ export class EpgSourceStatusComponent {
                 progress?.status === 'complete'
                     ? `${url}:${progress.generation ?? 0}:${progress.importId ?? 0}`
                     : null;
+            let reload = false;
 
+            if (this.observedClearRevision === null) {
+                this.observedClearRevision = clearRevision;
+            }
             if (url !== this.observedUrl) {
                 this.observedUrl = url;
                 this.completedImportKey = null;
                 this.resetSourceStatus();
-                if (!completionKey) void this.loadSourceStatus();
+                reload = true;
+            }
+            if (clearRevision !== this.observedClearRevision) {
+                this.observedClearRevision = clearRevision;
+                this.completedImportKey = null;
+                this.resetSourceStatus();
+                reload = true;
             }
 
             if (!completionKey) {
                 this.completedImportKey = null;
-                return;
-            }
-            // A completed import can prune or add archive rows, but progress
-            // updates for other imports must not repeat this source's scan.
-            if (completionKey !== this.completedImportKey) {
+            } else if (completionKey !== this.completedImportKey) {
+                // A completed import can prune or add archive rows, but progress
+                // updates for other imports must not repeat this source's scan.
                 this.completedImportKey = completionKey;
-                void this.loadSourceStatus();
+                reload = true;
             }
+            if (reload) void this.loadSourceStatus();
         });
     }
 

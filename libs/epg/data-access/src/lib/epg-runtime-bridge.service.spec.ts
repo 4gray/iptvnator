@@ -155,6 +155,28 @@ describe('EpgRuntimeBridgeService', () => {
         expect(clearEpgDataForSource).toHaveBeenCalledWith(
             'https://playlist.example.com/guide.xml'
         );
+        expect(service.clearRevision()).toBe(2);
+    });
+
+    it('does not advance the clear revision for failed or unavailable clears', async () => {
+        const clearEpgData = jest
+            .fn()
+            .mockResolvedValueOnce({ success: false })
+            .mockResolvedValueOnce(null)
+            .mockRejectedValueOnce(new Error('clear failed'));
+        window.electron = {
+            ...window.electron,
+            clearEpgData,
+        } as unknown as typeof window.electron;
+        runtimeCapabilities.supportsEpgDataManagement = true;
+
+        await expect(service.clearEpgData()).resolves.toEqual({
+            success: false,
+        });
+        await expect(service.clearEpgData()).resolves.toBeNull();
+        await expect(service.clearEpgData()).rejects.toThrow('clear failed');
+
+        expect(service.clearRevision()).toBe(0);
     });
 
     it('returns null when the freshness bridge method is unavailable', async () => {
