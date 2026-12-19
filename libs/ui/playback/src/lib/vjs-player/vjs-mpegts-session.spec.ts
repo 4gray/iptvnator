@@ -269,9 +269,95 @@ describe('VjsMpegTsSession', () => {
         expect(mpegTsPlayer.detachMediaElement).toHaveBeenCalledTimes(1);
         expect(mpegTsPlayer.destroy).toHaveBeenCalledTimes(1);
     });
+
+    it('seeks an MPEG-TS archive by reopening the stream at a later start', () => {
+        const engines = [createMpegTsPlayer(), createMpegTsPlayer()];
+        createPlayerMock
+            .mockReturnValueOnce(engines[0])
+            .mockReturnValueOnce(engines[1]);
+        const archiveSeek = {
+            durationSeconds: 600,
+            stepSeconds: 60,
+            urls: Array.from(
+                { length: 10 },
+                (_, minute) => `https://example.test/archive/${minute}.ts`
+            ),
+        };
+        const { session } = createSession({ isLive: false, archiveSeek });
+        const video = document.createElement('video');
+
+        expect(session.timeline()).toBeNull();
+        session.start(archiveSeek.urls[0], video);
+        const timeline = session.timeline();
+        expect(timeline?.duration()).toBe(600);
+
+        timeline?.seekTo(5 * 60);
+
+        expect(createPlayerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: archiveSeek.urls[5] })
+        );
+        expect(engines[0].destroy).toHaveBeenCalled();
+        // jsdom's element is paused, so the reopened stream stays paused.
+        expect(engines[1].play).not.toHaveBeenCalled();
+        expect(session.timeline()?.position()).toBe(300);
+
+        session.destroy();
+        expect(session.timeline()).toBeNull();
+    });
+
+    it('applies the resume point once per opened archive, on the archive clock', () => {
+        const engines = [createMpegTsPlayer(), createMpegTsPlayer()];
+        createPlayerMock
+            .mockReturnValueOnce(engines[0])
+            .mockReturnValueOnce(engines[1]);
+        const archiveSeek = {
+            durationSeconds: 600,
+            stepSeconds: 60,
+            urls: Array.from(
+                { length: 10 },
+                (_, minute) => `https://example.test/archive/${minute}.ts`
+            ),
+        };
+        const { session } = createSession({ isLive: false, archiveSeek });
+        const seekElement = jest.fn();
+
+        session.resumeAt(30, seekElement);
+        expect(seekElement).toHaveBeenCalledWith(30);
+
+        session.start(archiveSeek.urls[0], document.createElement('video'));
+        session.resumeAt(4 * 60, seekElement);
+        expect(createPlayerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: archiveSeek.urls[4] })
+        );
+        session.resumeAt(4 * 60, seekElement);
+        session.resumeAt(0, seekElement);
+
+        expect(createPlayerMock).toHaveBeenCalledTimes(2);
+        expect(seekElement).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
+    it('offers no archive timeline for live TS', () => {
+        createPlayerMock.mockReturnValueOnce(createMpegTsPlayer());
+        const { session } = createSession({
+            isLive: true,
+            archiveSeek: { durationSeconds: 60, stepSeconds: 60, urls: ['x'] },
+        });
+        session.start(
+            'https://example.test/live.ts',
+            document.createElement('video')
+        );
+        expect(session.timeline()).toBeNull();
+        session.destroy();
+    });
 });
 
-function createSession(options: { isLive?: boolean } = {}) {
+function createSession(
+    options: {
+        isLive?: boolean;
+        archiveSeek?: import('@iptvnator/shared/interfaces').ArchiveSeekSource;
+    } = {}
+) {
     let currentDuration = Number.POSITIVE_INFINITY;
     const duration = jest.fn((value?: number) => {
         if (value !== undefined) {
@@ -284,6 +370,7 @@ function createSession(options: { isLive?: boolean } = {}) {
         player: () => ({ duration }),
         isLive: () => options.isLive ?? true,
         emitPlaybackIssue,
+        archiveSeek: () => options.archiveSeek,
     });
 
     return { duration, emitPlaybackIssue, session };
