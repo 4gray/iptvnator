@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { FormArray, FormControl } from '@angular/forms';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
@@ -1027,6 +1028,26 @@ describe('SettingsComponent form', () => {
             // notice goes without another save.
             component.form.setRunningValue('embeddedMpvNativeView', true);
             expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('takes the running engine from the probe where frame-copy is available', async () => {
+            Object.assign(component.embeddedMpv, {
+                frameCopyAvailable: signal(true),
+            });
+            // Frame-copy is usable, yet this launch runs native-view (an env
+            // override): the saved default needs a restart to apply.
+            component.embeddedMpv.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'native',
+                frameCopyAvailable: true,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([
+                'embeddedMpvNativeView',
+            ]);
         });
 
         it('asks for no restart when the engine choice cannot change what runs', async () => {
