@@ -1,10 +1,15 @@
-import { inject, Injectable, signal } from '@angular/core';
-import { SettingsStore } from '@iptvnator/services';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
     ExploreLabOptions,
+    LabId,
+    LabRequirementId,
     LabsSettings,
     normalizeLabsSettings,
+    withLabEnabled,
 } from '@iptvnator/shared/interfaces';
 
 /**
@@ -17,12 +22,38 @@ export class SettingsLabsFacade {
     private readonly settings = inject(SettingsStore);
     private readonly notifications = inject(NotificationService);
 
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly playlists = inject(Store).selectSignal(
+        selectAllPlaylistsMeta
+    );
+
     readonly labs = this.settings.resolvedLabs;
     readonly tmdbEnabled = () => this.settings.tmdb?.()?.enabled === true;
     readonly busy = signal(false);
 
-    setExplore(enabled: boolean): Promise<boolean> {
-        return this.write({ ...this.labs(), explore: enabled });
+    /**
+     * Which lab requirements this device and these settings meet. A new
+     * `LabRequirementId` gets its check here.
+     */
+    private readonly met = computed<Record<LabRequirementId, boolean>>(() => {
+        const tmdb = this.settings.tmdb?.();
+        return {
+            tmdb: tmdb?.enabled === true,
+            'tmdb-key': !!tmdb?.apiKey?.trim(),
+            desktop: this.runtime.isElectron,
+            xtream: (this.playlists() ?? []).some(
+                (playlist) => !!playlist.serverUrl
+            ),
+            epg: (this.settings.epgUrl?.() ?? []).some((url) => !!url?.trim()),
+        };
+    });
+
+    requirementMet(id: LabRequirementId): boolean {
+        return this.met()[id];
+    }
+
+    setLab(id: LabId, enabled: boolean): Promise<boolean> {
+        return this.write(withLabEnabled(this.labs(), id, enabled));
     }
 
     setExploreOptions(patch: Partial<ExploreLabOptions>): Promise<boolean> {

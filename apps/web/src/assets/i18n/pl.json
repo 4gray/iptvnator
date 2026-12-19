@@ -910,11 +910,28 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
-            "EXPLORE_NEEDS": "Wymaga metadanych TMDB. Dopasowanie do biblioteki działa w aplikacji na komputer ze źródłami Xtream.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
-            "NOTE": "Ustawienia laboratorium działają od razu i zostają na tym urządzeniu."
+            "NOTE": "Ustawienia laboratorium działają od razu i zostają na tym urządzeniu.",
+            "NEEDS_TITLE": "Aby działało w pełni",
+            "NEEDS_READY": "Gotowe {{ready}} z {{total}}",
+            "NEED_READY": "Gotowe",
+            "NEED_REQUIRED": "Wymagane",
+            "NEED_RECOMMENDED": "Zalecane",
+            "NEED_SET_UP": "Skonfiguruj",
+            "REQ": {
+                "TMDB": "Włączone metadane TMDB",
+                "TMDB_HINT": "Wszystkie powiązania (obsada, reżyserzy, podobne tytuły) pochodzą z TMDB. Bez nich Odkrywaj się nie otworzy.",
+                "TMDB_KEY": "Własny klucz API TMDB",
+                "TMDB_KEY_HINT": "Niektóre wydania nie mają wbudowanego klucza i potrzebują twojego. Własny darmowy klucz omija też wspólne limity.",
+                "DESKTOP": "Aplikacja na komputer",
+                "DESKTOP_HINT": "Tylko aplikacja na komputer potrafi porównać mapę z twoją biblioteką i programem TV. W przeglądarce mapa pokazuje same powiązania.",
+                "XTREAM": "Źródło Xtream",
+                "XTREAM_HINT": "Tytuły ze źródeł Xtream dostają oznaczenie „w twoich źródłach” i otwierają się lub odtwarzają prosto z mapy.",
+                "EPG": "Program TV (XMLTV EPG)",
+                "EPG_HINT": "Z wczytanym programem Odkrywaj pokazuje, co z mapy jest na antenie teraz lub wkrótce, i przenosi na kanał."
+            }
         },
         "EXPLORE": {
             "TITLE": "Odkrywaj",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Nie ma tu czego odkrywać",
         "NOT_FOUND_DESCRIPTION": "TMDB nie ma wpisu dla tego tytułu, więc nie ma powiązań do pokazania.",
         "START_TITLE": "Od czego zacząć",
-        "START_DESCRIPTION": "Wybierz tytuł z tegotygodniowych trendów albo użyj „Odkrywaj powiązania” w menu dowolnego filmu.",
+        "START_DESCRIPTION": "Wyszukaj film, serial lub osobę, kontynuuj od tego, co oglądano, albo wybierz coś z trendów tygodnia.",
         "PERSON_AVAILABLE": "W twoich źródłach: {{count}} z tych tytułów",
         "IN_SOURCE": "W {{source}}",
         "OPEN": "Otwórz",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "Oglądaj {{title}} na {{channel}}",
             "BADGE_LIVE": "Teraz na antenie",
             "BADGE_SOON": "Wkrótce w TV"
+        },
+        "HOME": "Początek Odkrywaj",
+        "SEARCH": {
+            "LABEL": "Szukaj filmów, seriali i osób",
+            "PLACEHOLDER": "Film, serial lub osoba",
+            "CLEAR": "Wyczyść wyszukiwanie",
+            "EMPTY": "Nic nie znaleziono"
+        },
+        "START": {
+            "HISTORY": "Kontynuuj od tego, co oglądano",
+            "TRENDING": "Popularne w tym tygodniu"
+        },
+        "FILTER": {
+            "LABEL": "Pokaż na mapie",
+            "ALL": "Wszystko",
+            "PEOPLE": "Osoby",
+            "TITLES": "Tytuły",
+            "AVAILABLE": "W moich źródłach",
+            "ON_AIR": "Na antenie"
+        },
+        "LEGEND": {
+            "LABEL": "Legenda mapy",
+            "PERSON": "Osoba",
+            "TITLE": "Film lub serial",
+            "AVAILABLE": "W twoich źródłach",
+            "ON_AIR": "Na antenie teraz lub wkrótce"
         }
     }
 }

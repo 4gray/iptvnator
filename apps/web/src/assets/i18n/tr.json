@@ -910,11 +910,28 @@
             "DESCRIPTION": "Hâlâ denediğimiz özellikler. Siz açana kadar kapalı kalırlar ve değişebilir ya da kaldırılabilirler.",
             "EXPLORE": "Keşfet",
             "EXPLORE_DESCRIPTION": "Filmlerin, dizilerin ve kişilerin nasıl bağlandığını, kaynaklarınızda neler olduğunu işaretleyerek gösteren bir harita. Herhangi bir yapımdan başlayıp oyuncuları, yönetmenleri ve benzer yapımları takip edin.",
-            "EXPLORE_NEEDS": "TMDB meta verileri gerekir. Kitaplığınızla eşleştirme, Xtream kaynaklarıyla masaüstü uygulamasında çalışır.",
             "EXPERIMENTAL": "Deneysel",
             "OPEN_EXPLORE": "Keşfet’i aç",
             "OPTIONS": "Seçenekler",
-            "NOTE": "Laboratuvar ayarları hemen uygulanır ve bu cihazda kalır."
+            "NOTE": "Laboratuvar ayarları hemen uygulanır ve bu cihazda kalır.",
+            "NEEDS_TITLE": "Tam deneyim için",
+            "NEEDS_READY": "{{total}} öğeden {{ready}} tanesi hazır",
+            "NEED_READY": "Hazır",
+            "NEED_REQUIRED": "Gerekli",
+            "NEED_RECOMMENDED": "Önerilir",
+            "NEED_SET_UP": "Ayarla",
+            "REQ": {
+                "TMDB": "TMDB meta verileri açık",
+                "TMDB_HINT": "Tüm bağlantılar (oyuncular, yönetmenler, benzer yapımlar) TMDB’den gelir. Onsuz Keşfet açılmaz.",
+                "TMDB_KEY": "Kendi TMDB API anahtarınız",
+                "TMDB_KEY_HINT": "Bazı sürümlerde gömülü anahtar yoktur ve sizinki gerekir. Kendi ücretsiz anahtarınız ortak sınırlardan da kurtarır.",
+                "DESKTOP": "Masaüstü uygulaması",
+                "DESKTOP_HINT": "Kitaplığınızı ve TV rehberini yalnızca masaüstü uygulaması karşılaştırabilir. Tarayıcıda harita yalnızca bağlantıları gösterir.",
+                "XTREAM": "Bir Xtream kaynağı",
+                "XTREAM_HINT": "Xtream kaynaklarındaki yapımlar “kaynaklarınızda” işaretini alır ve doğrudan haritadan açılır veya oynatılır.",
+                "EPG": "TV rehberi (XMLTV EPG)",
+                "EPG_HINT": "Rehber yüklüyken Keşfet, haritadakilerden şu an veya yakında yayında olanları gösterir ve kanala götürür."
+            }
         },
         "EXPLORE": {
             "TITLE": "Keşfet",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Burada keşfedilecek bir şey yok",
         "NOT_FOUND_DESCRIPTION": "TMDB’de bu yapım için bir kayıt yok, bu yüzden gösterilecek bağlantı yok.",
         "START_TITLE": "Nereden başlamalı",
-        "START_DESCRIPTION": "Bu haftanın popülerlerinden bir yapım seçin ya da herhangi bir filmin menüsünde “Bağlantıları keşfet”i kullanın.",
+        "START_DESCRIPTION": "Bir film, dizi veya kişi arayın, izlediklerinizden devam edin ya da haftanın gündemindekilerden seçin.",
         "PERSON_AVAILABLE": "Bu yapımlardan {{count}} tanesi kaynaklarınızda",
         "IN_SOURCE": "{{source}} içinde",
         "OPEN": "Aç",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "{{title}} filmini {{channel}} kanalında izle",
             "BADGE_LIVE": "Şu an yayında",
             "BADGE_SOON": "Yakında TV’de"
+        },
+        "HOME": "Keşfet başlangıcı",
+        "SEARCH": {
+            "LABEL": "Film, dizi ve kişi ara",
+            "PLACEHOLDER": "Film, dizi veya kişi",
+            "CLEAR": "Aramayı temizle",
+            "EMPTY": "Hiçbir şey bulunamadı"
+        },
+        "START": {
+            "HISTORY": "İzlediklerinizden devam edin",
+            "TRENDING": "Bu hafta gündemde"
+        },
+        "FILTER": {
+            "LABEL": "Haritada göster",
+            "ALL": "Tümü",
+            "PEOPLE": "Kişiler",
+            "TITLES": "Yapımlar",
+            "AVAILABLE": "Kaynaklarımda",
+            "ON_AIR": "Yayında"
+        },
+        "LEGEND": {
+            "LABEL": "Harita açıklaması",
+            "PERSON": "Kişi",
+            "TITLE": "Film veya dizi",
+            "AVAILABLE": "Kaynaklarınızda",
+            "ON_AIR": "Şu an veya yakında yayında"
         }
     }
 }

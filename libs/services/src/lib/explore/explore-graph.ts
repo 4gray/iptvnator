@@ -17,12 +17,7 @@ import {
 export type ExploreNodeKind = 'movie' | 'tv' | 'person';
 
 export type ExploreRelation =
-    | 'cast'
-    | 'director'
-    | 'creator'
-    | 'similar'
-    | 'acted-in'
-    | 'directed';
+    'cast' | 'director' | 'creator' | 'similar' | 'acted-in' | 'directed';
 
 export interface ExploreNode {
     /** `movie:603`, `tv:1399`, `person:287` */
@@ -68,9 +63,7 @@ export function parseExploreNodeKey(
     const match = /^(movie|tv|person):(\d{1,10})$/.exec(value?.trim() ?? '');
     if (!match) return null;
     const tmdbId = Number(match[2]);
-    return tmdbId > 0
-        ? { kind: match[1] as ExploreNodeKind, tmdbId }
-        : null;
+    return tmdbId > 0 ? { kind: match[1] as ExploreNodeKind, tmdbId } : null;
 }
 
 /**
@@ -279,4 +272,50 @@ function fallbackCentre(kind: 'movie' | 'tv', tmdbId: number): ExploreNode {
         year: null,
         imageUrl: null,
     };
+}
+
+/** Search hits shown at once, best first. */
+export const EXPLORE_SEARCH_LIMIT = 8;
+
+/**
+ * Explore's search results: titles and people merged by TMDB popularity,
+ * with hits that start with the query ahead of the rest.
+ */
+export function buildExploreSearchResults(
+    query: string,
+    movies: readonly TmdbSearchResult[],
+    series: readonly TmdbSearchResult[],
+    people: readonly {
+        id: number;
+        name?: string;
+        profile_path?: string | null;
+        known_for_department?: string;
+        popularity?: number;
+    }[],
+    limit = EXPLORE_SEARCH_LIMIT
+): ExploreNode[] {
+    const needle = query.trim().toLocaleLowerCase();
+    const scored: { node: ExploreNode; score: number }[] = [];
+    const add = (node: ExploreNode | null, popularity: number | undefined) => {
+        if (!node || scored.some((entry) => entry.node.key === node.key))
+            return;
+        const starts = node.title.toLocaleLowerCase().startsWith(needle);
+        scored.push({ node, score: (popularity ?? 0) + (starts ? 1000 : 0) });
+    };
+    for (const movie of movies)
+        add(titleNode(movie, 'movie'), movie.popularity);
+    for (const show of series) add(titleNode(show, 'tv'), show.popularity);
+    for (const person of people) {
+        add(
+            personNode(
+                { ...person, name: person.name ?? '' },
+                person.known_for_department
+            ),
+            person.popularity
+        );
+    }
+    return scored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .map((entry) => entry.node);
 }

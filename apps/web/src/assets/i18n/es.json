@@ -910,11 +910,28 @@
             "DESCRIPTION": "Funciones que aún estamos probando. Están desactivadas hasta que las actives y pueden cambiar o desaparecer.",
             "EXPLORE": "Explorar",
             "EXPLORE_DESCRIPTION": "Un mapa de cómo se conectan películas, series y personas, marcando lo que tienen tus fuentes. Empieza por cualquier título y sigue a actores, directores y títulos similares.",
-            "EXPLORE_NEEDS": "Necesita metadatos de TMDB. La comparación con tu biblioteca funciona en la app de escritorio con fuentes Xtream.",
             "EXPERIMENTAL": "En pruebas",
             "OPEN_EXPLORE": "Abrir Explorar",
             "OPTIONS": "Opciones",
-            "NOTE": "Los ajustes del laboratorio se aplican al instante y se guardan en este dispositivo."
+            "NOTE": "Los ajustes del laboratorio se aplican al instante y se guardan en este dispositivo.",
+            "NEEDS_TITLE": "Para aprovecharlo al máximo",
+            "NEEDS_READY": "{{ready}} de {{total}} listos",
+            "NEED_READY": "Listo",
+            "NEED_REQUIRED": "Obligatorio",
+            "NEED_RECOMMENDED": "Recomendado",
+            "NEED_SET_UP": "Configurar",
+            "REQ": {
+                "TMDB": "Metadatos de TMDB activados",
+                "TMDB_HINT": "Todas las conexiones (reparto, directores, títulos similares) vienen de TMDB. Sin ellos, Explorar no se abre.",
+                "TMDB_KEY": "Tu propia clave de API de TMDB",
+                "TMDB_KEY_HINT": "Algunas versiones no incluyen clave y necesitan la tuya. Tu clave gratuita también evita los límites compartidos.",
+                "DESKTOP": "Aplicación de escritorio",
+                "DESKTOP_HINT": "Solo la aplicación de escritorio puede comparar con tu biblioteca y la guía de TV. En el navegador el mapa solo muestra conexiones.",
+                "XTREAM": "Una fuente Xtream",
+                "XTREAM_HINT": "Los títulos de fuentes Xtream reciben la marca «en tus fuentes» y se abren o reproducen desde el mapa.",
+                "EPG": "Una guía de TV (EPG XMLTV)",
+                "EPG_HINT": "Con una guía cargada, Explorar muestra qué del mapa se emite ahora o pronto y te lleva al canal."
+            }
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Nada que explorar aquí",
         "NOT_FOUND_DESCRIPTION": "TMDB no tiene una ficha de este título, así que no hay conexiones que mostrar.",
         "START_TITLE": "Por dónde empezar",
-        "START_DESCRIPTION": "Elige un título de las tendencias de la semana o usa «Explorar conexiones» en el menú de cualquier película.",
+        "START_DESCRIPTION": "Busca una película, serie o persona, continúa desde lo que has visto o elige entre las tendencias de la semana.",
         "PERSON_AVAILABLE": "{{count}} de estos títulos están en tus fuentes",
         "IN_SOURCE": "En {{source}}",
         "OPEN": "Abrir",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "Ver {{title}} en {{channel}}",
             "BADGE_LIVE": "En emisión ahora",
             "BADGE_SOON": "Pronto en TV"
+        },
+        "HOME": "Inicio de Explorar",
+        "SEARCH": {
+            "LABEL": "Buscar películas, series y personas",
+            "PLACEHOLDER": "Película, serie o persona",
+            "CLEAR": "Borrar búsqueda",
+            "EMPTY": "No se encontró nada"
+        },
+        "START": {
+            "HISTORY": "Continúa desde lo que has visto",
+            "TRENDING": "Tendencias de la semana"
+        },
+        "FILTER": {
+            "LABEL": "Mostrar en el mapa",
+            "ALL": "Todo",
+            "PEOPLE": "Personas",
+            "TITLES": "Títulos",
+            "AVAILABLE": "En mis fuentes",
+            "ON_AIR": "En emisión"
+        },
+        "LEGEND": {
+            "LABEL": "Leyenda del mapa",
+            "PERSON": "Persona",
+            "TITLE": "Película o serie",
+            "AVAILABLE": "En tus fuentes",
+            "ON_AIR": "En emisión ahora o pronto"
         }
     }
 }

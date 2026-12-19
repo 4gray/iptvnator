@@ -5,9 +5,12 @@ import {
     groupTitleMatchesByKey,
     pickTitleMatch,
 } from '../catalog-title-match.service';
+import { TmdbApiService } from '../tmdb/tmdb-api.service';
 import { TmdbEnrichmentService } from '../tmdb/tmdb-enrichment.service';
+import { TmdbRuntimeService } from '../tmdb/tmdb-runtime.service';
 import type { TmdbMovieDetails, TmdbTvDetails } from '../tmdb/tmdb.types';
 import {
+    buildExploreSearchResults,
     buildMovieExploreGraph,
     buildPersonExploreGraph,
     buildTvExploreGraph,
@@ -28,6 +31,8 @@ export type ExploreAvailability = ReadonlyMap<string, CatalogTitleMatch>;
 export class ExploreGraphService {
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly titleMatch = inject(CatalogTitleMatchService);
+    private readonly api = inject(TmdbApiService);
+    private readonly runtime = inject(TmdbRuntimeService);
 
     get tmdbEnabled(): boolean {
         return this.tmdb.isEnabled();
@@ -51,6 +56,23 @@ export class ExploreGraphService {
         return kind === 'movie'
             ? buildMovieExploreGraph(details as TmdbMovieDetails, limit)
             : buildTvExploreGraph(details as TmdbTvDetails, limit);
+    }
+
+    /**
+     * Titles and people matching what the user typed. One failed endpoint
+     * (people, say) does not empty the list.
+     */
+    async search(query: string): Promise<ExploreNode[]> {
+        const term = query.trim();
+        if (!this.tmdbEnabled || term.length < 2) return [];
+        const language = this.runtime.language();
+        const key = this.runtime.apiKey();
+        const [movies, series, people] = await Promise.all([
+            this.api.searchMovie(term, null, language, key).catch(() => []),
+            this.api.searchTv(term, null, language, key).catch(() => []),
+            this.api.searchPerson(term, language, key).catch(() => []),
+        ]);
+        return buildExploreSearchResults(term, movies, series, people);
     }
 
     /**

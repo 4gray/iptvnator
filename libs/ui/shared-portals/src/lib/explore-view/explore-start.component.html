@@ -1,0 +1,103 @@
+<div class="start" data-test-id="explore-start">
+    <header class="start__intro">
+        <h2>{{ 'EXPLORE.START_TITLE' | translate }}</h2>
+        <p>{{ 'EXPLORE.START_DESCRIPTION' | translate }}</p>
+    </header>
+
+    @if (history().length) {
+        <section class="start__section" data-test-id="explore-history">
+            <h3>{{ 'EXPLORE.START.HISTORY' | translate }}</h3>
+            <ul class="start__cards">
+                @for (item of history(); track item.id) {
+                    <li>
+                        <button
+                            type="button"
+                            class="start__card"
+                            [attr.data-test-id]="'explore-history-' + item.id"
+                            (click)="historySelected.emit(item)"
+                        >
+                            @if (item.imageUrl) {
+                                <img
+                                    [src]="item.imageUrl"
+                                    alt=""
+                                    loading="lazy"
+                                />
+                            } @else {
+                                <span
+                                    class="start__fallback"
+                                    aria-hidden="true"
+                                    >{{ item.title.charAt(0) }}</span
+                                >
+                            }
+                            <span class="start__title">{{ item.title }}</span>
+                            <span class="start__meta">
+                                {{
+                                    (item.kind === 'tv'
+                                        ? 'EXPLORE.KIND.TV'
+                                        : 'EXPLORE.KIND.MOVIE'
+                                    ) | translate
+                                }}
+                                @if (item.year) {
+                                    · {{ item.year }}
+                                }
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (seeds().length) {
+        <section class="start__section" data-test-id="explore-trending">
+            <h3>{{ 'EXPLORE.START.TRENDING' | translate }}</h3>
+            <ul class="start__cards">
+                @for (seed of seeds(); track seed.key) {
+                    <li>
+                        <button
+                            type="button"
+                            class="start__card"
+                            [attr.data-test-id]="'explore-seed-' + seed.key"
+                            (click)="nodeSelected.emit(seed)"
+                        >
+                            @if (seed.imageUrl) {
+                                <img
+                                    [src]="seed.imageUrl"
+                                    alt=""
+                                    loading="lazy"
+                                />
+                            } @else {
+                                <span
+                                    class="start__fallback"
+                                    aria-hidden="true"
+                                    >{{ seed.title.charAt(0) }}</span
+                                >
+                            }
+                            @if (onAir(seed); as badge) {
+                                <span
+                                    class="start__air"
+                                    [class.start__air--live]="
+                                        badge === 'EXPLORE.ON_AIR.BADGE_LIVE'
+                                    "
+                                    >{{ badge | translate }}</span
+                                >
+                            }
+                            <span class="start__title">{{ seed.title }}</span>
+                            <span class="start__meta">
+                                {{
+                                    (seed.kind === 'tv'
+                                        ? 'EXPLORE.KIND.TV'
+                                        : 'EXPLORE.KIND.MOVIE'
+                                    ) | translate
+                                }}
+                                @if (seed.year) {
+                                    · {{ seed.year }}
+                                }
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</div>

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { LABS_REGISTRY } from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from '@iptvnator/workspace/shell/util/settings-search';
 
 /**
@@ -57,6 +58,16 @@ function readTemplateRows(): TemplateRow[] {
                         /<p[^>]*>\s*\{\{\s*'(SETTINGS\.[A-Z0-9_.]+)'/
                     )?.[1] ?? null,
             });
+        });
+    }
+    // Settings → Labs renders its rows from the registry, so their anchors
+    // (`labs-<id>`) are not literal in the template.
+    for (const lab of LABS_REGISTRY) {
+        rows.push({
+            file: 'settings-labs-section.component.html',
+            id: `labs-${lab.id}`,
+            labelKey: lab.titleKey,
+            descriptionKey: lab.descriptionKey,
         });
     }
     return rows;

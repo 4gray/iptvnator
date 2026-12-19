@@ -910,11 +910,28 @@
             "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
             "EXPLORE": "Explore",
             "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
-            "EXPLORE_NEEDS": "Needs TMDB metadata. Matching against your library works in the desktop app with Xtream sources.",
             "EXPERIMENTAL": "Experimental",
             "OPEN_EXPLORE": "Open Explore",
             "OPTIONS": "Options",
-            "NOTE": "Labs settings apply at once and stay on this device."
+            "NOTE": "Labs settings apply at once and stay on this device.",
+            "NEEDS_TITLE": "For the full experience",
+            "NEEDS_READY": "{{ready}} of {{total}} ready",
+            "NEED_READY": "Ready",
+            "NEED_REQUIRED": "Required",
+            "NEED_RECOMMENDED": "Recommended",
+            "NEED_SET_UP": "Set up",
+            "REQ": {
+                "TMDB": "TMDB metadata turned on",
+                "TMDB_HINT": "All connections (cast, directors, similar titles) come from TMDB. Explore does not open without it.",
+                "TMDB_KEY": "Your own TMDB API key",
+                "TMDB_KEY_HINT": "Some builds ship without a bundled key and need yours. Your own free key also avoids the shared rate limits.",
+                "DESKTOP": "Desktop app",
+                "DESKTOP_HINT": "Only the desktop app can check your library and the TV guide. In the browser the map shows connections only.",
+                "XTREAM": "An Xtream source",
+                "XTREAM_HINT": "Titles from Xtream sources get the “in your sources” mark and open or play right from the map.",
+                "EPG": "A TV guide (XMLTV EPG)",
+                "EPG_HINT": "With a guide loaded, Explore shows what from the map is on air now or soon and takes you to the channel."
+            }
         },
         "EXPLORE": {
             "TITLE": "Explore",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Nothing to explore here",
         "NOT_FOUND_DESCRIPTION": "TMDB has no entry for this title, so there are no connections to show.",
         "START_TITLE": "Where to start",
-        "START_DESCRIPTION": "Pick a title from this week's trending, or choose Explore connections in the menu of any movie.",
+        "START_DESCRIPTION": "Search for a movie, series or person, continue from what you watched, or pick from this week’s trending.",
         "PERSON_AVAILABLE": "{{count}} of these titles are in your sources",
         "IN_SOURCE": "In {{source}}",
         "OPEN": "Open",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "Watch {{title}} on {{channel}}",
             "BADGE_LIVE": "On air now",
             "BADGE_SOON": "On TV soon"
+        },
+        "HOME": "Explore start",
+        "SEARCH": {
+            "LABEL": "Search movies, series and people",
+            "PLACEHOLDER": "Movie, series or person",
+            "CLEAR": "Clear search",
+            "EMPTY": "Nothing found"
+        },
+        "START": {
+            "HISTORY": "Continue from what you watched",
+            "TRENDING": "Trending this week"
+        },
+        "FILTER": {
+            "LABEL": "Show on the map",
+            "ALL": "All",
+            "PEOPLE": "People",
+            "TITLES": "Titles",
+            "AVAILABLE": "In my sources",
+            "ON_AIR": "On air"
+        },
+        "LEGEND": {
+            "LABEL": "Map legend",
+            "PERSON": "Person",
+            "TITLE": "Movie or series",
+            "AVAILABLE": "In your sources",
+            "ON_AIR": "On air now or soon"
         }
     }
 }

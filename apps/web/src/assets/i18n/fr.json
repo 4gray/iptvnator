@@ -910,11 +910,28 @@
             "DESCRIPTION": "Des fonctions que nous testons encore. Elles restent désactivées jusqu’à ce que vous les activiez et peuvent changer ou disparaître.",
             "EXPLORE": "Explorer",
             "EXPLORE_DESCRIPTION": "Une carte des liens entre films, séries et personnes, avec ce que vos sources proposent. Partez de n’importe quel titre et suivez acteurs, réalisateurs et titres similaires.",
-            "EXPLORE_NEEDS": "Nécessite les métadonnées TMDB. La correspondance avec votre bibliothèque fonctionne dans l’application de bureau avec des sources Xtream.",
             "EXPERIMENTAL": "Expérimental",
             "OPEN_EXPLORE": "Ouvrir Explorer",
             "OPTIONS": "Réglages",
-            "NOTE": "Les réglages du labo s’appliquent immédiatement et restent sur cet appareil."
+            "NOTE": "Les réglages du labo s’appliquent immédiatement et restent sur cet appareil.",
+            "NEEDS_TITLE": "Pour en profiter pleinement",
+            "NEEDS_READY": "{{ready}} sur {{total}} prêts",
+            "NEED_READY": "Prêt",
+            "NEED_REQUIRED": "Obligatoire",
+            "NEED_RECOMMENDED": "Recommandé",
+            "NEED_SET_UP": "Configurer",
+            "REQ": {
+                "TMDB": "Métadonnées TMDB activées",
+                "TMDB_HINT": "Tous les liens (acteurs, réalisateurs, titres similaires) viennent de TMDB. Sans elles, Explorer ne s’ouvre pas.",
+                "TMDB_KEY": "Votre propre clé API TMDB",
+                "TMDB_KEY_HINT": "Certaines versions n’incluent pas de clé et ont besoin de la vôtre. Votre clé gratuite évite aussi les limites partagées.",
+                "DESKTOP": "Application de bureau",
+                "DESKTOP_HINT": "Seule l’application de bureau peut comparer avec votre bibliothèque et le guide TV. Dans le navigateur, la carte ne montre que les liens.",
+                "XTREAM": "Une source Xtream",
+                "XTREAM_HINT": "Les titres des sources Xtream reçoivent la marque « dans vos sources » et s’ouvrent ou se lancent depuis la carte.",
+                "EPG": "Un guide TV (EPG XMLTV)",
+                "EPG_HINT": "Avec un guide chargé, Explorer montre ce qui passe à l’antenne maintenant ou bientôt et vous mène à la chaîne."
+            }
         },
         "EXPLORE": {
             "TITLE": "Explorer",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Rien à explorer ici",
         "NOT_FOUND_DESCRIPTION": "TMDB n’a pas de fiche pour ce titre, il n’y a donc aucun lien à afficher.",
         "START_TITLE": "Par où commencer",
-        "START_DESCRIPTION": "Choisissez un titre parmi les tendances de la semaine ou « Explorer les liens » dans le menu d’un film.",
+        "START_DESCRIPTION": "Recherchez un film, une série ou une personne, repartez de ce que vous avez regardé ou choisissez parmi les tendances de la semaine.",
         "PERSON_AVAILABLE": "{{count}} de ces titres sont dans vos sources",
         "IN_SOURCE": "Dans {{source}}",
         "OPEN": "Ouvrir",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "Regarder {{title}} sur {{channel}}",
             "BADGE_LIVE": "En direct",
             "BADGE_SOON": "Bientôt à la télé"
+        },
+        "HOME": "Accueil d’Explorer",
+        "SEARCH": {
+            "LABEL": "Rechercher des films, séries et personnes",
+            "PLACEHOLDER": "Film, série ou personne",
+            "CLEAR": "Effacer la recherche",
+            "EMPTY": "Aucun résultat"
+        },
+        "START": {
+            "HISTORY": "Reprendre à partir de ce que vous avez regardé",
+            "TRENDING": "Tendances de la semaine"
+        },
+        "FILTER": {
+            "LABEL": "Afficher sur la carte",
+            "ALL": "Tout",
+            "PEOPLE": "Personnes",
+            "TITLES": "Titres",
+            "AVAILABLE": "Dans mes sources",
+            "ON_AIR": "À l’antenne"
+        },
+        "LEGEND": {
+            "LABEL": "Légende de la carte",
+            "PERSON": "Personne",
+            "TITLE": "Film ou série",
+            "AVAILABLE": "Dans vos sources",
+            "ON_AIR": "À l’antenne maintenant ou bientôt"
         }
     }
 }

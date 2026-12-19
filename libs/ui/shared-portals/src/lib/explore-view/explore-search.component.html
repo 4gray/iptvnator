@@ -1,0 +1,99 @@
+<div class="search" [class.search--open]="showPopup()">
+    <mat-icon class="search__icon" aria-hidden="true">search</mat-icon>
+    <input
+        #field
+        class="search__field"
+        type="search"
+        role="combobox"
+        autocomplete="off"
+        spellcheck="false"
+        data-test-id="explore-search"
+        [attr.aria-label]="'EXPLORE.SEARCH.LABEL' | translate"
+        [attr.aria-expanded]="showPopup()"
+        [attr.aria-controls]="listId"
+        [attr.aria-activedescendant]="
+            showPopup() && results().length ? listId + '-' + active() : null
+        "
+        [placeholder]="'EXPLORE.SEARCH.PLACEHOLDER' | translate"
+        [value]="query()"
+        (input)="onInput(field.value)"
+        (keydown)="onKey($event)"
+        (focus)="open.set(true)"
+        (blur)="onBlur()"
+    />
+    @if (searching()) {
+        <mat-spinner class="search__busy" diameter="16" />
+    } @else if (query()) {
+        <button
+            type="button"
+            class="search__clear"
+            [attr.aria-label]="'EXPLORE.SEARCH.CLEAR' | translate"
+            (click)="clear()"
+        >
+            <mat-icon aria-hidden="true">close</mat-icon>
+        </button>
+    } @else {
+        <kbd class="search__hint" aria-hidden="true">/</kbd>
+    }
+
+    @if (showPopup()) {
+        <ul
+            class="search__list"
+            role="listbox"
+            [id]="listId"
+            data-test-id="explore-search-results"
+        >
+            @for (node of results(); track node.key; let index = $index) {
+                <li
+                    class="search__option"
+                    role="option"
+                    [id]="listId + '-' + index"
+                    [class.search__option--active]="index === active()"
+                    [attr.aria-selected]="index === active()"
+                    [attr.data-test-id]="'explore-search-result-' + node.key"
+                    (mousedown)="$event.preventDefault()"
+                    tabindex="-1"
+                    (click)="pick(node)"
+                    (keydown.enter)="pick(node)"
+                    (mouseenter)="active.set(index)"
+                >
+                    @if (node.imageUrl) {
+                        <img
+                            class="search__thumb"
+                            [class.search__thumb--person]="
+                                node.kind === 'person'
+                            "
+                            [src]="node.imageUrl"
+                            alt=""
+                            loading="lazy"
+                        />
+                    } @else {
+                        <span
+                            class="search__thumb search__thumb--empty"
+                            [class.search__thumb--person]="
+                                node.kind === 'person'
+                            "
+                            aria-hidden="true"
+                            >{{ node.title.charAt(0) }}</span
+                        >
+                    }
+                    <span class="search__text">
+                        <span class="search__title">{{ node.title }}</span>
+                        <span class="search__meta">
+                            {{ kindKey(node) | translate }}
+                            @if (node.year) {
+                                · {{ node.year }}
+                            }
+                        </span>
+                    </span>
+                </li>
+            } @empty {
+                @if (!searching()) {
+                    <li class="search__empty" role="presentation">
+                        {{ 'EXPLORE.SEARCH.EMPTY' | translate }}
+                    </li>
+                }
+            }
+        </ul>
+    }
+</div>

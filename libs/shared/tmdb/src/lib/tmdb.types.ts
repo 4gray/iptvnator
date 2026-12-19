@@ -213,6 +213,15 @@ export interface TmdbPersonCredit {
     popularity?: number;
 }
 
+/** One `/search/person` hit. */
+export interface TmdbPersonSearchResult {
+    id: number;
+    name?: string;
+    profile_path?: string | null;
+    known_for_department?: string;
+    popularity?: number;
+}
+
 export interface TmdbPersonDetails {
     id: number;
     name?: string;

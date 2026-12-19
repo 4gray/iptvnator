@@ -21,6 +21,7 @@ import {
     ExploreGraphService,
     ExploreNode,
     exploreNodeKey,
+    ExploreStartItem,
     nextExploreTrail,
     parseExploreNodeKey,
     parseExploreTrail,
@@ -37,6 +38,7 @@ import {
     ExploreViewComponent,
     ExploreViewState,
 } from '@iptvnator/ui/shared-portals';
+import { injectExploreStartFeed } from './explore-route-start';
 
 /** Titles fetched per ring when only available ones are kept. */
 const AVAILABLE_ONLY_POOL = 40;
@@ -61,6 +63,12 @@ const SEED_COUNT = 18;
         [isMatching]="isMatching()"
         [airings]="airings()"
         [nowMs]="nowMs()"
+        [history]="feed.history()"
+        [searchResults]="feed.searchResults()"
+        [searching]="feed.searching()"
+        (searchChanged)="feed.search($event)"
+        (historySelected)="selectHistory($event)"
+        (homeClicked)="goHome()"
         (nodeSelected)="select($event)"
         (trailSelected)="selectKey($event)"
         (matchOpened)="open($event)"
@@ -74,6 +82,7 @@ const SEED_COUNT = 18;
 })
 export class ExploreRouteComponent {
     readonly explore = inject(ExploreGraphService);
+    readonly feed = injectExploreStartFeed();
     private readonly onAir = inject(ExploreAiringsService);
     private readonly tmdb = inject(TmdbEnrichmentService);
     private readonly settings = inject(SettingsStore);
@@ -144,6 +153,29 @@ export class ExploreRouteComponent {
                 node: key,
                 path: nextExploreTrail(this.trailKeys(), key).join(','),
             },
+        });
+    }
+
+    /** A watched title: by TMDB id when known, else resolved by name. */
+    selectHistory(item: ExploreStartItem): void {
+        if (item.tmdbId) {
+            this.selectKey(exploreNodeKey(item.kind, item.tmdbId));
+            return;
+        }
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: {
+                kind: item.kind,
+                title: item.title,
+                year: item.year ?? undefined,
+            },
+        });
+    }
+
+    goHome(): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: {},
         });
     }
 

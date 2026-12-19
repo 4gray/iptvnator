@@ -910,11 +910,28 @@
             "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
-            "EXPLORE_NEEDS": "需要 TMDB 中繼資料。與媒體庫的比對僅在使用 Xtream 來源的桌面應用程式中可用。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",
-            "NOTE": "實驗室設定立即生效，並儲存在此裝置上。"
+            "NOTE": "實驗室設定立即生效，並儲存在此裝置上。",
+            "NEEDS_TITLE": "獲得完整體驗",
+            "NEEDS_READY": "{{total}} 項中 {{ready}} 項已就緒",
+            "NEED_READY": "已就緒",
+            "NEED_REQUIRED": "必要",
+            "NEED_RECOMMENDED": "建議",
+            "NEED_SET_UP": "前往設定",
+            "REQ": {
+                "TMDB": "已開啟 TMDB 中繼資料",
+                "TMDB_HINT": "所有關聯（演員、導演、相似作品）都來自 TMDB。未開啟時無法開啟探索。",
+                "TMDB_KEY": "自己的 TMDB API 金鑰",
+                "TMDB_KEY_HINT": "部分版本未內建金鑰，需要使用你自己的。免費的自有金鑰還能避開共用限額。",
+                "DESKTOP": "桌面應用程式",
+                "DESKTOP_HINT": "只有桌面應用程式能與你的片庫和節目表比對。在瀏覽器中地圖只顯示關聯。",
+                "XTREAM": "Xtream 來源",
+                "XTREAM_HINT": "Xtream 來源中的作品會帶有「來源中已有」標記，可直接從地圖開啟或播放。",
+                "EPG": "節目表（XMLTV EPG）",
+                "EPG_HINT": "載入節目表後，探索會顯示地圖中正在或即將播出的內容，並帶你前往頻道。"
+            }
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "這裡沒有可探索的內容",
         "NOT_FOUND_DESCRIPTION": "TMDB 中沒有這部作品的條目，因此無法顯示關聯。",
         "START_TITLE": "從哪裡開始",
-        "START_DESCRIPTION": "從本週熱門中選擇一部作品，或在任一電影的選單中選擇「探索關聯」。",
+        "START_DESCRIPTION": "搜尋電影、影集或人物，從看過的內容繼續，或從本週熱門中選擇。",
         "PERSON_AVAILABLE": "其中 {{count}} 部在你的來源中",
         "IN_SOURCE": "在 {{source}} 中",
         "OPEN": "開啟",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
             "BADGE_LIVE": "現正播出",
             "BADGE_SOON": "即將播出"
+        },
+        "HOME": "探索起點",
+        "SEARCH": {
+            "LABEL": "搜尋電影、影集和人物",
+            "PLACEHOLDER": "電影、影集或人物",
+            "CLEAR": "清除搜尋",
+            "EMPTY": "找不到結果"
+        },
+        "START": {
+            "HISTORY": "從看過的內容繼續",
+            "TRENDING": "本週熱門"
+        },
+        "FILTER": {
+            "LABEL": "在地圖上顯示",
+            "ALL": "全部",
+            "PEOPLE": "人物",
+            "TITLES": "作品",
+            "AVAILABLE": "我的來源中有",
+            "ON_AIR": "播出中"
+        },
+        "LEGEND": {
+            "LABEL": "地圖圖例",
+            "PERSON": "人物",
+            "TITLE": "電影或影集",
+            "AVAILABLE": "你的來源中有",
+            "ON_AIR": "正在或即將播出"
         }
     }
 }

@@ -910,11 +910,28 @@
             "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
             "EXPLORE": "탐색",
             "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
-            "EXPLORE_NEEDS": "TMDB 메타데이터가 필요합니다. 라이브러리 대조는 Xtream 소스가 있는 데스크톱 앱에서 동작합니다.",
             "EXPERIMENTAL": "실험적",
             "OPEN_EXPLORE": "탐색 열기",
             "OPTIONS": "옵션",
-            "NOTE": "실험실 설정은 바로 적용되며 이 기기에 저장됩니다."
+            "NOTE": "실험실 설정은 바로 적용되며 이 기기에 저장됩니다.",
+            "NEEDS_TITLE": "최대한 활용하려면",
+            "NEEDS_READY": "{{total}}개 중 {{ready}}개 준비됨",
+            "NEED_READY": "준비됨",
+            "NEED_REQUIRED": "필수",
+            "NEED_RECOMMENDED": "권장",
+            "NEED_SET_UP": "설정",
+            "REQ": {
+                "TMDB": "TMDB 메타데이터 켜짐",
+                "TMDB_HINT": "모든 연결(출연진, 감독, 비슷한 작품)은 TMDB에서 가져옵니다. 꺼져 있으면 탐색이 열리지 않습니다.",
+                "TMDB_KEY": "내 TMDB API 키",
+                "TMDB_KEY_HINT": "일부 빌드에는 내장 키가 없어 내 키가 필요합니다. 무료인 내 키를 쓰면 공유 제한도 피할 수 있습니다.",
+                "DESKTOP": "데스크톱 앱",
+                "DESKTOP_HINT": "라이브러리와 TV 편성표 대조는 데스크톱 앱에서만 가능합니다. 브라우저에서는 지도에 연결만 표시됩니다.",
+                "XTREAM": "Xtream 소스",
+                "XTREAM_HINT": "Xtream 소스의 작품에는 “내 소스에 있음” 표시가 붙고 지도에서 바로 열거나 재생할 수 있습니다.",
+                "EPG": "TV 편성표(XMLTV EPG)",
+                "EPG_HINT": "편성표가 로드되면 탐색이 지도의 작품 중 지금 또는 곧 방송되는 것을 보여 주고 채널로 이동합니다."
+            }
         },
         "EXPLORE": {
             "TITLE": "탐색",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "탐색할 것이 없습니다",
         "NOT_FOUND_DESCRIPTION": "TMDB에 이 작품 정보가 없어 연결을 표시할 수 없습니다.",
         "START_TITLE": "어디서 시작할까요",
-        "START_DESCRIPTION": "이번 주 인기작에서 작품을 고르거나 영화 메뉴에서 '연결 탐색'을 선택하세요.",
+        "START_DESCRIPTION": "영화, 시리즈 또는 인물을 검색하거나, 시청한 작품에서 이어가거나, 이번 주 인기작에서 골라 보세요.",
         "PERSON_AVAILABLE": "이 중 {{count}}편이 내 소스에 있습니다",
         "IN_SOURCE": "{{source}}에 있음",
         "OPEN": "열기",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "{{channel}}에서 {{title}} 시청",
             "BADGE_LIVE": "지금 방송 중",
             "BADGE_SOON": "곧 방송"
+        },
+        "HOME": "탐색 처음으로",
+        "SEARCH": {
+            "LABEL": "영화, 시리즈, 인물 검색",
+            "PLACEHOLDER": "영화, 시리즈 또는 인물",
+            "CLEAR": "검색 지우기",
+            "EMPTY": "결과 없음"
+        },
+        "START": {
+            "HISTORY": "시청한 작품에서 이어가기",
+            "TRENDING": "이번 주 인기"
+        },
+        "FILTER": {
+            "LABEL": "지도에 표시",
+            "ALL": "전체",
+            "PEOPLE": "인물",
+            "TITLES": "작품",
+            "AVAILABLE": "내 소스에 있음",
+            "ON_AIR": "방송 중"
+        },
+        "LEGEND": {
+            "LABEL": "지도 범례",
+            "PERSON": "인물",
+            "TITLE": "영화 또는 시리즈",
+            "AVAILABLE": "내 소스에 있음",
+            "ON_AIR": "지금 또는 곧 방송"
         }
     }
 }

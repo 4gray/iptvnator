@@ -1,9 +1,27 @@
 <div class="explore" data-test-id="explore-view">
     <header class="explore__bar">
+        <button
+            type="button"
+            class="explore__home"
+            data-test-id="explore-home"
+            [attr.aria-label]="'EXPLORE.HOME' | translate"
+            [title]="'EXPLORE.HOME' | translate"
+            (click)="homeClicked.emit()"
+        >
+            <mat-icon aria-hidden="true">hub</mat-icon>
+        </button>
         <h1 class="explore__title">
             {{ 'EXPLORE.TITLE' | translate }}
             <span class="explore__lab">{{ 'EXPLORE.LAB' | translate }}</span>
         </h1>
+        @if (state() !== 'tmdb-off') {
+            <app-explore-search
+                [results]="searchResults()"
+                [searching]="searching()"
+                (queryChanged)="searchChanged.emit($event)"
+                (picked)="nodeSelected.emit($event)"
+            />
+        }
         @if (trail().length) {
             <nav
                 class="explore__trail"
@@ -71,81 +89,124 @@
             />
         }
         @case ('start') {
-            <section class="explore__start" data-test-id="explore-start">
-                <h2>{{ 'EXPLORE.START_TITLE' | translate }}</h2>
-                <p>{{ 'EXPLORE.START_DESCRIPTION' | translate }}</p>
-                <ul class="explore__seeds">
-                    @for (seed of seeds(); track seed.key) {
-                        <li>
-                            <button
-                                type="button"
-                                class="explore__seed"
-                                [attr.data-test-id]="'explore-seed-' + seed.key"
-                                (click)="nodeSelected.emit(seed)"
-                            >
-                                @if (seed.imageUrl) {
-                                    <img
-                                        [src]="seed.imageUrl"
-                                        alt=""
-                                        loading="lazy"
-                                    />
-                                } @else {
-                                    <span
-                                        class="explore__seed-fallback"
-                                        aria-hidden="true"
-                                        >{{ seed.title.charAt(0) }}</span
-                                    >
-                                }
-                                @if (seedOnAir(seed); as badge) {
-                                    <span
-                                        class="explore__seed-air"
-                                        [class.explore__seed-air--live]="
-                                            badge ===
-                                            'EXPLORE.ON_AIR.BADGE_LIVE'
-                                        "
-                                        >{{ badge | translate }}</span
-                                    >
-                                }
-                                <span class="explore__seed-title">{{
-                                    seed.title
-                                }}</span>
-                                @if (seed.year) {
-                                    <span class="explore__seed-year">{{
-                                        seed.year
-                                    }}</span>
-                                }
-                            </button>
-                        </li>
-                    }
-                </ul>
-            </section>
+            <app-explore-start
+                [history]="history()"
+                [seeds]="seeds()"
+                [airings]="airings()"
+                [nowMs]="nowMs()"
+                (nodeSelected)="nodeSelected.emit($event)"
+                (historySelected)="historySelected.emit($event)"
+            />
         }
         @default {
             @if (graph(); as g) {
                 <div class="explore__body">
-                    <app-explore-map
-                        class="explore__map"
-                        [graph]="g"
-                        [availability]="availability()"
-                        [airings]="airings()"
-                        [nowMs]="nowMs()"
-                        [dimUnavailable]="canMatchLibrary()"
-                        (nodeSelected)="nodeSelected.emit($event)"
-                    />
+                    <div class="explore__stage">
+                        @if (filters().length) {
+                            <div
+                                class="explore__filters"
+                                role="group"
+                                [attr.aria-label]="
+                                    'EXPLORE.FILTER.LABEL' | translate
+                                "
+                                data-test-id="explore-filters"
+                            >
+                                @for (filter of filters(); track filter) {
+                                    <button
+                                        type="button"
+                                        class="explore__chip"
+                                        [class.explore__chip--on]="
+                                            filter === activeFilter()
+                                        "
+                                        [attr.aria-pressed]="
+                                            filter === activeFilter()
+                                        "
+                                        [attr.data-test-id]="
+                                            'explore-filter-' + filter
+                                        "
+                                        (click)="setFilter(filter)"
+                                    >
+                                        {{ filterKey(filter) | translate }}
+                                        <span class="explore__chip-count">{{
+                                            filterCounts()[filter]
+                                        }}</span>
+                                    </button>
+                                }
+                            </div>
+                        }
+                        <app-explore-map
+                            class="explore__map"
+                            [graph]="shownGraph() ?? g"
+                            [availability]="availability()"
+                            [airings]="airings()"
+                            [nowMs]="nowMs()"
+                            [dimUnavailable]="canMatchLibrary()"
+                            (nodeSelected)="nodeSelected.emit($event)"
+                        />
+                        <ul
+                            class="explore__legend"
+                            [attr.aria-label]="
+                                'EXPLORE.LEGEND.LABEL' | translate
+                            "
+                        >
+                            <li>
+                                <span
+                                    class="explore__key explore__key--person"
+                                ></span
+                                >{{ 'EXPLORE.LEGEND.PERSON' | translate }}
+                            </li>
+                            <li>
+                                <span
+                                    class="explore__key explore__key--title"
+                                ></span
+                                >{{ 'EXPLORE.LEGEND.TITLE' | translate }}
+                            </li>
+                            @if (canMatchLibrary()) {
+                                <li>
+                                    <span
+                                        class="explore__key explore__key--have"
+                                    ></span
+                                    >{{
+                                        'EXPLORE.LEGEND.AVAILABLE' | translate
+                                    }}
+                                </li>
+                            }
+                            @if (airings().size) {
+                                <li>
+                                    <span
+                                        class="explore__key explore__key--air"
+                                    ></span
+                                    >{{ 'EXPLORE.LEGEND.ON_AIR' | translate }}
+                                </li>
+                            }
+                        </ul>
+                    </div>
 
                     <aside class="explore__panel" data-test-id="explore-panel">
                         <div class="explore__centre">
-                            <span class="explore__kind">{{
-                                kindKey(g.centre) | translate
-                            }}</span>
-                            <h2>
-                                {{ g.centre.title }}
-                                @if (g.centre.year) {
-                                    <span class="explore__year">{{
-                                        g.centre.year
-                                    }}</span>
+                            <div class="explore__hero">
+                                @if (g.centre.imageUrl) {
+                                    <img
+                                        class="explore__hero-image"
+                                        [class.explore__hero-image--person]="
+                                            g.centre.kind === 'person'
+                                        "
+                                        [src]="g.centre.imageUrl"
+                                        alt=""
+                                    />
                                 }
-                            </h2>
+                                <div class="explore__hero-text">
+                                    <span class="explore__kind">{{
+                                        kindKey(g.centre) | translate
+                                    }}</span>
+                                    <h2>{{ g.centre.title }}</h2>
+                                    @if (g.centre.year) {
+                                        <span class="explore__year">{{
+                                            g.centre.year
+                                        }}</span>
+                                    }
+                                </div>
+                            </div>
                             @if (canMatchLibrary()) {
                                 @if (g.centre.kind === 'person') {
                                     <p

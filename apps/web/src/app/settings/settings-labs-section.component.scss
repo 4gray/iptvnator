@@ -42,3 +42,88 @@
 .lab-note {
     margin-top: 10px;
 }
+
+.lab-card + .lab-card {
+    margin-top: 12px;
+}
+
+// What the lab needs, each need with its live state.
+.lab-needs {
+    padding: 4px 16px 14px 66px;
+}
+
+.lab-needs__title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 6px;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+}
+
+.lab-needs__count {
+    color: var(--app-muted-color);
+    font-weight: 400;
+}
+
+.lab-needs__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lab-need {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 0;
+}
+
+.lab-need__state {
+    width: 20px;
+    height: 20px;
+    color: var(--app-muted-color);
+    font-size: 20px;
+}
+
+.lab-need--required:not(.lab-need--met) .lab-need__state {
+    color: var(--app-danger-text);
+}
+
+.lab-need--met .lab-need__state {
+    color: var(--app-status-success, var(--app-selection-color));
+}
+
+.lab-need__text {
+    display: grid;
+    gap: 1px;
+}
+
+.lab-need__label {
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.lab-need__level {
+    margin-inline-start: 6px;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-weight: 400;
+}
+
+.lab-need__hint {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}
+
+@media (max-width: 640px) {
+    .lab-needs {
+        padding-inline-start: 16px;
+    }
+}

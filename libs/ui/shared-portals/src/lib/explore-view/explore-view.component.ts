@@ -4,6 +4,7 @@ import {
     computed,
     input,
     output,
+    signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,19 +12,25 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslatePipe } from '@ngx-translate/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
 import {
-    isExploreAiringLive,
+    countExploreFilters,
+    filterExploreLinks,
+    offeredExploreFilters,
     type ExploreAiring,
     type ExploreAirings,
     type ExploreAvailability,
+    type ExploreFilter,
     type ExploreGraph,
     type ExploreLink,
     type ExploreNode,
     type ExploreRelation,
+    type ExploreStartItem,
 } from '@iptvnator/services';
 import type { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { ExploreMapComponent } from './explore-map.component';
 import { ExploreOnAirComponent } from './explore-on-air.component';
+import { ExploreSearchComponent } from './explore-search.component';
+import { ExploreStartComponent } from './explore-start.component';
 
 export type ExploreViewState =
     'start' | 'loading' | 'ready' | 'not-found' | 'error' | 'tmdb-off';
@@ -58,6 +65,8 @@ const RELATION_ORDER: readonly ExploreRelation[] = [
     imports: [
         ExploreMapComponent,
         ExploreOnAirComponent,
+        ExploreSearchComponent,
+        ExploreStartComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -80,6 +89,10 @@ export class ExploreViewComponent {
     /** "On air" airings by node key (desktop with an XMLTV schedule). */
     readonly airings = input<ExploreAirings>(new Map());
     readonly nowMs = input(0);
+    /** Recently watched titles offered on the start screen. */
+    readonly history = input<readonly ExploreStartItem[]>([]);
+    readonly searchResults = input<readonly ExploreNode[]>([]);
+    readonly searching = input(false);
 
     readonly nodeSelected = output<ExploreNode>();
     readonly matchOpened = output<CatalogTitleMatch>();
@@ -87,6 +100,43 @@ export class ExploreViewComponent {
     readonly settingsRequested = output<'tmdb' | 'explore'>();
     readonly retry = output<void>();
     readonly watch = output<ExploreAiring>();
+    readonly searchChanged = output<string>();
+    readonly historySelected = output<ExploreStartItem>();
+    /** Back to the start screen. */
+    readonly homeClicked = output<void>();
+
+    /** The chip the user picked; `activeFilter` is what actually applies. */
+    private readonly pickedFilter = signal<ExploreFilter>('all');
+    private readonly onAirKeys = computed(() => new Set(this.airings().keys()));
+    readonly filterCounts = computed(() =>
+        countExploreFilters(
+            this.graph()?.links ?? [],
+            this.availability(),
+            this.onAirKeys()
+        )
+    );
+    readonly filters = computed(() =>
+        offeredExploreFilters(this.filterCounts())
+    );
+    /** A filter that stopped narrowing (new centre) falls back to "all". */
+    readonly activeFilter = computed<ExploreFilter>(() =>
+        this.filters().includes(this.pickedFilter())
+            ? this.pickedFilter()
+            : 'all'
+    );
+    readonly shownGraph = computed<ExploreGraph | null>(() => {
+        const graph = this.graph();
+        if (!graph) return null;
+        return {
+            ...graph,
+            links: filterExploreLinks(
+                graph.links,
+                this.activeFilter(),
+                this.availability(),
+                this.onAirKeys()
+            ),
+        };
+    });
     readonly backClicked = output<void>();
 
     readonly centreMatch = computed(() => {
@@ -104,11 +154,19 @@ export class ExploreViewComponent {
             ).length
     );
 
+    /** Panel groups: within each, titles the sources have come first. */
     readonly groups = computed<ExploreLinkGroup[]>(() => {
-        const links = this.graph()?.links ?? [];
+        const links = this.shownGraph()?.links ?? [];
+        const available = this.availability();
         return RELATION_ORDER.map((relation) => ({
             relation,
-            links: links.filter((link) => link.relation === relation),
+            links: links
+                .filter((link) => link.relation === relation)
+                .sort(
+                    (a, b) =>
+                        Number(available.has(b.node.key)) -
+                        Number(available.has(a.node.key))
+                ),
         })).filter((group) => group.links.length > 0);
     });
 
@@ -124,13 +182,12 @@ export class ExploreViewComponent {
         return `EXPLORE.KIND.${node.kind.toUpperCase()}`;
     }
 
-    /** Seed card badge: on now, soon, or nothing. */
-    seedOnAir(node: ExploreNode): string | null {
-        const next = this.airings().get(node.key)?.[0];
-        if (!next) return null;
-        return isExploreAiringLive(next, this.nowMs())
-            ? 'EXPLORE.ON_AIR.BADGE_LIVE'
-            : 'EXPLORE.ON_AIR.BADGE_SOON';
+    setFilter(filter: ExploreFilter): void {
+        this.pickedFilter.set(filter);
+    }
+
+    filterKey(filter: ExploreFilter): string {
+        return `EXPLORE.FILTER.${filter.toUpperCase().replace('-', '_')}`;
     }
 
     matchFor(node: ExploreNode): CatalogTitleMatch | null {

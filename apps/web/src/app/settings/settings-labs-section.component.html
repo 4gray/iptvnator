@@ -5,56 +5,142 @@
     </header>
 
     <section class="settings-section">
-        <div class="settings-card">
-            <div
-                class="setting-item lab-item"
-                data-setting-id="labs-explore"
-                data-test-id="labs-explore"
-            >
-                <span class="lab-item__glyph" aria-hidden="true">
-                    <mat-icon>hub</mat-icon>
-                </span>
-                <div class="setting-item__meta">
-                    <h4>
-                        {{ 'SETTINGS.LABS.EXPLORE' | translate }}
-                        <span class="settings-chip settings-chip--accent">{{
-                            'SETTINGS.LABS.EXPERIMENTAL' | translate
-                        }}</span>
-                    </h4>
-                    <p>{{ 'SETTINGS.LABS.EXPLORE_DESCRIPTION' | translate }}</p>
-                    <p class="lab-item__needs">
-                        {{ 'SETTINGS.LABS.EXPLORE_NEEDS' | translate }}
-                    </p>
-                    @if (facade.labs().explore) {
-                        <div class="lab-item__actions">
-                            <a
-                                mat-flat-button
-                                routerLink="/workspace/explore"
-                                data-test-id="labs-explore-open"
-                            >
-                                {{ 'SETTINGS.LABS.OPEN_EXPLORE' | translate }}
-                            </a>
-                            <a
-                                mat-button
-                                routerLink="/workspace/settings/explore"
-                                data-test-id="labs-explore-options"
-                            >
-                                {{ 'SETTINGS.LABS.OPTIONS' | translate }}
-                            </a>
-                        </div>
-                    }
+        @for (lab of labs; track lab.id) {
+            @let on = enabled(lab);
+            <div class="settings-card lab-card" [class.lab-card--on]="on">
+                <div
+                    class="setting-item lab-item"
+                    [attr.data-setting-id]="'labs-' + lab.id"
+                    [attr.data-test-id]="'labs-' + lab.id"
+                >
+                    <span class="lab-item__glyph" aria-hidden="true">
+                        <mat-icon>{{ lab.icon }}</mat-icon>
+                    </span>
+                    <div class="setting-item__meta">
+                        <h4>
+                            {{ lab.titleKey | translate }}
+                            <span class="settings-chip settings-chip--accent">{{
+                                'SETTINGS.LABS.EXPERIMENTAL' | translate
+                            }}</span>
+                        </h4>
+                        <p>{{ lab.descriptionKey | translate }}</p>
+                        @if (on && (lab.openLink || lab.optionsSection)) {
+                            <div class="lab-item__actions">
+                                @if (lab.openLink && lab.openLabelKey) {
+                                    <a
+                                        mat-flat-button
+                                        [routerLink]="lab.openLink"
+                                        [attr.data-test-id]="
+                                            'labs-' + lab.id + '-open'
+                                        "
+                                    >
+                                        {{ lab.openLabelKey | translate }}
+                                    </a>
+                                }
+                                @if (lab.optionsSection; as section) {
+                                    <a
+                                        mat-button
+                                        [routerLink]="[
+                                            '/workspace/settings',
+                                            section,
+                                        ]"
+                                        [attr.data-test-id]="
+                                            'labs-' + lab.id + '-options'
+                                        "
+                                    >
+                                        {{
+                                            'SETTINGS.LABS.OPTIONS' | translate
+                                        }}
+                                    </a>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            [attr.data-test-id]="'labs-' + lab.id + '-toggle'"
+                            [checked]="on"
+                            [disabled]="facade.busy()"
+                            (change)="onToggle(lab, $event)"
+                            [aria-label]="lab.titleKey | translate"
+                        ></mat-slide-toggle>
+                    </div>
                 </div>
-                <div class="setting-item__control setting-item__toggle">
-                    <mat-slide-toggle
-                        data-test-id="labs-explore-toggle"
-                        [checked]="facade.labs().explore"
-                        [disabled]="facade.busy()"
-                        (change)="onToggleExplore($event)"
-                        [aria-label]="'SETTINGS.LABS.EXPLORE' | translate"
-                    ></mat-slide-toggle>
-                </div>
+
+                @if (lab.requirements.length) {
+                    <div
+                        class="lab-needs"
+                        [attr.data-test-id]="'labs-' + lab.id + '-needs'"
+                    >
+                        <h5 class="lab-needs__title">
+                            {{ 'SETTINGS.LABS.NEEDS_TITLE' | translate }}
+                            <span class="lab-needs__count">{{
+                                'SETTINGS.LABS.NEEDS_READY'
+                                    | translate
+                                        : {
+                                              ready: readyCount(lab),
+                                              total: lab.requirements.length,
+                                          }
+                            }}</span>
+                        </h5>
+                        <ul class="lab-needs__list">
+                            @for (need of lab.requirements; track need.id) {
+                                @let met = facade.requirementMet(need.id);
+                                <li
+                                    class="lab-need"
+                                    [class.lab-need--met]="met"
+                                    [class.lab-need--required]="
+                                        need.level === 'required'
+                                    "
+                                    [attr.data-test-id]="'labs-need-' + need.id"
+                                    [attr.data-met]="met"
+                                >
+                                    <mat-icon
+                                        class="lab-need__state"
+                                        aria-hidden="true"
+                                        >{{
+                                            met
+                                                ? 'check_circle'
+                                                : need.level === 'required'
+                                                  ? 'error'
+                                                  : 'radio_button_unchecked'
+                                        }}</mat-icon
+                                    >
+                                    <div class="lab-need__text">
+                                        <span class="lab-need__label">
+                                            {{ need.labelKey | translate }}
+                                            <span class="lab-need__level">{{
+                                                (met
+                                                    ? 'SETTINGS.LABS.NEED_READY'
+                                                    : need.level === 'required'
+                                                      ? 'SETTINGS.LABS.NEED_REQUIRED'
+                                                      : 'SETTINGS.LABS.NEED_RECOMMENDED'
+                                                ) | translate
+                                            }}</span>
+                                        </span>
+                                        <span class="lab-need__hint">{{
+                                            need.hintKey | translate
+                                        }}</span>
+                                    </div>
+                                    @if (!met && need.link) {
+                                        <a
+                                            mat-button
+                                            class="lab-need__link"
+                                            [routerLink]="need.link"
+                                        >
+                                            {{
+                                                'SETTINGS.LABS.NEED_SET_UP'
+                                                    | translate
+                                            }}
+                                        </a>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
             </div>
-        </div>
+        }
         <p class="settings-section__desc lab-note">
             {{ 'SETTINGS.LABS.NOTE' | translate }}
         </p>

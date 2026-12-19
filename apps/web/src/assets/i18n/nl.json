@@ -910,11 +910,28 @@
             "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
             "EXPLORE": "Verkennen",
             "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
-            "EXPLORE_NEEDS": "Vereist TMDB-metadata. Vergelijken met je bibliotheek werkt in de desktopapp met Xtream-bronnen.",
             "EXPERIMENTAL": "Experimenteel",
             "OPEN_EXPLORE": "Verkennen openen",
             "OPTIONS": "Opties",
-            "NOTE": "Lab-instellingen gelden meteen en blijven op dit apparaat."
+            "NOTE": "Lab-instellingen gelden meteen en blijven op dit apparaat.",
+            "NEEDS_TITLE": "Voor de volledige ervaring",
+            "NEEDS_READY": "{{ready}} van {{total}} gereed",
+            "NEED_READY": "Gereed",
+            "NEED_REQUIRED": "Vereist",
+            "NEED_RECOMMENDED": "Aanbevolen",
+            "NEED_SET_UP": "Instellen",
+            "REQ": {
+                "TMDB": "TMDB-metadata ingeschakeld",
+                "TMDB_HINT": "Alle verbanden (cast, regisseurs, vergelijkbare titels) komen van TMDB. Zonder opent Verkennen niet.",
+                "TMDB_KEY": "Je eigen TMDB API-sleutel",
+                "TMDB_KEY_HINT": "Sommige builds hebben geen ingebouwde sleutel en hebben de jouwe nodig. Je eigen gratis sleutel omzeilt ook de gedeelde limieten.",
+                "DESKTOP": "Desktop-app",
+                "DESKTOP_HINT": "Alleen de desktop-app kan je bibliotheek en de tv-gids vergelijken. In de browser toont de kaart alleen verbanden.",
+                "XTREAM": "Een Xtream-bron",
+                "XTREAM_HINT": "Titels uit Xtream-bronnen krijgen de markering “in je bronnen” en openen of spelen direct vanaf de kaart.",
+                "EPG": "Een tv-gids (XMLTV EPG)",
+                "EPG_HINT": "Met een geladen gids toont Verkennen wat van de kaart nu of binnenkort op tv is en brengt het je naar de zender."
+            }
         },
         "EXPLORE": {
             "TITLE": "Verkennen",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Hier valt niets te verkennen",
         "NOT_FOUND_DESCRIPTION": "TMDB heeft geen vermelding voor deze titel, dus er zijn geen verbanden.",
         "START_TITLE": "Waar te beginnen",
-        "START_DESCRIPTION": "Kies een titel uit de trends van deze week of kies ‘Verbanden verkennen’ in het menu van een film.",
+        "START_DESCRIPTION": "Zoek een film, serie of persoon, ga verder vanaf wat je hebt gekeken of kies uit de trends van deze week.",
         "PERSON_AVAILABLE": "{{count}} van deze titels staan in je bronnen",
         "IN_SOURCE": "Aanwezig in {{source}}",
         "OPEN": "Openen",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "{{title}} kijken op {{channel}}",
             "BADGE_LIVE": "Nu op tv",
             "BADGE_SOON": "Binnenkort op tv"
+        },
+        "HOME": "Begin van Verkennen",
+        "SEARCH": {
+            "LABEL": "Films, series en personen zoeken",
+            "PLACEHOLDER": "Film, serie of persoon",
+            "CLEAR": "Zoekopdracht wissen",
+            "EMPTY": "Niets gevonden"
+        },
+        "START": {
+            "HISTORY": "Ga verder vanaf wat je hebt gekeken",
+            "TRENDING": "Trending deze week"
+        },
+        "FILTER": {
+            "LABEL": "Tonen op de kaart",
+            "ALL": "Alles",
+            "PEOPLE": "Personen",
+            "TITLES": "Titels",
+            "AVAILABLE": "In mijn bronnen",
+            "ON_AIR": "Op tv"
+        },
+        "LEGEND": {
+            "LABEL": "Legenda van de kaart",
+            "PERSON": "Persoon",
+            "TITLE": "Film of serie",
+            "AVAILABLE": "In je bronnen",
+            "ON_AIR": "Nu of binnenkort op tv"
         }
     }
 }

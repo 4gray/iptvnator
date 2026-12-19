@@ -5,6 +5,7 @@ import type {
 } from '@iptvnator/shared/tmdb';
 import {
     balanceExploreLinks,
+    buildExploreSearchResults,
     buildMovieExploreGraph,
     buildPersonExploreGraph,
     buildTvExploreGraph,
@@ -149,12 +150,32 @@ describe('buildPersonExploreGraph', () => {
             biography: 'An actor and director.',
             combined_credits: {
                 cast: [
-                    { id: 20, media_type: 'movie', title: 'Small Part', vote_count: 5 },
-                    { id: 21, media_type: 'tv', name: 'Big Show', vote_count: 900 },
+                    {
+                        id: 20,
+                        media_type: 'movie',
+                        title: 'Small Part',
+                        vote_count: 5,
+                    },
+                    {
+                        id: 21,
+                        media_type: 'tv',
+                        name: 'Big Show',
+                        vote_count: 900,
+                    },
                 ],
                 crew: [
-                    { id: 22, media_type: 'movie', title: 'Her Film', job: 'Director' },
-                    { id: 23, media_type: 'movie', title: 'Edited', job: 'Editor' },
+                    {
+                        id: 22,
+                        media_type: 'movie',
+                        title: 'Her Film',
+                        job: 'Director',
+                    },
+                    {
+                        id: 23,
+                        media_type: 'movie',
+                        title: 'Edited',
+                        job: 'Editor',
+                    },
                 ],
             },
         };
@@ -171,5 +192,35 @@ describe('buildPersonExploreGraph', () => {
             ['directed', 'movie:22'],
             ['acted-in', 'movie:20'],
         ]);
+    });
+});
+
+describe('buildExploreSearchResults', () => {
+    it('merges titles and people, prefix hits first, without repeats', () => {
+        const results = buildExploreSearchResults(
+            'glass',
+            [
+                { id: 1, title: 'The Glass Harbour', popularity: 90 },
+                { id: 2, title: 'Glass Harbour', popularity: 10 },
+                { id: 2, title: 'Glass Harbour', popularity: 10 },
+            ],
+            [{ id: 3, name: 'Glasswork', popularity: 5 }],
+            [
+                {
+                    id: 4,
+                    name: 'Glass Morrow',
+                    known_for_department: 'Acting',
+                    popularity: 1,
+                },
+                { id: 5, popularity: 99 },
+            ]
+        );
+        expect(results.map((node) => node.key)).toEqual([
+            'movie:2',
+            'tv:3',
+            'person:4',
+            'movie:1',
+        ]);
+        expect(results[2].detail).toBe('Acting');
     });
 });

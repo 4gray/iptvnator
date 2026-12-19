@@ -1,0 +1,134 @@
+:host {
+    display: block;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.start {
+    display: grid;
+    gap: 28px;
+    max-width: 1280px;
+    padding: 28px 24px 48px;
+}
+
+.start__intro {
+    h2 {
+        margin: 0 0 6px;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-2xl);
+        font-weight: 600;
+    }
+
+    p {
+        max-width: 64ch;
+        margin: 0;
+        color: var(--app-muted-color);
+    }
+}
+
+.start__section h3 {
+    margin: 0 0 12px;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-lg);
+    font-weight: 600;
+}
+
+.start__cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 20px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.start__card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+
+    img,
+    .start__fallback {
+        width: 100%;
+        margin-bottom: 6px;
+        aspect-ratio: 2 / 3;
+        border-radius: var(--app-radius-md, 8px);
+        background: var(--app-widget-bg);
+        object-fit: cover;
+        transition: transform 140ms ease;
+    }
+
+    .start__fallback {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--app-muted-color);
+        font-size: var(--app-text-2xl);
+        font-weight: 600;
+    }
+
+    &:hover img,
+    &:hover .start__fallback {
+        transform: translateY(-2px);
+        outline: 2px solid var(--app-selection-color);
+        outline-offset: 2px;
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid var(--app-focus-ring);
+        outline-offset: 4px;
+        border-radius: var(--app-radius-md, 8px);
+    }
+}
+
+.start__title {
+    overflow: hidden;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.start__meta {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+// On TV in the next 48 h: a chip over the poster.
+.start__air {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-selection-color);
+    color: var(--app-content-bg);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+}
+
+.start__air--live {
+    background: var(--app-status-live);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .start__card img,
+    .start__card .start__fallback {
+        transition: none;
+    }
+
+    .start__card:hover img,
+    .start__card:hover .start__fallback {
+        transform: none;
+    }
+}

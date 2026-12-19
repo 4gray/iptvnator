@@ -910,11 +910,28 @@
             "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
             "EXPLORE": "Felfedezés",
             "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
-            "EXPLORE_NEEDS": "TMDB-metaadatok szükségesek. A könyvtárral való egyeztetés az asztali alkalmazásban, Xtream-forrásokkal működik.",
             "EXPERIMENTAL": "Kísérleti",
             "OPEN_EXPLORE": "Felfedezés megnyitása",
             "OPTIONS": "Beállítások",
-            "NOTE": "A labor beállításai azonnal érvényesek, és ezen az eszközön maradnak."
+            "NOTE": "A labor beállításai azonnal érvényesek, és ezen az eszközön maradnak.",
+            "NEEDS_TITLE": "A teljes élményhez",
+            "NEEDS_READY": "{{ready}} / {{total}} kész",
+            "NEED_READY": "Kész",
+            "NEED_REQUIRED": "Kötelező",
+            "NEED_RECOMMENDED": "Ajánlott",
+            "NEED_SET_UP": "Beállítás",
+            "REQ": {
+                "TMDB": "TMDB-metaadatok bekapcsolva",
+                "TMDB_HINT": "Minden kapcsolat (szereplők, rendezők, hasonló címek) a TMDB-ből jön. Nélküle a Felfedezés nem nyílik meg.",
+                "TMDB_KEY": "Saját TMDB API-kulcs",
+                "TMDB_KEY_HINT": "Egyes kiadásokban nincs beépített kulcs, ezekhez a sajátod kell. A saját ingyenes kulcs a közös korlátokat is elkerüli.",
+                "DESKTOP": "Asztali alkalmazás",
+                "DESKTOP_HINT": "Csak az asztali alkalmazás tudja összevetni a könyvtáraddal és a műsorújsággal. A böngészőben a térkép csak kapcsolatokat mutat.",
+                "XTREAM": "Xtream-forrás",
+                "XTREAM_HINT": "Az Xtream-források címei megkapják a „megvan a forrásaidban” jelölést, és a térképről megnyithatók vagy lejátszhatók.",
+                "EPG": "Műsorújság (XMLTV EPG)",
+                "EPG_HINT": "Betöltött műsorújsággal a Felfedezés megmutatja, mi megy a térképről most vagy hamarosan, és a csatornára visz."
+            }
         },
         "EXPLORE": {
             "TITLE": "Felfedezés",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "Itt nincs mit felfedezni",
         "NOT_FOUND_DESCRIPTION": "A TMDB-ben nincs bejegyzés erről a címről, így nincs megjeleníthető kapcsolat.",
         "START_TITLE": "Hol kezdjük",
-        "START_DESCRIPTION": "Válassz egy címet a heti népszerűek közül, vagy használd a „Kapcsolatok felfedezése” menüpontot bármelyik filmnél.",
+        "START_DESCRIPTION": "Keress filmet, sorozatot vagy személyt, folytasd onnan, amit néztél, vagy válassz a hét felkapottjai közül.",
         "PERSON_AVAILABLE": "Ezek közül {{count}} cím megvan a forrásaidban",
         "IN_SOURCE": "Itt: {{source}}",
         "OPEN": "Megnyitás",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "{{title}} megnézése: {{channel}}",
             "BADGE_LIVE": "Most adásban",
             "BADGE_SOON": "Hamarosan a tévében"
+        },
+        "HOME": "A Felfedezés eleje",
+        "SEARCH": {
+            "LABEL": "Filmek, sorozatok és személyek keresése",
+            "PLACEHOLDER": "Film, sorozat vagy személy",
+            "CLEAR": "Keresés törlése",
+            "EMPTY": "Nincs találat"
+        },
+        "START": {
+            "HISTORY": "Folytasd onnan, amit néztél",
+            "TRENDING": "Felkapott a héten"
+        },
+        "FILTER": {
+            "LABEL": "Megjelenítés a térképen",
+            "ALL": "Mind",
+            "PEOPLE": "Személyek",
+            "TITLES": "Címek",
+            "AVAILABLE": "A forrásaimban",
+            "ON_AIR": "Adásban"
+        },
+        "LEGEND": {
+            "LABEL": "Térképjelmagyarázat",
+            "PERSON": "Személy",
+            "TITLE": "Film vagy sorozat",
+            "AVAILABLE": "A forrásaidban",
+            "ON_AIR": "Most vagy hamarosan adásban"
         }
     }
 }

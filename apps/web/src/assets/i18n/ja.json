@@ -910,11 +910,28 @@
             "DESCRIPTION": "試験中の機能です。オンにするまでオフのままで、変更や廃止の可能性があります。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "映画・シリーズ・人物のつながりを、あなたのソースにあるものと合わせて示すマップです。好きな作品から始めて、出演者・監督・似た作品をたどれます。",
-            "EXPLORE_NEEDS": "TMDB メタデータが必要です。ライブラリとの照合は Xtream ソースを使うデスクトップアプリで動作します。",
             "EXPERIMENTAL": "試験運用",
             "OPEN_EXPLORE": "探索を開く",
             "OPTIONS": "オプション",
-            "NOTE": "ラボの設定はすぐに反映され、このデバイスに保存されます。"
+            "NOTE": "ラボの設定はすぐに反映され、このデバイスに保存されます。",
+            "NEEDS_TITLE": "フルに使うには",
+            "NEEDS_READY": "{{total}}件中{{ready}}件が準備完了",
+            "NEED_READY": "準備完了",
+            "NEED_REQUIRED": "必須",
+            "NEED_RECOMMENDED": "推奨",
+            "NEED_SET_UP": "設定する",
+            "REQ": {
+                "TMDB": "TMDBメタデータがオン",
+                "TMDB_HINT": "すべてのつながり（出演者、監督、類似作品）はTMDBから取得します。オフだと探索は開けません。",
+                "TMDB_KEY": "自分のTMDB APIキー",
+                "TMDB_KEY_HINT": "キーを同梱しないビルドでは自分のキーが必要です。無料の自分のキーなら共有の制限も避けられます。",
+                "DESKTOP": "デスクトップアプリ",
+                "DESKTOP_HINT": "ライブラリや番組表との照合はデスクトップアプリだけで行えます。ブラウザではマップにつながりだけが表示されます。",
+                "XTREAM": "Xtreamソース",
+                "XTREAM_HINT": "Xtreamソースの作品には「ソースにあり」の印が付き、マップから直接開いたり再生したりできます。",
+                "EPG": "番組表（XMLTV EPG）",
+                "EPG_HINT": "番組表を読み込むと、マップ上の作品のうち放送中やまもなく放送のものを表示し、チャンネルへ移動できます。"
+            }
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2958,7 +2975,7 @@
         "NOT_FOUND": "ここには探索するものがありません",
         "NOT_FOUND_DESCRIPTION": "TMDB にこの作品の情報がないため、つながりを表示できません。",
         "START_TITLE": "どこから始める？",
-        "START_DESCRIPTION": "今週のトレンドから作品を選ぶか、映画のメニューで「つながりを探索」を選んでください。",
+        "START_DESCRIPTION": "映画、シリーズ、人物を検索するか、視聴した作品から続けるか、今週のトレンドから選んでください。",
         "PERSON_AVAILABLE": "このうち {{count}} 作品があなたのソースにあります",
         "IN_SOURCE": "{{source}} にあり",
         "OPEN": "開く",
@@ -2990,6 +3007,32 @@
             "WATCH_ON": "{{channel}}で{{title}}を視聴",
             "BADGE_LIVE": "放送中",
             "BADGE_SOON": "近日放送"
+        },
+        "HOME": "探索の最初へ",
+        "SEARCH": {
+            "LABEL": "映画、シリーズ、人物を検索",
+            "PLACEHOLDER": "映画、シリーズ、人物",
+            "CLEAR": "検索をクリア",
+            "EMPTY": "見つかりませんでした"
+        },
+        "START": {
+            "HISTORY": "視聴した作品から続ける",
+            "TRENDING": "今週のトレンド"
+        },
+        "FILTER": {
+            "LABEL": "マップに表示",
+            "ALL": "すべて",
+            "PEOPLE": "人物",
+            "TITLES": "作品",
+            "AVAILABLE": "自分のソースにあり",
+            "ON_AIR": "放送中"
+        },
+        "LEGEND": {
+            "LABEL": "マップの凡例",
+            "PERSON": "人物",
+            "TITLE": "映画またはシリーズ",
+            "AVAILABLE": "ソースにあり",
+            "ON_AIR": "放送中またはまもなく放送"
         }
     }
 }
