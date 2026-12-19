@@ -1685,7 +1685,7 @@
             "SAVE": "Save",
             "SAVE_FAILED": "Failed to save category visibility"
         },
-        "GLOBAL_SEARCH_SUMMARY": "Found {{count}} items across {{playlists}} sources"
+        "GLOBAL_SEARCH_SUMMARY": "Results: {{count}} · Sources: {{playlists}}"
     },
     "PORTALS": {
         "CATALOG_LOAD_ERROR": {
@@ -1834,6 +1834,9 @@
             "INITIAL_TITLE": "Search for content",
             "INITIAL_DESCRIPTION": "Enter at least 3 characters to search across live TV, movies and series.",
             "RESULTS_FOUND": "Found {{count}} results",
+            "RESULTS_FOUND_ONE": "Found 1 result",
+            "WIDEN_ALL_TYPES": "Search live TV, movies and series",
+            "WIDEN_HIDDEN": "Include hidden categories",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
             "GROUP_BY_PLAYLIST": "Group results by source",
             "VISIBLE_CATEGORIES_ONLY": "Visible categories only",

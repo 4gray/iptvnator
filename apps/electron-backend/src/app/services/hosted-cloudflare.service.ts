@@ -39,6 +39,16 @@ function secureStorageAvailable(): boolean {
             safeStorage.getSelectedStorageBackend() !== 'basic_text')
     );
 }
+/**
+ * What the status reports. Reading it must not reach for the OS keychain:
+ * on macOS `isEncryptionAvailable()` fetches the app's Safe Storage key and
+ * can raise a system prompt when Settings merely opens. Protected storage
+ * can only be missing on Linux, so only Linux asks; saving or reading a
+ * token still checks for real.
+ */
+function statusSecureStorage(): boolean {
+    return process.platform !== 'linux' || secureStorageAvailable();
+}
 function status(): HostedCloudflareStatus {
     return {
         state:
@@ -46,7 +56,7 @@ function status(): HostedCloudflareStatus {
                 ? 'unavailable'
                 : phase,
         savedToken: existsSync(credential()),
-        secureStorage: secureStorageAvailable(),
+        secureStorage: statusSecureStorage(),
     };
 }
 function saveToken(token: string): void {
