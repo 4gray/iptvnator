@@ -119,9 +119,9 @@ outside the desktop release resolver.
 
 After the Astro build, the Pages workflow runs
 `node tools/release/webos-repository.mjs` on Ubuntu with authenticated
-`gh`, `ar` and `tar`. It adds the [Stable catalog](https://4gray.github.io/iptvnator/webos/repo.json),
-icon and verified release IPK to `dist/apps/website/webos/`. Ordinary offline
-site builds skip this network step. See the
+`gh`, `ar` and `tar`. It adds the [Stable catalog](https://4gray.github.io/iptvnator/webos/repo.json)
+and icon to `dist/apps/website/webos/`. The catalog links to the verified IPK
+on GitHub Releases. Offline site builds skip this network step. See the
 [release pipeline](../../docs/architecture/release-pipeline.md#stable-homebrew-channel-repository)
 for triggers and retries.
 

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const repository = '4gray/iptvnator';
@@ -27,17 +28,25 @@ export function stablePackage(release) {
     };
 }
 
+function readPayload(bytes) {
+    const temp = mkdtempSync(join(tmpdir(), 'webos-ipk-'));
+    try {
+        const path = join(temp, 'app.ipk');
+        writeFileSync(path, bytes);
+        return execFileSync('ar', ['p', path, 'data.tar.gz'], {
+            maxBuffer: 32 * 1024 * 1024,
+        });
+    } finally {
+        rmSync(temp, { recursive: true, force: true });
+    }
+}
+
 // Read only known files from the published IPK. The site checkout may
 // already have a different version, icon or title.
 export function buildRepository(pkg, bytes, output) {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     assert.equal('sha256:' + sha256, pkg.digest, 'IPK checksum mismatch');
-    mkdirSync(output, { recursive: true });
-    const path = join(output, pkg.name);
-    writeFileSync(path, bytes);
-    const data = execFileSync('ar', ['p', path, 'data.tar.gz'], {
-        maxBuffer: 32 * 1024 * 1024,
-    });
+    const data = readPayload(bytes);
     const read = (file) =>
         execFileSync(
             'tar',
@@ -57,24 +66,27 @@ export function buildRepository(pkg, bytes, output) {
         pkg.version === '0.26.0' ? '0.1.25' : pkg.version,
         'Unexpected TV version'
     );
-    const iconName = `icon-${pkg.version}.png`;
+    mkdirSync(output, { recursive: true });
+    const iconName = 'icon.png';
     writeFileSync(join(output, iconName), read(icon));
     const iconUri = `${base}/${iconName}`;
+    const shortDescription = `IPTVnator TV · Stable v${pkg.version}`;
     const manifest = {
         id,
         title,
         version,
         type,
         iconUri,
-        appDescription: `IPTVnator TV · Stable v${pkg.version}`,
+        appDescription: shortDescription,
         sourceUrl,
         rootRequired: false,
-        ipkUrl: `${base}/${pkg.name}`,
+        // Cached catalogs must keep working across Pages deployments.
+        ipkUrl: pkg.url,
         ipkHash: { sha256 },
     };
     const catalog = {
         paging: { page: 1, count: 1, maxPage: 1, itemsTotal: 1 },
-        packages: [{ id, title, iconUri, manifest }],
+        packages: [{ id, title, shortDescription, iconUri, manifest }],
     };
     writeFileSync(
         join(output, 'repo.json'),

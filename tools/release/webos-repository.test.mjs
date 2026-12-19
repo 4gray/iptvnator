@@ -50,7 +50,7 @@ test('only a published stable tag with its matching uploaded IPK is eligible', (
 });
 
 test(
-    'Pages serves the exact IPK and advertises its real version, icon and digest',
+    'Pages links to the versioned release IPK with its real version, icon and digest',
     { skip: process.platform === 'win32' },
     (t) => {
         const root = mkdtempSync(join(tmpdir(), 'webos-repo-'));
@@ -75,7 +75,9 @@ test(
                 })
             );
             execFileSync('tar', ['-czf', 'data.tar.gz', 'usr'], { cwd: root });
-            execFileSync('ar', ['rcS', 'app.ipk', 'data.tar.gz'], { cwd: root });
+            execFileSync('ar', ['rcS', 'app.ipk', 'data.tar.gz'], {
+                cwd: root,
+            });
             const bytes = readFileSync(join(root, 'app.ipk'));
             const pkg = stablePackage(release(version, bytes));
             buildRepository(pkg, bytes, output);
@@ -83,7 +85,8 @@ test(
                 readFileSync(join(output, 'repo.json'), 'utf8')
             );
             assert.equal(paging.itemsTotal, 1);
-            const [{ manifest }] = packages;
+            const [{ manifest, shortDescription }] = packages;
+            assert.equal(shortDescription, `IPTVnator TV · Stable v${version}`);
             assert.equal(manifest.id, id);
             assert.equal(manifest.title, 'Synthetic TV');
             assert.equal(manifest.version, tv);
@@ -91,11 +94,14 @@ test(
             assert.equal(manifest.ipkHash.sha256, pkg.digest.slice(7));
             assert.equal(
                 manifest.ipkUrl,
-                `https://4gray.github.io/iptvnator/webos/${pkg.name}`
+                `https://github.com/4gray/iptvnator/releases/download/v${version}/${pkg.name}`
             );
-            assert.deepEqual(readFileSync(join(output, pkg.name)), bytes);
             assert.equal(
-                readFileSync(join(output, `icon-${version}.png`), 'utf8'),
+                manifest.iconUri,
+                'https://4gray.github.io/iptvnator/webos/icon.png'
+            );
+            assert.equal(
+                readFileSync(join(output, 'icon.png'), 'utf8'),
                 'synthetic icon'
             );
             const mismatch = stablePackage(release('1.2.4', bytes));

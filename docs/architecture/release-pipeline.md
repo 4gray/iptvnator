@@ -755,7 +755,8 @@ after the cached website build. It follows GitHub's latest published stable
 release so re-running an older workflow cannot select an old tag.
 
 `tools/release/webos-repository.mjs` checks the release asset's SHA-256 and
-reads the icon and app metadata from the IPK. The catalog advertises the
+reads the icon and app metadata from the IPK. The versioned GitHub Releases
+link keeps cached catalogs usable after a site deployment. The catalog advertises the
 installed version (0.1.25 for the historical v0.26.0 IPK, the release version
 thereafter). Missing or mismatched assets stop deployment before upload and
 leave the live site intact. Check the Pages run after publication. To retry,
