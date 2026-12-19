@@ -109,6 +109,8 @@ export async function changeSourceLibrary(
         if (selectionSnapshot() !== snapshot)
             throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
     };
+    const selected = sourceConnection();
+    let refusal: number | undefined;
     const result = await verifyLibrary(
         change,
         () => {
@@ -135,23 +137,33 @@ export async function changeSourceLibrary(
                         : {}),
                 }
             );
-            return {
-                status: response.status,
-                body: response.ok
-                    ? await response.json().catch(() => null)
-                    : undefined,
-            };
+            const { status } = response;
+            if (status === 401 || status === 403) refusal = status;
+            else if (!connection && status !== 200 && status < 500)
+                refusal = 409;
+            if (status !== 200) return { status };
+            const body = await response.json().catch((error) => {
+                if (error instanceof SyntaxError) return null;
+                throw error;
+            });
+            return { status, body };
         }
     ).catch((error) => {
-        if (sourceConnection()?.apiUrl === change.apiUrl) {
+        if (
+            selected?.apiUrl === change.apiUrl &&
+            selected === sourceConnection()
+        ) {
             const key = error instanceof Error ? error.message : '';
-            if (key === 'SOURCE_SYNC.LOCKED') rejectSourceInstance(401);
+            if (refusal) rejectSourceInstance(refusal, selected);
             else if (
                 key === 'SOURCE_SYNC.SAVED_INSTANCE_CHANGED' ||
                 key === 'SOURCE_SYNC.INCOMPATIBLE'
             )
-                rejectSourceInstance(409);
-            else if (key !== 'SOURCE_SYNC.SELECTION_CHANGED')
+                rejectSourceInstance(409, selected);
+            else if (
+                key !== 'SOURCE_SYNC.SELECTION_CHANGED' &&
+                key !== 'SOURCE_SYNC.LOCKED'
+            )
                 invalidateSourceVerification();
         }
         throw error;

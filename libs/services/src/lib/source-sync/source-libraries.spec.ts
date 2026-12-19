@@ -280,6 +280,72 @@ describe('saved browser libraries', () => {
         expect(sourceVerificationRefusal()).toBe(401);
     });
 
+    it.each([400, 401, 403, 404, 429, 503])(
+        'distinguishes HTTP %i discovery refusals from outages',
+        async (status) => {
+            await prepareSourceConnection();
+            verifySourceInstance(await instance('a').json());
+            fetchServer.mockResolvedValueOnce(response(null, status));
+            await expect(
+                changeSourceLibrary({
+                    action: 'save',
+                    apiUrl: a.apiUrl,
+                    previous: a,
+                })
+            ).rejects.toThrow('SOURCE_SYNC.');
+            expect(sourceVerificationRefusal()).toBe(
+                status === 503
+                    ? undefined
+                    : [401, 403].includes(status)
+                      ? status
+                      : 409
+            );
+        }
+    );
+
+    it.each([new TypeError('interrupted'), new SyntaxError('invalid JSON')])(
+        'classifies an inventory read failure: %s',
+        async (error) => {
+            await prepareSourceConnection();
+            verifySourceInstance(await instance('a').json());
+            fetchServer
+                .mockResolvedValueOnce(instance('a'))
+                .mockResolvedValueOnce({
+                    status: 200,
+                    json: async () => {
+                        throw error;
+                    },
+                });
+            await expect(
+                changeSourceLibrary({
+                    action: 'save',
+                    apiUrl: a.apiUrl,
+                    previous: a,
+                })
+            ).rejects.toThrow();
+            expect(sourceVerificationRefusal()).toBe(
+                error instanceof SyntaxError ? 409 : undefined
+            );
+        }
+    );
+
+    it('does not revoke an existing credential on local input validation', async () => {
+        await prepareSourceConnection();
+        verifySourceInstance(await instance('a').json());
+        const epoch = sourceVerificationEpoch();
+        await expect(
+            changeSourceLibrary({
+                action: 'save',
+                apiUrl: a.apiUrl,
+                previous: a,
+                token: 'x'.repeat(8193),
+            })
+        ).rejects.toThrow('LOCKED');
+        expect(fetchServer).not.toHaveBeenCalled();
+        expect(sourceVerificationRefusal()).toBeUndefined();
+        expect(sourceVerificationEpoch()).toBe(epoch);
+    });
+
     it('does not remove a library after the confirmed selection changed in another tab', async () => {
         localStorage.setItem(LIBRARIES_KEY, JSON.stringify([a, b]));
         localStorage.setItem(CONNECTION_KEY, JSON.stringify(b));

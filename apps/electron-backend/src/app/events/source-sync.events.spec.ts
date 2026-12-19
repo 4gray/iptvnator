@@ -505,7 +505,7 @@ describe('native source transport and connection IPC', () => {
             }
         );
         jest.mocked(sourceLibraryRevision).mockReturnValueOnce(1);
-        await expect(saving).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+        await expect(saving).rejects.toThrow('SELECTION_CHANGED');
         expect(saveSourceServerConfig).not.toHaveBeenCalled();
     });
 

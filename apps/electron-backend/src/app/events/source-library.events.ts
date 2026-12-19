@@ -83,7 +83,7 @@ export function registerLibraryEvents(
                 revision !== sourceLibraryRevision() ||
                 JSON.stringify(entries) !== JSON.stringify(storedLibraries())
             )
-                throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
+                throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
         };
         const result = await verifyLibrary(
             change,
