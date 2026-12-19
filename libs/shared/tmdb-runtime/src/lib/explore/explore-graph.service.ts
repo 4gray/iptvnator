@@ -53,11 +53,21 @@ export class ExploreGraphService {
         tmdbId: number,
         limit: number
     ): Promise<ExploreGraph | null> {
+        // A failed request throws (the retry state); only a 404 is null.
         if (kind === 'person') {
-            const person = await this.tmdb.getPersonDetails(tmdbId);
+            const person = await this.tmdb.getPersonDetails(
+                tmdbId,
+                undefined,
+                true
+            );
             return person ? buildPersonExploreGraph(person, limit) : null;
         }
-        const details = await this.tmdb.getDetailsForMatch(kind, tmdbId);
+        const details = await this.tmdb.getDetailsForMatch(
+            kind,
+            tmdbId,
+            undefined,
+            true
+        );
         if (!details) return null;
         return kind === 'movie'
             ? buildMovieExploreGraph(details as TmdbMovieDetails, limit)

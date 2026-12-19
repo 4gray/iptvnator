@@ -6,7 +6,7 @@ import {
 } from './explore-graph';
 
 /** Results offered for one query. */
-export const EXPLORE_SEARCH_LIMIT = 8;
+const EXPLORE_SEARCH_LIMIT = 8;
 /** Shorter queries are not sent. */
 export const EXPLORE_SEARCH_MIN_LENGTH = 2;
 

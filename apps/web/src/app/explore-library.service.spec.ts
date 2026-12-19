@@ -122,6 +122,57 @@ describe('ExploreLibraryService', () => {
         const known = await TestBed.inject(ExploreLibraryService).load();
         expect(known.map((title) => title.uid)).toEqual(['open']);
     });
+
+    it('loads again after the lock changes, withholding relocked titles', async () => {
+        const version = signal(0);
+        let locked = false;
+        const getRecentItems = jest
+            .fn()
+            .mockResolvedValue([
+                item('open', { categoryId: 1 }),
+                item('kids', { categoryId: 9 }),
+            ]);
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: UnifiedRecentDataService,
+                    useValue: { getRecentItems },
+                },
+                {
+                    provide: UnifiedFavoritesDataService,
+                    useValue: { getFavorites: jest.fn().mockResolvedValue([]) },
+                },
+                {
+                    provide: ParentalLockService,
+                    useValue: {
+                        version,
+                        isXtreamCategoryLocked: (
+                            _: string,
+                            __: string,
+                            id: number
+                        ) => locked && id === 9,
+                        isStalkerCategoryLocked: () => false,
+                    },
+                },
+            ],
+        });
+        const service = TestBed.inject(ExploreLibraryService);
+        const uids = async () =>
+            (await service.current()).map((title) => title.uid);
+
+        expect(await uids()).toEqual(['open', 'kids']);
+        expect(await uids()).toEqual(['open', 'kids']);
+        expect(getRecentItems).toHaveBeenCalledTimes(1);
+
+        locked = true;
+        version.set(1);
+        expect(await uids()).toEqual(['open']);
+        expect(getRecentItems).toHaveBeenCalledTimes(2);
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        await uids();
+        expect(getRecentItems).toHaveBeenCalledTimes(3);
+    });
 });
 
 describe('resolveExploreStartPoints', () => {

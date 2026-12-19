@@ -28,8 +28,8 @@ export interface EpgAiringStreamRow {
     playlist_id: string;
 }
 
-export const EPG_AIRINGS_PER_QUERY = 5;
-export const EPG_AIRINGS_MAX_QUERIES = 64;
+const EPG_AIRINGS_PER_QUERY = 5;
+const EPG_AIRINGS_MAX_QUERIES = 64;
 const MAX_TITLES_PER_QUERY = 4;
 const MAX_WINDOW_MS = 72 * 60 * 60 * 1000;
 /**
@@ -39,7 +39,7 @@ const MAX_WINDOW_MS = 72 * 60 * 60 * 1000;
 const MIN_KEY_LENGTH = 3;
 
 /** The comparison key of a programme or graph title. */
-export function airingTitleKey(title: string | null | undefined): string {
+function airingTitleKey(title: string | null | undefined): string {
     return normalizeTitleKeys(title).base;
 }
 

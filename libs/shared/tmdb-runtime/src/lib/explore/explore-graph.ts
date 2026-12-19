@@ -39,7 +39,7 @@ export interface ExploreLink {
     relation: ExploreRelation;
 }
 
-export interface ExploreCentre extends ExploreNode {
+interface ExploreCentre extends ExploreNode {
     overview: string;
 }
 
@@ -54,13 +54,7 @@ export interface ExploreGraph {
 }
 
 /** Filmography rows listed (and matched) for one person. */
-export const EXPLORE_FILMOGRAPHY_LIMIT = 60;
-
-export const EXPLORE_NODE_KINDS: readonly ExploreNodeKind[] = [
-    'movie',
-    'tv',
-    'person',
-];
+const EXPLORE_FILMOGRAPHY_LIMIT = 60;
 
 export function exploreNodeKey(kind: ExploreNodeKind, tmdbId: number): string {
     return `${kind}:${tmdbId}`;
@@ -146,7 +140,7 @@ const APPEARANCE_GENRES = new Set([10763, 10764, 10767]); // News, Reality, Talk
 const SELF_CHARACTER = /^(self|himself|herself|themselves)\b/i;
 
 /** Guest spots on talk, news and reality shows, and "Self" roles. */
-export function isExploreAppearanceCredit(credit: TmdbPersonCredit): boolean {
+function isExploreAppearanceCredit(credit: TmdbPersonCredit): boolean {
     return (
         SELF_CHARACTER.test(credit.character?.trim() ?? '') ||
         (credit.genre_ids ?? []).some((id) => APPEARANCE_GENRES.has(id))

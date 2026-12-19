@@ -1,0 +1,51 @@
+import { computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { SettingsStore } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
+import {
+    normalizeLabsSettings,
+    type LabsSettings,
+} from '@iptvnator/shared/interfaces';
+import { SettingsLabsFacade } from './settings-labs.facade';
+
+describe('SettingsLabsFacade', () => {
+    it('applies a switch to the settings a retried read returned', async () => {
+        // The startup read failed, so the store holds the defaults.
+        const labs = signal<LabsSettings | undefined>(undefined);
+        const failure = signal<'load' | null>('load');
+        const saved: LabsSettings = {
+            explore: false,
+            exploreOptions: { maxLinks: 16, availableOnly: true },
+        } as LabsSettings;
+        const store = {
+            resolvedLabs: computed(() => normalizeLabsSettings(labs())),
+            storageFailure: failure,
+            loadSettings: jest.fn(async () => {
+                labs.set(saved);
+                failure.set(null);
+            }),
+            updateSettings: jest
+                .fn<Promise<void>, [{ labs: LabsSettings }]>()
+                .mockResolvedValue(undefined),
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                SettingsLabsFacade,
+                { provide: SettingsStore, useValue: store },
+                {
+                    provide: NotificationService,
+                    useValue: { error: jest.fn() },
+                },
+            ],
+        });
+
+        await TestBed.inject(SettingsLabsFacade).setEnabled('explore', true);
+
+        expect(store.updateSettings).toHaveBeenCalledWith({
+            labs: normalizeLabsSettings({ ...saved, explore: true }),
+        });
+        expect(
+            store.updateSettings.mock.calls[0][0].labs.exploreOptions
+        ).toMatchObject({ maxLinks: 16, availableOnly: true });
+    });
+});

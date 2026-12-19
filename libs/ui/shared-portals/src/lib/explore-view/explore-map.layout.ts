@@ -1,5 +1,5 @@
 /** Where the Explore map puts its centre and each linked node. */
-export interface ExploreMapPoint {
+interface ExploreMapPoint {
     x: number;
     y: number;
 }

@@ -27,7 +27,7 @@ export class SettingsLabsFacade {
     }
 
     setEnabled(id: LabId, enabled: boolean): Promise<boolean> {
-        return this.write({ ...this.labs(), [id]: enabled });
+        return this.write((labs) => ({ ...labs, [id]: enabled }));
     }
 
     /** Merges a patch into a lab's options (`<id>Options`). */
@@ -35,17 +35,22 @@ export class SettingsLabsFacade {
         id: LabId,
         patch: Partial<LabsSettings[Key]>
     ): Promise<boolean> {
-        const labs = this.labs();
         const key = labOptionsKey(id);
-        return this.write({ ...labs, [key]: { ...labs[key], ...patch } });
+        return this.write((labs) => ({
+            ...labs,
+            [key]: { ...labs[key], ...patch },
+        }));
     }
 
     /**
      * `updateSettings` writes the whole settings object. After a failed
      * startup read that object is the defaults, so the read is retried first
-     * and the write refused while settings stay unreadable.
+     * and the write refused while settings stay unreadable. The change is
+     * applied to what the retried read returned, never to the defaults.
      */
-    private async write(next: LabsSettings): Promise<boolean> {
+    private async write(
+        change: (labs: LabsSettings) => LabsSettings
+    ): Promise<boolean> {
         if (this.settings.storageFailure() === 'load') {
             await this.settings.loadSettings();
             if (this.settings.storageFailure() === 'load') {
@@ -57,7 +62,7 @@ export class SettingsLabsFacade {
         this.busy.set(true);
         try {
             await this.settings.updateSettings({
-                labs: normalizeLabsSettings(next),
+                labs: normalizeLabsSettings(change(previous)),
             });
             return true;
         } catch {

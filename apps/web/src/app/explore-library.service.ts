@@ -1,4 +1,11 @@
-import { inject, Injectable, type WritableSignal } from '@angular/core';
+import {
+    computed,
+    DestroyRef,
+    inject,
+    Injectable,
+    signal,
+    type WritableSignal,
+} from '@angular/core';
 import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
@@ -74,6 +81,42 @@ export class ExploreLibraryService {
     private readonly favorites = inject(UnifiedFavoritesDataService);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly targets = new Map<string, WorkspaceNavigationTarget>();
+    private loaded: {
+        generation: string;
+        titles: Promise<ExploreKnownTitle[]>;
+    } | null = null;
+    private readonly profileSwitches = signal(0);
+
+    /**
+     * Changes with the parental lock and on a profile switch: what may show,
+     * and whose history it is, change with it.
+     */
+    readonly generation = computed(
+        () => `${this.parentalLock.version()}:${this.profileSwitches()}`
+    );
+
+    constructor() {
+        const switched = () => this.profileSwitches.update((n) => n + 1);
+        window.addEventListener('iptvnator-profile-switched', switched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener('iptvnator-profile-switched', switched)
+        );
+    }
+
+    /**
+     * Known titles for the current generation: shared while it holds, loaded
+     * again after a change, so a relock withholds titles again and another
+     * profile never sees this one's history.
+     */
+    current(): Promise<ExploreKnownTitle[]> {
+        const generation = this.generation();
+        if (this.loaded?.generation !== generation)
+            this.loaded = {
+                generation,
+                titles: this.load().catch(() => []),
+            };
+        return this.loaded.titles;
+    }
 
     /** History first, so a watched title keeps its `viewedAt`. */
     async load(): Promise<ExploreKnownTitle[]> {

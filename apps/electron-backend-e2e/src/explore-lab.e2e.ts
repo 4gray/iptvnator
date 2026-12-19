@@ -151,6 +151,18 @@ test('@explore @electron @tmdb the Explore lab maps a title and a person', async
             page.getByTestId('explore-node-movie:900103')
         ).toBeVisible();
         await expect(page.getByTestId('explore-node-tv:900104')).toHaveCount(0);
+
+        // Back walks the trail, then the start screen, then leaves Explore
+        // for the page it was opened from, without cycling.
+        const back = page.getByTestId('workspace-header-back');
+        await back.click();
+        await expect(page.getByTestId('explore-panel')).toContainText(
+            MOVIE.title
+        );
+        await back.click();
+        await expect(page.getByTestId('explore-start')).toBeVisible();
+        await back.click();
+        await page.waitForURL(/\/workspace\/settings\/labs/);
     } finally {
         await closeElectronApp(app);
     }

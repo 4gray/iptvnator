@@ -497,7 +497,6 @@
     "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbCrewMember",
     "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbGenre",
     "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbMovieRelease",
-    "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbPersonCredit",
     "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbSeasonSummary",
     "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbTvClassification",
     "libs/shared/tmdb/src/lib/tmdb.types.ts types TmdbVideo",

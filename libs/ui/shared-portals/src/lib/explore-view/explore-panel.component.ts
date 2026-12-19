@@ -52,7 +52,7 @@ const RELATION_ORDER: readonly ExploreRelation[] = [
     'similar',
 ];
 
-export function exploreRelationKey(relation: ExploreRelation): string {
+function exploreRelationKey(relation: ExploreRelation): string {
     return `EXPLORE.RELATION.${relation.toUpperCase().replace('-', '_')}`;
 }
 

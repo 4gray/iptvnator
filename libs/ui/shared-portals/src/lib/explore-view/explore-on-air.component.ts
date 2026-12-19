@@ -9,6 +9,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
 import {
     exploreAiringLabel,
     isExploreAiringLive,
@@ -70,7 +71,8 @@ export class ExploreOnAirComponent {
         return exploreAiringLabel(
             airing,
             this.nowMs(),
-            this.translate.currentLang || 'en'
+            // App codes such as "zhtw" or "by" are not BCP 47 tags.
+            normalizeDateLocale(this.translate.currentLang)
         );
     }
 

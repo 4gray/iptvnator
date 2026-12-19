@@ -1,4 +1,5 @@
 import {
+    currentExploreAirings,
     exploreAiringLabel,
     exploreAiringQueries,
     isExploreAiringLive,
@@ -110,5 +111,28 @@ describe('Explore airings', () => {
                 'en-GB'
             )
         ).toMatchObject({ key: 'EXPLORE.ON_AIR.DAY_AT' });
+    });
+});
+
+describe('currentExploreAirings', () => {
+    const airing = (startMs: number, stopMs: number) => ({
+        title: 'Glass Harbour',
+        startMs,
+        stopMs,
+        channelName: 'Harbour One',
+        channelIcon: null,
+        stream: null,
+    });
+
+    it('drops ended airings so the next one leads, and empty nodes', () => {
+        const airings = new Map([
+            ['movie:1', [airing(0, 100), airing(200, 300)]],
+            ['movie:2', [airing(0, 100)]],
+        ]);
+
+        const current = currentExploreAirings(airings, 100);
+
+        expect(current.get('movie:1')).toEqual([airing(200, 300)]);
+        expect(current.has('movie:2')).toBe(false);
     });
 });

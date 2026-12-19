@@ -5,7 +5,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { ExploreNode } from './explore-graph';
 
-export type ExploreSourceType = 'xtream' | 'stalker' | 'm3u';
+type ExploreSourceType = 'xtream' | 'stalker' | 'm3u';
 
 /**
  * A movie or series the app already knows the user has, from watch history
@@ -123,7 +123,7 @@ export function pickKnownTitle(
 const ADULT_TITLE =
     /(^|[^\p{L}\p{N}])(xxx|porn\w*|adult|erotic\w*|18\+)(?=$|[^\p{L}\p{N}])|эрот|порн|для взрослых/iu;
 
-export function isExploreAdultTitle(title: string): boolean {
+function isExploreAdultTitle(title: string): boolean {
     return ADULT_TITLE.test(title);
 }
 

@@ -79,6 +79,19 @@ export function isExploreAiringLive(
     return airing.startMs <= nowMs && nowMs < airing.stopMs;
 }
 
+/** Airings that have not ended by `nowMs`; nodes left with none drop out. */
+export function currentExploreAirings(
+    airings: ExploreAirings,
+    nowMs: number
+): ExploreAirings {
+    const current = new Map<string, readonly ExploreAiring[]>();
+    for (const [key, list] of airings) {
+        const left = list.filter((airing) => airing.stopMs > nowMs);
+        if (left.length > 0) current.set(key, left);
+    }
+    return current;
+}
+
 function startOfDay(ms: number): number {
     const date = new Date(ms);
     date.setHours(0, 0, 0, 0);

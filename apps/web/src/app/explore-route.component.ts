@@ -15,6 +15,7 @@ import { buildXtreamNavigationTarget } from '@iptvnator/portal/shared/util';
 import { SettingsStore } from '@iptvnator/services';
 import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
+    currentExploreAirings,
     ExploreAiring,
     ExploreAirings,
     ExploreAiringsService,
@@ -66,31 +67,7 @@ const START_CANDIDATES = 24;
 @Component({
     selector: 'app-explore-route',
     imports: [ExploreViewComponent],
-    template: `<app-explore-view
-        [state]="state()"
-        [graph]="graph()"
-        [availability]="availability()"
-        [trail]="trail()"
-        [seeds]="seeds()"
-        [startPoints]="startPoints()"
-        [canMatchLibrary]="canMatchLibrary()"
-        [isMatching]="isMatching()"
-        [airings]="airings()"
-        [nowMs]="nowMs()"
-        [searchResults]="searchResults()"
-        [searching]="searching()"
-        [setupMissing]="setupMissing()"
-        (nodeSelected)="select($event)"
-        (startPointSelected)="selectStartPoint($event)"
-        (trailSelected)="selectKey($event)"
-        (homeSelected)="goHome()"
-        (searchChanged)="search($event)"
-        (matchOpened)="open($event)"
-        (watch)="watch($event)"
-        (settingsRequested)="openSettings($event)"
-        (retry)="reload()"
-        (backClicked)="goBack()"
-    />`,
+    templateUrl: './explore-route.component.html',
     styles: [':host { display: block; height: 100%; min-height: 0; }'],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -103,6 +80,8 @@ export class ExploreRouteComponent {
     private readonly route = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly backNavigation = inject(WorkspaceBackNavigationService);
+    /** Every map step pushes an entry; leaving returns to before this one. */
+    private readonly entryIndex = this.backNavigation.currentIndex();
 
     private readonly params = toSignal(this.route.queryParamMap, {
         initialValue: this.route.snapshot.queryParamMap,
@@ -130,10 +109,7 @@ export class ExploreRouteComponent {
 
     /** Watched and favorite titles of every source type. */
     private readonly known = signal<readonly ExploreKnownTitle[]>([]);
-    private readonly knownLoaded = this.library
-        .load()
-        .then((known) => this.known.set(known))
-        .catch(() => undefined);
+    private knownGeneration = '';
     private readonly requirements = injectLabRequirements(EXPLORE_LAB);
 
     readonly state = signal<ExploreViewState>('loading');
@@ -146,6 +122,10 @@ export class ExploreRouteComponent {
     readonly searching = signal(false);
     /** Ticks each minute so "now" and "until" labels stay true. */
     readonly nowMs = signal(Date.now());
+    /** Ended airings drop as the minute clock moves, Watch with them. */
+    readonly currentAirings = computed(() =>
+        currentExploreAirings(this.airings(), this.nowMs())
+    );
 
     /** Start point key → TMDB id, or null when TMDB does not know it. */
     private readonly startIds = signal<ReadonlyMap<string, number | null>>(
@@ -183,6 +163,16 @@ export class ExploreRouteComponent {
             const params = this.params();
             const options = this.options();
             this.reloads();
+            // A relock or profile switch changes what may show: start over.
+            const generation = this.library.generation();
+            untracked(() => {
+                if (generation !== this.knownGeneration) {
+                    this.known.set([]);
+                    this.availability.set(new Map());
+                    this.airings.set(new Map());
+                }
+                this.knownGeneration = generation;
+            });
             untracked(() => void this.run(centre, params, options));
         });
         effect(() => {
@@ -293,7 +283,10 @@ export class ExploreRouteComponent {
     }
 
     goBack(): void {
-        this.backNavigation.back(() => '/workspace/sources');
+        this.backNavigation.backBefore(
+            this.entryIndex,
+            () => '/workspace/sources'
+        );
     }
 
     private async run(
@@ -303,6 +296,8 @@ export class ExploreRouteComponent {
     ): Promise<void> {
         const request = ++this.request;
         const current = () => request === this.request;
+        const knownTitles = this.library.current();
+        void knownTitles.then((known) => current() && this.known.set(known));
         if (!this.explore.tmdbEnabled) {
             this.state.set('tmdb-off');
             return;
@@ -326,7 +321,13 @@ export class ExploreRouteComponent {
                 await this.loadSeeds(current);
                 return;
             }
-            await this.loadGraph(centre.kind, centre.tmdbId, options, current);
+            await this.loadGraph(
+                centre.kind,
+                centre.tmdbId,
+                options,
+                current,
+                knownTitles
+            );
         } catch {
             if (current()) this.state.set('error');
         }
@@ -336,9 +337,15 @@ export class ExploreRouteComponent {
         kind: ExploreNode['kind'],
         tmdbId: number,
         options: ExploreLabOptions,
-        current: () => boolean
+        current: () => boolean,
+        knownTitles: Promise<ExploreKnownTitle[]>
     ): Promise<void> {
-        const filter = options.availableOnly && this.explore.canMatchLibrary;
+        // History matches count too, so the filter also works in the browser.
+        const known = await knownTitles;
+        if (!current()) return;
+        const filter =
+            options.availableOnly &&
+            (this.explore.canMatchLibrary || known.length > 0);
         const graph = await this.explore.load(
             kind,
             tmdbId,
@@ -363,11 +370,9 @@ export class ExploreRouteComponent {
                 : graph
         );
         this.state.set('ready');
-        await this.knownLoaded;
-        if (!current() || !this.canMatchLibrary()) return;
+        if (!this.explore.canMatchLibrary && known.length === 0) return;
         this.isMatching.set(true);
         try {
-            const known = this.known();
             const onRing = await this.explore.availability(ring, known);
             if (!current()) return;
             this.availability.set(onRing);

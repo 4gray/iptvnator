@@ -38,7 +38,7 @@ export type LabId = {
 }[keyof LabsSettings];
 
 /** `required`: the lab does nothing without it. `recommended`: it does more. */
-export type LabRequirementLevel = 'required' | 'recommended';
+type LabRequirementLevel = 'required' | 'recommended';
 
 /**
  * One thing a lab needs. The live status is looked up by `check` in the
@@ -74,7 +74,7 @@ export interface LabDefinition<Options = unknown> {
     readonly normalizeOptions?: (value: unknown) => Options;
 }
 
-export const DEFAULT_EXPLORE_LAB_OPTIONS: ExploreLabOptions = {
+const DEFAULT_EXPLORE_LAB_OPTIONS: ExploreLabOptions = {
     maxLinks: 12,
     availableOnly: false,
 };
