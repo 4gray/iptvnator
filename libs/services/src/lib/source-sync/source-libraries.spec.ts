@@ -123,6 +123,36 @@ describe('saved browser libraries', () => {
         ]);
     });
 
+    it('requires an explicit edit and a verified new token to replace an instance', async () => {
+        const edit = { action: 'save', apiUrl: a.apiUrl, previous: a } as const;
+        const replacement = { ...a, instanceId: 'replacement' };
+        fetchServer
+            .mockResolvedValueOnce(instance('replacement'))
+            .mockResolvedValueOnce(instance('replacement'))
+            .mockResolvedValueOnce(response({}, 401))
+            .mockResolvedValueOnce(instance('replacement'))
+            .mockResolvedValueOnce(inventory);
+        await expect(changeSourceLibrary(edit)).rejects.toThrow(
+            'SAVED_INSTANCE_CHANGED'
+        );
+        expect(fetchServer).toHaveBeenCalledTimes(1);
+        await expect(
+            changeSourceLibrary({ ...edit, token: 'wrong' })
+        ).rejects.toThrow('LOCKED');
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(a));
+        expect(sessionStorage.getItem(tokenKey(a))).toBe('synthetic-a');
+
+        await changeSourceLibrary({ ...edit, token: 'fresh' });
+        expect(fetchServer.mock.calls.at(-1)[1].headers.Authorization).toBe(
+            'Bearer fresh'
+        );
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(
+            JSON.stringify(replacement)
+        );
+        expect(sessionStorage.getItem(tokenKey(a))).toBeNull();
+        expect(sessionStorage.getItem(tokenKey(replacement))).toBe('fresh');
+    });
+
     it.each([
         response({}, 401),
         response({}, 503),

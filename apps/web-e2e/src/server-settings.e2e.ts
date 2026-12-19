@@ -199,6 +199,25 @@ test('@settings @pwa reconnects after reload and can forget the server', async (
         'Connected'
     );
 
+    // A fresh credential can repair an active URL after the host is replaced.
+    instanceId = 'replacement-fixture';
+    await row.getByTestId('library-edit').click();
+    await secret.fill(token);
+    await Promise.all([
+        page.waitForEvent('load'),
+        page.getByTestId('source-server-connect').click(),
+    ]);
+    await expect(page.getByTestId('source-server-state')).toHaveText(
+        'Connected'
+    );
+    expect(
+        await page.evaluate(
+            () =>
+                JSON.parse(localStorage.getItem('iptvnator:source-server')!)
+                    .instanceId
+        )
+    ).toBe(instanceId);
+
     await disconnect.click();
     await row.getByTestId('library-remove').click();
     const dialog = page.getByRole('dialog');

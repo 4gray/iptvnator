@@ -65,8 +65,12 @@ export async function verifyLibrary(
     requireSuccess(probe.status);
     assertSourceInstance(probe.body);
     const connection = { apiUrl, instanceId: probe.body.instanceId };
-    const unchanged = previous?.apiUrl === apiUrl;
-    if (unchanged && !sameLibrary(connection, previous))
+    const unchanged = sameLibrary(connection, previous);
+    if (
+        previous?.apiUrl === apiUrl &&
+        !unchanged &&
+        !(change.action === 'save' && change.token)
+    )
         throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
     const token = change.token || (unchanged ? readToken() : '');
     const inventory = await request(connection, token);

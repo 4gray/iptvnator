@@ -224,7 +224,11 @@ export class SettingsLibrarySwitcherComponent {
         try {
             await changeSourceLibrary(change);
             this.token = '';
-            if (active && action !== 'remove' && previous?.apiUrl === apiUrl) {
+            if (
+                active &&
+                action !== 'remove' &&
+                sourceLibraries().some((server) => this.active(server))
+            ) {
                 await this.sync.refresh();
             } else if (active || action === 'select') {
                 if (!window.electron?.sourceSyncLibrary) location.reload();
