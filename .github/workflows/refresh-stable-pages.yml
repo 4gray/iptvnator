@@ -1,0 +1,19 @@
+name: Refresh Stable Homebrew repository
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  actions: write
+
+jobs:
+  refresh:
+    if: github.repository == '4gray/iptvnator' && !github.event.release.prerelease && !github.event.release.draft && startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      # The github-pages environment permits deployments from master only.
+      - name: Refresh the website and Stable catalog from master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-website.yml --repo "$GITHUB_REPOSITORY" --ref master

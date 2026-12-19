@@ -9,6 +9,7 @@
             "inputs": [
                 "production",
                 "^production",
+                "{workspaceRoot}/package.json",
                 "{workspaceRoot}/apps/tv/public/appinfo.json"
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv-webos-service"],

@@ -13,6 +13,7 @@
             "inputs": [
                 "production",
                 "^production",
+                "{workspaceRoot}/package.json",
                 { "runtime": "node apps/tv/build-info.ts --cache-key" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv"],

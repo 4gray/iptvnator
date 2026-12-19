@@ -1663,8 +1663,8 @@ jobs:
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
               run: pnpm nx run tv:package --skip-nx-cache --output-style=static
 
-            # One asset name per release, independent of the manifest version
-            # inside the package: iptvnator-tv-webos-<release or nightly version>.ipk
+            # Stable IPKs carry the workspace version inside and out. For
+            # nightlies only the asset name includes the prerelease suffix.
             - name: Name the IPK after the release
               shell: bash
               env:
