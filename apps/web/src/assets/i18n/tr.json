@@ -1511,7 +1511,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG kanalı eşle",
         "SUBTITLE": "\"{{channelName}}\" için EPG kanalını elle seçin",
-        "SEARCH_PLACEHOLDER": "EPG kanallarında ara...",
+        "SEARCH_LABEL": "EPG kanallarında ara",
         "CURRENT_MAPPING": "Geçerli eşleme",
         "NO_MAPPING": "EPG eşlemesi ayarlanmadı",
         "SAVE": "Eşlemeyi kaydet",

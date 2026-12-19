@@ -1511,7 +1511,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Asignar canal EPG",
         "SUBTITLE": "Selecciona manualmente un canal EPG para \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "Buscar canales EPG...",
+        "SEARCH_LABEL": "Buscar canales EPG",
         "CURRENT_MAPPING": "Asignación actual",
         "NO_MAPPING": "No hay asignación EPG",
         "SAVE": "Guardar asignación",

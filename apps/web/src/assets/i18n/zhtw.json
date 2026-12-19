@@ -1511,7 +1511,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "對應 EPG 頻道",
         "SUBTITLE": "為「{{channelName}}」手動選擇 EPG 頻道",
-        "SEARCH_PLACEHOLDER": "搜尋 EPG 頻道...",
+        "SEARCH_LABEL": "搜尋 EPG 頻道",
         "CURRENT_MAPPING": "目前對應",
         "NO_MAPPING": "尚未設定 EPG 對應",
         "SAVE": "儲存對應",

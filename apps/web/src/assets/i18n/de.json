@@ -1511,7 +1511,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG-Kanal zuordnen",
         "SUBTITLE": "EPG-Kanal für \"{{channelName}}\" manuell auswählen",
-        "SEARCH_PLACEHOLDER": "EPG-Kanäle durchsuchen...",
+        "SEARCH_LABEL": "EPG-Kanäle durchsuchen",
         "CURRENT_MAPPING": "Aktuelle Zuordnung",
         "NO_MAPPING": "Keine EPG-Zuordnung festgelegt",
         "SAVE": "Zuordnung speichern",

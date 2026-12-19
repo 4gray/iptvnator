@@ -1511,7 +1511,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "ربط قناة دليل البرامج (EPG)",
         "SUBTITLE": "اختر يدويًا قناة دليل البرامج لـ \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "البحث في قنوات دليل البرامج...",
+        "SEARCH_LABEL": "البحث في قنوات دليل البرامج",
         "CURRENT_MAPPING": "الربط الحالي",
         "NO_MAPPING": "لم يتم تعيين ربط لدليل البرامج",
         "SAVE": "حفظ الربط",
