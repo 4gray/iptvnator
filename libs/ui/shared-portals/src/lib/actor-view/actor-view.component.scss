@@ -90,4 +90,34 @@
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 6;
     }
+
+    &__explore {
+        align-items: center;
+        align-self: flex-start;
+        background: var(--chip-bg);
+        border-radius: 999px;
+        color: var(--text-primary);
+        display: inline-flex;
+        font-size: var(--app-text-md, 14px);
+        gap: 6px;
+        margin-top: 12px;
+        padding: 6px 14px 6px 10px;
+        text-decoration: none;
+
+        &:hover {
+            background: var(--chip-border);
+        }
+
+        &:focus-visible {
+            outline: var(--app-focus-ring-width, 2px) solid
+                var(--app-focus-ring);
+            outline-offset: 2px;
+        }
+
+        mat-icon {
+            font-size: 18px;
+            height: 18px;
+            width: 18px;
+        }
+    }
 }
