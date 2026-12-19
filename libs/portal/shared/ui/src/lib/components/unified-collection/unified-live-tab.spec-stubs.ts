@@ -57,6 +57,8 @@ export class StubGlobalFavoritesListComponent {
     readonly progressTick = input(0);
     readonly activeUid = input<string | null>(null);
     readonly searchTermInput = input('');
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly draggable = input(true);
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE

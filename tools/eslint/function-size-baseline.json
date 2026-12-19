@@ -783,34 +783,6 @@
             "Async method 'syncRouteContext'": [47]
         }
     },
-    "libs/shared/sync/src/lib/activity/activity-sync-delivery.ts": {
-        "complexity": {
-            "Async function 'sendPendingActivity'": [27]
-        }
-    },
-    "libs/shared/sync/src/lib/activity/activity-sync-refresh.ts": {
-        "complexity": {
-            "Async function 'refreshActivity'": [21]
-        }
-    },
-    "libs/shared/sync/src/lib/activity/activity-sync-resolution.ts": {
-        "complexity": {
-            "Arrow function": [32]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [153],
-            "Async function 'resolveActivity'": [194]
-        }
-    },
-    "libs/shared/sync/src/lib/activity/activity-sync-sessions.ts": {
-        "complexity": {
-            "Arrow function": [39],
-            "Async function 'saveActivity'": [43]
-        },
-        "max-lines-per-function": {
-            "Async function 'saveActivity'": [195]
-        }
-    },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
             "Function 'hasValidBackupEntryData'": [39]
@@ -844,16 +816,6 @@
     "libs/services/src/lib/profiles/profiles-parse.ts": {
         "complexity": {
             "Function 'parseServerProfile'": [21]
-        }
-    },
-    "libs/shared/server-storage/src/lib/server-migration.service.ts": {
-        "complexity": {
-            "Async method 'copyXtreamUserData'": [21]
-        }
-    },
-    "libs/shared/server-storage/src/lib/server-user-data-edit.ts": {
-        "complexity": {
-            "Function 'applyEdit'": [27]
         }
     },
     "libs/services/src/lib/settings-store.service.ts": {
@@ -981,6 +943,44 @@
         },
         "max-lines-per-function": {
             "Function 'redactSensitiveData'": [187]
+        }
+    },
+    "libs/shared/server-storage/src/lib/server-migration.service.ts": {
+        "complexity": {
+            "Async method 'copyXtreamUserData'": [21]
+        }
+    },
+    "libs/shared/server-storage/src/lib/server-user-data-edit.ts": {
+        "complexity": {
+            "Function 'applyEdit'": [27]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-delivery.ts": {
+        "complexity": {
+            "Async function 'sendPendingActivity'": [27]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-refresh.ts": {
+        "complexity": {
+            "Async function 'refreshActivity'": [21]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-resolution.ts": {
+        "complexity": {
+            "Arrow function": [32]
+        },
+        "max-lines-per-function": {
+            "Arrow function": [153],
+            "Async function 'resolveActivity'": [194]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-sessions.ts": {
+        "complexity": {
+            "Arrow function": [39],
+            "Async function 'saveActivity'": [43]
+        },
+        "max-lines-per-function": {
+            "Async function 'saveActivity'": [195]
         }
     },
     "libs/shared/tmdb/src/lib/tmdb-certifications.ts": {
@@ -1229,7 +1229,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [220]
+            "Constructor": [215]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts": {
