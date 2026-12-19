@@ -68,7 +68,13 @@ test('keeps cached portal statuses and scroll ownership consistent across all po
                     response.writeHead(503).end('{}');
                     return;
                 }
-            } else {
+            } else if (
+                // Guide previews are asked lazily for the channel cards on
+                // screen (Recently added, Live TV) and can still arrive
+                // after the section changed; they are not catalog loads.
+                action !== 'get_short_epg' &&
+                action !== 'get_simple_data_table'
+            ) {
                 catalogRequests++;
             }
             // Incoming URLs supply query parameters only. Neither an absolute
