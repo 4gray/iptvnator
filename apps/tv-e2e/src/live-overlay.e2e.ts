@@ -31,9 +31,15 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
             .locator('.channel.is-playing')
             .getAttribute('data-focus');
         const switchedLoads = await video.getAttribute('data-loads');
-        await drawer
-            .getByRole('button', { name: 'Back to categories' })
-            .click();
+        const categories = drawer.getByRole('button', {
+            name: 'Back to categories',
+        });
+        await categories.focus();
+        await expect(categories).toHaveCSS(
+            'background-color',
+            'rgb(238, 243, 241)'
+        );
+        await categories.click();
         await expect(drawer.locator('.live-category').first()).toBeVisible();
         await expect(video).toHaveAttribute('data-loads', switchedLoads!);
         await page.keyboard.press('Escape');

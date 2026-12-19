@@ -18,6 +18,7 @@ summary:focus,
 }
 button:focus,
 button.primary:focus,
+.live-overlay .channel-pane-header button:focus,
 summary:focus,
 select:focus,
 input:focus {
