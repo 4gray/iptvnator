@@ -295,8 +295,12 @@ The service:
 
 Fingerprint rules:
 
-- M3U URL playlists: normalized URL
-- M3U without URL: hash of canonical `rawM3u`
+- M3U URL playlists use the serialized URL, including user information,
+  trailing path slashes, query and fragment. Legacy addresses that cannot be
+  parsed compare as trimmed, case-sensitive text.
+- M3U without a URL uses the full `rawM3u` text after normalizing line endings
+  to LF and trimming outer whitespace. Both matching existing playlists and
+  skipping duplicates within the archive require equal canonical text.
 - Xtream: normalized `serverUrl + username`
 - Stalker: normalized `portalUrl + macAddress`
 

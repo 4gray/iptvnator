@@ -9,6 +9,7 @@ import {
     sameSource,
     sourceFromPlaylist,
     sourceFingerprint,
+    sourceImportFingerprint,
 } from '@iptvnator/shared/interfaces/source-definition';
 import {
     PlaylistWriteConflict,
@@ -147,6 +148,13 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
                 accepted = response.body as SourceDefinition;
                 revision = response.etag;
                 if (accepted.id !== playlist._id) {
+                    // Older servers folded distinct M3U paths into a single ID.
+                    if (
+                        source.kind === 'm3u-url' &&
+                        sourceImportFingerprint(accepted) !==
+                            sourceImportFingerprint(source)
+                    )
+                        throw new Error('SOURCE_SYNC.CONFLICT');
                     // A server can reuse another client's ID. Seed a new local
                     // projection with this import's device-only EPG choices.
                     const canonical = await this.project(
