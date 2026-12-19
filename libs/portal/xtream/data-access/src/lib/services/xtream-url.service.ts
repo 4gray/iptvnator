@@ -8,7 +8,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
-import { probeXtreamCatchupInBrowser } from './xtream-catchup-browser-probe';
+import {
+    probeXtreamCatchupInBrowser,
+    toXtreamCatchupTsUrl,
+} from './xtream-catchup-browser-probe';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
 
 const XTREAM_CATCHUP_SCHEME = {
@@ -360,6 +363,18 @@ export class XtreamUrlService {
             if (oldest === undefined) break;
             this.catchupFallbackUntil.delete(oldest);
         }
+    }
+
+    /**
+     * Web version only: the MPEG-TS archive the player switches to when the
+     * chosen HLS archive does not start. A browser probe can pass while the
+     * player still fails (#2048); the desktop probes with the playlist's
+     * headers and plays HLS through its own stack, so it gets none.
+     */
+    getCatchupTsFallbackUrl(catchupUrl: string): string | undefined {
+        return this.hasProbeBridge()
+            ? undefined
+            : toXtreamCatchupTsUrl(catchupUrl);
     }
 
     private hasProbeBridge(): boolean {

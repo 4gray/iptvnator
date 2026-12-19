@@ -1,6 +1,7 @@
 import {
     isXtreamCatchupHlsUrl,
     probeXtreamCatchupInBrowser,
+    toXtreamCatchupTsUrl,
 } from './xtream-catchup-browser-probe';
 
 const HLS =
@@ -23,6 +24,14 @@ describe('xtream catch-up browser probe', () => {
         expect(isXtreamCatchupHlsUrl(LEGACY_HLS)).toBe(true);
         expect(isXtreamCatchupHlsUrl(TS)).toBe(false);
         expect(isXtreamCatchupHlsUrl('not a url')).toBe(false);
+    });
+
+    it('turns an HLS catch-up URL into its MPEG-TS form', () => {
+        expect(toXtreamCatchupTsUrl(HLS)).toBe(TS);
+        expect(toXtreamCatchupTsUrl(LEGACY_HLS)).toBe(
+            'http://demo.example/streaming/timeshift.php?stream=101&extension=ts'
+        );
+        expect(toXtreamCatchupTsUrl(TS)).toBeUndefined();
     });
 
     it('never opens an MPEG-TS candidate', async () => {
