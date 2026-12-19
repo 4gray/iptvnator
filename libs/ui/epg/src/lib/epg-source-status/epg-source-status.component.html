@@ -43,7 +43,9 @@
             'SETTINGS.EPG_OLDEST_KEPT'
                 | translate
                     : {
-                          date: (oldestStart | date: 'mediumDate'),
+                          date:
+                              (oldestStart
+                              | date: 'mediumDate' : '' : currentLocale()),
                       }
         }}</span>
     </span>

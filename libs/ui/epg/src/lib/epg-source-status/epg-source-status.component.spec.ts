@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     EpgProgressService,
     EpgRuntimeBridgeService,
@@ -103,6 +103,21 @@ describe('EpgSourceStatusComponent', () => {
         expect(
             fixture.nativeElement.querySelector('.status--archive')
         ).not.toBeNull();
+    });
+
+    it('normalizes the archive date locale and follows language changes', () => {
+        const translate = TestBed.inject(TranslateService);
+        createComponent();
+        fixture.detectChanges();
+
+        expect(component.currentLocale()).toBe('en');
+        translate.use('zhtw');
+        fixture.detectChanges();
+        expect(component.currentLocale()).toBe('zh-Hant');
+        translate.use('pt');
+        fixture.detectChanges();
+        expect(component.currentLocale()).toBe('pt-BR');
+        translate.use('en');
     });
 
     it('hides the archive badge when no programme is retained', async () => {

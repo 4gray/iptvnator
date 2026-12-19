@@ -11,11 +11,13 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     EpgProgressService,
     EpgRuntimeBridgeService,
 } from '@iptvnator/epg/data-access';
+import { normalizeDateLocale } from '@iptvnator/pipes';
+import { injectTranslationTick } from '@iptvnator/services';
 
 type BadgeStatus =
     'loading' | 'queued' | 'fresh' | 'stale' | 'error' | 'unknown';
@@ -39,6 +41,15 @@ export class EpgSourceStatusComponent {
 
     private readonly epgProgress = inject(EpgProgressService);
     private readonly epgBridge = inject(EpgRuntimeBridgeService);
+    private readonly translate = inject(TranslateService);
+    private readonly languageTick = injectTranslationTick();
+
+    readonly currentLocale = computed(() => {
+        this.languageTick();
+        return normalizeDateLocale(
+            this.translate.currentLang || this.translate.defaultLang
+        );
+    });
 
     private readonly freshnessLoaded = signal(false);
     private readonly isFresh = signal(false);
