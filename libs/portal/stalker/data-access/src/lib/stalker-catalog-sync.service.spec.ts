@@ -99,7 +99,8 @@ describe('StalkerCatalogSyncService', () => {
     let requests: Params[];
     /** Rows per page, keyed by `type:page`; a function may throw. */
     let pages: Record<string, unknown[] | (() => unknown)>;
-    let totals: Record<string, number>;
+    let totals: Record<string, unknown>;
+    const repairPortal = jest.fn(async () => null);
 
     const row = (id: number) => ({
         id: String(id),
@@ -110,6 +111,7 @@ describe('StalkerCatalogSyncService', () => {
 
     beforeEach(() => {
         db = new FakeCatalogDb();
+        repairPortal.mockClear();
         requests = [];
         pages = {
             'vod:1': [row(1), row(2)],
@@ -159,8 +161,8 @@ describe('StalkerCatalogSyncService', () => {
                     useValue: {
                         waitForPendingRepair: async () => undefined,
                         applyOverride: <T>(playlist: T) => playlist,
-                        shouldAttemptRepair: () => false,
-                        repairPortal: async () => null,
+                        shouldAttemptRepair: () => true,
+                        repairPortal,
                     },
                 },
             ],
@@ -427,6 +429,65 @@ describe('StalkerCatalogSyncService', () => {
             service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
         ).toEqual(['complete', 'complete']);
         expect(service.activePlaylistId()).toBeNull();
+    });
+
+    it('never starts a portal repair, which would probe a portal that refused', async () => {
+        pages['vod:1'] = () => {
+            throw new Error('HTTP Error 404: Not Found');
+        };
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        expect(service.snapshot(PLAYLIST._id)?.types[0].status).toBe('failed');
+        expect(repairPortal).not.toHaveBeenCalled();
+    });
+
+    it('does not take a blank total for the whole catalog', async () => {
+        totals = { vod: '', series: 1 };
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        expect(requests.filter((r) => r['type'] === 'vod')).toHaveLength(3);
+        expect(service.snapshot(PLAYLIST._id)?.types[0]).toMatchObject({
+            status: 'complete',
+            stored: 3,
+        });
+    });
+
+    it('finishes a source that has no series', async () => {
+        pages['series:1'] = [];
+        totals = { vod: 3, series: 0 };
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        expect(service.snapshot(PLAYLIST._id)?.types[1]).toMatchObject({
+            status: 'complete',
+            stored: 0,
+        });
+    });
+
+    it('stops every running and waiting source at once', async () => {
+        service.pacing = {
+            wait: (_ms, signal) =>
+                new Promise<void>((_resolve, reject) => {
+                    signal.addEventListener('abort', () =>
+                        reject(new DOMException('Aborted', 'AbortError'))
+                    );
+                }),
+        };
+        await service.start(PLAYLIST);
+        await service.start(OTHER);
+        await settle(200);
+
+        await service.stopAll();
+        await settle(200);
+
+        expect(service.activePlaylistId()).toBeNull();
+        for (const playlist of [PLAYLIST, OTHER]) {
+            expect(
+                service.snapshot(playlist._id)?.types.map((s) => s.status)
+            ).toEqual(['stopped', 'stopped']);
+        }
     });
 
     it('reads one source at a time and removes a copy', async () => {

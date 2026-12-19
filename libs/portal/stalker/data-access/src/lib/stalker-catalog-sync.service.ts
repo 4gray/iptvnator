@@ -2,9 +2,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import { DataService } from '@iptvnator/services';
 import {
+    createPortalRequestError,
+    readPortalRequestFailure,
     STALKER_CATALOG_TYPES,
     type PlaylistMeta,
-    type StalkerCatalogItemWrite,
     type StalkerCatalogPageWrite,
     type StalkerCatalogStatus,
     type StalkerCatalogType,
@@ -14,13 +15,18 @@ import {
     crawlStalkerCatalog,
     type StalkerCatalogCrawlOptions,
 } from './stalker-catalog-crawl';
-import { normalizeStalkerEntityId } from './stalker-favorite-identity';
+import {
+    isStalkerCatalogRefusal,
+    parseStalkerCatalogPage,
+    stalkerCatalogRowId,
+    toStalkerCatalogItem,
+    type StalkerCatalogResponse,
+    type StalkerCatalogWireRow,
+} from './stalker-catalog-page';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { isStalkerAuthorizationFailure } from './stalker-response-classification';
 import { StalkerSessionService } from './stalker-session.service';
 import { StalkerRequestDeps, executeStalkerRequest } from './stores/utils';
-
-type WireRow = Record<string, unknown>;
 
 export interface StalkerCatalogSyncSnapshot {
     /** Empty while the source has no local copy. */
@@ -31,30 +37,6 @@ export interface StalkerCatalogSyncSnapshot {
 
 /** Statuses a later visit continues without being asked. */
 const RESUMABLE: readonly StalkerCatalogStatus[] = ['queued', 'running'];
-
-const text = (value: unknown): string | null =>
-    typeof value === 'string' || typeof value === 'number'
-        ? String(value)
-        : null;
-
-function toItem(row: WireRow): StalkerCatalogItemWrite {
-    return {
-        providerId: normalizeStalkerEntityId(row['id']),
-        title: text(row['name']) ?? text(row['o_name']) ?? '',
-        categoryId: text(row['category_id']),
-        added: text(row['added']),
-        payload: row,
-    };
-}
-
-/** A rate limit is as much a reason to stop as a rejected session. */
-function isRefusal(error: unknown): boolean {
-    const message = (error as { message?: unknown } | null)?.message;
-    return (
-        isStalkerAuthorizationFailure(error) ||
-        (typeof message === 'string' && /HTTP Error 429\b/.test(message))
-    );
-}
 
 /**
  * Keeps an opt-in local copy of a Stalker portal's movie and series catalog
@@ -68,10 +50,24 @@ function isRefusal(error: unknown): boolean {
 @Injectable({ providedIn: 'root' })
 export class StalkerCatalogSyncService {
     private readonly logger = createLogger('StalkerCatalogSync');
+    private readonly portalRepair = inject(StalkerPortalRepairService);
+    /**
+     * A completed repair is honoured, but the crawl never starts one: a
+     * repair probes the portal with several requests, which is the opposite
+     * of stopping at the first refusal. The session's single re-handshake
+     * for an expired token stays; a long crawl outlives its token.
+     */
     private readonly requestDeps: StalkerRequestDeps = {
         dataService: inject(DataService),
         stalkerSession: inject(StalkerSessionService),
-        portalRepair: inject(StalkerPortalRepairService),
+        portalRepair: {
+            waitForPendingRepair: (playlistId) =>
+                this.portalRepair.waitForPendingRepair(playlistId),
+            applyOverride: (playlist) =>
+                this.portalRepair.applyOverride(playlist),
+            shouldAttemptRepair: () => false,
+            repairPortal: async () => null,
+        },
     };
     private readonly snapshots = signal<
         Readonly<Record<string, StalkerCatalogSyncSnapshot>>
@@ -81,7 +77,7 @@ export class StalkerCatalogSyncService {
         null;
     /** Test seam: the pauses between pages. */
     pacing: Pick<
-        StalkerCatalogCrawlOptions<WireRow>,
+        StalkerCatalogCrawlOptions<StalkerCatalogWireRow>,
         'delayMs' | 'jitterMs' | 'retryDelayMs' | 'wait'
     > = {};
 
@@ -162,6 +158,17 @@ export class StalkerCatalogSyncService {
             this.active?.controller.abort();
         }
         await this.rest(playlistId);
+    }
+
+    /** Stops every running and waiting crawl; the stored copies stay. */
+    async stopAll(): Promise<void> {
+        const playlistIds = [
+            ...this.queue.map((playlist) => playlist._id),
+            ...(this.active ? [this.active.playlistId] : []),
+        ];
+        for (const playlistId of new Set(playlistIds)) {
+            await this.stop(playlistId);
+        }
     }
 
     /** Drops the local copy: the source is read from the network only. */
@@ -268,13 +275,13 @@ export class StalkerCatalogSyncService {
         const playlistId = playlist._id;
         const { type, run } = state;
         this.patch(playlistId, { activeType: type });
-        const result = await crawlStalkerCatalog<WireRow>({
+        const result = await crawlStalkerCatalog<StalkerCatalogWireRow>({
             ...this.pacing,
             signal,
             startPage: state.nextPage,
             alreadyLoaded: state.loaded,
-            isRefusal,
-            rowId: (row) => normalizeStalkerEntityId(row['id']) || null,
+            isRefusal: isStalkerCatalogRefusal,
+            rowId: stalkerCatalogRowId,
             fetchPage: (page) => this.fetchPage(playlist, type, page),
             onPage: async (rows, progress) => {
                 // A page that arrives after Stop or Remove must not be
@@ -286,7 +293,7 @@ export class StalkerCatalogSyncService {
                     run,
                     nextPage: progress.page + 1,
                     total: progress.total,
-                    items: rows.map(toItem),
+                    items: rows.map(toStalkerCatalogItem),
                 });
                 this.patchType(playlistId, type, {
                     status: 'running',
@@ -320,9 +327,7 @@ export class StalkerCatalogSyncService {
         type: StalkerCatalogType,
         page: number
     ) {
-        const response = await executeStalkerRequest<{
-            js?: { data?: unknown; total_items?: unknown };
-        }>(
+        const response = await executeStalkerRequest<StalkerCatalogResponse>(
             this.requestDeps,
             playlist,
             {
@@ -338,18 +343,11 @@ export class StalkerCatalogSyncService {
         if (isStalkerAuthorizationFailure(response)) {
             throw response;
         }
-        const data = response?.js?.data;
-        if (!Array.isArray(data)) {
-            throw new Error('Invalid Stalker catalog response.');
+        const transportFailure = readPortalRequestFailure(response);
+        if (transportFailure) {
+            throw createPortalRequestError(transportFailure, 'stalker');
         }
-        const total = Number(response.js?.total_items);
-        return {
-            rows: data.filter(
-                (row): row is WireRow => !!row && typeof row === 'object'
-            ),
-            totalItems:
-                Number.isSafeInteger(total) && total >= 0 ? total : null,
-        };
+        return parseStalkerCatalogPage(response);
     }
 
     private async save(

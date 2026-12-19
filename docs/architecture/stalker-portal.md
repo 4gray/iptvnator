@@ -1688,7 +1688,11 @@ library features over a whole catalog instead of one server page.
   concurrency. `StalkerCatalogSyncService` runs it for one source at a time
   (movies, then series) through `executeStalkerRequest`, and resumes a crawl
   the app's exit interrupted when the source is opened again. A refused,
-  failed or stopped crawl waits for the user to continue it.
+  failed or stopped crawl parks every content type and waits for the user to
+  continue it. The crawl honours a completed portal repair but never starts
+  one (a repair probes the portal); the session's single re-handshake for an
+  expired token stays. Switching the setting off stops every crawl and keeps
+  the stored copies.
 - **Passes.** `run` numbers a full pass. Refreshing a finished copy starts the
   next pass from page 1; titles that pass does not meet are deleted only when
   it completes, so an interrupted refresh never shrinks the copy.

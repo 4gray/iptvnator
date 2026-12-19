@@ -44,6 +44,7 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         start: jest.fn(),
         stop: jest.fn(),
         remove: jest.fn(),
+        stopAll: jest.fn(),
     };
     let service: WorkspaceShellStalkerCatalogSyncService;
 
@@ -151,6 +152,18 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
 
         service.runAction('secondary');
         expect(sync.remove).toHaveBeenCalledWith('portal-1');
+    });
+
+    it('stops every crawl when the experiment is switched off', async () => {
+        create();
+        await settle();
+        expect(sync.stopAll).not.toHaveBeenCalled();
+
+        stalkerLocalCatalog.set(false);
+        await settle();
+
+        expect(sync.stopAll).toHaveBeenCalledTimes(1);
+        expect(service.view()).toBeNull();
     });
 
     it('formats the time of the last pass in the app language', async () => {

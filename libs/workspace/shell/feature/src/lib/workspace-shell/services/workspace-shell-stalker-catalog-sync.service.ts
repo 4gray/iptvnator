@@ -88,6 +88,13 @@ export class WorkspaceShellStalkerCatalogSyncService {
 
     constructor() {
         effect(() => {
+            // Switching the experiment off also takes the Stop button away,
+            // so nothing may keep reading a portal behind it.
+            if (this.settings.stalkerLocalCatalog?.() !== true) {
+                const sync = untracked(this.sync);
+                void sync?.stopAll();
+                return;
+            }
             const playlist = this.playlist();
             if (!playlist) {
                 return;
