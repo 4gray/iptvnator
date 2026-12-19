@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import type { Router } from '@angular/router';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 
 type AppRoutesModule = typeof import('./app.routes');
@@ -101,7 +102,10 @@ describe('app routes', () => {
     });
 
     it('opens Explore only while its lab is on', () => {
-        const router = { parseUrl: jest.fn((url: string) => url) };
+        // The redirect URL itself stands in for the UrlTree.
+        const router = {
+            parseUrl: jest.fn((url: string) => url),
+        } as unknown as Pick<Router, 'parseUrl'>;
         expect(
             resolveLabRoute(() => ({ explore: true }), 'explore', router)
         ).toBe(true);
