@@ -221,6 +221,7 @@ export class MockSettingsService {
 
 export function createEpgBridgeStub(): Partial<EpgRuntimeBridgeService> {
     return {
+        clearRevision: signal(0).asReadonly(),
         clearEpgData: jest.fn().mockResolvedValue({ success: true }),
         clearEpgDataForSource: jest.fn().mockResolvedValue({ success: true }),
         forceFetchEpg: jest.fn().mockResolvedValue({ success: true }),
