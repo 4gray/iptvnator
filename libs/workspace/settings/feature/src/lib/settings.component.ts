@@ -338,15 +338,15 @@ export class SettingsComponent
         // The saved engine choice may not be what the app runs (frame-copy
         // was not usable at launch, or an env override decided): the restart
         // notice compares against the running engine. Where frame-copy is
-        // not available at all there is no choice to compare, so the saved
-        // value stands and no notice appears.
+        // not available at all both values run native-view, so the control
+        // leaves the notice (clearing a saved compatibility mode there).
         effect(() => {
-            if (this.embeddedMpv.frameCopyAvailable()) {
-                this.form.setRunningValue(
-                    'embeddedMpvNativeView',
-                    !this.embeddedMpv.frameCopyActive()
-                );
-            }
+            const mpv = this.embeddedMpv;
+            if (!mpv.support()) return;
+            const running = mpv.frameCopyAvailable()
+                ? !mpv.frameCopyActive()
+                : undefined;
+            this.form.setRunningValue('embeddedMpvNativeView', running);
         });
         effect(() => {
             const status = this.appUpdate.status()?.status;

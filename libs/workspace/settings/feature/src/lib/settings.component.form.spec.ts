@@ -998,6 +998,10 @@ describe('SettingsComponent form', () => {
         });
 
         it('compares the compatibility mode against the engine the app runs', async () => {
+            // The probe answer is withdrawn so the page's own effect does
+            // not overwrite the running values this test sets by hand.
+            component.embeddedMpv.support.set(null);
+            fixture.detectChanges();
             // Stored true, but the app launched on the other engine.
             component.form.setRunningValue('embeddedMpvNativeView', false);
             component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
@@ -1022,6 +1026,18 @@ describe('SettingsComponent form', () => {
             // The engine catches up (a later probe reports native view): the
             // notice goes without another save.
             component.form.setRunningValue('embeddedMpvNativeView', true);
+            expect(component.form.restartPendingControls()).toEqual([]);
+        });
+
+        it('asks for no restart when the engine choice cannot change what runs', async () => {
+            // Frame-copy is not available: both values run native-view, so
+            // the page dropped the control from the launch record.
+            component.form.setRunningValue('embeddedMpvNativeView', undefined);
+            component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
+            component.settingsForm.markAsDirty();
+            component.onSubmit();
+            await fixture.whenStable();
+
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 
