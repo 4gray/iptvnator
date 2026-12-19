@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "Up to date",
         "EPG_STATUS_STALE": "Needs refresh",
         "EPG_STATUS_ERROR": "Failed",
+        "EPG_OLDEST_KEPT": "Oldest kept: {{date}}",
         "VIDEO_PLAYER_LABEL": "Video player",
         "PLAYER_HTML5": "HTML5 video player",
         "PLAYER_VIDEOJS": "Video.js player",
@@ -1306,6 +1307,9 @@
         "MAP_EPG": "Map EPG channel",
         "FAVORITES_UPDATED": "Favorites were updated!",
         "SELECT_CHANNEL_PLAYBACK": "Please select a channel to start playback",
+        "COUNT_OF_TOTAL": "{{shown}} of {{total}}",
+        "NO_MATCHES_FOR": "No channels match “{{term}}”",
+        "NO_MATCHES_HINT": "Check the spelling, or clear the search to see every channel here.",
         "SORT_BY": "Sort by",
         "SORT_CHANNELS": "Sort channels",
         "SORT_SERVER_ORDER": "Server order",
@@ -1685,7 +1689,7 @@
             "SAVE": "Save",
             "SAVE_FAILED": "Failed to save category visibility"
         },
-        "GLOBAL_SEARCH_SUMMARY": "Found {{count}} items across {{playlists}} sources"
+        "GLOBAL_SEARCH_SUMMARY": "Results: {{count}} · Sources: {{playlists}}"
     },
     "PORTALS": {
         "CATALOG_LOAD_ERROR": {
@@ -1834,6 +1838,9 @@
             "INITIAL_TITLE": "Search for content",
             "INITIAL_DESCRIPTION": "Enter at least 3 characters to search across live TV, movies and series.",
             "RESULTS_FOUND": "Found {{count}} results",
+            "RESULTS_FOUND_ONE": "Found 1 result",
+            "WIDEN_ALL_TYPES": "Search live TV, movies and series",
+            "WIDEN_HIDDEN": "Include hidden categories",
             "NO_RESULTS_FOR": "No results found for \"{{term}}\"",
             "GROUP_BY_PLAYLIST": "Group results by source",
             "VISIBLE_CATEGORIES_ONLY": "Visible categories only",
@@ -2422,6 +2429,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} of {{total}}",
             "CATALOG_SYNC_BUTTON": "Catalog sync",
             "CATALOG_SYNC_UPDATED": "Synced: {{time}}",
+            "CATALOG_SYNC_SAVED": "Saved",
+            "CATALOG_SYNC_STATUS_REFRESH": "Sections reopen when the sync finishes. Favorites and history are restored last.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Search all sources",
                 "GLOBAL_SEARCH_DESCRIPTION": "Open global search",
@@ -2595,7 +2604,14 @@
             "PLAYLIST_EMPTY_TITLE": "No favorites in this source",
             "PLAYLIST_EMPTY_BODY": "Your other sources may have some. Switch to All sources to see them.",
             "UNKNOWN_CHANNEL": "Unknown",
-            "ITEM_ACTIONS": "More actions for {{name}}"
+            "ITEM_ACTIONS": "More actions for {{name}}",
+            "EXPORT_M3U": "Export as M3U playlist",
+            "EXPORT_FILE_TYPE": "M3U playlist",
+            "EXPORT_FILE_NAME": "Favorites",
+            "EXPORT_DONE": "Channels exported: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Channels exported: {{count}}. Left out: {{skipped}} (Stalker links expire and can't be saved).",
+            "EXPORT_NOTHING": "Nothing to export. Stalker links expire and can't be saved to a file.",
+            "EXPORT_FAILED": "Couldn't export favorites."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Watched",

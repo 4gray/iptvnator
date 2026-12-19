@@ -96,6 +96,7 @@
             <app-workspace-shell-context-sidebar
                 [hidden]="!facade.showContextPanel()"
                 [attr.inert]="facade.showContextPanel() ? null : ''"
+                [frozen]="facade.isContextPanelFrozen()"
                 [class.drawer-open]="drawerOpen"
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"

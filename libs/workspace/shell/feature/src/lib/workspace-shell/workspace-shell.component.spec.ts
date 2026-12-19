@@ -110,6 +110,7 @@ class MockWorkspaceShellContextSidebarComponent {
     readonly section = input<string | null>(null);
     readonly hasPlaylists = input(false);
     readonly panelLabel = input('');
+    readonly frozen = input(false);
 }
 
 @Component({
@@ -194,6 +195,7 @@ class MockWorkspaceShellFacade {
     readonly parentalLockState = signal<'off' | 'locked' | 'unlocked'>('off');
     toggleParentalLock = jest.fn();
     readonly showContextPanel = signal(true);
+    readonly isContextPanelFrozen = signal(false);
     readonly hasContextPanelContent = signal(true);
     readonly contextDrawerLabelKeys = signal({
         aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',

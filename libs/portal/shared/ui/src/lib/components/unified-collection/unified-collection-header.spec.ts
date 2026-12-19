@@ -1,4 +1,12 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslateService } from '@ngx-translate/core';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { NotificationService } from '@iptvnator/services/notifications';
+import {
+    FavoriteChannelFoldersService,
+    FavoriteChannelsM3uExportService,
+} from '@iptvnator/portal/shared/data-access';
 import type {
     CollectionContentType,
     UnifiedCollectionItem,
@@ -11,6 +19,7 @@ import {
 } from './unified-collection-header';
 
 const ITEM = { uid: 'synthetic::movie:1' } as UnifiedCollectionItem;
+const build = jest.fn();
 
 function setup() {
     const folders = signal<unknown[]>([]);
@@ -23,6 +32,8 @@ function setup() {
         folders,
         panelFolded: foldersFolded,
         showPanel: jest.fn(),
+        folderItems: () => [ITEM],
+        currentFolder: () => undefined,
     } as unknown as FavoriteFoldersView;
     const listsView = {
         lists,
@@ -62,11 +73,53 @@ function setup() {
         folderView,
         listsView,
         favorites,
-        header: createCollectionHeaderState(page),
+        header: TestBed.configureTestingModule({
+            providers: [
+                { provide: RuntimeCapabilitiesService, useValue: {} },
+                {
+                    provide: NotificationService,
+                    useValue: { error: jest.fn() },
+                },
+                {
+                    provide: FavoriteChannelsM3uExportService,
+                    useValue: { build },
+                },
+                {
+                    provide: FavoriteChannelFoldersService,
+                    useValue: { folderOf: () => 'f1' },
+                },
+                { provide: TranslateService, useValue: {} },
+            ],
+        }).runInInjectionContext(() => createCollectionHeaderState(page)),
     };
 }
 
 describe('createCollectionHeaderState', () => {
+    beforeEach(() => TestBed.resetTestingModule());
+
+    it('exports channels with their folder name as the group', async () => {
+        const s = setup();
+        build.mockResolvedValue({ text: '#EXTM3U\n', exported: 0, skipped: 1 });
+        await s.header.exportFavorites.run();
+        const groupOf = build.mock.calls[0][1];
+        expect(build.mock.calls[0][0]).toEqual([ITEM]);
+        expect(groupOf(ITEM)).toBeUndefined();
+        s.folders.set([{ id: 'f1', name: 'Synthetic sports' }]);
+        expect(groupOf(ITEM)).toBe('Synthetic sports');
+    });
+
+    it('offers the M3U export on the Live TV tab of Favorites with rows', () => {
+        const s = setup();
+        expect(s.header.canExportFavorites()).toBe(false);
+        s.page.currentTypeItems.set([ITEM]);
+        expect(s.header.canExportFavorites()).toBe(true);
+        s.page.selectedContentType.set('movie');
+        expect(s.header.canExportFavorites()).toBe(false);
+        s.page.selectedContentType.set('live');
+        s.page.mode.set('recent');
+        expect(s.header.canExportFavorites()).toBe(false);
+    });
+
     it('offers the folded folders rail on Live TV, in the header', () => {
         const s = setup();
         expect(s.header.foldedRail()).toBeNull();

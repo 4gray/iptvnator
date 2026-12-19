@@ -19,6 +19,8 @@
         [progressTick]="progressTick()"
         [activeUid]="activeUid()"
         [searchTermInput]="searchTerm()"
+        [searchClearable]="true"
+        (clearSearchRequested)="clearSearch()"
         [draggable]="mode() === 'favorites'"
         [sortMode]="sortMode()"
         (channelSelected)="onChannelSelected($event)"
@@ -144,6 +146,9 @@
                 class="live-tab-select-prompt"
                 (restore)="restoreSidebarRequested.emit()"
             />
+        } @else if (searchMatchedNothing()) {
+            <!-- Nothing to select: the list explains the empty search and
+                 holds the way out, so this pane does not ask for a channel. -->
         } @else {
             <app-portal-empty-state
                 class="live-tab-select-prompt"

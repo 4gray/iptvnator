@@ -86,6 +86,7 @@ export * from './lib/theme-presets';
 export * from './lib/season-marker.util';
 export * from './lib/search-text-fold.util';
 export * from './lib/stalker-account-info-dialog-data.interface';
+export * from './lib/epg-name-normalization.util';
 export * from './lib/title-normalization.util';
 export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';

@@ -188,6 +188,28 @@ describe('database worker in a packaged resource layout', () => {
                     },
                 });
                 expect(
+                    await request(
+                        searchWorker,
+                        'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+                        {
+                            sourceUrls: [
+                                'https://first.example/guide.xml',
+                                'https://second.example/guide.xml',
+                                'https://missing.example/guide.xml',
+                            ],
+                        }
+                    )
+                ).toMatchObject({
+                    success: true,
+                    result: {
+                        'https://first.example/guide.xml':
+                            '2026-06-21T06:45:00.000Z',
+                        'https://second.example/guide.xml':
+                            '2026-06-21T10:00:00.000Z',
+                        'https://missing.example/guide.xml': null,
+                    },
+                });
+                expect(
                     await request(worker, 'DB_GET_CURRENT_EPG_PROGRAMS', {
                         channelIds: ['synthetic.news'],
                     })
@@ -291,6 +313,8 @@ function seedEpgArchive(filename: string): void {
                  'Live Bulletin', 'Timed listing', 'https://second.example/guide.xml'),
                 ('synthetic.news', '2026-06-21 11:45:00 GMT+0200', '',
                  'Archived Bulletin', 'Legacy listing', 'https://first.example/guide.xml'),
+                ('synthetic.news', '2026-06-21 08:45:00 GMT+0200', '',
+                 'Early Archive', 'Legacy oldest listing', 'https://first.example/guide.xml'),
                 ('synthetic.news', '2026-06-21T09:45:00Z', '2026-06-21T10:00:00Z',
                  'Archived Bulletin', 'Archived timed listing', 'https://first.example/guide.xml'),
                 ('synthetic.news', '20260619240100 +0000', '',
