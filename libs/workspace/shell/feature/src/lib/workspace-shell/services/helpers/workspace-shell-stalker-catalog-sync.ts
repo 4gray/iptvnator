@@ -74,18 +74,23 @@ function restingRow(
 ): CatalogSyncRow {
     const { translate, formatNumber } = input;
     const total = state.total ?? 0;
-    const isPartial = state.status !== 'complete' && total > state.loaded;
+    const isComplete = state.status === 'complete';
+    let detail = formatNumber(state.stored);
+    if (!isComplete && total > state.loaded) {
+        detail = translate('WORKSPACE.SHELL.CATALOG_SYNC_COUNT', {
+            current: formatNumber(state.loaded),
+            total: formatNumber(total),
+        });
+    } else if (!isComplete && state.stored === 0) {
+        // Never reached: a bare "0" would read as an empty catalog.
+        detail = translate('WORKSPACE.SHELL.CATALOG_SYNC_QUEUED');
+    }
     return {
         id: state.type,
         label: buildXtreamImportTypeLabel(state.type, translate),
         state: 'done',
         percent: 100,
-        detail: isPartial
-            ? translate('WORKSPACE.SHELL.CATALOG_SYNC_COUNT', {
-                  current: formatNumber(state.loaded),
-                  total: formatNumber(total),
-              })
-            : formatNumber(state.stored),
+        detail,
     };
 }
 

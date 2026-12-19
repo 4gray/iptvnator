@@ -296,20 +296,23 @@ export class StalkerCatalogSyncService {
                 });
             },
         });
-        if (result.status === 'aborted') {
+        if (signal.aborted) {
             // Stopped or removed by the user, who has written the outcome.
             return false;
         }
+        // An abort that is not ours (a cancelled request) is a failed page:
+        // leaving it "running" would show a sync that nothing performs.
+        const status = result.status === 'aborted' ? 'failed' : result.status;
         await this.save(playlistId, {
             type,
-            status: result.status,
+            status,
             run,
-            nextPage: result.status === 'complete' ? 1 : result.nextPage,
+            nextPage: status === 'complete' ? 1 : result.nextPage,
             total: result.total,
             items: [],
         });
         await this.reload(playlistId, type);
-        return result.status === 'complete';
+        return status === 'complete';
     }
 
     private async fetchPage(

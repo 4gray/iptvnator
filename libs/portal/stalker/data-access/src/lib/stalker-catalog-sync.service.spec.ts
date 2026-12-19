@@ -317,6 +317,19 @@ describe('StalkerCatalogSyncService', () => {
         expect(service.snapshot(PLAYLIST._id)?.types[0].status).toBe('refused');
     });
 
+    it('reports a request cancelled by someone else as a failed page', async () => {
+        pages['vod:2'] = () => {
+            throw new DOMException('Request cancelled', 'AbortError');
+        };
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
+        ).toEqual(['failed', 'stopped']);
+        expect(service.activePlaylistId()).toBeNull();
+    });
+
     it('marks a page that keeps failing and can be continued by hand', async () => {
         let attempts = 0;
         pages['vod:2'] = () => {

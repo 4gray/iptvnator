@@ -154,7 +154,13 @@ describe('buildStalkerCatalogSyncView', () => {
             input({
                 types: [
                     state({ status }),
-                    state({ type: 'series', status: 'stopped', total: null }),
+                    state({
+                        type: 'series',
+                        status: 'stopped',
+                        total: null,
+                        loaded: 0,
+                        stored: 0,
+                    }),
                 ],
             })
         );
@@ -165,7 +171,7 @@ describe('buildStalkerCatalogSyncView', () => {
         );
         expect(view.rows.map((row) => row.detail)).toEqual([
             'WORKSPACE.SHELL.CATALOG_SYNC_COUNT {"current":"#50","total":"#200"}',
-            '#50',
+            'WORKSPACE.SHELL.CATALOG_SYNC_QUEUED',
         ]);
     });
 
