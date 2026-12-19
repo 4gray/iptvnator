@@ -16,8 +16,6 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { ProfilesResult } from '@iptvnator/services/profiles';
 import {
@@ -25,7 +23,10 @@ import {
     PARENTAL_LOCK_PIN_MAX_LENGTH,
     PARENTAL_LOCK_PIN_MIN_LENGTH,
 } from '@iptvnator/shared/interfaces';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import {
     DialogFooterDirective,
     DialogShellComponent,
@@ -57,18 +58,17 @@ export interface ProfilePinDialogData {
  */
 @Component({
     selector: 'app-profile-pin-dialog',
-    providers: [provideFormFieldDefaults()],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './profile-pin-dialog.component.html',
     styleUrl: './profile-pin-dialog.component.scss',
     imports: [
         DialogFooterDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         FormsModule,
         MatButtonModule,
         MatDialogModule,
-        MatFormFieldModule,
-        MatInputModule,
         TranslatePipe,
     ],
 })

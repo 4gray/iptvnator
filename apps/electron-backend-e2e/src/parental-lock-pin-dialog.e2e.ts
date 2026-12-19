@@ -23,7 +23,7 @@ import {
 const PIN = '2468';
 const THEMES = [
     { dark: false, color: 'rgb(179, 38, 30)' },
-    { dark: true, color: 'rgb(255, 180, 171)' },
+    { dark: true, color: 'rgb(255, 141, 155)' },
 ] as const;
 
 function pinDialog(page: Page) {
@@ -57,7 +57,7 @@ async function openParentalSettings(page: Page): Promise<Locator> {
  * inside the 400ms the class stays on).
  */
 async function pressEnterAndCatchShake(input: Locator): Promise<string | null> {
-    const field = input.locator('xpath=ancestor::mat-form-field');
+    const field = input.locator('xpath=ancestor::app-field');
     await expect(field).not.toHaveClass(/pin-dialog__field--shake/);
     await field.evaluate((element) => {
         const target = element as HTMLElement & { shakeAnimation?: string };
@@ -136,10 +136,10 @@ test.describe('Electron parental-lock PIN dialog', () => {
                 mismatch.locator('xpath=ancestor::*[@aria-live="polite"]')
             ).toHaveCount(1);
 
-            // The parental-lock red in both themes, on the text and outline.
+            // The kit's danger red in both themes, on the text and the box.
             const outline = confirm
-                .locator('xpath=ancestor::mat-form-field')
-                .locator('.mdc-notched-outline__leading');
+                .locator('xpath=ancestor::app-field')
+                .locator('.app-field__box');
             for (const theme of THEMES) {
                 await page.evaluate(
                     (dark) =>
@@ -177,7 +177,7 @@ test.describe('Electron parental-lock PIN dialog', () => {
                         .querySelector(
                             '[data-test-id="parental-lock-pin-confirm"]'
                         )
-                        ?.closest('mat-form-field') as HTMLElement;
+                        ?.closest('app-field') as HTMLElement;
                     form.requestSubmit();
                     await nextFrame();
                     const [shake] = field.getAnimations();
