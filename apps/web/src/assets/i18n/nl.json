@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "Up-to-date",
         "EPG_STATUS_STALE": "Verouderd",
         "EPG_STATUS_ERROR": "Mislukt",
+        "EPG_OLDEST_KEPT": "Oudste bewaarde: {{date}}",
         "VIDEO_PLAYER_LABEL": "Videospeler",
         "PLAYER_HTML5": "HTML5-videospeler",
         "PLAYER_VIDEOJS": "Video.js-speler",

@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "محدث",
         "EPG_STATUS_STALE": "خاصو يتحدث",
         "EPG_STATUS_ERROR": "فشل",
+        "EPG_OLDEST_KEPT": "أقدم محفوظ: {{date}}",
         "VIDEO_PLAYER_LABEL": "مشغل الفيديو",
         "PLAYER_HTML5": "مشغل فيديو HTML5",
         "PLAYER_VIDEOJS": "مشغل Video.js",

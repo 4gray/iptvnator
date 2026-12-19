@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "Naprakész",
         "EPG_STATUS_STALE": "Frissítendő",
         "EPG_STATUS_ERROR": "Sikertelen",
+        "EPG_OLDEST_KEPT": "Legrégebbi megőrzött: {{date}}",
         "VIDEO_PLAYER_LABEL": "Videólejátszó",
         "PLAYER_HTML5": "HTML5-videólejátszó",
         "PLAYER_VIDEOJS": "Video.js-lejátszó",
