@@ -1867,9 +1867,9 @@ vocabulary, so a field reads the same wherever it appears:
 
 The maintainer chose `app-field` over a denser `mat-form-field` (December
 2026). It is in use on the Xtream form of the Add source dialog and on
-Settings > Connectivity; new text inputs and textareas use it, and the other
-forms move to it one surface at a time. Until a form moves it keeps
-`mat-form-field`.
+every Settings section and Settings dialog; new text inputs and textareas
+use it, and the other forms move to it one surface at a time. Until a form
+moves it keeps `mat-form-field`.
 
 - `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
   (`@iptvnator/ui/components/form-field`). `formControlName`,
@@ -1891,6 +1891,14 @@ forms move to it one surface at a time. Until a form moves it keeps
   every preset. Focus rings the box with `--app-focus-ring`.
 - A `mat-select` keeps its behaviour: put its `mat-form-field` inside
   `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
+- `labelHidden` keeps the label as the control's accessible name but hides
+  it, where the row already shows the same text: a Settings row title next
+  to its select, or a repeated list row such as an EPG source URL. Settings
+  row controls set `class="settings-select"` (220px) or
+  `settings-text-field` (up to 340px) on the `app-field`.
+- `[errorStateMatcher]` on the control sets a policy for that field alone,
+  as on `matInput`: the profile dialog shows a field's error only once Save
+  refused it.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
 

@@ -327,14 +327,14 @@ test.describe('Electron EPG', () => {
                 .locator('.epg-source-row input')
                 .first();
             await field.fill('guide.xml');
-            // Material reveals errors once the control is touched.
+            // Settings reveals a field's error once it is touched.
             await field.blur();
             await expect(
-                app.mainWindow.locator('.epg-source-row mat-error')
+                app.mainWindow.locator('.epg-source-row .app-field__error')
             ).toBeVisible();
             await field.fill(localGuide);
             await expect(
-                app.mainWindow.locator('.epg-source-row mat-error')
+                app.mainWindow.locator('.epg-source-row .app-field__error')
             ).toHaveCount(0);
 
             // Native dialogs cannot be driven from Playwright: stub them in

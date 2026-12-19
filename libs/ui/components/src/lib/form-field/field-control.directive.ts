@@ -6,6 +6,7 @@ import {
     Directive,
     HostAttributeToken,
     inject,
+    input,
     signal,
 } from '@angular/core';
 import {
@@ -51,7 +52,7 @@ export class FieldControlDirective implements AfterContentChecked {
     private readonly form =
         inject(FormGroupDirective, { optional: true }) ??
         inject(NgForm, { optional: true });
-    private readonly errorStateMatcher = inject(ErrorStateMatcher);
+    private readonly defaultErrorStateMatcher = inject(ErrorStateMatcher);
     private readonly ownDescribedBy = inject(
         new HostAttributeToken('aria-describedby'),
         { optional: true }
@@ -63,6 +64,12 @@ export class FieldControlDirective implements AfterContentChecked {
 
     private subscribedControl: AbstractControl | null = null;
     private subscription: Subscription | null = null;
+
+    /**
+     * A policy for this field alone, like `matInput`'s input of the same
+     * name; the injected matcher applies when it is not set.
+     */
+    readonly errorStateMatcher = input<ErrorStateMatcher | null>(null);
 
     readonly id =
         inject(new HostAttributeToken('id'), { optional: true }) ??
@@ -99,7 +106,9 @@ export class FieldControlDirective implements AfterContentChecked {
         if (control !== this.subscribedControl) this.listen(control);
         const error =
             !!control &&
-            this.errorStateMatcher.isErrorState(control, this.form);
+            (
+                this.errorStateMatcher() ?? this.defaultErrorStateMatcher
+            ).isErrorState(control, this.form);
         if (error !== this.errorShown()) this.errorShown.set(error);
         const required =
             this.requiredAttribute ||

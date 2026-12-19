@@ -70,4 +70,26 @@ describe('SettingsProfileDialogComponent', () => {
         await fixture.componentInstance.save();
         expect(submit).not.toHaveBeenCalled();
     });
+
+    it('marks the refused field and shows its message under it', async () => {
+        const { fixture, el } = setup(jest.fn(async () => null));
+        fixture.componentInstance.name.set('  ');
+        await fixture.componentInstance.save();
+        fixture.detectChanges();
+        const name = el.querySelector(
+            '[data-test-id="profile-name"]'
+        ) as HTMLInputElement;
+        expect(name.getAttribute('aria-invalid')).toBe('true');
+        const message = el.querySelector(
+            `#${name.getAttribute('aria-describedby')}`
+        );
+        expect(message?.textContent).toContain(
+            'SETTINGS.PROFILES.NAME_REQUIRED'
+        );
+
+        // Typing clears the refusal.
+        fixture.componentInstance.clearRefusal('name');
+        fixture.detectChanges();
+        expect(name.getAttribute('aria-invalid')).toBe('false');
+    });
 });

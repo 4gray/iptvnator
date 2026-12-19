@@ -10,8 +10,6 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 import { requestSourceServer } from '@iptvnator/services/source-sync';
 import {
@@ -31,24 +29,27 @@ import {
     DialogShellComponent,
 } from '@iptvnator/ui/components';
 
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { SettingsTmdbTransferStorage } from './settings-tmdb-transfer-storage';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 type Stage = 'choose' | 'send' | 'waiting' | 'ready' | 'sent' | 'closed';
 
 @Component({
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         ClipboardModule,
         DialogFooterDirective,
         DialogShellComponent,
         MatButtonModule,
         MatDialogModule,
-        MatFormFieldModule,
-        MatInputModule,
         ReactiveFormsModule,
         TranslateModule,
     ],
-    providers: [provideFormFieldDefaults(), SettingsTmdbTransferStorage],
+    providers: [SettingsTmdbTransferStorage],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './settings-tmdb-transfer-dialog.component.html',
     styleUrl: './settings-tmdb-transfer-dialog.component.scss',

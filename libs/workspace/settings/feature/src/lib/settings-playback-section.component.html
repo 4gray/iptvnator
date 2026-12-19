@@ -48,35 +48,40 @@
                     <p>{{ 'SETTINGS.VIDEO_PLAYER_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-form-field
+                    <app-field
                         class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
+                        labelHidden
+                        #videoPlayerField="appField"
+                        [label]="'SETTINGS.VIDEO_PLAYER_LABEL' | translate"
                     >
-                        <mat-select
-                            formControlName="player"
-                            aria-labelledby="video-player-label"
-                            data-test-id="select-video-player"
-                            (openedChange)="
-                                $event && refreshExternalAvailability()
-                            "
-                        >
-                            @for (player of players(); track player.id) {
-                                <mat-option
-                                    [value]="player.id"
-                                    [attr.data-test-id]="player.id"
-                                    >{{ player.labelKey | translate }}
-                                    @if (externalPlayerUnavailable(player.id)) {
-                                        ·
-                                        {{
-                                            'SETTINGS.EXTERNAL_PLAYER_UNAVAILABLE'
-                                                | translate
-                                        }}
-                                    }
-                                </mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="player"
+                                [aria-labelledby]="videoPlayerField.labelId"
+                                data-test-id="select-video-player"
+                                (openedChange)="
+                                    $event && refreshExternalAvailability()
+                                "
+                            >
+                                @for (player of players(); track player.id) {
+                                    <mat-option
+                                        [value]="player.id"
+                                        [attr.data-test-id]="player.id"
+                                        >{{ player.labelKey | translate }}
+                                        @if (
+                                            externalPlayerUnavailable(player.id)
+                                        ) {
+                                            ·
+                                            {{
+                                                'SETTINGS.EXTERNAL_PLAYER_UNAVAILABLE'
+                                                    | translate
+                                            }}
+                                        }
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
 
@@ -102,21 +107,17 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
                             class="settings-text-field"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            [label]="'SETTINGS.MPV_PLAYER_PATH' | translate"
                         >
-                            <mat-label for="mpvPlayerPath">{{
-                                'SETTINGS.MPV_PLAYER_PATH' | translate
-                            }}</mat-label>
                             <input
-                                matInput
+                                appFieldControl
                                 type="text"
                                 id="mpvPlayerPath"
                                 formControlName="mpvPlayerPath"
                             />
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
             }
@@ -138,21 +139,17 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
                             class="settings-text-field"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            [label]="'SETTINGS.VLC_PLAYER_PATH' | translate"
                         >
-                            <mat-label for="vlcPlayerPath">{{
-                                'SETTINGS.VLC_PLAYER_PATH' | translate
-                            }}</mat-label>
                             <input
-                                matInput
+                                appFieldControl
                                 type="text"
                                 id="vlcPlayerPath"
                                 formControlName="vlcPlayerPath"
                             />
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
             }
@@ -415,16 +412,41 @@
                             </p>
                         </div>
                         <div class="setting-item__control">
-                            <mat-form-field
-                                appearance="outline"
-                                subscriptSizing="dynamic"
-                            >
-                                <mat-label for="embeddedMpvExtraOptions">{{
+                            @let extraOptionsErrors =
+                                form().get('embeddedMpvExtraOptions')?.errors;
+                            <app-field
+                                [label]="
                                     'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS'
                                         | translate
-                                }}</mat-label>
+                                "
+                                [hint]="
+                                    (extraOptionsSetPicture()
+                                        ? 'PLAYER_PICTURE.EXTRA_OPTIONS_HINT'
+                                        : 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_HINT'
+                                    ) | translate
+                                "
+                                [error]="
+                                    extraOptionsErrors?.['forbiddenKeys']
+                                        ? ('SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_FORBIDDEN_KEYS'
+                                          | translate
+                                              : {
+                                                    keys: extraOptionsErrors?.[
+                                                        'forbiddenKeys'
+                                                    ].join(', '),
+                                                })
+                                        : extraOptionsErrors?.['invalidLines']
+                                          ? ('SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_INVALID_LINES'
+                                            | translate
+                                                : {
+                                                      lines: extraOptionsErrors?.[
+                                                          'invalidLines'
+                                                      ].join(', '),
+                                                  })
+                                          : null
+                                "
+                            >
                                 <textarea
-                                    matInput
+                                    appFieldControl
                                     id="embeddedMpvExtraOptions"
                                     formControlName="embeddedMpvExtraOptions"
                                     placeholder="hwdec=auto-safe"
@@ -432,44 +454,7 @@
                                     spellcheck="false"
                                     autocomplete="off"
                                 ></textarea>
-                                <mat-hint>{{
-                                    (extraOptionsSetPicture()
-                                        ? 'PLAYER_PICTURE.EXTRA_OPTIONS_HINT'
-                                        : 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_HINT'
-                                    ) | translate
-                                }}</mat-hint>
-                                @if (
-                                    form().get('embeddedMpvExtraOptions')
-                                        ?.errors;
-                                    as errors
-                                ) {
-                                    <mat-error
-                                        data-test-id="embedded-mpv-extra-options-error"
-                                    >
-                                        @if (errors['forbiddenKeys']) {
-                                            {{
-                                                'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_FORBIDDEN_KEYS'
-                                                    | translate
-                                                        : {
-                                                              keys: errors[
-                                                                  'forbiddenKeys'
-                                                              ].join(', '),
-                                                          }
-                                            }}
-                                        } @else if (errors['invalidLines']) {
-                                            {{
-                                                'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_INVALID_LINES'
-                                                    | translate
-                                                        : {
-                                                              lines: errors[
-                                                                  'invalidLines'
-                                                              ].join(', '),
-                                                          }
-                                            }}
-                                        }
-                                    </mat-error>
-                                }
-                            </mat-form-field>
+                            </app-field>
                         </div>
                     </div>
 
@@ -565,15 +550,17 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
-                            appearance="outline"
-                            subscriptSizing="dynamic"
-                        >
-                            <mat-label for="mpvPlayerArguments">{{
+                        <app-field
+                            [label]="
                                 'SETTINGS.MPV_PLAYER_ARGUMENTS' | translate
-                            }}</mat-label>
+                            "
+                            [hint]="
+                                'SETTINGS.EXTERNAL_PLAYER_ARGUMENTS_HINT'
+                                    | translate
+                            "
+                        >
                             <textarea
-                                matInput
+                                appFieldControl
                                 id="mpvPlayerArguments"
                                 formControlName="mpvPlayerArguments"
                                 [placeholder]="mpvPlayerArgumentsPlaceholder"
@@ -581,11 +568,7 @@
                                 spellcheck="false"
                                 autocomplete="off"
                             ></textarea>
-                            <mat-hint>{{
-                                'SETTINGS.EXTERNAL_PLAYER_ARGUMENTS_HINT'
-                                    | translate
-                            }}</mat-hint>
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
 
@@ -640,15 +623,17 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
-                            appearance="outline"
-                            subscriptSizing="dynamic"
-                        >
-                            <mat-label for="vlcPlayerArguments">{{
+                        <app-field
+                            [label]="
                                 'SETTINGS.VLC_PLAYER_ARGUMENTS' | translate
-                            }}</mat-label>
+                            "
+                            [hint]="
+                                'SETTINGS.EXTERNAL_PLAYER_ARGUMENTS_HINT'
+                                    | translate
+                            "
+                        >
                             <textarea
-                                matInput
+                                appFieldControl
                                 id="vlcPlayerArguments"
                                 formControlName="vlcPlayerArguments"
                                 [placeholder]="vlcPlayerArgumentsPlaceholder"
@@ -656,11 +641,7 @@
                                 spellcheck="false"
                                 autocomplete="off"
                             ></textarea>
-                            <mat-hint>{{
-                                'SETTINGS.EXTERNAL_PLAYER_ARGUMENTS_HINT'
-                                    | translate
-                            }}</mat-hint>
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
 
@@ -898,28 +879,32 @@
                     </p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-form-field
+                    <app-field
                         class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
+                        labelHidden
+                        #streamFormatField="appField"
+                        [label]="'SETTINGS.STREAM_FORMAT' | translate"
                     >
-                        <mat-select
-                            formControlName="streamFormat"
-                            aria-labelledby="stream-format-label"
-                            data-test-id="select-stream-format"
-                        >
-                            @for (
-                                streamFormat of streamFormatEnum() | keyvalue;
-                                track streamFormat
-                            ) {
-                                <mat-option
-                                    [value]="streamFormat.value"
-                                    [attr.data-test-id]="streamFormat.value"
-                                    >{{ streamFormat.value }}
-                                </mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="streamFormat"
+                                [aria-labelledby]="streamFormatField.labelId"
+                                data-test-id="select-stream-format"
+                            >
+                                @for (
+                                    streamFormat of streamFormatEnum()
+                                        | keyvalue;
+                                    track streamFormat
+                                ) {
+                                    <mat-option
+                                        [value]="streamFormat.value"
+                                        [attr.data-test-id]="streamFormat.value"
+                                        >{{ streamFormat.value }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
         </div>
@@ -978,23 +963,19 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
                             class="settings-text-field"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            [label]="'SETTINGS.RECORDING_FOLDER' | translate"
                         >
-                            <mat-label for="recordingFolder">{{
-                                'SETTINGS.RECORDING_FOLDER' | translate
-                            }}</mat-label>
                             <input
-                                matInput
+                                appFieldControl
                                 type="text"
                                 id="recordingFolder"
                                 formControlName="recordingFolder"
                             />
                             <button
                                 mat-icon-button
-                                matSuffix
+                                appFieldSuffix
                                 type="button"
                                 [attr.aria-label]="
                                     'SETTINGS.RECORDING_FOLDER_SELECT'
@@ -1004,7 +985,7 @@
                             >
                                 <mat-icon>folder_open</mat-icon>
                             </button>
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
             </div>

@@ -89,6 +89,27 @@ class BoundControlHost {
     readonly control = signal(new FormControl('', Validators.required));
 }
 
+@Component({
+    imports: [FieldComponent, FieldControlDirective, FormsModule],
+    template: `
+        <app-field label="Row title" labelHidden error="Refused">
+            <input
+                appFieldControl
+                [(ngModel)]="value"
+                [errorStateMatcher]="matcher"
+            />
+        </app-field>
+        <button type="button" (click)="refused = true">Save</button>
+    `,
+})
+class HiddenLabelHost {
+    value = '';
+    refused = false;
+    readonly matcher: ErrorStateMatcher = {
+        isErrorState: () => this.refused,
+    };
+}
+
 function setup<T>(host: new () => T) {
     const fixture = TestBed.createComponent(host);
     fixture.detectChanges();
@@ -97,6 +118,30 @@ function setup<T>(host: new () => T) {
 }
 
 describe('FieldComponent', () => {
+    it('hides a row-titled label visually but keeps it as the name', () => {
+        const { root } = setup(HiddenLabelHost);
+        const label = root.querySelector('label') as HTMLLabelElement;
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        expect(label.classList).toContain('app-field__label--hidden');
+        expect(label.getAttribute('for')).toBe(input.id);
+        expect(label.textContent?.trim()).toBe('Row title');
+    });
+
+    it('takes a per-field error policy over the injected matcher', () => {
+        const { fixture, root } = setup(HiddenLabelHost);
+        const input = root.querySelector('input') as HTMLInputElement;
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(root.querySelector('.app-field__error')).toBeNull();
+
+        (root.querySelector('button') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            root.querySelector('.app-field__error')?.textContent?.trim()
+        ).toBe('Refused');
+    });
     it('links the label to the native control and marks it required', () => {
         const { root } = setup(ReactiveHost);
         const [label] = Array.from(root.querySelectorAll('label'));

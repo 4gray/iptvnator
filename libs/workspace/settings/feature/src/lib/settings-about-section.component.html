@@ -287,31 +287,41 @@
                             </p>
                         </div>
                         <div class="setting-item__control">
-                            <mat-form-field
+                            <app-field
                                 class="settings-select"
-                                appearance="outline"
-                                subscriptSizing="dynamic"
+                                labelHidden
+                                #appUpdateChannelField="appField"
+                                [label]="
+                                    'SETTINGS.APP_UPDATE_CHANNEL' | translate
+                                "
                             >
-                                <mat-select
-                                    formControlName="updateChannel"
-                                    aria-labelledby="app-update-channel-label"
-                                    data-test-id="select-update-channel"
-                                >
-                                    @for (
-                                        option of updateChannelOptions();
-                                        track option.value
-                                    ) {
-                                        <mat-option
-                                            [value]="option.value"
-                                            [attr.data-test-id]="
-                                                'update-channel-' + option.value
-                                            "
-                                        >
-                                            {{ option.labelKey | translate }}
-                                        </mat-option>
-                                    }
-                                </mat-select>
-                            </mat-form-field>
+                                <mat-form-field appearance="outline">
+                                    <mat-select
+                                        formControlName="updateChannel"
+                                        [aria-labelledby]="
+                                            appUpdateChannelField.labelId
+                                        "
+                                        data-test-id="select-update-channel"
+                                    >
+                                        @for (
+                                            option of updateChannelOptions();
+                                            track option.value
+                                        ) {
+                                            <mat-option
+                                                [value]="option.value"
+                                                [attr.data-test-id]="
+                                                    'update-channel-' +
+                                                    option.value
+                                                "
+                                            >
+                                                {{
+                                                    option.labelKey | translate
+                                                }}
+                                            </mat-option>
+                                        }
+                                    </mat-select>
+                                </mat-form-field>
+                            </app-field>
                         </div>
                     </div>
                     <!-- The warning belongs to the risky choice, and only

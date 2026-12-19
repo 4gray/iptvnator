@@ -239,37 +239,41 @@
                             }
                         </div>
                         @if (mode() === 'lan' || mode() === 'https') {
-                            <mat-form-field
+                            <app-field
                                 class="settings-select"
-                                appearance="outline"
-                                subscriptSizing="dynamic"
+                                labelHidden
+                                #networkAddressField="appField"
+                                [label]="
+                                    'HOSTED_SERVER.NETWORK_ADDRESS' | translate
+                                "
                             >
-                                <mat-select
-                                    [value]="address()"
-                                    (selectionChange)="
-                                        address.set($event.value)
-                                    "
-                                    [disabled]="busy()"
-                                    [attr.aria-label]="
-                                        'HOSTED_SERVER.NETWORK_ADDRESS'
-                                            | translate
-                                    "
-                                    data-test-id="hosted-network-address"
-                                >
-                                    <mat-option value="">{{
-                                        'HOSTED_SERVER.PC_ONLY' | translate
-                                    }}</mat-option>
-                                    @for (
-                                        option of status().availableAddresses ??
-                                            [];
-                                        track option
-                                    ) {
-                                        <mat-option [value]="option">{{
-                                            option
+                                <mat-form-field appearance="outline">
+                                    <mat-select
+                                        [value]="address()"
+                                        (selectionChange)="
+                                            address.set($event.value)
+                                        "
+                                        [disabled]="busy()"
+                                        [aria-labelledby]="
+                                            networkAddressField.labelId
+                                        "
+                                        data-test-id="hosted-network-address"
+                                    >
+                                        <mat-option value="">{{
+                                            'HOSTED_SERVER.PC_ONLY' | translate
                                         }}</mat-option>
-                                    }
-                                </mat-select>
-                            </mat-form-field>
+                                        @for (
+                                            option of status()
+                                                .availableAddresses ?? [];
+                                            track option
+                                        ) {
+                                            <mat-option [value]="option">{{
+                                                option
+                                            }}</mat-option>
+                                        }
+                                    </mat-select>
+                                </mat-form-field>
+                            </app-field>
                         }
                     </div>
                 </div>
