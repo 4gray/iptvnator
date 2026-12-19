@@ -610,6 +610,21 @@ describe('XtreamUrlService', () => {
         expect(extras.archiveSeek?.urls[0]).toContain('extension=ts');
     });
 
+    it('keeps the extensionless legacy form a panel played', () => {
+        const extras = service.getCatchupPlaybackExtras(
+            'http://demo.example/streaming/timeshift.php?stream=101&start=x',
+            credentials,
+            101,
+            1775296800,
+            1775296800 + 60
+        );
+
+        expect(extras.archiveSeek?.urls[0]).toContain(
+            '/streaming/timeshift.php?'
+        );
+        expect(extras.archiveSeek?.urls[0]).not.toContain('extension=');
+    });
+
     it("probes catchup URLs with the playlist's User-Agent, Referer and Origin", async () => {
         const probeStreamUrl = jest.fn(async () => ({ status: 206 }));
         window.electron = {

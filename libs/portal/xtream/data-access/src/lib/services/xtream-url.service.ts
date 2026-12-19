@@ -389,9 +389,7 @@ export class XtreamUrlService {
         const archiveTsUrl = this.hasProbeBridge()
             ? undefined
             : toXtreamCatchupTsUrl(catchupUrl);
-        const tsVariant = catchupUrl.includes('/streaming/timeshift.php')
-            ? XTREAM_CATCHUP_VARIANT.LEGACY_TS
-            : XTREAM_CATCHUP_VARIANT.REST_TS;
+        const tsVariant = archiveSeekVariant(catchupUrl);
         const archiveSeek = buildXtreamArchiveSeek(
             startTimestamp,
             stopTimestamp,
@@ -636,4 +634,18 @@ export class XtreamUrlService {
     ): string {
         return formatXtreamCatchupStart(timestamp, timezone);
     }
+}
+
+/**
+ * The MPEG-TS form of a playing archive URL for its seek URLs. A legacy
+ * archive that plays without an `extension` keeps that form: some panels
+ * reject `extension=ts`.
+ */
+function archiveSeekVariant(catchupUrl: string): XtreamCatchupVariant {
+    if (!catchupUrl.includes('/streaming/timeshift.php')) {
+        return XTREAM_CATCHUP_VARIANT.REST_TS;
+    }
+    return /[?&]extension=/.test(catchupUrl)
+        ? XTREAM_CATCHUP_VARIANT.LEGACY_TS
+        : XTREAM_CATCHUP_VARIANT.LEGACY;
 }

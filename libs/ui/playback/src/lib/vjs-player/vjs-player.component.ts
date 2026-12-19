@@ -265,9 +265,9 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
 
     private readonly handleLoadedMetadata = () => {
         this.bindCurrentTechVideo();
-        if (this.startTime() > 0) {
-            this.player.currentTime(this.startTime());
-        }
+        this.mpegTsSession.resumeAt(this.startTime(), (seconds) =>
+            this.player.currentTime(seconds)
+        );
         this.playbackIssue.emit(null);
         this.legacyTracks?.bind();
         logVjsAudioTracks(this.player);
@@ -294,9 +294,10 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     };
 
     private readonly handleTimeUpdate = () => {
+        const archive = this.mpegTsSession.timeline();
         this.timeUpdate.emit({
-            currentTime: this.player.currentTime() ?? 0,
-            duration: this.player.duration() ?? 0,
+            currentTime: archive?.position() ?? this.player.currentTime() ?? 0,
+            duration: archive?.duration() ?? this.player.duration() ?? 0,
             playing: !this.player.paused() && !this.player.seeking(),
         });
     };

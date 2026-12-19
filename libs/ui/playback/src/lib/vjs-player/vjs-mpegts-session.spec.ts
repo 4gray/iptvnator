@@ -305,6 +305,38 @@ describe('VjsMpegTsSession', () => {
         expect(session.timeline()).toBeNull();
     });
 
+    it('applies the resume point once per opened archive, on the archive clock', () => {
+        const engines = [createMpegTsPlayer(), createMpegTsPlayer()];
+        createPlayerMock
+            .mockReturnValueOnce(engines[0])
+            .mockReturnValueOnce(engines[1]);
+        const archiveSeek = {
+            durationSeconds: 600,
+            stepSeconds: 60,
+            urls: Array.from(
+                { length: 10 },
+                (_, minute) => `https://example.test/archive/${minute}.ts`
+            ),
+        };
+        const { session } = createSession({ isLive: false, archiveSeek });
+        const seekElement = jest.fn();
+
+        session.resumeAt(30, seekElement);
+        expect(seekElement).toHaveBeenCalledWith(30);
+
+        session.start(archiveSeek.urls[0], document.createElement('video'));
+        session.resumeAt(4 * 60, seekElement);
+        expect(createPlayerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: archiveSeek.urls[4] })
+        );
+        session.resumeAt(4 * 60, seekElement);
+        session.resumeAt(0, seekElement);
+
+        expect(createPlayerMock).toHaveBeenCalledTimes(2);
+        expect(seekElement).toHaveBeenCalledTimes(1);
+        session.destroy();
+    });
+
     it('offers no archive timeline for live TS', () => {
         createPlayerMock.mockReturnValueOnce(createMpegTsPlayer());
         const { session } = createSession({
