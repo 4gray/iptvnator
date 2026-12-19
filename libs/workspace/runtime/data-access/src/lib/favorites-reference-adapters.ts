@@ -25,52 +25,51 @@ export function normalizeFavoriteTitle(title?: string): string | undefined {
               .trim()
         : undefined;
 }
-export async function playlistFavorite(
+function embeddedFavoriteEpisodes(
+    original: StalkerPortalItem,
+    reference: Extract<FavoriteReference, { provider: 'stalker' }>
+): number[] | null | undefined {
+    if (reference.mode !== 'embedded') return undefined;
+    if (!Array.isArray(original.series)) return null;
+    const episodes = (original.series as unknown[])
+        .filter(
+            (value: unknown) =>
+                typeof value === 'string' || typeof value === 'number'
+        )
+        .map(Number)
+        .filter((value) => Number.isSafeInteger(value) && value > 0);
+    return episodes.length && episodes.length <= 2000 ? episodes : null;
+}
+
+function stalkerPlaylistFavorite(
+    original: StalkerPortalItem
+): LocalFavorite | null {
+    const reference = stalkerFavoriteReference(original);
+    if (!reference) return null;
+    const episodes = embeddedFavoriteEpisodes(original, reference);
+    if (episodes === null) return null;
+    const category =
+        original.favoriteContentType ?? String(original.category_id ?? '');
+    return {
+        original,
+        reference,
+        snapshot: parseFavoriteSnapshot({
+            title: normalizeFavoriteTitle(original.title ?? original.name),
+            ...(category ? { categoryId: category } : {}),
+            ...(original.favoriteContentType === 'series' &&
+                reference.kind === 'series' &&
+                reference.mode !== 'regular' && {
+                    stalkerSeriesCatalog: 'series',
+                }),
+            ...(episodes ? { episodes } : {}),
+        }),
+    };
+}
+
+async function m3uPlaylistFavorite(
     playlist: Playlist,
-    original: string | StalkerPortalItem
+    original: string
 ): Promise<LocalFavorite | null> {
-    if (playlist.serverUrl) return null;
-    if (playlist.macAddress || playlist.portalUrl) {
-        if (typeof original !== 'object' || !original) return null;
-        const reference = stalkerFavoriteReference(original);
-        if (!reference) return null;
-        const embeddedSeries = Array.isArray(original.series)
-            ? (original.series as unknown[])
-            : undefined;
-        if (reference.mode === 'embedded' && !embeddedSeries) return null;
-        const episodes =
-            reference.mode === 'embedded'
-                ? embeddedSeries
-                      ?.filter(
-                          (value: unknown) =>
-                              typeof value === 'string' ||
-                              typeof value === 'number'
-                      )
-                      .map(Number)
-                      .filter(
-                          (value) => Number.isSafeInteger(value) && value > 0
-                      )
-                : undefined;
-        if (episodes && (!episodes.length || episodes.length > 2000))
-            return null;
-        const category =
-            original.favoriteContentType ?? String(original.category_id ?? '');
-        return {
-            original,
-            reference,
-            snapshot: parseFavoriteSnapshot({
-                title: normalizeFavoriteTitle(original.title ?? original.name),
-                ...(category ? { categoryId: category } : {}),
-                ...(original.favoriteContentType === 'series' &&
-                    reference.kind === 'series' &&
-                    reference.mode !== 'regular' && {
-                        stalkerSeriesCatalog: 'series',
-                    }),
-                ...(episodes ? { episodes } : {}),
-            }),
-        };
-    }
-    if (typeof original !== 'string') return null;
     const channels = (playlist.playlist?.items ?? playlist.items ?? []) as {
         id?: string;
         channel_id?: string;
@@ -100,6 +99,21 @@ export async function playlistFavorite(
             title: normalizeFavoriteTitle(channel?.name),
         }),
     };
+}
+
+export async function playlistFavorite(
+    playlist: Playlist,
+    original: string | StalkerPortalItem
+): Promise<LocalFavorite | null> {
+    if (playlist.serverUrl) return null;
+    if (playlist.macAddress || playlist.portalUrl) {
+        return typeof original === 'object' && original
+            ? stalkerPlaylistFavorite(original)
+            : null;
+    }
+    return typeof original === 'string'
+        ? m3uPlaylistFavorite(playlist, original)
+        : null;
 }
 export function stalkerFavorite(
     reference: Extract<FavoriteReference, { provider: 'stalker' }>,
