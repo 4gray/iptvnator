@@ -6,13 +6,13 @@
 
 .start {
     display: grid;
-    gap: 28px;
-    padding: 28px 24px 40px;
+    gap: var(--app-space-6);
+    padding: var(--app-space-6) var(--app-space-6) var(--app-space-10);
 }
 
 .start__intro {
     h2 {
-        margin: 0 0 6px;
+        margin: 0 0 var(--app-space-1-5);
         color: var(--app-heading-color);
         font-size: var(--app-text-xl);
         font-weight: 600;
@@ -30,8 +30,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
-    padding: 10px 14px;
+    gap: var(--app-space-1-5) var(--app-space-3);
+    padding: var(--app-space-2-5) var(--app-space-3);
     border: 1px solid var(--app-separator);
     border-radius: var(--app-radius-lg, 10px);
     background: var(--app-widget-bg);
@@ -50,14 +50,14 @@
     }
 
     b {
-        margin-inline-end: 6px;
+        margin-inline-end: var(--app-space-1-5);
         color: var(--app-heading-color);
         font-weight: 600;
     }
 }
 
 .start__section h3 {
-    margin: 0 0 12px;
+    margin: 0 0 var(--app-space-3);
     color: var(--app-heading-color);
     font-size: var(--app-text-md);
     font-weight: 600;
@@ -73,7 +73,7 @@
 .start__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 20px 16px;
+    gap: var(--app-space-5) var(--app-space-4);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -83,7 +83,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--app-space-1);
     width: 100%;
     padding: 0;
     border: 0;
@@ -112,7 +112,7 @@
 .card__image {
     width: 100%;
     aspect-ratio: 2 / 3;
-    margin-bottom: 4px;
+    margin-bottom: var(--app-space-1);
     border-radius: var(--app-radius-md, 8px);
     background: var(--app-widget-bg);
     object-fit: cover;
@@ -151,7 +151,7 @@
     position: absolute;
     top: 8px;
     left: 8px;
-    padding: 2px 8px;
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: var(--app-radius-full, 999px);
     background: var(--app-selection-color);
     color: var(--app-selection-on-color, var(--app-content-bg));
@@ -165,11 +165,11 @@
 
 @media (max-width: 560px) {
     .start {
-        padding: 20px 16px 32px;
+        padding: var(--app-space-5) var(--app-space-4) var(--app-space-8);
     }
 
     .start__grid {
         grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-        gap: 16px 12px;
+        gap: var(--app-space-4) var(--app-space-3);
     }
 }

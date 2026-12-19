@@ -7,8 +7,8 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 4px 12px;
-    margin-bottom: 6px;
+    gap: var(--app-space-1) var(--app-space-3);
+    margin-bottom: var(--app-space-1-5);
 
     h5 {
         margin: 0;
@@ -37,9 +37,9 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: 2px 10px;
+    gap: var(--app-space-0-5) var(--app-space-2-5);
     min-height: 44px;
-    padding: 6px 0;
+    padding: var(--app-space-1-5) 0;
     border-top: 1px solid var(--app-separator);
 }
 
@@ -67,7 +67,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
+    gap: var(--app-space-1) var(--app-space-2);
     color: var(--app-body-color);
     font-size: var(--app-text-sm);
     font-weight: 500;

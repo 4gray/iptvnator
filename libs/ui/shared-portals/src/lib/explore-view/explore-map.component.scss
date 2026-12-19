@@ -147,7 +147,7 @@
     left: 8px;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 14px;
+    gap: var(--app-space-1) var(--app-space-3);
     margin: 0;
     padding: 0;
     color: var(--app-muted-color);
@@ -158,7 +158,7 @@
     li {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: var(--app-space-1-5);
     }
 }
 

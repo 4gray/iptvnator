@@ -4,16 +4,16 @@
 
 .on-air {
     display: grid;
-    gap: 8px;
-    padding: 14px 0 6px;
+    gap: var(--app-space-2);
+    padding: var(--app-space-3) 0 var(--app-space-1-5);
     border-top: 1px solid var(--app-separator);
 }
 
 .on-air__heading {
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin: 6px 0 0;
+    gap: var(--app-space-1-5);
+    margin: var(--app-space-1-5) 0 0;
     color: var(--app-muted-color);
     font-size: var(--app-text-sm);
     font-weight: 600;
@@ -27,7 +27,7 @@
 
 .on-air__list {
     display: grid;
-    gap: 4px;
+    gap: var(--app-space-1);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -37,8 +37,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 8px;
-    padding: 6px 8px;
+    column-gap: var(--app-space-2);
+    padding: var(--app-space-1-5) var(--app-space-2);
     border-radius: 8px;
     background: var(--app-widget-bg);
 

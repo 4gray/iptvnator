@@ -7,7 +7,7 @@
 .lab-item {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: start;
-    gap: 14px;
+    gap: var(--app-space-3);
 }
 
 .lab-item__glyph {
@@ -29,27 +29,28 @@
 }
 
 .lab-card + .lab-card {
-    margin-top: 12px;
+    margin-top: var(--app-space-3);
 }
 
 // Aligned with the lab's text, under the glyph column.
 .lab-card__requirements {
-    padding: 0 16px 10px 66px;
+    padding: 0 var(--app-space-4) var(--app-space-2-5)
+        calc(var(--app-space-12) + var(--app-space-4) + var(--app-space-0-5));
 }
 
 @media (max-width: 560px) {
     .lab-card__requirements {
-        padding-left: 16px;
+        padding-left: var(--app-space-4);
     }
 }
 
 .lab-item__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
+    gap: var(--app-space-2);
+    margin-top: var(--app-space-3);
 }
 
 .lab-note {
-    margin-top: 10px;
+    margin-top: var(--app-space-2-5);
 }

@@ -19,8 +19,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
-    padding: 12px 24px;
+    gap: var(--app-space-2) var(--app-space-4);
+    padding: var(--app-space-3) var(--app-space-6);
     border-bottom: 1px solid var(--app-separator);
 }
 
@@ -35,7 +35,7 @@
 
 .explore__step--home {
     display: inline-flex;
-    padding: 4px 6px;
+    padding: var(--app-space-1) var(--app-space-1-5);
 
     mat-icon {
         width: 18px;
@@ -47,7 +47,7 @@
 .explore__title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     margin: 0;
     color: var(--app-heading-color);
     font-size: var(--app-text-lg);
@@ -56,7 +56,7 @@
 }
 
 .explore__lab {
-    padding: 1px 8px;
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: var(--app-radius-full, 999px);
     background: var(--app-selection-surface);
     color: var(--app-selection-color);
@@ -69,7 +69,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -84,7 +84,7 @@
 .explore__step {
     max-width: 22ch;
     overflow: hidden;
-    padding: 4px 10px;
+    padding: var(--app-space-1) var(--app-space-2-5);
     border: 0;
     border-radius: var(--app-radius-full, 999px);
     background: transparent;
@@ -143,7 +143,7 @@ button.explore__step {
 
 .explore__map {
     height: 100%;
-    padding: 8px;
+    padding: var(--app-space-2);
     box-sizing: border-box;
 }
 

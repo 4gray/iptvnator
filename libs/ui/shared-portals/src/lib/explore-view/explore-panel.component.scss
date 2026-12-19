@@ -6,18 +6,18 @@
 .panel {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--app-space-4);
     box-sizing: border-box;
     height: 100%;
     min-height: 0;
     overflow-y: auto;
-    padding: 20px 20px 28px;
+    padding: var(--app-space-5) var(--app-space-5) var(--app-space-6);
 }
 
 // ─── Centre ────────────────────────────────────────────────────────────────
 .panel__centre {
     display: flex;
-    gap: 14px;
+    gap: var(--app-space-3);
     min-width: 0;
 }
 
@@ -39,7 +39,7 @@
     min-width: 0;
 
     h2 {
-        margin: 2px 0 8px;
+        margin: var(--app-space-0-5) 0 var(--app-space-2);
         color: var(--app-heading-color);
         font-size: var(--app-text-xl);
         font-weight: 600;
@@ -63,7 +63,7 @@
 .panel__have {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     margin: 0;
     color: var(--app-muted-color);
     font-size: var(--app-text-sm);
@@ -105,11 +105,11 @@
 // ─── Filters ───────────────────────────────────────────────────────────────
 .panel__filters {
     display: flex;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     // One row; a narrow panel scrolls it sideways instead of wrapping.
     overflow-x: auto;
     scrollbar-width: none;
-    padding-top: 14px;
+    padding-top: var(--app-space-3);
     border-top: 1px solid var(--app-separator);
 }
 
@@ -121,7 +121,7 @@
 .panel__chip {
     flex: none;
     white-space: nowrap;
-    padding: 4px 12px;
+    padding: var(--app-space-1) var(--app-space-3);
     border: 1px solid var(--app-line-strong);
     border-radius: var(--app-radius-full, 999px);
     background: transparent;
@@ -158,7 +158,7 @@
 .panel__checking {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--app-space-2);
     margin: 0;
     color: var(--app-muted-color);
     font-size: var(--app-text-sm);
@@ -168,8 +168,8 @@
 .panel__group h3 {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    margin: 0 0 4px;
+    gap: var(--app-space-2);
+    margin: 0 0 var(--app-space-1);
     color: var(--app-muted-color);
     font-size: var(--app-text-sm);
     font-weight: 500;
@@ -183,7 +183,7 @@
 .panel__group ul {
     display: flex;
     flex-direction: column;
-    margin: 0 -8px;
+    margin: 0 calc(var(--app-space-0-5) - var(--app-space-2-5));
     padding: 0;
     list-style: none;
 }
@@ -191,7 +191,7 @@
 .row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--app-space-1);
     min-width: 0;
 }
 
@@ -199,9 +199,9 @@
     display: flex;
     flex: 1;
     align-items: center;
-    gap: 10px;
+    gap: var(--app-space-2-5);
     min-width: 0;
-    padding: 6px 8px;
+    padding: var(--app-space-1-5) var(--app-space-2);
     border: 0;
     border-radius: var(--app-radius-md, 8px);
     background: transparent;
@@ -271,7 +271,7 @@
 
 .row__air {
     flex-shrink: 0;
-    padding: 1px 8px;
+    padding: var(--app-space-0-5) var(--app-space-2);
     border-radius: var(--app-radius-full, 999px);
     background: var(--app-selection-surface);
     color: var(--app-selection-color);
@@ -292,7 +292,7 @@
 
 .panel__credit {
     margin: auto 0 0;
-    padding-top: 8px;
+    padding-top: var(--app-space-2);
     color: var(--app-muted-color);
     font-size: var(--app-text-xs);
 }
