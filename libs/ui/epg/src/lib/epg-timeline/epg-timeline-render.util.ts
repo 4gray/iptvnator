@@ -14,9 +14,9 @@ export const TIMELINE_MIN_BLOCK_WIDTH_PX = 40;
 /** Narrowest a short block gets when the next programme leaves it no room. */
 export const TIMELINE_SQUEEZED_BLOCK_WIDTH_PX = 12;
 /** Width left to a short block that is already far behind its time. */
-export const TIMELINE_SLIVER_BLOCK_WIDTH_PX = 2;
+const TIMELINE_SLIVER_BLOCK_WIDTH_PX = 2;
 /** Share of the next programme's width a widened short block may take. */
-export const TIMELINE_SHORT_BORROW_SHARE = 0.2;
+const TIMELINE_SHORT_BORROW_SHARE = 0.2;
 /** Gap subtracted from each block so neighbours don't touch. */
 export const TIMELINE_BLOCK_GAP_PX = 4;
 /** Zoom (px/min) bounds for the Ctrl/⌘ + wheel fine-tune gesture. */

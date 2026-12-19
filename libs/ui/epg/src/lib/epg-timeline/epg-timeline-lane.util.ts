@@ -17,7 +17,7 @@ import { getProgramMetadataScore } from '../epg-program.utils';
  * programme) is not a conflict: the earlier programme is shortened to the
  * next one's start instead of being dropped.
  */
-export const TIMELINE_LANE_OVERRUN_TOLERANCE_MS = 5 * 60_000;
+const TIMELINE_LANE_OVERRUN_TOLERANCE_MS = 5 * 60_000;
 
 /** Weight of one minute on air; every tie-breaker stays below it. */
 const MINUTE_MS = 60_000;
