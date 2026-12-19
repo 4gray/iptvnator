@@ -293,14 +293,15 @@ describe('StalkerCatalogSyncService', () => {
             nextPage: 2,
             stored: 2,
         });
-        expect(types[1].status).toBe('queued');
+        // The refusal concerns the portal: series wait for the user too.
+        expect(types[1].status).toBe('stopped');
         expect(requests.filter((r) => r['type'] === 'series')).toEqual([]);
 
         // Reopening the source must not hammer a portal that refused.
         requests.length = 0;
         await service.open(PLAYLIST);
         await settle(200);
-        expect(requests.filter((r) => r['type'] === 'vod')).toEqual([]);
+        expect(requests).toEqual([]);
     });
 
     it('treats an authorization failure body as a refusal', async () => {
@@ -384,6 +385,35 @@ describe('StalkerCatalogSyncService', () => {
         await service.open(PLAYLIST);
         await settle(200);
         expect(requests).toHaveLength(count);
+    });
+
+    it('runs a Continue pressed while the stopped crawl still waits for its request', async () => {
+        let answer: (value: unknown) => void = () => undefined;
+        const data = TestBed.inject(DataService) as unknown as {
+            sendIpcEvent: jest.Mock;
+        };
+        const respond = data.sendIpcEvent.getMockImplementation() as (
+            ...args: unknown[]
+        ) => Promise<unknown>;
+        data.sendIpcEvent.mockImplementationOnce(
+            (...args: unknown[]) =>
+                new Promise((resolve) => {
+                    answer = () => resolve(respond(...args));
+                })
+        );
+        await service.start(PLAYLIST);
+        await settle(200);
+        expect(requests).toEqual([]);
+
+        await service.stop(PLAYLIST._id);
+        await service.start(PLAYLIST);
+        answer(undefined);
+        await settle(400);
+
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
+        ).toEqual(['complete', 'complete']);
+        expect(service.activePlaylistId()).toBeNull();
     });
 
     it('reads one source at a time and removes a copy', async () => {

@@ -161,19 +161,7 @@ export class StalkerCatalogSyncService {
         if (wasActive) {
             this.active?.controller.abort();
         }
-        for (const state of this.snapshot(playlistId)?.types ?? []) {
-            if (RESUMABLE.includes(state.status)) {
-                await this.save(playlistId, {
-                    type: state.type,
-                    status: 'stopped',
-                    run: state.run,
-                    nextPage: state.nextPage,
-                    total: state.total,
-                    items: [],
-                });
-            }
-        }
-        await this.reload(playlistId);
+        await this.rest(playlistId);
     }
 
     /** Drops the local copy: the source is read from the network only. */
@@ -190,8 +178,13 @@ export class StalkerCatalogSyncService {
 
     private enqueue(playlist: PlaylistMeta): void {
         const playlistId = playlist._id;
+        // A crawl that was just stopped may still wait for its last
+        // request; Continue pressed meanwhile must run once it has ended.
+        const isRunning =
+            this.active?.playlistId === playlistId &&
+            !this.active.controller.signal.aborted;
         if (
-            this.active?.playlistId === playlistId ||
+            isRunning ||
             this.queue.some((queued) => queued._id === playlistId)
         ) {
             return;
@@ -238,11 +231,32 @@ export class StalkerCatalogSyncService {
                 continue;
             }
             const finished = await this.crawlType(playlist, state, signal);
-            // A refusal concerns the portal, not one content type.
             if (!finished) {
+                // A refusal concerns the portal, not one content type: the
+                // rest must wait for the user too, not for the next visit.
+                if (!signal.aborted) {
+                    await this.rest(playlist._id);
+                }
                 return;
             }
         }
+    }
+
+    /** Parks every type a crawl would still continue by itself. */
+    private async rest(playlistId: string): Promise<void> {
+        for (const state of this.snapshot(playlistId)?.types ?? []) {
+            if (RESUMABLE.includes(state.status)) {
+                await this.save(playlistId, {
+                    type: state.type,
+                    status: 'stopped',
+                    run: state.run,
+                    nextPage: state.nextPage,
+                    total: state.total,
+                    items: [],
+                });
+            }
+        }
+        await this.reload(playlistId);
     }
 
     /** Reads one content type to its end; false when the crawl must stop. */
