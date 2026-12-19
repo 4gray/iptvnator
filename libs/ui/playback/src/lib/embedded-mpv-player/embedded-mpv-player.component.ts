@@ -335,9 +335,6 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             percent: Math.round(this.volume() * 100),
         });
     });
-    readonly volumePercent = computed(
-        () => `${Math.round(this.volume() * 100)}%`
-    );
     readonly dockPanelBackLabel = computed(() => {
         this.translationsTick();
         return this.translate.instant('EMBEDDED_MPV.PLAYER.BACK');

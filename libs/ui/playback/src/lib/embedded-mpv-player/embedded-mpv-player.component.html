@@ -291,25 +291,30 @@
                 </div>
 
                 <div class="embedded-mpv-player__timeline">
-                    <input
-                        class="embedded-mpv-player__slider"
-                        [style.--slider-progress.%]="
-                            canSeek()
-                                ? (timelineValue() /
-                                      ((session()?.durationSeconds ?? 0) ||
-                                          1)) *
-                                  100
-                                : 0
-                        "
-                        type="range"
-                        min="0"
-                        [max]="session()?.durationSeconds ?? 0"
-                        [value]="timelineValue()"
-                        [disabled]="!canSeek()"
-                        [attr.aria-valuetext]="formatTime(timelineValue())"
-                        (input)="onTimelineInput($event)"
-                        (change)="onTimelineCommit($event)"
-                    />
+                    <!-- Live has nothing to scrub, and a disabled bar beside
+                         the mute button reads as the volume slider. The shared
+                         dock omits it on live too. -->
+                    @if (!isLivePlayback()) {
+                        <input
+                            class="embedded-mpv-player__slider"
+                            [style.--slider-progress.%]="
+                                canSeek()
+                                    ? (timelineValue() /
+                                          ((session()?.durationSeconds ?? 0) ||
+                                              1)) *
+                                      100
+                                    : 0
+                            "
+                            type="range"
+                            min="0"
+                            [max]="session()?.durationSeconds ?? 0"
+                            [value]="timelineValue()"
+                            [disabled]="!canSeek()"
+                            [attr.aria-valuetext]="formatTime(timelineValue())"
+                            (input)="onTimelineInput($event)"
+                            (change)="onTimelineCommit($event)"
+                        />
+                    }
                     <div class="embedded-mpv-player__time">
                         <span>{{ formatTime(timelineValue()) }}</span>
                         @if (canSeek()) {
@@ -416,10 +421,6 @@
                                     [attr.aria-valuetext]="volumeLabel()"
                                     (input)="onVolumeInput($event)"
                                 />
-                                <span
-                                    class="embedded-mpv-player__volume-value"
-                                    >{{ volumePercent() }}</span
-                                >
                             </div>
                         }
                     </div>

@@ -448,7 +448,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         expect(setVideoFit).toHaveBeenLastCalledWith('stretch');
     });
 
-    it('expands volume inline without morphing the row', () => {
+    it('opens the volume slider inline without morphing the row', () => {
         player.menus.open('volume');
         fixture.detectChanges();
 
@@ -463,6 +463,12 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         fixture.detectChanges();
 
         expect(player.volume()).toBe(0.4);
+        // The vertical slider has no room for a percentage beside it; the
+        // level stays announced through the slider's own value text.
+        expect(slider.getAttribute('aria-valuetext')).toBe(
+            player.volumeLabel()
+        );
+        expect(query('.embedded-mpv-player__volume-value')).toBeNull();
     });
 
     it('closes an open panel with Escape', () => {

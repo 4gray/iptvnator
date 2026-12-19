@@ -265,8 +265,41 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         ).toBe(true);
         expect(
             fixture.debugElement.query(By.css('.embedded-mpv-player__slider'))
-                .nativeElement.disabled
-        ).toBe(true);
+        ).toBeNull();
+    });
+
+    it('omits the seek bar for live playback', () => {
+        fixture.destroy();
+        fixture = TestBed.createComponent(EmbeddedMpvPlayerHostComponent);
+        fixture.componentInstance.playback = {
+            streamUrl: 'https://example.test/live/101.ts',
+            title: 'Example Live',
+            isLive: true,
+        };
+        fixture.detectChanges();
+        bindPlayer();
+        configureReadyController({
+            streamUrl: 'https://example.test/live/101.ts',
+            title: 'Example Live',
+            durationSeconds: null,
+            recording: { active: true },
+        });
+
+        const timeline = fixture.debugElement.query(
+            By.css('.embedded-mpv-player__timeline')
+        );
+        // A disabled seek bar beside the mute button reads as the volume
+        // slider. The elapsed time, LIVE and the recording status stay, as
+        // in the shared dock.
+        expect(timeline.query(By.css('input'))).toBeNull();
+        const time = timeline.query(By.css('.embedded-mpv-player__time'))
+            .nativeElement.textContent;
+        expect(time).toMatch(/\d+:\d{2}/);
+        expect(time).toContain('EMBEDDED_MPV.PLAYER.LIVE_BADGE');
+        expect(
+            timeline.query(By.css('.embedded-mpv-player__recording-status'))
+                .nativeElement.textContent
+        ).toContain('REC');
     });
 
     it('offers jump to live right of play in the legacy dock for live MPEG-TS', () => {
@@ -475,6 +508,15 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
                 )
             )?.nativeElement.textContent
         ).toBe('--:--');
+        // Only live playback drops the seek bar; the elapsed time stays.
+        expect(
+            fixture.debugElement.query(By.css('.embedded-mpv-player__slider'))
+                .nativeElement.disabled
+        ).toBe(true);
+        expect(
+            fixture.debugElement.query(By.css('.embedded-mpv-player__time'))
+                .nativeElement.textContent
+        ).toContain('0:30');
     });
 
     it('offers Retry when a live stream ends without a reconnect in progress', () => {
