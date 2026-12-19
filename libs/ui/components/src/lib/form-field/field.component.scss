@@ -170,8 +170,13 @@
     border-color: var(--app-danger-text);
 }
 
+// A disabled control dims its label and box; the hint keeps full contrast,
+// since it often explains why the field is disabled.
 .app-field:has(.app-field__control:disabled) {
-    opacity: 0.55;
+    > .app-field__label,
+    > .app-field__box {
+        opacity: 0.55;
+    }
 
     .app-field__box:hover {
         border-color: var(--app-field-border);

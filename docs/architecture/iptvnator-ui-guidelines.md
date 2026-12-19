@@ -1894,9 +1894,11 @@ moves it keeps `mat-form-field`.
 - `labelHidden` keeps the label as the control's accessible name but hides
   it, where the row already shows the same text: a Settings row title next
   to its select, text field or full-width textarea, or a repeated list row
-  such as an EPG source URL. Settings row controls set
-  `class="settings-select"` (220px) or `settings-text-field` (280px)
-  on the `app-field`; Settings dialogs keep visible labels.
+  such as an EPG source URL. The hidden label repeats the row title's text,
+  so voice control finds the field by what the screen shows; extra
+  guidance, such as the port range, goes in the hint. Settings row
+  controls set `class="settings-select"` (220px) or `settings-text-field`
+  (280px) on the `app-field`; Settings dialogs keep visible labels.
 - `[errorStateMatcher]` on the control sets a policy for that field alone,
   as on `matInput`: the profile dialog shows a field's error only once Save
   refused it.

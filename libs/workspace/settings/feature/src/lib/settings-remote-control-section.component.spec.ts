@@ -33,11 +33,16 @@ function setup() {
 }
 
 describe('SettingsRemoteControlSectionComponent', () => {
-    it('names the port field and shows no error for a valid port', () => {
+    it('names the port field after its row and shows the range as a hint', () => {
         const { root, port } = setup();
         const label = root.querySelector(`label[for="remoteControlPort"]`);
 
-        expect(label?.textContent?.trim()).toBe('SETTINGS.PORT_RANGE_LABEL');
+        // Named by the row title; the range shows as the hint.
+        expect(label?.textContent?.trim()).toBe('SETTINGS.REMOTE_CONTROL_PORT');
+        expect(
+            root.querySelector(`#${port.getAttribute('aria-describedby')}`)
+                ?.textContent
+        ).toContain('SETTINGS.PORT_RANGE_LABEL');
         expect(port.getAttribute('aria-invalid')).toBe('false');
         expect(root.querySelector('.app-field__error')).toBeNull();
     });
