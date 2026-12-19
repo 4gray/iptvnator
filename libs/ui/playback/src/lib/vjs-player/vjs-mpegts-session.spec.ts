@@ -269,9 +269,61 @@ describe('VjsMpegTsSession', () => {
         expect(mpegTsPlayer.detachMediaElement).toHaveBeenCalledTimes(1);
         expect(mpegTsPlayer.destroy).toHaveBeenCalledTimes(1);
     });
+
+    it('seeks an MPEG-TS archive by reopening the stream at a later start', () => {
+        const engines = [createMpegTsPlayer(), createMpegTsPlayer()];
+        createPlayerMock
+            .mockReturnValueOnce(engines[0])
+            .mockReturnValueOnce(engines[1]);
+        const archiveSeek = {
+            durationSeconds: 600,
+            stepSeconds: 60,
+            urls: Array.from(
+                { length: 10 },
+                (_, minute) => `https://example.test/archive/${minute}.ts`
+            ),
+        };
+        const { session } = createSession({ isLive: false, archiveSeek });
+        const video = document.createElement('video');
+
+        expect(session.timeline()).toBeNull();
+        session.start(archiveSeek.urls[0], video);
+        const timeline = session.timeline();
+        expect(timeline?.duration()).toBe(600);
+
+        timeline?.seekTo(5 * 60);
+
+        expect(createPlayerMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ url: archiveSeek.urls[5] })
+        );
+        expect(engines[0].destroy).toHaveBeenCalled();
+        expect(session.timeline()?.position()).toBe(300);
+
+        session.destroy();
+        expect(session.timeline()).toBeNull();
+    });
+
+    it('offers no archive timeline for live TS', () => {
+        createPlayerMock.mockReturnValueOnce(createMpegTsPlayer());
+        const { session } = createSession({
+            isLive: true,
+            archiveSeek: { durationSeconds: 60, stepSeconds: 60, urls: ['x'] },
+        });
+        session.start(
+            'https://example.test/live.ts',
+            document.createElement('video')
+        );
+        expect(session.timeline()).toBeNull();
+        session.destroy();
+    });
 });
 
-function createSession(options: { isLive?: boolean } = {}) {
+function createSession(
+    options: {
+        isLive?: boolean;
+        archiveSeek?: import('@iptvnator/shared/interfaces').ArchiveSeekSource;
+    } = {}
+) {
     let currentDuration = Number.POSITIVE_INFINITY;
     const duration = jest.fn((value?: number) => {
         if (value !== undefined) {
@@ -284,6 +336,7 @@ function createSession(options: { isLive?: boolean } = {}) {
         player: () => ({ duration }),
         isLive: () => options.isLive ?? true,
         emitPlaybackIssue,
+        archiveSeek: () => options.archiveSeek,
     });
 
     return { duration, emitPlaybackIssue, session };

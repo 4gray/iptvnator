@@ -12,6 +12,10 @@ import {
     probeXtreamCatchupInBrowser,
     toXtreamCatchupTsUrl,
 } from './xtream-catchup-browser-probe';
+import {
+    buildXtreamArchiveSeek,
+    type XtreamCatchupPlaybackExtras,
+} from './xtream-catchup-playback-extras';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
 
 const XTREAM_CATCHUP_SCHEME = {
@@ -366,15 +370,45 @@ export class XtreamUrlService {
     }
 
     /**
-     * Web version only: the MPEG-TS archive the player switches to when the
-     * chosen HLS archive does not start. A browser probe can pass while the
-     * player still fails (#2048); the desktop probes with the playlist's
-     * headers and plays HLS through its own stack, so it gets none.
+     * What catch-up playback carries besides its URL:
+     * - web version only, `archiveTsUrl`: the MPEG-TS archive the player
+     *   switches to when the chosen HLS archive does not start. A browser
+     *   probe can pass while the player still fails (#2048); the desktop
+     *   probes with the playlist's headers, so it gets none.
+     * - `archiveSeek`: MPEG-TS seek URLs from every minute of a finished
+     *   programme, because mpegts.js can't seek raw TS past its buffer.
      */
-    getCatchupTsFallbackUrl(catchupUrl: string): string | undefined {
-        return this.hasProbeBridge()
+    getCatchupPlaybackExtras(
+        catchupUrl: string,
+        credentials: XtreamCredentials,
+        streamId: number,
+        startTimestamp: number,
+        stopTimestamp: number,
+        serverTimezone?: string
+    ): XtreamCatchupPlaybackExtras {
+        const archiveTsUrl = this.hasProbeBridge()
             ? undefined
             : toXtreamCatchupTsUrl(catchupUrl);
+        const tsVariant = catchupUrl.includes('/streaming/timeshift.php')
+            ? XTREAM_CATCHUP_VARIANT.LEGACY_TS
+            : XTREAM_CATCHUP_VARIANT.REST_TS;
+        const archiveSeek = buildXtreamArchiveSeek(
+            startTimestamp,
+            stopTimestamp,
+            (from) =>
+                this.constructCatchupUrl(
+                    credentials,
+                    streamId,
+                    from,
+                    stopTimestamp,
+                    tsVariant,
+                    serverTimezone
+                )
+        );
+        return {
+            ...(archiveTsUrl ? { archiveTsUrl } : {}),
+            ...(archiveSeek ? { archiveSeek } : {}),
+        };
     }
 
     private hasProbeBridge(): boolean {

@@ -21,16 +21,17 @@ import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import {
     applyTrackSelection,
-    applyVideoCurrentTime,
     applyVideoSpeed,
     applyVideoVolume,
-    hasSeekableRange,
+    canSeekVideo,
     isVideoStalled,
     mapVideoStatus,
     normalizeVideoDuration,
     readVideoDuration,
     readVideoIsLive,
+    readVideoPosition,
     readVideoVolume,
+    seekVideoTo,
     toggleVideoPlay,
     type WebVideoMetadataOptions,
     WEB_VIDEO_EVENTS,
@@ -193,10 +194,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             status: mapVideoStatus(video),
             statusMessage: '',
             stalled: isVideoStalled(video),
-            positionSeconds: Math.max(0, video?.currentTime ?? 0),
+            positionSeconds: readVideoPosition(video, this.opts),
             durationSeconds: duration,
             isLive,
-            canSeek: !isLive && (duration ?? 0) > 0 && hasSeekableRange(video),
+            canSeek: canSeekVideo(video, this.opts, isLive, duration),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -224,15 +225,13 @@ export class WebVideoControlsAdapter implements PlayerController {
 
     readonly commands: PlayerControlsCommands = {
         togglePlay: () => toggleVideoPlay(this.video),
-        seekTo: (seconds) =>
-            applyVideoCurrentTime(this.video, seconds, () =>
-                readVideoDuration(this.video, this.opts)
-            ),
+        seekTo: (seconds) => seekVideoTo(this.video, this.opts, seconds),
         seekBy: (delta) =>
-            applyVideoCurrentTime(
+            seekVideoTo(
                 this.video,
-                (this.video?.currentTime ?? 0) + delta,
-                () => readVideoDuration(this.video, this.opts)
+                this.opts,
+                (this.video ? readVideoPosition(this.video, this.opts) : 0) +
+                    delta
             ),
         setVolume: (value) => applyVideoVolume(this.video, value),
         setAudioTrack: (id) =>

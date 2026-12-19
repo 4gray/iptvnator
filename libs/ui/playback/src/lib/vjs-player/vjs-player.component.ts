@@ -122,6 +122,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         player: () => this.player,
         isLive: () => this.options().isLive !== false,
         emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
+        archiveSeek: () => this.options().archiveSeek,
     });
     private readonly resetCoordinator = new VjsPlayerResetCoordinator({
         player: () => this.player,
@@ -287,9 +288,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     };
 
     private readonly handleVolumeChange = () => {
-        if (this.resetCoordinator.shouldSuppressVolumeChange()) {
-            return;
-        }
+        if (this.resetCoordinator.shouldSuppressVolumeChange()) return;
         const currentVolume = this.player.volume() ?? this.volume();
         localStorage.setItem('volume', currentVolume.toString());
     };
@@ -328,9 +327,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             return;
         }
 
-        if (this.resetCoordinator.cancelPendingReset()) {
-            return;
-        }
+        if (this.resetCoordinator.cancelPendingReset()) return;
         this.player.src(source);
         const video = this.videoSession.video();
         if (video) this.hlsWait.bind(video, source);
@@ -398,6 +395,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
                     adapter: this.controlsAdapter,
                     isLive: () => this.options().isLive !== false,
                     showCaptions: () => this.showCaptions(),
+                    timeline: () => this.mpegTsSession.timeline(),
                 });
                 this.controlsBridge.attach(video);
             } else {
