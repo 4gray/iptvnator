@@ -265,4 +265,58 @@ test.describe('Electron parental-lock PIN dialog', () => {
             await closeElectronApp(app);
         }
     });
+
+    test('@settings @parental @electron keeps the cooldown message readable while the PIN field is disabled', async ({
+        dataDir,
+    }) => {
+        const app = await launchElectronApp(dataDir);
+
+        try {
+            const page = app.mainWindow;
+            const toggle = await openParentalSettings(page);
+            const { dialog, pin, confirm, submit } = pinDialog(page);
+
+            await toggle.click();
+            await pin.fill(PIN);
+            await confirm.fill(PIN);
+            await submit.click();
+            await expect(toggle).toHaveAttribute('aria-checked', 'true');
+            await page.getByTestId('parental-lock-lock-now').click();
+            await page.getByTestId('parental-lock-unlock').click();
+
+            const error = dialog.getByTestId('parental-lock-pin-error');
+            for (let attempt = 0; attempt < 5; attempt++) {
+                await expect(pin).toBeEnabled();
+                await pin.fill('1357');
+                await pin.press('Enter');
+                await expect(error).toBeVisible();
+            }
+            await expect(error).toHaveText(
+                'Too many attempts. Wait 30 seconds and try again.'
+            );
+            await expect(pin).toBeDisabled();
+            await expect(submit).toBeDisabled();
+
+            // The disabled field dims its label and box, not the message
+            // that says how long to wait.
+            const opacityOf = (target: typeof error) =>
+                target.evaluate((element) => {
+                    let opacity = 1;
+                    for (
+                        let node: Element | null = element;
+                        node;
+                        node = node.parentElement
+                    ) {
+                        opacity *= Number(getComputedStyle(node).opacity);
+                    }
+                    return opacity;
+                });
+            expect(await opacityOf(error)).toBe(1);
+            expect(
+                await opacityOf(pin.locator('xpath=ancestor::*[1]'))
+            ).toBeLessThan(1);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
 });

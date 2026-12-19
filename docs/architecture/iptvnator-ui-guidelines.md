@@ -1893,6 +1893,8 @@ time. Until a form moves it keeps `mat-form-field`.
   As with `matInput`, `[errorStateMatcher]` on the control overrides it for
   that control, where the error comes from a save or a refused PIN rather
   than a validator (the favorites name dialogs, the parental-lock PIN).
+  A disabled control dims the label and box only; its hint or error keeps
+  full contrast (the PIN cooldown message is read while the input is off).
 - No fill; the boundary is `--app-muted-color` at 78%, which
   `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
   every preset. Focus rings the box with `--app-focus-ring`.
