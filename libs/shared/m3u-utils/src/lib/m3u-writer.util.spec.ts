@@ -131,6 +131,19 @@ describe('buildM3uPlaylist', () => {
         ).toContain('#EXTINF:-1 group-title="Sports $& $\'",Alpha\n');
     });
 
+    it('keeps a single group-title when the group is unchanged', () => {
+        const text = buildM3uPlaylist([
+            {
+                name: 'Alpha',
+                url: 'https://stream.example.test/a.m3u8',
+                raw: '#EXTINF:-1 group-title="News",Alpha\nhttps://stream.example.test/a.m3u8',
+                group: 'News',
+            },
+        ]);
+        expect(text).toContain('#EXTINF:-1 group-title="News",Alpha\n');
+        expect(text.match(/group-title=/g)).toHaveLength(1);
+    });
+
     it('restores a missing URL line and rebuilds blocks without #EXTINF', () => {
         expect(
             buildM3uPlaylist([

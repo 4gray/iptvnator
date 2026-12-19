@@ -122,8 +122,12 @@ function withGroup(line: string, group: string): string {
     const head = comma < 0 ? line : line.slice(0, comma);
     const tail = comma < 0 ? '' : line.slice(comma);
     const attribute = `group-title="${group}"`;
-    const replaced = head.replace(/group-title="[^"]*"/i, () => attribute);
-    return (replaced === head ? `${head} ${attribute}` : replaced) + tail;
+    const pattern = /group-title="[^"]*"/i;
+    return (
+        (pattern.test(head)
+            ? head.replace(pattern, () => attribute)
+            : `${head} ${attribute}`) + tail
+    );
 }
 
 /** The comma that starts the title: the first one outside quotes. */
