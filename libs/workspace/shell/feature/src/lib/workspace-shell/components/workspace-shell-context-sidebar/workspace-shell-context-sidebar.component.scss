@@ -10,12 +10,6 @@
     display: none;
 }
 
-// A refresh is deleting this source's categories: the column keeps its
-// place so the content pane does not shift, but reads as unavailable.
-:host(.context-frozen) {
-    opacity: 0.5;
-}
-
 // Dismiss affordance for the phone drawer; the desktop sidebar is not
 // dismissable, so the whole row only exists below the breakpoint.
 .context-drawer-header {
@@ -44,6 +38,12 @@
     transition:
         width 180ms ease,
         padding 180ms ease;
+}
+
+// A refresh is deleting this source's categories: the column keeps its
+// place so the content pane does not shift, but reads as unavailable.
+.context-panel--frozen {
+    opacity: 0.5;
 }
 
 .context-panel--collapsed {

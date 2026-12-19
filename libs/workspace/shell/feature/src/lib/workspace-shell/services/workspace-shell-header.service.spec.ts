@@ -1,0 +1,111 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { Router } from '@angular/router';
+import { TranslateModule } from '@ngx-translate/core';
+import { PlaylistRefreshActionService } from '@iptvnator/playlist/shared/ui';
+import {
+    LiveLayoutSidebarStateService,
+    WorkspaceHeaderContextService,
+} from '@iptvnator/portal/shared/util';
+import { WORKSPACE_SHELL_ACTIONS } from '@iptvnator/workspace/shell/util';
+import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
+import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
+import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+
+describe('WorkspaceShellHeaderService category column', () => {
+    const context = signal<{ provider: string; playlistId: string }>({
+        provider: 'xtreams',
+        playlistId: 'portal-1',
+    });
+    const contextPanel = signal('category');
+    const refreshPreparation = signal<{ playlistId: string } | null>(null);
+    const storePlaylistId = signal('portal-1');
+    const isAwaitingRestoreImport = signal(false);
+    const isSourceSignalBlocked = signal(false);
+    let service: WorkspaceShellHeaderService;
+
+    beforeEach(() => {
+        context.set({ provider: 'xtreams', playlistId: 'portal-1' });
+        contextPanel.set('category');
+        refreshPreparation.set(null);
+        storePlaylistId.set('portal-1');
+        isAwaitingRestoreImport.set(false);
+        isSourceSignalBlocked.set(false);
+        TestBed.configureTestingModule({
+            imports: [TranslateModule.forRoot()],
+            providers: [
+                WorkspaceShellHeaderService,
+                { provide: Router, useValue: {} },
+                { provide: MatDialog, useValue: {} },
+                { provide: WORKSPACE_SHELL_ACTIONS, useValue: {} },
+                { provide: LiveLayoutSidebarStateService, useValue: {} },
+                {
+                    provide: WorkspaceHeaderContextService,
+                    useValue: { action: signal(null) },
+                },
+                {
+                    provide: PlaylistRefreshActionService,
+                    useValue: { refreshPreparation },
+                },
+                {
+                    provide: WorkspacePortalStoresService,
+                    useValue: {
+                        xtream: signal({
+                            playlistId: storePlaylistId,
+                            isAwaitingRestoreImport,
+                            isSourceSignalBlocked,
+                        }),
+                    },
+                },
+                {
+                    provide: WorkspaceShellRouteStateService,
+                    useValue: {
+                        currentContext: context,
+                        contextPanel,
+                        currentSection: signal('vod'),
+                        activePlaylist: signal(null),
+                    },
+                },
+            ],
+        });
+        service = TestBed.inject(WorkspaceShellHeaderService);
+    });
+
+    it('freezes the column in place while a refresh prepares the routed source', () => {
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+
+        refreshPreparation.set({ playlistId: 'portal-1' });
+        expect(service.isCategoryColumnFrozen()).toBe(true);
+        // Frozen, not hidden: hiding it shifted the content pane twice.
+        expect(service.isCategoryColumnHidden()).toBe(false);
+
+        refreshPreparation.set({ playlistId: 'portal-2' });
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+    });
+
+    it('keeps it frozen through the re-import that still gates every section', () => {
+        isAwaitingRestoreImport.set(true);
+        expect(service.isCategoryColumnFrozen()).toBe(true);
+
+        // The store still holds the source the user left.
+        storePlaylistId.set('portal-0');
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+    });
+
+    it('applies only to the category column of an Xtream source', () => {
+        refreshPreparation.set({ playlistId: 'portal-1' });
+
+        contextPanel.set('collection');
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+
+        contextPanel.set('category');
+        context.set({ provider: 'stalker', playlistId: 'portal-1' });
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+    });
+
+    it('still hides the column for a source that cannot be reached', () => {
+        isSourceSignalBlocked.set(true);
+        expect(service.isCategoryColumnHidden()).toBe(true);
+    });
+});

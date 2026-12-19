@@ -197,7 +197,10 @@ export class WorkspaceShellCatalogSyncService {
 
     /** Stop for a running sync, Refresh for a resting catalog. */
     runAction(): void {
-        if (this.isRoutedSourceLoaded() && this.xtreamImport.catalogSyncView()) {
+        if (
+            this.isRoutedSourceLoaded() &&
+            this.xtreamImport.catalogSyncView()
+        ) {
             this.xtreamImport.cancelXtreamImport();
         } else {
             this.header.refreshCurrentPlaylist();

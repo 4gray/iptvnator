@@ -322,7 +322,9 @@ describe('WorkspaceShellXtreamImportService', () => {
                 // (100 + 25 + 0) / 3
                 expect(view?.percent).toBe(42);
                 expect(view?.actionDisabled).toBe(false);
-                expect(view?.status).toBe('WORKSPACE.SHELL.CATALOG_SYNC_STATUS');
+                expect(view?.status).toBe(
+                    'WORKSPACE.SHELL.CATALOG_SYNC_STATUS'
+                );
                 expect(view?.rows[0].detail).toBe(
                     'WORKSPACE.SHELL.CATALOG_SYNC_DONE'
                 );

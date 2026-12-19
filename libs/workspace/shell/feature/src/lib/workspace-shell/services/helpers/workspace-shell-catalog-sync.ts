@@ -67,7 +67,9 @@ function buildRow(
             : null,
         detail: hasTotal
             ? translate('WORKSPACE.SHELL.CATALOG_SYNC_COUNT', {
-                  current: input.formatNumber(input.current),
+                  current: input.formatNumber(
+                      Math.min(input.current, input.total)
+                  ),
                   total: input.formatNumber(input.total),
               })
             : translate('WORKSPACE.SHELL.CATALOG_SYNC_LOADING'),
