@@ -101,6 +101,7 @@
             }
             <div class="player-shell__screen">
                 <app-web-player-view
+                    #webPlayerView
                     [playbackSessionKey]="playbackSessionKey()"
                     [streamUrl]="streamUrl()"
                     [title]="title()"
@@ -109,7 +110,6 @@
                     [playback]="playback()"
                     [volume]="volume()"
                     [playerOverride]="playerOverride()"
-                    (selectedPlayerChange)="sessionPlayer.set($event)"
                     [startTime]="startTime()"
                     [seriesNavigation]="seriesNavigation()"
                     [alternativeSources]="alternativeSources()"

@@ -28,7 +28,8 @@ class StubWebPlayerViewComponent {
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
     readonly playerOverride = input<unknown>(null);
-    readonly selectedPlayerChange = output<string>();
+    /** The engine the view settled on; `null` = the stub does not say. */
+    readonly selectedPlayer = signal<string | null>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
@@ -443,7 +444,8 @@ describe('PortalInlinePlayerComponent', () => {
             const view = fixture.debugElement.query(
                 By.directive(StubWebPlayerViewComponent)
             ).componentInstance as StubWebPlayerViewComponent;
-            view.selectedPlayerChange.emit('embedded-mpv');
+            view.selectedPlayer.set('embedded-mpv');
+            fixture.detectChanges();
             fixture.detectChanges();
 
             expect(header().className).not.toContain('--overlay');

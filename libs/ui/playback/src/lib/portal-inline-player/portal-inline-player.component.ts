@@ -2,6 +2,7 @@ import type { PlaybackPositionUpdate } from '@iptvnator/shared/interfaces';
 import { ClipboardModule } from '@angular/cdk/clipboard';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -174,13 +175,22 @@ export class PortalInlinePlayerComponent {
             ? stored
             : WEB_PLAYER_SHARED_CONTROLS_ENABLED;
     });
-    /** The engine the web player view reports; `null` until it does. */
-    readonly sessionPlayer = signal<VideoPlayer | null>(null);
+    private readonly webPlayerView =
+        viewChild<Partial<Pick<WebPlayerViewComponent, 'selectedPlayer'>>>(
+            'webPlayerView'
+        );
+    /** The engine the web player view settled on; `null` until it rendered. */
+    private readonly sessionPlayer = signal<VideoPlayer | null>(null);
+    // Read after render: the view's engine depends on its required inputs,
+    // which are not bound yet while this component's own template runs.
+    private readonly sessionPlayerSync = afterRenderEffect(() =>
+        this.sessionPlayer.set(this.webPlayerView()?.selectedPlayer?.() ?? null)
+    );
     /**
      * The engine that is actually playing. The saved setting is not enough:
      * the host can pass `playerOverride`, and the web player view can move a
      * single session to Embedded MPV (silent-audio notice) or to a recovery
-     * engine without touching the setting. Until the view reports, the same
+     * engine without touching the setting. Until the view rendered, the same
      * preference it starts from is used.
      */
     private readonly activePlayer = computed<VideoPlayer | undefined>(

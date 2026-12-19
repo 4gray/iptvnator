@@ -180,8 +180,6 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackEnded = output<void>();
-    /** Engine in use; one session can differ from the saved setting. */
-    readonly selectedPlayerChange = output<VideoPlayer>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
     /** Re-emitted embedded-MPV clean recording stop (stop enrichment). */
@@ -407,7 +405,6 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     constructor() {
         effect(() => this.activity.begin(this.playback()));
-        effect(() => this.selectedPlayerChange.emit(this.selectedPlayer()));
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;
             untracked(() => this.externalRecovery.observe(session));
