@@ -14,6 +14,7 @@ import {
     sourceVerificationRefusal,
     verifySourceInstance,
 } from './source-authorization';
+import { requestSourceServer } from './source-api';
 import { disconnectBrowserSourceConnection } from './source-browser-settings';
 
 describe('saved browser libraries', () => {
@@ -328,6 +329,36 @@ describe('saved browser libraries', () => {
             );
         }
     );
+
+    it('blocks offline favorites when a replacement inventory is interrupted', async () => {
+        await prepareSourceConnection();
+        verifySourceInstance(await instance('a').json());
+        fetchServer
+            .mockResolvedValueOnce(instance('replacement'))
+            .mockResolvedValueOnce({
+                status: 200,
+                json: async () => {
+                    throw new TypeError('interrupted');
+                },
+            });
+        await expect(
+            changeSourceLibrary({
+                action: 'save',
+                apiUrl: a.apiUrl,
+                previous: a,
+                token: 'fresh',
+            })
+        ).rejects.toThrow('interrupted');
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(a));
+        expect(sessionStorage.getItem(tokenKey(a))).toBe('synthetic-a');
+        await expect(
+            requestSourceServer({ operation: 'favorites-context', id: 'demo' })
+        ).resolves.toMatchObject({
+            status: 409,
+            body: { code: 'instance_changed' },
+        });
+        expect(fetchServer).toHaveBeenCalledTimes(2);
+    });
 
     it('does not revoke an existing credential on local input validation', async () => {
         await prepareSourceConnection();

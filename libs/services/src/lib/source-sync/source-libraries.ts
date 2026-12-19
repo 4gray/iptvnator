@@ -118,6 +118,15 @@ export async function changeSourceLibrary(
             return previous ? (readBrowserSourceToken(previous) ?? '') : '';
         },
         async (connection, token) => {
+            // Discovery already proved the active instance changed, even if inventory fails.
+            if (
+                connection &&
+                connection.apiUrl === selected?.apiUrl &&
+                !sameLibrary(connection, selected)
+            ) {
+                refusal = 409;
+                rejectSourceInstance(refusal, selected);
+            }
             const response = await fetch(
                 change.apiUrl + (connection ? '/v1/sources' : '/v1/instance'),
                 {
