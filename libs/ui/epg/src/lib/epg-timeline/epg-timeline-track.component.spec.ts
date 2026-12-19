@@ -63,6 +63,28 @@ describe('EpgTimelineTrackComponent', () => {
         component = fixture.componentInstance;
     });
 
+    it('draws the now line inside the block under the playhead', () => {
+        const onNow = renderBlock({ leftPx: 100, widthPx: 36 });
+        fixture.componentRef.setInput('items', [
+            { ...onNow, block: { ...onNow.block, when: 'now' } },
+        ]);
+        fixture.componentRef.setInput('playheadLeftPx', 112);
+        fixture.detectChanges();
+        const fill = fixture.nativeElement.querySelector(
+            '.epg-timeline__fill--live'
+        ) as HTMLElement;
+        // 12px into the block, whatever share of its width that is
+        expect(fill.style.width).toBe('12px');
+
+        // a block moved past the playhead keeps the line at its own edge
+        fixture.componentRef.setInput('playheadLeftPx', 90);
+        fixture.detectChanges();
+        expect(fill.style.width).toBe('0px');
+        fixture.componentRef.setInput('playheadLeftPx', 500);
+        fixture.detectChanges();
+        expect(fill.style.width).toBe('35px');
+    });
+
     it.each([
         ['simplified Chinese', '测试甲乙', true],
         ['traditional Chinese', '測試甲乙', true],

@@ -549,7 +549,6 @@
     "libs/ui/epg/src/lib/epg-panel-timeline/epg-panel-timeline.util.ts exports PANEL_TIMELINE_LOOKBACK_MS",
     "libs/ui/epg/src/lib/epg-panel-timeline/epg-panel-timeline.util.ts exports PANEL_TIMELINE_STEP_MS",
     "libs/ui/epg/src/lib/epg-panel-timeline/epg-panel-timeline.util.ts exports PANEL_TIMELINE_TICK_MS",
-    "libs/ui/epg/src/lib/epg-timeline/epg-timeline-render.util.ts exports TIMELINE_BLOCK_GAP_PX",
     "libs/ui/epg/src/lib/epg-timeline/epg-timeline-render.util.ts exports TIMELINE_GROUP_MIN_RUN",
     "libs/ui/epg/src/lib/epg-timeline/epg-timeline-render.util.ts exports TIMELINE_SHORT_MAX_MIN",
     "libs/ui/epg/src/lib/epg-timeline/epg-timeline-window.controller.ts exports TIMELINE_WINDOW_STEP_FRACTION",

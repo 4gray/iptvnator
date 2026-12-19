@@ -104,6 +104,21 @@ export class EpgTimelineTrackComponent {
         return match?.key ?? null;
     });
 
+    /**
+     * Width of the on-now fill, whose right edge is the now line inside the
+     * block. Measured from the playhead, not as a share of the block: a
+     * block is narrower than its time span by the gap, and a short one is
+     * widened or moved, so a percentage put the line beside the playhead
+     * stem instead of under it. The fill's 2px edge is centred on the
+     * playhead (the block's 1px border and half the edge cancel out).
+     */
+    nowFillPx(item: TimelineRenderBlock): number {
+        return Math.min(
+            Math.max(0, this.playheadLeftPx() - item.leftPx),
+            Math.max(0, item.widthPx - 1)
+        );
+    }
+
     isSelected(item: TimelineRenderBlock): boolean {
         return this.selectedKey() === item.block.key;
     }
