@@ -86,6 +86,9 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SET_VOD_SOURCE_PIN',
     'DB_CLEAR_VOD_SOURCE_PIN',
     'DB_REPLACE_VOD_SOURCE_PINS',
+    'DB_GET_STALKER_CATALOG_STATE',
+    'DB_SAVE_STALKER_CATALOG_PAGE',
+    'DB_CLEAR_STALKER_CATALOG',
 ] as const;
 
 export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];

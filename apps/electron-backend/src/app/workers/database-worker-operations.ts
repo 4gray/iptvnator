@@ -5,6 +5,7 @@
  */
 import { CATALOG_OPERATIONS } from './database-worker-catalog-operations';
 import { LIBRARY_OPERATIONS } from './database-worker-library-operations';
+import { STALKER_CATALOG_OPERATIONS } from './database-worker-stalker-catalog-operations';
 import { PLAYLIST_OPERATIONS } from './database-worker-playlist-operations';
 import type {
     WorkerOperationContext,
@@ -15,6 +16,7 @@ export const WORKER_OPERATIONS: WorkerOperationTable = {
     ...CATALOG_OPERATIONS,
     ...PLAYLIST_OPERATIONS,
     ...LIBRARY_OPERATIONS,
+    ...STALKER_CATALOG_OPERATIONS,
 };
 
 /** Runs the handler for `context.message.operation`; unknown operations resolve to `undefined`. */

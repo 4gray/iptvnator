@@ -38,6 +38,7 @@ import { WorkspacePlayerCommandsContributor } from '../../workspace-player-comma
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
 import { WorkspaceShellCatalogSyncService } from './workspace-shell-catalog-sync.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
@@ -269,6 +270,7 @@ describe('WorkspaceShellFacade', () => {
                 WorkspaceShellHeaderService,
                 WorkspaceShellXtreamImportService,
                 WorkspaceShellCatalogSyncService,
+                WorkspaceShellStalkerCatalogSyncService,
                 WorkspaceShellCommandPaletteService,
                 {
                     provide: WorkspaceKeyboardShortcutsService,
@@ -278,10 +280,7 @@ describe('WorkspaceShellFacade', () => {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: contextDrawer,
                 },
-                {
-                    provide: Router,
-                    useValue: router,
-                },
+                { provide: Router, useValue: router },
                 {
                     provide: Store,
                     useValue: {
