@@ -583,10 +583,12 @@ Restoration ignores disabled controls and restores each category's saved scroll
 when its panel becomes visible. Its cancellation and committed-write rules remain
 unchanged. Panel layout uses Chromium-68-compatible flex and explicit dimensions.
 
-Settings > About shows the shared TV package version and publisher from `appinfo.json`,
-the workspace release, license and project address from package metadata,
+Settings > About shows the publisher from `appinfo.json`, the TV version,
+workspace release, license and project address from the workspace `package.json`,
 and the build's Git revision, local-change indicator and UTC build time. Vite
 injects these values; the TV runtime never invokes Git or fetches build metadata.
+The TV build writes the workspace version to the packaged LG manifest and
+provider service metadata. Tizen uses the same version in its generated widget.
 Samsung reads the installed application ID from its platform API; other runtimes
 use the build manifest ID. The build cache includes revision and worktree-wide
 local-change identity, including shared dependencies, so a cached artifact does not claim a different

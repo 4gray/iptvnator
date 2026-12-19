@@ -443,6 +443,8 @@ export interface ElectronBridgePlaylistFetchOptions extends ElectronBridgeTrustO
 export interface ElectronBridgeEpgFreshnessResult {
     staleUrls: string[];
     freshUrls: string[];
+    /** UTC instant of each source's oldest retained programme, when one exists. */
+    oldestProgrammeStartByUrl?: Record<string, string | null>;
 }
 
 export interface ElectronBridgeEpgMapping {
@@ -1057,7 +1059,8 @@ export interface ElectronBridgeApi {
     clearEpgDataForSource: (sourceUrl: string) => Promise<ElectronBridgeResult>;
     checkEpgFreshness: (
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart?: boolean
     ) => Promise<ElectronBridgeEpgFreshnessResult>;
     searchEpgPrograms: (
         searchTerm: string,

@@ -46,6 +46,16 @@ import {
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
 
+function createXtreamUrlServiceStub() {
+    return {
+        constructAutoLiveTsUrl: jest.fn(() => undefined),
+        resolveCatchupUrl: jest.fn(
+            async () => 'https://example.com/timeshift.ts'
+        ),
+        getCatchupTsFallbackUrl: jest.fn(() => undefined),
+    };
+}
+
 export function setupLiveStreamLayoutNativeFixture() {
     let previousElectron: Window['electron'];
     const emptyList = signal<unknown[]>([]);
@@ -227,12 +237,7 @@ export function setupLiveStreamLayoutNativeFixture() {
                 },
                 {
                     provide: XtreamUrlService,
-                    useValue: {
-                        constructAutoLiveTsUrl: jest.fn(() => undefined),
-                        resolveCatchupUrl: jest.fn(
-                            async () => 'https://example.com/timeshift.ts'
-                        ),
-                    },
+                    useValue: createXtreamUrlServiceStub(),
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 { provide: DatabaseService, useValue: databaseService },

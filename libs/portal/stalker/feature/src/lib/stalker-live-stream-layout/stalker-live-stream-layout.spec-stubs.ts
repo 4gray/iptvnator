@@ -146,12 +146,18 @@ export const EPG_PANEL_STUB: [
     changeDetection: ChangeDetectionStrategy.Eager,
     selector: 'app-portal-empty-state',
     standalone: true,
-    template: '',
+    template: `{{ message() }}
+        @if (actionLabel()) {
+            <button type="button" (click)="action.emit()"></button>
+        }`,
 })
 export class StubPortalEmptyStateComponent {
+    readonly variant = input('');
     readonly icon = input('');
     readonly message = input('');
     readonly hint = input<string | null>(null);
+    readonly actionLabel = input<string | null>(null);
+    readonly action = output<void>();
 }
 
 /** Accepts the layout's resizable bindings without touching storage or the DOM. */

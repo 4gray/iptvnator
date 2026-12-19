@@ -31,7 +31,7 @@ export function tvBuildInfo(
     const pkg = read('package.json');
     return {
         title: app.title,
-        version: app.version,
+        version: pkg.version,
         releaseVersion: pkg.version,
         appId: app.id,
         vendor: app.vendor,

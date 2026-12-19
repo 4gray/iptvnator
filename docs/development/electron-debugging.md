@@ -38,6 +38,10 @@ IPTVNATOR_TRACE_STARTUP=1 pnpm nx serve electron-backend
 - Settings, portal request/response, and trace payloads must use
   `@iptvnator/shared/logging` or the redacting portal logger before reaching
   `console.*`; never log raw credentials while debugging.
+- External MPV stdout and stderr are decoded independently and redacted as
+  complete lines before tracing, logging or notifying the renderer. CR, LF and
+  normal stream end finish a line. Lines longer than 16,384 UTF-16 code units
+  are discarded through the next delimiter so an unredacted tail cannot escape.
 
 - If local Nx state gets weird before a rerun:
 

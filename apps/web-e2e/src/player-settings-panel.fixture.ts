@@ -68,18 +68,32 @@ export async function selectPlayer(
 }
 
 /** Imports the playlist and returns the URL of its channel list. */
-export async function importPlaylist(page: Page): Promise<string> {
+export async function importPlaylist(
+    page: Page,
+    secondChannel = false
+): Promise<string> {
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('radio', { name: /Raw m3u text/i }).click();
-    await dialog.getByLabel('Insert m3u(8) playlist as text').fill(PLAYLIST);
+    const playlist = secondChannel
+        ? [
+              PLAYLIST,
+              '#EXTINF:-1,Second Clip',
+              `${FIXTURE_HOST}/second.mp4`,
+          ].join('\n')
+        : PLAYLIST;
+    await dialog.getByLabel('Insert m3u(8) playlist as text').fill(playlist);
     await Promise.all([
         page.waitForURL(/\/workspace\/playlists\/.+\/all$/),
         dialog.getByRole('button', { name: 'Add source', exact: true }).click(),
     ]);
-    await expect(page.getByText('1 channel', { exact: false })).toBeVisible();
+    await expect(
+        page.getByText(secondChannel ? '2 channels' : '1 channel', {
+            exact: false,
+        })
+    ).toBeVisible();
     return page.url();
 }
 

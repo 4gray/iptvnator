@@ -1,6 +1,8 @@
 import type { PlaybackPositionUpdate } from '@iptvnator/shared/interfaces';
 import { ClipboardModule } from '@angular/cdk/clipboard';
+import { NgTemplateOutlet } from '@angular/common';
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -31,6 +33,7 @@ import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { AutoplayStreakService } from './autoplay-streak.service';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import { WEB_PLAYER_SHARED_CONTROLS_ENABLED } from '../player-controls';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
@@ -69,6 +72,7 @@ import type { UpNextRailItem } from './up-next-rail.util';
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
+        NgTemplateOutlet,
         TranslateModule,
         UpNextRailComponent,
         VodSourcesChipComponent,
@@ -165,8 +169,38 @@ export class PortalInlinePlayerComponent {
     // Web players only — mirrors the settings UI, which offers the ambient
     // and Up Next toggles for HTML5, Video.js, and ArtPlayer. Embedded MPV
     // composites a native video layer, so extra DOM stays out of the mix.
+    private readonly sharedControlsEnabled = computed<boolean>(() => {
+        const stored = this.settingsStore.webPlayerSharedControls?.();
+        return typeof stored === 'boolean'
+            ? stored
+            : WEB_PLAYER_SHARED_CONTROLS_ENABLED;
+    });
+    private readonly webPlayerView =
+        viewChild<Partial<Pick<WebPlayerViewComponent, 'selectedPlayer'>>>(
+            'webPlayerView'
+        );
+    /** The engine the web player view settled on; `null` until it rendered. */
+    private readonly sessionPlayer = signal<VideoPlayer | null>(null);
+    // Read after render: the view's engine depends on its required inputs,
+    // which are not bound yet while this component's own template runs.
+    private readonly sessionPlayerSync = afterRenderEffect(() =>
+        this.sessionPlayer.set(this.webPlayerView()?.selectedPlayer?.() ?? null)
+    );
+    /**
+     * The engine that is actually playing. The saved setting is not enough:
+     * the host can pass `playerOverride`, and the web player view can move a
+     * single session to Embedded MPV (silent-audio notice) or to a recovery
+     * engine without touching the setting. Until the view rendered, the same
+     * preference it starts from is used.
+     */
+    private readonly activePlayer = computed<VideoPlayer | undefined>(
+        () =>
+            this.sessionPlayer() ??
+            this.playerOverride() ??
+            this.settingsStore.player?.()
+    );
     private readonly isWebPlayerEngine = computed<boolean>(() => {
-        const player = this.settingsStore.player?.();
+        const player = this.activePlayer();
         return (
             player === VideoPlayer.VideoJs ||
             player === VideoPlayer.Html5Player ||
@@ -180,6 +214,15 @@ export class PortalInlinePlayerComponent {
             !!this.ambientImageStyle()
         );
     });
+    /**
+     * Title and actions sit on the picture and fade with the shared player
+     * controls. Engines without those controls keep a bar above the stage:
+     * Embedded MPV composites native video, and the native web controls give
+     * the shell nothing to follow.
+     */
+    readonly overlayChrome = computed<boolean>(
+        () => this.isWebPlayerEngine() && this.sharedControlsEnabled()
+    );
     readonly contentInfo = computed<PlayerContentInfo | undefined>(
         () => this.playback()?.contentInfo
     );

@@ -105,12 +105,10 @@
 // Player region (full content width in watch state)
 // ============================================================================
 
+// The player owns the whole pane width and starts at its top edge: the stage
+// is a theater, not a card among the page sections.
 .shell__player {
-    max-width: var(--content-max-width);
-    margin: 0 auto;
-
     &--active {
-        padding: 16px 32px 0;
         animation: shell-fade-in 300ms ease 50ms both;
     }
 }
@@ -131,7 +129,8 @@
 
 .shell__about {
     display: block;
-    // Air between the last episode row and the section divider.
+    // No divider: with the block's own 24px top padding this is the page's
+    // 56px section rhythm after the last episode row.
     margin-top: 32px;
     animation: shell-fade-in 250ms ease 100ms both;
 }
@@ -139,6 +138,12 @@
 // Section rhythm: 56px between sections (Episodes → Cast & crew → Similar)
 // and after the last one, 16px between a section's header and its content
 // (app-detail-section-header).
+// A movie has no episode section, so About follows the stage directly. The
+// stage's edge already separates the two: 24px is enough.
+.shell__player--active + .shell__episodes:empty + .shell__about {
+    margin-top: 0;
+}
+
 .shell__extras {
     max-width: var(--content-max-width);
     margin: 0 auto;
@@ -177,10 +182,6 @@
 }
 
 @container detail (max-width: 800px) {
-    .shell__player--active {
-        padding: 8px 20px 0;
-    }
-
     .shell__player--active + .shell__episodes:not(:empty) {
         margin-top: 16px;
     }

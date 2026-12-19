@@ -32,6 +32,24 @@
                 "
                 (action)="folderView()?.selectUnfiled()"
             />
+        } @else if (
+            hasSearchTerm() && channels().length > 0 && searchClearable()
+        ) {
+            <!-- The search hid every row here (a folder's rows included):
+                 the result is expected here, so the way out sits here too. -->
+            <app-state-view
+                size="panel"
+                [headingLevel]="folderView()?.folders()?.length ? 3 : 2"
+                variant="no-results"
+                data-test-id="live-search-no-matches"
+                [heading]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate: { term: searchTermInput().trim() }
+                "
+                [description]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearchRequested.emit()"
+            />
         } @else {
             @let noResults = hasSearchTerm() || folderFiltered;
             <!-- The folder toolbar's h2 shows once there are folders. -->

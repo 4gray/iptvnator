@@ -88,12 +88,12 @@ BX's Chromium 68 engine, native HLS, transport stream decoding or MAG headers.
 `tv-playlist.m3u` and `tv-test-media.webm` are local mock-server fixtures only.
 
 The package target produces
-`dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk` with the pinned webOS
+`dist/tv-package/com.iptvnator.tv.prototype_<version>_all.ipk` with the pinned webOS
 CLI. It contains the app and its provider service
 (`com.iptvnator.tv.prototype.service`). Inspect it with:
 
 ```sh
-pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_$(node -p "require('./package.json').version")_all.ipk
 pnpm exec ares-setup-device --list
 ```
 
@@ -139,12 +139,90 @@ checks the app–service handshake, not Node 8 or access control.
 Only after the user supplies an enabled Developer Mode target and pairing:
 
 ```sh
-pnpm exec ares-install --device <configured-device> dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-install --device <configured-device> dist/tv-package/com.iptvnator.tv.prototype_$(node -p "require('./package.json').version")_all.ipk
 pnpm exec ares-launch --device <configured-device> com.iptvnator.tv.prototype
 ```
 
 Do not root, wake, reconfigure or pair a television without appropriate scope.
 Do not copy unrelated credentials into fixtures or diagnostic scripts.
+
+## Temporary Homebrew Channel repository
+
+For an already-rooted LG with Homebrew Channel, follow the
+[TV installation guide](../../apps/tv/README.md#install-with-homebrew-channel).
+This example serves a single local build to the TV. Use a trusted LAN because
+any device on it can request the package. Keep LG's Developer Mode app off
+rooted TVs, as explained in the [webOS Brew setup guide](https://www.webosbrew.org/pages/sdk-configuration.html).
+
+Run `pnpm nx run tv:package` from the desired Git checkout. In the same
+repository root, replace `192.0.2.10` below with the computer's LAN IPv4
+address reachable from the TV. Use a POSIX shell and the project's Node
+version. The server reads the app metadata and IPK from that build, computes
+its SHA-256 and serves only the catalog, icon and package.
+
+```sh
+node --input-type=module - 192.0.2.10 <<'NODE'
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+
+const host = process.argv[2];
+const base = `http://${host}:18765`;
+const { id, title, version, type, icon } = JSON.parse(
+    readFileSync('dist/apps/tv/appinfo.json', 'utf8')
+);
+const ipk = readFileSync(`dist/tv-package/${id}_${version}_all.ipk`);
+const iconUri = `${base}/icon.png`;
+const manifest = {
+    id, title, version, type, iconUri,
+    appDescription: 'Local build of IPTVnator TV',
+    sourceUrl: 'https://github.com/4gray/iptvnator',
+    rootRequired: false,
+    ipkUrl: `${base}/app.ipk`,
+    ipkHash: { sha256: createHash('sha256').update(ipk).digest('hex') }
+};
+const catalog = JSON.stringify({
+    paging: { page: 1, count: 1, maxPage: 1, itemsTotal: 1 },
+    packages: [{ id, title, iconUri, manifest }]
+});
+const files = new Map([
+    ['/repo.json', ['application/json', Buffer.from(catalog)]],
+    ['/icon.png', ['image/png', readFileSync(`dist/apps/tv/${icon}`)]],
+    ['/app.ipk', ['application/octet-stream', ipk]]
+]);
+createServer((request, response) => {
+    const file = files.get(request.url.split('?')[0]);
+    if (!file || request.method !== 'GET') {
+        response.writeHead(404).end();
+        return;
+    }
+    const [contentType, body] = file;
+    response.writeHead(200, {
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+        'Content-Type': contentType,
+        'Content-Length': body.length
+    });
+    response.end(body);
+}).listen(18765, host, () => console.log(`${base}/repo.json`));
+NODE
+```
+
+Use the printed URL in **Add repository**. To avoid typing it with the remote,
+an already paired webOS controller can launch `org.webosbrew.hbchannel` with
+the following parameters. Substitute the printed URL and confirm on the TV.
+
+```json
+{"launchMode":"addRepository","url":"http://repo.home.test:18765/repo.json"}
+```
+
+Restart the server after each rebuild because it reads the files at startup.
+For a same-version build, use **5 → Reinstall** in the app details, then
+[verify the revision](../../apps/tv/README.md#verify-the-build-and-connect-your-sources).
+Remove the temporary repository and stop the server after use.
+
+See the [Homebrew Channel repository example](https://github.com/webosbrew/docs/blob/main/test/repo.json)
+and [remote launch parameters](https://github.com/webosbrew/webos-homebrew-channel#repository-management).
 
 ## Samsung Tizen TV
 

@@ -191,6 +191,7 @@ export class StalkerLiveStreamLayoutComponent
     implements OnDestroy, FullscreenChannelPanelHost
 {
     readonly stalkerStore = inject(StalkerStore);
+    private readonly router = inject(Router, { optional: true });
     private readonly parentalLock = inject(ParentalLockService);
     private readonly playlistService = inject(PlaylistsService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -1324,6 +1325,35 @@ export class StalkerLiveStreamLayoutComponent
             setTimeout(() => this.checkIfNeedsMoreContent(), 100);
         }
         return this.panelSearch.rows(term, this.searchableChannels());
+    }
+
+    /**
+     * A search has no rows yet, but channels are still arriving (an uncached
+     * category, the full list, a further page): too early to call it empty.
+     */
+    readonly isSearchResultPending = computed(
+        () =>
+            !!this.searchTerm() &&
+            this.visibleChannels().length === 0 &&
+            (this.isFullListLoading() ||
+                this.isLoadingMore() ||
+                this.stalkerStore.isPaginatedContentLoading())
+    );
+
+    /** The sidebar's search matched nothing: there is no channel to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.searchTerm() &&
+            !this.isSearchResultPending() &&
+            this.visibleChannels().length === 0
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router?.navigate([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
     }
 
     /** Whether the given stamped copy is showing search results. */

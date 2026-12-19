@@ -32,11 +32,11 @@ function fixture(t) {
     return { root, app };
 }
 
-test('TV build metadata follows the manifests and remains usable without Git', (t) => {
+test('TV version follows the workspace even with a stale app manifest and no Git', (t) => {
     const { root, app } = fixture(t);
     assert.deepEqual(tvBuildInfo(root, '2026-01-02T03:04:05.000Z'), {
         title: app.title,
-        version: app.version,
+        version: '0.30.0',
         vendor: app.vendor,
         appId: app.id,
         releaseVersion: '0.30.0',

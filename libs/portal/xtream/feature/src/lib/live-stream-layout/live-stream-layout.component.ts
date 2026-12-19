@@ -500,6 +500,33 @@ export class LiveStreamLayoutComponent
     readonly sidebarItemCount = computed(
         () => this.selectedCategoryInfo()?.count ?? this.liveRootItemCount()
     );
+    /** Rows the sidebar list shows now; null until it has reported. */
+    readonly listedChannelCount = signal<number | null>(null);
+    /** A search narrows the list: the header says "3 of 40". */
+    readonly listedCountDiffers = computed(() => {
+        const listed = this.listedChannelCount();
+        return (
+            !!this.workspaceSearchTerm() &&
+            listed !== null &&
+            listed !== this.sidebarItemCount()
+        );
+    });
+    /** The search matched nothing here, so there is no channel to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.workspaceSearchTerm() &&
+            this.listedChannelCount() === 0 &&
+            !this.isSelectedTypeContentLoading()
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
 
     private disconnectRemoteControl?: () => void;
     private readonly tuneRequests = inject(XtreamTuneRequests);
@@ -1642,6 +1669,8 @@ export class LiveStreamLayoutComponent
         // the same header requirements.
         const playback: ResolvedPortalPlayback = {
             streamUrl: catchupUrl,
+            archiveTsUrl:
+                this.xtreamUrlService.getCatchupTsFallbackUrl(catchupUrl),
             title: this.getCatchupPlaybackTitle(channel, program),
             thumbnail: channel.poster_url ?? channel.stream_icon ?? null,
             isLive: false,

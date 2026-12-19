@@ -21,6 +21,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_SEARCH_CONTENT',
     'DB_SEARCH_EPG_PROGRAMS',
     'DB_GET_CURRENT_EPG_PROGRAMS',
+    'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
     'DB_GLOBAL_SEARCH',
     'DB_CREATE_PLAYLIST',
     'DB_UPSERT_APP_PLAYLIST',
@@ -226,7 +227,11 @@ export type DbWorkerMessage =
  * their connection cannot write, and the writable worker never serves them.
  */
 export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
-    new Set(['DB_SEARCH_EPG_PROGRAMS', 'DB_GET_CURRENT_EPG_PROGRAMS']);
+    new Set([
+        'DB_SEARCH_EPG_PROGRAMS',
+        'DB_GET_CURRENT_EPG_PROGRAMS',
+        'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+    ]);
 
 /**
  * Operations with no renderer channel of their own: main dispatches them from
@@ -237,6 +242,7 @@ export const EPG_READ_WORKER_OPERATIONS: ReadonlySet<DbWorkerOperation> =
 export const MAIN_DISPATCHED_DB_WORKER_OPERATIONS: readonly DbWorkerOperation[] =
     [
         'DB_GET_CURRENT_EPG_PROGRAMS',
+        'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
         'DB_GET_STORAGE_USAGE',
         'DB_COMPACT_DATABASE',
     ];

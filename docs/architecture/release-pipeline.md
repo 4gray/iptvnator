@@ -438,9 +438,11 @@ in `.github/workflows/build-and-make.yaml` gains or loses a target, update
 | LG webOS TV | `iptvnator-tv-webos-<version>.ipk` (1) |
 
 The webOS IPK comes from the `build-tv-webos` job (`pnpm nx run tv:package`),
-unsigned, for Developer Mode installs; its file name carries the release (or
-nightly) version, not the package manifest's own version. Samsung Tizen WGTs
-are not built: each one must be signed for the viewer's own TV.
+unsigned, for Developer Mode or Homebrew Channel installs. The webOS app and
+service take their version from the root `package.json`. Nightly IPK filenames
+include the nightly suffix while the TV manifest keeps the numeric workspace
+version. Samsung Tizen WGTs require a certificate for the viewer's TV and are
+built locally.
 
 Electron Builder has shipped both pacman artifact shapes, so either satisfies
 that rule. Rules compare plain strings rather than a regex built from the
@@ -743,6 +745,23 @@ root-owned sticky directory. Temporary siblings are writable, while the sticky
 bit prevents the unprivileged uploader from replacing the root-owned inputs.
 The original verified snapshot stays sealed; upload filenames are enumerated
 only from that snapshot, never from the writable scratch directory.
+
+### Stable Homebrew Channel repository
+
+When a stable release is published, `refresh-stable-pages.yml` dispatches
+`deploy-website.yml` on `master`, the branch allowed by the Pages environment.
+Every site deployment regenerates [the catalog](https://4gray.github.io/iptvnator/webos/repo.json)
+after the cached website build. It follows GitHub's latest published stable
+release so re-running an older workflow cannot select an old tag.
+
+`tools/release/webos-repository.mjs` checks the release asset's SHA-256 and
+reads the icon and app metadata from the IPK. The versioned GitHub Releases
+link keeps cached catalogs usable after a site deployment. The catalog advertises the
+installed version (0.1.25 for the historical v0.26.0 IPK, the release version
+thereafter). Missing or mismatched assets stop deployment before upload and
+leave the live site intact. Check the Pages run after publication. To retry,
+run `gh workflow run deploy-website.yml --ref master` and verify the catalog,
+icon and package URLs once deployment completes.
 
 ## Validation
 

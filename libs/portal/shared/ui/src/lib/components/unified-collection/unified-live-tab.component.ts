@@ -261,6 +261,21 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     readonly channelsForList = this.channelRows.all;
     readonly visibleChannels = this.channelRows.visible;
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
+    /** The search matched none of the channels here: nothing to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.searchTerm().trim() &&
+            this.channelsForList().length > 0 &&
+            this.visibleChannels().length === 0
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router.navigate([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
 
     constructor() {
         effect(() => {
