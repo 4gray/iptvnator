@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "\"Connectivity\" (Bağlantı) bölümünde, bu kodu taramak için QR simgesine dokunun. Kodu telefonunuzun kamerasıyla tarayıp açılan bağlantıyı IPTVnator uygulaması üzerinden kullanarak da erişim talebinde bulunabilirsiniz. Her iki cihazın da aynı ağ üzerinde olduğundan emin olun."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Etkin",
+        "USE_LOCAL": "Yerel kitaplığı kullan",
+        "ADD": "Sunucu ekle",
+        "EDIT": "Düzenle",
+        "NAME": "Sunucu adı (isteğe bağlı)",
+        "DUPLICATE": "Bu adres zaten kayıtlı.",
+        "REMOVE_HINT": "Yalnızca bu cihazdaki bağlantı kaldırılacak. Sunucudaki veriler korunacak.",
+        "RETURN_LOCAL": "Yerel kitaplık etkinleşecek.",
+        "SIZE_HINT": "Boyut bilinmiyor. Cihaz ve sunucu verileri ayrı depolar ve kitaplıklar önbelleği paylaşabilir.",
         "ABOUT_TITLE": "Sunucu eşitlemesi hakkında",
         "ABOUT_PURPOSE": "Kaynakları paylaşmak için cihazlarınızı aynı IPTVnator sunucusuna bağlayın. Favorileri, izleme ilerlemesini ve geçmişi de eşitleyebilirsiniz.",
         "ABOUT_PRIVACY": "Eşitleme bulut hizmetleri olmadan çalışır. Paylaşılan veriler seçtiğiniz sunucuda saklanır.",

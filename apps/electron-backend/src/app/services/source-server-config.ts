@@ -3,38 +3,59 @@ import { join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { safeStorage } from 'electron';
 import { getIptvnatorDataRoot } from '@iptvnator/shared/database/path-utils';
-import type { SourceServerConnection } from '@iptvnator/shared/interfaces';
+import {
+    sameLibrary,
+    type SourceServerConnection,
+} from '@iptvnator/shared/interfaces';
 
 import { getHostedServerAccessCode } from './hosted-server-session';
 
 interface StoredConnection extends SourceServerConnection {
+    name?: string;
     encryptedToken?: string;
     hosted?: boolean;
     disconnected?: true;
 }
+interface StoredProfile extends StoredConnection {
+    others?: StoredConnection[];
+}
 const filename = () => join(getIptvnatorDataRoot(), 'source-server.json');
 
-function readStoredConnection(): StoredConnection | null {
+function validateStoredConnection(value: StoredConnection): void {
+    if (
+        typeof value?.apiUrl !== 'string' ||
+        typeof value.instanceId !== 'string' ||
+        (value.name !== undefined && typeof value.name !== 'string') ||
+        !value.instanceId ||
+        (value.disconnected !== undefined && value.disconnected !== true)
+    )
+        throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+    const url = new URL(value.apiUrl);
+    if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash
+    )
+        throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+}
+
+function readStoredConnection(): StoredProfile | null {
     try {
         const value = JSON.parse(
             readFileSync(filename(), 'utf8')
-        ) as StoredConnection;
-        if (
-            typeof value?.apiUrl !== 'string' ||
-            typeof value.instanceId !== 'string' ||
-            !value.instanceId ||
-            (value.disconnected !== undefined && value.disconnected !== true)
-        )
-            throw new Error('SOURCE_SYNC.INCOMPATIBLE');
-        const url = new URL(value.apiUrl);
-        if (
-            !['http:', 'https:'].includes(url.protocol) ||
-            url.username ||
-            url.password ||
-            url.search ||
-            url.hash
-        )
-            throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+        ) as StoredProfile;
+        validateStoredConnection(value);
+        if (value.others !== undefined) {
+            if (!Array.isArray(value.others))
+                throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+            for (const item of value.others) {
+                validateStoredConnection(item);
+                if (!item.disconnected)
+                    throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+            }
+        }
         return value;
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
@@ -54,6 +75,29 @@ export function readSavedSourceServerConfig(): StoredConnection | null {
     } catch {
         return null;
     }
+}
+
+// Legacy files are a one-item list. The first record remains the active
+// (or most recently disconnected) profile understood by older releases.
+export function storedLibraries(): StoredConnection[] {
+    const profile = readStoredConnection();
+    if (!profile) return [];
+    const { others = [], ...first } = profile;
+    return [first, ...others];
+}
+
+export function removeLibrary(connection: SourceServerConnection): void {
+    const [first, ...others] = storedLibraries().filter(
+        (item) => !sameLibrary(item, connection)
+    );
+    if (!first) return clearSourceServerConfig();
+    if (!sameLibrary(readSourceServerConfig(), connection)) {
+        writeStoredConnection({ ...first, others });
+        return;
+    }
+    writeStoredConnection({ ...first, others, disconnected: true });
+    sessionToken = undefined;
+    delete process.env.IPTVNATOR_SOURCE_PROFILE;
 }
 
 export function activateSourceServerProfile(): void {
@@ -91,8 +135,10 @@ export function sourceServerToken(config: StoredConnection): string {
 }
 
 export function saveSourceServerConfig(
-    config: SourceServerConnection & { hosted?: boolean },
-    token: string
+    config: SourceServerConnection & { hosted?: boolean; name?: string },
+    token: string,
+    previous?: SourceServerConnection,
+    activate = true
 ): boolean {
     // Linux basic_text does not provide OS-protected encryption.
     const protectedStorage =
@@ -103,12 +149,41 @@ export function saveSourceServerConfig(
         token && protectedStorage
             ? safeStorage.encryptString(token).toString('base64')
             : undefined;
-    writeStoredConnection({ ...config, encryptedToken });
-    sessionToken = token;
+    let entries: StoredConnection[] = [];
+    try {
+        entries = storedLibraries();
+    } catch {
+        // Explicit connection from the existing recovery screen replaces a corrupt file.
+        if (!activate || previous) throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+    }
+    const existing = entries.find((entry) => sameLibrary(entry, config));
+    const others = entries.filter(
+        (entry) =>
+            entry.apiUrl !== config.apiUrl && !sameLibrary(entry, previous)
+    );
+    const updated = {
+        ...config,
+        name: config.name?.trim() ?? existing?.name,
+        encryptedToken,
+    };
+    if (activate) {
+        writeStoredConnection({
+            ...updated,
+            others: others.map((item) => ({ ...item, disconnected: true })),
+        });
+        sessionToken = token;
+    } else {
+        if (token && !protectedStorage) throw new Error('SOURCE_SYNC.LOCKED');
+        const [first, ...rest] = others;
+        const saved = { ...updated, disconnected: true as const };
+        writeStoredConnection(
+            first ? { ...first, others: [...rest, saved] } : saved
+        );
+    }
     return !token || protectedStorage;
 }
 
-function writeStoredConnection(config: StoredConnection): void {
+function writeStoredConnection(config: StoredProfile): void {
     const temporary = `${filename()}.${randomUUID()}.tmp`;
     try {
         writeFileSync(temporary, JSON.stringify(config), {

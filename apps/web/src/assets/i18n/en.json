@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "In Connectivity, tap the QR icon to scan this code. You can also scan it with your phone’s camera and open the link in the IPTVnator app to request access. Keep both devices on the same network."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Active",
+        "USE_LOCAL": "Use local library",
+        "ADD": "Add server",
+        "EDIT": "Edit",
+        "NAME": "Server name (optional)",
+        "DUPLICATE": "This address is already saved.",
+        "REMOVE_HINT": "Only the connection on this device will be removed. Data on the server will stay intact.",
+        "RETURN_LOCAL": "The local library will become active.",
+        "SIZE_HINT": "Library sizes are unknown. Device and server storage are separate, and libraries can share a cache.",
         "ABOUT_TITLE": "About server sync",
         "ABOUT_PURPOSE": "Connect your devices to the same IPTVnator server to share sources. You can also enable sync for favorites, viewing progress and history.",
         "ABOUT_PRIVACY": "Sync works without cloud services. Shared data is stored on the server you choose.",

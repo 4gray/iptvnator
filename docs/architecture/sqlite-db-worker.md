@@ -59,7 +59,9 @@ entire packaged worker from starting, even when no server is connected.
 standalone import with SQLite available only under `app.asar.unpacked`.
 
 `DB_GET_STANDALONE_SOURCES` reads the retained standalone database read-only
-for explicit server import. The worker opens that separate file without
+for explicit server import. Connectivity also passes `countOnly: true` to
+count playlist rows without loading documents or sending credentials to the
+renderer. The worker opens that separate file without
 changing/migrating it, maps historical column names through the shared playlist
 codec, and closes it after the read. The active server-profile connection is
 unaffected. Source projection writes/deletes use the existing worker playlist

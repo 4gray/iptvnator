@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "Em Conectividade, toque no ícone QR para digitalizar este código. Também pode digitalizá-lo com a câmara do seu telefone e abrir o link na aplicação IPTVnator para solicitar acesso. Mantenha ambos os dispositivos na mesma rede."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Ativa",
+        "USE_LOCAL": "Usar biblioteca local",
+        "ADD": "Adicionar servidor",
+        "EDIT": "Editar",
+        "NAME": "Nome do servidor (opcional)",
+        "DUPLICATE": "Este endereço já está guardado.",
+        "REMOVE_HINT": "Apenas a ligação neste dispositivo será removida. Os dados no servidor serão mantidos.",
+        "RETURN_LOCAL": "A biblioteca local será ativada.",
+        "SIZE_HINT": "Tamanho desconhecido. O dispositivo e o servidor guardam os dados em separado e as bibliotecas podem partilhar a cache.",
         "ABOUT_TITLE": "Sobre a sincronização por servidor",
         "ABOUT_PURPOSE": "Liga os teus dispositivos ao mesmo servidor IPTVnator para partilhar fontes. Também podes sincronizar favoritos, progresso e histórico de visualização.",
         "ABOUT_PRIVACY": "A sincronização funciona sem serviços na nuvem. Os dados partilhados são guardados no servidor que escolheres.",

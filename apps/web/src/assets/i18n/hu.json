@@ -3032,6 +3032,15 @@
         "PAIR_SCAN": "A kód beolvasásához koppintson a QR-ikonra a „Kapcsolat” menüpontban. Telefonja kamerájával is beolvashatja a kódot, majd az IPTVnator alkalmazásban megnyithatja a hivatkozást a hozzáférés kérelmezéséhez. Mindkét eszköz ugyanahhoz a hálózathoz csatlakozzon."
     },
     "SOURCE_SYNC": {
+        "ACTIVE": "Kiválasztva",
+        "USE_LOCAL": "Helyi könyvtár használata",
+        "ADD": "Kiszolgáló hozzáadása",
+        "EDIT": "Szerkesztés",
+        "NAME": "Kiszolgáló neve (nem kötelező)",
+        "DUPLICATE": "Ez a cím már mentve van.",
+        "REMOVE_HINT": "Csak az ezen az eszközön tárolt kapcsolat törlődik. A kiszolgálón lévő adatok megmaradnak.",
+        "RETURN_LOCAL": "A helyi könyvtár lesz aktív.",
+        "SIZE_HINT": "A méret ismeretlen. Az eszköz és a kiszolgáló külön tárolja az adatokat, a könyvtárak gyorsítótára közös lehet.",
         "ABOUT_TITLE": "A kiszolgálón keresztüli szinkronizálásról",
         "ABOUT_PURPOSE": "Ha eszközeit ugyanahhoz az IPTVnator-kiszolgálóhoz csatlakoztatja, megoszthatja köztük a forrásokat. Külön engedélyezheti a kedvencek, a lejátszási pozíciók és a megtekintési előzmények szinkronizálását is.",
         "ABOUT_PRIVACY": "A szinkronizálás felhőszolgáltatás nélkül működik. A megosztott adatok a kiválasztott kiszolgálón tárolódnak.",

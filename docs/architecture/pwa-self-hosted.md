@@ -478,12 +478,29 @@ Rechecking the selected endpoint keeps its saved token when the password field
 is empty. Renewing credentials for the same endpoint and instance does not
 reload either client. Switching an endpoint or server instance still requires
 the native profile restart; disconnecting returns to the retained local profile.
-Disconnecting saves the last confirmed server address for an explicit
-**Reconnect**. Startup stays in the local library until the user reconnects.
-**Forget server** removes the saved address and credential without enabling
-automatic discovery. The browser can still clear the address if it denies
-access to tab storage. Reconnect verifies the server instance before reusing a
-token. A replacement server requires a new token or a fresh connection.
+In the desktop and browser **Connection on this device** list, **Add server**
+verifies and saves a library without activating it. **Connect** also selects it.
+**Edit** keeps the current selection, restarting only for a changed active endpoint.
+**Use local library** disables automatic discovery and retains all saved servers.
+**Remove** forgets the device record and its credential. Removing the active
+server explicitly confirms the return to local. No source deletion is sent.
+Android pairing and the legacy recovery form keep their own controls.
+
+A pre-existing selected or disconnected server is included without a startup
+migration. Electron keeps the selected or last disconnected record at the root
+of `source-server.json` and other disconnected records in `others`, with tokens
+protected individually. The browser stores names and identities in
+`iptvnator:source-libraries` and continues using the original active and
+disabled keys. Manual tokens stay in tab storage. Credentials are reused only
+for the same API base after an anonymous instance check. Selection also requires
+a valid source inventory. A failed attempt leaves the previous selection intact.
+
+Opening the list probes inactive servers read-only for their source counts.
+The selected server uses the synchronized source IDs. Standalone counts come
+from IndexedDB or the worker's read-only SQLite count. These totals include
+M3U, Stalker and Xtream definitions. Failed checks show an unknown count.
+Device storage, remote storage and shared caches do not give a reliable
+per-library size. Import remains a separate preview and confirmation.
 Connection and activity status share a compact summary with timestamps formatted
 in the selected UI language.
 The form validates full HTTP(S) app addresses before either runtime is called;
@@ -537,7 +554,7 @@ identity error keeps its recovery controls visible. The status panel uses
 **Retry connection** as a secondary action and offers an icon-only dismiss
 action for a cached outage. During an outage that blocks startup, retry is
 the primary action. For rejected credentials, the primary action opens
-Server settings. Disconnect in Server settings uses the destructive tint. A successful projection
+Server settings. Removing a saved server uses the destructive tint. A successful projection
 publishes its inventory change to refresh mounted views. Its collection
 revision advances only after the local
 initialization receipt is persisted, so a failed write retries the inventory

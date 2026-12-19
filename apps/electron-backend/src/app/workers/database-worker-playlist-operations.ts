@@ -2,7 +2,7 @@
 import { Database } from './database.worker-connection';
 import { migrateAppPlaylists } from '../database/operations/playlist-migration.operations';
 // After `database.worker-connection`, which makes better-sqlite3 resolvable.
-import { readStandaloneSources } from '../database/operations/standalone-sources.operations';
+import { queryStandaloneSources } from '../database/operations/standalone-sources.operations';
 import type {
     XtreamBackupFavoriteItem,
     XtreamBackupRecentlyViewedItem,
@@ -99,7 +99,8 @@ export const PLAYLIST_OPERATIONS: WorkerOperationTable = {
     DB_UPSERT_APP_PLAYLISTS: ({ db, message }) =>
         upsertAppPlaylists(db, message.payload as Record<string, unknown>[]),
     DB_GET_APP_PLAYLISTS: ({ db }) => getAppPlaylists(db),
-    DB_GET_STANDALONE_SOURCES: () => readStandaloneSources(Database),
+    DB_GET_STANDALONE_SOURCES: ({ message }) =>
+        queryStandaloneSources(Database, message.payload),
     DB_GET_APP_PLAYLIST_METAS: ({ db }) => getAppPlaylistMetas(db),
     DB_GET_APP_PLAYLIST: ({ db, message, performanceCapture }) => {
         const payload = message.payload as { playlistId: string };

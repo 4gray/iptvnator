@@ -60,6 +60,7 @@ describe('source server settings', () => {
         (readLocalSourcesForImport as Mock).mockResolvedValue([local]);
         (requestSourceServer as Mock).mockResolvedValue({ status: 201 });
         window.electron = {
+            sourceSyncConnection: () => sync.connection,
             sourceSyncLocalSources: readLocalSourcesForImport,
             sourceSyncRequest: requestSourceServer,
         } as unknown as typeof window.electron;
@@ -1000,7 +1001,9 @@ describe('source server settings', () => {
     });
 
     it('clears the forgotten browser selection and restores focus to the address', async () => {
-        window.electron = {} as typeof window.electron;
+        window.electron = {
+            sourceSyncConnection: () => null,
+        } as typeof window.electron;
         saveBrowserSourceConnection(activeConnection, 'synthetic-token');
         disconnectBrowserSourceConnection();
         const disconnected = createDisconnectedSettings();

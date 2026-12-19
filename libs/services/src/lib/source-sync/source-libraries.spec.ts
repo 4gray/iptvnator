@@ -1,0 +1,205 @@
+import {
+    changeSourceLibrary,
+    LIBRARIES_KEY,
+    sourceLibraries,
+} from './source-libraries';
+import { CONNECTION_KEY, DISABLED_KEY, tokenKey } from './source-connection';
+import { disconnectBrowserSourceConnection } from './source-browser-settings';
+
+describe('saved browser libraries', () => {
+    const a = { apiUrl: 'https://a.test/api', instanceId: 'a' };
+    const b = { apiUrl: 'https://b.test/api', instanceId: 'b' };
+    const originalFetch = globalThis.fetch;
+    const fetchServer = jest.fn();
+    const response = (body: unknown, status = 200) => ({
+        ok: status === 200,
+        status,
+        json: async () => body,
+    });
+    const instance = (instanceId: string) =>
+        response({
+            service: 'iptvnator',
+            apiVersion: 1,
+            storage: 'server',
+            instanceId,
+            capabilities: ['sources-v1'],
+        });
+    const inventory = response({
+        entries: ['m3u-url', 'm3u-text', 'xtream', 'stalker'].map((kind) => ({
+            source: { id: kind, kind },
+        })),
+    });
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+        fetchServer.mockReset();
+        globalThis.fetch = fetchServer;
+        localStorage.setItem(CONNECTION_KEY, JSON.stringify(a));
+        sessionStorage.setItem(tokenKey(a), 'synthetic-a');
+    });
+    afterEach(() => {
+        globalThis.fetch = originalFetch;
+        localStorage.clear();
+        sessionStorage.clear();
+    });
+
+    it('keeps the legacy selection and both tab tokens across local, A and B', async () => {
+        fetchServer
+            .mockResolvedValueOnce(instance('b'))
+            .mockResolvedValueOnce(inventory);
+        expect(
+            await changeSourceLibrary({
+                action: 'save',
+                apiUrl: b.apiUrl,
+                name: ' B ',
+                token: 'synthetic-b',
+            })
+        ).toBe(4);
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(a));
+        expect(sourceLibraries()).toEqual([
+            { ...a, hasToken: true },
+            { ...b, name: 'B', hasToken: true },
+        ]);
+        expect(localStorage.getItem(LIBRARIES_KEY)).not.toContain('synthetic-');
+        for (const server of [b, a]) {
+            fetchServer
+                .mockResolvedValueOnce(instance(server.instanceId))
+                .mockResolvedValueOnce(inventory);
+            await changeSourceLibrary({
+                action: 'select',
+                apiUrl: server.apiUrl,
+                previous: server,
+            });
+            expect(fetchServer.mock.calls.at(-1)[1].headers.Authorization).toBe(
+                'Bearer synthetic-' + server.instanceId
+            );
+            expect(localStorage.getItem(CONNECTION_KEY)).toBe(
+                JSON.stringify(server)
+            );
+            disconnectBrowserSourceConnection();
+            expect(sourceLibraries()).toHaveLength(2);
+        }
+        fetchServer.mockClear();
+        await changeSourceLibrary({
+            action: 'remove',
+            apiUrl: a.apiUrl,
+            previous: a,
+        });
+        expect(fetchServer).not.toHaveBeenCalled();
+        expect(localStorage.getItem(DISABLED_KEY)).toBe('1');
+        expect(sessionStorage.getItem(tokenKey(a))).toBeNull();
+        expect(sessionStorage.getItem(tokenKey(b))).toBe('synthetic-b');
+        expect(sourceLibraries()).toEqual([
+            { ...b, name: 'B', hasToken: true },
+        ]);
+    });
+
+    it('never sends a saved token to a replacement instance or an edited address', async () => {
+        fetchServer.mockResolvedValueOnce(instance('replacement'));
+        await expect(
+            changeSourceLibrary({
+                action: 'inspect',
+                apiUrl: a.apiUrl,
+                previous: a,
+            })
+        ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+        expect(fetchServer).toHaveBeenCalledTimes(1);
+        expect(fetchServer.mock.calls[0][1].headers).toBeUndefined();
+        fetchServer
+            .mockResolvedValueOnce(instance('b'))
+            .mockResolvedValueOnce(inventory);
+        await changeSourceLibrary({
+            action: 'save',
+            apiUrl: b.apiUrl,
+            previous: a,
+            name: ' ',
+        });
+        expect(
+            fetchServer.mock.calls.at(-1)[1].headers.Authorization
+        ).toBeUndefined();
+        expect(sessionStorage.getItem(tokenKey(a))).toBeNull();
+        expect(sourceLibraries()).toEqual([
+            { ...b, name: '', hasToken: false },
+        ]);
+    });
+
+    it.each([
+        response({}, 401),
+        response({}, 503),
+        response({}),
+        response({ entries: [{}] }),
+    ])(
+        'leaves the active library untouched after an invalid inventory %#',
+        async (check) => {
+            fetchServer
+                .mockResolvedValueOnce(instance('b'))
+                .mockResolvedValueOnce(check);
+            await expect(
+                changeSourceLibrary({ action: 'select', apiUrl: b.apiUrl })
+            ).rejects.toThrow('SOURCE_SYNC.');
+            expect(localStorage.getItem(CONNECTION_KEY)).toBe(
+                JSON.stringify(a)
+            );
+            expect(sourceLibraries()).toHaveLength(1);
+        }
+    );
+
+    it('does not overwrite another saved endpoint on edit', async () => {
+        localStorage.setItem(LIBRARIES_KEY, JSON.stringify([a, b]));
+        await expect(
+            changeSourceLibrary({
+                action: 'save',
+                apiUrl: b.apiUrl,
+                previous: a,
+            })
+        ).rejects.toThrow('SOURCE_SYNC.DUPLICATE');
+        expect(fetchServer).not.toHaveBeenCalled();
+        expect(sourceLibraries()).toHaveLength(2);
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(a));
+    });
+
+    it('restores the previous list and token if selection cannot be persisted', async () => {
+        fetchServer
+            .mockResolvedValueOnce(instance('b'))
+            .mockResolvedValueOnce(inventory);
+        const write = Storage.prototype.setItem;
+        const spy = jest
+            .spyOn(Storage.prototype, 'setItem')
+            .mockImplementation(function (
+                this: Storage,
+                key: string,
+                value: string
+            ) {
+                if (key === CONNECTION_KEY) throw new Error('Storage full');
+                write.call(this, key, value);
+            });
+        try {
+            await expect(
+                changeSourceLibrary({
+                    action: 'select',
+                    apiUrl: b.apiUrl,
+                    token: 'synthetic-b',
+                })
+            ).rejects.toThrow('Storage full');
+        } finally {
+            spy.mockRestore();
+        }
+        expect(sessionStorage.getItem(tokenKey(b))).toBeNull();
+        expect(sessionStorage.getItem(tokenKey(a))).toBe('synthetic-a');
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(a));
+        expect(localStorage.getItem(LIBRARIES_KEY)).toBeNull();
+    });
+
+    it('refuses a late switch after another tab chose local', async () => {
+        fetchServer
+            .mockResolvedValueOnce(instance('b'))
+            .mockImplementationOnce(async () => {
+                disconnectBrowserSourceConnection();
+                return inventory;
+            });
+        await expect(
+            changeSourceLibrary({ action: 'select', apiUrl: b.apiUrl })
+        ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+        expect(localStorage.getItem(CONNECTION_KEY)).toBeNull();
+    });
+});

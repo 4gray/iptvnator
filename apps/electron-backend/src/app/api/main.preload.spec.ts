@@ -197,6 +197,27 @@ describe('main preload DB IPC contract', () => {
             'SOURCE_SYNC:SAVED_CONNECTION'
         );
 
+        mockIpcRenderer.sendSync.mockReturnValueOnce([saved]);
+        expect(api.sourceSyncLibraries?.()).toEqual([saved]);
+        expect(mockIpcRenderer.sendSync).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:LIBRARIES'
+        );
+        const change = {
+            action: 'inspect' as const,
+            apiUrl: saved.apiUrl,
+            previous: saved,
+        };
+        await api.sourceSyncLibrary?.(change);
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'SOURCE_SYNC:LIBRARY',
+            change
+        );
+        await api.sourceSyncLocalCount?.();
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'DB_GET_STANDALONE_SOURCES',
+            true
+        );
+
         await api.sourceSyncConfigure?.(
             saved.apiUrl,
             '',
