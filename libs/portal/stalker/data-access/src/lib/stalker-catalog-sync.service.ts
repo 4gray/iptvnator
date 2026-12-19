@@ -75,6 +75,8 @@ export class StalkerCatalogSyncService {
     private readonly queue: PlaylistMeta[] = [];
     private active: { playlistId: string; controller: AbortController } | null =
         null;
+    /** Starts still writing their first state: not queued yet, stoppable. */
+    private readonly starting = new Map<string, { cancelled: boolean }>();
     /** Test seam: the pauses between pages. */
     pacing: Pick<
         StalkerCatalogCrawlOptions<StalkerCatalogWireRow>,
@@ -133,6 +135,24 @@ export class StalkerCatalogSyncService {
             return;
         }
         const playlistId = playlist._id;
+        const pending = { cancelled: false };
+        this.starting.set(playlistId, pending);
+        try {
+            await this.prepareStart(playlistId);
+        } finally {
+            if (this.starting.get(playlistId) === pending) {
+                this.starting.delete(playlistId);
+            }
+        }
+        if (pending.cancelled) {
+            // Stopped (or the experiment switched off) while preparing.
+            await this.rest(playlistId);
+            return;
+        }
+        this.enqueue(playlist);
+    }
+
+    private async prepareStart(playlistId: string): Promise<void> {
         if (!this.snapshot(playlistId)) {
             await this.reload(playlistId);
         }
@@ -155,11 +175,14 @@ export class StalkerCatalogSyncService {
             });
         }
         await this.reload(playlistId);
-        this.enqueue(playlist);
     }
 
     /** Stops the crawl of this source; `start` continues it later. */
     async stop(playlistId: string): Promise<void> {
+        const pending = this.starting.get(playlistId);
+        if (pending) {
+            pending.cancelled = true;
+        }
         this.dequeue(playlistId);
         const wasActive = this.active?.playlistId === playlistId;
         if (wasActive) {
@@ -171,6 +194,7 @@ export class StalkerCatalogSyncService {
     /** Stops every running and waiting crawl; the stored copies stay. */
     async stopAll(): Promise<void> {
         const playlistIds = [
+            ...this.starting.keys(),
             ...this.queue.map((playlist) => playlist._id),
             ...(this.active ? [this.active.playlistId] : []),
         ];

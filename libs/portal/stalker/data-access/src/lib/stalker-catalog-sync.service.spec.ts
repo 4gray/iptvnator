@@ -507,6 +507,33 @@ describe('StalkerCatalogSyncService', () => {
         }
     });
 
+    it('cancels a start that is still writing its first state when everything stops', async () => {
+        let release: () => void = () => undefined;
+        const save = db.save;
+        (window as unknown as { electron: Record<string, unknown> }).electron[
+            'dbSaveStalkerCatalogPage'
+        ] = async (...args: Parameters<typeof save>) => {
+            await new Promise<void>((resolve) => (release = resolve));
+            return save(...args);
+        };
+
+        const started = service.start(PLAYLIST);
+        await settle(20);
+        await service.stopAll();
+        (window as unknown as { electron: Record<string, unknown> }).electron[
+            'dbSaveStalkerCatalogPage'
+        ] = save;
+        release();
+        await started;
+        await settle(200);
+
+        expect(requests).toEqual([]);
+        expect(service.activePlaylistId()).toBeNull();
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((s) => s.status)
+        ).toEqual(['stopped', 'stopped']);
+    });
+
     it('reads one source at a time and removes a copy', async () => {
         const waits: Array<() => void> = [];
         service.pacing = {
