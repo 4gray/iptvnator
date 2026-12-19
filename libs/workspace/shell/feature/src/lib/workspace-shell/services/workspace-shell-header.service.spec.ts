@@ -14,7 +14,7 @@ import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
 
 describe('WorkspaceShellHeaderService category column', () => {
-    const context = signal<{ provider: string; playlistId: string }>({
+    const context = signal<{ provider: string; playlistId: string } | null>({
         provider: 'xtreams',
         playlistId: 'portal-1',
     });
@@ -23,6 +23,12 @@ describe('WorkspaceShellHeaderService category column', () => {
     const storePlaylistId = signal('portal-1');
     const isAwaitingRestoreImport = signal(false);
     const isSourceSignalBlocked = signal(false);
+    const loadedStore = {
+        playlistId: storePlaylistId,
+        isAwaitingRestoreImport,
+        isSourceSignalBlocked,
+    };
+    const xtreamStore = signal<typeof loadedStore | null>(loadedStore);
     let service: WorkspaceShellHeaderService;
 
     beforeEach(() => {
@@ -32,6 +38,7 @@ describe('WorkspaceShellHeaderService category column', () => {
         storePlaylistId.set('portal-1');
         isAwaitingRestoreImport.set(false);
         isSourceSignalBlocked.set(false);
+        xtreamStore.set(loadedStore);
         TestBed.configureTestingModule({
             imports: [TranslateModule.forRoot()],
             providers: [
@@ -51,11 +58,7 @@ describe('WorkspaceShellHeaderService category column', () => {
                 {
                     provide: WorkspacePortalStoresService,
                     useValue: {
-                        xtream: signal({
-                            playlistId: storePlaylistId,
-                            isAwaitingRestoreImport,
-                            isSourceSignalBlocked,
-                        }),
+                        xtream: xtreamStore,
                     },
                 },
                 {
@@ -101,6 +104,17 @@ describe('WorkspaceShellHeaderService category column', () => {
 
         contextPanel.set('category');
         context.set({ provider: 'stalker', playlistId: 'portal-1' });
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+    });
+
+    it('leaves the column alone before the route or the store is there', () => {
+        isAwaitingRestoreImport.set(true);
+
+        xtreamStore.set(null);
+        expect(service.isCategoryColumnFrozen()).toBe(false);
+
+        xtreamStore.set(loadedStore);
+        context.set(null);
         expect(service.isCategoryColumnFrozen()).toBe(false);
     });
 

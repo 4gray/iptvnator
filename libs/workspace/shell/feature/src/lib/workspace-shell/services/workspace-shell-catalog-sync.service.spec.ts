@@ -27,6 +27,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
     const isContentInitialized = signal(true);
     const isContentBlocked = signal(false);
     const canRefreshPlaylist = signal(true);
+    const isAwaitingRestoreImport = signal(false);
     const context = signal<{ provider: string; playlistId: string }>({
         provider: 'xtreams',
         playlistId: 'portal-1',
@@ -55,6 +56,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
         isContentInitialized.set(true);
         isContentBlocked.set(false);
         canRefreshPlaylist.set(true);
+        isAwaitingRestoreImport.set(false);
         activePlaylist.set(defaultPlaylist);
         context.set({ provider: 'xtreams', playlistId: 'portal-1' });
         runtime.supportsXtreamSqliteDataSource = true;
@@ -70,7 +72,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
                         playlistId: signal('portal-1'),
                         isContentInitialized,
                         isContentBlocked,
-                        isAwaitingRestoreImport: signal(false),
+                        isAwaitingRestoreImport,
                         liveStreams: signal(new Array(1200)),
                         vodStreams: signal(new Array(34)),
                         serialStreams: signal(new Array(5)),
@@ -213,6 +215,14 @@ describe('WorkspaceShellCatalogSyncService', () => {
         expect(view?.status).toBe(
             'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
         );
+
+        // Between preparation and the first counted type of the re-import.
+        refreshPreparation.set(null);
+        isAwaitingRestoreImport.set(true);
+        expect(service.view()?.status).toBe(
+            'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+        );
+        isAwaitingRestoreImport.set(false);
 
         // Another source being refreshed does not concern this header.
         refreshPreparation.set({ playlistId: 'portal-2' });
