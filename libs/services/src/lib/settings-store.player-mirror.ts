@@ -12,9 +12,7 @@ const logger = createLogger('Settings');
  * page. A no-op for a save that leaves the player alone and outside the
  * desktop app.
  */
-function mirrorSavedPlayer(
-    player: Settings['player'] | undefined
-): void {
+function mirrorSavedPlayer(player: Settings['player'] | undefined): void {
     const bridge = typeof window === 'undefined' ? undefined : window.electron;
     if (player === undefined || !bridge?.updateSettings) return;
     try {
