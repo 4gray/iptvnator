@@ -40,20 +40,21 @@
                     <div class="setting-item__control">
                         @let portErrors =
                             form().get('remoteControlPort')?.errors;
+                        @let portErrorKey =
+                            portErrors?.['required']
+                                ? 'SETTINGS.PORT_REQUIRED'
+                                : portErrors?.['min']
+                                  ? 'SETTINGS.PORT_MIN'
+                                  : portErrors?.['max']
+                                    ? 'SETTINGS.PORT_MAX'
+                                    : portErrors?.['pattern']
+                                      ? 'SETTINGS.PORT_PATTERN'
+                                      : null;
                         <app-field
                             class="settings-select"
                             [label]="'SETTINGS.PORT_RANGE_LABEL' | translate"
                             [error]="
-                                (portErrors?.['required']
-                                    ? 'SETTINGS.PORT_REQUIRED'
-                                    : portErrors?.['min']
-                                      ? 'SETTINGS.PORT_MIN'
-                                      : portErrors?.['max']
-                                        ? 'SETTINGS.PORT_MAX'
-                                        : portErrors?.['pattern']
-                                          ? 'SETTINGS.PORT_PATTERN'
-                                          : null
-                                ) | translate
+                                portErrorKey ? (portErrorKey | translate) : null
                             "
                         >
                             <input

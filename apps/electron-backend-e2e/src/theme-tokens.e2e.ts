@@ -205,24 +205,21 @@ test.describe('Theme tokens', () => {
                     `field outline contrast in ${theme} theme`
                 ).toBeGreaterThanOrEqual(3);
 
-                // A floated label inherits the field's text size and renders
-                // at 75% of it; it must stay legible. The settings selects
-                // have no floating label any more (the row title names
-                // them): the recording folder field on Playback keeps one,
-                // and focusing it floats the label.
+                // A field label must stay legible. Settings fields are
+                // compact fields (`app-field`) with the label above the box:
+                // the recording folder field on Playback shows one.
                 await openSettingsSection(page, 'playback');
-                await page.locator('#recordingFolder').focus();
-                const floated = page
-                    .locator('mat-form-field .mdc-floating-label--float-above')
+                const label = page
+                    .locator(
+                        'app-field:has(#recordingFolder) .app-field__label'
+                    )
                     .first();
-                await expect(floated).toBeVisible();
+                await expect(label).toBeVisible();
                 expect(
-                    await floated.evaluate((el) => {
-                        const style = getComputedStyle(el);
-                        const scale = new DOMMatrixReadOnly(style.transform).a;
-                        return parseFloat(style.fontSize) * scale;
-                    }),
-                    `floated label size in ${theme} theme`
+                    await label.evaluate((el) =>
+                        parseFloat(getComputedStyle(el).fontSize)
+                    ),
+                    `field label size in ${theme} theme`
                 ).toBeGreaterThanOrEqual(11);
 
                 // The typography tokens carry the font stack through
