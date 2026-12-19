@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from '@iptvnator/workspace/shell/util/settings-search';
 
 /**
@@ -112,7 +113,12 @@ describe('settings search registry', () => {
     });
 
     it('registers every anchored row exactly once', () => {
-        const templateIds = rows.flatMap((row) => (row.id ? [row.id] : []));
+        const templateIds = [
+            ...rows.flatMap((row) => (row.id ? [row.id] : [])),
+            // The Labs page renders its rows from the registry, so their
+            // anchors are bound (`'labs-' + lab.id`), not written out.
+            ...LAB_DEFINITIONS.map((lab) => `labs-${lab.id}`),
+        ];
 
         expect(new Set(templateIds).size).toBe(templateIds.length);
         expect(templateIds.slice().sort()).toEqual(

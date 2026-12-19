@@ -14,6 +14,10 @@ import {
     M3U_SEARCH_INDEX_TRIGGERS_SQL,
 } from './m3u-search-index-table';
 import {
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
+} from './stalker-catalog-table';
+import {
     PLAYLIST_DOCUMENT_META_TABLE_SQL,
     PLAYLIST_DOCUMENT_META_TRIGGERS_SQL,
 } from './playlist-document-meta-table';
@@ -174,6 +178,8 @@ const CREATE_TABLE_STATEMENTS = [
     M3U_SEARCH_INDEX_TABLE_SQL,
     M3U_SEARCH_FTS_TABLE_SQL,
     ...M3U_SEARCH_INDEX_TRIGGERS_SQL,
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
     `CREATE TABLE IF NOT EXISTS app_state (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL,

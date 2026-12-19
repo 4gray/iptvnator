@@ -193,4 +193,28 @@ describe('CatalogSyncIndicatorComponent', () => {
             )?.disabled
         ).toBe(true);
     });
+
+    it('offers a quieter second action and tells the two apart', () => {
+        const requested = jest.fn();
+        fixture.componentInstance.actionRequested.subscribe(requested);
+        fixture.componentRef.setInput('view', {
+            ...view,
+            secondaryActionLabel: 'Remove local copy',
+        });
+        trigger().click();
+        fixture.detectChanges();
+
+        overlay
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-sync-secondary-action"]'
+            )
+            ?.click();
+        overlay
+            .querySelector<HTMLButtonElement>(
+                '[data-test-id="catalog-sync-action"]'
+            )
+            ?.click();
+
+        expect(requested.mock.calls).toEqual([['secondary'], ['primary']]);
+    });
 });
