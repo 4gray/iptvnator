@@ -460,13 +460,19 @@ describe('SettingsPlaybackSectionComponent', () => {
 
     it.each<[string, boolean, boolean, boolean, boolean]>([
         ['shows the available desktop engine', true, true, false, true],
-        ['keeps a stale desktop opt-in clearable', true, false, true, true],
-        ['hides a stale opt-in in the PWA', false, false, true, false],
+        ['keeps a saved compatibility mode clearable', true, false, true, true],
+        [
+            'hides a saved compatibility mode in the PWA',
+            false,
+            false,
+            true,
+            false,
+        ],
     ])(
         '%s',
         (_description, isDesktop, frameCopyAvailable, stored, expected) => {
             const form = createForm();
-            form.controls['embeddedMpvFrameCopy'].setValue(stored);
+            form.controls['embeddedMpvNativeView'].setValue(stored);
             fixture.componentRef.setInput('form', form);
             fixture.componentRef.setInput('isDesktop', isDesktop);
             fixture.componentRef.setInput(
@@ -475,8 +481,38 @@ describe('SettingsPlaybackSectionComponent', () => {
             );
             fixture.detectChanges();
 
-            const setting = queryByTestId('embedded-mpv-frame-copy-setting');
+            const setting = queryByTestId('embedded-mpv-native-view-setting');
             expect(Boolean(setting)).toBe(expected);
+        }
+    );
+
+    it.each<[string, boolean, boolean, boolean, boolean]>([
+        ['frame-copy runs and is wanted', true, false, true, false],
+        [
+            'frame-copy runs but compatibility mode is saved',
+            true,
+            true,
+            true,
+            true,
+        ],
+        ['native-view runs and is wanted', true, true, false, false],
+        ['native-view runs but frame-copy is wanted', true, false, false, true],
+        ['frame-copy is not available at all', false, true, false, false],
+    ])(
+        'restart chip: %s',
+        (_description, available, nativeView, active, expected) => {
+            const form = createForm();
+            form.controls['embeddedMpvNativeView'].setValue(nativeView);
+            fixture.componentRef.setInput('form', form);
+            fixture.componentRef.setInput('isDesktop', true);
+            fixture.componentRef.setInput('frameCopyAvailable', available);
+            fixture.componentRef.setInput('frameCopyActive', active);
+            fixture.detectChanges();
+
+            const chip = queryByTestId(
+                'embedded-mpv-native-view-setting'
+            )?.querySelector('.settings-chip');
+            expect(Boolean(chip)).toBe(expected);
         }
     );
 
@@ -728,7 +764,7 @@ function createForm(player = VideoPlayer.VideoJs): FormGroup {
         streamFormat: new FormControl(StreamFormat.AutoStreamFormat),
         openStreamOnDoubleClick: new FormControl(false),
         showExternalPlaybackBar: new FormControl(true),
-        embeddedMpvFrameCopy: new FormControl(false),
+        embeddedMpvNativeView: new FormControl(false),
         mpvPlayerPath: new FormControl(''),
         mpvPlayerArguments: new FormControl(''),
         mpvReuseInstance: new FormControl(false),

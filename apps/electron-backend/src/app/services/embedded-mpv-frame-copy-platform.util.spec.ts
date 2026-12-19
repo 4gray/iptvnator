@@ -15,7 +15,7 @@ import {
     isFrameCopyPlatformSupported,
     isFrameCopyRuntimeUsable,
     resolveFrameCopyHelperPath,
-    shouldPromotePersistedFrameCopyOptIn,
+    shouldUseFrameCopyEngineByDefault,
 } from './embedded-mpv-frame-copy-platform.util';
 import type {
     EmbeddedMpvFrameCopyManifestContract,
@@ -311,31 +311,29 @@ describe('embedded-mpv-frame-copy-platform.util', () => {
         });
     });
 
-    it('lazily probes only a stored opt-in without an explicit env override', () => {
+    it('defaults to frame-copy unless native-view or an env override decides', () => {
         const runtimeUsable = jest.fn(() => true);
+        // The compatibility mode and an explicit env var settle it without
+        // paying for the runtime probe.
         expect(
-            shouldPromotePersistedFrameCopyOptIn(
-                false,
-                undefined,
-                runtimeUsable
-            )
+            shouldUseFrameCopyEngineByDefault(true, undefined, runtimeUsable)
         ).toBe(false);
         expect(
-            shouldPromotePersistedFrameCopyOptIn(true, '0', runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(false, '0', runtimeUsable)
         ).toBe(false);
         expect(
-            shouldPromotePersistedFrameCopyOptIn(true, '1', runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(false, '1', runtimeUsable)
         ).toBe(false);
         expect(runtimeUsable).not.toHaveBeenCalled();
 
         expect(
-            shouldPromotePersistedFrameCopyOptIn(true, undefined, runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(false, undefined, runtimeUsable)
         ).toBe(true);
         expect(runtimeUsable).toHaveBeenCalledTimes(1);
 
         runtimeUsable.mockReturnValue(false);
         expect(
-            shouldPromotePersistedFrameCopyOptIn(true, undefined, runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(false, undefined, runtimeUsable)
         ).toBe(false);
         expect(runtimeUsable).toHaveBeenCalledTimes(2);
     });

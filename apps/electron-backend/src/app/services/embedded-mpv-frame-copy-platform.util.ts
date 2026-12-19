@@ -135,8 +135,7 @@ type FrameCopyRuntimeProbe = (
 ) => EmbeddedMpvFrameCopyRuntimeResult;
 
 export type FrameCopyRuntimeAvailability =
-    | EmbeddedMpvFrameCopyRuntimeResult
-    | { usable: true };
+    EmbeddedMpvFrameCopyRuntimeResult | { usable: true };
 
 let cachedDefaultRuntimeAvailability: FrameCopyRuntimeAvailability | undefined;
 
@@ -199,10 +198,16 @@ export function isFrameCopyRuntimeUsable(
     return getFrameCopyRuntimeAvailability(resolveHelper, probeRuntime).usable;
 }
 
-export function shouldPromotePersistedFrameCopyOptIn(
-    storedEnabled: boolean,
+/**
+ * Frame-copy is the default Embedded MPV engine wherever its runtime is
+ * usable. It stays off when the user chose the native-view compatibility
+ * mode, and an explicitly set env var (including `0`) is left to decide on
+ * its own. The runtime probe runs only when neither of those settled it.
+ */
+export function shouldUseFrameCopyEngineByDefault(
+    nativeViewRequested: boolean,
     explicitEnv: string | undefined,
     runtimeUsable: () => boolean = isFrameCopyRuntimeUsable
 ): boolean {
-    return explicitEnv === undefined && storedEnabled && runtimeUsable();
+    return explicitEnv === undefined && !nativeViewRequested && runtimeUsable();
 }

@@ -236,10 +236,14 @@ through to Chromium and can reveal Angular controls even when the pointer moves
 quickly across the video area. None of these compositor restrictions applies to
 the frame-copy canvas.
 
-## Frame-Copy Engine (Experimental, Apple Silicon, Linux and Windows)
+## Frame-Copy Engine (Default On Apple Silicon, Linux x64 and Windows)
 
+Frame-copy is the default Embedded MPV engine wherever its runtime is usable
+(owner decision 2026-12-19); native-view remains as the fallback and as the
+`Settings > Playback > Embedded MPV: compatibility mode` choice.
 `IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1` (on top of the regular
-embedded MPV experiment flag) switches macOS/arm64, Linux and Windows to a
+embedded MPV experiment flag; `main.ts` sets it by default in packaged apps)
+switches macOS/arm64, Linux and Windows to a
 second rendering engine that replaces the native-view compositing entirely
 (gate: `isFrameCopyPlatformSupported()` in
 `embedded-mpv-frame-copy-platform.util.ts`; the adapter imports it directly,
@@ -300,13 +304,19 @@ module's `isFrameCopyRuntimeUsable()` / `getFrameCopyRuntimeAvailability()`):
   fallback), and the component's fullscreen listener still requests bounds
   sync.
 
-Enabling it: the `Settings > Playback > Embedded MPV: frame-copy engine`
-checkbox (shown when support reports `frameCopyAvailable` or the option is
-already enabled, so it stays visible for turning off) persists to
-the main-process config store (`electron-conf`), which `main.ts` reads before
-creating the window and translates into the env flag; an explicitly set env
-var (including `0`) wins over the stored preference, but cannot bypass the
-platform/runtime safety gate. Frame-copy can relax the window sandbox only
+Engine choice: `main.ts` sets the env flag before creating the window unless
+the user turned on `Settings > Playback > Embedded MPV: compatibility mode`
+(`Settings.embeddedMpvNativeView`, shown when support reports
+`frameCopyAvailable` or the mode is already on, so it stays visible for
+turning off). The toggle persists to the main-process config store
+(`electron-conf`, key `EMBEDDED_MPV_NATIVE_VIEW`); a change applies on the
+next launch. The earlier opt-in key `EMBEDDED_MPV_FRAME_COPY` is ignored:
+nearly every install stored an explicit `false` there without the user
+choosing it, so honoring it would have kept existing users on native-view.
+An explicitly set env var (including `0`) wins over the stored preference,
+but cannot bypass the platform/runtime safety gate. Because the default now
+runs the runtime decision on every launch, Linux x64 pays the bounded helper
+probe at startup even when another player is selected. Frame-copy can relax the window sandbox only
 when embedded MPV itself is enabled for the current run (packaged app or the
 regular development experiment flag) and one process-wide capability decision
 has succeeded. On Linux x64 that decision validates the profile manifest,
@@ -504,13 +514,15 @@ artifacts and contain only the unavailable marker.
 
 Trade-offs and constraints:
 
-- The frame-copy experiment flag can relax the BrowserWindow sandbox only
+- The frame-copy flag can relax the BrowserWindow sandbox only
   while the base embedded-MPV feature is enabled (preload must
   `require` the reader addon); `contextIsolation` and
-  `nodeIntegration:false` stay on. The sandbox story must be revisited
-  before this engine can become a default — candidates: utilityProcess +
-  MessagePort (costs one extra copy + GC churn since Electron ports clone
-  ArrayBuffers) or a WebCodecs-based path.
+  `nodeIntegration:false` stay on. As the default engine this applies to
+  every packaged desktop window with a usable frame-copy runtime, whichever
+  player is selected; compatibility mode keeps the sandbox. Accepted by
+  owner decision (2026-12-19). Candidates if it is revisited:
+  utilityProcess + MessagePort (costs one extra copy + GC churn since
+  Electron ports clone ArrayBuffers) or a WebCodecs-based path.
 - Scope: on macOS Apple Silicon only by owner decision (2026-07-10);
   Intel Macs keep the native-view engine. Official Linux frame-copy is x64 —
   headless EGL, works under native Wayland since nothing embeds into a

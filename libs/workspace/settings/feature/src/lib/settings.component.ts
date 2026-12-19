@@ -335,13 +335,16 @@ export class SettingsComponent
             }
             this.settingsCtx.setDirtySections(sections);
         });
-        // The frame-copy opt-in may not be what the engine runs (it was not
-        // available at launch): the restart notice compares against that.
+        // The saved engine choice may not be what the app runs (frame-copy
+        // was not usable at launch, or an env override decided): the restart
+        // notice compares against the running engine. Where frame-copy is
+        // not available at all there is no choice to compare, so the saved
+        // value stands and no notice appears.
         effect(() => {
-            if (this.embeddedMpv.support()) {
+            if (this.embeddedMpv.frameCopyAvailable()) {
                 this.form.setRunningValue(
-                    'embeddedMpvFrameCopy',
-                    this.embeddedMpv.frameCopyActive()
+                    'embeddedMpvNativeView',
+                    !this.embeddedMpv.frameCopyActive()
                 );
             }
         });

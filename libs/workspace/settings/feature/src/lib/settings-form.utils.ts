@@ -129,7 +129,7 @@ export function createSettingsForm(
             ],
         ],
         recordingFolder: '',
-        embeddedMpvFrameCopy: false,
+        embeddedMpvNativeView: false,
         embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
         embeddedMpvScreenResolution: false,
         embeddedMpvAutoReconnect: true,
@@ -317,7 +317,7 @@ export function createSettingsFromFormValue(
         remoteControl: value.remoteControl ?? false,
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
         recordingFolder: value.recordingFolder ?? '',
-        embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,
+        embeddedMpvNativeView: value.embeddedMpvNativeView ?? false,
         embeddedMpvExtraOptions: normalizeEmbeddedMpvExtraOptions(
             value.embeddedMpvExtraOptions
         ),

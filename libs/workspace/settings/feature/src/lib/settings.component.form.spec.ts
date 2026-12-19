@@ -997,29 +997,31 @@ describe('SettingsComponent form', () => {
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 
-        it('compares the frame-copy opt-in against the engine the app runs', async () => {
-            // Stored true, but the engine could not honour it at launch.
-            component.form.setRunningValue('embeddedMpvFrameCopy', false);
-            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(true);
+        it('compares the compatibility mode against the engine the app runs', async () => {
+            // Stored true, but the app launched on the other engine.
+            component.form.setRunningValue('embeddedMpvNativeView', false);
+            component.settingsForm.get('embeddedMpvNativeView')?.setValue(true);
             component.settingsForm.markAsDirty();
             component.onSubmit();
             await fixture.whenStable();
 
             expect(component.form.restartPendingControls()).toEqual([
-                'embeddedMpvFrameCopy',
+                'embeddedMpvNativeView',
             ]);
 
             // A staged, unsaved edit back to the launch value changes nothing:
             // the saved setting still needs the restart.
-            component.settingsForm.get('embeddedMpvFrameCopy')?.setValue(false);
-            component.form.setRunningValue('embeddedMpvFrameCopy', false);
+            component.settingsForm
+                .get('embeddedMpvNativeView')
+                ?.setValue(false);
+            component.form.setRunningValue('embeddedMpvNativeView', false);
             expect(component.form.restartPendingControls()).toEqual([
-                'embeddedMpvFrameCopy',
+                'embeddedMpvNativeView',
             ]);
 
-            // The engine catches up (a later probe reports frame copy): the
+            // The engine catches up (a later probe reports native view): the
             // notice goes without another save.
-            component.form.setRunningValue('embeddedMpvFrameCopy', true);
+            component.form.setRunningValue('embeddedMpvNativeView', true);
             expect(component.form.restartPendingControls()).toEqual([]);
         });
 

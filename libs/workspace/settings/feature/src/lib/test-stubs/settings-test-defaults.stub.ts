@@ -57,7 +57,7 @@ export const DEFAULT_SETTINGS = {
     epgEnabled: true,
     epgUrl: [] as string[],
     recordingFolder: '',
-    embeddedMpvFrameCopy: false,
+    embeddedMpvNativeView: false,
     embeddedMpvExtraOptions: '',
     embeddedMpvScreenResolution: false,
     embeddedMpvAutoReconnect: true,

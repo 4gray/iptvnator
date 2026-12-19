@@ -3,13 +3,13 @@ import type { Settings } from '@iptvnator/shared/interfaces';
 type ExternalPlayerArgumentsSetting = string | readonly unknown[];
 type SettingsUpdatePayload = Omit<
     Partial<Settings>,
-    | 'embeddedMpvFrameCopy'
+    | 'embeddedMpvNativeView'
     | 'language'
     | 'mpvPlayerArguments'
     | 'startupWindowMode'
     | 'vlcPlayerArguments'
 > & {
-    embeddedMpvFrameCopy?: boolean | number;
+    embeddedMpvNativeView?: boolean;
     language?: string;
     mpvPlayerArguments?: ExternalPlayerArgumentsSetting;
     startupWindowMode?: string;
@@ -25,7 +25,7 @@ const STORE_KEYS = {
     APP_UPDATE_CHANNEL: 'APP_UPDATE_CHANNEL',
     EMBEDDED_MPV_AUTO_RECONNECT: 'EMBEDDED_MPV_AUTO_RECONNECT',
     EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
-    EMBEDDED_MPV_FRAME_COPY: 'EMBEDDED_MPV_FRAME_COPY',
+    EMBEDDED_MPV_NATIVE_VIEW: 'EMBEDDED_MPV_NATIVE_VIEW',
     EMBEDDED_MPV_SCREEN_RESOLUTION: 'EMBEDDED_MPV_SCREEN_RESOLUTION',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
@@ -57,7 +57,7 @@ jest.mock('../services/store.service', () => ({
     APP_UPDATE_CHECK_ON_STARTUP: 'APP_UPDATE_CHECK_ON_STARTUP',
     EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
-    EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_NATIVE_VIEW: STORE_KEYS.EMBEDDED_MPV_NATIVE_VIEW,
     EMBEDDED_MPV_SCREEN_RESOLUTION: STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
@@ -208,12 +208,12 @@ describe('SETTINGS_UPDATE', () => {
         expect(mockUpdateSettings).not.toHaveBeenCalled();
     });
 
-    it('coerces an enabled embedded-MPV frame-copy value to boolean true', () => {
-        settingsUpdateHandler({}, { embeddedMpvFrameCopy: 1 });
+    it('mirrors the embedded MPV native-view compatibility mode', () => {
+        settingsUpdateHandler({}, { embeddedMpvNativeView: true });
 
         expect(mockStoreSet).toHaveBeenCalledTimes(1);
         expect(mockStoreSet).toHaveBeenCalledWith(
-            STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+            STORE_KEYS.EMBEDDED_MPV_NATIVE_VIEW,
             true
         );
         expect(mockUpdateSettings).not.toHaveBeenCalled();
