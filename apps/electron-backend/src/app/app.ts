@@ -22,6 +22,7 @@ import {
 } from './services/main-window-first-show';
 import { attachMainWindowPerformanceCounters } from './services/performance-counters';
 import {
+    EMBEDDED_MPV_SELECTED,
     STARTUP_WINDOW_MODE,
     store,
     WINDOW_BOUNDS,
@@ -119,11 +120,14 @@ export function isTrustedRendererNavigationUrl(
 }
 
 export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructorOptions['webPreferences'] {
-    // The frame-copy embedded MPV experiment needs the preload script to
-    // load the shm frame-reader native addon, which the renderer sandbox
-    // forbids. Only that opt-in flag relaxes the sandbox; context isolation
-    // and nodeIntegration:false stay on either way, so page code never
-    // gains Node access. Revisit before the engine can become a default.
+    // The frame-copy embedded MPV engine needs the preload script to load
+    // the shm frame-reader native addon, which the renderer sandbox forbids.
+    // Only a usable frame-copy runtime relaxes the sandbox, and main.ts sets
+    // the flag by default only while Embedded MPV is the saved player (not
+    // in native-view compatibility mode), so everyone else keeps the
+    // sandbox (owner decision 2026-12-19). Context isolation and
+    // nodeIntegration:false stay on either way, so page code never gains
+    // Node access.
     const frameCopyExperiment =
         isEmbeddedMpvFeatureEnabled() &&
         ['1', 'true', 'yes', 'on'].includes(
@@ -142,6 +146,13 @@ export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructor
         // audible media and picture-in-picture running at full rate.
         backgroundThrottling: true,
         preload: join(__dirname, 'main.preload.js'),
+        // Lets the renderer skip reporting a saved player the main process
+        // already knows (read back in main.preload.ts), which keeps that
+        // report off the launch path.
+        additionalArguments:
+            store.get(EMBEDDED_MPV_SELECTED, false) === true
+                ? ['--iptvnator-embedded-mpv-selected']
+                : [],
     };
 }
 

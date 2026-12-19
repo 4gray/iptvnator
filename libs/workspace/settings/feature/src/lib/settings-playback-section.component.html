@@ -341,29 +341,31 @@
             }
 
             @if (isDesktop()) {
-                @if (frameCopyAvailable() || form().value.embeddedMpvFrameCopy) {
+                @if (frameCopyAvailable() || form().value.embeddedMpvNativeView) {
                     <div
                         class="setting-item"
-                        data-setting-id="embedded-mpv-frame-copy"
-                        data-test-id="embedded-mpv-frame-copy-setting"
+                        data-setting-id="embedded-mpv-native-view"
+                        data-test-id="embedded-mpv-native-view-setting"
                     >
                         <div class="setting-item__meta">
                             <div
                                 class="setting-item__title"
-                                id="embedded-mpv-frame-copy-label"
+                                id="embedded-mpv-native-view-label"
                             >
                                 {{
-                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY'
+                                    'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW'
                                         | translate
                                 }}
                                 @if (
-                                    form().value.embeddedMpvFrameCopy !==
-                                    frameCopyActive()
+                                    frameCopyAvailable() &&
+                                    isEmbeddedMpvSelected() &&
+                                    !!form().value.embeddedMpvNativeView ===
+                                        frameCopyActive()
                                 ) {
                                     <span
                                         class="settings-chip"
                                         [matTooltip]="
-                                            'SETTINGS.EMBEDDED_MPV_FRAME_COPY_RESTART'
+                                            'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_RESTART'
                                                 | translate
                                         "
                                         >{{
@@ -374,16 +376,16 @@
                             </div>
                             <p>
                                 {{
-                                    'SETTINGS.EMBEDDED_MPV_FRAME_COPY_DESCRIPTION'
+                                    'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION'
                                         | translate
                                 }}
                             </p>
                         </div>
                         <div class="setting-item__control setting-item__toggle">
                             <mat-slide-toggle
-                                formControlName="embeddedMpvFrameCopy"
-                                aria-labelledby="embedded-mpv-frame-copy-label"
-                                data-test-id="embedded-mpv-frame-copy-toggle"
+                                formControlName="embeddedMpvNativeView"
+                                aria-labelledby="embedded-mpv-native-view-label"
+                                data-test-id="embedded-mpv-native-view-toggle"
                             ></mat-slide-toggle>
                         </div>
                     </div>

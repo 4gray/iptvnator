@@ -64,11 +64,19 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'video-player',
         },
         {
-            id: 'embedded-mpv-frame-copy',
+            id: 'embedded-mpv-native-view',
             section: 'playback',
-            labelKey: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY',
-            descriptionKey: 'SETTINGS.EMBEDDED_MPV_FRAME_COPY_DESCRIPTION',
-            keywords: ['mpv', 'gpu', 'rendering', 'compatibility'],
+            labelKey: 'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW',
+            descriptionKey: 'SETTINGS.EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION',
+            keywords: [
+                'mpv',
+                'gpu',
+                'rendering',
+                'compatibility',
+                'frame-copy',
+                'native',
+                'engine',
+            ],
             requires: ['embedded-mpv-frame-copy'],
         },
         {

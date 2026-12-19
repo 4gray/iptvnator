@@ -260,18 +260,20 @@ export interface Settings {
     /** Custom live recording folder path (uses system Downloads folder if not set) */
     recordingFolder?: string;
     /**
-     * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
-     * Applied on the next app start — the engine relaxes the window sandbox
-     * for its preload frame pump, which is fixed at window creation.
+     * Embedded MPV compatibility mode: keep the native-view engine instead
+     * of frame-copy, the default wherever its runtime is usable (macOS Apple
+     * Silicon, Windows, Linux x64). Applied on the next app start —
+     * frame-copy relaxes the window sandbox for its preload frame pump,
+     * which is fixed at window creation.
      */
-    embeddedMpvFrameCopy?: boolean;
+    embeddedMpvNativeView?: boolean;
     /**
      * Extra libmpv options for the embedded engine, one `key=value` per line
      * (no leading `--`), applied on every engine after the built-in options
      * and the network defaults, so a line here overrides them. Keys the
      * embed depends on (`EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS`) are refused by
      * the form and skipped at session creation. Mirrored into the
-     * main-process config like `embeddedMpvFrameCopy`; a change applies to
+     * main-process config like `embeddedMpvNativeView`; a change applies to
      * the next embedded session.
      */
     embeddedMpvExtraOptions?: string;

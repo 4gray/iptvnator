@@ -335,15 +335,17 @@ export class SettingsComponent
             }
             this.settingsCtx.setDirtySections(sections);
         });
-        // The frame-copy opt-in may not be what the engine runs (it was not
-        // available at launch): the restart notice compares against that.
+        // The saved engine choice may not be what the app runs (another
+        // player was saved at launch, frame-copy was not usable, or an env
+        // override decided): the restart notice compares against the running
+        // engine, and skips the control where a restart changes nothing.
         effect(() => {
-            if (this.embeddedMpv.support()) {
-                this.form.setRunningValue(
-                    'embeddedMpvFrameCopy',
-                    this.embeddedMpv.frameCopyActive()
-                );
-            }
+            const mpv = this.embeddedMpv;
+            if (!mpv.support()) return;
+            this.form.setRunningValue(
+                'embeddedMpvNativeView',
+                mpv.runningNativeView()
+            );
         });
         effect(() => {
             const status = this.appUpdate.status()?.status;

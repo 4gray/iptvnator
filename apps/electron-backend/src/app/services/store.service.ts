@@ -18,12 +18,23 @@ export const MPV_REUSE_INSTANCE = 'MPV_REUSE_INSTANCE';
 export const VLC_REUSE_INSTANCE = 'VLC_REUSE_INSTANCE';
 
 /**
- * Embedded MPV frame-copy engine opt-in (macOS arm64, Linux x64). Lives in the
- * main process config file because it must be readable synchronously before
- * the BrowserWindow is created — the engine relaxes the window sandbox for
- * its preload frame pump, which cannot change after window creation.
+ * Embedded MPV native-view compatibility mode: opts out of the frame-copy
+ * engine, which is the default wherever its runtime is usable (macOS arm64,
+ * Windows, Linux x64). Lives in the main process config file because it must
+ * be readable synchronously before the BrowserWindow is created — frame-copy
+ * relaxes the window sandbox for its preload frame pump, which cannot change
+ * after window creation. The earlier opt-in key `EMBEDDED_MPV_FRAME_COPY` is
+ * no longer read: nearly every install held an explicit `false` there
+ * without the user ever choosing it.
  */
-export const EMBEDDED_MPV_FRAME_COPY = 'EMBEDDED_MPV_FRAME_COPY';
+export const EMBEDDED_MPV_NATIVE_VIEW = 'EMBEDDED_MPV_NATIVE_VIEW';
+/**
+ * Whether Embedded MPV is the saved video player, mirrored from the
+ * renderer's settings (on load and on every player change). Frame-copy
+ * relaxes the window sandbox, so the window is created that way only for
+ * users who chose this player; absent means another player.
+ */
+export const EMBEDDED_MPV_SELECTED = 'EMBEDDED_MPV_SELECTED';
 /**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
  * Mirrored here from the renderer's settings by the SETTINGS_UPDATE handler
@@ -110,7 +121,8 @@ export type StoreType = {
     [VLC_PLAYER_ARGUMENTS]: string;
     [MPV_REUSE_INSTANCE]: boolean;
     [VLC_REUSE_INSTANCE]: boolean;
-    [EMBEDDED_MPV_FRAME_COPY]: boolean;
+    [EMBEDDED_MPV_NATIVE_VIEW]: boolean;
+    [EMBEDDED_MPV_SELECTED]: boolean;
     [EMBEDDED_MPV_EXTRA_OPTIONS]: string;
     [EMBEDDED_MPV_AUTO_RECONNECT]: boolean;
     [EMBEDDED_MPV_SCREEN_RESOLUTION]: boolean;
