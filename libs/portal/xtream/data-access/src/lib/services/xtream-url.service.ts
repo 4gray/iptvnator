@@ -8,7 +8,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
-import { probeXtreamCatchupInBrowser } from './xtream-catchup-browser-probe';
+import {
+    probeXtreamCatchupInBrowser,
+    toXtreamCatchupTsUrl,
+} from './xtream-catchup-browser-probe';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
 
 const XTREAM_CATCHUP_SCHEME = {
@@ -253,7 +256,12 @@ export class XtreamUrlService {
             return this.normalizeCatchupVariant(cached);
         }
 
-        const persisted = await this.databaseService.getAppState(cacheKey);
+        // The web version keeps its choice for the session only: a browser
+        // probe can pass while the player still fails, and a stored HLS pick
+        // would then break every later catch-up of the playlist (#2048).
+        const persisted = this.hasProbeBridge()
+            ? await this.databaseService.getAppState(cacheKey)
+            : null;
         const persistedVariant = this.parseCatchupVariant(persisted);
         if (persistedVariant) {
             this.catchupSchemeCache.set(cacheKey, persistedVariant);
@@ -311,7 +319,9 @@ export class XtreamUrlService {
             const status = await this.probeCatchupUrl(url, credentials);
             if (this.isAcceptedCatchupProbeStatus(status)) {
                 this.catchupSchemeCache.set(cacheKey, variant);
-                await this.databaseService.setAppState(cacheKey, variant);
+                if (this.hasProbeBridge()) {
+                    await this.databaseService.setAppState(cacheKey, variant);
+                }
                 return variant;
             }
         }
@@ -353,6 +363,25 @@ export class XtreamUrlService {
             if (oldest === undefined) break;
             this.catchupFallbackUntil.delete(oldest);
         }
+    }
+
+    /**
+     * Web version only: the MPEG-TS archive the player switches to when the
+     * chosen HLS archive does not start. A browser probe can pass while the
+     * player still fails (#2048); the desktop probes with the playlist's
+     * headers and plays HLS through its own stack, so it gets none.
+     */
+    getCatchupTsFallbackUrl(catchupUrl: string): string | undefined {
+        return this.hasProbeBridge()
+            ? undefined
+            : toXtreamCatchupTsUrl(catchupUrl);
+    }
+
+    private hasProbeBridge(): boolean {
+        return (
+            typeof (window.electron as XtreamProbeApi | undefined)
+                ?.probeStreamUrl === 'function'
+        );
     }
 
     private async probeCatchupUrl(
