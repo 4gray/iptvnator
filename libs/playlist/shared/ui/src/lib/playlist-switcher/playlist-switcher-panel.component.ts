@@ -43,8 +43,7 @@ import {
 import { PlaylistMeta, PlaylistSourceKind } from '@iptvnator/shared/interfaces';
 import { ImeInputDirective } from '@iptvnator/ui/components';
 import { PlaylistRefreshActionService } from '../playlist-refresh-action.service';
-import { PlaylistInfoComponent } from '../recent-playlists/playlist-info/playlist-info.component';
-import { playlistInfoDialogConfig } from '../recent-playlists/playlist-info/playlist-info-dialog';
+import { openPlaylistInfoDialog } from '../recent-playlists/playlist-info/playlist-info-dialog';
 import { SourceRemovalService } from '../source-removal/source-removal.service';
 import { SourceRowComponent } from '../source-row/source-row.component';
 import { XtreamRefreshFlowService } from '../xtream-refresh-flow.service';
@@ -323,10 +322,7 @@ export class PlaylistSwitcherPanelComponent {
 
     openInfo(playlist: PlaylistMeta): void {
         this.close();
-        this.dialog.open(
-            PlaylistInfoComponent,
-            playlistInfoDialogConfig(playlist)
-        );
+        void openPlaylistInfoDialog(this.dialog, playlist);
     }
 
     openAccountInfo(playlist: PlaylistMeta): void {

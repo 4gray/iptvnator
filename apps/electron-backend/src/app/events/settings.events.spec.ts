@@ -26,6 +26,7 @@ const STORE_KEYS = {
     EMBEDDED_MPV_AUTO_RECONNECT: 'EMBEDDED_MPV_AUTO_RECONNECT',
     EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
     EMBEDDED_MPV_FRAME_COPY: 'EMBEDDED_MPV_FRAME_COPY',
+    EMBEDDED_MPV_SCREEN_RESOLUTION: 'EMBEDDED_MPV_SCREEN_RESOLUTION',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
     STARTUP_WINDOW_MODE: 'STARTUP_WINDOW_MODE',
@@ -53,9 +54,11 @@ jest.mock('electron', () => ({
 
 jest.mock('../services/store.service', () => ({
     APP_UPDATE_CHANNEL: STORE_KEYS.APP_UPDATE_CHANNEL,
+    APP_UPDATE_CHECK_ON_STARTUP: 'APP_UPDATE_CHECK_ON_STARTUP',
     EMBEDDED_MPV_AUTO_RECONNECT: STORE_KEYS.EMBEDDED_MPV_AUTO_RECONNECT,
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_FRAME_COPY: STORE_KEYS.EMBEDDED_MPV_FRAME_COPY,
+    EMBEDDED_MPV_SCREEN_RESOLUTION: STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
@@ -96,7 +99,7 @@ describe('SETTINGS_UPDATE', () => {
             (_key: string, fallbackValue: unknown): unknown => fallbackValue
         );
         consoleLogSpy = jest
-            .spyOn(console, 'log')
+            .spyOn(console, 'info')
             .mockImplementation(() => undefined);
 
         await import('./settings.events');
@@ -241,6 +244,19 @@ describe('SETTINGS_UPDATE', () => {
         ]);
     });
 
+    it('mirrors the screen-resolution rendering toggle as a boolean', () => {
+        settingsUpdateHandler({}, { embeddedMpvScreenResolution: true });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION, true],
+        ]);
+
+        mockStoreSet.mockClear();
+        settingsUpdateHandler({}, { embeddedMpvScreenResolution: false });
+        expect(mockStoreSet.mock.calls).toEqual([
+            [STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION, false],
+        ]);
+    });
+
     it('mirrors the startup window mode into the main-process store', () => {
         settingsUpdateHandler({}, { startupWindowMode: 'fullscreen' });
 
@@ -287,6 +303,26 @@ describe('SETTINGS_UPDATE', () => {
             [STORE_KEYS.APP_UPDATE_CHANNEL, 'stable'],
         ]);
         expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('mirrors the startup update check and reads only an explicit false as off', async () => {
+        const channelModule = await import('../services/app-update-channel');
+
+        settingsUpdateHandler({}, { checkForUpdatesOnStartup: false });
+        settingsUpdateHandler(
+            {},
+            { checkForUpdatesOnStartup: 'no' as unknown as boolean }
+        );
+
+        expect(mockStoreSet.mock.calls).toEqual([
+            ['APP_UPDATE_CHECK_ON_STARTUP', false],
+            ['APP_UPDATE_CHECK_ON_STARTUP', true],
+        ]);
+
+        mockStoreGet.mockReturnValueOnce(false);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(false);
+        mockStoreGet.mockReturnValueOnce(undefined);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(true);
     });
 
     it('reconciles an enabled remote-control update with the stored port', () => {

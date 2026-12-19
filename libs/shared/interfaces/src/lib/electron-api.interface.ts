@@ -1,4 +1,9 @@
-import type { M3uFavoriteMutation, M3uFavoriteState } from './m3u-favorite-mutation';
+import type {
+    M3uFavoriteMutation,
+    M3uFavoriteState,
+} from './m3u-favorite-mutation';
+import type { M3uHistoryState } from './m3u-history-mutation';
+import type { M3uRecentlyViewedItem } from './playlist-recently-viewed.interface';
 import type {
     HostedServerCommand,
     HostedServerStatus,
@@ -31,6 +36,7 @@ import {
     EmbeddedMpvSubtitleStyle,
     EmbeddedMpvSupport,
 } from './embedded-mpv-session.interface';
+import type { PlayerPictureAdjustments } from './picture-adjustments.util';
 import { ContentMetadataPatch } from './content-metadata.interface';
 import { DownloadMetadataSnapshot } from './download-metadata.interface';
 import { EpgChannelMetadata } from './epg-channel-metadata.model';
@@ -80,6 +86,10 @@ import {
     TmdbCacheMediaType,
     TmdbCacheStats,
 } from './tmdb.interface';
+import type {
+    CompactDatabaseResult,
+    StorageUsage,
+} from './storage-usage.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
 export const ELECTRON_BRIDGE_CONTENT_TYPES = {
@@ -390,6 +400,13 @@ export interface ElectronBridgeXtreamCancelResult extends ElectronBridgeResult {
     cancelled: number;
 }
 
+export interface ElectronBridgeStreamSniffResult {
+    /** HTTP status of the final hop, or 0 when none was obtained. */
+    status: number;
+    contentType?: string;
+    head?: Uint8Array;
+}
+
 export interface ElectronBridgeXtreamProbeResult {
     /**
      * HTTP status, or 0 when no response was obtained.
@@ -423,6 +440,8 @@ export interface ElectronBridgePlaylistFetchOptions extends ElectronBridgeTrustO
 export interface ElectronBridgeEpgFreshnessResult {
     staleUrls: string[];
     freshUrls: string[];
+    /** UTC instant of each source's oldest retained programme, when one exists. */
+    oldestProgrammeStartByUrl?: Record<string, string | null>;
 }
 
 export interface ElectronBridgeEpgMapping {
@@ -539,8 +558,7 @@ export interface ElectronBridgePlaylistRow {
     lastUpdated?: string;
 }
 
-export type ElectronBridgePlaylistUpsertInput =
-    Playlist | ElectronBridgePlaylistInput;
+type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
 export interface ElectronBridgeCategoryRow {
     id: number;
@@ -574,7 +592,7 @@ export interface ElectronBridgeXtreamContent {
     position?: number | null;
 }
 
-export type ElectronBridgeXtreamContentStream =
+type ElectronBridgeXtreamContentStream =
     | {
           category_id: string | number;
           rating?: string | number;
@@ -675,7 +693,7 @@ export interface ElectronBridgePlayerError {
     error: string;
 }
 
-export interface ElectronBridgePlaybackPositionInput extends Omit<
+interface ElectronBridgePlaybackPositionInput extends Omit<
     PlaybackPositionData,
     'playlistId' | 'updatedAt'
 > {
@@ -974,7 +992,9 @@ export interface ElectronBridgeApi {
         referer?: string | null,
         scopeUrl?: string | null,
         credentials?: ElectronBridgeStreamCredentials | null,
-        origin?: string | null
+        origin?: string | null,
+        /** The playback that owned `scopeUrl` ended; drop its grants. */
+        release?: boolean
     ) => Promise<boolean>;
     openInMpv: (
         url: string,
@@ -1049,7 +1069,8 @@ export interface ElectronBridgeApi {
     clearEpgDataForSource: (sourceUrl: string) => Promise<ElectronBridgeResult>;
     checkEpgFreshness: (
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart?: boolean
     ) => Promise<ElectronBridgeEpgFreshnessResult>;
     searchEpgPrograms: (
         searchTerm: string,
@@ -1118,6 +1139,15 @@ export interface ElectronBridgeApi {
         /** Playback headers the owning playlist requires, when it has any. */
         headers?: StreamProbeHeaders
     ) => Promise<ElectronBridgeXtreamProbeResult>;
+    /**
+     * First bytes and Content-Type a stream serves, read in the main process
+     * (no CORS) after redirects. Used once, after the URL-chosen web engine
+     * failed to start, to pick the engine that matches the response.
+     */
+    sniffStreamUrl?: (
+        url: string,
+        headers?: StreamProbeHeaders
+    ) => Promise<ElectronBridgeStreamSniffResult>;
     refreshPlaylist: (
         payload: PlaylistRefreshPayload
     ) => Promise<Playlist | PlaylistRefreshCancelledResult>;
@@ -1146,6 +1176,20 @@ export interface ElectronBridgeApi {
         playlistId: string,
         mutation: M3uFavoriteMutation
     ) => Promise<M3uFavoriteState>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uHistoryEnabled?: boolean;
+    dbTouchM3uHistory?: (
+        playlistId: string,
+        item: M3uRecentlyViewedItem
+    ) => Promise<M3uHistoryState>;
+    /** Temporary performance switch; remove within two releases of introduction. */
+    compactM3uMetadataEnabled?: boolean;
+    /** An M3U playlist's document without its channels; null when not covered. */
+    dbGetM3uDocumentMeta?: (playlistId: string) => Promise<Playlist | null>;
+    /** Saves a document read with `dbGetM3uDocumentMeta`; null when not covered. */
+    dbSaveM3uDocumentMeta?: (
+        playlist: Playlist
+    ) => Promise<{ success: true } | null>;
     dbUpsertAppPlaylist: (
         playlist: Playlist,
         /**
@@ -1361,6 +1405,12 @@ export interface ElectronBridgeApi {
     dbClearTmdbMetadata: () => Promise<
         ElectronBridgeResult & { deleted: number }
     >;
+    /** Settings → Storage: disk space by part, measured on demand. */
+    storageGetUsage: () => Promise<StorageUsage>;
+    /** Returns free database pages to the file system (`VACUUM`). */
+    storageCompactDatabase: () => Promise<CompactDatabaseResult>;
+    storageClearImageCache: () => Promise<ElectronBridgeErrorResult>;
+    storageRevealDataDirectory: () => Promise<ElectronBridgeErrorResult>;
     /** Cross-playlist title matching (actor page "All portals" scope) */
     dbMatchTitles: (titles: string[]) => Promise<CatalogTitleMatch[]>;
     /** VOD multi-source: the same movie in the user's other Xtream playlists */
@@ -1484,7 +1534,9 @@ export interface ElectronBridgeApi {
         bounds: EmbeddedMpvBounds,
         title?: string,
         initialVolume?: number,
-        subtitlesOff?: boolean
+        subtitlesOff?: boolean,
+        /** Applied before the first frame, after the user's extra options. */
+        picture?: PlayerPictureAdjustments
     ) => Promise<EmbeddedMpvSession>;
     loadEmbeddedMpvPlayback: (
         sessionId: string,
@@ -1546,6 +1598,11 @@ export interface ElectronBridgeApi {
         sessionId: string,
         speed: number
     ) => Promise<EmbeddedMpvSession | null>;
+    /** Live video equalizer values; see `PlayerPictureAdjustments`. */
+    setEmbeddedMpvPictureAdjustments?: (
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ) => Promise<EmbeddedMpvSession | null>;
     setEmbeddedMpvVideoFit?: (
         sessionId: string,
         mode: 'original' | 'crop' | 'stretch'
@@ -1591,6 +1648,10 @@ export interface ElectronBridgeApi {
         downloadId: number
     ) => Promise<ElectronBridgeDownloadRedownloadResult>;
     downloadsRemove: (downloadId: number) => Promise<DownloadRecoveryResult>;
+    /** Settings → Storage: a finished movie or episode and its file. */
+    downloadsDeleteWithFile: (
+        downloadId: number
+    ) => Promise<ElectronBridgeErrorResult>;
     downloadsGetList: (playlistId?: string) => Promise<ElectronDownloadItem[]>;
     downloadsGet: (downloadId: number) => Promise<ElectronDownloadItem | null>;
     downloadsUpdateMetadata: (

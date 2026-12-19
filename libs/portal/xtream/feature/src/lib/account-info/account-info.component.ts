@@ -5,15 +5,23 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import {
     XtreamAccountInfo,
     XtreamApiService,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import {
+    AccountInfoDialogComponent,
+    type AccountInfoChip,
+    type AccountInfoLoadState,
+    type AccountInfoMessage,
+    type AccountInfoPanel,
+    type AccountInfoPill,
+    type AccountInfoRow,
+    type AccountInfoStat,
+    type AccountInfoText,
+} from '@iptvnator/portal/shared/ui';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import { DataService, resetHostConnectivityGuard } from '@iptvnator/services';
 import {
@@ -21,43 +29,10 @@ import {
     resolveXtreamPortalStatus,
     type XtreamAccountInfoDialogData,
 } from '@iptvnator/shared/interfaces';
-import {
-    DialogHeaderEndDirective,
-    DialogShellComponent,
-} from '@iptvnator/ui/components';
-
-type AccountLoadState = 'loading' | 'ready' | 'error';
-
-interface AccountStat {
-    icon: string;
-    labelKey: string;
-    value: string;
-    meter: number | null;
-}
-
-interface AccountDetailRow {
-    labelKey: string;
-    value: string;
-    mono?: boolean;
-    tone?: 'accent' | 'positive' | 'warning';
-    translateValue?: boolean;
-}
-
-interface AccountPort {
-    labelKey: string;
-    value: string;
-}
 
 @Component({
     selector: 'app-account-info',
-    imports: [
-        DialogHeaderEndDirective,
-        DialogShellComponent,
-        MatButtonModule,
-        MatDialogModule,
-        MatIconModule,
-        TranslatePipe,
-    ],
+    imports: [AccountInfoDialogComponent],
     templateUrl: './account-info.component.html',
     styleUrl: './account-info.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -75,11 +50,9 @@ export class AccountInfoComponent {
     readonly currentPlaylist = computed(
         () => this.data.playlist ?? this.xtreamStore.currentPlaylist()
     );
-    readonly loadState = signal<AccountLoadState>('loading');
+    readonly loadState = signal<AccountInfoLoadState>('loading');
     readonly requestsPaused = signal(false);
     readonly accountInfo = signal<XtreamAccountInfo | null>(null);
-    readonly skeletonStats = [1, 2, 3, 4];
-    readonly skeletonPanels = [1, 2];
 
     readonly isActive = computed(
         () => resolveXtreamPortalStatus(this.accountInfo()) === 'active'
@@ -130,7 +103,7 @@ export class AccountInfoComponent {
     readonly allowedFormats = computed(
         () => this.accountInfo()?.user_info?.allowed_output_formats ?? []
     );
-    readonly ports = computed<AccountPort[]>(() => {
+    readonly ports = computed<AccountInfoChip[]>(() => {
         const serverInfo = this.accountInfo()?.server_info;
 
         return [
@@ -148,7 +121,7 @@ export class AccountInfoComponent {
             },
         ];
     });
-    readonly heroStats = computed<AccountStat[]>(() => [
+    readonly heroStats = computed<AccountInfoStat[]>(() => [
         {
             icon: 'bolt',
             labelKey: 'XTREAM.ACCOUNT_INFO.ACTIVE_CONNECTIONS',
@@ -174,7 +147,7 @@ export class AccountInfoComponent {
             meter: null,
         },
     ]);
-    readonly userDetails = computed<AccountDetailRow[]>(() => [
+    readonly userDetails = computed<AccountInfoRow[]>(() => [
         {
             labelKey: 'XTREAM.ACCOUNT_INFO.STATUS',
             value: this.accountInfo()?.user_info?.status || '-',
@@ -207,7 +180,7 @@ export class AccountInfoComponent {
             tone: this.isTrial() ? 'warning' : undefined,
         },
     ]);
-    readonly serverDetails = computed<AccountDetailRow[]>(() => [
+    readonly serverDetails = computed<AccountInfoRow[]>(() => [
         {
             labelKey: 'XTREAM.ACCOUNT_INFO.URL',
             value: this.accountInfo()?.server_info?.url || '-',
@@ -225,6 +198,65 @@ export class AccountInfoComponent {
             labelKey: 'XTREAM.ACCOUNT_INFO.SERVER_TIME',
             value: this.accountInfo()?.server_info?.time_now || '-',
             mono: true,
+        },
+    ]);
+
+    readonly pills = computed<AccountInfoPill[]>(() => {
+        const info = this.accountInfo();
+        if (!info) {
+            return [];
+        }
+
+        const pills: AccountInfoPill[] = [
+            {
+                text: info.user_info.status || '-',
+                modifier: this.isActive() ? 'active' : undefined,
+            },
+        ];
+        if (this.isTrial()) {
+            pills.push({
+                text: 'XTREAM.ACCOUNT_INFO.TRIAL_ACCOUNT',
+                translate: true,
+                modifier: 'trial',
+            });
+        }
+        return pills;
+    });
+    readonly eyebrow = computed<AccountInfoText[]>(() => {
+        const serverInfo = this.accountInfo()?.server_info;
+        if (!serverInfo) {
+            return [{ text: 'Xtream' }];
+        }
+
+        const segments: AccountInfoText[] = [
+            { text: serverInfo.server_protocol || 'Xtream' },
+        ];
+        if (serverInfo.timezone) {
+            segments.push({ text: serverInfo.timezone });
+        }
+        return segments;
+    });
+    readonly message = computed<AccountInfoMessage | null>(() => {
+        const text = this.accountInfo()?.user_info?.message;
+        return text ? { text } : null;
+    });
+    readonly panels = computed<AccountInfoPanel[]>(() => [
+        {
+            titleKey: 'XTREAM.ACCOUNT_INFO.USER_INFO',
+            rows: this.userDetails(),
+            chips: {
+                labelKey: 'XTREAM.ACCOUNT_INFO.ALLOWED_FORMATS',
+                items: this.allowedFormats().map((value) => ({ value })),
+            },
+        },
+        {
+            titleKey: 'XTREAM.ACCOUNT_INFO.SERVER_INFO',
+            rows: this.serverDetails(),
+            chips: {
+                labelKey: 'XTREAM.ACCOUNT_INFO.PORTS',
+                mono: true,
+                items: this.ports(),
+            },
         },
     ]);
 

@@ -50,7 +50,7 @@ const labels = 'WORKSPACE.FAVORITE_FOLDERS.';
         <button data-favorite-folder-create>Create folder</button>
         <button data-favorite-folder-drawer-toggle>Open folder drawer</button>
         <button data-favorite-folder-hide>Hide folders</button>
-        <button data-test-id="favorite-show-folders">Show folders</button>
+        <button data-favorite-folder-show>Show folders</button>
         <button data-test-id="favorite-folder-heading">Channel list</button>
         <button data-test-id="favorite-folder-actions">Folder actions</button>
         <button data-favorite-folder-row="news">News</button>
@@ -470,7 +470,7 @@ describe('favorite folders view', () => {
     it('focuses the folder rail controls after toggling the panel', () => {
         folders.set([news]);
         fixture.detectChanges();
-        const show = focusable('[data-test-id="favorite-show-folders"]');
+        const show = focusable('[data-favorite-folder-show]');
         const hide = focusable('[data-favorite-folder-hide]');
         const sidebarToggle = focusable('.collection-sidebar-toggle');
 

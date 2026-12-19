@@ -168,8 +168,11 @@ describe('logPortalRequestFailure', () => {
         );
 
         expect(warnSpy).toHaveBeenCalledTimes(1);
-        expect(warnSpy.mock.calls[0][0]).toBe('[XTREAM_REQUEST] Refused');
-        expect(warnSpy.mock.calls[0][1]).toMatchObject({
+        expect(warnSpy.mock.calls[0].slice(0, 2)).toEqual([
+            '[XTREAM_REQUEST]',
+            'Refused',
+        ]);
+        expect(warnSpy.mock.calls[0][2]).toMatchObject({
             action: 'handshake',
             host: 'portal.example.com:8080',
             pathname: '/stalker_portal/server/load.php',
@@ -191,7 +194,10 @@ describe('logPortalRequestFailure', () => {
         );
 
         expect(errorSpy).toHaveBeenCalledTimes(1);
-        expect(errorSpy.mock.calls[0][0]).toBe('[STALKER_REQUEST] Failed');
+        expect(errorSpy.mock.calls[0].slice(0, 2)).toEqual([
+            '[STALKER_REQUEST]',
+            'Failed',
+        ]);
         expect(warnSpy).not.toHaveBeenCalled();
     });
 

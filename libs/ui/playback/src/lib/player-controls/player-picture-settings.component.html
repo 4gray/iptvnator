@@ -1,0 +1,106 @@
+<div class="player-picture__sliders">
+    @for (key of keys(); track key) {
+        @let value = shown()[key];
+        @let range = fill(value);
+        <div
+            class="player-picture__row"
+            [class.player-picture__row--modified]="value !== 0"
+            [attr.data-picture-key]="key"
+        >
+            <div class="player-picture__label-row">
+                <label
+                    class="player-picture__label"
+                    [attr.for]="idPrefix + '-' + key"
+                    >{{ labelKey(key) | translate }}</label
+                >
+                <button
+                    type="button"
+                    class="player-picture__value"
+                    data-test-id="player-picture-reset-one"
+                    [disabled]="value === 0 || comparing()"
+                    [attr.aria-label]="
+                        'PLAYER_PICTURE.RESET_ONE'
+                            | translate: { name: (labelKey(key) | translate) }
+                    "
+                    (click)="reset(key)"
+                >
+                    {{ format(value) }}
+                </button>
+            </div>
+            <input
+                class="player-picture__slider"
+                type="range"
+                step="1"
+                [id]="idPrefix + '-' + key"
+                [min]="min"
+                [max]="max"
+                [value]="value"
+                [disabled]="comparing()"
+                [attr.aria-valuetext]="format(value)"
+                [style.--fill-start.%]="range.start"
+                [style.--fill-end.%]="range.end"
+                (input)="onInput(key, $event)"
+                (change)="onChange(key, $event)"
+            />
+        </div>
+    }
+</div>
+
+@if (shown().hue === 0 && mode() !== 'strip') {
+    <button
+        type="button"
+        class="player-picture__more"
+        data-test-id="player-picture-more"
+        [attr.aria-expanded]="showMore()"
+        (click)="showMore.set(!showMore())"
+    >
+        <mat-icon>{{ showMore() ? 'expand_less' : 'expand_more' }}</mat-icon>
+        {{
+            (showMore() ? 'PLAYER_PICTURE.LESS' : 'PLAYER_PICTURE.MORE')
+                | translate
+        }}
+    </button>
+}
+
+<div class="player-picture__actions">
+    @if (mode() === 'panel') {
+        <button
+            type="button"
+            class="player-picture__action"
+            data-test-id="player-picture-compare"
+            [disabled]="!modified() && !comparing()"
+            [attr.aria-pressed]="comparing()"
+            [attr.aria-label]="'PLAYER_PICTURE.COMPARE_HINT' | translate"
+            (pointerdown)="
+                startCompare($event);
+                $any($event.currentTarget).setPointerCapture?.($event.pointerId)
+            "
+            (pointerup)="endCompare()"
+            (pointercancel)="endCompare()"
+            (lostpointercapture)="endCompare()"
+            (blur)="endCompare()"
+            (keydown)="onCompareKey($event, true)"
+            (keyup)="onCompareKey($event, false)"
+        >
+            <mat-icon>compare</mat-icon>
+            {{ 'PLAYER_PICTURE.COMPARE' | translate }}
+        </button>
+    }
+    <button
+        type="button"
+        class="player-picture__action"
+        data-test-id="player-picture-reset-all"
+        [disabled]="!modified() || comparing()"
+        (click)="resetAll()"
+    >
+        <mat-icon>restart_alt</mat-icon>
+        {{ 'PLAYER_PICTURE.RESET_ALL' | translate }}
+    </button>
+</div>
+
+@if (mode() !== 'strip') {
+    <p class="player-picture__scope">
+        <mat-icon aria-hidden="true">public</mat-icon>
+        <span>{{ 'PLAYER_PICTURE.SCOPE_NOTE' | translate }}</span>
+    </p>
+}

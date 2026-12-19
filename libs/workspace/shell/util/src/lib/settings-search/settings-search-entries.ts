@@ -1,6 +1,9 @@
 import { DESKTOP_WINDOW_SEARCH_ENTRIES } from './settings-search-entries-desktop';
+import { ABOUT_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-about';
+import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
+import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
 import { SettingsSearchEntry } from './settings-search.types';
 
 const DASHBOARD_KEYWORDS = ['dashboard', 'home', 'rail', 'row'];
@@ -27,6 +30,12 @@ function dashboardRail(
  * settings page itself. A unit test in the web app checks this list against
  * the `data-setting-id` anchors in the section templates.
  */
+// One line keeps this file under the max-lines limit.
+const EDITOR_THEME_NAMES =
+    'catppuccin, tokyo night, dracula, nord, gruvbox, rose pine, monokai, everforest, kanagawa'.split(
+        ', '
+    );
+
 export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     {
         id: 'language',
@@ -49,6 +58,13 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.STRIP_COUNTRY_PREFIX',
         descriptionKey: 'SETTINGS.STRIP_COUNTRY_PREFIX_DESCRIPTION',
         keywords: ['channel name', 'country', 'prefix', 'tag'],
+    },
+    {
+        id: 'collection-scope',
+        section: 'general',
+        labelKey: 'SETTINGS.COLLECTION_SCOPE',
+        descriptionKey: 'SETTINGS.COLLECTION_SCOPE_DESCRIPTION',
+        keywords: ['favorites', 'recent', 'history', 'watched', 'sources'],
     },
     {
         id: 'portal-connectivity-guard',
@@ -79,6 +95,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             'night owl',
             'black oled',
             'high contrast',
+            ...EDITOR_THEME_NAMES,
             'accessibility',
             'appearance',
             'color',
@@ -115,59 +132,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['android-settings'],
     },
     ...PLAYBACK_SETTINGS_SEARCH_ENTRIES,
-    {
-        id: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.EPG_ENABLED',
-        descriptionKey: 'SETTINGS.EPG_ENABLED_DESCRIPTION',
-        keywords: ['epg', 'tv guide', 'disable', 'enable', 'programme'],
-        requires: ['epg-display'],
-    },
-    {
-        id: 'epg-view-mode',
-        fallbackId: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.EPG_VIEW_MODE',
-        descriptionKey: 'SETTINGS.EPG_VIEW_MODE_DESCRIPTION',
-        keywords: ['epg', 'tv guide', 'timeline', 'grid', 'programme'],
-        requires: ['epg-display'],
-    },
-    {
-        id: 'epg-offset',
-        fallbackId: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.EPG_OFFSET_TITLE',
-        descriptionKey: 'SETTINGS.EPG_OFFSET_HINT',
-        keywords: ['epg', 'timezone', 'time shift', 'offset', 'hours'],
-        requires: ['epg-display'],
-    },
-    {
-        id: 'epg-sources',
-        fallbackId: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.EPG_SOURCE_LIST_TITLE',
-        descriptionKey: 'SETTINGS.EPG_SOURCE_FORMATS_HINT',
-        keywords: ['epg', 'xmltv', 'tv guide', 'url', 'refresh', 'add'],
-        requires: ['epg'],
-    },
-    {
-        id: 'prefer-uploaded-epg',
-        fallbackId: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.PREFER_UPLOADED_EPG_TITLE',
-        descriptionKey: 'SETTINGS.PREFER_UPLOADED_EPG_HINT',
-        keywords: ['epg', 'xmltv', 'priority', 'provider'],
-        requires: ['epg'],
-    },
-    {
-        id: 'epg-clear-data',
-        fallbackId: 'epg-enabled',
-        section: 'epg',
-        labelKey: 'SETTINGS.CLEAR_EPG_DATA',
-        descriptionKey: 'SETTINGS.CLEAR_EPG_DATA_DESCRIPTION',
-        keywords: ['epg', 'clear', 'delete', 'programme', 'cache', 'reset'],
-        requires: ['epg'],
-    },
+    ...EPG_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'show-dashboard',
         section: 'dashboard',
@@ -318,6 +283,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['android', 'layout', 'diagnostics', 'debugging', 'reset'],
         requires: ['android-settings'],
     },
+    ...STORAGE_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'import-export-data',
         section: 'backup',
@@ -340,50 +306,5 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.REMOVE_ALL_DESCRIPTION',
         keywords: ['reset', 'delete', 'remove', 'wipe', 'playlists'],
     },
-    {
-        id: 'version',
-        section: 'about',
-        labelKey: 'SETTINGS.VERSION',
-        descriptionKey: 'SETTINGS.VERSION_DESCRIPTION',
-        keywords: ['version', 'build', 'commit'],
-    },
-    {
-        id: 'app-update',
-        section: 'about',
-        labelKey: 'SETTINGS.APP_UPDATE_TITLE',
-        descriptionKey: 'SETTINGS.APP_UPDATE_DESCRIPTION',
-        keywords: ['update', 'upgrade', 'release', 'download', 'install'],
-        requires: ['desktop'],
-        fallbackId: 'version',
-    },
-    {
-        id: 'app-update-channel',
-        section: 'about',
-        labelKey: 'SETTINGS.APP_UPDATE_CHANNEL',
-        descriptionKey: 'SETTINGS.APP_UPDATE_CHANNEL_DESCRIPTION',
-        keywords: ['update', 'nightly', 'stable', 'channel', 'prerelease'],
-        requires: ['desktop'],
-        fallbackId: 'version',
-    },
-    {
-        id: 'tmdb-credits',
-        section: 'about',
-        labelKey: 'SETTINGS.TMDB_CREDITS',
-        descriptionKey: 'SETTINGS.TMDB_ATTRIBUTION',
-        keywords: ['tmdb', 'credits', 'attribution'],
-    },
-    {
-        id: 'community',
-        section: 'about',
-        labelKey: 'SETTINGS.COMMUNITY',
-        descriptionKey: 'SETTINGS.COMMUNITY_DESCRIPTION',
-        keywords: ['github', 'telegram', 'help', 'feedback', 'bug'],
-    },
-    {
-        id: 'support',
-        section: 'about',
-        labelKey: 'SETTINGS.SUPPORT_TITLE',
-        descriptionKey: 'SETTINGS.SUPPORT_DESCRIPTION',
-        keywords: ['donate', 'sponsor', 'support'],
-    },
+    ...ABOUT_SETTINGS_SEARCH_ENTRIES,
 ];

@@ -1,5 +1,5 @@
 import type { CollectionContentType } from '../collection/unified-collection-item.interface';
-import type { CollectionScope } from '../collection/scope-toggle.service';
+import type { CollectionScope } from '../collection/collection-scope';
 
 export const COLLECTION_VIEW_STATE_KEY = 'collectionViewState';
 /** One-use file:// reload handoff; never a persisted collection preference. */

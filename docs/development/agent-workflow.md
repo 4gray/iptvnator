@@ -174,7 +174,9 @@ pnpm run pr:check "$review_base"
 The command first compares the worktree's installed lockfile with
 `pnpm-lock.yaml` and reports the frozen install command when dependencies
 are missing or stale. It then checks the baseline direction from the merge
-base, builds the production web app without the Nx cache, and runs the
+base, type-checks the Jest spec programs (`pnpm run typecheck:spec`, the CI
+step that Jest itself cannot replace because it strips types), builds the
+production web app without the Nx cache, and runs the
 [initial bytes ratchet](../architecture/performance-journeys.md#rendererinitialbytes).
 For a maintainer-approved baseline increase, append `--allow-increase` to log
 the changed limits and continue locally. CI requires the
@@ -291,8 +293,15 @@ the before and after state when that makes the change easier to judge.
 - Seeded dashboards and artwork: the [cinematic demo](cinematic-demo.md).
   TV app screens: [synthetic TV screenshots](tv-development.md#synthetic-screenshots).
 - Attach images to the PR description; do not commit them to the repository.
-  If your tooling cannot upload images to GitHub, say so in the PR and hand the
-  files to the maintainer instead of skipping the screenshot.
+  Upload them with GitHub CLI: reference the local file in the body
+  (`![Storage section](shots/storage.png)`) and pass the same path with
+  `--attach` to `gh pr create` or `gh pr edit --body-file`; the CLI uploads
+  the file and rewrites the reference. `gh pr comment --attach` works too. See
+  [attaching files with GitHub CLI](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli).
+- `--attach` needs a recent GitHub CLI (check `gh pr edit --help`). If yours
+  lacks it and you cannot update, or uploads are blocked where you run, say so
+  in the PR and hand the files to the maintainer instead of skipping the
+  screenshot.
 
 ## CI failure triage and cancellation
 

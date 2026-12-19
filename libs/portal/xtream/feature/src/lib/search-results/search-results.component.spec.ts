@@ -4,11 +4,11 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { DatabaseService } from '@iptvnator/services';
 import { SearchResultsComponent } from './search-results.component';
+import { XtreamContentItem } from '@iptvnator/portal/xtream/data-access';
 import {
     SearchFilters,
-    XtreamContentItem,
     XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+} from '@iptvnator/portal/xtream/data-access/store';
 import { GlobalSearchResult } from '@iptvnator/shared/interfaces';
 
 jest.mock('@iptvnator/portal/shared/ui', () => ({
@@ -513,6 +513,36 @@ describe('SearchResultsComponent in-portal result window', () => {
         store.searchResults.set(items.slice(0, 90));
         expect(component.visibleInPortalResults()).toHaveLength(60);
         expect(component.hasMoreSearchResults()).toBe(true);
+    });
+
+    it('widens an empty search to every type with one query', () => {
+        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+        store.updateSearchFilter.mockImplementation(
+            (key: keyof SearchFilters, value: boolean) =>
+                store.searchFilters.update((filters) => ({
+                    ...filters,
+                    [key]: value,
+                }))
+        );
+        const component = TestBed.runInInjectionContext(
+            () => new SearchResultsComponent()
+        );
+        store.searchFilters.set({ live: false, movie: true, series: false });
+        store.searchTerm.set('matrix');
+        store.searchContent.mockClear();
+
+        component.searchAllTypes();
+
+        expect(store.searchFilters()).toEqual({
+            live: true,
+            movie: true,
+            series: true,
+        });
+        expect(store.searchContent).toHaveBeenCalledTimes(1);
+
+        // Nothing is switched off any more: a second press asks for nothing.
+        component.searchAllTypes();
+        expect(store.searchContent).toHaveBeenCalledTimes(1);
     });
 
     it('changes the reset identity on filter-only transitions', () => {

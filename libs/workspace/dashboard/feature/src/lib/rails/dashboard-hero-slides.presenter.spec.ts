@@ -5,7 +5,7 @@ import {
     TmdbEnrichmentService,
     TmdbRuntimeService,
     type TmdbMatchChoice,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, Subject } from 'rxjs';
 import { isPortalPlaybackWatched } from '@iptvnator/portal/shared/util';
 import type {

@@ -1,4 +1,5 @@
 import { faker } from '@faker-js/faker';
+import { buildSyntheticStalkerEpg } from './synthetic-epg.js';
 import {
     MarketingMovieCategoryKey,
     POSTER_SHOWCASE_MOVIES,
@@ -7,7 +8,7 @@ import {
     generateMarketingChannels,
     generateMarketingEpg,
     generateMarketingItvCategories,
-    marketingEpgTitlesFor,
+    marketingEpgProgrammesFor,
     marketingLogoPath,
 } from './marketing-live.generator.js';
 import { ScenarioConfig } from './scenarios.js';
@@ -257,7 +258,10 @@ export function generatePortalData(config: ScenarioConfig): GeneratedPortalData 
             for (const ch of channels) {
                 data.epg.set(
                     ch.id,
-                    generateMarketingEpg(ch.name, marketingEpgTitlesFor(ch.name))
+                    generateMarketingEpg(
+                        ch.name,
+                        marketingEpgProgrammesFor(ch.name)
+                    )
                 );
             }
         }
@@ -603,45 +607,8 @@ export function generateSeasons(
 // EPG generator
 // ---------------------------------------------------------------------------
 
-const EPG_PROGRAM_TYPES = [
-    'News',
-    'Movie',
-    'Documentary',
-    'Entertainment',
-    'Sports',
-    'Kids',
-    'Series',
-];
-
 export function generateEpg(channelName: string): RawEpgProgram[] {
-    const programs: RawEpgProgram[] = [];
-    const SLOT_MINUTES = 120;
-    const SLOTS_PER_DAY = (24 * 60) / SLOT_MINUTES;
-    const TOTAL_DAYS = 7;
-    const dayStart = new Date();
-    dayStart.setUTCHours(0, 0, 0, 0);
-
-    for (let i = 0; i < SLOTS_PER_DAY * TOTAL_DAYS; i++) {
-        const startDate = new Date(
-            dayStart.getTime() + i * SLOT_MINUTES * 60 * 1000
-        );
-        const stopDate = new Date(
-            startDate.getTime() + SLOT_MINUTES * 60 * 1000
-        );
-        const category = EPG_PROGRAM_TYPES[i % EPG_PROGRAM_TYPES.length];
-        programs.push({
-            id: String(i + 1),
-            name: `${channelName}: ${faker.company.catchPhrase()}`,
-            start: startDate.toISOString(),
-            stop: stopDate.toISOString(),
-            start_timestamp: Math.floor(startDate.getTime() / 1000),
-            stop_timestamp: Math.floor(stopDate.getTime() / 1000),
-            descr: faker.lorem.sentence(),
-            category,
-        });
-    }
-
-    return programs;
+    return buildSyntheticStalkerEpg(channelName);
 }
 
 // ---------------------------------------------------------------------------

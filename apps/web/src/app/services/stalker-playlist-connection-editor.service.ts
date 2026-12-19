@@ -4,11 +4,11 @@ import {
     StalkerPortalDiscoveryService,
     StalkerPortalRepairService,
     StalkerSessionService,
-    StalkerStore,
     STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
     stalkerSessionFingerprint,
     type StalkerPortalErrorKind,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     STALKER_PLAYLIST_CONNECTION_EDITOR_STATUS,
     type StalkerPlaylistConnectionEditor,

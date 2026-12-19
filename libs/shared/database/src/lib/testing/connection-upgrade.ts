@@ -5,8 +5,14 @@ import Database from 'better-sqlite3';
 import { closeDatabase, getDatabasePath, initDatabase } from '../connection';
 import { setDatabaseConnectionObserver } from '../connection-observer';
 import { EPG_START_INSTANT_INDEX, epgStartInstant } from '../epg-start-index';
-import { assertEpgAliasUpgradePreservesRows } from './epg-alias-upgrade-assertions';
+import {
+    assertEpgAliasUpgradePreservesRows,
+    captureEpgAliasRows,
+} from './epg-alias-upgrade-assertions';
+import { assertCatalogDateUpgrade } from './catalog-date-upgrade-assertions';
+import { assertEpgProgrammeFtsRemoved } from './epg-programme-fts-removal-assertions';
 import { verifyCurrentSchema } from './current-schema-verification';
+import { assertPlaylistPayloadMove } from './playlist-payload-move-assertions';
 
 const tables = [
     'playlists',
@@ -182,18 +188,24 @@ async function main() {
     );
     const warnings: unknown[][] = [];
     console.warn = (...args) => warnings.push(args);
-    console.log = () => undefined;
+    console.log = console.info = () => undefined;
     const databasePath = getDatabasePath();
     const execBatches = requireSingleStatementExec();
 
-    if (fixture === 'fresh') {
+    const preCatalogDate = fixture === 'pre-catalog-date';
+    const currentSchema = fixture === 'fresh' || preCatalogDate;
+    if (currentSchema) {
         await initDatabase();
         closeDatabase();
     }
     const legacy = new Database(databasePath);
 
     legacy.pragma('foreign_keys = ON');
-    if (fixture !== 'fresh') legacy.exec(readFileSync(fixture, 'utf8'));
+    if (preCatalogDate) {
+        legacy.exec('ALTER TABLE content DROP COLUMN catalog_added');
+    } else if (fixture !== 'fresh') {
+        legacy.exec(readFileSync(fixture, 'utf8'));
+    }
     seed(legacy);
     if (process.argv[3] === 'orphans') {
         legacy.pragma('foreign_keys = OFF');
@@ -221,19 +233,7 @@ async function main() {
     }
     const existingEpgRows =
         process.argv[3] === 'epg-alias-preserve'
-            ? {
-                  channels: legacy
-                      .prepare('SELECT * FROM epg_channels ORDER BY id')
-                      .all(),
-                  sources: legacy
-                      .prepare(
-                          'SELECT * FROM epg_channel_sources ORDER BY channel_id, source_url'
-                      )
-                      .all(),
-                  programmes: legacy
-                      .prepare('SELECT * FROM epg_programs ORDER BY id')
-                      .all(),
-              }
+            ? captureEpgAliasRows(legacy)
             : null;
     const before = snapshot(legacy);
     const originalViolations = foreignKeyViolations(legacy);
@@ -255,6 +255,8 @@ async function main() {
 
             try {
                 verifyCurrentSchema(sqlite);
+                assertCatalogDateUpgrade(sqlite, preCatalogDate, startup);
+                assertEpgProgrammeFtsRemoved(sqlite);
                 if (existingEpgRows) {
                     assertEpgAliasUpgradePreservesRows(sqlite, existingEpgRows);
                 }
@@ -307,10 +309,10 @@ async function main() {
                 if (policy) {
                     assert.equal(
                         policy.value,
-                        startup === 0 || process.argv[2] === 'fresh' ? null : 0,
+                        startup === 0 || currentSchema ? null : 0,
                         'EPG preference survives upgrade and repeated startup'
                     );
-                    if (startup === 0 && process.argv[2] !== 'fresh')
+                    if (startup === 0 && !currentSchema)
                         sqlite
                             .prepare(
                                 "UPDATE playlists SET auto_import_epg = 0 WHERE id = 'saved'"
@@ -390,6 +392,17 @@ async function main() {
             closeDatabase();
         }
     }
+    await assertPlaylistPayloadMove(
+        () => {
+            const sqlite = new Database(databasePath);
+            sqlite.pragma('foreign_keys = ON');
+            return sqlite;
+        },
+        async () => {
+            await initDatabase();
+            closeDatabase();
+        }
+    );
     assert.deepEqual(
         warnings,
         [],

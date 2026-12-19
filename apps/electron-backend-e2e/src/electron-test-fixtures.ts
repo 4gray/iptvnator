@@ -1343,11 +1343,8 @@ export async function switchUnifiedCollectionContent(
 }
 
 export async function clearCurrentUnifiedCollection(page: Page): Promise<void> {
-    await page
-        .getByRole('button', {
-            name: /Clear .* favorites|Clear recently viewed /i,
-        })
-        .click();
+    await page.locator('[data-test-id="collection-more-actions"]').click();
+    await page.locator('[data-test-id="collection-clear"]').click();
 
     const dialog = page.locator('mat-dialog-container').last();
     await expect(dialog).toBeVisible();
@@ -1387,10 +1384,20 @@ export function channelItemByTitle(page: Page, title: string): Locator {
 
 export function contentCardByTitle(page: Page, title: string): Locator {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });
+}
+
+/** Removes a poster's title through its ⋮ menu (Favorites, Recent, Watched). */
+export async function removeCollectionCard(card: Locator): Promise<void> {
+    await card.hover();
+    await card.locator('[data-test-id="collection-item-actions"]').click();
+    await card
+        .page()
+        .locator('[data-test-id="collection-item-remove"]')
+        .click();
 }
 
 export async function expectVisibleContentCardTitle(
@@ -1423,6 +1430,16 @@ export function playlistSwitcherTitle(page: Page): Locator {
     return page
         .locator('.playlist-switcher-trigger .playlist-info .name')
         .first();
+}
+
+/**
+ * A catalog grid card by its exact visible title. Not by accessible name: a
+ * card is named by everything it shows, so a rated one is "7.3 Title".
+ */
+export function catalogCardByTitle(page: Page, title: string): Locator {
+    return page
+        .locator('app-grid-list mat-card')
+        .filter({ has: page.getByText(title, { exact: true }) });
 }
 
 export function gridListCardByTitle(page: Page, title: string): Locator {
@@ -2324,7 +2341,7 @@ async function isButtonToggleSelected(toggle: Locator): Promise<boolean> {
 
 async function visibleContentCardTitles(page: Page): Promise<string[]> {
     return page
-        .locator('app-content-card h3')
+        .locator('app-content-card .card-title')
         .allInnerTexts()
         .then((titles) => titles.map((title) => title.trim()).filter(Boolean));
 }

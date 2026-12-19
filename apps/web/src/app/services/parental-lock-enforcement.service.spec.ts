@@ -2,14 +2,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ParentalLockLockStore,
     ParentalLockService,
+    ParentalLockXtreamCatalogs,
     SourceActivityService,
 } from '@iptvnator/services';
 import { ParentalLockEnforcementService } from './parental-lock-enforcement.service';
@@ -83,6 +82,7 @@ describe('ParentalLockEnforcementService', () => {
         ]),
     };
     let service: Applier;
+    let unregisterXtream: () => void;
 
     beforeEach(() => {
         jest.clearAllMocks();
@@ -116,6 +116,10 @@ describe('ParentalLockEnforcementService', () => {
             ],
         });
         activeChannel.set(null);
+        // XtreamStore registers itself on init; the mock does it here.
+        unregisterXtream = TestBed.inject(ParentalLockXtreamCatalogs).register(
+            xtreamStore as never
+        );
         service = TestBed.inject(
             ParentalLockEnforcementService
         ) as unknown as Applier;
@@ -489,6 +493,20 @@ describe('ParentalLockEnforcementService', () => {
             expect(xtreamStore.clearSearchResults).toHaveBeenCalled();
             expect(xtreamStore.reloadCategories).not.toHaveBeenCalled();
         });
+
+        it('leaves Xtream alone when no catalog is registered', async () => {
+            router.url = '/workspace/xtreams/xtream-1/vod/42';
+            lockProvider(70);
+            xtreamStore.selectedItem.set({ category_id: 7 });
+            unregisterXtream();
+
+            service.failClosedNow();
+            await service.applyXtream(parentalLock.version());
+
+            expect(xtreamStore.setSelectedItem).not.toHaveBeenCalled();
+            expect(xtreamStore.withholdCatalog).not.toHaveBeenCalled();
+            expect(xtreamStore.reloadCategories).not.toHaveBeenCalled();
+        });
     });
 });
 
@@ -568,6 +586,9 @@ describe('ParentalLockEnforcementService apply serialization', () => {
                 },
             ],
         });
+        TestBed.inject(ParentalLockXtreamCatalogs).register(
+            xtreamStore as never
+        );
         const service = TestBed.inject(ParentalLockEnforcementService);
         TestBed.runInInjectionContext(() => service.start());
         TestBed.flushEffects();

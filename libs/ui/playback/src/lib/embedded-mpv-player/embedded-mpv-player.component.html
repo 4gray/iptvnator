@@ -135,10 +135,34 @@
                 controlsAreVisible()
             "
             [class.embedded-mpv-player__controls--panel]="
-                dockPanels.active() !== null
+                dockPanels.active() !== null || menus.pictureOpen()
             "
         >
-            @if (dockPanels.active(); as dockPanel) {
+            @if (menus.pictureOpen() && capabilities().pictureAdjust) {
+                <div
+                    class="embedded-mpv-player__picture-dock"
+                    data-test-id="embedded-mpv-picture-dock"
+                    (keydown.escape)="dockPanels.close()"
+                >
+                    <button
+                        mat-icon-button
+                        type="button"
+                        class="embedded-mpv-player__control-button"
+                        data-test-id="embedded-mpv-dock-panel-back"
+                        (click)="dockPanels.close()"
+                        [attr.aria-label]="dockPanelBackLabel()"
+                        [matTooltip]="dockPanelBackLabel()"
+                        matTooltipPosition="above"
+                    >
+                        <mat-icon>arrow_back</mat-icon>
+                    </button>
+                    <app-player-picture-settings
+                        mode="strip"
+                        [values]="sharedControls.state().picture"
+                        (changed)="changePicture($event)"
+                    />
+                </div>
+            } @else if (dockPanels.active(); as dockPanel) {
                 <app-embedded-mpv-dock-panel
                     [panel]="dockPanel"
                     [backLabel]="dockPanelBackLabel()"
@@ -488,10 +512,31 @@
                                 ('PLAYER_VIDEO_FIT.' +
                                     videoFitMode().toUpperCase() | translate)
                             "
-                            [matTooltip]="'EMBEDDED_MPV.PLAYER.SETTINGS' | translate"
+                            [matTooltip]="
+                                'EMBEDDED_MPV.PLAYER.SETTINGS' | translate
+                            "
                             matTooltipPosition="above"
                         >
                             <mat-icon>tune</mat-icon>
+                        </button>
+                    }
+
+                    @if (capabilities().pictureAdjust) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-embedded-mpv-menu-button="picture"
+                            data-test-id="embedded-mpv-picture-button"
+                            (click)="togglePictureMenu()"
+                            [attr.aria-expanded]="menus.pictureOpen()"
+                            [attr.aria-label]="
+                                'PLAYER_PICTURE.TITLE' | translate
+                            "
+                            [matTooltip]="'PLAYER_PICTURE.TITLE' | translate"
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>tonality</mat-icon>
                         </button>
                     }
 

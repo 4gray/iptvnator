@@ -13,9 +13,21 @@ const hash = (value) =>
 function snapshot(path) {
     const db = new Sqlite(path, { readonly: true, fileMustExist: true });
     try {
+        // The desktop app keeps an M3U document in `playlist_payloads`;
+        // builds before that table read it from the playlists row.
+        const moved = db
+            .prepare(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'playlist_payloads'"
+            )
+            .get();
         const rows = db
             .prepare(
-                'SELECT id, favorites, recently_viewed, payload FROM playlists'
+                moved
+                    ? `SELECT id, favorites, recently_viewed,
+                              COALESCE(playlists.payload, moved.payload) AS payload
+                       FROM playlists LEFT JOIN playlist_payloads AS moved
+                         ON moved.playlist_id = playlists.id`
+                    : 'SELECT id, favorites, recently_viewed, payload FROM playlists'
             )
             .all();
         if (rows.length !== 1) throw new Error('favorite-fixture-source-count');

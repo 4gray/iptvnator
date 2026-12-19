@@ -41,6 +41,9 @@ import {
     STALKER_PLAYLIST_CONNECTION_EDITOR,
     STALKER_PLAYLIST_CONNECTION_EDITOR_STATUS,
 } from './stalker-playlist-connection-editor.token';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist info');
 
 interface PlaylistInfoSaveHost {
     playlist: Playlist & { id: string };
@@ -302,7 +305,7 @@ export class PlaylistInfoSaver {
                     ]);
             }
         } catch (error) {
-            console.error('Error updating playlist:', error);
+            logger.error('Error updating playlist:', error);
             const sourceError =
                 error instanceof Error
                     ? error.message.match(/SOURCE_SYNC\.[A-Z_]+/)?.[0]

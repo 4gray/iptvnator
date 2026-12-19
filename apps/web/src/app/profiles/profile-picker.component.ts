@@ -17,11 +17,13 @@ import {
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import { StateViewComponent } from '@iptvnator/ui/state';
-import { ProfilesKidsLock } from '../services/profiles-kids-lock';
-import { ProfilesRuntime } from '../services/profiles-runtime';
-import { loadProfileSwitch } from '../services/profiles-runtime.providers';
+import {
+    ProfilesKidsLock,
+    ProfilesRuntime,
+    loadProfileSwitch,
+} from '@iptvnator/workspace/runtime/data-access';
 import { ProfileChoiceService } from './profile-choice.service';
-import { ProfileAvatarComponent } from './profile-avatar.component';
+import { ProfileAvatarComponent } from '@iptvnator/workspace/profiles/ui';
 import { markProfilePicked, sanitizeReturnUrl } from './profile-picker-route';
 
 const KIDS_NEEDS_PARENTAL_PIN = 'PROFILES.ERRORS.KIDS_NEEDS_PARENTAL_PIN';

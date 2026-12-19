@@ -38,6 +38,22 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'video-player',
         },
         {
+            id: 'player-picture',
+            section: 'playback',
+            labelKey: 'PLAYER_PICTURE.TITLE',
+            descriptionKey: 'PLAYER_PICTURE.SETTINGS_DESCRIPTION',
+            keywords: [
+                'brightness',
+                'contrast',
+                'saturation',
+                'gamma',
+                'hue',
+                'picture',
+                'color',
+            ],
+            fallbackId: 'video-player',
+        },
+        {
             id: 'external-player-double-click',
             section: 'playback',
             labelKey: 'SETTINGS.OPEN_EXTERNAL_PLAYER_ON_DOUBLE_CLICK',
@@ -62,6 +78,23 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             descriptionKey: 'SETTINGS.EMBEDDED_MPV_EXTRA_OPTIONS_DESCRIPTION',
             keywords: ['mpv', 'options', 'config', 'hwdec', 'arguments'],
             requires: ['embedded-mpv'],
+            fallbackId: 'video-player',
+        },
+        {
+            id: 'embedded-mpv-screen-resolution',
+            section: 'playback',
+            labelKey: 'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION',
+            descriptionKey:
+                'SETTINGS.EMBEDDED_MPV_SCREEN_RESOLUTION_DESCRIPTION',
+            keywords: [
+                'mpv',
+                'resolution',
+                'sharp',
+                'blurry',
+                'power',
+                'battery',
+            ],
+            requires: ['embedded-mpv-frame-copy'],
             fallbackId: 'video-player',
         },
         {

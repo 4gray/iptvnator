@@ -77,11 +77,19 @@ test('the preload traces every bridge invocation on that channel when IPC tracin
     );
     assert.match(preload, /name\.startsWith\('on'\)/);
     assert.match(preload, /name\.startsWith\('remove'\)/);
+    // The sentinel is an invoke-forwarded method: the preload builds it from
+    // the shared channel table and wraps it like every other method.
+    assert.match(preload, /\.\.\.createElectronBridgeInvokers\(/);
+    const invokeChannels = readFileSync(
+        resolve(
+            __dirname,
+            '../../../../libs/shared/interfaces/src/lib/electron-bridge-invoke-channels.ts'
+        ),
+        'utf8'
+    );
     assert.match(
-        preload,
-        new RegExp(
-            `${JOURNEY_IPC_SENTINEL_METHOD}: \\(id: string\\) =>\\s+ipcRenderer\\.invoke\\('SOURCE_HEALTH_CANCEL', id\\)`
-        )
+        invokeChannels,
+        new RegExp(`${JOURNEY_IPC_SENTINEL_METHOD}: 'SOURCE_HEALTH_CANCEL',`)
     );
     const debugTrace = readFileSync(
         resolve(electronBackendSource, 'services/debug-trace.ts'),

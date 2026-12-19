@@ -4,6 +4,9 @@ import {
 } from '@iptvnator/shared/interfaces/xtream-restore-state';
 import { sourceProfileStorageKey } from './source-sync/source-profile-storage';
 import type { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Favorites');
 
 type FavoriteRestoreSupport = Partial<
     Pick<ElectronBridgeApi, 'dbReplaceAllPlaybackPositions'>
@@ -45,7 +48,7 @@ export async function materializePendingXtreamFavorites(
                   .map((key) => key.slice(prefix.length));
     } catch (error) {
         if (failureMode === 'throw') throw error;
-        console.warn('Pending favorites storage could not be read.');
+        logger.warn('Pending favorites storage could not be read.');
         return;
     }
     for (const id of ids) {
@@ -75,7 +78,7 @@ export async function materializePendingXtreamFavorites(
         } catch (error) {
             if (failureMode === 'throw') throw error;
             // Keep pending state for retry while ordinary reads show healthy data.
-            console.warn('A pending favorites conversion could not complete.');
+            logger.warn('A pending favorites conversion could not complete.');
         }
     }
 }

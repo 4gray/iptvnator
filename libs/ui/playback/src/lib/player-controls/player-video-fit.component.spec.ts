@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { PlayerVideoFitComponent } from './player-video-fit.component';
-import { videoFitModes } from './video-fit';
 
 describe('PlayerVideoFitComponent', () => {
     let fixture: ComponentFixture<PlayerVideoFitComponent>;
@@ -15,10 +14,12 @@ describe('PlayerVideoFitComponent', () => {
         });
         fixture = TestBed.createComponent(PlayerVideoFitComponent);
         fixture.componentRef.setInput('surface', owner);
-        fixture.componentRef.setInput('owner', owner);
     });
 
-    afterEach(() => fixture.destroy());
+    afterEach(() => {
+        fixture.destroy();
+        localStorage.removeItem('playerVideoFit');
+    });
 
     it('hides button until video exists, then exposes pressed state and translated mode labels', async () => {
         fixture.detectChanges();
@@ -85,8 +86,11 @@ describe('PlayerVideoFitComponent', () => {
         }
     });
 
-    it('persists selected mode on fullscreen owner across component remount', () => {
-        videoFitModes.set(owner, 'crop');
+    it('restores the selected mode on a different vendor surface', () => {
+        fixture.componentInstance.fit.select('crop');
+        expect(localStorage.getItem('playerVideoFit')).toBe('crop');
+        fixture.destroy();
+        fixture = TestBed.createComponent(PlayerVideoFitComponent);
         fixture.componentRef.setInput(
             'surface',
             Object.assign(owner.cloneNode(true), {

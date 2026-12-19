@@ -52,13 +52,30 @@ export function nextEpgRefreshDelayMs(
  */
 export class EpgRefreshTimer {
     private handle?: ReturnType<typeof setTimeout>;
+    private dueAt = 0;
 
     schedule(delayMs: number, refresh: () => void): void {
         this.cancel();
+        this.dueAt = Date.now() + delayMs;
         this.handle = setTimeout(() => {
             this.handle = undefined;
             refresh();
         }, delayMs);
+    }
+
+    /**
+     * Schedules unless a refresh is already due sooner. For a partial
+     * update of the map: it may bring the refresh forward, never postpone
+     * it, or a stream of partial updates would starve the refresh.
+     */
+    scheduleNoLater(delayMs: number, refresh: () => void): void {
+        if (
+            this.handle !== undefined &&
+            this.dueAt <= Date.now() + delayMs
+        ) {
+            return;
+        }
+        this.schedule(delayMs, refresh);
     }
 
     cancel(): void {

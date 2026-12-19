@@ -5,6 +5,7 @@
 
 import { ipcMain } from 'electron';
 import {
+    handleBridgeWorkerRequest,
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
@@ -13,8 +14,12 @@ import type {
     GlobalSearchPaginationOptions,
     GlobalSearchResultSource,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+import { handleBridgeInvoke } from '../bridge-invoke-handler';
 
-handleWorkerRequest(
+const logger = createLogger('Database');
+
+handleBridgeWorkerRequest(
     'DB_HAS_CONTENT',
     (playlistId: string, type: 'live' | 'movie' | 'series') => ({
         playlistId,
@@ -22,7 +27,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_GET_CONTENT',
     (playlistId: string, type: 'live' | 'movie' | 'series') => ({
         playlistId,
@@ -30,7 +35,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_GET_GLOBAL_RECENTLY_ADDED',
     (
         kind: 'all' | 'vod' | 'series' = 'all',
@@ -44,8 +49,9 @@ handleWorkerRequest(
     })
 );
 
-ipcMain.handle(
-    'DB_SAVE_CONTENT',
+handleBridgeInvoke(
+    ipcMain,
+    'dbSaveContent',
     async (
         event,
         playlistId: string,
@@ -61,13 +67,13 @@ ipcMain.handle(
                 operationId,
             });
         } catch (error) {
-            console.error('Error handling DB_SAVE_CONTENT:', error);
+            logger.error('Error handling DB_SAVE_CONTENT:', error);
             throw error;
         }
     }
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_CLEAR_XTREAM_IMPORT_CACHE',
     (playlistId: string, type: 'live' | 'movie' | 'series') => ({
         playlistId,
@@ -98,7 +104,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_SET_CONTENT_METADATA_IF_MISSING',
     (contentId: number, patch?: ContentMetadataPatch) => ({
         contentId,
@@ -106,7 +112,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_SEARCH_CONTENT',
     (
         playlistId: string,

@@ -23,12 +23,10 @@
             "@iptvnator/shared/database/history-sync": [
                 "libs/shared/database/src/history-sync.ts"
             ],
-            "@iptvnator/services/history-sync": [
-                "libs/services/src/history-sync.ts"
+            "@iptvnator/shared/sync/history": [
+                "libs/shared/sync/src/history-sync.ts"
             ],
-            "@iptvnator/services/profiles": [
-                "libs/services/src/profiles.ts"
-            ],
+            "@iptvnator/services/profiles": ["libs/services/src/profiles.ts"],
             "@iptvnator/services/profiles/active-scope": [
                 "libs/services/src/lib/profiles/active-scope.ts"
             ],
@@ -36,6 +34,9 @@
                 "libs/services/src/history-events.ts"
             ],
             "@iptvnator/shared/tmdb": ["libs/shared/tmdb/src/index.ts"],
+            "@iptvnator/shared/tmdb-runtime": [
+                "libs/shared/tmdb-runtime/src/index.ts"
+            ],
             "@iptvnator/shared/tmdb/credits": [
                 "libs/shared/tmdb/src/lib/tmdb-credits.ts"
             ],
@@ -98,6 +99,7 @@
             ],
             "@iptvnator/ui/state": ["libs/ui/state/src/index.ts"],
             "@iptvnator/ui/breakpoints": ["libs/ui/breakpoints/src/index.ts"],
+            "@iptvnator/ui/motion": ["libs/ui/motion/src/index.ts"],
             "@iptvnator/ui/epg": ["libs/ui/epg/src/index.ts"],
             "@iptvnator/ui/epg/date": ["libs/ui/epg/src/lib/epg-date.ts"],
             "@iptvnator/ui/epg/progress-panel": [
@@ -122,6 +124,9 @@
             "@iptvnator/portal/stalker/feature": [
                 "libs/portal/stalker/feature/src/index.ts"
             ],
+            "@iptvnator/portal/stalker/data-access/store": [
+                "libs/portal/stalker/data-access/src/store.ts"
+            ],
             "@iptvnator/portal/stalker/data-access": [
                 "libs/portal/stalker/data-access/src/index.ts"
             ],
@@ -131,11 +136,44 @@
             "@iptvnator/portal/xtream/data-access/android-playback-resets": [
                 "libs/portal/xtream/data-access/src/lib/data-sources/pwa-android-playback-resets.ts"
             ],
+            "@iptvnator/portal/xtream/data-access/data-sources": [
+                "libs/portal/xtream/data-access/src/lib/data-sources/index.ts"
+            ],
+            "@iptvnator/portal/xtream/data-access/store": [
+                "libs/portal/xtream/data-access/src/lib/stores/index.ts"
+            ],
             "@iptvnator/portal/xtream/data-access": [
                 "libs/portal/xtream/data-access/src/index.ts"
             ],
             "@iptvnator/workspace/shell/feature": [
                 "libs/workspace/shell/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/context-panel-loader": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/components/workspace-shell-context-sidebar/workspace-context-panel-loader.service.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/portal-stores": [
+                "libs/workspace/shell/feature/src/lib/workspace-shell/services/portal-stores/workspace-portal-stores.service.ts"
+            ],
+            "@iptvnator/workspace/shell/feature/sources": [
+                "libs/workspace/shell/feature/src/lib/workspace-sources/workspace-sources.component.ts"
+            ],
+            "@iptvnator/workspace/profiles/ui": [
+                "libs/workspace/profiles/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/profiles/util": [
+                "libs/workspace/profiles/util/src/index.ts"
+            ],
+            "@iptvnator/workspace/release-notes/ui": [
+                "libs/workspace/release-notes/ui/src/index.ts"
+            ],
+            "@iptvnator/workspace/settings/feature": [
+                "libs/workspace/settings/feature/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access": [
+                "libs/workspace/runtime/data-access/src/index.ts"
+            ],
+            "@iptvnator/workspace/runtime/data-access/testing": [
+                "libs/workspace/runtime/data-access/src/testing.ts"
             ],
             "@iptvnator/workspace/shell/util": [
                 "libs/workspace/shell/util/src/index.ts"
@@ -160,6 +198,12 @@
             "@iptvnator/ui/dialog": ["libs/ui/dialog/src/index.ts"],
             "@iptvnator/ui/dialog/dialog-size": [
                 "libs/ui/dialog/src/lib/dialog-shell/dialog-size.ts"
+            ],
+            "@iptvnator/ui/components/external-playback-dock": [
+                "libs/ui/components/src/lib/external-playback-dock/external-playback-dock.component.ts"
+            ],
+            "@iptvnator/ui/components/form-field": [
+                "libs/ui/components/src/lib/form-field/index.ts"
             ],
             "@iptvnator/ui/components/form-field-defaults": [
                 "libs/ui/components/src/lib/form-field-defaults/form-field-defaults.ts"
@@ -195,11 +239,17 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/player-video-fit": [
+                "libs/services/src/lib/player-video-fit.store.ts"
+            ],
+            "@iptvnator/services/player-picture": [
+                "libs/services/src/lib/player-picture.store.ts"
+            ],
             "@iptvnator/services/clipboard-copy": [
                 "libs/services/src/lib/clipboard-copy.util.ts"
             ],
-            "@iptvnator/services/tmdb-match": [
-                "libs/services/src/lib/tmdb/tmdb-match.service.ts"
+            "@iptvnator/shared/tmdb-runtime/match": [
+                "libs/shared/tmdb-runtime/src/lib/tmdb-match.service.ts"
             ],
             "@iptvnator/services/lazy-snack-bar": [
                 "libs/services/src/lib/lazy-snack-bar/lazy-snack-bar.ts"
@@ -237,14 +287,20 @@
             "@iptvnator/services/pwa-xtream-backup-storage": [
                 "libs/services/src/lib/pwa-xtream-backup-storage.ts"
             ],
-            "@iptvnator/services/server-storage": [
-                "libs/services/src/lib/server-storage/index.ts"
+            "@iptvnator/shared/server-storage": [
+                "libs/shared/server-storage/src/index.ts"
+            ],
+            "@iptvnator/services/server-storage-support": [
+                "libs/services/src/server-storage-support.ts"
             ],
             "@iptvnator/shared/interfaces": [
                 "libs/shared/interfaces/src/index.ts"
             ],
             "@iptvnator/shared/interfaces/stalker-session": [
                 "libs/shared/interfaces/src/lib/stalker-session-fingerprint.util.ts"
+            ],
+            "@iptvnator/shared/interfaces/xtream-catalog-timestamp": [
+                "libs/shared/interfaces/src/lib/xtream-catalog-timestamp.ts"
             ],
             "@iptvnator/shared/interfaces/source-definition": [
                 "libs/shared/interfaces/src/lib/source-definition.util.ts"
@@ -260,6 +316,12 @@
             ],
             "@iptvnator/shared/interfaces/ipc-commands": [
                 "libs/shared/interfaces/src/lib/ipc-commands.ts"
+            ],
+            "@iptvnator/shared/interfaces/picture-adjustments": [
+                "libs/shared/interfaces/src/lib/picture-adjustments.util.ts"
+            ],
+            "@iptvnator/shared/interfaces/source-request-route": [
+                "libs/shared/interfaces/src/lib/source-request-route.ts"
             ],
             "@iptvnator/shared/interfaces/zoom-level": [
                 "libs/shared/interfaces/src/lib/zoom-level.util.ts"
@@ -315,21 +377,25 @@
             "@iptvnator/services/age-rating": [
                 "libs/services/src/lib/age-rating/age-rating-presentation.service.ts"
             ],
-            "@iptvnator/services/tmdb-merge": [
-                "libs/services/src/lib/tmdb/tmdb-merge.ts"
+            "@iptvnator/shared/tmdb-runtime/merge": [
+                "libs/shared/tmdb-runtime/src/lib/tmdb-merge.ts"
             ],
             "@iptvnator/shared/database/activity-sync": [
                 "libs/shared/database/src/activity-sync.ts"
             ],
             "@iptvnator/services/activity-changes": [
-                "libs/services/src/lib/activity-sync/activity-changes.ts"
+                "libs/services/src/lib/activity/activity-changes.ts"
             ],
             "@iptvnator/services/activity-events": [
-                "libs/services/src/lib/activity-sync/activity-events.token.ts"
+                "libs/services/src/lib/activity/activity-events.token.ts"
             ],
-            "@iptvnator/services/activity-sync": [
-                "libs/services/src/activity-sync.ts"
+            "@iptvnator/shared/sync/activity": [
+                "libs/shared/sync/src/activity-sync.ts"
             ],
+            "@iptvnator/services/sync-support": [
+                "libs/services/src/sync-support.ts"
+            ],
+            "@iptvnator/services/testing": ["libs/services/src/testing.ts"],
             "@iptvnator/shared/interfaces/favorites-sync": [
                 "libs/shared/interfaces/src/favorites-sync.ts"
             ],

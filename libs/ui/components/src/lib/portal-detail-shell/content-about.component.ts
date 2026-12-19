@@ -24,7 +24,7 @@ import { TranslateModule } from '@ngx-translate/core';
     imports: [NgTemplateOutlet, TranslateModule],
     template: `
         <section class="about">
-            <h3 class="about__heading">{{ 'PORTALS.ABOUT' | translate }}</h3>
+            <h2 class="about__heading">{{ 'PORTALS.ABOUT' | translate }}</h2>
             <div class="about__body">
                 @if (visiblePosterUrl(); as poster) {
                     <img
@@ -37,7 +37,7 @@ import { TranslateModule } from '@ngx-translate/core';
                 }
                 <div class="about__info">
                     @if (title()) {
-                        <h4 class="about__title">{{ title() }}</h4>
+                        <h3 class="about__title">{{ title() }}</h3>
                     }
                     @if (tagsTemplate(); as tags) {
                         <div class="about__tags details__tags">

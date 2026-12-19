@@ -15,6 +15,13 @@ import {
     EMBEDDED_MPV_GET_FRAME_SOURCE,
     EmbeddedMpvFrameSource,
 } from '@iptvnator/shared/interfaces';
+import {
+    trackFrameVisibility,
+    untrackFrameVisibility,
+} from './embedded-mpv-frame-visibility';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('embedded-mpv-pump');
 
 interface FrameReaderInfo {
     width: number;
@@ -161,10 +168,7 @@ function createGl(
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
         if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-            console.error(
-                '[embedded-mpv-pump] shader error:',
-                gl.getShaderInfoLog(shader)
-            );
+            logger.error('shader error:', gl.getShaderInfoLog(shader));
             return null;
         }
         gl.attachShader(program, shader);
@@ -196,7 +200,7 @@ function applySource(
         state.sourcePending = true;
         return true;
     } catch (error) {
-        console.error('[embedded-mpv-pump] failed to open frame ring:', error);
+        logger.error('failed to open frame ring:', error);
         return false;
     }
 }
@@ -275,13 +279,13 @@ export async function attachEmbeddedMpvFrameView(
     const canvas = await waitForCanvas(sessionId);
     if (epoch !== attachEpochs.get(sessionId)) return false;
     if (!canvas) {
-        console.error('[embedded-mpv-pump] frame canvas not found in DOM');
+        logger.error('frame canvas not found in DOM');
         return false;
     }
     let source = await waitForFrameSource(sessionId);
     if (epoch !== attachEpochs.get(sessionId)) return false;
     if (!source) {
-        console.error('[embedded-mpv-pump] no frame source for', sessionId);
+        logger.error('no frame source for', sessionId);
         return false;
     }
 
@@ -293,13 +297,13 @@ export async function attachEmbeddedMpvFrameView(
             }
         ).createReader();
     } catch (error) {
-        console.error('[embedded-mpv-pump] failed to load reader:', error);
+        logger.error('failed to load reader:', error);
         return false;
     }
 
     const glSetup = createGl(canvas);
     if (!glSetup) {
-        console.error('[embedded-mpv-pump] WebGL2 unavailable');
+        logger.error('WebGL2 unavailable');
         return false;
     }
 
@@ -336,6 +340,7 @@ export async function attachEmbeddedMpvFrameView(
 
     pumps.set(sessionId, state);
     state.rafHandle = requestAnimationFrame(() => pumpTick(state));
+    trackFrameVisibility(sessionId);
     return true;
 }
 
@@ -345,6 +350,7 @@ export function detachEmbeddedMpvFrameView(sessionId?: string): void {
         return;
     }
     attachEpochs.delete(sessionId);
+    untrackFrameVisibility(sessionId);
     const pump = pumps.get(sessionId);
     if (!pump) return;
     cancelAnimationFrame(pump.rafHandle);

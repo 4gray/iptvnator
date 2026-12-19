@@ -1,6 +1,9 @@
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { Injectable } from '@angular/core';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Recently viewed');
 
 /** What a playback is known by, for correlating a write with its playback. */
 export interface PlaybackHistoryTarget {
@@ -163,6 +166,6 @@ function runCommit(commit: () => void): void {
     } catch (error) {
         // History is best effort: a failed write must not break playback or
         // the other writes confirmed by the same stream.
-        console.error('Failed to record recently viewed item:', error);
+        logger.error('Failed to record recently viewed item:', error);
     }
 }

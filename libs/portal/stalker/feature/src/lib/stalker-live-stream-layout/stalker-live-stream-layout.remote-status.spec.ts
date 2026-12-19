@@ -5,9 +5,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     PlaylistsService,
+    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -359,6 +360,82 @@ describe('StalkerLiveStreamLayoutComponent remote status', () => {
             isLiveView: false,
             supportsVolume: false,
         });
+    });
+
+    it('routes remote channel and number commands to navigation', () => {
+        fixture.detectChanges();
+        const bridge = window.electron as unknown as {
+            onChannelChange: jest.Mock;
+            onRemoteControlCommand: jest.Mock;
+        };
+        const host = fixture.componentInstance as unknown as {
+            handleRemoteChannelChange: (direction: string) => void;
+            navigation: { selectNumber: (value?: number) => void };
+        };
+        const channelChange = jest
+            .spyOn(host, 'handleRemoteChannelChange')
+            .mockImplementation(() => undefined);
+        const selectNumber = jest
+            .spyOn(host.navigation, 'selectNumber')
+            .mockImplementation(() => undefined);
+
+        bridge.onChannelChange.mock.calls[0][0]({ direction: 'up' });
+        bridge.onRemoteControlCommand.mock.calls[0][0]({
+            type: 'channel-select-number',
+            number: 2,
+        });
+
+        expect(channelChange).toHaveBeenCalledWith('up');
+        expect(selectNumber).toHaveBeenCalledWith(2);
+    });
+
+    it('toggles the sidebar on Ctrl+B and ignores other keys', () => {
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        const toggle = jest.spyOn(component.livePanels, 'toggleSidebar');
+        const shortcut = new KeyboardEvent('keydown', {
+            key: 'b',
+            ctrlKey: true,
+            cancelable: true,
+        });
+
+        component.handleSidebarShortcut(
+            new KeyboardEvent('keydown', { key: 'b' })
+        );
+        component.handleSidebarShortcut(shortcut);
+
+        expect(toggle).toHaveBeenCalledTimes(1);
+        expect(shortcut.defaultPrevented).toBe(true);
+    });
+
+    it('enriches a stopped ITV recording with overlapping programs only', () => {
+        const program = nowProgram('Evening News');
+        stalkerStore.selectedItvEpgPrograms.set([program]);
+        fixture.detectChanges();
+        const updatePrograms = jest
+            .spyOn(TestBed.inject(RecordingsService), 'updatePrograms')
+            .mockResolvedValue(undefined as never);
+        const component = fixture.componentInstance;
+        const epgChannelId = component.recordingMetadata()?.epgChannelId;
+        const event = {
+            targetPath: '/rec/alpha.ts',
+            startedAt: program.start,
+            endedAt: program.stop,
+            epgChannelId,
+        };
+
+        component.onRecordingStopped({ ...event, epgChannelId: 'other' });
+        expect(updatePrograms).not.toHaveBeenCalled();
+
+        component.onRecordingStopped(event);
+        expect(updatePrograms).toHaveBeenCalledWith('/rec/alpha.ts', [
+            expect.objectContaining({ title: 'Evening News' }),
+        ]);
+
+        updatePrograms.mockClear();
+        selectedContentType.set('radio');
+        component.onRecordingStopped(event);
+        expect(updatePrograms).not.toHaveBeenCalled();
     });
 
     it('publishes a remote status reset when the live view is destroyed', () => {

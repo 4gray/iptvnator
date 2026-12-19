@@ -405,11 +405,21 @@
         </ng-template>
         <ng-container detail-player [ngTemplateOutlet]="inlinePlayer" />
     </app-portal-detail-shell>
-} @else if (detailsError()) {
+} @else if (detailsError() || detailsStalled()) {
     <app-portal-detail-shell
-        [errorMessage]="detailsError() ?? undefined"
+        [errorMessage]="
+            detailsError() ?? ('PORTALS.DETAILS_LOAD_FAILED' | translate)
+        "
         (backClicked)="goBack()"
-    />
+    >
+        <app-detail-action-button
+            hero-error-actions
+            [label]="'RETRY' | translate"
+            icon="refresh"
+            testId="details-retry"
+            (pressed)="retryDetails()"
+        />
+    </app-portal-detail-shell>
 } @else {
     <app-portal-detail-shell [isLoading]="true" (backClicked)="goBack()" />
 }

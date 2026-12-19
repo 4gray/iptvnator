@@ -52,6 +52,13 @@ export const PARENTAL_LOCK_ENABLED = 'PARENTAL_LOCK_ENABLED';
 export const APP_UPDATE_CHANNEL = 'APP_UPDATE_CHANNEL';
 
 /**
+ * Whether the startup update check runs. Mirrored from
+ * `Settings.checkForUpdatesOnStartup` for the same reason as the channel;
+ * absent means on. Read and written only through `app-update-channel.ts`.
+ */
+export const APP_UPDATE_CHECK_ON_STARTUP = 'APP_UPDATE_CHECK_ON_STARTUP';
+
+/**
  * Local XMLTV files the EPG importer may read: every path the native picker
  * returned plus every hand-typed path the user allowed in the main-process
  * confirmation (`epg-local-source-authorizer.ts`). Owned by main, never by
@@ -73,6 +80,12 @@ export const EMBEDDED_MPV_EXTRA_OPTIONS = 'EMBEDDED_MPV_EXTRA_OPTIONS';
  * mirror as above; absent means enabled.
  */
 export const EMBEDDED_MPV_AUTO_RECONNECT = 'EMBEDDED_MPV_AUTO_RECONNECT';
+
+/**
+ * Frame-copy engine renders at viewport size even without subtitles
+ * (`Settings.embeddedMpvScreenResolution`). Same mirror; absent means off.
+ */
+export const EMBEDDED_MPV_SCREEN_RESOLUTION = 'EMBEDDED_MPV_SCREEN_RESOLUTION';
 
 export const HOSTED_SERVER_ENABLED = 'HOSTED_SERVER_ENABLED';
 
@@ -100,10 +113,12 @@ export type StoreType = {
     [EMBEDDED_MPV_FRAME_COPY]: boolean;
     [EMBEDDED_MPV_EXTRA_OPTIONS]: string;
     [EMBEDDED_MPV_AUTO_RECONNECT]: boolean;
+    [EMBEDDED_MPV_SCREEN_RESOLUTION]: boolean;
     [STARTUP_WINDOW_MODE]: StartupWindowMode;
     [PORTAL_CONNECTIVITY_GUARD]: boolean;
     [PARENTAL_LOCK_ENABLED]: boolean;
     [APP_UPDATE_CHANNEL]: AppUpdateChannel;
+    [APP_UPDATE_CHECK_ON_STARTUP]: boolean;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];
 };
 

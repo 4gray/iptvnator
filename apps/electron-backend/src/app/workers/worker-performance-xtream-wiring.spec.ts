@@ -2,22 +2,30 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 function readCase(source: string, operation: string, nextOperation: string) {
+    const start = source.indexOf(`\n    ${operation}: `);
+    const next = source.indexOf(`\n    ${nextOperation}: `, start);
+    const tableEnd = source.indexOf('\n};', start);
+    // A domain table can end before the next operation's entry.
     return source.slice(
-        source.indexOf(`case '${operation}':`),
-        source.indexOf(`case '${nextOperation}':`)
+        start,
+        next === -1 ? tableEnd : Math.min(next, tableEnd)
     );
 }
 
 describe('Xtream database performance phase wiring', () => {
-    const source = readFileSync(
-        join(
-            process.cwd(),
-            'apps/electron-backend/src/app/workers/database.worker.ts'
-        ),
-        'utf8'
-    );
+    const source = ['catalog', 'playlist', 'library']
+        .map((domain) =>
+            readFileSync(
+                join(
+                    process.cwd(),
+                    `apps/electron-backend/src/app/workers/database-worker-${domain}-operations.ts`
+                ),
+                'utf8'
+            )
+        )
+        .join('\n');
     const executeRequestSource = source.slice(
-        source.indexOf('async function executeRequest')
+        source.indexOf('_OPERATIONS: WorkerOperationTable')
     );
 
     it.each([

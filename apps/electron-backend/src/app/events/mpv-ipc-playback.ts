@@ -88,9 +88,12 @@ export function prepareFreshMpvPlayback(
         media,
         overrides: hasOverrides && (!media || !configure) ? null : overrides,
         startupOptions: {
+            // Only a reused instance idles between loads (#1736).
+            keepAlive: tracksProcess,
             userAgent: startupOptions['user-agent'],
             referer: startupOptions.referrer,
             headerArgument: startupOptions['http-header-fields'],
+            playerPath,
         },
     };
 }

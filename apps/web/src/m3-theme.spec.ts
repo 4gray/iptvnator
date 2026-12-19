@@ -27,7 +27,9 @@ const compiledThemes = new Map<string, string>();
 
 /** Read actual emitted roles from the mode boundary and preset overrides. */
 function themeContexts(preview = false, theme = THEME): Record<string, string> {
-    const source = preview ? '@use "app/settings/theme-picker";' : theme;
+    const source = preview
+        ? '@use "../../../libs/workspace/settings/feature/src/lib/theme-picker";'
+        : theme;
     let css = compiledThemes.get(source);
     if (!css) {
         css = compileString(source, {
@@ -199,16 +201,18 @@ describe('theme preset text palettes', () => {
         }
     });
 
-    it('keeps new dark preset text readable over the strongest composited selection tint', () => {
+    it('keeps newer preset text readable over the strongest composited selection tint', () => {
+        const original = ['light', 'dark', 'cream', 'mocha'];
         for (const [name, context] of Object.entries(themeContexts()).filter(
-            ([name]) =>
-                name === 'night-owl' ||
-                name === 'black-oled' ||
-                name === 'high-contrast'
+            ([name]) => !original.includes(name)
         )) {
             const selection = hexToken(context, '--app-selection-color');
             const text = hexToken(context, '--app-selection-text-color');
-            const tint = 28;
+            const tint =
+                THEME_PRESETS.find((preset) => preset.id === name)?.mode ===
+                'light'
+                    ? 22
+                    : 28;
             for (const surface of [
                 '--app-content-bg',
                 '--app-widget-bg',
@@ -288,6 +292,121 @@ describe('theme preset text palettes', () => {
     });
 });
 
+describe('m3-theme muted text on tints', () => {
+    type Layer = { color: string; alpha: number };
+
+    const token = (context: string, name: string): string => {
+        const value = [
+            ...context.matchAll(new RegExp(`${name}:\\s*([^;]+);`, 'g')),
+        ].at(-1)?.[1];
+        expect({ name, declared: value !== undefined }).toEqual({
+            name,
+            declared: true,
+        });
+        return value ?? '';
+    };
+    const toHex = (channels: string[]) =>
+        `#${channels
+            .map((channel) => Number(channel).toString(16).padStart(2, '0'))
+            .join('')}`;
+
+    /** A tint token: `rgba()`, or a `color-mix()` of a token with transparent. */
+    const tint = (context: string, name: string): Layer => {
+        const value = token(context, name);
+        const rgba = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(value);
+        if (rgba)
+            return { color: toHex(rgba.slice(1, 4)), alpha: Number(rgba[4]) };
+        const mixed =
+            /^color-mix\(\s*in srgb,\s*var\((--app-[\w-]+)\) (\d+)%,\s*transparent\s*\)$/.exec(
+                value
+            );
+        if (!mixed) throw new Error(`Unexpected ${name}: ${value}`);
+        return {
+            color: hexToken(context, mixed[1]),
+            alpha: Number(mixed[2]) / 100,
+        };
+    };
+    const mutedOnTint = (context: string): string => {
+        const value = token(context, '--app-muted-on-tint-color');
+        const share =
+            /var\(--app-heading-color\) (\d+)%,\s*var\(--app-muted-color\)/.exec(
+                value
+            );
+        return share
+            ? mix(
+                  hexToken(context, '--app-heading-color'),
+                  Number(share[1]),
+                  hexToken(context, '--app-muted-color')
+              )
+            : value;
+    };
+    const paint = (base: string, layers: Layer[]) =>
+        layers.reduce(
+            (under, { color, alpha }) => mix(color, alpha * 100, under),
+            base
+        );
+    // `.app-count-badge` in styles.scss: a tint of the muted colour.
+    const BADGE_TINT = Number(
+        /\.app-count-badge \{[^}]*var\(--app-muted-color\) (\d+)%,\s*transparent/.exec(
+            readFileSync(
+                resolve(process.cwd(), 'apps/web/src/styles.scss'),
+                'utf8'
+            )
+        )?.[1]
+    );
+
+    it('keeps muted text readable on selected, hovered and badge tints in every preset', () => {
+        expect(BADGE_TINT).toBeGreaterThan(0);
+        for (const [theme, context] of Object.entries(themeContexts())) {
+            const text = mutedOnTint(context);
+            const badge = {
+                color: hexToken(context, '--app-muted-color'),
+                alpha: BADGE_TINT / 100,
+            };
+            const hover = tint(context, '--app-hover-overlay');
+            for (const surface of [
+                '--app-shell-bg',
+                '--app-rail-bg',
+                '--app-content-bg',
+                '--app-widget-bg',
+            ]) {
+                for (const [state, layers] of Object.entries({
+                    selected: [tint(context, '--app-selection-surface')],
+                    hovered: [hover],
+                    neutralTag: [tint(context, '--app-neutral-tag-surface')],
+                    badge: [badge],
+                    badgeOnHoveredRow: [hover, badge],
+                })) {
+                    const ratio = contrast(
+                        text,
+                        paint(hexToken(context, surface), layers)
+                    );
+                    expect({
+                        theme,
+                        surface,
+                        state,
+                        ratio: ratio.toFixed(2),
+                        readable: ratio >= 4.5,
+                    }).toMatchObject({ theme, surface, state, readable: true });
+                }
+            }
+        }
+    });
+
+    it('keeps it secondary: never stronger than the heading', () => {
+        for (const [theme, context] of Object.entries(themeContexts())) {
+            const widget = hexToken(context, '--app-widget-bg');
+            const text = mutedOnTint(context);
+            const heading = hexToken(context, '--app-heading-color');
+            expect(text).not.toBe(heading);
+            expect({
+                theme,
+                secondary: contrast(text, widget) <= contrast(heading, widget),
+            }).toEqual({ theme, secondary: true });
+        }
+    });
+});
+
 describe('m3-theme accent boundary', () => {
     it('re-declares Material component colours where a user accent applies', () => {
         // SettingsService sets the accent's primary roles inline on body;
@@ -300,5 +419,57 @@ describe('m3-theme accent boundary', () => {
                 body.includes('var(--mat-sys-primary)')
         );
         expect(accentRule).toBeDefined();
+    });
+});
+
+describe('compact form field', () => {
+    // `app-field` draws its boundary in the muted text colour at this
+    // opacity over whatever surface it sits on, and fills nothing.
+    const FIELD = readFileSync(
+        resolve(
+            process.cwd(),
+            'libs/ui/components/src/lib/form-field/field.component.scss'
+        ),
+        'utf8'
+    );
+    const borderAlpha = Number(
+        /--app-field-border:\s*color-mix\(\s*in srgb,\s*var\(--app-muted-color\)\s*(\d+)%,\s*transparent\s*\)/.exec(
+            FIELD
+        )?.[1]
+    );
+    // Forms render in dialogs and settings cards (the widget surface and
+    // its header strip) and on the content surface behind light cards.
+    const surfaces = [
+        '--app-content-bg',
+        '--app-widget-bg',
+        '--app-widget-header-bg',
+    ];
+
+    it('reads its boundary opacity from the stylesheet', () => {
+        expect(borderAlpha).toBeGreaterThan(0);
+    });
+
+    it('keeps the boundary and the error readable in every preset', () => {
+        for (const [theme, context] of Object.entries(themeContexts())) {
+            const muted = hexToken(context, '--app-muted-color');
+            const danger = hexToken(context, '--app-status-danger');
+            for (const surface of surfaces) {
+                const base = hexToken(context, surface);
+                expect({
+                    theme,
+                    surface,
+                    boundary:
+                        contrast(mix(muted, borderAlpha, base), base) >= 3,
+                    errorBoundary: contrast(danger, base) >= 3,
+                    errorText: contrast(danger, base) >= 4.5,
+                }).toEqual({
+                    theme,
+                    surface,
+                    boundary: true,
+                    errorBoundary: true,
+                    errorText: true,
+                });
+            }
+        }
     });
 });

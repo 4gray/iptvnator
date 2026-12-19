@@ -7,7 +7,11 @@ import {
     hasEpgStartSearchIndex,
     prepareSmallEpgStartSearchIndex,
 } from './epg-start-index';
-import { epgSqlTimestamp, registerEpgTimestampFunction } from './epg-time';
+import {
+    epgSqlTimestamp,
+    registerEpgChannelKeyFoldFunction,
+    registerEpgTimestampFunction,
+} from './epg-time';
 
 describe('EPG SQLite timestamps', () => {
     let db: Database.Database;
@@ -19,6 +23,16 @@ describe('EPG SQLite timestamps', () => {
 
     afterEach(() => {
         db.close();
+    });
+
+    it('folds non-ASCII channel keys, which SQLite LOWER leaves alone', () => {
+        registerEpgChannelKeyFoldFunction(db);
+        const fold = db.prepare(
+            'SELECT epg_fold_channel_key(?) AS folded, LOWER(?) AS lower'
+        );
+
+        expect(fold.get('ÄB', 'ÄB')).toEqual({ folded: 'äb', lower: 'Äb' });
+        expect(fold.get(7, 7)).toMatchObject({ folded: null });
     });
 
     it.each([

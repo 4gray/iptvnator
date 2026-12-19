@@ -1,13 +1,13 @@
 <section class="rail" [class.rail--active]="active()">
     <header class="rail__header">
-        <h3 class="rail__title">
+        <h2 class="rail__title">
             <span class="rail__label">{{ label() }}</span>
             @if ((totalCount() ?? 0) > 0) {
                 <span class="rail__count app-count-badge" aria-hidden="true">{{
                     totalCount()
                 }}</span>
             }
-        </h3>
+        </h2>
         @if (seeAllLink(); as link) {
             <a
                 class="rail__see-all"

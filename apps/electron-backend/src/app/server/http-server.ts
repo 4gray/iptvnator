@@ -3,7 +3,9 @@ import * as fs from 'fs';
 import * as http from 'http';
 import { hostname } from 'node:os';
 import * as path from 'path';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
+
+const logger = createLogger('HTTP Server');
 
 type HttpServerFactory = (requestListener: http.RequestListener) => http.Server;
 
@@ -104,7 +106,7 @@ export class HttpServer {
             this.distPath = path.join(appPath, 'remote-control-web', 'browser');
         }
 
-        console.log('[HTTP Server] Serving from:', this.distPath);
+        logger.info('Serving from:', this.distPath);
         return this.distPath;
     }
 
@@ -140,8 +142,8 @@ export class HttpServer {
                         server.close();
                     }
                     if (started) {
-                        console.error(
-                            '[HTTP Server] Listener error:',
+                        logger.error(
+                            'Listener error:',
                             redactSensitiveData(error)
                         );
                     } else {
@@ -153,8 +155,8 @@ export class HttpServer {
                     resolve();
                 });
             });
-            console.log(`HTTP server listening on port ${this.port}`);
-            console.log(
+            logger.info(`HTTP server listening on port ${this.port}`);
+            logger.info(
                 `Remote control available at: http://localhost:${this.port}`
             );
         } catch (error) {
@@ -185,7 +187,7 @@ export class HttpServer {
         if (this.server === server) {
             this.server = null;
         }
-        console.log('HTTP server stopped');
+        logger.info('HTTP server stopped');
     }
 
     /**
@@ -206,10 +208,7 @@ export class HttpServer {
         const operation = this.pendingUpdate.then(update);
         // Bootstrap callers may ignore the promise; settings callers still receive failures.
         this.pendingUpdate = operation.catch((error: unknown) => {
-            console.error(
-                '[HTTP Server] Settings update failed:',
-                redactSensitiveData(error)
-            );
+            logger.error('Settings update failed:', redactSensitiveData(error));
         });
         return operation;
     }

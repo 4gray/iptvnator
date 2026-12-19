@@ -1,4 +1,22 @@
 @let isEmbeddedPlayer = usesEmbeddedPlayer();
+<!-- The channels header or the all-channels overview shows the page's h1. -->
+@let showsTitle =
+    stalkerStore.selectedCategoryId()
+        ? !isSidebarCollapsed() && !livePanels.canOpenCategoriesPopover()
+        : isItvOverviewVisible();
+
+@if (!showsTitle) {
+    <!-- The title is folded into the category dropdown, its panel is hidden,
+         or no category is chosen yet. -->
+    <h1 class="visually-hidden">
+        {{
+            (stalkerStore.selectedCategoryId() &&
+                selectedCategoryTitle().trim()) ||
+                ((isRadioMode() ? 'PORTALS.ALL_RADIO' : 'PORTALS.LIVE_TV')
+                    | translate)
+        }}
+    </h1>
+}
 
 @if (stalkerStore.selectedCategoryId()) {
     <div
@@ -52,9 +70,12 @@
                 </button>
             } @else {
                 <div class="category-meta">
-                    <h2 class="category-title">
-                        {{ selectedCategoryTitle() }}
-                    </h2>
+                    <h1 class="category-title">
+                        {{
+                            selectedCategoryTitle().trim() ||
+                                ('PORTALS.UNNAMED_CATEGORY' | translate)
+                        }}
+                    </h1>
                     @if (totalChannelCount() > 0) {
                         <span class="category-subtitle"
                             >{{ totalChannelCount() }}
@@ -199,9 +220,9 @@
             <div
                 class="epg"
                 [class.epg--inline]="canCollapseEpgPanel"
-                [class.epg--list]="epgViewMode() === 'list'"
+                [class.epg--list]="epgPanel.viewMode() === 'list'"
                 [class.epg-collapsed]="
-                    canCollapseEpgPanel && isLiveEpgPanelCollapsed()
+                    canCollapseEpgPanel && epgPanel.isCollapsed()
                 "
             >
                 <ng-container *ngTemplateOutlet="epgPanelContent" />
@@ -209,6 +230,9 @@
         }
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
+    } @else if (searchMatchedNothing()) {
+        <!-- Nothing to select: the list explains the empty search and holds
+             the way out, so this pane does not ask for a channel. -->
     } @else {
         <app-portal-empty-state
             icon="live_tv"
@@ -219,53 +243,25 @@
 
 <ng-template #epgPanelContent>
     <div class="epg-content">
-        @if (epgViewMode() === 'list') {
-            <app-epg-list-view
-                [programs]="activeEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="
-                    controlledChannel()?.name ?? activePlaybackTitle()
-                "
-                [channelLogo]="activePlaybackArtwork()"
-                [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
-                [archivePlaybackAvailable]="false"
-                [archiveDays]="0"
-                [loading]="isLoadingEpg()"
-                [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="
-                    !!streamUrl() &&
-                    usesEmbeddedPlayer() &&
-                    isLiveEpgPanelCollapsed()
-                "
-                [summary]="liveEpgPanelSummary()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        } @else {
-            <app-epg-timeline
-                [programs]="activeEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="
-                    controlledChannel()?.name ?? activePlaybackTitle()
-                "
-                [channelLogo]="activePlaybackArtwork()"
-                [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
-                [archivePlaybackAvailable]="false"
-                [archiveDays]="0"
-                [loading]="isLoadingEpg()"
-                [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="
-                    !!streamUrl() &&
-                    usesEmbeddedPlayer() &&
-                    isLiveEpgPanelCollapsed()
-                "
-                [summary]="liveEpgPanelSummary()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        }
+        <app-live-epg-panel
+            [viewMode]="epgPanel.viewMode()"
+            [programs]="activeEpgPrograms()"
+            [offsetMinutes]="epgOffsetMinutes()"
+            [channelName]="controlledChannel()?.name ?? activePlaybackTitle()"
+            [channelLogo]="activePlaybackArtwork()"
+            [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
+            [archivePlaybackAvailable]="false"
+            [archiveDays]="0"
+            [loading]="isLoadingEpg()"
+            [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
+            [selectedDate]="epgPanel.selectedDate()"
+            [collapsed]="
+                !!streamUrl() && usesEmbeddedPlayer() && epgPanel.isCollapsed()
+            "
+            [summary]="liveEpgPanelSummary()"
+            (selectedDateChange)="epgPanel.selectDate($event)"
+            (collapsedChange)="epgPanel.setCollapsed($event)"
+        />
     </div>
 </ng-template>
 
@@ -304,11 +300,30 @@
         [attr.id]="panelSearchTerm ? null : 'live-channels'"
         [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
     >
-        @if (isInitialChannelsLoading()) {
+        @if (
+            isInitialChannelsLoading() ||
+            (!panelSearchTerm && isSearchResultPending())
+        ) {
             <app-channel-list-skeleton
                 [count]="9"
                 [showEpg]="supportsProviderEpg && !isRadioMode()"
                 [actionCount]="1"
+            />
+        } @else if (!panelSearchTerm && searchMatchedNothing()) {
+            <!-- The result is expected here, so the way out sits here too. -->
+            <app-portal-empty-state
+                size="panel"
+                variant="no-results"
+                icon="search_off"
+                data-test-id="live-search-no-matches"
+                [message]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate
+                            : { term: stalkerStore.searchPhrase().trim() }
+                "
+                [hint]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearch()"
             />
         } @else if (
             hasSearchTerm(panelSearchTerm) &&

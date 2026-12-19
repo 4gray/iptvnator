@@ -1,9 +1,11 @@
 import {
     DB_WORKER_OPERATIONS,
     DbWorkerOperation,
+    MAIN_DISPATCHED_DB_WORKER_OPERATIONS,
 } from '../workers/database-worker.types';
 import {
     APP_MENU_OPEN,
+    EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
     EMBEDDED_MPV_SET_VIDEO_FIT,
     APP_UPDATE_CHECK,
     APP_UPDATE_DOWNLOAD,
@@ -123,6 +125,28 @@ describe('main preload DB IPC contract', () => {
         }
     );
 
+    it('forwards picture adjustments through the typed preload IPC', async () => {
+        mockIpcRenderer.invoke.mockResolvedValueOnce(null);
+        const values = {
+            brightness: 10,
+            contrast: 0,
+            saturation: 0,
+            gamma: 0,
+            hue: 0,
+        };
+        await expect(
+            getExposedApi().setEmbeddedMpvPictureAdjustments?.(
+                'picture-session',
+                values
+            )
+        ).resolves.toBeNull();
+        expect(mockIpcRenderer.invoke).toHaveBeenCalledWith(
+            EMBEDDED_MPV_SET_PICTURE_ADJUSTMENTS,
+            'picture-session',
+            values
+        );
+    });
+
     it('requests the persisted zoom level synchronously and applies it at DOMContentLoaded', () => {
         // Through webFrame (temporary zoom) so the app's pushState routing
         // under file:// cannot reset it, and only once the document is parsed:
@@ -202,8 +226,34 @@ describe('main preload DB IPC contract', () => {
                     DB_WORKER_OPERATIONS.includes(channel as DbWorkerOperation)
             );
 
-        expect(new Set(workerChannels)).toEqual(new Set(DB_WORKER_OPERATIONS));
+        expect(new Set(workerChannels)).toEqual(
+            new Set(
+                DB_WORKER_OPERATIONS.filter(
+                    (operation) =>
+                        !MAIN_DISPATCHED_DB_WORKER_OPERATIONS.includes(operation)
+                )
+            )
+        );
     });
+
+    it.each(['0', '1'])(
+        'advertises compact history according to the temporary kill switch (%s)',
+        async (flag) => {
+            const key = 'IPTVNATOR_DISABLE_COMPACT_M3U_HISTORY';
+            const previous = process.env[key];
+            try {
+                process.env[key] = flag;
+                jest.resetModules();
+                await import('./main.preload');
+                expect(getExposedApi().compactM3uHistoryEnabled).toBe(
+                    flag !== '1'
+                );
+            } finally {
+                if (previous === undefined) delete process.env[key];
+                else process.env[key] = previous;
+            }
+        }
+    );
 
     it.each(['0', '1'])('advertises compact favorites according to the temporary kill switch (%s)', async (flag) => {
         const previous = process.env['IPTVNATOR_DISABLE_COMPACT_M3U_FAVORITES'];
@@ -285,6 +335,29 @@ describe('main preload DB IPC contract', () => {
             'https://stream.example/live.m3u8',
             undefined,
             undefined
+        );
+    });
+
+    it('flags the release of a scoped playback', async () => {
+        const api = getExposedApi();
+
+        await api.setUserAgent(
+            undefined,
+            undefined,
+            'https://stream.example/live.m3u8',
+            undefined,
+            undefined,
+            true
+        );
+
+        expect(mockIpcRenderer.invoke).toHaveBeenLastCalledWith(
+            'set-user-agent',
+            undefined,
+            undefined,
+            'https://stream.example/live.m3u8',
+            undefined,
+            undefined,
+            true
         );
     });
 

@@ -1,4 +1,10 @@
-import { app, dialog, powerSaveBlocker, screen } from 'electron';
+import {
+    app,
+    dialog,
+    powerSaveBlocker,
+    screen,
+    type WebContents,
+} from 'electron';
 import { spawnSync } from 'child_process';
 import {
     closeSync,
@@ -31,9 +37,12 @@ import {
     ResolvedPortalPlayback,
     clampSubtitleDelay,
     normalizeSubtitleStyle,
+    type PlayerPictureAdjustments,
 } from '@iptvnator/shared/interfaces';
+import { normalizePictureAdjustments } from '@iptvnator/shared/interfaces/picture-adjustments';
 import { isExternalPlayerTraceEnabled, trace } from './debug-trace';
 import { toNativeViewBounds } from './embedded-mpv-bounds.util';
+import { embeddedMpvHlsRedirectMemory } from './embedded-mpv-hls-redirect';
 import { embeddedMpvRecordingTracker } from './embedded-mpv-recording-tracker';
 import {
     createEmbeddedMpvReconnectState,
@@ -62,6 +71,9 @@ import {
     EMBEDDED_MPV_EXPERIMENT_ENV,
     isEmbeddedMpvFeatureEnabled,
 } from './embedded-mpv-runtime-policy.util';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Embedded MPV');
 
 export interface NativeEmbeddedMpvSessionSnapshot {
     status: EmbeddedMpvSessionStatus;
@@ -102,11 +114,22 @@ export interface NativeEmbeddedMpvAddon {
         title?: string,
         initialVolume?: number,
         /** `key=value` libmpv options applied after the engine's built-ins. */
-        extraOptions?: string[]
+        extraOptions?: string[],
+        /**
+         * Frame-copy only: render at the video's own size while no
+         * subtitles are shown. The native-view addon ignores it.
+         */
+        renderAtVideoSize?: boolean
     ): string;
     loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void;
     setBounds(sessionId: string, bounds: EmbeddedMpvBounds): void;
     setPaused(sessionId: string, paused: boolean): void;
+    /**
+     * Whether anything displays the session's view. Hidden sessions keep
+     * playing but draw nothing. Optional: only the macOS addon renders through
+     * a display link, and older binaries lack it.
+     */
+    setRenderVisible?(sessionId: string, visible: boolean): void;
     seek(sessionId: string, seconds: number): void;
     /**
      * Relative seek executed by mpv (`seek <delta> relative+exact`). Optional
@@ -123,6 +146,10 @@ export interface NativeEmbeddedMpvAddon {
     setSpeed?(sessionId: string, speed: number): void;
     setAspect?(sessionId: string, aspect: string): void;
     setVideoFit?(sessionId: string, mode: string): void;
+    setPictureAdjustments?(
+        sessionId: string,
+        values: PlayerPictureAdjustments
+    ): void;
     startRecording?(sessionId: string, targetPath: string): void;
     stopRecording?(sessionId: string): void;
     getSessionSnapshot(
@@ -213,7 +240,10 @@ export class EmbeddedMpvNativeService {
                 // user's file once the reload plays.
                 session.restoreSubtitleAfterReconnect = true;
             }
-            addon.loadPlayback(sessionId, playback);
+            addon.loadPlayback(
+                sessionId,
+                embeddedMpvHlsRedirectMemory.forReload(sessionId, playback)
+            );
             // Sessions run with keep-open=yes, so EOF on a live stream leaves
             // mpv paused at the end of the old file and a plain loadfile
             // inherits that pause: the reload then buffers, reports
@@ -221,8 +251,8 @@ export class EmbeddedMpvNativeService {
             try {
                 addon.setPaused(sessionId, false);
             } catch (error) {
-                console.warn(
-                    `[Embedded MPV][reconnect] session ${sessionId}: could not clear the keep-open pause after the reload:`,
+                logger.warn(
+                    `[reconnect] session ${sessionId}: could not clear the keep-open pause after the reload:`,
                     error
                 );
             }
@@ -231,8 +261,8 @@ export class EmbeddedMpvNativeService {
             try {
                 this.refreshSession(sessionId);
             } catch (error) {
-                console.error(
-                    `[Embedded MPV][reconnect] Refreshing session "${sessionId}" failed:`,
+                logger.error(
+                    `[reconnect] Refreshing session "${sessionId}" failed:`,
                     error
                 );
             }
@@ -295,6 +325,20 @@ export class EmbeddedMpvNativeService {
 
     getFrameSource(sessionId: string): EmbeddedMpvFrameSource | null {
         return this.frameCopyAdapter?.getFrameSource(sessionId) ?? null;
+    }
+
+    /** Pauses drawing while the window is hidden, for either engine. */
+    setFrameVisible(sessionId: string, visible: boolean): void {
+        // A report may trail the session it describes; that is not an error.
+        if (!this.sessions.has(sessionId)) return;
+        // The active engine, not the native-addon cache: frame-copy is never
+        // stored in `this.addon`.
+        const addon = this.getAddon();
+        if (this.frameCopyAdapter !== null && addon === this.frameCopyAdapter) {
+            this.frameCopyAdapter.setFrameVisible(sessionId, visible);
+            return;
+        }
+        addon.setRenderVisible?.(sessionId, visible);
     }
 
     private getFrameCopyAdapter(): EmbeddedMpvFrameCopyAdapter {
@@ -371,6 +415,7 @@ export class EmbeddedMpvNativeService {
                 externalSubtitles: true,
                 subtitleDelay: true,
                 subtitleStyle: true,
+                pictureAdjust: true,
             };
         }
         const addon = this.addon;
@@ -386,6 +431,7 @@ export class EmbeddedMpvNativeService {
             externalSubtitles: typeof addon?.addSubtitle === 'function',
             subtitleDelay: typeof addon?.setSubtitleDelay === 'function',
             subtitleStyle: typeof addon?.setSubtitleStyle === 'function',
+            pictureAdjust: typeof addon?.setPictureAdjustments === 'function',
         };
     }
 
@@ -644,7 +690,11 @@ export class EmbeddedMpvNativeService {
                     : this.scaleBoundsForNativeView(bounds),
                 title,
                 initialVolume,
-                addonOptions
+                addonOptions,
+                // Frame-copy only; the native addon keeps its signature.
+                ...(usesFrameCopyAddon
+                    ? [options?.renderAtVideoSize === true]
+                    : [])
             );
         } catch (error) {
             removeSessionOptionsFile(optionsFile);
@@ -696,14 +746,27 @@ export class EmbeddedMpvNativeService {
         );
     }
 
-    loadPlayback(sessionId: string, playback: ResolvedPortalPlayback): void {
+    /**
+     * `sourcePlayback` is what the user picked when `playback` carries a
+     * resolved HLS redirect target (#1688); reconnects reload the source.
+     */
+    loadPlayback(
+        sessionId: string,
+        playback: ResolvedPortalPlayback,
+        sourcePlayback: ResolvedPortalPlayback = playback
+    ): void {
         this.assertEmbeddedMpvEnabled();
         const addon = this.getAddon();
         const session = this.getRuntimeSession(sessionId);
         session.title = playback.title ?? session.title;
         session.streamUrl = playback.streamUrl ?? session.streamUrl;
         session.updatedAt = new Date().toISOString();
-        this.reconnect.onUserLoad(session.reconnect, playback);
+        this.reconnect.onUserLoad(session.reconnect, sourcePlayback);
+        embeddedMpvHlsRedirectMemory.remember(
+            sessionId,
+            sourcePlayback.streamUrl,
+            playback.streamUrl
+        );
         // A user-driven replacement stops an active recording by design
         // (see "Live Stream Recording"); only an automatic reload restarts it.
         session.lastRecordingStart = null;
@@ -879,6 +942,25 @@ export class EmbeddedMpvNativeService {
         return this.refreshSession(sessionId);
     }
 
+    setPictureAdjustments(
+        sessionId: string,
+        values: unknown
+    ): EmbeddedMpvSession | null {
+        this.assertEmbeddedMpvEnabled();
+        const addon = this.getAddon();
+        if (typeof addon.setPictureAdjustments !== 'function') {
+            throw new Error(
+                'Embedded MPV addon does not support picture adjustments. Rebuild the native addon to enable this feature.'
+            );
+        }
+        // Re-validate untrusted IPC input with the exact renderer rules.
+        addon.setPictureAdjustments(
+            sessionId,
+            normalizePictureAdjustments(values)
+        );
+        return this.refreshSession(sessionId);
+    }
+
     async selectSubtitleFile(): Promise<string | null> {
         const result = await dialog.showOpenDialog({
             properties: ['openFile'],
@@ -1021,8 +1103,8 @@ export class EmbeddedMpvNativeService {
         try {
             this.startRecording(sessionId, session.lastRecordingStart);
         } catch (error) {
-            console.warn(
-                `[Embedded MPV][reconnect] session ${sessionId}: could not restart the recording after the reload:`,
+            logger.warn(
+                `[reconnect] session ${sessionId}: could not restart the recording after the reload:`,
                 error
             );
         }
@@ -1082,6 +1164,7 @@ export class EmbeddedMpvNativeService {
             return null;
         }
         this.reconnect.cancel(session.reconnect);
+        embeddedMpvHlsRedirectMemory.forget(sessionId);
         session.lastRecordingStart = null;
         session.recordingRunningAtLoss = false;
         session.restartRecordingAfterReconnect = false;
@@ -1161,8 +1244,8 @@ export class EmbeddedMpvNativeService {
                 } catch (error) {
                     if (!this.pollFailuresLogged.has(sessionId)) {
                         this.pollFailuresLogged.add(sessionId);
-                        console.error(
-                            `[Embedded MPV] Polling session "${sessionId}" failed:`,
+                        logger.error(
+                            `Polling session "${sessionId}" failed:`,
                             error
                         );
                     }
@@ -1174,27 +1257,33 @@ export class EmbeddedMpvNativeService {
     /**
      * Sessions are torn down by the renderer's Angular lifecycle, which
      * never runs when the renderer crashes or hard-reloads (dev-server HMR,
-     * Cmd+R). Without this watch, native mpv handles or frame-copy helper
-     * processes leak until app shutdown.
+     * Cmd+R) or when the window is closed. On macOS closing the last window
+     * keeps the app alive, so `will-quit` cleanup never runs either. Without
+     * this watch, native mpv handles or frame-copy helper processes keep
+     * playing (or leak) until app shutdown.
+     *
+     * The watch follows the current main-window WebContents: the Dock
+     * `activate` path recreates the window, and the new WebContents needs its
+     * own listeners.
      */
-    private rendererWatchInstalled = false;
+    private watchedWebContents: WebContents | null = null;
 
     private ensureRendererLifecycleWatch(): void {
-        if (
-            this.rendererWatchInstalled ||
-            !App.mainWindow ||
-            App.mainWindow.isDestroyed()
-        ) {
+        if (!App.mainWindow || App.mainWindow.isDestroyed()) {
             return;
         }
-        this.rendererWatchInstalled = true;
+        const webContents = App.mainWindow.webContents;
+        if (this.watchedWebContents === webContents) {
+            return;
+        }
+        this.watchedWebContents = webContents;
 
         const disposeAll = (reason: string) => {
             if (this.sessions.size === 0) {
                 return;
             }
-            console.warn(
-                `[Embedded MPV] Disposing ${this.sessions.size} session(s): renderer ${reason}`
+            logger.warn(
+                `Disposing ${this.sessions.size} session(s): renderer ${reason}`
             );
             [...this.sessions.keys()].forEach((sessionId) => {
                 try {
@@ -1205,15 +1294,18 @@ export class EmbeddedMpvNativeService {
             });
         };
 
-        App.mainWindow.webContents.on(
-            'render-process-gone',
-            (_event, details) => disposeAll(`process gone (${details.reason})`)
+        webContents.on('render-process-gone', (_event, details) =>
+            disposeAll(`process gone (${details.reason})`)
         );
         // Full navigations/reloads only — in-app Angular routing emits
         // did-navigate-in-page and must not kill the active session.
-        App.mainWindow.webContents.on('did-navigate', () =>
-            disposeAll('reloaded')
-        );
+        webContents.on('did-navigate', () => disposeAll('reloaded'));
+        webContents.on('destroyed', () => {
+            disposeAll('closed');
+            if (this.watchedWebContents === webContents) {
+                this.watchedWebContents = null;
+            }
+        });
     }
 
     private stopPollingIfIdle(): void {
@@ -1244,15 +1336,15 @@ export class EmbeddedMpvNativeService {
             }
             if (!existsSync(filePath)) {
                 session.externalSubtitlePath = null;
-                console.warn(
-                    `[Embedded MPV][reconnect] session ${sessionId}: the external subtitle file is gone; not restoring it after the reload`
+                logger.warn(
+                    `[reconnect] session ${sessionId}: the external subtitle file is gone; not restoring it after the reload`
                 );
                 return;
             }
             addon.addSubtitle(sessionId, filePath);
         } catch (error) {
-            console.warn(
-                `[Embedded MPV][reconnect] session ${sessionId}: could not restore the external subtitle after the reload:`,
+            logger.warn(
+                `[reconnect] session ${sessionId}: could not restore the external subtitle after the reload:`,
                 error
             );
         }
@@ -1276,8 +1368,8 @@ export class EmbeddedMpvNativeService {
             return;
         }
         session.rejectedOptionsReported = true;
-        console.warn(
-            `[Embedded MPV] session ${session.id}: libmpv rejected extra option(s) ${snapshot.rejectedOptionKeys.join(', ')} (Settings > Playback > Embedded MPV)`
+        logger.warn(
+            `session ${session.id}: libmpv rejected extra option(s) ${snapshot.rejectedOptionKeys.join(', ')} (Settings > Playback > Embedded MPV)`
         );
     }
 
@@ -1473,11 +1565,17 @@ export class EmbeddedMpvNativeService {
         // observable here.
         embeddedMpvRecordingTracker.observeSnapshot(session);
 
-        if (!App.mainWindow || App.mainWindow.isDestroyed()) {
+        // While the window closes, its WebContents is destroyed before the
+        // BrowserWindow; sending then throws and would skip the dispose
+        // bookkeeping (power blocker, polling) that follows this call.
+        const webContents = App.mainWindow?.isDestroyed()
+            ? null
+            : App.mainWindow?.webContents;
+        if (!webContents || webContents.isDestroyed?.()) {
             return;
         }
 
-        App.mainWindow.webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
+        webContents.send(EMBEDDED_MPV_SESSION_UPDATE, session);
     }
 
     private getRuntimeSession(sessionId: string): EmbeddedMpvRuntimeSession {

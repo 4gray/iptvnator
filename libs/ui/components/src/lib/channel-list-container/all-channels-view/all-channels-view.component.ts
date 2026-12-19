@@ -101,6 +101,11 @@ export class AllChannelsViewComponent {
      * applies.
      */
     readonly showHeader = input(true);
+    /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
 
     /** EPG map for channel enrichment */
     readonly channelEpgMap = input.required<Map<string, EpgProgram | null>>();
@@ -181,11 +186,7 @@ export class AllChannelsViewComponent {
                     return;
                 }
                 appliedReveal = request.sequence;
-                scrollChannelViewportToIndex(
-                    viewport,
-                    index,
-                    this.itemSize()
-                );
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
                 this.revealRequest.set(null);
             });
             onCleanup(() => cancelAnimationFrame(frame));
@@ -252,7 +253,11 @@ export class AllChannelsViewComponent {
      * cheaper than rebuilding a separate logo map per channels/iconMap change.
      */
     getLogoForChannel(channel: Channel): string {
-        return resolveChannelLogo(channel, this.channelIconMap());
+        return resolveChannelLogo(
+            channel,
+            this.channelIconMap(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        );
     }
 
     trackByFn(_: number, channel: Channel): string {

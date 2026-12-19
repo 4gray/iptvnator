@@ -79,6 +79,8 @@ export class SettingsSearchService {
             'embedded-mpv-frame-copy':
                 !!this.embeddedMpvSupport()?.frameCopyAvailable,
             'server-storage': this.serverStorageStatus.isActive(),
+            'storage-usage': runtime.supportsStorageUsage,
+            'web-version': runtime.isPwa === true,
             profiles: this.profilesState() !== 'unsupported',
             'profiles-on': this.profilesState() === 'on',
         };

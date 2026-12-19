@@ -22,7 +22,9 @@ function createExclusiveFile(filePath: string): void {
 }
 
 function createExistsError(filePath: string): NodeJS.ErrnoException {
-    const error = new Error(`File already exists: ${filePath}`) as NodeJS.ErrnoException;
+    const error = new Error(
+        `File already exists: ${filePath}`
+    ) as NodeJS.ErrnoException;
     error.code = 'EEXIST';
     return error;
 }

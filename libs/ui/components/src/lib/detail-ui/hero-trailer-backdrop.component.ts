@@ -13,6 +13,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+import { prefersReducedMotion } from '@iptvnator/ui/motion';
 import { TrailerDialogState } from './trailer-dialog-state';
 
 /** Idle time on the page before the trailer takes over the backdrop. */
@@ -142,7 +143,7 @@ export function canAutoplayTrailer(): boolean {
     if (typeof window === 'undefined') {
         return false;
     }
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (prefersReducedMotion()) {
         return false;
     }
     const connection = (

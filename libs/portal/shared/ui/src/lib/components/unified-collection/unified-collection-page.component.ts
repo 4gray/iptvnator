@@ -17,9 +17,11 @@ import {
     output,
     signal,
     TemplateRef,
+    viewChild,
 } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconButton } from '@angular/material/button';
+import { MatDivider } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBar } from '@angular/material/progress-bar';
@@ -34,14 +36,14 @@ import {
     PortalDetailShellComponent,
 } from '@iptvnator/ui/components';
 import {
-    clearNavigationStateKeys,
     CollectionScope,
+    clearNavigationStateKeys,
     CollectionContentType,
-    isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
     queryParamSignal,
     UnifiedCollectionItem,
+    isLiveSidebarShortcut,
 } from '@iptvnator/portal/shared/util';
 import {
     CollectionMode,
@@ -67,6 +69,7 @@ import {
     pushOpenCollectionDetailState,
     setupCollectionViewStateSync,
 } from './unified-collection-history';
+import { createCollectionHeaderState } from './unified-collection-header';
 import { createCollectionModeLabels } from './unified-collection-labels';
 import {
     setupCollectionLoad,
@@ -94,6 +97,7 @@ import { StateViewComponent } from '@iptvnator/ui/state';
         ChannelListSkeletonComponent,
         NgTemplateOutlet,
         MatButtonToggleModule,
+        MatDivider,
         MatIconButton,
         MatIconModule,
         MatMenuModule,
@@ -114,6 +118,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly playlistIdInput = input<string | undefined>(undefined, {
         alias: 'playlistId',
     });
+    /** Where the header switch starts (Settings: switch in the header). */
     readonly defaultScope = input<CollectionScope>();
     readonly showWatchedTab = input(false);
     readonly watchedTabSelected = output<boolean>();
@@ -175,7 +180,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly currentTypeLabelKey = this.contentType.currentTypeLabelKey;
 
     private readonly scopeState = createCollectionScopeState({
-        scopeKey: this.mode,
         playlistId: this.playlistId,
         defaultScope: this.defaultScope,
         historyScope: computed(() => this.viewStateHistory.current()?.scope),
@@ -183,6 +187,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly scope = this.scopeState.scope;
     readonly onScopeChange = this.scopeState.select;
     readonly showScopeToggle = this.scopeState.showToggle;
+    readonly showScopeSwitch = this.scopeState.switchVisible;
     readonly effectiveScope = this.scopeState.effective;
     private readonly requests = createCollectionRequests({
         scope: this.effectiveScope,
@@ -219,12 +224,6 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly favSortLabelKey = this.favoritesSort.labelKey;
     readonly favSortOptions = this.favoritesSort.options;
     readonly setFavSortMode = this.favoritesSort.setMode;
-    readonly showFavSortButton = computed(
-        () =>
-            this.mode() === 'favorites' &&
-            this.selectedContentType() === 'live' &&
-            this.hasLive()
-    );
     readonly isSidebarCollapsed =
         this.liveSidebarStateService.isCollapsedFor('collection');
     readonly showSidebarToggle = computed(
@@ -237,7 +236,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     private readonly loadCurrentScope = setupCollectionLoad({
         mode: this.mode,
         request: this.requests.requested,
-        load: (params) => this.data.load(params),
+        load: (params, options) => this.data.load(params, options),
         loadFolders: () => this.folderView.load(),
         onLoaded: (items) => {
             this.autoSelectContentType();
@@ -292,6 +291,9 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
         search: this.workspaceSearchTerm,
     });
 
+    readonly gridTab = viewChild(UnifiedGridTabComponent);
+    readonly header = createCollectionHeaderState(this);
+
     constructor() {
         setupCollectionProfileSwitch({
             resetFolders: () => this.folderView.resetForProfile(),
@@ -325,7 +327,8 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     @HostListener('window:iptvnator-history-changed')
     @HostListener('window:iptvnator-favorites-changed')
     onFavoritesChanged(): void {
-        void this.loadCurrentScope();
+        // Sync polls and other windows land here: refresh quietly in place.
+        void this.loadCurrentScope({ background: true });
     }
 
     goToDashboard(): void {
@@ -349,13 +352,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     handleSidebarShortcut(event: KeyboardEvent): void {
         if (
             this.showSidebarToggle() &&
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured rail.
-            !this.hostElement.nativeElement.closest('[inert]')
+            isLiveSidebarShortcut(event, this.hostElement.nativeElement)
         ) {
             event.preventDefault();
             this.toggleSidebar();

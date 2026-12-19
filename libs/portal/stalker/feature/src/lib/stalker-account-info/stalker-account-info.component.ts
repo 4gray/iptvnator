@@ -5,10 +5,7 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import {
     isFullStalkerPortalPlaylist,
@@ -16,6 +13,16 @@ import {
     StalkerAccountInfoService,
     StalkerAccountSnapshot,
 } from '@iptvnator/portal/stalker/data-access';
+import {
+    AccountInfoDialogComponent,
+    type AccountInfoLoadState,
+    type AccountInfoMessage,
+    type AccountInfoPanel,
+    type AccountInfoPill,
+    type AccountInfoRow,
+    type AccountInfoStat,
+    type AccountInfoText,
+} from '@iptvnator/portal/shared/ui';
 import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     DataService,
@@ -27,42 +34,15 @@ import {
     PlaylistMeta,
     type StalkerAccountInfoDialogData,
 } from '@iptvnator/shared/interfaces';
-import {
-    DialogHeaderEndDirective,
-    DialogShellComponent,
-} from '@iptvnator/ui/components';
-
-type AccountLoadState = 'loading' | 'ready' | 'error';
 
 /** Where the currently displayed snapshot came from. */
 type SnapshotSource = 'fresh' | 'cached';
-
-interface AccountDetailRow {
-    labelKey: string;
-    value: string;
-    mono?: boolean;
-    tone?: 'positive' | 'warning';
-}
-
-interface AccountStat {
-    icon: string;
-    labelKey: string;
-    value: string;
-    warning?: boolean;
-}
 
 const DAY_IN_MS = 86_400_000;
 
 @Component({
     selector: 'app-stalker-account-info',
-    imports: [
-        DialogHeaderEndDirective,
-        DialogShellComponent,
-        MatButtonModule,
-        MatDialogModule,
-        MatIconModule,
-        TranslatePipe,
-    ],
+    imports: [AccountInfoDialogComponent],
     templateUrl: './stalker-account-info.component.html',
     styleUrl: './stalker-account-info.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -82,13 +62,11 @@ export class StalkerAccountInfoComponent {
      * and the raw field would label a real Ministra portal as legacy.
      */
     readonly isFullPortal = isFullStalkerPortalPlaylist(this.playlist);
-    readonly loadState = signal<AccountLoadState>('loading');
+    readonly loadState = signal<AccountInfoLoadState>('loading');
     readonly requestsPaused = signal(false);
     readonly snapshot = signal<StalkerAccountSnapshot | null>(null);
     readonly snapshotSource = signal<SnapshotSource | null>(null);
     readonly refreshFailed = signal(false);
-    readonly skeletonStats = [1, 2, 3];
-    readonly skeletonPanels = [1, 2];
 
     readonly playlistLabel = computed(
         () => this.playlist.title || this.playlist.portalUrl || '-'
@@ -131,8 +109,8 @@ export class StalkerAccountInfoComponent {
         return daysLeft !== null && daysLeft <= 7;
     });
 
-    readonly heroStats = computed<AccountStat[]>(() => {
-        const stats: AccountStat[] = [];
+    readonly heroStats = computed<AccountInfoStat[]>(() => {
+        const stats: AccountInfoStat[] = [];
         const daysLeft = this.daysLeft();
 
         if (daysLeft !== null) {
@@ -167,13 +145,13 @@ export class StalkerAccountInfoComponent {
         return stats;
     });
 
-    readonly accountDetails = computed<AccountDetailRow[]>(() => {
+    readonly accountDetails = computed<AccountInfoRow[]>(() => {
         const snapshot = this.snapshot();
         if (!snapshot) {
             return [];
         }
 
-        const rows: AccountDetailRow[] = [];
+        const rows: AccountInfoRow[] = [];
         const statusKind = this.statusKind();
 
         if (statusKind) {
@@ -184,6 +162,7 @@ export class StalkerAccountInfoComponent {
                         ? 'STALKER.ACCOUNT_INFO.ACTIVE'
                         : 'STALKER.ACCOUNT_INFO.INACTIVE',
                 tone: statusKind === 'active' ? 'positive' : 'warning',
+                translateValue: true,
             });
         }
         if (snapshot.login) {
@@ -217,7 +196,7 @@ export class StalkerAccountInfoComponent {
         return rows;
     });
 
-    readonly portalDetails = computed<AccountDetailRow[]>(() => [
+    readonly portalDetails = computed<AccountInfoRow[]>(() => [
         {
             labelKey: 'STALKER.ACCOUNT_INFO.PORTAL_URL',
             value: this.playlist.portalUrl || '-',
@@ -230,9 +209,70 @@ export class StalkerAccountInfoComponent {
         },
     ]);
 
-    readonly translatedRowKeys: ReadonlySet<string> = new Set([
-        'STALKER.ACCOUNT_INFO.ACTIVE',
-        'STALKER.ACCOUNT_INFO.INACTIVE',
+    readonly eyebrow: AccountInfoText[] = this.isFullPortal
+        ? [
+              { text: 'Stalker' },
+              {
+                  text: 'STALKER.ACCOUNT_INFO.PORTAL_TYPE_FULL',
+                  translate: true,
+              },
+          ]
+        : [{ text: 'Stalker' }];
+
+    readonly pills = computed<AccountInfoPill[]>(() => {
+        const pills: AccountInfoPill[] = [];
+        const kind = this.statusKind();
+        if (kind) {
+            pills.push({
+                text:
+                    kind === 'active'
+                        ? 'STALKER.ACCOUNT_INFO.ACTIVE'
+                        : 'STALKER.ACCOUNT_INFO.INACTIVE',
+                translate: true,
+                modifier: kind === 'active' ? 'active' : undefined,
+            });
+        }
+        if (this.isCachedSnapshot() && this.loadState() === 'ready') {
+            pills.push({
+                text: 'STALKER.ACCOUNT_INFO.CACHED_BADGE',
+                translate: true,
+                modifier: 'cached',
+            });
+        }
+        return pills;
+    });
+
+    readonly message = computed<AccountInfoMessage | null>(() => {
+        if (!this.refreshFailed()) {
+            return null;
+        }
+        const paused = this.requestsPaused();
+        return {
+            text: paused
+                ? 'PORTALS.REQUESTS_PAUSED.DESCRIPTION'
+                : 'STALKER.ACCOUNT_INFO.REFRESH_FAILED',
+            translate: true,
+            retry: paused,
+        };
+    });
+
+    readonly panels = computed<AccountInfoPanel[]>(() => [
+        {
+            titleKey: 'STALKER.ACCOUNT_INFO.ACCOUNT',
+            rows: this.accountDetails(),
+            empty: {
+                titleKey: 'STALKER.ACCOUNT_INFO.NO_ACCOUNT_DATA_TITLE',
+                descriptionKey:
+                    'STALKER.ACCOUNT_INFO.NO_ACCOUNT_DATA_DESCRIPTION',
+            },
+        },
+        {
+            titleKey: 'STALKER.ACCOUNT_INFO.PORTAL_INFO',
+            descriptionKey: this.isFullPortal
+                ? 'STALKER.ACCOUNT_INFO.PORTAL_TYPE_FULL'
+                : 'STALKER.ACCOUNT_INFO.PORTAL_TYPE_LEGACY',
+            rows: this.portalDetails(),
+        },
     ]);
 
     constructor() {

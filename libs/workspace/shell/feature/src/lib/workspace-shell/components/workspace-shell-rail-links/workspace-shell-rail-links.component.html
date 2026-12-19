@@ -1,4 +1,4 @@
-<nav class="rail-links">
+<nav class="rail-links" [attr.aria-label]="label()">
     @for (link of links(); track link.path.join('/')) {
         <a
             #railTooltip="matTooltip"

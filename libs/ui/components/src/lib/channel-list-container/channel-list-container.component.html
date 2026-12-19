@@ -1,3 +1,16 @@
+@if (
+    pageHeading() && !compact() && (channelsLoading() || !showChannelViews())
+) {
+    <!-- The skeleton and the empty state below have no title of their own. -->
+    <h1 class="visually-hidden">
+        {{
+            (activeView() === 'groups'
+                ? 'CHANNELS.GROUPS'
+                : 'CHANNELS.ALL_CHANNELS'
+            ) | translate
+        }}
+    </h1>
+}
 @if (channelsLoading()) {
     <app-channel-list-loading-state
         [view]="activeView()"
@@ -26,6 +39,7 @@
                 [channels]="allViewChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
+                [pageHeading]="pageHeading()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"
                 [progressTick]="progressTick()"
@@ -47,6 +61,7 @@
                 [groupedChannels]="groupedChannels()"
                 [searchTerm]="workspaceSearchTerm()"
                 [showHeader]="!compact()"
+                [pageHeading]="pageHeading()"
                 [compact]="compact()"
                 [channelEpgMap]="channelEpgMap()"
                 [channelIconMap]="channelIconMap()"

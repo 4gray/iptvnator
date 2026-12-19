@@ -12,16 +12,22 @@ import type {
 import { recoverLegacyProfile } from '../../services/legacy-profile-recovery';
 import { databaseWorkerClient } from '../../services/database-worker-client';
 import {
+    handleBridgeWorkerRequest,
     handleWorkerRequest,
     requestWorkerWithEvents,
 } from './worker-events.utils';
+import { createLogger } from '@iptvnator/shared/logging';
+import { handleBridgeInvoke } from '../bridge-invoke-handler';
 
-ipcMain.handle('DB_RECOVER_LEGACY_PLAYLISTS', () => recoverLegacyProfile());
-handleWorkerRequest(
-    'DB_MIGRATE_APP_PLAYLISTS',
-    (playlists: Record<string, unknown>[]) => ({ playlists })
+const logger = createLogger('Database');
+
+handleBridgeInvoke(ipcMain, 'dbRecoverLegacyPlaylists', () =>
+    recoverLegacyProfile()
 );
-handleWorkerRequest(
+handleBridgeWorkerRequest('DB_MIGRATE_APP_PLAYLISTS', (playlists) => ({
+    playlists,
+}));
+handleBridgeWorkerRequest(
     'DB_CREATE_PLAYLIST',
     (playlist: Record<string, unknown>) => playlist
 );
@@ -29,30 +35,37 @@ handleWorkerRequest(
     'DB_UPSERT_APP_PLAYLIST',
     (playlist: Record<string, unknown>) => playlist
 );
-handleWorkerRequest(
-    'DB_UPSERT_APP_PLAYLISTS',
-    (playlists: Record<string, unknown>[]) => playlists
-);
+handleBridgeWorkerRequest('DB_UPSERT_APP_PLAYLISTS', (playlists) => playlists);
 handleWorkerRequest(
     'DB_MUTATE_M3U_FAVORITES',
     (playlistId: string, mutation: unknown) => ({ playlistId, mutation })
 );
-handleWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
+handleWorkerRequest(
+    'DB_TOUCH_M3U_HISTORY',
+    (playlistId: string, item: unknown) => ({ playlistId, item })
+);
+handleWorkerRequest('DB_GET_M3U_DOCUMENT_META', (playlistId: string) => ({
+    playlistId,
+}));
+handleWorkerRequest('DB_SAVE_M3U_DOCUMENT_META', (playlist: unknown) => ({
+    playlist,
+}));
+handleBridgeWorkerRequest('DB_GET_APP_PLAYLISTS', () => ({}));
 handleWorkerRequest('DB_GET_STANDALONE_SOURCES', () => ({}));
-handleWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
+handleBridgeWorkerRequest('DB_GET_APP_PLAYLIST_METAS', () => ({}));
 handleWorkerRequest('DB_GET_APP_PLAYLIST', (playlistId: string) => ({
     playlistId,
 }));
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_GET_APP_PLAYLIST_FAVORITE_CHANNELS',
     (playlistId: string) => ({
         playlistId,
     })
 );
-handleWorkerRequest('DB_GET_PLAYLIST', (playlistId: string) => ({
+handleBridgeWorkerRequest('DB_GET_PLAYLIST', (playlistId: string) => ({
     playlistId,
 }));
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_SET_PLAYLIST_SERVER_TIMEZONE',
     (
         playlistId: string,
@@ -81,8 +94,8 @@ handleWorkerRequest(
         ...(condition === undefined ? {} : { condition }),
     })
 );
-handleWorkerRequest('DB_GET_APP_STATE', (key: string) => ({ key }));
-handleWorkerRequest(
+handleBridgeWorkerRequest('DB_GET_APP_STATE', (key: string) => ({ key }));
+handleBridgeWorkerRequest(
     'DB_CHECK_XTREAM_CATALOG_CONNECTION',
     (condition: XtreamCatalogStateCondition) => ({ condition })
 );
@@ -103,8 +116,9 @@ handleWorkerRequest(
     }
 );
 
-ipcMain.handle(
-    'DB_DELETE_PLAYLIST',
+handleBridgeInvoke(
+    ipcMain,
+    'dbDeletePlaylist',
     async (event, playlistId: string, operationId?: string) => {
         try {
             return await requestWorkerWithEvents(event, 'DB_DELETE_PLAYLIST', {
@@ -112,14 +126,15 @@ ipcMain.handle(
                 operationId,
             });
         } catch (error) {
-            console.error('Error handling DB_DELETE_PLAYLIST:', error);
+            logger.error('Error handling DB_DELETE_PLAYLIST:', error);
             throw error;
         }
     }
 );
 
-ipcMain.handle(
-    'DB_DELETE_ALL_PLAYLISTS',
+handleBridgeInvoke(
+    ipcMain,
+    'dbDeleteAllPlaylists',
     async (event, operationId?: string) => {
         try {
             return await requestWorkerWithEvents(
@@ -128,17 +143,21 @@ ipcMain.handle(
                 { operationId }
             );
         } catch (error) {
-            console.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
+            logger.error('Error handling DB_DELETE_ALL_PLAYLISTS:', error);
             throw error;
         }
     }
 );
 
-ipcMain.handle('DB_CANCEL_OPERATION', async (_event, operationId: string) => {
-    try {
-        return await databaseWorkerClient.cancel(operationId);
-    } catch (error) {
-        console.error('Error handling DB_CANCEL_OPERATION:', error);
-        throw error;
+handleBridgeInvoke(
+    ipcMain,
+    'dbCancelOperation',
+    async (_event, operationId: string) => {
+        try {
+            return await databaseWorkerClient.cancel(operationId);
+        } catch (error) {
+            logger.error('Error handling DB_CANCEL_OPERATION:', error);
+            throw error;
+        }
     }
-});
+);

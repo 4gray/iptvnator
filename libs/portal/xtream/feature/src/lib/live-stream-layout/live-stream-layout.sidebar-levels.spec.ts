@@ -1,4 +1,7 @@
-import { EpgArchiveDownloadService } from '@iptvnator/ui/epg';
+import {
+    EpgArchiveDownloadService,
+    LiveEpgPanelComponent,
+} from '@iptvnator/ui/epg';
 import { EpgArchiveCopyService } from '@iptvnator/ui/epg';
 import {
     Component,
@@ -8,11 +11,12 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import {
     LIVE_CATEGORIES_POPOVER,
     LiveLayoutSidebarStateService,
@@ -25,11 +29,10 @@ import {
 } from '@iptvnator/portal/shared/ui';
 import {
     FavoritesService,
-    XtreamStore,
     XtreamUrlService,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
-import { EpgListViewComponent, EpgTimelineComponent } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { PortalChannelsListComponent } from '../portal-channels-list/portal-channels-list.component';
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
@@ -52,6 +55,8 @@ class StubPortalChannelsListComponent {
     readonly sortMode = input('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     readonly filteredChannels = signal<unknown[]>([]);
@@ -129,11 +134,14 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         loadMoreContent: jest.fn(),
     };
 
+    const routeQuery = new BehaviorSubject(convertToParamMap({}));
+
     function query<T extends HTMLElement>(selector: string): T | null {
         return fixture.nativeElement.querySelector(selector);
     }
 
     beforeEach(async () => {
+        routeQuery.next(convertToParamMap({}));
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
         categoriesPopover.open.mockClear();
         categoriesPopover.close.mockClear();
@@ -163,7 +171,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                             data: {},
                             queryParamMap: convertToParamMap({}),
                         },
-                        queryParamMap: of(convertToParamMap({})),
+                        queryParamMap: routeQuery.asObservable(),
                     },
                 },
                 {
@@ -215,8 +223,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                 remove: {
                     imports: [
                         ChannelListHiddenStateComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
+                        LiveEpgPanelComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -383,6 +390,45 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         selectedCategoryId.set(1);
         fixture.detectChanges();
         expect(fixture.componentInstance.sidebarItemCount()).toBe(7);
+    });
+
+    it('says what a search left of the category and offers the way out when nothing matched', () => {
+        routeQuery.next(convertToParamMap({ q: 'xyzzy' }));
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        const count = () => query('.category-count')?.textContent?.trim();
+
+        const prompt = () => query('app-portal-empty-state');
+        // The list has not reported yet: the plain total, the usual prompt.
+        expect(count()).toBe('7');
+        expect(prompt()).not.toBeNull();
+
+        component.listedChannelCount.set(0);
+        fixture.detectChanges();
+        expect(count()).toBe('CHANNELS.COUNT_OF_TOTAL');
+        // The list carries the message and the way out; the content area
+        // no longer asks for a channel there is none of.
+        const list = fixture.debugElement.query(
+            By.directive(StubPortalChannelsListComponent)
+        ).componentInstance as StubPortalChannelsListComponent;
+        expect(list.searchClearable()).toBe(true);
+        expect(prompt()).toBeNull();
+
+        list.clearSearchRequested.emit();
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({
+                queryParams: { q: null },
+                queryParamsHandling: 'merge',
+            })
+        );
+
+        // Search gone: the total and the select prompt are back.
+        routeQuery.next(convertToParamMap({}));
+        component.listedChannelCount.set(7);
+        fixture.detectChanges();
+        expect(count()).toBe('7');
+        expect(prompt()).not.toBeNull();
     });
 
     it('turns the heading into a category dropdown that opens the shell popover', () => {

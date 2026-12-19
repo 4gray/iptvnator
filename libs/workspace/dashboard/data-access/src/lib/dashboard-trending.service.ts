@@ -1,13 +1,16 @@
 import { computed, Injectable, inject, signal } from '@angular/core';
 import {
     CatalogTitleMatchService,
-    TmdbEnrichmentService,
     groupTitleMatchesByKey,
     pickTitleMatch,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
-import type { TmdbTrendingEntry } from '@iptvnator/services';
+import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';
 import { DashboardDataService } from './dashboard-data.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DashboardData');
 
 /** One trending card: TMDB entry + optional library match for navigation */
 export interface DashboardTrendingItem extends TmdbTrendingEntry {
@@ -90,7 +93,7 @@ export class DashboardTrendingService {
             this.loaded.set({ entries, matches });
             this.loadedKey = key;
         } catch (error) {
-            console.warn('Dashboard trending load failed:', error);
+            logger.warn('Dashboard trending load failed:', error);
         } finally {
             this.loading.set(false);
             // The call that noticed a change returned on the loading guard.

@@ -2,11 +2,12 @@
     "name": "@iptvnator/shared/interfaces",
     "version": "0.0.1",
     "private": true,
+    "sideEffects": false,
     "type": "commonjs",
     "main": "./src/index.js",
     "types": "./src/index.d.ts",
     "dependencies": {
-        "@noble/hashes": "2.3.0",
+        "@noble/hashes": "2.5.0",
         "ngx-indexed-db": "22.0.0",
         "tslib": "^2.3.0"
     }

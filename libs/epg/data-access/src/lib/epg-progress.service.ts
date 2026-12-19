@@ -13,6 +13,9 @@ import {
     EpgImportProgress,
     EpgRuntimeBridgeService,
 } from './epg-runtime-bridge.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 @Injectable({ providedIn: 'root' })
 export class EpgProgressService {
@@ -97,7 +100,7 @@ export class EpgProgressService {
                 ? this.epgBridge.cancelFetch(url)
                 : this.epgBridge.cancelFetch(url, progress.importId));
         } catch (error) {
-            console.error('Failed to cancel EPG import:', error);
+            logger.error('Failed to cancel EPG import:', error);
             this.notifications?.error('EPG.ERROR');
         } finally {
             this.cancellingKeys.update((current) => {

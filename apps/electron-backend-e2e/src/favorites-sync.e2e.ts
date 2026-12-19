@@ -21,6 +21,7 @@ import {
     openGlobalFavorites,
     switchUnifiedCollectionContent,
     contentCardByTitle,
+    removeCollectionCard,
     clearCurrentUnifiedCollection,
 } from './electron-test-fixtures';
 import { applyTheme } from './theme-contrast';
@@ -62,7 +63,7 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
         .locator('.content-card__activation, app-grid-list mat-card')
         .first();
     await expect(card).toBeVisible();
-    const title = await card.getAttribute('aria-label');
+    const title = (await card.locator('.title, h3').innerText()).trim();
     await card.click();
     await expect(
         page
@@ -658,9 +659,7 @@ for (const provider of ['xtream', 'stalker'] as const)
                     'Synthetic local unlinked favorite'
                 );
                 await expect(card).toBeVisible();
-                await card
-                    .getByRole('button', { name: /remove from favorites/i })
-                    .click();
+                await removeCollectionCard(card);
                 await expect(card).toHaveCount(0);
                 expect(
                     await native.evaluate(
@@ -975,7 +974,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                         (
                             await page
                                 .getByTestId('favorites-sync-settings')
-                                .locator('h3')
+                                .locator('h2')
                                 .boundingBox()
                         )?.x ?? -1
                 )

@@ -8,6 +8,9 @@ import {
     writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Downloads');
 
 /**
  * App-owned offline artwork for completed downloads. Files live in one flat
@@ -199,7 +202,7 @@ export class DownloadArtworkStore {
             return true;
         } catch (error) {
             if (isMissing(error)) return true;
-            console.warn('[Downloads] Could not remove cached artwork');
+            logger.warn('Could not remove cached artwork');
             return false;
         }
     }

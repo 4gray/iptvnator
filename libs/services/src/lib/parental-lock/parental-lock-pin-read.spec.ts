@@ -44,6 +44,7 @@ describe('applyParentalLockPinRead', () => {
         expect(pinUnreadable()).toBe(true);
         expect(pinHash()).toBe('old');
         expect(error).toHaveBeenCalledWith(
+            '[Parental lock]',
             'The parental lock PIN could not be read.'
         );
         error.mockRestore();

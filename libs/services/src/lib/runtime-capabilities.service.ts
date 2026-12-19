@@ -234,6 +234,23 @@ export class RuntimeCapabilitiesService {
         );
     }
 
+    get supportsM3uDocumentMeta(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uMetadataEnabled'] === true &&
+            this.hasElectronMethod('dbGetM3uDocumentMeta') &&
+            this.hasElectronMethod('dbSaveM3uDocumentMeta')
+        );
+    }
+
+    get supportsM3uHistoryMutations(): boolean {
+        return (
+            this.supportsSqlite &&
+            this.electronBridge?.['compactM3uHistoryEnabled'] === true &&
+            this.hasElectronMethod('dbTouchM3uHistory')
+        );
+    }
+
     get supportsSqlite(): boolean {
         return [
             'dbDeleteAllPlaylists',
@@ -330,6 +347,21 @@ export class RuntimeCapabilitiesService {
             'downloadsClearCompleted',
             'onDownloadsUpdate',
         ].every((methodName) => this.hasElectronMethod(methodName));
+    }
+
+    /** Settings → Storage: the desktop measures and cleans its own files. */
+    get supportsStorageUsage(): boolean {
+        return [
+            'storageGetUsage',
+            'storageCompactDatabase',
+            'storageClearImageCache',
+            'storageRevealDataDirectory',
+        ].every((methodName) => this.hasElectronMethod(methodName));
+    }
+
+    /** Settings → Storage may delete finished download files. */
+    get supportsDeletingDownloadFiles(): boolean {
+        return this.hasElectronMethod('downloadsDeleteWithFile');
     }
 
     // Deliberately separate from supportsDownloads: that allowlist is

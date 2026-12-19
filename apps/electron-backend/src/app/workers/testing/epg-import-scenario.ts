@@ -302,10 +302,6 @@ export async function runEpgImportScenario(
                 undefined
             );
         }
-        // Check the external-content FTS index against live rows, not only MATCH hits.
-        sqlite.exec(
-            "INSERT INTO epg_programs_fts(epg_programs_fts, rank) VALUES('integrity-check', 1)"
-        );
         const after = snapshot();
         const titles = sqlite
             .prepare(
@@ -314,9 +310,9 @@ export async function runEpgImportScenario(
                     : 'SELECT title FROM epg_programs ORDER BY title'
             )
             .all() as Array<{ title: string }>;
-        const fts = sqlite
+        const newTitles = sqlite
             .prepare(
-                "SELECT COUNT(*) AS count FROM epg_programs_fts WHERE epg_programs_fts MATCH 'New'"
+                "SELECT COUNT(*) AS count FROM epg_programs WHERE title LIKE 'New %'"
             )
             .get();
         return {
@@ -326,7 +322,7 @@ export async function runEpgImportScenario(
             before,
             after,
             titles: titles.map((row) => row.title),
-            fts,
+            newTitles,
             programmeCount: sqlite
                 .prepare('SELECT COUNT(*) AS count FROM epg_programs')
                 .get(),

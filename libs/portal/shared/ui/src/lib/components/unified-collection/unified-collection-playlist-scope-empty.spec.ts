@@ -7,11 +7,8 @@ import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { DialogService } from '@iptvnator/ui/components';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
-import {
-    ScopeToggleService,
-    WorkspaceViewCommandService,
-} from '@iptvnator/portal/shared/util';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { WorkspaceViewCommandService } from '@iptvnator/portal/shared/util';
 import {
     FavoriteChannelFoldersService,
     UnifiedFavoritesDataService,
@@ -26,9 +23,7 @@ import { UnifiedLiveTabComponent } from './unified-live-tab.component';
 
 @Component({
     selector: 'app-unified-live-tab',
-    template: `
-        <ng-content select="[unifiedLiveEmpty]" />
-    `,
+    template: ` <ng-content select="[unifiedLiveEmpty]" /> `,
 })
 class StubLiveTabComponent {
     readonly items = input<unknown>();
@@ -56,8 +51,10 @@ describe('collection playlist-scope empty state', () => {
         removeFavorite: jest.fn(),
     };
     let fixture: ComponentFixture<UnifiedCollectionPageComponent>;
+    const collectionScope = signal<'switch' | 'all'>('switch');
 
     beforeEach(async () => {
+        collectionScope.set('switch');
         favoritesData.getFavorites.mockReset().mockResolvedValue([]);
         favoritesData.removeFavorite.mockReset();
         const paramMap = convertToParamMap({ id: 'playlist-1' });
@@ -100,11 +97,8 @@ describe('collection playlist-scope empty state', () => {
                     },
                 },
                 {
-                    provide: ScopeToggleService,
-                    useValue: {
-                        getScope: () => signal('all'),
-                        setScope: jest.fn(),
-                    },
+                    provide: SettingsStore,
+                    useValue: { collectionScope },
                 },
                 {
                     provide: FavoriteChannelFoldersService,
@@ -256,6 +250,19 @@ describe('collection playlist-scope empty state', () => {
         fixture.nativeElement.remove();
     });
 
+    it('shows every source and no switch when Settings says always all', async () => {
+        collectionScope.set('all');
+        await render();
+
+        expect(favoritesData.getFavorites).toHaveBeenLastCalledWith(
+            'all',
+            expect.anything(),
+            'm3u'
+        );
+        expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
+        expect(fixture.nativeElement.querySelector('.scope-toggle')).toBeNull();
+    });
+
     it('shows it inside the live tab on folder-enabled Favorites, keeping the header', async () => {
         fixture.componentRef.setInput('enableFavoriteFolders', true);
         await render();
@@ -303,9 +310,7 @@ describe('collection playlist-scope empty state', () => {
         expect(fixture.debugElement.query(By.css(EMPTY_STATE))).toBeNull();
         expect(
             document.activeElement
-                ?.closest(
-                    '.collection-header .scope-toggle mat-button-toggle'
-                )
+                ?.closest('.collection-header .scope-toggle mat-button-toggle')
                 ?.getAttribute('value')
         ).toBe('all');
         fixture.nativeElement.remove();

@@ -30,8 +30,8 @@ import {
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { SearchFilters } from '@iptvnator/portal/xtream/data-access';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { SearchFilters } from '@iptvnator/portal/xtream/data-access/store';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     ContentType,
     XtreamSearchResultItem,
@@ -341,6 +341,15 @@ export class SearchResultsComponent implements AfterViewInit {
         if (this.searchTerm().length >= this.minSearchLength) {
             this.executeSearch();
         }
+    }
+
+    /** The empty state's way out: search the types switched off as well. */
+    searchAllTypes(): void {
+        const off = this.filterConfig.filter(({ key }) => !this.filters()[key]);
+        for (const { key } of off.slice(1)) {
+            this.xtreamStore.updateSearchFilter(key, true);
+        }
+        if (off[0]) this.updateFilter(off[0].key, true);
     }
 
     /**

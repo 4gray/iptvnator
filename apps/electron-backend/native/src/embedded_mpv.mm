@@ -191,6 +191,11 @@ struct Session {
     std::atomic<bool> running{false};
     std::atomic<bool> renderScheduled{false};
     std::atomic<bool> renderNeeded{false};
+    // Whether anything displays the view. While false, frames are consumed
+    // without drawing; the renderer reports it through setRenderVisible.
+    std::atomic<bool> renderVisible{true};
+    // The view still shows the frame from before it was hidden.
+    std::atomic<bool> redrawPending{false};
     std::atomic<uint64_t> renderedFrameCount{0};
     std::atomic<uint64_t> skippedFrameCount{0};
     std::atomic<uint64_t> totalRenderNanoseconds{0};
@@ -584,11 +589,33 @@ void destroySession(const std::shared_ptr<Session>& session)
     });
 }
 
+// A hidden window shows nothing. mpv still advances and times the frame, so
+// playback and audio continue, but nothing is drawn or presented. The OpenGL
+// caller holds the session's context.
+void consumeHiddenFrame(const std::shared_ptr<Session>& session)
+{
+    int skip = 1;
+    mpv_render_param params[] = {
+        { MPV_RENDER_PARAM_SKIP_RENDERING, &skip },
+        { MPV_RENDER_PARAM_INVALID, nullptr },
+    };
+    mpv_render_context_render(session->renderContext, params);
+    mpv_render_context_report_swap(session->renderContext);
+    session->skippedFrameCount.fetch_add(1);
+}
+
 void renderSoftwareFrame(const std::shared_ptr<Session>& session)
 {
     if (!session || !session->renderContext) {
         return;
     }
+
+    if (!session->renderVisible.load()) {
+        consumeHiddenFrame(session);
+        return;
+    }
+    // Every software render draws the current frame, a show's redraw included.
+    session->redrawPending.store(false);
 
     const auto startedAt = std::chrono::steady_clock::now();
     int widthPixels = 0;
@@ -709,10 +736,32 @@ void renderOpenGLFrame(const std::shared_ptr<Session>& session)
 
     const uint64_t updateFlags =
         mpv_render_context_update(session->renderContext);
-    if ((updateFlags & MPV_RENDER_UPDATE_FRAME) == 0) {
+    const bool hasNewFrame = (updateFlags & MPV_RENDER_UPDATE_FRAME) != 0;
+    if (!session->renderVisible.load()) {
+        if (hasNewFrame) {
+            consumeHiddenFrame(session);
+        } else {
+            session->skippedFrameCount.fetch_add(1);
+        }
+        CGLUnlockContext(cglContext);
+        return;
+    }
+
+    // On show, draw the current frame even while paused: the view still
+    // holds the one from before it was hidden.
+    const bool redraw = session->redrawPending.exchange(false);
+    if (!hasNewFrame && !redraw) {
         CGLUnlockContext(cglContext);
         session->skippedFrameCount.fetch_add(1);
         return;
+    }
+
+    if (redraw && !hasNewFrame && isEmbeddedMpvTraceEnabled()) {
+        fprintf(
+            stderr,
+            "[embedded-mpv][%s][trace] redraw-on-show\n",
+            session->id.c_str()
+        );
     }
 
     glViewport(0, 0, widthPixels, heightPixels);
@@ -784,6 +833,12 @@ void scheduleRender(const std::shared_ptr<Session>& session)
     dispatch_async(session->renderQueue, ^{
       renderSessionFrame(sessionCopy);
       sessionCopy->renderScheduled.store(false);
+      // A show that arrived while this render ran had its request dropped
+      // above; a paused session sends no new frame to retry it.
+      if (sessionCopy->redrawPending.load() &&
+          sessionCopy->renderVisible.load()) {
+          requestRender(sessionCopy);
+      }
     });
 }
 
@@ -2282,6 +2337,23 @@ Napi::Value SetBounds(const Napi::CallbackInfo& info)
     return env.Undefined();
 }
 
+Napi::Value SetRenderVisible(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsBoolean()) {
+        throw Napi::TypeError::New(env, "Expected session id and visible flag.");
+    }
+
+    const auto session =
+        getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const bool visible = info[1].As<Napi::Boolean>().Value();
+    if (session->renderVisible.exchange(visible) != visible && visible) {
+        session->redrawPending.store(true);
+        requestRender(session);
+    }
+    return env.Undefined();
+}
+
 Napi::Value SetPaused(const Napi::CallbackInfo& info)
 {
     Napi::Env env = info.Env();
@@ -2591,6 +2663,35 @@ Napi::Value SetVideoFit(const Napi::CallbackInfo& info)
     const int aspectResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "keepaspect", MPV_FORMAT_FLAG, &keepaspect);
     const int scanResult = mpv_set_property_async(session->handle, nextAsyncRequestId(), "panscan", MPV_FORMAT_DOUBLE, &panscan);
     if (aspectResult < 0 || scanResult < 0) throw Napi::Error::New(env, "Could not set video fit.");
+    return env.Undefined();
+}
+
+// Picture adjustments (mpv video equalizer); see the Windows/Linux addon.
+// The render API applies them in the libmpv renderer like `vo=gpu` does.
+Napi::Value SetPictureAdjustments(const Napi::CallbackInfo& info)
+{
+    Napi::Env env = info.Env();
+    if (info.Length() < 2 || !info[0].IsString() || !info[1].IsObject()) {
+        throw Napi::TypeError::New(env, "Expected session id and picture adjustments.");
+    }
+    const auto session = getSessionOrThrow(env, info[0].As<Napi::String>().Utf8Value());
+    const Napi::Object values = info[1].As<Napi::Object>();
+    static const char* const kKeys[] = {"brightness", "contrast", "saturation", "gamma", "hue"};
+    for (const char* key : kKeys) {
+        const Napi::Value raw = values.Get(key);
+        if (!raw.IsNumber()) continue;
+        const double number = raw.As<Napi::Number>().DoubleValue();
+        if (!std::isfinite(number)) continue;
+        const std::string value = std::to_string(
+            static_cast<int>(std::lround(std::clamp(number, -100.0, 100.0))));
+        const char* valueText = value.c_str();
+        const int result = mpv_set_property_async(
+            session->handle, nextAsyncRequestId(), key, MPV_FORMAT_STRING,
+            const_cast<char**>(&valueText));
+        if (result < 0) {
+            throw Napi::Error::New(env, mpv_error_string(result));
+        }
+    }
     return env.Undefined();
 }
 
@@ -3036,6 +3137,10 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("loadPlayback", Napi::Function::New(env, LoadPlayback));
     exports.Set("setBounds", Napi::Function::New(env, SetBounds));
     exports.Set("setPaused", Napi::Function::New(env, SetPaused));
+    exports.Set(
+        "setRenderVisible",
+        Napi::Function::New(env, SetRenderVisible)
+    );
     exports.Set("seek", Napi::Function::New(env, Seek));
     exports.Set("seekBy", Napi::Function::New(env, SeekBy));
     exports.Set("setVolume", Napi::Function::New(env, SetVolume));
@@ -3047,6 +3152,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("setSpeed", Napi::Function::New(env, SetSpeed));
     exports.Set("setAspect", Napi::Function::New(env, SetAspect));
     exports.Set("setVideoFit", Napi::Function::New(env, SetVideoFit));
+    exports.Set("setPictureAdjustments", Napi::Function::New(env, SetPictureAdjustments));
     exports.Set("startRecording", Napi::Function::New(env, StartRecording));
     exports.Set("stopRecording", Napi::Function::New(env, StopRecording));
     exports.Set(

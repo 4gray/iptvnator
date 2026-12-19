@@ -14,9 +14,9 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     StalkerItvChannel,
-    StalkerStore,
     normalizeStalkerEntityId,
 } from '@iptvnator/portal/stalker/data-access';
+import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 
 type SelectionContext = Signal<string> | 'preserve' | undefined;
 interface LiveNavigationOptions {

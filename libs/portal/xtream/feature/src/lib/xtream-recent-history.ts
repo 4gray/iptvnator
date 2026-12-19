@@ -12,8 +12,8 @@ import {
     xtreamDetailContentMetadata,
     loadXtreamRecentOperations,
     XTREAM_DATA_SOURCE,
-    XtreamStore,
 } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 
 export interface XtreamRecentItemRequest {
     readonly xtreamId: number | string;

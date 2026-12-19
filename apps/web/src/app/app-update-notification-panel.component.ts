@@ -16,6 +16,20 @@ import { PwaUpdateNotificationComponent } from './pwa-update-notification.compon
 import { shouldEnableServiceWorker } from './services/runtime-config';
 
 /**
+ * The release whose card the user closed. Kept across launches so a closed
+ * card stays away until a newer release is out (#2547).
+ */
+export const DISMISSED_APP_UPDATE_VERSION_KEY = 'appUpdateDismissedVersion';
+
+function readDismissedVersion(): string | null {
+    try {
+        return localStorage.getItem(DISMISSED_APP_UPDATE_VERSION_KEY);
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Follows the main process's update status and shows the notification card
  * once an update is available. The panel is mounted on every launch, so the
  * card and its Material buttons, icons and dialog load with the first
@@ -65,7 +79,7 @@ export class AppUpdateNotificationPanelComponent implements OnInit, OnDestroy {
     private unsubscribeStatus: (() => void) | null = null;
 
     readonly status = signal<ElectronBridgeAppUpdateStatus | null>(null);
-    readonly dismissedVersion = signal<string | null>(null);
+    readonly dismissedVersion = signal<string | null>(readDismissedVersion());
     readonly isVisible = computed(() => {
         const status = this.status();
 
@@ -111,6 +125,14 @@ export class AppUpdateNotificationPanelComponent implements OnInit, OnDestroy {
     }
 
     dismiss(): void {
-        this.dismissedVersion.set(this.status()?.latestVersion ?? null);
+        const version = this.status()?.latestVersion ?? null;
+        this.dismissedVersion.set(version);
+        try {
+            if (version) {
+                localStorage.setItem(DISMISSED_APP_UPDATE_VERSION_KEY, version);
+            }
+        } catch {
+            // Storage unavailable: the card stays closed for this session only.
+        }
     }
 }

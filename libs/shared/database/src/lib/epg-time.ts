@@ -107,6 +107,16 @@ export function registerEpgTimestampFunction(db: Database): void {
     });
 }
 
+/**
+ * Unicode-aware lower-casing for channel ids and names; SQLite's LOWER folds
+ * ASCII only. Every connection that resolves EPG channel candidates needs it.
+ */
+export function registerEpgChannelKeyFoldFunction(db: Database): void {
+    db.function('epg_fold_channel_key', { deterministic: true }, (value) =>
+        typeof value === 'string' ? value.toLowerCase() : null
+    );
+}
+
 export function epgSqlIsIsoDateTime<T>(
     template: (parts: TemplateStringsArray, ...values: T[]) => T,
     timestamp: T

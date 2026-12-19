@@ -42,6 +42,7 @@ import {
     createXtreamMeasuredTransformResponse,
 } from './xtream-performance';
 import { cancelXtreamSessionRequests } from './xtream-session-cancellation';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 export default class XtreamEvents {
     static bootstrapXtreamEvents(): Electron.IpcMain {
@@ -349,8 +350,9 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle(
-    XTREAM_CANCEL_SESSION,
+handleBridgeInvoke(
+    ipcMain,
+    'xtreamCancelSession',
     async (
         _event,
         sessionId: string

@@ -1,6 +1,7 @@
 import {
     DB_WORKER_OPERATIONS,
     DbOperationEvent,
+    MAIN_DISPATCHED_DB_WORKER_OPERATIONS,
 } from '../../workers/database-worker.types';
 import {
     operationId,
@@ -89,6 +90,10 @@ function getLastWorkerRequestCall(): unknown[] {
         mockWorkerRequest.mock.calls.length - 1
     ];
 }
+
+const rendererOperations = DB_WORKER_OPERATIONS.filter(
+    (operation) => !MAIN_DISPATCHED_DB_WORKER_OPERATIONS.includes(operation)
+);
 
 describe('database worker IPC contract', () => {
     it('flushes parked DOM recovery before native catalog deletion', async () => {
@@ -210,7 +215,7 @@ describe('database worker IPC contract', () => {
             )
             .sort();
 
-        expect(registeredDbChannels).toEqual([...DB_WORKER_OPERATIONS].sort());
+        expect(registeredDbChannels).toEqual([...rendererOperations].sort());
         expect(mockRegisteredHandlers.has('DB_CANCEL_OPERATION')).toBe(true);
         expect(mockRegisteredHandlers.has('DB_RECOVER_LEGACY_PLAYLISTS')).toBe(
             true
@@ -284,7 +289,7 @@ describe('database worker IPC contract', () => {
     it('covers every worker operation in the payload contract cases', () => {
         expect(
             new Set(workerIpcContractCases.map(({ operation }) => operation))
-        ).toEqual(new Set(DB_WORKER_OPERATIONS));
+        ).toEqual(new Set(rendererOperations));
     });
 
     it('forwards request-scoped worker events only while the renderer exists', async () => {
@@ -332,5 +337,52 @@ describe('database worker IPC contract', () => {
 
         expect(mockWorkerCancel).toHaveBeenCalledWith(operationId);
         expect(result).toEqual({ success: true });
+    });
+
+    it.each([
+        ['DB_DELETE_PLAYLIST', [playlistId, operationId]],
+        ['DB_DELETE_ALL_PLAYLISTS', [operationId]],
+        ['DB_DELETE_XTREAM_CONTENT', [playlistId, operationId]],
+        ['DB_RESTORE_XTREAM_USER_DATA', [playlistId, [], [], operationId]],
+        ['DB_SAVE_CONTENT', [playlistId, streams, 'movie', operationId]],
+    ])(
+        '%s logs a failed worker request under the Database scope and rethrows',
+        async (channel, args) => {
+            const consoleError = jest
+                .spyOn(console, 'error')
+                .mockImplementation(() => undefined);
+            mockWorkerRequest.mockRejectedValue(new Error('worker broke'));
+            try {
+                await expect(
+                    getHandler(channel)(createIpcEvent(), ...args)
+                ).rejects.toThrow('worker broke');
+                expect(consoleError).toHaveBeenCalledWith(
+                    '[Database]',
+                    `Error handling ${channel}:`,
+                    expect.objectContaining({ message: 'worker broke' })
+                );
+            } finally {
+                consoleError.mockRestore();
+            }
+        }
+    );
+
+    it('logs a failed cancellation under the Database scope and rethrows', async () => {
+        const consoleError = jest
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        mockWorkerCancel.mockRejectedValue(new Error('cancel broke'));
+        try {
+            await expect(
+                getHandler('DB_CANCEL_OPERATION')(createIpcEvent(), operationId)
+            ).rejects.toThrow('cancel broke');
+            expect(consoleError).toHaveBeenCalledWith(
+                '[Database]',
+                'Error handling DB_CANCEL_OPERATION:',
+                expect.objectContaining({ message: 'cancel broke' })
+            );
+        } finally {
+            consoleError.mockRestore();
+        }
     });
 });

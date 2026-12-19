@@ -5,56 +5,8 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { redactSensitiveData } from '@iptvnator/shared/logging';
 
-export interface Logger {
-    debug: (...args: unknown[]) => void;
-    info: (...args: unknown[]) => void;
-    warn: (...args: unknown[]) => void;
-    error: (...args: unknown[]) => void;
-}
-
-function isProductionBuild(): boolean {
-    const globalWithNgDevMode = globalThis as typeof globalThis & {
-        ngDevMode?: boolean;
-    };
-
-    return globalWithNgDevMode.ngDevMode === false;
-}
-
-export function createLogger(scope: string): Logger {
-    const prefix = `[${scope}]`;
-    const debugEnabled = !isProductionBuild();
-
-    return {
-        debug: (...args: unknown[]) => {
-            if (debugEnabled) {
-                console.debug(
-                    prefix,
-                    ...args.map((arg) => redactSensitiveData(arg))
-                );
-            }
-        },
-        info: (...args: unknown[]) => {
-            if (debugEnabled) {
-                console.info(
-                    prefix,
-                    ...args.map((arg) => redactSensitiveData(arg))
-                );
-            }
-        },
-        warn: (...args: unknown[]) => {
-            console.warn(
-                prefix,
-                ...args.map((arg) => redactSensitiveData(arg))
-            );
-        },
-        error: (...args: unknown[]) => {
-            console.error(
-                prefix,
-                ...args.map((arg) => redactSensitiveData(arg))
-            );
-        },
-    };
-}
+export { createLogger } from '@iptvnator/shared/logging';
+export type { Logger } from '@iptvnator/shared/logging';
 
 export interface PortalDebugRequestContext {
     requestId: string;
@@ -64,6 +16,14 @@ export interface PortalDebugRequestContext {
     request: unknown;
     startedAt: number;
     startedAtIso: string;
+}
+
+function isProductionBuild(): boolean {
+    const globalWithNgDevMode = globalThis as typeof globalThis & {
+        ngDevMode?: boolean;
+    };
+
+    return globalWithNgDevMode.ngDevMode === false;
 }
 
 let portalRequestSequence = 0;

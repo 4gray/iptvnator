@@ -113,6 +113,7 @@ export const content = sqliteTable(
         title: text('title').notNull(),
         rating: text('rating'),
         added: text('added'),
+        catalogAdded: integer('catalog_added'),
         posterUrl: text('poster_url'),
         backdropUrl: text('backdrop_url'),
         // Identity a detail view resolved for this item, so anything reading
@@ -128,20 +129,19 @@ export const content = sqliteTable(
         xtreamId: integer('xtream_id').notNull(),
         type: text('type', { enum: ['live', 'movie', 'series'] }).notNull(),
     },
-    (table) => ({
-        typeIdx: index('idx_content_type').on(table.type),
-        categoryIdx: index('idx_content_category').on(table.categoryId),
-        titleIdx: index('idx_content_title').on(table.title),
-        xtreamIdx: index('idx_content_xtream').on(table.xtreamId),
-        epgChannelIdx: index('idx_content_epg_channel').on(table.epgChannelId),
-        categoryTypeXtreamUnique: uniqueIndex(
-            'content_category_type_xtream_unique'
-        ).on(table.categoryId, table.type, table.xtreamId),
-        typeAddedIdx: index('idx_content_type_added').on(
+    (table) => [
+        index('idx_content_type').on(table.type),
+        index('idx_content_category').on(table.categoryId),
+        index('idx_content_title').on(table.title),
+        index('idx_content_xtream').on(table.xtreamId),
+        index('idx_content_epg_channel').on(table.epgChannelId),
+        uniqueIndex('content_category_type_xtream_unique').on(
+            table.categoryId,
             table.type,
-            table.added
+            table.xtreamId
         ),
-    })
+        index('idx_content_type_added').on(table.type, table.added),
+    ]
 );
 
 // Recently viewed table

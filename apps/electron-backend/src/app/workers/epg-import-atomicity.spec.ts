@@ -56,7 +56,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             if (scenario !== 'empty')
                 expect(result.progressEvents).toBeGreaterThan(0);
             expect(isDeepStrictEqual(result.after, result.before)).toBe(true);
-            expect(result.fts).toEqual({ count: 0 });
+            expect(result.newTitles).toEqual({ count: 0 });
         },
         30000
     );
@@ -87,7 +87,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
                 }),
             ])
         );
-        expect(result.fts).toEqual({ count: 1001 });
+        expect(result.newTitles).toEqual({ count: 1001 });
     }, 30000);
     it('prunes expired listings while keeping uncovered programmes on a channel-only refresh', () => {
         const result = runScenario('valid', 0);
@@ -98,7 +98,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             'Previous archive',
             'Previous programme',
         ]);
-        expect(result.fts).toEqual({ count: 0 });
+        expect(result.newTitles).toEqual({ count: 0 });
     }, 30000);
     it('persists current XMLTV aliases, removes stale source aliases, and isolates shared IDs', () => {
         const result = runScenario('aliases', 0);
@@ -137,10 +137,10 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             )
         ).not.toContain('');
     }, 30000);
-    it('indexes listings without a stop without overwriting a cached end', () => {
+    it('stores listings without a stop without overwriting a cached end', () => {
         const result = runScenario('start-only');
         expect(result.outcome).toBe('EPG_COMPLETE');
-        expect(result.fts).toEqual({ count: 1 });
+        expect(result.newTitles).toEqual({ count: 1 });
         expect(result.titles).toEqual([
             'After Fractional Point',
             'Compact Offset Archive',
@@ -226,7 +226,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         const result = runScenario('cancelled-publish');
         expect(result.outcome).toBe('CANCELLED');
         expect(isDeepStrictEqual(result.after, result.before)).toBe(true);
-        expect(result.fts).toEqual({ count: 0 });
+        expect(result.newTitles).toEqual({ count: 0 });
         expect(result.readDuringPublish).toEqual([
             { title: 'Expired archive' },
             { title: 'Other programme' },
@@ -241,7 +241,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
             true
         );
         expect(result.retryResult?.outcome).toBe('EPG_COMPLETE');
-        expect(result.fts).toEqual({ count: 1001 });
+        expect(result.newTitles).toEqual({ count: 1001 });
         expect(result.programmeCount).toEqual({ count: 1003 });
     }, 30000);
     it('imports 137,000 sparse programmes with a 64 MiB V8 old-generation limit', () => {
@@ -251,7 +251,7 @@ describe('atomic XMLTV import through the real Electron parser worker', () => {
         expect(result.metrics?.tempStore).toBe(1);
         expect(result.metrics?.stagedBytes).toBeGreaterThan(2 * 1024 * 1024);
         console.info('Large EPG publication metrics:', result.metrics);
-        expect(result.fts).toEqual({ count: 137000 });
+        expect(result.newTitles).toEqual({ count: 137000 });
         expect(result.titles).toEqual(['Other programme', 'Previous archive']);
         expect(result.commitProgressCounts.length).toBeGreaterThanOrEqual(13);
         expect(result.commitProgressCounts[0]).toBeGreaterThan(0);

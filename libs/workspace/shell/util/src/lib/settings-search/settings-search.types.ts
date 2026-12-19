@@ -24,6 +24,10 @@ export type SettingsSearchRequirement =
     | 'server-storage'
     /** Household profiles: a connected server supports them, whether they are off or on. */
     | 'profiles'
+    /** The desktop measures and cleans its own disk usage. */
+    | 'storage-usage'
+    /** The browser PWA or self-hosted web version, not the desktop app. */
+    | 'web-version'
     /** Household profiles are turned on. */
     | 'profiles-on';
 

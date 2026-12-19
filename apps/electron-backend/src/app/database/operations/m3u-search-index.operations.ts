@@ -1,0 +1,359 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import { M3U_SEARCH_INDEX_STATE } from '@iptvnator/shared/database';
+import type { Channel } from '@iptvnator/shared/interfaces';
+import type { AppDatabase } from '../database.types';
+import {
+    normalizeSearchMatchText,
+    scoreSearchTextMatch,
+} from './content-search.util';
+import {
+    buildM3uPayloadSearchSql,
+    M3U_PLAYLIST_TYPES,
+    type M3uPlaylistSearchRow,
+} from './m3u-global-search';
+import {
+    asStringArray,
+    buildScoredM3uGlobalSearchResults,
+    toM3uGlobalSearchResult,
+    type ScoredM3uGlobalSearchResult,
+} from './m3u-search-channels';
+import {
+    isM3uSearchIndexEnabled,
+    signalM3uSearchIndexWork,
+} from './m3u-search-index-signal';
+
+/**
+ * Global search over M3U channels through the channel index, in one SQL
+ * statement. Playlists with a ready index are searched there; the same
+ * statement returns every other M3U playlist, with its document when the
+ * document prefilter matches, and those are scored from the document as
+ * before the index existed. With the index switched off every playlist is
+ * read from its document. Results are the first `limit` matches in
+ * playlist order (name, id) and channel order, as the document scan
+ * returns them.
+ *
+ * The index holds each searched field folded by `normalizeSearchMatchText`,
+ * and a match needs every folded search token as a substring of one field,
+ * so a trigram query for the tokens of three characters or more can only
+ * return too much, never too little; the scorer decides. A term without
+ * such a token is matched with LIKE over the same fields.
+ */
+const TYPES = M3U_PLAYLIST_TYPES.map((type) => `'${type}'`).join(', ');
+const FIELDS = ['name', 'tvg_name', 'group_title'] as const;
+const MIN_TRIGRAM_TOKEN_LENGTH = 3;
+/**
+ * The hidden groups saved in `playlist_document_meta`, as the JSON object
+ * the document scan reads them from; NULL without a saved row. Only this
+ * field: the row also holds favorites and history, which can be large.
+ */
+const SAVED_HIDDEN_GROUPS = `CASE WHEN m.meta IS NOT NULL THEN json_object(
+    'hiddenGroupTitles',
+    json(COALESCE(json_extract(m.meta, '$.hiddenGroupTitles'), '[]'))) END`;
+const INDEXED = `pl.payload IS NULL AND EXISTS (
+    SELECT 1 FROM m3u_search_index i
+    WHERE i.playlist_id = pl.id AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready})`;
+
+interface IndexCondition {
+    text: string;
+    params: string[];
+}
+
+interface SearchRow {
+    kind: 0 | 1;
+    id: string;
+    name: string;
+    position: number | null;
+    data: string | null;
+    hidden: string | null;
+    meta: string | null;
+    /** Rank of an indexed playlist in (name, id) order. */
+    ord: number;
+    field_name: string | null;
+    field_tvg_name: string | null;
+    field_group_title: string | null;
+}
+
+interface PlaylistMatches {
+    id: string;
+    name: string;
+    /** With the channel's position in its playlist. */
+    matches: Array<[position: number, match: ScoredM3uGlobalSearchResult]>;
+    /** A playlist without an index: scored when its turn comes. */
+    document?: M3uPlaylistSearchRow;
+}
+
+function escapeLike(value: string): string {
+    return value.replace(/[%_\\]/g, '\\$&');
+}
+
+/** A superset of the rows the scorer accepts for `searchText`. */
+function buildIndexCondition(searchText: string): IndexCondition {
+    const tokens = searchText.split(' ');
+    const long = tokens.filter(
+        (token) => [...token].length >= MIN_TRIGRAM_TOKEN_LENGTH
+    );
+    if (long.length > 0) {
+        return {
+            text: 'f.m3u_search_fts MATCH ?',
+            params: [
+                long
+                    .map((token) => `"${token.replace(/"/g, '""')}"`)
+                    .join(' AND '),
+            ],
+        };
+    }
+    // No token a trigram can match. The scorer wants a field to start
+    // with a first token of up to two UTF-16 units, or to contain the whole
+    // term as a run of words; a longer first token (two characters outside
+    // the BMP) only has to be contained.
+    const prefix =
+        tokens[0].length <= 2
+            ? `${escapeLike(tokens[0])}%`
+            : `%${escapeLike(tokens[0])}%`;
+    const phrase = `% ${escapeLike(searchText)} %`;
+    return {
+        text: `(${FIELDS.map(
+            (field) =>
+                `f.${field} LIKE ? ESCAPE '\\' OR (' ' || f.${field} || ' ') LIKE ? ESCAPE '\\'`
+        ).join(' OR ')})`,
+        params: FIELDS.flatMap(() => [prefix, phrase]),
+    };
+}
+
+function scoreIndexedRow(row: SearchRow, searchTerm: string): number | null {
+    const scores = [row.field_name, row.field_tvg_name, row.field_group_title]
+        .map((value) => scoreSearchTextMatch(value ?? '', searchTerm))
+        .filter((score): score is number => score !== null);
+    return scores.length > 0 ? Math.min(...scores) : null;
+}
+
+/** `hidden` is the saved fields' object or the array copied at build time. */
+function hiddenGroupsOf(row: SearchRow): Set<string> {
+    try {
+        const parsed = JSON.parse(row.hidden ?? '[]') as unknown;
+        return new Set(
+            asStringArray(
+                Array.isArray(parsed)
+                    ? parsed
+                    : (parsed as { hiddenGroupTitles?: unknown })
+                          ?.hiddenGroupTitles
+            )
+        );
+    } catch {
+        return new Set();
+    }
+}
+
+/** One statement for both parts: documents of unindexed playlists, then index rows. */
+function iterateSearchRows(
+    db: AppDatabase,
+    searchTerm: string,
+    searchText: string,
+    useIndex: boolean
+): IterableIterator<SearchRow> {
+    const sqlite = (db as unknown as { $client: BetterSqlite3.Database })
+        .$client;
+    const document = 'COALESCE(pl.payload, pp.payload)';
+    const prefilter = buildM3uPayloadSearchSql(searchTerm, document);
+    const index = buildIndexCondition(searchText);
+    // Documents first: the index part can stop early once it has `limit`
+    // matches, and must not skip a playlist that has no index yet. The
+    // index part walks the indexed playlists in (name, id) order: the
+    // aggregate's ORDER BY fixes the array, `json_each` reads it front to
+    // back and CROSS JOIN keeps it the outer loop. A subquery with ORDER BY
+    // in its place is flattened by SQLite and loses the order.
+    const documents = `SELECT 1 AS kind, pl.id, pl.name, NULL AS position,
+                CASE WHEN ${prefilter.text} THEN ${document} END AS data,
+                NULL AS hidden,
+                CASE WHEN pl.payload IS NULL THEN ${SAVED_HIDDEN_GROUPS} END
+                    AS meta,
+                0 AS ord, NULL AS field_name, NULL AS field_tvg_name,
+                NULL AS field_group_title
+         FROM playlists pl
+         LEFT JOIN playlist_payloads pp ON pp.playlist_id = pl.id
+         LEFT JOIN playlist_document_meta m ON m.playlist_id = pl.id
+         WHERE pl.type IN (${TYPES}) AND ${document} IS NOT NULL`;
+    const statement = sqlite.prepare(
+        useIndex
+            ? `${documents} AND NOT (${INDEXED})
+         UNION ALL
+         SELECT 0, j.value ->> 0, j.value ->> 1, f.rowid, f.channel,
+                j.value ->> 4, NULL, j.key,
+                f.name, f.tvg_name, f.group_title
+         FROM json_each((
+                SELECT json_group_array(
+                           json_array(pl.id, pl.name, i.first_rowid,
+                                      i.last_rowid,
+                                      COALESCE(${SAVED_HIDDEN_GROUPS},
+                                               i.hidden_groups))
+                           ORDER BY pl.name, pl.id)
+                FROM playlists pl
+                JOIN m3u_search_index i ON i.playlist_id = pl.id
+                     AND i.state = ${M3U_SEARCH_INDEX_STATE.Ready}
+                LEFT JOIN playlist_document_meta m ON m.playlist_id = pl.id
+                WHERE pl.type IN (${TYPES}) AND pl.payload IS NULL)) j
+         CROSS JOIN m3u_search_fts f
+         WHERE ${index.text}
+           AND f.rowid BETWEEN j.value ->> 2 AND j.value ->> 3`
+            : documents
+    );
+    const params = useIndex
+        ? [...prefilter.params, ...index.params]
+        : prefilter.params;
+    return statement.iterate(...params) as IterableIterator<SearchRow>;
+}
+
+interface RowPosition {
+    ord: number;
+    position: number;
+}
+
+function isBefore(row: RowPosition, previous: RowPosition | null): boolean {
+    return (
+        previous !== null &&
+        (row.ord < previous.ord ||
+            (row.ord === previous.ord && row.position < previous.position))
+    );
+}
+
+interface CollectedMatches {
+    playlists: PlaylistMatches[];
+    indexedInOrder: boolean;
+    unindexed: boolean;
+}
+
+/** Groups the rows by playlist; stops at `limit` index matches read in order. */
+function collectSearchRows(
+    rows: IterableIterator<SearchRow>,
+    searchTerm: string,
+    excludeHidden: boolean,
+    limit: number
+): CollectedMatches {
+    const playlists = new Map<string, PlaylistMatches>();
+    const hidden = new Map<string, Set<string>>();
+    let indexedMatches = 0;
+    let indexedInOrder = true;
+    let previous: RowPosition | null = null;
+    let unindexed = false;
+    const groupOf = (row: SearchRow): PlaylistMatches => {
+        let group = playlists.get(row.id);
+        if (!group) {
+            group = { id: row.id, name: row.name, matches: [] };
+            playlists.set(row.id, group);
+        }
+        return group;
+    };
+
+    const isHidden = (row: SearchRow, channel: Channel): boolean => {
+        let groups = hidden.get(row.id);
+        if (!groups) {
+            groups = hiddenGroupsOf(row);
+            hidden.set(row.id, groups);
+        }
+        return groups.has(channel.group.title);
+    };
+
+    for (const row of rows) {
+        if (row.kind === 1) {
+            unindexed = true;
+            if (row.data !== null) {
+                groupOf(row).document = {
+                    id: row.id,
+                    name: row.name,
+                    payload: row.data,
+                    documentMeta: row.meta,
+                };
+            }
+            continue;
+        }
+        const position = row.position ?? 0;
+        const current = { ord: row.ord, position };
+        if (isBefore(current, previous)) {
+            indexedInOrder = false;
+        }
+        previous = current;
+        const score = scoreIndexedRow(row, searchTerm);
+        if (score === null) {
+            continue;
+        }
+        const channel = JSON.parse(row.data ?? 'null') as Channel | null;
+        if (!channel || (excludeHidden && isHidden(row, channel))) {
+            continue;
+        }
+        groupOf(row).matches.push([
+            position,
+            { result: toM3uGlobalSearchResult(row, channel), score },
+        ]);
+        indexedMatches += 1;
+        // Later rows belong to later channels, so none of them can be
+        // among the first `limit` matches.
+        if (indexedMatches >= limit && indexedInOrder) {
+            break;
+        }
+    }
+    return { playlists: [...playlists.values()], indexedInOrder, unindexed };
+}
+
+export function searchM3uChannels(
+    db: AppDatabase,
+    searchTerm: string,
+    excludeHidden: boolean,
+    limit: number
+): ScoredM3uGlobalSearchResult[] {
+    const searchText = normalizeSearchMatchText(searchTerm);
+    if (!searchText || limit <= 0) {
+        return [];
+    }
+    const useIndex = isM3uSearchIndexEnabled();
+    const { playlists, indexedInOrder, unindexed } = collectSearchRows(
+        iterateSearchRows(db, searchTerm, searchText, useIndex),
+        searchTerm,
+        excludeHidden,
+        limit
+    );
+    if (unindexed && useIndex) {
+        signalM3uSearchIndexWork();
+    }
+
+    const results: ScoredM3uGlobalSearchResult[] = [];
+    const ordered = playlists.sort(
+        (first, second) =>
+            compareText(first.name, second.name) ||
+            compareText(first.id, second.id)
+    );
+    for (const playlist of ordered) {
+        if (playlist.document) {
+            // Parsed in playlist order with what is left of the limit, so
+            // a full result never costs a later playlist's document.
+            results.push(
+                ...buildScoredM3uGlobalSearchResults(
+                    [playlist.document],
+                    searchTerm,
+                    excludeHidden,
+                    limit - results.length
+                )
+            );
+            if (results.length >= limit) {
+                return results;
+            }
+            continue;
+        }
+        const matches = indexedInOrder
+            ? playlist.matches
+            : [...playlist.matches].sort(
+                  (first, second) => first[0] - second[0]
+              );
+        for (const [, match] of matches) {
+            results.push(match);
+            if (results.length >= limit) {
+                return results;
+            }
+        }
+    }
+    return results;
+}
+
+/** SQLite's BINARY order (UTF-8 bytes), which the statement sorts by. */
+function compareText(first: string, second: string): number {
+    return Buffer.compare(Buffer.from(first), Buffer.from(second));
+}

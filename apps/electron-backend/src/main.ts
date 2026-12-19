@@ -10,12 +10,14 @@ import {
     isSqlStatementCountEnabled,
     isStartupTraceEnabled,
     performanceCounters,
+    trace,
     traceStartupPhase,
 } from './app/services/debug-trace';
 import { registerPerformanceCountersHandler } from './app/services/performance-counters';
 import { countMainProcessSqlStatements } from './app/services/main-sql-statement-count';
 import { readCompileCacheOutcome } from './app/services/compile-cache';
 import { applyElectronNetworkDefaults } from './app/util/network-defaults';
+import { disableDnsHttpsUpgrade } from './app/util/dns-https-upgrade';
 import {
     handleDownloadArtworkProtocol,
     registerDownloadArtworkScheme,
@@ -55,6 +57,9 @@ import {
     restoreHostedServer,
     stopHostedServerOnQuit,
 } from './app/services/hosted-server.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App');
 
 app.setName('iptvnator');
 // Custom schemes can only be granted privileges before `ready`.
@@ -70,9 +75,13 @@ countMainProcessSqlStatements(
 // Before the first portal, playlist or update request leaves this process.
 applyElectronNetworkDefaults((line) => {
     if (isStartupTraceEnabled()) {
-        console.log(`[IPTVnator Trace][startup] ${line}`);
+        trace('startup', line);
     }
 });
+
+// Keep http:// streams on http:// even when the host publishes a DNS HTTPS
+// record (Cloudflare-fronted panels without HTTPS answer 521, #1959).
+disableDnsHttpsUpgrade(app.commandLine);
 
 // Packaged Linux launchers force X11 via the .desktop entry
 // (electron-builder `executableArgs`), but direct binary/AppImage launches
@@ -179,7 +188,7 @@ export default class Main {
             // The window is open by now; without this a missing chunk would
             // only show up as an unhandled rejection with no context.
             onError: (error) => {
-                console.error(
+                logger.error(
                     'Deferred main-process startup failed; portal, EPG, database and download handlers are unavailable:',
                     error
                 );

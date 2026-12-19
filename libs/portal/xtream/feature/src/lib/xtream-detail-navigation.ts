@@ -6,16 +6,14 @@ import {
     workspacePortalCommands,
 } from '@iptvnator/portal/shared/util';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import {
-    XTREAM_DATA_SOURCE,
-    XtreamStore,
-} from '@iptvnator/portal/xtream/data-access';
+import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
 

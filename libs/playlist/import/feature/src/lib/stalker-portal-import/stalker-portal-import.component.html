@@ -73,6 +73,21 @@
                     id="serialNumber"
                     formControlName="serialNumber"
                 />
+                <button
+                    mat-icon-button
+                    matSuffix
+                    type="button"
+                    [disabled]="form.controls.macAddress.invalid || isLoading()"
+                    [attr.aria-label]="
+                        'HOME.STALKER_PORTAL.DERIVE_SERIAL_NUMBER' | translate
+                    "
+                    [title]="
+                        'HOME.STALKER_PORTAL.DERIVE_SERIAL_NUMBER' | translate
+                    "
+                    (click)="deriveSerialNumber()"
+                >
+                    <mat-icon>auto_fix_high</mat-icon>
+                </button>
                 <mat-hint>{{
                     'HOME.STALKER_PORTAL.SERIAL_NUMBER_HINT' | translate
                 }}</mat-hint>

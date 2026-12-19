@@ -85,7 +85,19 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             requires: ['profiles'],
             group: 'devices',
         },
-        { id: 'server', navLabelKey: 'SOURCE_SYNC.TITLE', icon: 'dns', group: 'data' },
+        {
+            id: 'server',
+            navLabelKey: 'SOURCE_SYNC.TITLE',
+            icon: 'dns',
+            group: 'data',
+        },
+        {
+            id: 'storage',
+            navLabelKey: 'SETTINGS.NAV_STORAGE',
+            icon: 'pie_chart',
+            requires: ['storage-usage'],
+            group: 'data',
+        },
         {
             id: 'backup',
             navLabelKey: 'SETTINGS.NAV_BACKUP',

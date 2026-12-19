@@ -742,8 +742,10 @@ PWA and Electron now use the [shared source library](#shared-source-library).
 Viewing activity is local by default; the separate
 [activity synchronization](#viewing-activity-synchronization) consent enables
 progress and watched marks. The existing user-state API remains compatible
-for explicit consumers. Do not re-enable automatic activity uploads by adding
-`provideServerStorage()` alongside source sync.
+for explicit consumers. The app-side provider set (`provideServerStorage()`)
+and its startup migration prompt and dialog were removed as unreachable
+code; do not bring back automatic activity uploads alongside source sync.
+The paragraphs below describe the removed bootstrap for historical context.
 
 `main.ts` probes `GET /v1/instance` before bootstrapping, and only when the
 deployment wrote a runtime `BACKEND_URL` into `window.__IPTVNATOR_CONFIG__`
@@ -759,7 +761,7 @@ an empty browser library. Until that reload it sends no writes
 is null for an unverified instance): the address may lead to another
 server or database by then, which the reload's probe finds out. An answer without server storage, or a 404 from
 an older backend, forgets it (`server-storage-start.ts`). Everything else of the
-client lives behind the `@iptvnator/services/server-storage` sub-entry, so
+client lives behind the `@iptvnator/shared/server-storage` sub-entry, so
 other builds never load it; `ServerStorageStatusService` and the token
 helpers stay in the main `@iptvnator/services` barrel because the rail,
 settings and guards read them in every build.
@@ -1280,7 +1282,7 @@ The implementation uses narrow entry points, outside the eager main barrels:
   session/reset rules and local transactions;
 - `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
   server state/idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+- `@iptvnator/shared/sync/activity`: client delivery, IndexedDB and Electron
   local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.
@@ -1397,6 +1399,17 @@ and retain the reducer's watched state.
 Refresh on focus/online and a visible-page five-second poll deliver changes;
 local invalidation refreshes open detail views and position caches, including
 Dashboard Continue Watching and the Stalker catalog.
+An idle poll is cheap by contract: each source's refresh compares the server
+listing with one local `entries` snapshot and reads or writes a record only
+when the server revision is ahead and no local intent is queued, and a delivery
+pass with nothing to send is silent. The client's `changed` callback, and with
+it the summary reload and local invalidation, therefore fires only when a
+refresh applied an entry (including one committed before a later page of the
+same pull failed), a delivery was attempted or a source was retired — never
+once per poll. Because a window no longer re-announces on every poll, the
+local invalidation is also posted on a same-origin `BroadcastChannel`, so
+sibling tabs sharing the store reload their views; a receiving tab dispatches
+it locally and never re-posts it.
 Consumers remove their listeners on destruction; catalog reads reject superseded
 responses and rows belonging to a cleared playlist.
 
@@ -1453,6 +1466,25 @@ operations also carry a local-only delivery lease owned by their originating
 client. Live holders renew it every five seconds; it expires after fifteen
 seconds without renewal. Each sender claims the queue head transactionally, and
 response handling checks the current lease rather than a request-time snapshot.
+A queue is bounded per playback: a new checkpoint replaces the trailing queued
+checkpoint of the same session, device, generation and consent generation
+instead of following it, because the server keeps only the last resume point.
+The queue head is never replaced (a delivery may hold it), a checkpoint that
+crossed the 90% watched threshold survives a later rewind, an intent under
+another window's live lease is left alone, and begin, reset, mark and import
+intents keep their place. Each client applies the same rule once to queues
+recorded before this bound existed, before its first delivery pass; that pass
+drops only checkpoints the rule would have replaced and a storage failure
+there retries on the next pass without reporting the server offline.
+Every operation advances the server revision by one, so a replaced checkpoint
+must not count: queueing keeps the optimistic local revision unchanged when it
+replaces one, and the one-time pass lowers that revision and the
+`expectedRevision` of each later queued command by the checkpoints dropped
+before it. A recorded queue whose revisions do not form that chain is left
+as it is.
+`localStorage['activity-sync:outbox-coalescing'] = 'off'` is the temporary
+rollback switch for both the replacement and the one-time pass; it is removed
+within two releases.
 Sibling tabs wait for live holders. Expired/released claims are recoverable, but
 never grant permission to rebase an offline intent. Disabling consent stops
 renewal and releases held claims; explicitly sending a parked generation drops
@@ -2250,7 +2282,7 @@ the worker at once, before the settings have loaded (the first catalog read is f
 It is never persisted and never mirrored into the settings or electron-conf. While it is
 on, Settings > Parental lock disables the switch with an explanation, replacing the PIN
 needs the current one (`setupPin` verifies it), and turning the lock off still needs the
-PIN. `ProfilesKidsLock` (`services/profiles-kids-lock.ts`) drives it: forced while the
+PIN. `ProfilesKidsLock` (`libs/workspace/runtime/data-access/src/lib/profiles-kids-lock.ts`) drives it: forced while the
 active profile is kids, or while the device cannot tell yet.
 
 **Slow start.** The device remembers per server instance that the last profile was kids

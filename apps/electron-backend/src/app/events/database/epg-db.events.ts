@@ -2,9 +2,11 @@ import { ipcMain } from 'electron';
 import type { ElectronBridgeEpgSearchProgram } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../../database/connection';
 import { epgSearchWorkerClient } from '../../services/database-worker-client';
+import { handleBridgeInvoke } from '../bridge-invoke-handler';
 
-ipcMain.handle(
-    'DB_SEARCH_EPG_PROGRAMS',
+handleBridgeInvoke(
+    ipcMain,
+    'searchEpgPrograms',
     async (_event, searchTerm: string, limit = 50) => {
         const term = searchTerm.trim();
         if (!term) return [];

@@ -7,7 +7,8 @@ export type XtreamCategorySortMode =
     | 'name-asc'
     | 'name-desc'
     | 'rating-desc'
-    | 'rating-asc';
+    | 'rating-asc'
+    | 'provider';
 
 /**
  * First render window of the infinite-scroll catalog grid. Growing the window
@@ -103,6 +104,7 @@ export interface XtreamSelectionCategory {
 export interface XtreamSelectionItem {
     readonly [key: string]: unknown;
     readonly added?: string;
+    readonly catalog_added?: number | null;
     readonly category_id?: string | number;
     readonly episodes?: unknown;
     readonly id?: string | number;

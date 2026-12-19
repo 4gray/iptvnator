@@ -1,4 +1,7 @@
 import { watchEmbeddedMpvSupport } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Settings');
 
 let embeddedMpvPrepareScheduled = false;
 
@@ -22,7 +25,7 @@ export function scheduleEmbeddedMpvPrepare(): void {
             })
             .catch((error) => {
                 embeddedMpvPrepareScheduled = false;
-                console.warn('Failed to prepare embedded MPV.', error);
+                logger.warn('Failed to prepare embedded MPV.', error);
             });
     };
     const idleWindow = window as typeof window & {
@@ -74,7 +77,7 @@ export function verifySavedEmbeddedMpvPlayer(
                 }
             },
             (error) => {
-                console.warn(
+                logger.warn(
                     'Failed to verify embedded MPV support; reverting to the default inline player.',
                     error
                 );

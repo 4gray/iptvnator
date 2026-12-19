@@ -1,7 +1,8 @@
 export * from './lib/account-info/account-info.interface';
 export * from './lib/data-sources';
 export * from './lib/services';
-export * from './lib/stores';
+// The store and its feature slices are `@iptvnator/portal/xtream/data-access/store`
+// (see the Stalker `store.ts` entry for why).
 export * from './lib/with-favorites.feature';
 export { withRecentItems } from './lib/with-recent-items';
 export * from './lib/content-metadata-backfill';

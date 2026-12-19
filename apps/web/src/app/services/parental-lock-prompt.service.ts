@@ -6,6 +6,9 @@ import {
     ParentalLockPromptRequest,
 } from '@iptvnator/services';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Parental lock');
 
 /**
  * Application implementation of the parental lock prompt: the shared PIN
@@ -34,7 +37,7 @@ export class AppParentalLockPromptService implements ParentalLockPrompt {
         } catch (error) {
             // A failed chunk load reads as a cancelled prompt: the gate it
             // guards stays closed.
-            console.error(
+            logger.error(
                 'The parental lock PIN dialog could not be loaded.',
                 error
             );

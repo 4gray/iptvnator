@@ -58,7 +58,6 @@ import {
     EpgItem,
     EpgProgram,
     epgProviderClockMs,
-    filterRecordingProgramsOverlap,
     playlistDisplayLabel,
     RecordingStartMetadata,
     RecordingStoppedEvent,
@@ -66,14 +65,9 @@ import {
     shortEpgWindowSize,
     StalkerPortalItem,
     toRecordingProgramSnapshot,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
-import {
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
-    EpgTimelineComponent,
-    getTodayEpgDateKey,
-    shiftEpgDateKey,
-} from '@iptvnator/ui/epg';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import {
     AudioPlayerComponent,
     ElectronStreamHeadersService,
@@ -91,28 +85,28 @@ import {
     LiveLayoutSidebarStateService,
     PORTAL_PLAYER,
     createLogger,
+    isLiveSidebarShortcut,
+    connectRemoteControl,
     getChannelZapDirection,
-    isTypingInInput,
-    LiveEpgPanelState,
-    persistLiveEpgPanelState,
-    REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
     FavoriteFolderDialogs,
     PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
-    ACTIVE_EPG_FALLBACK_SIZE,
     firstNonBlankStalkerIdText,
     StalkerFavoriteItem,
     StalkerItvChannel,
-    StalkerStore,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
 } from '@iptvnator/portal/stalker/data-access';
+import {
+    ACTIVE_EPG_FALLBACK_SIZE,
+    StalkerStore,
+} from '@iptvnator/portal/stalker/data-access/store';
 import {
     PanelSearchWindow,
     resolvePanelSearchScroll,
@@ -171,8 +165,7 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         AudioPlayerComponent,
         ChannelListItemComponent,
         ChannelListSkeletonComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -199,6 +192,7 @@ export class StalkerLiveStreamLayoutComponent
     implements OnDestroy, FullscreenChannelPanelHost
 {
     readonly stalkerStore = inject(StalkerStore);
+    private readonly router = inject(Router, { optional: true });
     private readonly parentalLock = inject(ParentalLockService);
     private readonly playlistService = inject(PlaylistsService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -524,20 +518,10 @@ export class StalkerLiveStreamLayoutComponent
         if (this.stalkerStore.selectedContentType() !== 'itv') {
             return;
         }
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.activeEpgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.activeEpgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -545,15 +529,7 @@ export class StalkerLiveStreamLayoutComponent
         }
         void this.recordingsService.updatePrograms(event.targetPath, programs);
     }
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
     // `viewChild()` must be a direct field initializer for the compiler to
     // register the query, so the refs live here and feed the controller.
@@ -706,8 +682,7 @@ export class StalkerLiveStreamLayoutComponent
         },
     });
     private epgPreviewRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private epgLoadRequestId = 0;
     private playbackRequestId = 0;
     /** Stream URL of the radio playback whose header override this layout configured. */
@@ -999,38 +974,19 @@ export class StalkerLiveStreamLayoutComponent
             });
         });
 
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down'; steps?: number }) => {
-                    this.handleRemoteChannelChange(data.direction, data.steps);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (...args) =>
+                    this.handleRemoteChannelChange(...args),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
     }
 
     ngOnDestroy() {
         this.navigation.reset();
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
-        // Leaving the live view would otherwise keep the last channel
-        // advertised as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
         this.removeScrollListener();
         if (this.epgClockTimer !== null) {
             clearInterval(this.epgClockTimer);
@@ -1372,6 +1328,35 @@ export class StalkerLiveStreamLayoutComponent
         return this.panelSearch.rows(term, this.searchableChannels());
     }
 
+    /**
+     * A search has no rows yet, but channels are still arriving (an uncached
+     * category, the full list, a further page): too early to call it empty.
+     */
+    readonly isSearchResultPending = computed(
+        () =>
+            !!this.searchTerm() &&
+            this.visibleChannels().length === 0 &&
+            (this.isFullListLoading() ||
+                this.isLoadingMore() ||
+                this.stalkerStore.isPaginatedContentLoading())
+    );
+
+    /** The sidebar's search matched nothing: there is no channel to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.searchTerm() &&
+            !this.isSearchResultPending() &&
+            this.visibleChannels().length === 0
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router?.navigate([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
+
     /** Whether the given stamped copy is showing search results. */
     hasSearchTerm(panelSearchTerm?: Signal<string>): boolean {
         return panelSearchTerm
@@ -1421,12 +1406,6 @@ export class StalkerLiveStreamLayoutComponent
         void this.stalkerStore.refreshItvChannels();
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     handleRadioChannelSwitch(direction: 'next' | 'previous'): void {
         this.handleAdjacentChannelChange(direction === 'next' ? 'down' : 'up');
     }
@@ -1444,28 +1423,10 @@ export class StalkerLiveStreamLayoutComponent
             this.handleAdjacentChannelChange(zap);
             return;
         }
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured sidebar.
-            !this.hostElement.nativeElement.closest('[inert]')
-        ) {
+        if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();
         }
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     // ── Context menu (Map EPG) ─────────────────────────────────────

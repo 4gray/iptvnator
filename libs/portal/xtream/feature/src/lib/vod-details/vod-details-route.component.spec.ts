@@ -14,7 +14,7 @@ import {
     PORTAL_PLAYBACK_POSITIONS,
     PORTAL_PLAYER,
 } from '@iptvnator/portal/shared/util';
-import { XtreamStore } from '@iptvnator/portal/xtream/data-access';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     VideoPlayer,
     XtreamCategory,
@@ -440,6 +440,37 @@ describe('VodDetailsRouteComponent', () => {
             By.directive(ContentHeroComponent)
         ).componentInstance as ContentHeroComponent;
         expect(hero.backdropUrl()).toBeUndefined();
+    });
+
+    it('re-requests details once when a store reset drops the request (#2517)', () => {
+        fetchVodDetailsWithMetadata.mockImplementation(() =>
+            isLoadingDetails.set(true)
+        );
+        currentPlaylist.set({ id: 'playlist-1' });
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(1);
+
+        // resetStore(same playlist): the request is discarded, nothing loads
+        isLoadingDetails.set(false);
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(2);
+
+        // The retry ends empty too: an error with a retry action, no loop
+        isLoadingDetails.set(false);
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(2);
+        const retry = fixture.nativeElement.querySelector(
+            '[data-test-id="details-retry"], [data-testid="details-retry"]'
+        ) as HTMLElement | null;
+        expect(fixture.nativeElement.textContent).toContain(
+            'PORTALS.DETAILS_LOAD_FAILED'
+        );
+        expect(retry).not.toBeNull();
+
+        (retry?.querySelector('button') ?? retry)?.click();
+        fixture.detectChanges();
+        expect(fetchVodDetailsWithMetadata).toHaveBeenCalledTimes(3);
+        fetchVodDetailsWithMetadata.mockReset();
     });
 
     it('invalidates an in-flight detail request on teardown', () => {

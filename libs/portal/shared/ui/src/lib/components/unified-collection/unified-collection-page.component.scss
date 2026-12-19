@@ -35,8 +35,8 @@
 .collection-header {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
-    grid-template-areas: 'title actions filters';
+    grid-template-columns: minmax(0, auto) auto minmax(0, 1fr) auto;
+    grid-template-areas: 'title actions filters more';
     align-items: center;
     gap: var(--app-space-2) var(--app-space-3);
     padding: var(--app-space-2-5) var(--app-space-4);
@@ -93,16 +93,49 @@
 
 .collection-title {
     grid-area: title;
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
     margin: 0;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-    text-overflow: ellipsis;
     font-size: var(--app-text-lg);
     font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.3;
     color: var(--app-heading-color);
+}
+
+// "Favorites › Weekend 3": the list on screen, said once in the page title.
+.collection-title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.collection-title > :first-child {
+    flex: none;
+}
+
+.collection-crumb-separator {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--app-muted-color);
+    opacity: 0.7;
+}
+
+.collection-header-more {
+    grid-area: more;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+
+    .mat-mdc-icon-button {
+        @include controls.ghost-icon-button(32px, 18px);
+    }
 }
 
 .collection-heading {
@@ -164,9 +197,17 @@
     background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
 }
 
-// The kit's segmented control at the small-button height, the content types
-// beside the scope (This playlist / All playlists).
-.content-toggle,
+// The kit's segmented control at the small-button height.
+.content-toggle {
+    @include controls.segmented-control(26px);
+    flex-shrink: 0;
+
+    &.toggle-placeholder {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--app-on-surface) 6%, transparent);
+    }
+}
+
 .scope-toggle {
     @include controls.segmented-control(26px);
     flex-shrink: 0;
@@ -178,10 +219,10 @@
 }
 
 @mixin compact-collection-header {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-        'title actions'
-        'filters filters';
+        'title actions more'
+        'filters filters filters';
 }
 
 @container collection-page (max-width: 800px) {

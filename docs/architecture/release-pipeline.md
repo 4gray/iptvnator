@@ -419,7 +419,7 @@ pre-publication gate after publication would claim a boundary already crossed.
 
 ### Required asset set
 
-27 assets, verified against a real complete matrix build. When the build matrix
+28 assets: the 27 of a real complete matrix build plus the LG webOS TV package. When the build matrix
 in `.github/workflows/build-and-make.yaml` gains or loses a target, update
 `requiredAssetRules()` in the same PR.
 
@@ -435,6 +435,12 @@ in `.github/workflows/build-and-make.yaml` gains or loses a target, update
 | Pacman | `-linux-x64.pacman` **or** `-linux-x86_64.pkg.tar.*` (1) |
 | Updater metadata | `latest.yml`, `latest-mac.yml`, `latest-linux.yml`, `latest-linux-arm.yml`, `latest-linux-arm64.yml` (5) |
 | Source compliance | `linux-frame-copy-runtime-sources.tar.xz` (1) |
+| LG webOS TV | `iptvnator-tv-webos-<version>.ipk` (1) |
+
+The webOS IPK comes from the `build-tv-webos` job (`pnpm nx run tv:package`),
+unsigned, for Developer Mode installs; its file name carries the release (or
+nightly) version, not the package manifest's own version. Samsung Tizen WGTs
+are not built: each one must be signed for the viewer's own TV.
 
 Electron Builder has shipped both pacman artifact shapes, so either satisfies
 that rule. Rules compare plain strings rather than a regex built from the
@@ -446,6 +452,16 @@ a new build target should surface for a human to notice, not block a release
 until the rules catch up.
 
 ## macOS signature and ticket validation
+
+Before signing, `afterPack` replaces the `LC_UUID` of the main executable and
+of every `Helper` app, including the network service helper, so macOS can
+distinguish IPTVnator from other Electron apps for local network access
+([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)).
+Each thin arm64 or x64 build uses Electron's original UUID as the UUIDv5
+namespace and the bundle ID and CPU type as the name. Packaging fails on an
+unsupported or malformed launcher. Compare `dwarfdump --uuid` on the packaged
+launcher and helpers with stock Electron for the same architecture. Their UUIDs
+must differ.
 
 Nightly and tag builds require strict code-signature verification, Gatekeeper
 assessment and a valid stapled ticket. If `stapler validate` reports

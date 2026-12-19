@@ -14,7 +14,8 @@ import {
     isValidEpgProgram,
     toEpgProgramFromRow,
 } from './epg-program-row.util';
-import { epgQueryService, EpgQueryService } from './epg-query.service';
+import { epgQueryService } from './epg-query.main';
+import { EpgQueryService } from './epg-query.service';
 import {
     EPG_GUIDE_MAX_CHANNELS_PER_REQUEST,
     EPG_GUIDE_MAX_COVERAGE_KEYS_PER_REQUEST,

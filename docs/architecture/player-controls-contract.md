@@ -65,8 +65,23 @@ binds the adapter to the current Video.js Tech `<video>` and rebinds after
 `playerreset`, while focused collaborators expose Video.js audio/text tracks
 and manage raw MPEG-TS playback. A transparent layer routes shared surface
 gestures around the Tech, whose touch handler cancels the tap's native click
-even when vendor controls are disabled. When the host token resolves to false,
-Video.js keeps its existing skin and legacy series navigation.
+even when vendor controls are disabled. Under shared controls Video.js is
+created without its own `controlBar` and `liveTracker` children, and the
+`qualitySelectorHls` control-bar button is not installed; quality levels still
+come from `qualityLevels()`. Both children otherwise run a 30 ms interval for a
+live stream, paused included. Kill switch: `localStorage` key
+`video-js:shared-controls-lean` set to `off`; remove it within two releases.
+When the host token resolves to false, Video.js keeps its existing skin and
+legacy series navigation.
+
+HTML5 and ArtPlayer stop hls.js loading 30 s into a pause of a live stream
+(`stopHlsLoadWhileLivePaused`, `web-video-support/hls-paused-live-load.ts`).
+hls.js otherwise refreshes the playlist and fetches segments for as long as the
+pause lasts. A shorter pause keeps loading, so it resumes where it stopped.
+Play or a seek restarts loading from the paused position; once that position
+has left the playlist window, hls.js moves the playhead to the live edge.
+Video on demand is not affected. Kill switch: `localStorage` key
+`iptvnator.hlsPausedLiveStopLoad` set to `off`; remove it by 2027-03.
 
 ArtPlayer is the fourth consumer. Its source session owns HLS, MPEG-TS, native
 source selection, and delayed `customType` callbacks, while the neutral
@@ -74,7 +89,11 @@ web-video source bridge exposes HLS/Shaka/native tracks, caption preference, and
 MPEG-TS VOD duration to the adapter. Its video session owns native media and
 ArtPlayer event listeners. Shared mode uses authoritative live/VOD metadata,
 reapplies the app volume directly to the media element after ArtPlayer restores
-its own stored volume, disables vendor chrome/hotkeys, and places a transparent
+its own stored volume, disables vendor chrome/hotkeys, replaces the vendor
+loading icon with an empty one (its SVG repeats SMIL `<animate>` elements
+forever, even in the hidden loading layer, restyling the page every display
+frame; kill switch: `localStorage` key `artplayer:shared-controls-lean` set to
+`off`, remove within two releases), and places a transparent
 event-capture layer over ArtPlayer so shared controls exclusively own surface
 clicks and double-clicks. Playback diagnostics gate shared interaction and exit
 only the shared controls' resolved fullscreen owner (the host-supplied
@@ -267,8 +286,8 @@ interface PlayerController {
 `PlayerControlsCapabilities` contains booleans for `seek`, `volume`,
 `audioTracks`, `subtitles`, `externalSubtitles`, `subtitleDelay`,
 `subtitleStyle`, `qualityLevels`, `playbackSpeed`, `aspectRatio`, `videoFit`,
-`recording`, `pictureInPicture`, `fullscreen`, `seriesNavigation`,
-`streamStats`, and `liveEdge`.
+`pictureAdjust`, `recording`, `pictureInPicture`, `fullscreen`,
+`seriesNavigation`, `streamStats`, and `liveEdge`.
 
 The default is all-false. An adapter enables only features that its engine and
 current runtime support. Capability flags primarily control whether optional UI
@@ -285,6 +304,8 @@ is rendered; state such as `canSeek`, `canPreviousEpisode`, and
 - pre-labelled audio/subtitle tracks and subtitle-enabled state;
 - pre-labelled quality levels and the ABR/auto flag;
 - playback speed and aspect-ratio selections/presets;
+- picture adjustments (`picture`: brightness, contrast, saturation, gamma,
+  hue, each -100..100, 0 = original);
 - recording state;
 - picture-in-picture active state and runtime availability;
 - previous/next episode availability.
@@ -310,6 +331,9 @@ owner.
 - `setQualityLevel` (`AUTO_QUALITY_LEVEL_ID` = `-1` re-enables auto)
 - `setPlaybackSpeed`
 - `setAspectRatio` / `setVideoFit`
+- `setPictureAdjustments(values, commit)` — `commit: false` while a slider
+  moves (applied, not saved), `true` on release (saved); see "Picture
+  adjustments" below
 - `toggleRecording`
 - `togglePictureInPicture`
 - `jumpToLiveEdge` — skips buffered live data so playback runs close to the
@@ -724,26 +748,32 @@ the settings button's violet dot marks a non-default fit. Aspect-ratio
 correction remains a separate group. Fit is a capability, state and command
 on `PlayerController`; the shared controls never discover or style engine DOM.
 
+`PlayerVideoFitStore` keeps one device preference for the main player across
+channels, VOD, engine changes and restarts. Only an explicit selection writes
+`crop` or `stretch` to the `playerVideoFit` localStorage key. Fit removes it.
+Missing or invalid values leave the engine at its original fit. If storage
+is unavailable the choice lasts for the current app session. Multiview slots
+2–4 start at Fit and keep independent choices until their players are destroyed.
+
 Web adapters apply `object-fit: cover` for Crop and `fill` for Stretch at
 100% viewport width/height. Fit restores the previous inline properties and
 priorities. Element replacement rebinds the adapter; standard PiP temporarily
-restores Fit. A fullscreen-owner WeakMap remembers explicit choices across
-engine remounts in the session. No default choice is written on mount.
+restores Fit without changing the preference and reapplies the choice on exit.
 Vendor-control opt-out retains a floating fit menu because it has no shared
 settings panel. ArtPlayer binds that menu to its engine-owned root, which stays
 attached to the video when vendor web fullscreen reparents it into the body.
 Floating controls stay in the current video's parent so both ArtPlayer and
 Video.js include them in vendor fullscreen. ArtPlayer places the control above
 vendor layers and uses the app overlay scale for web fullscreen, keeping the
-Material menu clickable. The Angular shell remains the remembered fit owner
-across engine replacement. Native HTML5 browser fullscreen exposes only browser
+Material menu clickable. Native HTML5 browser fullscreen exposes only browser
 controls; select image fit before entering, or use unified controls to change
 it within fullscreen.
 Native-view MPV retains compositor-safe in-dock chips.
 
 MPV captures `keepaspect` and `panscan` before the first explicit override,
-then restores those values for Fit. Merely mounting controls sends no fit
-command and preserves configured extra options. Linux waits for the real
+then restores those values for Fit. Each supported session replays a saved
+override. With no override, mounting controls sends no fit command and keeps
+configured extra options. Linux waits for the real
 session's IPC readiness and captures a fresh baseline for a new MPV process.
 The frame-copy helper renders Crop/Stretch at the full viewport size so the
 native crop/stretch affects actual frame geometry; Fit restores aspect-fit
@@ -1826,6 +1856,58 @@ Per-engine implementations:
   Embedded MPV native-view legacy dock, the Linux out-of-process native path
   (which exports no subtitle commands), and external MPV/VLC, which own their
   own UI.
+
+## Picture adjustments
+
+Brightness, contrast, saturation, gamma and hue (#2355). One app-wide value,
+not per channel or per playlist: it applies to every player, every multiview
+tile and survives a restart.
+
+- **Model.** `PlayerPictureAdjustments` and the clamp/normalize rules live in
+  `@iptvnator/shared/interfaces/picture-adjustments` (a separate entry
+  point, so the startup bundle does not carry them; the barrel re-exports
+  the types only), shared by
+  the renderer and the Electron main process like the subtitle style. Range
+  -100..100 per key, 0 = original, mpv's own scale.
+- **Store.** `PlayerPictureStore` (`@iptvnator/services/player-picture`, not
+  in the barrel for the same reason) is the single source
+  of truth: `set()` changes the live value only, `commit()` also writes the
+  `playerPicture` localStorage key (removed when every value is 0),
+  `reset()` clears it. Adapters read and write the store; the shared controls
+  only see `state.picture` and the command.
+- **Migration.** When the store is first created (a player or the playback
+  settings), it waits for `SettingsStore.loadSettings()` and calls
+  `adoptExtraOptions()` once (`playerPictureExtraOptionsMoved` flag):
+  `brightness=` … `hue=` lines in
+  the Embedded MPV extra options become the starting slider values, as long
+  as the store is still at its default. The lines stay in the text box, which
+  then shows a hint that the sliders override them.
+- **Settings panel.** The capability adds a drill-in row (`tonality` icon,
+  summary of changed values or "Original", chevron;
+  `player-settings-picture-open`) after the Image group. It opens
+  `app-player-picture-settings` inside the same panel with a back button in
+  the header. Five centre-zero sliders (hue behind "More" unless changed),
+  the value button resets one slider, "Compare" shows the original picture
+  while held, "Reset all". A slider move applies live, the release commits.
+  A changed picture adds the violet dot to `tune`. The sheet layout uses two
+  columns; the native-view legacy dock opens the same component in a
+  one-row `strip` mode from its own `tonality` chip.
+- **Embedded MPV.** `EmbeddedMpvControlsAdapter` advertises the capability
+  from the session support (`pictureAdjust`), syncs the store into the
+  session through `EmbeddedMpvPictureSettings` (one IPC in flight, latest
+  value wins) and `createEmbeddedMpvSession` passes the current values, so a
+  new session starts adjusted without a first unadjusted frame. See
+  `embedded-mpv-native.md` for the native side.
+- **Web players.** Only in shared-controls mode (the vendor chrome has no
+  picture UI). Hosts inject their adapter with `injectWebVideoControls()`,
+  which connects it to the store. `WebVideoPictureController` applies one
+  document-wide SVG filter (`#iptvnator-picture-adjustments`: hue rotate,
+  saturate, linear contrast/brightness, gamma exponent) through CSS
+  `filter` on the bound `<video>`, restoring the previous inline filter on
+  detach. The filter approximates mpv's equalizer; it is not bit-identical.
+- **Settings > Playback** shows a "Color and brightness" row with the
+  current values and a reset button for Embedded MPV and for web players
+  with shared controls.
 
 ## Embedded MPV rendering constraints
 

@@ -147,6 +147,11 @@ export class GroupsViewComponent {
      */
     readonly showHeader = input(true);
     /**
+     * Whether the list's title is the page's h1. False while the content
+     * beside the list names the page itself (an M3U movie's detail).
+     */
+    readonly pageHeading = input(true);
+    /**
      * Inside the fullscreen channel panel (≤400px wide): the groups rail is
      * pinned to {@link COMPACT_GROUPS_NAV_WIDTH} with no resize handle, and
      * the sidebar's persisted `m3u-groups-nav-width` — up to 320px — is
@@ -392,11 +397,7 @@ export class GroupsViewComponent {
                     return;
                 }
                 appliedReveal = request.sequence;
-                scrollChannelViewportToIndex(
-                    viewport,
-                    index,
-                    this.itemSize()
-                );
+                scrollChannelViewportToIndex(viewport, index, this.itemSize());
                 this.revealRequest.set(null);
             });
             onCleanup(() => cancelAnimationFrame(frame));
@@ -537,7 +538,11 @@ export class GroupsViewComponent {
 
     /** Resolves the channel logo. Called per visible row from the template. */
     getLogoForChannel(channel: Channel): string {
-        return resolveChannelLogo(channel, this.channelIconMap());
+        return resolveChannelLogo(
+            channel,
+            this.channelIconMap(),
+            this.settingsStore.preferEpgChannelLogos?.() ?? false
+        );
     }
 
     private readonly groupKeyByChannelUrl = computed(() => {

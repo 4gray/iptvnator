@@ -6,7 +6,6 @@ import {
     EmbeddedMpvSession,
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import { videoFitModes } from '../player-controls/video-fit';
 import { HIDDEN_BOUNDS } from './embedded-mpv-format.utils';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvPlayerComponent } from './embedded-mpv-player.component';
@@ -134,6 +133,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     afterEach(() => {
         fixture.destroy();
         boundsProviderSpy.mockRestore();
+        localStorage.removeItem('playerVideoFit');
     });
 
     it('forwards image settings from the shared frame-copy panel', () => {
@@ -204,9 +204,16 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         player.selectVideoFit('crop');
         fixture.detectChanges();
         expect(setVideoFit).toHaveBeenCalledWith('crop');
+        controller.sessionId.set('session-2');
+        fixture.detectChanges();
+        expect(setVideoFit.mock.calls).toEqual([['crop'], ['crop']]);
         player.selectVideoFit('original');
         fixture.detectChanges();
         expect(setVideoFit).toHaveBeenLastCalledWith('original');
+        controller.sessionId.set('session-3');
+        fixture.detectChanges();
+        expect(setVideoFit).toHaveBeenCalledTimes(3);
+        expect(localStorage.getItem('playerVideoFit')).toBeNull();
     });
 
     it('keeps full host bounds while every control menu is open', () => {
@@ -387,17 +394,18 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         companion.componentRef.setInput('multiviewSlot', 2);
         companion.detectChanges();
 
-        expect(companion.componentInstance.videoFitOwner()).not.toBe(stage);
         expect(companion.componentInstance.videoFitMode()).toBe('original');
         companion.componentInstance.selectVideoFit('crop');
         fixture.detectChanges();
         companion.detectChanges();
         expect(player.videoFitMode()).toBe('stretch');
         expect(companion.componentInstance.videoFitMode()).toBe('crop');
-        expect(videoFitModes.get(stage)).toBe('stretch');
-        expect(
-            videoFitModes.get(companion.componentInstance.videoFitOwner()!)
-        ).toBe('crop');
+        expect(localStorage.getItem('playerVideoFit')).toBe('stretch');
+        player.selectVideoFit('original');
+        fixture.detectChanges();
+        companion.detectChanges();
+        expect(companion.componentInstance.videoFitMode()).toBe('crop');
+        expect(localStorage.getItem('playerVideoFit')).toBeNull();
         companion.destroy();
 
         const reopened = TestBed.createComponent(EmbeddedMpvPlayerComponent);

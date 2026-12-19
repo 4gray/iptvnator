@@ -8,10 +8,6 @@ import { EpgQueryService } from './epg-query.service';
 
 const getDatabase = jest.fn();
 
-jest.mock('../database/connection', () => ({
-    getDatabase: (...args: unknown[]) => getDatabase(...args),
-}));
-
 function flattenSql(value: unknown, seen = new Set<unknown>()): string {
     if (
         value === null ||
@@ -116,7 +112,7 @@ describe('EpgQueryService', () => {
 
     beforeEach(() => {
         getDatabase.mockReset();
-        service = new EpgQueryService('[Test EPG]');
+        service = new EpgQueryService('[Test EPG]', undefined, getDatabase);
     });
 
     it.each(['unscoped', 'snapshot', 'legacy owner'])(

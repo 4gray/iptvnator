@@ -29,11 +29,11 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
         <img
           src={heroImage}
           alt=""
-          class="aspect-video w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+          class="aspect-video w-full object-cover"
           loading="lazy"
         />
       ) : (
-        <div class="flex aspect-video w-full items-center justify-center bg-gradient-to-br from-surface-800 to-surface-900">
+        <div class="flex aspect-video w-full items-center justify-center bg-surface-800">
           <img
             src="/iptvnator/favicon-256x256.png"
             alt=""
@@ -46,9 +46,8 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
     <!-- Content -->
     <div class="py-2">
       <div class="flex items-center gap-2">
-        <span class="font-mono text-[10px] uppercase tracking-[0.15em] text-accent-500">Featured</span>
-        <span class="text-surface-700">&middot;</span>
-        <time datetime={pubDate.toISOString()} class="font-mono text-xs text-surface-500">
+        <span class="text-sm font-semibold text-accent-400">Featured</span>
+        <time datetime={pubDate.toISOString()} class="text-sm text-surface-300">
           {formattedDate}
         </time>
       </div>
@@ -61,7 +60,7 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
         </div>
       )}
 
-      <h3 class="mt-4 font-display text-2xl font-bold tracking-tight text-surface-50 transition-colors duration-200 group-hover:text-accent-400 sm:text-3xl">
+      <h3 class="mt-4 font-display text-2xl font-bold text-surface-50 transition-colors duration-200 group-hover:text-accent-400 sm:text-3xl">
         <a
           href={`/iptvnator/blog/${slug}/`}
           class="card-link after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent-500"
@@ -70,22 +69,9 @@ const formattedDate = pubDate.toLocaleDateString('en-US', {
         </a>
       </h3>
 
-      <p class="mt-3 text-sm leading-relaxed text-surface-400">
+      <p class="mt-3 text-base leading-relaxed text-surface-300">
         {description}
       </p>
-
-      <span class="mt-5 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.1em] text-accent-500 transition-colors group-hover:text-accent-400">
-        Read more
-        <svg
-          class="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-        </svg>
-      </span>
     </div>
   </div>
 </article>

@@ -109,6 +109,10 @@ export function requiredAssetRules(version) {
         exact('Source archive', 'linux-frame-copy-runtime-sources.tar.xz')
     );
 
+    rules.push(
+        exact('LG webOS TV package', `iptvnator-tv-webos-${version}.ipk`)
+    );
+
     return rules;
 }
 

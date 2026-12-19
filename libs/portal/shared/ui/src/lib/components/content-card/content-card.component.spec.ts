@@ -46,9 +46,38 @@ describe('ContentCardComponent', () => {
             'content-card--posters-only'
         );
         expect(info()).toBeNull();
-        expect(overlay().nativeElement.textContent.trim()).toBe(
-            'Blade Runner'
-        );
+        expect(overlay().nativeElement.textContent.trim()).toBe('Blade Runner');
+    });
+
+    it('draws watch progress and marks like the catalog grid', () => {
+        fixture.componentRef.setInput('progress', 40);
+        fixture.componentRef.setInput('watchState', 'in-progress');
+        fixture.detectChanges();
+
+        expect(
+            fixture.debugElement.query(By.css('app-progress-capsule'))
+        ).not.toBeNull();
+        expect(
+            fixture.debugElement.query(By.css('app-watched-badge'))
+        ).toBeNull();
+
+        fixture.componentRef.setInput('progress', 100);
+        fixture.componentRef.setInput('watchState', 'watched');
+        fixture.detectChanges();
+        expect(
+            fixture.nativeElement.querySelector('.watched-badge')?.textContent
+        ).toContain('check_circle');
+
+        // A started series has no percent: the eye says it was touched.
+        fixture.componentRef.setInput('progress', undefined);
+        fixture.componentRef.setInput('watchState', 'in-progress');
+        fixture.detectChanges();
+        expect(
+            fixture.debugElement.query(By.css('app-progress-capsule'))
+        ).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('.watched-badge')?.textContent
+        ).toContain('remove_red_eye');
     });
 
     it('keeps the info row when the host opts the card out (search results)', () => {

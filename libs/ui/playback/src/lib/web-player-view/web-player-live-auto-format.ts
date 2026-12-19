@@ -1,6 +1,7 @@
 import {
     afterNextRender,
     computed,
+    effect,
     linkedSignal,
     type AfterRenderRef,
     type Injector,
@@ -15,7 +16,19 @@ import {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 
-/** One source-format attempt per mounted logical live session, never an engine switch. */
+/**
+ * How long a web catch-up HLS archive may take to show its first frame
+ * before the player switches to the MPEG-TS archive. hls.js and VHS keep
+ * retrying segments they may not read (CORS), so a refusal often never
+ * becomes an error (#2048).
+ */
+export const ARCHIVE_HLS_START_TIMEOUT_MS = 12_000;
+
+/**
+ * One source-format attempt per mounted logical session, never an engine
+ * switch: Xtream live Auto (HLS -> TS on an HTTP error) and web catch-up
+ * (HLS archive -> TS archive on any failure or a start timeout).
+ */
 export class WebPlayerLiveAutoFormat {
     private callback?: AfterRenderRef;
     private destroyed = false;
@@ -64,11 +77,13 @@ export class WebPlayerLiveAutoFormat {
     private readonly useTs = computed(() => this.state().useTs);
     readonly playback = computed(() => {
         const playback = this.deps.playback();
-        return this.useTs() && playback?.liveAutoTsUrl
+        const tsUrl = playback?.liveAutoTsUrl ?? playback?.archiveTsUrl;
+        return this.useTs() && playback && tsUrl
             ? {
                   ...playback,
-                  streamUrl: playback.liveAutoTsUrl,
+                  streamUrl: tsUrl,
                   liveAutoTsUrl: undefined,
+                  archiveTsUrl: undefined,
               }
             : playback;
     });
@@ -82,7 +97,25 @@ export class WebPlayerLiveAutoFormat {
             autoEnabled: () => boolean;
             injector: Injector;
         }
-    ) {}
+    ) {
+        effect(
+            (onCleanup) => {
+                const state = this.state();
+                if (
+                    state.attempted ||
+                    state.started ||
+                    !this.archiveEligible(this.deps.playback())
+                )
+                    return;
+                const timer = setTimeout(
+                    () => this.switchToTs(),
+                    ARCHIVE_HLS_START_TIMEOUT_MS
+                );
+                onCleanup(() => clearTimeout(timer));
+            },
+            { injector: deps.injector }
+        );
+    }
 
     started(): void {
         this.state.update((state) => ({ ...state, started: true }));
@@ -90,6 +123,8 @@ export class WebPlayerLiveAutoFormat {
 
     tryFallback(issue: PlaybackDiagnostic): boolean {
         const source = this.deps.playback();
+        if (this.archiveEligible(source))
+            return !isKeyRequestIssue(issue) && this.switchToTs();
         const state = this.state();
         const status = issue.httpStatus;
         if (
@@ -109,11 +144,28 @@ export class WebPlayerLiveAutoFormat {
             status === undefined ||
             status < 400 ||
             status > 599 ||
-            // Key/license requests must never cause a format downgrade.
-            (issue.hls &&
-                !['manifest', 'level', 'segment'].includes(issue.hls.stage))
+            isKeyRequestIssue(issue)
         )
             return false;
+        return this.switchToTs();
+    }
+
+    private archiveEligible(source: ResolvedPortalPlayback | null): boolean {
+        return (
+            !this.destroyed &&
+            !!this.deps.sessionKey() &&
+            !!source?.archiveTsUrl &&
+            source.isLive === false &&
+            !source.drm &&
+            this.deps.player() !== VideoPlayer.EmbeddedMpv &&
+            resolvePlaybackUrlSourceKind(source.streamUrl) === 'hls' &&
+            resolvePlaybackUrlSourceKind(source.archiveTsUrl) === 'mpegts'
+        );
+    }
+
+    private switchToTs(): boolean {
+        const state = this.state();
+        if (this.destroyed || state.attempted || state.started) return false;
         this.state.set({ ...state, attempted: true, pending: true });
         const origin = this.origin();
         const key = this.deps.sessionKey();
@@ -148,7 +200,15 @@ export class WebPlayerLiveAutoFormat {
     }
 }
 
-function sameLiveTransport(
+/** Key/license requests must never cause a format downgrade. */
+function isKeyRequestIssue(issue: PlaybackDiagnostic): boolean {
+    return (
+        !!issue.hls &&
+        !['manifest', 'level', 'segment'].includes(issue.hls.stage)
+    );
+}
+
+export function sameLiveTransport(
     a: ResolvedPortalPlayback | null,
     b: ResolvedPortalPlayback | null
 ): boolean {
@@ -160,6 +220,7 @@ function sameLiveTransport(
     return (
         a.streamUrl === b.streamUrl &&
         a.liveAutoTsUrl === b.liveAutoTsUrl &&
+        a.archiveTsUrl === b.archiveTsUrl &&
         a.isLive === b.isLive &&
         a.drm === b.drm &&
         a.contentInfo === b.contentInfo &&

@@ -5,6 +5,15 @@ import type {
     DbOperationEvent,
     DbWorkerOperation,
 } from '../../workers/database-worker.types';
+import { createLogger } from '@iptvnator/shared/logging';
+import type {
+    ElectronBridgeInvokeArgs,
+    ElectronBridgeInvokeMethod,
+    ELECTRON_BRIDGE_INVOKE_CHANNELS,
+    ElectronBridgeInvokeMethodOfChannel,
+} from '@iptvnator/shared/interfaces';
+
+const logger = createLogger('Database');
 
 /**
  * Block until the main process has created and migrated the schema.
@@ -53,10 +62,38 @@ export function handleWorkerRequest<TArgs extends unknown[]>(
                 buildPayload(...args)
             );
         } catch (error) {
-            console.error(`Error handling ${channel}:`, error);
+            logger.error(`Error handling ${channel}:`, error);
             throw error;
         }
     });
+}
+
+/** Worker operations that an invoke-forwarded bridge method calls. */
+type BridgeWorkerOperation = Extract<
+    DbWorkerOperation,
+    (typeof ELECTRON_BRIDGE_INVOKE_CHANNELS)[ElectronBridgeInvokeMethod]
+>;
+
+/**
+ * `handleWorkerRequest` for an operation behind a bridge method: the payload
+ * builder receives the renderer arguments typed from `ElectronBridgeApi`, so
+ * a changed bridge signature fails to compile here.
+ */
+export function handleBridgeWorkerRequest<C extends BridgeWorkerOperation>(
+    channel: C,
+    buildPayload: (
+        ...args: ElectronBridgeInvokeArgs<
+            ElectronBridgeInvokeMethodOfChannel<C>
+        >
+    ) => unknown,
+    beforeRequest?: (
+        event: Electron.IpcMainInvokeEvent,
+        ...args: ElectronBridgeInvokeArgs<
+            ElectronBridgeInvokeMethodOfChannel<C>
+        >
+    ) => void
+): void {
+    handleWorkerRequest(channel, buildPayload, beforeRequest);
 }
 
 export async function requestWorkerWithEvents<TResult, TPayload>(

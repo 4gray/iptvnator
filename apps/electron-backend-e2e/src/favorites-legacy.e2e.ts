@@ -5,6 +5,7 @@ import {
     addXtreamPortal,
     closeElectronApp,
     contentCardByTitle,
+    removeCollectionCard,
     electronMainPath,
     expect,
     launchElectronApp,
@@ -111,7 +112,7 @@ test('@critical @persistence @xtream @electron recovers legacy pending favorites
         await sourceRowByTitle(app.mainWindow, sourceTitle).first().click();
         await expect(
             app.mainWindow.getByRole('heading', {
-                name: 'Source unavailable',
+                name: `${sourceTitle} isn't answering`,
                 exact: true,
             })
         ).toBeVisible();
@@ -160,9 +161,7 @@ test('@critical @persistence @xtream @electron recovers legacy pending favorites
         ).toEqual(catalogRequestsBefore);
 
         const removedCard = contentCardByTitle(app.mainWindow, savedTitle);
-        await removedCard
-            .getByRole('button', { name: /remove from favorites/i })
-            .click();
+        await removeCollectionCard(removedCard);
         await expect(removedCard).toHaveCount(0);
         const retained = savedFavoriteIdentity(
             converted.filter((row) => row.xtream_id === 910002)
@@ -186,7 +185,7 @@ test('@critical @persistence @xtream @electron recovers legacy pending favorites
         await sourceRowByTitle(app.mainWindow, sourceTitle).first().click();
         await expect(
             app.mainWindow.getByRole('heading', {
-                name: 'Source unavailable',
+                name: `${sourceTitle} isn't answering`,
                 exact: true,
             })
         ).toBeVisible();

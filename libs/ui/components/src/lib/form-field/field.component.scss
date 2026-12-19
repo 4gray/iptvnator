@@ -1,0 +1,304 @@
+// The UI kit's compact form field. Not encapsulated: the native
+// control and the optional `mat-form-field` are projected from the consumer.
+//
+// Geometry: a 13px label, 6px, a 36px box with 14px text, and a 12px hint
+// or error 4px under it. On a coarse pointer the box is 44px and the text
+// 16px, below which iOS zooms the page when the field takes focus.
+//
+// The boundary is the muted text colour at 78% over whatever surface the
+// field sits on: at least 3:1 on the dialog, card and content surfaces in all presets
+// (`apps/web/src/m3-theme.spec.ts`). The fill stays transparent, so the
+// muted placeholder keeps the 4.5:1 it has on those surfaces.
+@use '@angular/material' as mat;
+@use '../../../../styles/focus-ring';
+
+.app-field {
+    --app-field-border: color-mix(
+        in srgb,
+        var(--app-muted-color) 78%,
+        transparent
+    );
+    --app-field-height: 36px;
+    --app-field-text: var(--app-text-md);
+
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    @media (pointer: coarse) {
+        --app-field-height: 44px;
+        --app-field-text: 1rem;
+    }
+}
+
+.app-field__label {
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    line-height: 1rem;
+    letter-spacing: 0;
+    margin-block-end: var(--app-space-1-5);
+}
+
+.app-field__required {
+    margin-inline-start: var(--app-space-0-5);
+    color: var(--app-muted-color);
+
+    // Drawn by CSS, as Material does, so the asterisk stays out of the
+    // label's text: an exact `getByLabel('Password')` still matches.
+    &::after {
+        content: '*';
+    }
+}
+
+.app-field__box {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    min-height: var(--app-field-height);
+    box-sizing: border-box;
+    border: 1px solid var(--app-field-border);
+    border-radius: var(--app-radius-lg);
+    background: transparent;
+    transition: border-color 120ms ease-out;
+
+    &:hover {
+        border-color: var(--app-muted-color);
+    }
+
+    // A text field takes `:focus-visible` on a click too, since typing
+    // needs to see where it goes; a select rings for the keyboard only.
+    &:has(.app-field__control:focus-visible),
+    &:has(.mat-mdc-select:focus-visible) {
+        @include focus-ring.focus-ring-declarations;
+    }
+
+    &:has(textarea) {
+        align-items: stretch;
+    }
+
+    > [appFieldSuffix] {
+        margin-inline-end: var(--app-space-1);
+    }
+
+    > [appFieldPrefix] {
+        margin-inline-start: var(--app-space-1);
+    }
+
+    // A suffix action: icon (password reveal, clear) or a short text
+    // button (Browse), both square-cornered ghosts inside the box. The
+    // `.app-field` prefix outranks page-wide button sizes such as the
+    // Settings ghost buttons, which would make the box taller.
+    .app-field & > .mat-mdc-icon-button {
+        flex-shrink: 0;
+        @include mat.icon-button-overrides(
+            (
+                state-layer-size: 28px,
+                container-shape: var(--app-radius-sm),
+                icon-size: 18px,
+                icon-color: var(--app-body-color),
+                state-layer-color: var(--app-on-surface),
+                hover-state-layer-opacity: 0.08,
+                focus-state-layer-opacity: 0.08,
+                pressed-state-layer-opacity: 0.12,
+                ripple-color: transparent,
+                touch-target-display: none,
+            )
+        );
+        padding: var(--app-space-1);
+        border-radius: var(--app-radius-sm);
+
+        // The 28px button keeps Material's invisible 48px touch target on
+        // touch screens, where the box grows to 44px.
+        @media (pointer: coarse) {
+            @include mat.icon-button-overrides(
+                (
+                    touch-target-display: block,
+                )
+            );
+        }
+
+        .mat-icon {
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+            line-height: 18px;
+        }
+    }
+
+    .app-field & > .mat-mdc-button {
+        flex-shrink: 0;
+        @include mat.button-overrides(
+            (
+                text-label-text-color: var(--app-body-color),
+                text-container-height: 28px,
+                text-container-shape: var(--app-radius-sm),
+                text-horizontal-padding: var(--app-space-2-5),
+                text-label-text-size: var(--app-text-sm),
+                text-label-text-weight: 600,
+                text-label-text-tracking: 0,
+                text-state-layer-color: var(--app-on-surface),
+                text-hover-state-layer-opacity: 0.08,
+                text-focus-state-layer-opacity: 0.08,
+                text-ripple-color: transparent,
+                text-touch-target-display: none,
+            )
+        );
+
+        @media (pointer: coarse) {
+            @include mat.button-overrides(
+                (
+                    text-touch-target-display: block,
+                )
+            );
+        }
+    }
+}
+
+.app-field--invalid .app-field__box,
+.app-field--invalid .app-field__box:hover {
+    border-color: var(--app-danger-text);
+}
+
+.app-field:has(.app-field__control:disabled) {
+    opacity: 0.55;
+
+    .app-field__box:hover {
+        border-color: var(--app-field-border);
+    }
+}
+
+.app-field__control {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: calc(var(--app-field-height) - 2px);
+    margin: 0;
+    padding: 0 var(--app-space-2-5);
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--app-heading-color);
+    caret-color: var(--app-selection-color);
+    font: inherit;
+    font-size: var(--app-field-text);
+    line-height: 1.25rem;
+    // The box draws the ring; a second one on the control would nest.
+    outline: none;
+
+    &::placeholder {
+        color: var(--app-muted-color);
+        opacity: 1;
+    }
+
+    &:disabled {
+        cursor: not-allowed;
+    }
+
+    // Chromium paints autofilled values on its own light fill; keep the
+    // field's fill and text colour instead.
+    &:-webkit-autofill {
+        -webkit-text-fill-color: var(--app-heading-color);
+        transition: background-color 600000s 0s;
+    }
+}
+
+// About four lines before it grows; the user drags it taller.
+textarea.app-field__control {
+    height: auto;
+    min-height: calc(4 * 1.25rem + 2 * var(--app-space-2));
+    padding-block: var(--app-space-2);
+    resize: vertical;
+}
+
+.app-field__subscript {
+    font-size: var(--app-text-xs);
+    line-height: 1rem;
+
+    > p {
+        margin: var(--app-space-1) 0 0;
+    }
+}
+
+.app-field__hint {
+    color: var(--app-muted-color);
+}
+
+.app-field__error {
+    color: var(--app-danger-text);
+}
+
+// A `mat-select` in the field: Material keeps the listbox, the field sets
+// the box. The select's own outline is the field's boundary, so the field
+// box draws no border of its own around it.
+.app-field__box:has(> .mat-mdc-form-field) {
+    min-height: 0;
+    border: 0;
+}
+
+.app-field .mat-mdc-form-field {
+    width: 100%;
+    @include mat.form-field-overrides(
+        (
+            container-height: var(--app-field-height),
+            container-vertical-padding: calc(
+                    (var(--app-field-height) - 1.25rem) / 2
+                ),
+            container-text-size: var(--app-field-text),
+            container-text-line-height: 1.25rem,
+            outlined-container-shape: var(--app-radius-lg),
+            outlined-outline-color: var(--app-field-border),
+            outlined-hover-outline-color: var(--app-muted-color),
+            outlined-focus-outline-color: var(--app-field-border),
+            outlined-focus-outline-width: 1px,
+            outlined-disabled-outline-color: var(--app-field-border),
+            outlined-input-text-color: var(--app-heading-color),
+            enabled-select-arrow-color: var(--app-body-color),
+            focus-select-arrow-color: var(--app-body-color),
+        )
+    );
+
+    .mat-mdc-text-field-wrapper {
+        background: transparent;
+    }
+
+    .mat-mdc-form-field-infix {
+        width: auto;
+        min-height: 0;
+    }
+
+    .mat-mdc-select-value {
+        font-size: var(--app-field-text);
+    }
+
+    .mat-mdc-form-field-subscript-wrapper {
+        display: none;
+    }
+}
+
+// Short related fields side by side (username and password), one column
+// once the row is too narrow for two 14rem fields.
+.app-field-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    column-gap: var(--app-space-3);
+    // Fields that wrap onto a new line keep the form's 12px apart; the last
+    // line's spacing is taken back so the row ends where a field would
+    // (12px minus 24px: a negative step written in tokens only).
+    margin-block-end: calc(var(--app-space-3) - var(--app-space-6));
+
+    // Label, box and message share rows across the columns, so a label that
+    // wraps to two lines keeps both boxes level.
+    > .app-field {
+        display: grid;
+        // Without an explicit track the column keeps its content's minimum
+        // width and the box spills past a narrow (320px) dialog.
+        grid-template-columns: minmax(0, 1fr);
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        padding-block-end: var(--app-space-3);
+    }
+
+    > .app-field > .app-field__label {
+        align-self: end;
+    }
+}

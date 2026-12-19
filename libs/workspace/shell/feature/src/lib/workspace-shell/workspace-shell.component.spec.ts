@@ -12,7 +12,7 @@ import { of, Subject } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterOutlet, provideRouter } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import {
@@ -77,6 +77,8 @@ class MockWorkspaceShellHeaderComponent {
     readonly isFavoriteFolderDrawer = input(false);
     readonly contextDrawerToggleAriaKey = input('');
     readonly contextDrawerTooltipKey = input('');
+    readonly catalogSync = input<unknown>(null);
+    readonly catalogSyncActionRequested = output<void>();
     readonly headerSidebarToggle = input<unknown>(null);
     readonly parentalLockState = input<'off' | 'locked' | 'unlocked'>('off');
     readonly backRequested = output<void>();
@@ -107,6 +109,8 @@ class MockWorkspaceShellContextSidebarComponent {
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<string | null>(null);
     readonly hasPlaylists = input(false);
+    readonly panelLabel = input('');
+    readonly frozen = input(false);
 }
 
 @Component({
@@ -146,7 +150,9 @@ class MockPlaylistDropZoneDirective {
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
-class MockWorkspaceShellImportOverlayComponent {}
+class MockWorkspaceShellImportOverlayComponent {
+    readonly contained = input(false);
+}
 
 class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
@@ -189,6 +195,7 @@ class MockWorkspaceShellFacade {
     readonly parentalLockState = signal<'off' | 'locked' | 'unlocked'>('off');
     toggleParentalLock = jest.fn();
     readonly showContextPanel = signal(true);
+    readonly isContextPanelFrozen = signal(false);
     readonly hasContextPanelContent = signal(true);
     readonly contextDrawerLabelKeys = signal({
         aria: 'WORKSPACE.SHELL.CONTEXT_DRAWER_SETTINGS_TOGGLE',
@@ -199,6 +206,8 @@ class MockWorkspaceShellFacade {
     readonly showExternalPlaybackBar = signal(true);
     readonly externalPlaybackSession = signal({ id: 'session-1' });
     readonly showXtreamImportOverlay = signal(false);
+    readonly catalogSyncView = signal<unknown>(null);
+    runCatalogSyncAction = jest.fn();
     readonly xtreamImportCount = signal(0);
     readonly xtreamItemsToImport = signal(0);
     readonly xtreamActiveImportCount = signal(0);
@@ -238,6 +247,17 @@ class MockWorkspaceShellFacade {
     closeActiveExternalSession = jest.fn();
     dismissActiveExternalSession = jest.fn();
     cancelXtreamImport = jest.fn();
+}
+
+/**
+ * The context sidebar, the import overlay and the external playback dock sit
+ * in `@defer` blocks, so they appear one async turn after their condition.
+ */
+async function deferredBlocksRendered(
+    fixture: ComponentFixture<unknown>
+): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
 }
 
 describe('WorkspaceShellComponent', () => {
@@ -305,6 +325,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(fixture.componentInstance).toBeTruthy();
         expect(
@@ -404,6 +425,7 @@ describe('WorkspaceShellComponent', () => {
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
         expect(
             fixture.nativeElement.querySelector(
@@ -413,10 +435,13 @@ describe('WorkspaceShellComponent', () => {
 
         facade.showXtreamImportOverlay.set(true);
         fixture.detectChanges();
+        await deferredBlocksRendered(fixture);
 
+        // An import or refresh covers only the content pane, so the rail
+        // and header stay usable.
         expect(
             fixture.nativeElement.querySelector(
-                'app-workspace-shell-import-overlay'
+                '.workspace-content-frame app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
     });
@@ -659,6 +684,10 @@ describe('WorkspaceShellComponent', () => {
             .compileComponents();
 
         const fixture = TestBed.createComponent(WorkspaceShellComponent);
+        fixture.detectChanges();
+        // Fake timers are on, so `whenStable()` would wait for ever: step
+        // the deferred sidebar block in by hand.
+        await jest.advanceTimersByTimeAsync(0);
         fixture.detectChanges();
         const sidebar = () =>
             fixture.nativeElement.querySelector(
