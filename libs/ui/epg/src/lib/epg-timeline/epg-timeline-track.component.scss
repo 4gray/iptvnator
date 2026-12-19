@@ -548,7 +548,9 @@
 .epg-timeline__playhead {
     position: absolute;
     top: 18px;
-    height: 6px;
+    /* one pixel into the block, over its border, so the stem and the line
+       inside the block read as one */
+    height: 7px;
     width: 2px;
     margin-left: -1px;
     background: $accent-live;

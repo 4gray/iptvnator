@@ -57,7 +57,7 @@
             @if (item.block.when === 'now') {
                 <div
                     class="epg-timeline__fill epg-timeline__fill--live"
-                    [style.width.%]="item.nowFillPercent"
+                    [style.width.px]="nowFillPx(item)"
                 ></div>
             }
 
