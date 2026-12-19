@@ -163,7 +163,7 @@ function getM3uCatchupTarget(
         if (!catchupSource || !isHttpUrl(streamUrl)) {
             return null;
         }
-        return toCatchupTarget(streamUrl + catchupSource);
+        return toCatchupTarget(appendToStreamUrl(streamUrl, catchupSource));
     }
 
     // A full catchup-source URL wins for every other mode (`default`, none…).
@@ -198,6 +198,19 @@ function getStreamCatchupTarget(
     }
 
     return null;
+}
+
+/**
+ * Joins an `append` suffix to the stream URL. A `?query` suffix becomes
+ * `&query` when the stream URL already has a query, so its own parameters
+ * (e.g. a token) are kept intact.
+ */
+function appendToStreamUrl(streamUrl: string, suffix: string): string {
+    if (suffix.startsWith('?') && streamUrl.includes('?')) {
+        const joiner = /[?&]$/.test(streamUrl) ? '' : '&';
+        return `${streamUrl}${joiner}${suffix.slice(1)}`;
+    }
+    return streamUrl + suffix;
 }
 
 function toCatchupTarget(url: string): CatchupTarget | null {

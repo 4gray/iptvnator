@@ -490,6 +490,25 @@ describe('catchup.utils', () => {
             );
         });
 
+        it('joins an append query to a stream URL that already has one', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup(
+                        {
+                            type: 'append',
+                            days: '3',
+                            source: '?utc={utc}&lutc={lutc}',
+                        },
+                        'https://streams.example.com/ch/index.m3u8?token=abc'
+                    ),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://streams.example.com/ch/index.m3u8?token=abc&utc=${start}&lutc=${now}`
+            );
+        });
+
         it('sets utc/lutc on an append suffix without placeholders', () => {
             expect(
                 resolveM3uCatchupUrl(
