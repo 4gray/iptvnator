@@ -11,11 +11,12 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { TranslateModule, TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
-import { Subject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import {
     LIVE_CATEGORIES_POPOVER,
     LiveLayoutSidebarStateService,
@@ -54,6 +55,7 @@ class StubPortalChannelsListComponent {
     readonly sortMode = input('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
+    readonly quietEmpty = input(false);
     readonly fullscreenPanelCopy = input(false);
     readonly revealRequest = input<unknown>(null);
     readonly filteredChannels = signal<unknown[]>([]);
@@ -131,11 +133,14 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         loadMoreContent: jest.fn(),
     };
 
+    const routeQuery = new BehaviorSubject(convertToParamMap({}));
+
     function query<T extends HTMLElement>(selector: string): T | null {
         return fixture.nativeElement.querySelector(selector);
     }
 
     beforeEach(async () => {
+        routeQuery.next(convertToParamMap({}));
         localStorage.removeItem(liveSidebarStateStorageKey('portal'));
         categoriesPopover.open.mockClear();
         categoriesPopover.close.mockClear();
@@ -165,7 +170,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
                             data: {},
                             queryParamMap: convertToParamMap({}),
                         },
-                        queryParamMap: of(convertToParamMap({})),
+                        queryParamMap: routeQuery.asObservable(),
                     },
                 },
                 {
@@ -384,6 +389,44 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         selectedCategoryId.set(1);
         fixture.detectChanges();
         expect(fixture.componentInstance.sidebarItemCount()).toBe(7);
+    });
+
+    it('says what a search left of the category and offers the way out when nothing matched', () => {
+        routeQuery.next(convertToParamMap({ q: 'xyzzy' }));
+        fixture.detectChanges();
+        const component = fixture.componentInstance;
+        const count = () => query('.category-count')?.textContent?.trim();
+
+        // The list has not reported yet: the plain total, the usual prompt.
+        expect(count()).toBe('7');
+        expect(query('[data-test-id="live-search-no-matches"]')).toBeNull();
+
+        component.listedChannelCount.set(0);
+        fixture.detectChanges();
+        expect(count()).toBe('CHANNELS.COUNT_OF_TOTAL');
+        // The content area carries the message: the list beside it is quiet.
+        const list = fixture.debugElement.query(
+            By.directive(StubPortalChannelsListComponent)
+        ).componentInstance as StubPortalChannelsListComponent;
+        expect(list.quietEmpty()).toBe(true);
+        const state = query('[data-test-id="live-search-no-matches"]');
+        expect(state?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+
+        state?.querySelector('button')?.click();
+        expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({
+                queryParams: { q: null },
+                queryParamsHandling: 'merge',
+            })
+        );
+
+        // Search gone: the total and the select prompt are back.
+        routeQuery.next(convertToParamMap({}));
+        component.listedChannelCount.set(7);
+        fixture.detectChanges();
+        expect(count()).toBe('7');
+        expect(query('[data-test-id="live-search-no-matches"]')).toBeNull();
     });
 
     it('turns the heading into a category dropdown that opens the shell popover', () => {

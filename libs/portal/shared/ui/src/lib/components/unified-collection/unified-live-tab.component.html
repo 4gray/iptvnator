@@ -19,6 +19,7 @@
         [progressTick]="progressTick()"
         [activeUid]="activeUid()"
         [searchTermInput]="searchTerm()"
+        [quietEmpty]="searchMatchedNothing() && !activeDetail()"
         [draggable]="mode() === 'favorites'"
         [sortMode]="sortMode()"
         (channelSelected)="onChannelSelected($event)"
@@ -143,6 +144,22 @@
             <app-channel-list-hidden-state
                 class="live-tab-select-prompt"
                 (restore)="restoreSidebarRequested.emit()"
+            />
+        } @else if (searchMatchedNothing()) {
+            <!-- Nothing to select: say what was searched and offer the way
+                 out instead of asking for a channel. -->
+            <app-portal-empty-state
+                class="live-tab-select-prompt"
+                variant="no-results"
+                icon="search_off"
+                data-test-id="live-search-no-matches"
+                [message]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate: { term: searchTerm() }
+                "
+                [hint]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearch()"
             />
         } @else {
             <app-portal-empty-state

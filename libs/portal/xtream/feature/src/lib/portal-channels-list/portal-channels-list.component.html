@@ -70,7 +70,7 @@
             (mapEpg)="openEpgMapping()"
             (favoriteFolderRequested)="openFavoriteFolderMenu($event)"
         />
-    } @else {
+    } @else if (!quietEmpty()) {
         <app-state-view
             size="panel"
             [variant]="searchTermInput() ? 'no-results' : 'empty'"

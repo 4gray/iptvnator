@@ -67,7 +67,14 @@
                     </span>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
-                            sidebarItemCount()
+                            listedCountDiffers()
+                                ? ('CHANNELS.COUNT_OF_TOTAL'
+                                  | translate
+                                      : {
+                                            shown: listedChannelCount(),
+                                            total: sidebarItemCount(),
+                                        })
+                                : sidebarItemCount()
                         }}</span>
                     }
                     <mat-icon class="category-dropdown__caret"
@@ -81,7 +88,14 @@
                     </h1>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
-                            sidebarItemCount()
+                            listedCountDiffers()
+                                ? ('CHANNELS.COUNT_OF_TOTAL'
+                                  | translate
+                                      : {
+                                            shown: listedChannelCount(),
+                                            total: sidebarItemCount(),
+                                        })
+                                : sidebarItemCount()
                         }}</span>
                     }
                 </div>
@@ -150,6 +164,12 @@
             [revealRequest]="channelNavigation.revealRequest()"
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
+            [quietEmpty]="
+                searchMatchedNothing() &&
+                !showPlayerPane &&
+                !isSidebarCollapsed()
+            "
+            (visibleCountChange)="listedChannelCount.set($event)"
             (playClicked)="playLive($event)"
             (playbackRequested)="playLive($event, true)"
         />
@@ -295,6 +315,21 @@
         }
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
+    } @else if (searchMatchedNothing()) {
+        <!-- Nothing to select: say what was searched and offer the way out
+             instead of asking for a channel. -->
+        <app-portal-empty-state
+            variant="no-results"
+            icon="search_off"
+            data-test-id="live-search-no-matches"
+            [message]="
+                'CHANNELS.NO_MATCHES_FOR'
+                    | translate: { term: workspaceSearchTerm() }
+            "
+            [hint]="'CHANNELS.NO_MATCHES_HINT' | translate"
+            [actionLabel]="'CLEAR_SEARCH' | translate"
+            (action)="clearSearch()"
+        />
     } @else {
         <app-portal-empty-state
             icon="live_tv"

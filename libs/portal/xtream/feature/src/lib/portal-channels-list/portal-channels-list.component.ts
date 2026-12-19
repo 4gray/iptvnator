@@ -133,6 +133,16 @@ export class PortalChannelsListComponent implements OnDestroy {
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
     /**
+     * How many rows the list shows now. The layout words its header count
+     * ("0 of 40") and its content-area prompt from it.
+     */
+    readonly visibleCountChange = output<number>();
+    /**
+     * The layout's content area already explains the empty search and holds
+     * the way out, so this list keeps its own empty state to itself.
+     */
+    readonly quietEmpty = input(false);
+    /**
      * The fullscreen channel panel stamps a second instance of this list
      * beside the sidebar's. Only the sidebar's pane may carry the
      * `live-channels` id the category list's ArrowRight/ArrowLeft hand-off
@@ -239,6 +249,9 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
+        effect(() =>
+            this.visibleCountChange.emit(this.filteredChannels().length)
+        );
         void this.folderStore.load().catch(() => undefined);
         this.watchVisibleRowsForEpg();
         this.subscriptions.add(

@@ -15,7 +15,7 @@
     (keydown.escape)="onSelectionEscape($event)"
     (cdkDropListDropped)="onDrop($event)"
 >
-    @if (enrichedChannels().length === 0) {
+    @if (enrichedChannels().length === 0 && !quietEmpty()) {
         @let folderFiltered = folderView()?.hasFolderAssignments();
         @if (folderView()?.currentFolder() && !folderFiltered) {
             <!-- Below the folder toolbar's h2. -->

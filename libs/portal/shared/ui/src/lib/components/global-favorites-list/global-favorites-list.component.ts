@@ -124,6 +124,11 @@ export class GlobalFavoritesListComponent {
     readonly progressTick = input<number>(0);
     readonly activeUid = input<string | null>(null);
     readonly searchTermInput = input('');
+    /**
+     * The host's content area already explains the empty search and holds
+     * the way out, so this list keeps its own empty state to itself.
+     */
+    readonly quietEmpty = input(false);
     readonly draggable = input(true);
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE

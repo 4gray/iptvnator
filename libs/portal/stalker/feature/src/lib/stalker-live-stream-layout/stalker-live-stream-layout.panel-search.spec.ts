@@ -396,6 +396,36 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         expect(component.channelsForList(blank)).toEqual(channels);
     });
 
+    it('offers to clear a search that matched nothing instead of asking for a channel', () => {
+        const state = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="live-search-no-matches"]'
+            ) as HTMLElement | null;
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+
+        searchPhrase.set('xyzzy');
+        fixture.detectChanges();
+        expect(component.visibleChannels()).toHaveLength(0);
+        expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+        // The only empty state on screen: the list beside it stays quiet.
+        expect(
+            fixture.nativeElement.querySelectorAll('app-portal-empty-state')
+        ).toHaveLength(1);
+
+        const navigate = jest.fn();
+        (component as unknown as { router: unknown }).router = { navigate };
+        state()?.querySelector('button')?.click();
+        expect(navigate).toHaveBeenCalledWith([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+
+        searchPhrase.set('');
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+    });
+
     it('marks the sidebar copy as the live-channels keyboard pane', () => {
         // The category list's ArrowRight hand-off looks the pane up by id;
         // the sidebar copy owns it (the panel copy, stamped with a search
