@@ -32,8 +32,11 @@
                 "
                 (action)="folderView()?.selectUnfiled()"
             />
-        } @else if (hasSearchTerm() && !folderFiltered && searchClearable()) {
-            <!-- The result is expected here, so the way out sits here too. -->
+        } @else if (
+            hasSearchTerm() && channels().length > 0 && searchClearable()
+        ) {
+            <!-- The search hid every row here (a folder's rows included):
+                 the result is expected here, so the way out sits here too. -->
             <app-state-view
                 size="panel"
                 [headingLevel]="folderView()?.folders()?.length ? 3 : 2"

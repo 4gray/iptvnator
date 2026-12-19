@@ -269,6 +269,20 @@ describe('GlobalFavoritesListComponent', () => {
         fixture.componentRef.setInput('searchClearable', true);
         fixture.detectChanges();
         expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+
+        // A folder with rows of its own that the search hid: same way out.
+        fixture.componentRef.setInput('searchTermInput', '');
+        const { view } = setupFolderList();
+        Object.assign(view, { hasFolderAssignments: () => true });
+        fixture.componentRef.setInput('searchTermInput', 'xyzzy');
+        fixture.detectChanges();
+        expect(state()).not.toBeNull();
+        // Emptied by the playlist scope, not the search: the folder hint.
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+        fixture.componentRef.setInput('channels', [buildChannel('a', 'Alpha')]);
+        fixture.detectChanges();
         state()?.querySelector('button')?.click();
         expect(cleared).toBe(1);
     });
