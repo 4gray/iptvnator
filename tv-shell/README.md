@@ -180,6 +180,8 @@ from the configured `--www` directory, with symbolic links confined to that dire
   Material checkboxes and radios keep native input focus, with the focus ring
   painted on their visible component even when the input itself is transparent.
   Up/Down can leave a native radio group; Left/Right retain native radio selection.
+  In a dialog, Down visits the controls scrolled past the bottom of its body
+  before the footer buttons.
   In the source switcher, Up/Down highlight sources; horizontal arrows move the
   search caret and leave it at the boundary. Menu opens the highlighted source's
   actions through the app's keyboard handler, with a mouse context-menu fallback.
