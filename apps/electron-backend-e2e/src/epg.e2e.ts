@@ -1165,7 +1165,7 @@ test.describe('Electron EPG', () => {
                 .filter({ hasText: 'Mirror News' })
                 .first();
             await expect(card).toBeVisible({ timeout: 20000 });
-            await expect(card.locator('.rail__channel-now')).toContainText(
+            await expect(card.locator('.live-channel-card__now')).toContainText(
                 'Other Playlist Bulletin',
                 { timeout: 30000 }
             );

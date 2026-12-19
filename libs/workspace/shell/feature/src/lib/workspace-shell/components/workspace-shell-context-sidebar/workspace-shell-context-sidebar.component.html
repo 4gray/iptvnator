@@ -43,6 +43,7 @@
                 [attr.aria-label]="panelLabel() || null"
                 class="context-panel context-panel--route"
                 [class.context-panel--collapsed]="isContextPanelCollapsed()"
+                [class.context-panel--frozen]="frozen()"
                 [attr.inert]="isContextPanelInert() ? '' : null"
                 appResizable
                 [minWidth]="240"

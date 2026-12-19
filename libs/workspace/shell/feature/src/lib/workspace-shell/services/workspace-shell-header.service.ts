@@ -84,6 +84,30 @@ export class WorkspaceShellHeaderService {
             this.routeState.contextPanel() === 'category' &&
             (this.portalStores.xtream()?.isSourceSignalBlocked() ?? false)
     );
+    /**
+     * A refresh replaces the saved catalog: preparation deletes it, and
+     * the re-import keeps every section closed until the parked user data
+     * is replayed. For that whole time the category column is frozen
+     * (dimmed, inert). It keeps its place: hiding it for a preparation that
+     * often lasts under a second shifted the whole content pane twice.
+     */
+    readonly isCategoryColumnFrozen = computed(() => {
+        const context = this.routeState.currentContext();
+        if (
+            context?.provider !== 'xtreams' ||
+            this.routeState.contextPanel() !== 'category'
+        ) {
+            return false;
+        }
+        const store = this.portalStores.xtream();
+        return (
+            this.playlistRefreshAction.refreshPreparation()?.playlistId ===
+                context.playlistId ||
+            (store?.playlistId() === context.playlistId &&
+                store.isAwaitingRestoreImport())
+        );
+    });
+    readonly isCategoryColumnHidden = this.isSourceSignalBlocked;
     private readonly liveSidebarSurface = computed(() =>
         resolveRouteLiveSidebarSurface(
             this.routeState.currentContext()?.provider,
@@ -95,7 +119,7 @@ export class WorkspaceShellHeaderService {
             this.languageTick();
 
             if (this.headerShortcut()?.hidesContextPanel?.()) return null;
-            if (this.isSourceSignalBlocked()) return null;
+            if (this.isCategoryColumnHidden()) return null;
 
             const surface = this.liveSidebarSurface();
             if (!surface) {

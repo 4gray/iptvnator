@@ -506,7 +506,9 @@ describe('DashboardRailComponent', () => {
             const fills = Array.from(
                 (
                     fixture.nativeElement as HTMLElement
-                ).querySelectorAll<HTMLElement>('.rail__channel-progress i')
+                ).querySelectorAll<HTMLElement>(
+                    '.live-channel-card__progress i'
+                )
             );
             expect(fills).toHaveLength(2);
             expect(fills[0].style.getPropertyValue('--live-progress')).toBe(
@@ -538,18 +540,18 @@ describe('DashboardRailComponent', () => {
             ]);
             const rows = Array.from(
                 (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.rail__channel-now'
+                    '.live-channel-card__now'
                 )
             );
             expect(
-                rows[0].querySelector('.rail__channel-now-placeholder')
+                rows[0].querySelector('.live-channel-card__now-placeholder')
             ).not.toBeNull();
             expect(rows[0].textContent?.trim()).toBe('');
             expect(rows[1].textContent?.trim()).toBe('Evening news');
             expect(rows[2].textContent?.trim()).toBe('M3U · TV');
             expect(
                 (fixture.nativeElement as HTMLElement).querySelectorAll(
-                    '.rail__channel-now-placeholder'
+                    '.live-channel-card__now-placeholder'
                 )
             ).toHaveLength(1);
         });

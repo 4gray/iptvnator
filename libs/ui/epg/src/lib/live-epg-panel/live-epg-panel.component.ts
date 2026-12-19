@@ -10,6 +10,7 @@ import { EpgListViewComponent } from '../epg-list-view/epg-list-view.component';
 import type { EpgProgramActivationEvent } from '../epg-program-activation-event';
 import { EpgTimelineSummary } from '../epg-timeline/epg-summary.util';
 import { EpgTimelineEmptyReason } from '../epg-timeline/epg-timeline-empty-state.component';
+import { EPG_SCHEDULE_ONLY_NOTICE_KEY } from '../epg-timeline/epg-schedule-notice.component';
 import { EpgTimelineComponent } from '../epg-timeline/epg-timeline.component';
 
 /**
@@ -35,6 +36,7 @@ export class LiveEpgPanelComponent {
     readonly channelLogo = input('');
     readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    readonly archiveNoticeKey = input(EPG_SCHEDULE_ONLY_NOTICE_KEY);
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);
     readonly archiveDays = input(0);

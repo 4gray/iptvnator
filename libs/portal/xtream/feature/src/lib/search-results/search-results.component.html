@@ -206,6 +206,41 @@
             </div>
         }
     </ng-container>
+    @if (
+        excludeHidden() ||
+        !filters().live ||
+        !filters().movie ||
+        !filters().series
+    ) {
+        <!-- Nothing matched while part of the catalog was left out: the
+             empty state offers the wider search instead of only a retype. -->
+        <div
+            no-results-actions
+            class="search-widen"
+            data-test-id="search-widen"
+        >
+            @if (!filters().live || !filters().movie || !filters().series) {
+                <button
+                    mat-button
+                    type="button"
+                    data-test-id="search-widen-types"
+                    (click)="searchAllTypes()"
+                >
+                    {{ 'PORTALS.SEARCH_VIEW.WIDEN_ALL_TYPES' | translate }}
+                </button>
+            }
+            @if (excludeHidden()) {
+                <button
+                    mat-button
+                    type="button"
+                    data-test-id="search-widen-hidden"
+                    (click)="toggleExcludeHidden(false)"
+                >
+                    {{ 'PORTALS.SEARCH_VIEW.WIDEN_HIDDEN' | translate }}
+                </button>
+            }
+        </div>
+    }
     <ng-container empty>
         <ng-content select="[global-search-suffix]" />
     </ng-container>

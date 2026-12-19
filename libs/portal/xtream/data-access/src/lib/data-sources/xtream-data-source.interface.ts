@@ -57,6 +57,8 @@ export interface XtreamPlaylistData {
     name: string;
     title?: string; // Alias for name, used in some templates
     updateDate?: number;
+    /** When the source was added (ISO); the catalog date until a refresh. */
+    importDate?: string;
     serverUrl: string;
     username: string;
     password: string;

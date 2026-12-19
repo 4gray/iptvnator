@@ -515,6 +515,36 @@ describe('SearchResultsComponent in-portal result window', () => {
         expect(component.hasMoreSearchResults()).toBe(true);
     });
 
+    it('widens an empty search to every type with one query', () => {
+        const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
+        store.updateSearchFilter.mockImplementation(
+            (key: keyof SearchFilters, value: boolean) =>
+                store.searchFilters.update((filters) => ({
+                    ...filters,
+                    [key]: value,
+                }))
+        );
+        const component = TestBed.runInInjectionContext(
+            () => new SearchResultsComponent()
+        );
+        store.searchFilters.set({ live: false, movie: true, series: false });
+        store.searchTerm.set('matrix');
+        store.searchContent.mockClear();
+
+        component.searchAllTypes();
+
+        expect(store.searchFilters()).toEqual({
+            live: true,
+            movie: true,
+            series: true,
+        });
+        expect(store.searchContent).toHaveBeenCalledTimes(1);
+
+        // Nothing is switched off any more: a second press asks for nothing.
+        component.searchAllTypes();
+        expect(store.searchContent).toHaveBeenCalledTimes(1);
+    });
+
     it('changes the reset identity on filter-only transitions', () => {
         const store = TestBed.inject(XtreamStore) as unknown as MockXtreamStore;
         const component = TestBed.runInInjectionContext(

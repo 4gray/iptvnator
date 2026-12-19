@@ -317,8 +317,22 @@
                         }}</span>
                     </button>
                 }
+                @if (header.canExportFavorites()) {
+                    <button
+                        mat-menu-item
+                        type="button"
+                        data-test-id="favorites-export-m3u"
+                        [disabled]="header.exportFavorites.busy()"
+                        (click)="header.exportFavorites.run()"
+                    >
+                        <mat-icon>download</mat-icon>
+                        <span>{{
+                            'WORKSPACE.GLOBAL_FAVORITES.EXPORT_M3U' | translate
+                        }}</span>
+                    </button>
+                }
                 @if (currentTypeItems().length > 0) {
-                    @if (header.vodLists()) {
+                    @if (header.vodLists() || header.canExportFavorites()) {
                         <mat-divider />
                     }
                     <button

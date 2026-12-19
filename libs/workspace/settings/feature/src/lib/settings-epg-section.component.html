@@ -461,6 +461,47 @@
                 </div>
             </section>
         }
+        @if (showsWebCatchUp()) {
+            <section class="settings-section">
+                <div class="settings-section__header">
+                    <h2>{{ 'SETTINGS.CARD_XTREAM_PLAYLISTS' | translate }}</h2>
+                </div>
+                <div class="settings-card">
+                    <div
+                        class="setting-item"
+                        data-setting-id="web-xtream-catchup"
+                    >
+                        <div class="setting-item__meta">
+                            <div
+                                class="setting-item__title"
+                                id="web-xtream-catchup-label"
+                            >
+                                {{
+                                    'SETTINGS.WEB_XTREAM_CATCHUP_TITLE'
+                                        | translate
+                                }}
+                                <span class="settings-chip">{{
+                                    'SETTINGS.CHIP_EXPERIMENTAL' | translate
+                                }}</span>
+                            </div>
+                            <p>
+                                {{
+                                    'SETTINGS.WEB_XTREAM_CATCHUP_HINT'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control setting-item__toggle">
+                            <mat-slide-toggle
+                                formControlName="webXtreamCatchUp"
+                                aria-labelledby="web-xtream-catchup-label"
+                                data-test-id="toggle-web-xtream-catchup"
+                            ></mat-slide-toggle>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        }
     } @else {
         <p class="settings-section__desc" data-test-id="epg-disabled-hint">
             {{ 'SETTINGS.EPG_DISABLED_HINT' | translate }}

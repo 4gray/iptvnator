@@ -477,19 +477,60 @@ describe('XtreamUrlService', () => {
         );
     });
 
-    it('falls back to REST MPEG-TS without a probe bridge and remembers nothing', async () => {
-        window.electron = {} as unknown as typeof window.electron;
+    describe('in the web version (no probe bridge)', () => {
+        const originalFetch = globalThis.fetch;
+        let fetchMock: jest.Mock;
 
-        const catchupUrl = await service.resolveCatchupUrl(
-            'playlist-pwa',
-            credentials,
-            101,
-            1775296800,
-            1775300400
-        );
+        beforeEach(() => {
+            window.electron = {} as unknown as typeof window.electron;
+            fetchMock = jest.fn();
+            globalThis.fetch = fetchMock as unknown as typeof fetch;
+        });
 
-        expect(catchupUrl).toContain('/timeshift/');
-        expect(databaseService.setAppState).not.toHaveBeenCalled();
+        afterEach(() => {
+            globalThis.fetch = originalFetch;
+        });
+
+        it('falls back to REST MPEG-TS when no HLS archive answers and remembers nothing', async () => {
+            fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+            const catchupUrl = await service.resolveCatchupUrl(
+                'playlist-pwa',
+                credentials,
+                101,
+                1775296800,
+                1775300400
+            );
+
+            expect(catchupUrl).toMatch(/\/timeshift\/.*\/101\.ts$/);
+            expect(databaseService.setAppState).not.toHaveBeenCalled();
+            // Only HLS candidates are fetched; MPEG-TS is never opened.
+            expect(
+                fetchMock.mock.calls.every(([url]) => /m3u8/.test(String(url)))
+            ).toBe(true);
+        });
+
+        it('plays the seekable HLS archive when the panel serves one, and remembers it', async () => {
+            fetchMock.mockImplementation(async (url: string) =>
+                url.endsWith('.m3u8')
+                    ? { ok: true, status: 200, text: async () => '#EXTM3U\n' }
+                    : { ok: false, status: 404, text: async () => '' }
+            );
+
+            const catchupUrl = await service.resolveCatchupUrl(
+                'playlist-pwa',
+                credentials,
+                101,
+                1775296800,
+                1775300400
+            );
+
+            expect(catchupUrl).toMatch(/\/timeshift\/.*\/101\.m3u8$/);
+            expect(databaseService.setAppState).toHaveBeenCalledWith(
+                expect.stringContaining('playlist-pwa'),
+                'rest:m3u8'
+            );
+        });
     });
 
     it("probes catchup URLs with the playlist's User-Agent, Referer and Origin", async () => {

@@ -436,6 +436,27 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             expect(aside.hasAttribute('inert')).toBe(false);
         });
 
+        it('freezes only the category list while a refresh replaces it', () => {
+            setupLiveCategory('live');
+            const host: HTMLElement = fixture.nativeElement;
+            const aside = host.querySelector('aside.context-panel--route');
+
+            fixture.componentRef.setInput('frozen', true);
+            drawerOpen.set(true);
+            fixture.detectChanges();
+
+            expect(aside?.hasAttribute('inert')).toBe(true);
+            expect(aside?.classList).toContain('context-panel--frozen');
+            // The phone drawer must stay dismissible.
+            expect(
+                host.querySelector('.context-drawer-close')?.closest('[inert]')
+            ).toBeNull();
+
+            fixture.componentRef.setInput('frozen', false);
+            fixture.detectChanges();
+            expect(aside?.hasAttribute('inert')).toBe(false);
+        });
+
         it('hands focus to the panel whenever the rail actually unfolds, including from player-only on the live root', async () => {
             liveSidebarService.setState('portal', 'expanded');
             setupLiveCategory('live');

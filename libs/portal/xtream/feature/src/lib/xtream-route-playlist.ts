@@ -45,6 +45,7 @@ export function toXtreamPlaylistData(
         name: playlist.title || playlist.filename || 'Untitled playlist',
         title: playlist.title,
         updateDate: playlist.updateDate,
+        ...(playlist.importDate ? { importDate: playlist.importDate } : {}),
         xtreamContentTypes: playlist.xtreamContentTypes,
         serverUrl: playlist.serverUrl,
         username: playlist.username,

@@ -243,7 +243,9 @@
                     data-test-id="header-add-source"
                     (click)="onAddPlaylistRequested()"
                     [matTooltip]="'WORKSPACE.SHELL.ADD_PLAYLIST' | translate"
-                    [attr.aria-label]="'WORKSPACE.SHELL.ADD_PLAYLIST' | translate"
+                    [attr.aria-label]="
+                        'WORKSPACE.SHELL.ADD_PLAYLIST' | translate
+                    "
                 >
                     <mat-icon>add</mat-icon>
                 </button>
@@ -266,6 +268,16 @@
                 >
                     <mat-icon>bolt</mat-icon>
                 </button>
+            }
+            <!-- Only while a catalog sync runs, so the indicator's code
+                 loads with the first one. -->
+            @if (catalogSync(); as sync) {
+                @defer (on immediate) {
+                    <app-catalog-sync-indicator
+                        [view]="sync"
+                        (actionRequested)="catalogSyncActionRequested.emit()"
+                    />
+                }
             }
             @if (isElectron()) {
                 <span class="download-btn-wrap">
@@ -312,7 +324,9 @@
                     data-test-id="header-overflow-menu"
                     [matMenuTriggerFor]="overflowMenu"
                     [matTooltip]="'WORKSPACE.SHELL.MORE_ACTIONS' | translate"
-                    [attr.aria-label]="'WORKSPACE.SHELL.MORE_ACTIONS' | translate"
+                    [attr.aria-label]="
+                        'WORKSPACE.SHELL.MORE_ACTIONS' | translate
+                    "
                 >
                     <mat-icon>more_vert</mat-icon>
                 </button>

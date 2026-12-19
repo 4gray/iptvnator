@@ -1,0 +1,165 @@
+@use '../../../../../../../ui/styles/channel-card-geometry' as geometry;
+@use '../../../../../../../ui/styles/skeleton-shimmer' as shimmer;
+
+// The card is its own box: a host wraps it in a link or a button and sizes
+// it; hover is the card's own, so every host gets the same lift.
+:host {
+    @include geometry.channel-card-box;
+    @include geometry.channel-stack;
+    min-width: 0;
+    background: var(--app-widget-bg);
+    transition:
+        transform 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+:host(:hover) {
+    transform: translateY(-1px);
+    border-color: var(--app-selection-border, rgba(47, 123, 255, 0.4));
+    box-shadow:
+        0 6px 16px -10px rgba(0, 0, 0, 0.45),
+        0 0 0 1px var(--app-selection-border, rgba(47, 123, 255, 0.3));
+
+    .live-channel-card__name {
+        color: var(--app-selection-color);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host(:hover) {
+        transform: none;
+    }
+}
+
+.live-channel-card__row {
+    @include geometry.channel-row;
+}
+
+.live-channel-card__logo {
+    @include geometry.channel-logo-box;
+    background: var(--app-content-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+
+    img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        // Lifts small logos off the card without a dark wash.
+        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
+    }
+
+    &--fallback mat-icon {
+        font-size: 22px;
+        width: 22px;
+        height: 22px;
+        color: var(--app-selection-color);
+        opacity: 0.7;
+    }
+}
+
+.live-channel-card__meta {
+    @include geometry.channel-meta-stack;
+}
+
+.live-channel-card__name {
+    @include geometry.channel-name-type;
+    font-weight: 600;
+    color: var(--app-heading-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.15s ease;
+}
+
+.live-channel-card__now {
+    @include geometry.channel-now-type;
+    font-weight: 500;
+    color: var(--app-muted-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 1.35em;
+}
+
+.live-channel-card__note {
+    @include geometry.channel-now-type;
+    flex-shrink: 0;
+    align-self: flex-start;
+    font-weight: 500;
+    color: var(--app-selection-color);
+    white-space: nowrap;
+}
+
+// Holds the programme line while the first guide answer is on its way.
+.live-channel-card__now-placeholder {
+    @include shimmer.block(4px);
+
+    display: inline-block;
+    width: 62%;
+    height: 0.66em;
+    margin-top: 0.3em;
+    vertical-align: top;
+}
+
+@include shimmer.keyframes;
+
+.live-channel-card__progress-row {
+    @include geometry.channel-progress-row-box;
+    color: var(--app-muted-color);
+}
+
+.live-channel-card__live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    font-size: var(--app-text-2xs);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--app-status-live);
+    text-transform: uppercase;
+
+    &::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--app-status-live);
+        box-shadow: 0 0 5px var(--app-status-live);
+    }
+}
+
+.live-channel-card__progress {
+    position: relative;
+    flex: 1;
+    height: 3px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--app-on-surface) 12%, transparent);
+    overflow: hidden;
+
+    i {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: var(--app-status-live);
+        border-radius: 2px;
+        // A full-width fill slid into place, neither a width nor animated: a
+        // live-EPG tick moves it by under one percent, so an animation was
+        // invisible yet cost a layout pass (width) or a burst of compositor
+        // frames (transform transition) on every tick.
+        transform: translateX(calc(var(--live-progress, 0) * 1% - 100%));
+    }
+
+    &--idle i {
+        // No guide yet: neutral, so it does not read as "0% watched".
+        background: color-mix(in srgb, var(--app-on-surface) 18%, transparent);
+    }
+}
+
+.live-channel-card__time {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+}

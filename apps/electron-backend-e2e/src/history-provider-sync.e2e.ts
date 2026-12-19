@@ -41,6 +41,23 @@ async function enable(page: Page) {
         { timeout: 30000 }
     );
 }
+/**
+ * The add dialog closes before the PWA has uploaded the new source, so the
+ * server inventory is read until its first entry is there.
+ */
+async function firstSyncedInventory(apiUrl: string) {
+    let inventory: Awaited<ReturnType<Response['json']>> = { entries: [] };
+    await expect
+        .poll(
+            async () => {
+                inventory = await (await fetch(`${apiUrl}/v1/sources`)).json();
+                return inventory.entries.length;
+            },
+            { timeout: 25000 }
+        )
+        .toBeGreaterThan(0);
+    return inventory;
+}
 for (const provider of ['xtream', 'stalker'] as const)
     test(`syncs confirmed synthetic ${provider} viewing and rewatch order across PWA and Electron @history @web @electron @persistence`, async ({
         browser,
@@ -74,9 +91,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             const { instanceId } = await (
                 await fetch(`${server.apiUrl}/v1/instance`)
             ).json();
-            const inventory = await (
-                await fetch(`${server.apiUrl}/v1/sources`)
-            ).json();
+            const inventory = await firstSyncedInventory(server.apiUrl);
             const id = inventory.entries[0].source.id;
             const read = async () =>
                 await (
@@ -393,9 +408,7 @@ test('shows the catalog title and poster for existing synced Xtream history @his
         const { instanceId } = await (
             await fetch(`${server.apiUrl}/v1/instance`)
         ).json();
-        const inventory = await (
-            await fetch(`${server.apiUrl}/v1/sources`)
-        ).json();
+        const inventory = await firstSyncedInventory(server.apiUrl);
         const id = inventory.entries[0].source.id;
         writeFileSync(
             join(directory, 'source-server.json'),

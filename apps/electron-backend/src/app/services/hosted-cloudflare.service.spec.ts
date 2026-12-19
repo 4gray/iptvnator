@@ -129,6 +129,30 @@ describe('hosted Cloudflare connector', () => {
         expect(await invoke('status')).toMatchObject({ state: 'stopped' });
         expect(await invoke('forget')).toMatchObject({ savedToken: false });
     });
+    it('reads the status without touching the keychain off Linux', async () => {
+        const platform = process.platform;
+        try {
+            for (const name of ['darwin', 'win32']) {
+                Object.defineProperty(process, 'platform', { value: name });
+                jest.mocked(safeStorage.isEncryptionAvailable).mockClear();
+                expect(await invoke('status')).toMatchObject({
+                    secureStorage: true,
+                });
+                expect(
+                    safeStorage.isEncryptionAvailable
+                ).not.toHaveBeenCalled();
+            }
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+            jest.mocked(safeStorage.isEncryptionAvailable).mockReturnValue(
+                false
+            );
+            expect(await invoke('status')).toMatchObject({
+                secureStorage: false,
+            });
+        } finally {
+            Object.defineProperty(process, 'platform', { value: platform });
+        }
+    });
     it('refuses credential storage when encryption is unavailable', async () => {
         jest.mocked(safeStorage.isEncryptionAvailable).mockReturnValue(false);
         await expect(invoke({ start: true, token })).rejects.toThrow(
@@ -153,7 +177,9 @@ describe('hosted Cloudflare connector', () => {
     it('reports a missing bundled executable', async () => {
         const packaging = jest.replaceProperty(app, 'isPackaged', false);
         try {
-            expect(await invoke('status')).toMatchObject({ state: 'unavailable' });
+            expect(await invoke('status')).toMatchObject({
+                state: 'unavailable',
+            });
             await expect(invoke({ start: true, token })).rejects.toThrow(
                 'unavailable'
             );
