@@ -21,9 +21,15 @@ export function isXtreamCatchupHlsUrl(url: string): boolean {
  * Catch-up probe for the web version (browser PWA, self-hosted Docker), which
  * has no desktop bridge to probe with. Only HLS candidates are checked: an
  * archive playlist can be seeked anywhere, while the MPEG-TS fallback can
- * only be seeked inside what is already buffered. The playlist is small, so
- * it is read whole and must start with `#EXTM3U`; anything else, a CORS
- * refusal or a timeout answers 0 so the caller keeps the TS fallback.
+ * only be seeked inside what is already buffered.
+ *
+ * A playlist alone proves little in a browser: panels often answer it with
+ * CORS headers but serve the segments from another host without them, and
+ * the player then waits forever. So the probe follows the playlist (and one
+ * master-playlist level) to its first segment and only accepts the archive
+ * when that segment answers too; the segment body is not downloaded.
+ * Anything else, a CORS refusal or a timeout answers 0 so the caller keeps
+ * the TS fallback.
  */
 export async function probeXtreamCatchupInBrowser(
     url: string,
@@ -38,18 +44,57 @@ export async function probeXtreamCatchupInBrowser(
         () => controller.abort(),
         BROWSER_PROBE_TIMEOUT_MS
     );
+    const init: RequestInit = {
+        cache: 'no-store',
+        credentials: 'omit',
+        signal: controller.signal,
+    };
     try {
-        const response = await fetchFn(url, {
-            cache: 'no-store',
-            credentials: 'omit',
-            signal: controller.signal,
-        });
+        const response = await fetchFn(url, init);
         if (!response.ok) return response.status;
-        const body = await response.text();
-        return /^\s*#EXTM3U/.test(body) ? response.status : 0;
+        const reachable = await isFirstSegmentReachable(
+            await response.text(),
+            response.url || url,
+            fetchFn,
+            init,
+            1
+        );
+        return reachable ? response.status : 0;
     } catch {
         return 0;
     } finally {
         clearTimeout(timer);
+        // Stops the segment body the probe only needed the headers of.
+        controller.abort();
     }
+}
+
+async function isFirstSegmentReachable(
+    playlist: string,
+    baseUrl: string,
+    fetchFn: typeof fetch,
+    init: RequestInit,
+    masterLevelsLeft: number
+): Promise<boolean> {
+    if (!/^\s*#EXTM3U/.test(playlist)) return false;
+    const uri = playlist
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find((line) => line.length > 0 && !line.startsWith('#'));
+    if (!uri) return false;
+
+    const next = new URL(uri, baseUrl).href;
+    const response = await fetchFn(next, init);
+    if (!response.ok) return false;
+    if (!playlist.includes('#EXT-X-STREAM-INF')) return true;
+    return (
+        masterLevelsLeft > 0 &&
+        isFirstSegmentReachable(
+            await response.text(),
+            response.url || next,
+            fetchFn,
+            init,
+            masterLevelsLeft - 1
+        )
+    );
 }

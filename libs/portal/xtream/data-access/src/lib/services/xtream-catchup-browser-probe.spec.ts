@@ -39,28 +39,65 @@ describe('xtream catch-up browser probe', () => {
         );
     });
 
-    it('accepts a playlist and rejects other bodies', async () => {
-        const reply = (body: string, status = 200) =>
-            jest.fn(async () => fakeResponse(body, status));
+    it('accepts an archive only when its first segment answers too', async () => {
+        const replies = (bodies: Record<string, [string, number?]>) =>
+            jest.fn(async (url: string) => {
+                const [body, status] = bodies[url] ?? ['', 404];
+                return fakeResponse(body, status);
+            }) as unknown as typeof fetch;
+        const SEGMENT = new URL('seg-1.ts', HLS).href;
+        const MEDIA = '#EXTM3U\n#EXTINF:10,\nseg-1.ts\n';
 
         await expect(
             probeXtreamCatchupInBrowser(
                 HLS,
-                reply('\n#EXTM3U\n') as unknown as typeof fetch
+                replies({ [HLS]: [MEDIA], [SEGMENT]: ['ts'] })
             )
         ).resolves.toBe(200);
+        // Playlist answered, segment refused (CORS or missing): keep TS.
+        await expect(
+            probeXtreamCatchupInBrowser(HLS, replies({ [HLS]: [MEDIA] }))
+        ).resolves.toBe(0);
         await expect(
             probeXtreamCatchupInBrowser(
                 HLS,
-                reply('<html>error</html>') as unknown as typeof fetch
+                replies({ [HLS]: ['#EXTM3U\n#EXT-X-ENDLIST\n'] })
             )
         ).resolves.toBe(0);
         await expect(
             probeXtreamCatchupInBrowser(
                 HLS,
-                reply('', 404) as unknown as typeof fetch
+                replies({ [HLS]: ['<html>error</html>'] })
             )
+        ).resolves.toBe(0);
+        await expect(
+            probeXtreamCatchupInBrowser(HLS, replies({ [HLS]: ['', 404] }))
         ).resolves.toBe(404);
+    });
+
+    it('follows a master playlist to the first segment of its first variant', async () => {
+        const VARIANT = 'http://cdn.example/archive/101/index.m3u8';
+        const SEGMENT = 'http://cdn.example/archive/101/0001.ts';
+        const fetchFn = jest.fn(async (url: string) => {
+            if (url === HLS) {
+                return fakeResponse(
+                    `#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n${VARIANT}\n`
+                );
+            }
+            if (url === VARIANT) {
+                return fakeResponse('#EXTM3U\n#EXTINF:10,\n0001.ts\n');
+            }
+            return fakeResponse('', url === SEGMENT ? 200 : 404);
+        });
+
+        await expect(
+            probeXtreamCatchupInBrowser(HLS, fetchFn as unknown as typeof fetch)
+        ).resolves.toBe(200);
+        expect(fetchFn.mock.calls.map(([url]) => url)).toEqual([
+            HLS,
+            VARIANT,
+            SEGMENT,
+        ]);
     });
 
     it('answers 0 when the request fails or times out', async () => {
