@@ -210,6 +210,14 @@
     white-space: nowrap;
 }
 
+/* A card too narrow for the whole range shows the start alone, never a range
+   cut mid-number; the end is the next card's start. */
+@container epg-block (max-width: 104px) {
+    .epg-timeline__block-time-end {
+        display: none;
+    }
+}
+
 .epg-timeline__block-title {
     font-size: var(--app-text-sm);
     font-weight: 500;
@@ -330,7 +338,7 @@
 .epg-timeline__block[data-tier='micro'] {
     padding: 0;
     align-items: center;
-    justify-content: flex-start;
+    justify-content: center;
     background: $surface-2;
 
     .epg-timeline__block-main > *,

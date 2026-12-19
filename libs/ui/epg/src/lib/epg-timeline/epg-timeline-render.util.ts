@@ -2,13 +2,19 @@ import { TIMELINE_MINUTE_MS, TimelineBlock } from './epg-timeline.utils';
 
 // ───────────────────────── short-programme strategy ─────────────────────────
 // A proportional ribbon makes a 5-minute programme a 2px sliver. The fixes:
-//   A — a minimum block width so every programme stays clickable;
+//   A — a minimum block width so every programme stays clickable; the extra
+//       width comes from free air or a share of the next block's left edge,
+//       never drawn over it (a crowded short block shrinks to a marker);
 //   B — content tiers chosen by rendered width (wide → micro);
 //   E — grouping runs of ≥4 consecutive short programmes when zoomed out.
 // (C — the hover popover — and D — the zoom slider — live in the components.)
 
 /** Smallest rendered block width; a sliver gets bumped up to this. */
 export const TIMELINE_MIN_BLOCK_WIDTH_PX = 40;
+/** Narrowest a short block gets when the next programme leaves it no room. */
+export const TIMELINE_SQUEEZED_BLOCK_WIDTH_PX = 12;
+/** Share of the next programme's width a widened short block may take. */
+export const TIMELINE_SHORT_BORROW_SHARE = 0.2;
 /** Gap subtracted from each block so neighbours don't touch. */
 export const TIMELINE_BLOCK_GAP_PX = 4;
 /** Zoom (px/min) bounds for the Ctrl/⌘ + wheel fine-tune gesture. */
@@ -129,20 +135,43 @@ function nowFillFor(block: TimelineBlock, nowMs: number): number {
 
 function toRenderBlock(
     block: TimelineBlock,
+    next: TimelineBlock | undefined,
     scale: number,
     minWidthPx: number,
     gapPx: number,
     nowMs: number,
     archivePlaybackAvailable: boolean,
-    archiveWindowStartMs: number
+    archiveWindowStartMs: number,
+    minLeftPx: number
 ): TimelineRenderBlock {
-    const rawWidth = Math.max(minWidthPx, block.durationMin * scale);
+    // The right edge stays on the programme's end; the left edge gives way to
+    // a widened short neighbour.
+    const leftPx = Math.max(block.offsetMin * scale, minLeftPx);
+    const naturalWidth = (block.offsetMin + block.durationMin) * scale - leftPx;
+    // A short block is widened to the minimum into free air, but into the
+    // next programme only by a share of that programme's width: cards never
+    // overlap, and a run of shorts cannot carry what follows off its time.
+    const roomPx = next
+        ? next.offsetMin * scale +
+          Math.min(
+              minWidthPx,
+              next.durationMin * scale * TIMELINE_SHORT_BORROW_SHARE
+          ) -
+          leftPx
+        : Number.POSITIVE_INFINITY;
+    const rawWidth = Math.max(
+        Math.min(minWidthPx, TIMELINE_SQUEEZED_BLOCK_WIDTH_PX + gapPx),
+        Math.min(
+            Math.max(minWidthPx, naturalWidth),
+            Math.max(naturalWidth, roomPx)
+        )
+    );
     return {
         kind: 'block',
         key: block.key,
         block,
-        leftPx: block.offsetMin * scale,
-        widthPx: Math.max(minWidthPx - gapPx, rawWidth - gapPx),
+        leftPx,
+        widthPx: rawWidth - gapPx,
         tier: tierFor(rawWidth),
         nowFillPercent: nowFillFor(block, nowMs),
         canCatchUp:
@@ -170,18 +199,34 @@ export function buildTimelineRenderItems(
         options.archiveWindowStartMs ?? Number.NEGATIVE_INFINITY;
 
     const items: TimelineRenderItem[] = [];
+    const nextBlockOf = new Map<TimelineBlock, TimelineBlock>();
+    blocks.forEach((block, index) => {
+        const next = blocks[index + 1];
+        if (next) nextBlockOf.set(block, next);
+    });
     let run: TimelineBlock[] = [];
+    // Where the next item may start: the previous item's right edge plus the
+    // gap. A short programme widened to the minimum pushes its neighbour's
+    // left edge instead of being drawn over it.
+    let minLeftPx = Number.NEGATIVE_INFINITY;
+
+    const pushItem = (item: TimelineRenderItem) => {
+        items.push(item);
+        minLeftPx = item.leftPx + item.widthPx + gapPx;
+    };
 
     const pushBlock = (block: TimelineBlock) =>
-        items.push(
+        pushItem(
             toRenderBlock(
                 block,
+                nextBlockOf.get(block),
                 scale,
                 minWidthPx,
                 gapPx,
                 nowMs,
                 archiveAvailable,
-                archiveWindowStartMs
+                archiveWindowStartMs,
+                minLeftPx
             )
         );
 
@@ -189,13 +234,15 @@ export function buildTimelineRenderItems(
         if (run.length >= TIMELINE_GROUP_MIN_RUN) {
             const first = run[0];
             const last = run[run.length - 1];
-            const spanPx =
+            const leftPx = Math.max(first.offsetMin * scale, minLeftPx);
+            const endPx =
+                first.offsetMin * scale +
                 ((last.stopMs - first.startMs) / TIMELINE_MINUTE_MS) * scale;
-            items.push({
+            pushItem({
                 kind: 'group',
                 key: `group-${first.key}-${last.key}`,
-                leftPx: first.offsetMin * scale,
-                widthPx: Math.max(minWidthPx - gapPx, spanPx - gapPx),
+                leftPx,
+                widthPx: Math.max(minWidthPx, endPx - leftPx) - gapPx,
                 count: run.length,
                 startMs: first.startMs,
                 stopMs: last.stopMs,

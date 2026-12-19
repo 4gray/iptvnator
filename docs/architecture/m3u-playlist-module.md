@@ -1350,10 +1350,24 @@ action is reachable whichever view the setting selects.
   midnight still keeps the ribbon on "today" while it airs, matching the sidebar
   (which matches by "airing now"); a start-date-only check used to drop to
   `empty-day` after midnight even though the programme was on air.
+- **One lane per channel.** `buildTimelineBlocks` reduces the listing to a
+  single lane before anything is positioned (`resolveTimelineLane`,
+  `epg-timeline-lane.util.ts`), for the ribbon, the multi-channel guide and the
+  fullscreen panel alike. Providers sometimes merge a second schedule into one
+  channel (a regional variant, or the same feed shifted by minutes); drawn by
+  time, those cards sat on top of each other at every zoom. The lane keeps the
+  non-overlapping set that covers the most air time (weighted interval
+  scheduling; ties go to programmes that follow each other without a gap and
+  carry more metadata). An overrun of up to five minutes is not a conflict: the
+  earlier programme is shortened to the next start. A schedule without overlaps
+  passes through untouched.
 - **Short-programme strategy.** In a proportional ribbon a 5-minute programme
   would be an unreadable sliver, so `buildTimelineRenderItems`
   (`epg-timeline.utils.ts`) applies a layered fix: (A) a **minimum block width**
-  (`TIMELINE_MIN_BLOCK_WIDTH_PX`); (B) width-adaptive **content tiers** —
+  (`TIMELINE_MIN_BLOCK_WIDTH_PX`), taken from free air or from at most a fifth
+  of the next block's width (that block's left edge moves, its end stays on the
+  axis), never drawn over a neighbour; a short block with no room shrinks to a
+  12px marker; (B) width-adaptive **content tiers** —
   `wide` (title + time, 3-line clamp) → `med` (one-line ellipsis) → `narrow`
   (**vertical title**, no time) → `micro` (just a marker); (C) a **hover/focus
   popover** revealing the full title + time + description for any non-`wide`
