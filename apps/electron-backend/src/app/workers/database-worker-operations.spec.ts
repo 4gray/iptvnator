@@ -40,6 +40,7 @@ jest.mock('../database/operations/epg-current-programs.operations', () =>
 jest.mock('../database/operations/epg-oldest-programs.operations', () =>
     mockModule()
 );
+jest.mock('../database/operations/epg-airings.operations', () => mockModule());
 jest.mock('../database/operations/epg-search.operations', () => mockModule());
 jest.mock('../database/operations/favorites-local.operations', () =>
     mockModule()
@@ -59,6 +60,9 @@ jest.mock('../database/operations/playlist-server-timezone.operations', () =>
 );
 jest.mock('../database/operations/playlist.operations', () => mockModule());
 jest.mock('../database/operations/recently-viewed.operations', () =>
+    mockModule()
+);
+jest.mock('../database/operations/stalker-catalog.operations', () =>
     mockModule()
 );
 jest.mock('../database/operations/standalone-sources.operations', () =>

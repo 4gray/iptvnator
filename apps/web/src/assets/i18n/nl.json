@@ -400,6 +400,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "Verzoeken aan onbereikbare bronnen pauzeren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Pauzeer nieuwe Xtream- en Stalker-verzoeken 30 seconden na herhaalde verbindingsfouten. Probeer dit uit te schakelen als een bron af en toe onbereikbaar is. Geldt na opslaan, zonder herstart.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Elk verzoek wordt onafhankelijk uitgevoerd. Bij onbereikbare servers kan een foutmelding langer duren.",
+        "STALKER_LOCAL_CATALOG": "Lokale kopie van Stalker-catalogi",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Voegt een synchronisatieknop toe aan Stalker-bronnen. Daarmee kun je de films en series van een bron op dit apparaat opslaan, langzaam en pagina voor pagina, zodat het portaal niet wordt overbelast. Secties worden voorlopig nog van het netwerk gelezen.",
         "TITLE": "Instellingen",
         "SEARCH_RESULTS_TITLE": "Zoekresultaten",
         "SEARCH_RESULTS_COUNT": "Instellingen voor “{{query}}”: {{count}}",
@@ -985,6 +987,48 @@
             "CLEAR_FAILED": "De ruimte kon niet worden vrijgemaakt. Probeer het opnieuw.",
             "COMPACT_BUSY": "De database is bezet. Probeer het opnieuw wanneer imports en gidsupdates klaar zijn.",
             "COMPACT_NO_SPACE": "Niet genoeg vrije schijfruimte om de database te comprimeren."
+        },
+        "NAV_GROUP_LABS": "Lab",
+        "NAV_LABS": "Experimenten",
+        "NAV_EXPLORE": "Verkennen",
+        "LABS": {
+            "TITLE": "Lab",
+            "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
+            "EXPLORE": "Verkennen",
+            "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
+            "EXPERIMENTAL": "Experimenteel",
+            "OPEN_EXPLORE": "Verkennen openen",
+            "OPTIONS": "Opties",
+            "NOTE": "Lab-instellingen gelden meteen en blijven op dit apparaat.",
+            "REQUIREMENTS": {
+                "TITLE": "Om er het meeste uit te halen",
+                "SUMMARY": "{{ready}} van {{total}} gereed",
+                "OPEN": "Instellen",
+                "REQUIRED": "Vereist",
+                "STATUS_OK": "Gereed",
+                "STATUS_PARTIAL": "Gedeeltelijk",
+                "STATUS_MISSING": "Niet ingesteld",
+                "STATUS_UNAVAILABLE": "Alleen in de desktop-app",
+                "TMDB": "TMDB-metadata met een API-sleutel",
+                "TMDB_HINT": "De kaart, personen en het zoeken komen van TMDB. Schakel TMDB-metadata in bij Instellingen en voeg je API-sleutel toe.",
+                "NETWORK": "Internetverbinding",
+                "NETWORK_HINT": "TMDB wordt via internet geraadpleegd. Kaarten die je al hebt geopend, blijven in de cache.",
+                "LIBRARY": "Een Xtream- of Stalker-bron",
+                "LIBRARY_HINT": "Xtream-catalogi worden in de desktop-app volledig vergeleken. Stalker-titels worden vergeleken via je kijkgeschiedenis en favorieten. M3U-afspeellijsten worden nog niet vergeleken.",
+                "EPG": "XMLTV-gids geïmporteerd",
+                "EPG_HINT": "Voeg EPG-bronnen toe bij Instellingen en vernieuw ze om te zien wat er de komende 48 uur wordt uitgezonden.",
+                "HISTORY": "Kijkgeschiedenis",
+                "HISTORY_HINT": "Films en series die je hebt gekeken, worden startpunten op het startscherm van Verkennen."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Verkennen",
+            "DESCRIPTION": "Opties voor de verkenkaart. Ze gelden meteen.",
+            "MAX_LINKS": "Verbanden op de kaart",
+            "MAX_LINKS_DESCRIPTION": "Hoeveel mensen en titels de titel in het midden omringen.",
+            "LINKS_COUNT": "{{count}} verbanden",
+            "AVAILABLE_ONLY": "Alleen titels die ik heb",
+            "AVAILABLE_ONLY_DESCRIPTION": "Verberg films en series die geen van je bronnen heeft. Mensen blijven altijd op de kaart."
         }
     },
     "SERVER_STORAGE": {
@@ -2433,6 +2477,15 @@
             "CATALOG_SYNC_UPDATED": "Gesynchroniseerd: {{time}}",
             "CATALOG_SYNC_SAVED": "Opgeslagen",
             "CATALOG_SYNC_STATUS_REFRESH": "De secties gaan weer open zodra de synchronisatie klaar is. Favorieten en geschiedenis worden als laatste hersteld.",
+            "CATALOG_SYNC_LOCAL_OFF": "Films en series worden van het netwerk gelezen. Er wordt geen lokale kopie bewaard.",
+            "CATALOG_SYNC_LOCAL_START": "Lokale kopie opslaan",
+            "CATALOG_SYNC_LOCAL_STATUS": "Wordt langzaam opgeslagen, pagina voor pagina, zodat het portaal niet wordt overbelast. Je kunt blijven bladeren.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "Gestopt. 'Doorgaan' gaat verder waar het eindigde.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "Het portaal weigerde verdere verzoeken, dus de kopie is gepauzeerd. Probeer het later opnieuw.",
+            "CATALOG_SYNC_LOCAL_FAILED": "Een pagina kon niet worden geladen. Probeer het later opnieuw.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "Doorgaan",
+            "CATALOG_SYNC_LOCAL_REMOVE": "Lokale kopie verwijderen",
+            "CATALOG_SYNC_LOCAL_WAITING": "Wacht tot een andere bron klaar is.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle bronnen doorzoeken",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globaal zoeken openen",
@@ -2487,7 +2540,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favorieten, kijkgeschiedenis, verborgen categorieën en afspeelvoortgang worden klaargezet voor herstel na de synchronisatie.",
             "XTREAM_REFRESH_PROGRESS": "Lokale records verwerkt: {{current}} / {{total}}",
             "RAIL_RADIO": "Radiozenders",
-            "MORE_ACTIONS": "Meer acties"
+            "MORE_ACTIONS": "Meer acties",
+            "RAIL_EXPLORE": "Verkennen"
         },
         "SOURCES": {
             "TITLE": "Bronnen",
@@ -3131,6 +3185,78 @@
         "SWITCHER": {
             "BUTTON": "Profiel: {{name}}. Van profiel wisselen",
             "MANAGE": "Profielen beheren"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Verkennen",
+        "LAB": "Lab",
+        "TRAIL": "Jouw route",
+        "MAP_LABEL": "Verbanden van {{title}}",
+        "TMDB_OFF": "Zet TMDB aan om te verkennen",
+        "TMDB_OFF_DESCRIPTION": "Verkennen haalt acteurs, regisseurs en vergelijkbare titels uit TMDB.",
+        "OPEN_TMDB_SETTINGS": "TMDB-instellingen openen",
+        "ERROR": "Verbanden konden niet worden geladen",
+        "ERROR_DESCRIPTION": "TMDB antwoordde niet. Controleer de verbinding en probeer het opnieuw.",
+        "NOT_FOUND": "Hier valt niets te verkennen",
+        "NOT_FOUND_DESCRIPTION": "TMDB heeft geen vermelding voor deze titel, dus er zijn geen verbanden.",
+        "START_TITLE": "Waar te beginnen",
+        "START_DESCRIPTION": "Zoek een titel of een persoon, ga verder vanaf iets dat je hebt gekeken of begin bij de trends van deze week.",
+        "PERSON_AVAILABLE": "{{count}} van deze titels staan in je bronnen",
+        "IN_SOURCE": "Aanwezig in {{source}}",
+        "OPEN": "Openen",
+        "NOT_IN_SOURCES": "Niet in je bronnen",
+        "OPEN_IN": "{{title}} openen in {{source}}",
+        "TMDB_CREDIT": "Verbanden van TMDB.",
+        "MENU_ACTION": "Verbanden verkennen",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serie",
+            "PERSON": "Persoon"
+        },
+        "RELATION": {
+            "CAST": "Rolverdeling",
+            "DIRECTOR": "Regie",
+            "CREATOR": "Gemaakt door",
+            "SIMILAR": "Vergelijkbaar",
+            "ACTED_IN": "Bekend van",
+            "DIRECTED": "Regisseerde"
+        },
+        "ON_AIR": {
+            "TITLE": "Op tv",
+            "RELATED": "Binnenkort op tv uit deze kaart",
+            "NOW_UNTIL": "Nu · tot {{time}}",
+            "TODAY_AT": "Vandaag {{time}}",
+            "TOMORROW_AT": "Morgen {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Kijken",
+            "WATCH_ON": "{{title}} kijken op {{channel}}",
+            "BADGE_LIVE": "Nu op tv",
+            "BADGE_SOON": "Binnenkort op tv"
+        },
+        "HOME": "Begin",
+        "SEARCH": {
+            "LABEL": "Films, series en personen zoeken",
+            "PLACEHOLDER": "Zoek een titel of een persoon"
+        },
+        "START": {
+            "HISTORY": "Omdat je hebt gekeken",
+            "HISTORY_EMPTY": "Films en series die je kijkt, verschijnen hier als startpunten.",
+            "SETUP": "Verkennen kan meer.",
+            "SETUP_DESCRIPTION": "Nog niet ingesteld: {{count}}.",
+            "SETUP_ACTION": "Bekijk wat je kunt inschakelen"
+        },
+        "FILTER": {
+            "LABEL": "Filters",
+            "LIBRARY": "In mijn bibliotheek",
+            "ON_AIR": "Op tv",
+            "PEOPLE": "Personen",
+            "EMPTY": "Niets voldoet aan deze filters",
+            "RESET": "Alles tonen"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografie",
+            "IN_LIBRARY": "In je bibliotheek",
+            "CHECKING": "Je bibliotheek wordt gecontroleerd…"
         }
     }
 }

@@ -130,11 +130,26 @@ describe('buildSettingsSectionNavItems', () => {
             'android-device',
             'remote-control',
             'profiles',
+            'labs',
+            'explore',
             'server',
             'storage',
             'backup',
             'about',
         ]);
+    });
+
+    it('shows a lab options page only while that lab is on', () => {
+        const visible = (explore?: boolean) =>
+            buildSettingsSectionNavItems({
+                supportsEpg: true,
+                supportsRemoteControl: true,
+                supportsServerStorage: true,
+                labs: { explore },
+            }).find((item) => item.id === 'explore')?.visible;
+
+        expect(visible()).toBe(false);
+        expect(visible(true)).toBe(true);
     });
 
     it('shows Storage only where the desktop bridge measures disk usage', () => {
@@ -163,6 +178,8 @@ describe('buildSettingsSectionNavItems', () => {
         expect(groupOf('appearance')).toBe('app');
         expect(groupOf('tmdb')).toBe('library');
         expect(groupOf('remote-control')).toBe('devices');
+        expect(groupOf('labs')).toBe('labs');
+        expect(groupOf('explore')).toBe('labs');
         expect(groupOf('server')).toBe('data');
         expect(groupOf('backup')).toBe('data');
         expect(groupOf('about')).toBeUndefined();

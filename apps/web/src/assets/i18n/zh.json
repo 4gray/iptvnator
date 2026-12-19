@@ -400,6 +400,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "暂停向不可用的源发送请求",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "连接连续失败后，暂停新的 Xtream 和 Stalker 请求 30 秒。如果源间歇性不可用，请尝试关闭此选项。保存后生效，无需重启。",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "每个请求将独立执行。服务器不可用时，可能需要更长时间才能显示错误。",
+        "STALKER_LOCAL_CATALOG": "Stalker 目录本地副本",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。目前各分区仍从网络读取。",
         "TITLE": "设置",
         "SEARCH_RESULTS_TITLE": "搜索结果",
         "SEARCH_RESULTS_COUNT": "与“{{query}}”匹配的设置：{{count}}",
@@ -985,6 +987,48 @@
             "CLEAR_FAILED": "无法释放空间，请重试。",
             "COMPACT_BUSY": "数据库正忙。请在导入和节目指南更新完成后重试。",
             "COMPACT_NO_SPACE": "磁盘可用空间不足，无法压缩数据库。"
+        },
+        "NAV_GROUP_LABS": "实验室",
+        "NAV_LABS": "实验功能",
+        "NAV_EXPLORE": "探索",
+        "LABS": {
+            "TITLE": "实验室",
+            "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
+            "EXPLORE": "探索",
+            "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
+            "EXPERIMENTAL": "实验性",
+            "OPEN_EXPLORE": "打开探索",
+            "OPTIONS": "选项",
+            "NOTE": "实验室设置立即生效，并保存在此设备上。",
+            "REQUIREMENTS": {
+                "TITLE": "充分发挥它的作用",
+                "SUMMARY": "{{total}} 项中已就绪 {{ready}} 项",
+                "OPEN": "去设置",
+                "REQUIRED": "必需",
+                "STATUS_OK": "已就绪",
+                "STATUS_PARTIAL": "部分可用",
+                "STATUS_MISSING": "未设置",
+                "STATUS_UNAVAILABLE": "仅限桌面应用",
+                "TMDB": "带 API 密钥的 TMDB 元数据",
+                "TMDB_HINT": "地图、人物和搜索都来自 TMDB。请在设置中开启 TMDB 元数据并添加你的 API 密钥。",
+                "NETWORK": "互联网连接",
+                "NETWORK_HINT": "需要通过互联网访问 TMDB。已打开过的地图会保留在缓存中。",
+                "LIBRARY": "Xtream 或 Stalker 源",
+                "LIBRARY_HINT": "Xtream 目录会在桌面应用中完整比对。Stalker 的影片根据观看历史和收藏进行比对。M3U 播放列表暂不比对。",
+                "EPG": "已导入 XMLTV 节目单",
+                "EPG_HINT": "在设置中添加 EPG 源并刷新，即可查看未来 48 小时的播出内容。",
+                "HISTORY": "观看历史",
+                "HISTORY_HINT": "你看过的电影和剧集会成为探索起始页上的起点。"
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "探索",
+            "DESCRIPTION": "探索地图的选项，立即生效。",
+            "MAX_LINKS": "地图上的关联数",
+            "MAX_LINKS_DESCRIPTION": "围绕中心作品的人物和作品数量。",
+            "LINKS_COUNT": "{{count}} 个关联",
+            "AVAILABLE_ONLY": "只显示我有的作品",
+            "AVAILABLE_ONLY_DESCRIPTION": "隐藏所有来源中都没有的电影和剧集。人物始终保留在地图上。"
         }
     },
     "SERVER_STORAGE": {
@@ -2433,6 +2477,15 @@
             "CATALOG_SYNC_UPDATED": "已同步：{{time}}",
             "CATALOG_SYNC_SAVED": "已保存",
             "CATALOG_SYNC_STATUS_REFRESH": "同步完成后各分区将重新打开。收藏和历史记录最后恢复。",
+            "CATALOG_SYNC_LOCAL_OFF": "电影和剧集从网络读取。未保留本地副本。",
+            "CATALOG_SYNC_LOCAL_START": "保存本地副本",
+            "CATALOG_SYNC_LOCAL_STATUS": "正在缓慢地逐页保存，以免门户过载。你可以继续浏览。",
+            "CATALOG_SYNC_LOCAL_STOPPED": "已停止。“继续”会从中断处接着进行。",
+            "CATALOG_SYNC_LOCAL_REFUSED": "门户拒绝了更多请求，因此已暂停复制。请稍后重试。",
+            "CATALOG_SYNC_LOCAL_FAILED": "无法加载某一页。请稍后重试。",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "继续",
+            "CATALOG_SYNC_LOCAL_REMOVE": "移除本地副本",
+            "CATALOG_SYNC_LOCAL_WAITING": "正在等待另一个源完成。",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜索所有源",
                 "GLOBAL_SEARCH_DESCRIPTION": "打开全局搜索",
@@ -2487,7 +2540,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "收藏、观看历史、隐藏分类和播放进度会保留，以便同步后恢复。",
             "XTREAM_REFRESH_PROGRESS": "已处理本地记录：{{current}} / {{total}}",
             "RAIL_RADIO": "电台",
-            "MORE_ACTIONS": "更多操作"
+            "MORE_ACTIONS": "更多操作",
+            "RAIL_EXPLORE": "探索"
         },
         "SOURCES": {
             "TITLE": "源",
@@ -3131,6 +3185,78 @@
         "SWITCHER": {
             "BUTTON": "个人资料:{{name}}。切换个人资料",
             "MANAGE": "管理个人资料"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "探索",
+        "LAB": "实验室",
+        "TRAIL": "你的路径",
+        "MAP_LABEL": "{{title}} 的关联",
+        "TMDB_OFF": "开启 TMDB 以开始探索",
+        "TMDB_OFF_DESCRIPTION": "探索从 TMDB 获取演员、导演和相似作品。",
+        "OPEN_TMDB_SETTINGS": "打开 TMDB 设置",
+        "ERROR": "无法加载关联",
+        "ERROR_DESCRIPTION": "TMDB 没有响应。请检查网络连接后重试。",
+        "NOT_FOUND": "这里没有可探索的内容",
+        "NOT_FOUND_DESCRIPTION": "TMDB 中没有该作品的条目，因此无法显示关联。",
+        "START_TITLE": "从哪里开始",
+        "START_DESCRIPTION": "搜索影片或人物，从看过的内容继续，或从本周热门开始。",
+        "PERSON_AVAILABLE": "其中 {{count}} 部在你的来源中",
+        "IN_SOURCE": "在 {{source}} 中",
+        "OPEN": "打开",
+        "NOT_IN_SOURCES": "不在你的来源中",
+        "OPEN_IN": "在 {{source}} 中打开 {{title}}",
+        "TMDB_CREDIT": "关联数据来自 TMDB。",
+        "MENU_ACTION": "探索关联",
+        "KIND": {
+            "MOVIE": "电影",
+            "TV": "剧集",
+            "PERSON": "人物"
+        },
+        "RELATION": {
+            "CAST": "演员",
+            "DIRECTOR": "导演",
+            "CREATOR": "主创",
+            "SIMILAR": "相似作品",
+            "ACTED_IN": "代表作品",
+            "DIRECTED": "执导作品"
+        },
+        "ON_AIR": {
+            "TITLE": "正在播出",
+            "RELATED": "此地图中即将播出",
+            "NOW_UNTIL": "正在播出 · 至 {{time}}",
+            "TODAY_AT": "今天 {{time}}",
+            "TOMORROW_AT": "明天 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "观看",
+            "WATCH_ON": "在 {{channel}} 观看 {{title}}",
+            "BADGE_LIVE": "正在播出",
+            "BADGE_SOON": "即将播出"
+        },
+        "HOME": "起点",
+        "SEARCH": {
+            "LABEL": "搜索电影、剧集和人物",
+            "PLACEHOLDER": "查找影片或人物"
+        },
+        "START": {
+            "HISTORY": "因为你看过",
+            "HISTORY_EMPTY": "你观看的电影和剧集会作为起点显示在这里。",
+            "SETUP": "探索还能做得更多。",
+            "SETUP_DESCRIPTION": "尚未设置：{{count}} 项。",
+            "SETUP_ACTION": "查看需要开启的项目"
+        },
+        "FILTER": {
+            "LABEL": "筛选",
+            "LIBRARY": "在我的媒体库中",
+            "ON_AIR": "电视播出",
+            "PEOPLE": "人物",
+            "EMPTY": "没有符合这些筛选条件的内容",
+            "RESET": "显示全部"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "作品年表",
+            "IN_LIBRARY": "在你的媒体库中",
+            "CHECKING": "正在核对你的媒体库…"
         }
     }
 }

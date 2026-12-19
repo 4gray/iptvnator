@@ -54,18 +54,24 @@ export class TmdbMetadataClient {
         return (await this.enrich('tv', query)) as TmdbTvDetails | null;
     }
 
-    /** A user-selected identity bypasses title matching, while retaining opt-in and caching. */
+    /**
+     * A user-selected identity bypasses title matching, while retaining
+     * opt-in and caching. `rethrow` lets a failed request (anything but a 404)
+     * reach the caller instead of reading as "no such title".
+     */
     async getDetailsForMatch(
         mediaType: TmdbMediaType,
         tmdbId: number,
-        posterRetry?: TmdbPosterRetry
+        posterRetry?: TmdbPosterRetry,
+        rethrow = false
     ): Promise<TmdbDetails | null> {
         if (!this.isEnabled() || !Number.isInteger(tmdbId) || tmdbId <= 0)
             return null;
         try {
             return await this.getDetails(mediaType, tmdbId, posterRetry);
-        } catch {
+        } catch (error) {
             this.report(`TMDB ${mediaType} manual match unavailable.`);
+            if (rethrow && !isTmdbNotFound(error)) throw error;
             return null;
         }
     }

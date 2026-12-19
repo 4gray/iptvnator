@@ -15,6 +15,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     stripCountryPrefix: 'general',
     collectionScope: 'general',
     portalConnectivityGuard: 'general',
+    stalkerLocalCatalog: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',

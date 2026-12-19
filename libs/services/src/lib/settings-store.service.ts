@@ -29,6 +29,7 @@ import {
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
     normalizeParentalLockRelockMinutes,
+    normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
 import {
@@ -54,6 +55,29 @@ export interface SettingsUpdateOptions {
 const pickEpg = ({ epgUrl, epgEnabled }: Settings) => ({ epgUrl, epgEnabled });
 const settingsStorage = () => import('./settings-storage');
 
+/** Stored settings over the defaults, each field brought to a valid value. */
+function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
+    return {
+        ...DEFAULT_SETTINGS,
+        ...storedSettings,
+        epgUrl: normalizeEpgSourceUrls(storedSettings.epgUrl),
+        language: normalizeAppLanguage(storedSettings.language),
+        theme: normalizeTheme(storedSettings.theme),
+        epgOffsetMinutes: normalizeEpgOffsetMinutes(
+            storedSettings.epgOffsetMinutes
+        ),
+        ...resolveDefaultOnSettings(storedSettings),
+        dashboardRails: normalizeDashboardRailsSettings(
+            storedSettings.dashboardRails
+        ),
+        labs: normalizeLabsSettings(storedSettings.labs),
+        parentalLockEnabled: storedSettings.parentalLockEnabled === true,
+        parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
+            storedSettings.parentalLockRelockMinutes
+        ),
+    };
+}
+
 export const SettingsStore = signalStore(
     { providedIn: 'root' },
     withState<Settings>(DEFAULT_SETTINGS),
@@ -73,6 +97,8 @@ export const SettingsStore = signalStore(
         resolvedEpgOffsetMinutes: computed(() =>
             normalizeEpgOffsetMinutes(store.epgOffsetMinutes?.())
         ),
+        /** Settings → Labs with defaults applied; every lab off when unset. */
+        resolvedLabs: computed(() => normalizeLabsSettings(store.labs?.())),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
         const epgSources = inject(EpgSourceSettingsService);
@@ -98,30 +124,7 @@ export const SettingsStore = signalStore(
                     patchState(store, { storageFailure: null });
                     if (stored) {
                         const storedSettings = stored as Partial<Settings>;
-                        patchState(store, {
-                            ...DEFAULT_SETTINGS,
-                            ...storedSettings,
-                            epgUrl: normalizeEpgSourceUrls(
-                                storedSettings.epgUrl
-                            ),
-                            language: normalizeAppLanguage(
-                                storedSettings.language
-                            ),
-                            theme: normalizeTheme(storedSettings.theme),
-                            epgOffsetMinutes: normalizeEpgOffsetMinutes(
-                                storedSettings.epgOffsetMinutes
-                            ),
-                            ...resolveDefaultOnSettings(storedSettings),
-                            dashboardRails: normalizeDashboardRailsSettings(
-                                storedSettings.dashboardRails
-                            ),
-                            parentalLockEnabled:
-                                storedSettings.parentalLockEnabled === true,
-                            parentalLockRelockMinutes:
-                                normalizeParentalLockRelockMinutes(
-                                    storedSettings.parentalLockRelockMinutes
-                                ),
-                        });
+                        patchState(store, settingsFromStorage(storedSettings));
                         committedEpg = pickEpg(this.getSettings());
                         void this.sanitizeEmbeddedMpvSelection().catch(
                             (error) => {

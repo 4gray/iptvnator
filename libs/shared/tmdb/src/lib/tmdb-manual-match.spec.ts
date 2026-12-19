@@ -88,5 +88,23 @@ describe.each(['movie', 'tv'] as const)(
                 `TMDB ${mediaType} manual match unavailable.`
             );
         });
+
+        it('rethrow passes a failed request on but keeps a 404 as null', async () => {
+            const { client } = fixture();
+            jest.spyOn(globalThis, 'fetch')
+                .mockResolvedValueOnce(new Response('', { status: 503 }))
+                .mockResolvedValueOnce(new Response('', { status: 404 }));
+            await expect(
+                client.getDetailsForMatch(mediaType, 900001, undefined, true)
+            ).rejects.toThrow('503');
+            expect(
+                await client.getDetailsForMatch(
+                    mediaType,
+                    900001,
+                    undefined,
+                    true
+                )
+            ).toBeNull();
+        });
     }
 );

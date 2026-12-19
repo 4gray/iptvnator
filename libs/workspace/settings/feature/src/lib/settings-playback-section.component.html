@@ -223,7 +223,8 @@
                     <div class="setting-item__control setting-item__toggle">
                         <mat-slide-toggle
                             [aria-label]="
-                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS' | translate
+                                'SETTINGS.WEB_PLAYER_SHARED_CONTROLS'
+                                    | translate
                             "
                             formControlName="webPlayerSharedControls"
                             data-test-id="web-player-shared-controls-toggle"
@@ -307,7 +308,9 @@
                 </div>
             }
 
-            @if (supportsManagedExternalPlayers() && isExternalPlayerSelected()) {
+            @if (
+                supportsManagedExternalPlayers() && isExternalPlayerSelected()
+            ) {
                 <div
                     class="setting-item"
                     data-setting-id="external-player-double-click"
@@ -341,7 +344,9 @@
             }
 
             @if (isDesktop()) {
-                @if (frameCopyAvailable() || form().value.embeddedMpvFrameCopy) {
+                @if (
+                    frameCopyAvailable() || form().value.embeddedMpvFrameCopy
+                ) {
                     <div
                         class="setting-item"
                         data-setting-id="embedded-mpv-frame-copy"
@@ -858,12 +863,17 @@
                             {{ 'SETTINGS.VOD_AUTO_FAILOVER' | translate }}
                         </div>
                         <p>
-                            {{ 'SETTINGS.VOD_AUTO_FAILOVER_DESCRIPTION' | translate }}
+                            {{
+                                'SETTINGS.VOD_AUTO_FAILOVER_DESCRIPTION'
+                                    | translate
+                            }}
                         </p>
                     </div>
                     <div class="setting-item__control setting-item__toggle">
                         <mat-slide-toggle
-                            [aria-label]="'SETTINGS.VOD_AUTO_FAILOVER' | translate"
+                            [aria-label]="
+                                'SETTINGS.VOD_AUTO_FAILOVER' | translate
+                            "
                             formControlName="vodAutoFailover"
                             data-test-id="vod-auto-failover-toggle"
                         ></mat-slide-toggle>
@@ -961,7 +971,10 @@
                             {{ 'SETTINGS.RECORDING_FOLDER_LABEL' | translate }}
                         </div>
                         <p>
-                            {{ 'SETTINGS.RECORDING_FOLDER_DESCRIPTION' | translate }}
+                            {{
+                                'SETTINGS.RECORDING_FOLDER_DESCRIPTION'
+                                    | translate
+                            }}
                         </p>
                     </div>
                     <div class="setting-item__control">
@@ -984,7 +997,8 @@
                                 matSuffix
                                 type="button"
                                 [attr.aria-label]="
-                                    'SETTINGS.RECORDING_FOLDER_SELECT' | translate
+                                    'SETTINGS.RECORDING_FOLDER_SELECT'
+                                        | translate
                                 "
                                 (click)="selectRecordingFolder.emit()"
                             >
