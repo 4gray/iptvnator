@@ -441,6 +441,8 @@ export interface ElectronBridgeEpgAiringQuery {
     key: string;
     /** Title aliases, most trusted first (localized, then original). */
     titles: string[];
+    /** Release year; a one-word title matches only listings that name it. */
+    year?: number;
 }
 
 export interface ElectronBridgeEpgAiringsRequest {

@@ -1,4 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import {
+    ParentalLockService,
+    type ExploreStartPoint,
+} from '@iptvnator/services';
 import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
@@ -6,6 +11,7 @@ import {
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import {
     ExploreLibraryService,
+    resolveExploreStartPoints,
     toExploreKnownTitles,
 } from './explore-library.service';
 
@@ -82,5 +88,77 @@ describe('ExploreLibraryService', () => {
         expect(known.map((title) => title.uid)).toEqual(['seen']);
         expect(service.target('seen')?.link.join('/')).toContain('p1');
         expect(service.target('m3u')).toBeNull();
+    });
+
+    it('leaves out titles the parental lock withholds', async () => {
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: UnifiedRecentDataService,
+                    useValue: {
+                        getRecentItems: jest
+                            .fn()
+                            .mockResolvedValue([
+                                item('open', { categoryId: 1 }),
+                                item('locked', { categoryId: 9 }),
+                            ]),
+                    },
+                },
+                {
+                    provide: UnifiedFavoritesDataService,
+                    useValue: { getFavorites: jest.fn().mockResolvedValue([]) },
+                },
+                {
+                    provide: ParentalLockService,
+                    useValue: {
+                        isXtreamCategoryLocked: (
+                            _: string,
+                            __: string,
+                            id: number
+                        ) => id === 9,
+                        isStalkerCategoryLocked: () => false,
+                    },
+                },
+            ],
+        });
+        const known = await TestBed.inject(ExploreLibraryService).load();
+        expect(known.map((title) => title.uid)).toEqual(['open']);
+    });
+});
+
+describe('resolveExploreStartPoints', () => {
+    const point = (key: string): ExploreStartPoint => ({
+        key,
+        kind: 'movie',
+        title: key,
+        year: null,
+        imageUrl: null,
+        sourceName: 'Harbour Portal',
+    });
+
+    it('stores misses as null, skips known keys and stops when enough resolve', async () => {
+        const ids = signal<ReadonlyMap<string, number | null>>(
+            new Map([['done', 7]])
+        );
+        const resolve = jest.fn(async (p: ExploreStartPoint) =>
+            p.key === 'unknown'
+                ? null
+                : p.key === 'broken'
+                  ? Promise.reject(new Error('offline'))
+                  : 42
+        );
+        await resolveExploreStartPoints(
+            ['done', 'unknown', 'broken', 'found', 'never'].map(point),
+            ids,
+            2,
+            resolve
+        );
+        expect([...ids()]).toEqual([
+            ['done', 7],
+            ['unknown', null],
+            ['broken', null],
+            ['found', 42],
+        ]);
+        expect(resolve).toHaveBeenCalledTimes(3);
     });
 });

@@ -35,6 +35,12 @@ describe('Explore airings', () => {
         ]);
     });
 
+    it('sends the release year so one-word titles can be confirmed', () => {
+        expect(
+            exploreAiringQueries([{ ...node('movie:4', 'Detour'), year: 2031 }])
+        ).toEqual([{ key: 'movie:4', titles: ['Detour'], year: 2031 }]);
+    });
+
     it('turns the bridge answer into sorted airings and drops broken rows', () => {
         const airings = toExploreAirings({
             'movie:1': [

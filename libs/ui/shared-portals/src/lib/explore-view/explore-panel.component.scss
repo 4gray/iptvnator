@@ -105,17 +105,22 @@
 // ─── Filters ───────────────────────────────────────────────────────────────
 .panel__filters {
     display: flex;
-    flex-wrap: wrap;
     gap: 6px;
+    // One row; a narrow panel scrolls it sideways instead of wrapping.
+    overflow-x: auto;
+    scrollbar-width: none;
     padding-top: 14px;
     border-top: 1px solid var(--app-separator);
 }
 
 .panel__filter-gap {
+    flex: none;
     width: 6px;
 }
 
 .panel__chip {
+    flex: none;
+    white-space: nowrap;
     padding: 4px 12px;
     border: 1px solid var(--app-line-strong);
     border-radius: var(--app-radius-full, 999px);

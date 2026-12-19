@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, type WritableSignal } from '@angular/core';
 import {
     UnifiedFavoritesDataService,
     UnifiedRecentDataService,
@@ -8,7 +8,11 @@ import {
     type UnifiedCollectionItem,
     type WorkspaceNavigationTarget,
 } from '@iptvnator/portal/shared/util';
-import type { ExploreKnownTitle } from '@iptvnator/services';
+import {
+    ParentalLockService,
+    type ExploreKnownTitle,
+    type ExploreStartPoint,
+} from '@iptvnator/services';
 
 /** Collection rows → known titles; live rows and rows without a name drop. */
 export function toExploreKnownTitles(
@@ -41,6 +45,24 @@ export function toExploreKnownTitles(
 }
 
 /**
+ * Start points → TMDB ids, one by one so the start screen never waits on
+ * TMDB; stops once `wanted` resolved. A miss is stored as null and hidden.
+ */
+export async function resolveExploreStartPoints(
+    candidates: readonly ExploreStartPoint[],
+    ids: WritableSignal<ReadonlyMap<string, number | null>>,
+    wanted: number,
+    resolve: (point: ExploreStartPoint) => Promise<number | null>
+): Promise<void> {
+    for (const point of candidates) {
+        if (ids().has(point.key)) continue;
+        if ([...ids().values()].filter(Boolean).length >= wanted) return;
+        const id = await resolve(point).catch(() => null);
+        ids.update((map) => new Map(map).set(point.key, id));
+    }
+}
+
+/**
  * What Explore knows the user has beyond the Xtream catalogs: movies and
  * series in the watch history and favorites of every source type. Only
  * items the app can open on their own details page count, so every match
@@ -50,6 +72,7 @@ export function toExploreKnownTitles(
 export class ExploreLibraryService {
     private readonly recents = inject(UnifiedRecentDataService);
     private readonly favorites = inject(UnifiedFavoritesDataService);
+    private readonly parentalLock = inject(ParentalLockService);
     private readonly targets = new Map<string, WorkspaceNavigationTarget>();
 
     /** History first, so a watched title keeps its `viewedAt`. */
@@ -60,13 +83,32 @@ export class ExploreLibraryService {
         ]);
         this.targets.clear();
         const openable = [...recents, ...favorites].filter((item) => {
-            if (item.contentType === 'live') return false;
+            if (item.contentType === 'live' || this.isWithheld(item))
+                return false;
             const target = getUnifiedCollectionDetailNavigation(item);
             if (target && !this.targets.has(item.uid))
                 this.targets.set(item.uid, target);
             return target !== null;
         });
         return toExploreKnownTitles(openable);
+    }
+
+    /** A title the parental lock withholds is never shown or matched. */
+    private isWithheld(item: UnifiedCollectionItem): boolean {
+        const series = item.contentType === 'series';
+        if (item.sourceType === 'xtream')
+            return this.parentalLock.isXtreamCategoryLocked(
+                item.playlistId,
+                series ? 'series' : 'movies',
+                Number(item.categoryId)
+            );
+        if (item.sourceType === 'stalker')
+            return this.parentalLock.isStalkerCategoryLocked(
+                item.playlistId,
+                series ? 'series' : 'vod',
+                item.categoryId
+            );
+        return false;
     }
 
     /** Where a known title opens, by its uid. */

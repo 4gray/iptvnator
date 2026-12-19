@@ -211,6 +211,7 @@ export interface TmdbPersonCredit {
     poster_path?: string | null;
     vote_count?: number;
     popularity?: number;
+    genre_ids?: number[];
 }
 
 /** One `/search/multi` row: a title, or a person with a profile image. */

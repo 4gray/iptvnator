@@ -30,7 +30,7 @@ export interface ExploreAiringLabel {
 /** The airings queries for title nodes: localized title, then original. */
 export function exploreAiringQueries(nodes: readonly ExploreNode[]) {
     const seen = new Set<string>();
-    const queries: { key: string; titles: string[] }[] = [];
+    const queries: { key: string; titles: string[]; year?: number }[] = [];
     for (const node of nodes) {
         if (node.kind === 'person' || seen.has(node.key)) continue;
         seen.add(node.key);
@@ -38,7 +38,12 @@ export function exploreAiringQueries(nodes: readonly ExploreNode[]) {
             (title, index, all): title is string =>
                 !!title && all.indexOf(title) === index
         );
-        if (titles.length) queries.push({ key: node.key, titles });
+        if (titles.length)
+            queries.push({
+                key: node.key,
+                titles,
+                ...(node.year ? { year: node.year } : {}),
+            });
     }
     return queries;
 }

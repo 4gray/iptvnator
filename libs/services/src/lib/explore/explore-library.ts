@@ -77,7 +77,11 @@ export function indexKnownTitles(
         string,
         { known: ExploreKnownTitle; trailingYear: number | null }[]
     >();
-    const add = (key: string, known: ExploreKnownTitle, year: number | null) => {
+    const add = (
+        key: string,
+        known: ExploreKnownTitle,
+        year: number | null
+    ) => {
         const rows = index.get(key);
         if (rows) rows.push({ known, trailingYear: year });
         else index.set(key, [{ known, trailingYear: year }]);
@@ -115,7 +119,15 @@ export function pickKnownTitle(
     return null;
 }
 
-/** Watched titles, most recent first, one per title. */
+/** Provider tags of adult VOD ("[XXX] …", "Erotic", "18+"). */
+const ADULT_TITLE =
+    /(^|[^\p{L}\p{N}])(xxx|porn\w*|adult|erotic\w*|18\+)(?=$|[^\p{L}\p{N}])|эрот|порн|для взрослых/iu;
+
+export function isExploreAdultTitle(title: string): boolean {
+    return ADULT_TITLE.test(title);
+}
+
+/** Watched titles, most recent first, one per title; adult VOD skipped. */
 export function exploreStartPoints(
     known: readonly ExploreKnownTitle[],
     limit = 12
@@ -127,7 +139,12 @@ export function exploreStartPoints(
         .sort((a, b) => (b.viewedAt ?? '').localeCompare(a.viewedAt ?? ''));
     for (const item of watched) {
         const key = `${item.type}:${normalizeTitleKeys(item.title).base}`;
-        if (seen.has(key) || !item.title.trim()) continue;
+        if (
+            seen.has(key) ||
+            !item.title.trim() ||
+            isExploreAdultTitle(item.title)
+        )
+            continue;
         seen.add(key);
         points.push({
             key: item.uid,

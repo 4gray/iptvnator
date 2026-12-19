@@ -41,7 +41,10 @@ import {
     ExploreViewComponent,
     ExploreViewState,
 } from '@iptvnator/ui/shared-portals';
-import { ExploreLibraryService } from './explore-library.service';
+import {
+    ExploreLibraryService,
+    resolveExploreStartPoints,
+} from './explore-library.service';
 import {
     countMissingLabRequirements,
     injectLabRequirements,
@@ -50,6 +53,9 @@ import {
 /** Titles fetched per ring when only available ones are kept. */
 const AVAILABLE_ONLY_POOL = 40;
 const SEED_COUNT = 18;
+const START_POINTS = 12;
+// Watched titles to try: some are not on TMDB at all.
+const START_CANDIDATES = 24;
 
 /**
  * `/workspace/explore` (Settings → Labs → Explore). Query parameters carry
@@ -141,7 +147,20 @@ export class ExploreRouteComponent {
     /** Ticks each minute so "now" and "until" labels stay true. */
     readonly nowMs = signal(Date.now());
 
-    readonly startPoints = computed(() => exploreStartPoints(this.known()));
+    /** Start point key → TMDB id, or null when TMDB does not know it. */
+    private readonly startIds = signal<ReadonlyMap<string, number | null>>(
+        new Map()
+    );
+    private readonly startCandidates = computed(() =>
+        exploreStartPoints(this.known(), START_CANDIDATES)
+    );
+    /** Only watched titles TMDB knows; each appears once it resolves. */
+    readonly startPoints = computed(() => {
+        const ids = this.startIds();
+        return this.startCandidates()
+            .filter((point) => !!ids.get(point.key))
+            .slice(0, START_POINTS);
+    });
     /** The Xtream catalog matcher, or at least history to match against. */
     readonly canMatchLibrary = computed(
         () => this.explore.canMatchLibrary || this.known().length > 0
@@ -166,6 +185,23 @@ export class ExploreRouteComponent {
             this.reloads();
             untracked(() => void this.run(centre, params, options));
         });
+        effect(() => {
+            const candidates = this.startCandidates();
+            untracked(
+                () =>
+                    void resolveExploreStartPoints(
+                        candidates,
+                        this.startIds,
+                        START_POINTS,
+                        (point) =>
+                            this.explore.resolve(
+                                point.kind,
+                                point.title,
+                                point.year
+                            )
+                    )
+            );
+        });
     }
 
     select(node: ExploreNode): void {
@@ -185,6 +221,8 @@ export class ExploreRouteComponent {
 
     /** A watched title: the matcher turns its name into a TMDB id. */
     selectStartPoint(point: ExploreStartPoint): void {
+        const id = this.startIds().get(point.key);
+        if (id) return this.selectKey(exploreNodeKey(point.kind, id));
         void this.router.navigate([], {
             relativeTo: this.route,
             queryParams: {

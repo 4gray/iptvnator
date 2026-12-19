@@ -45,6 +45,11 @@ async function scanIndex(fromMs: number): Promise<Map<string, EpgAiringRow[]>> {
     const db = await getDatabase();
     const rows = (await db.all(sql`
         SELECT p.channel_id, p.start, p.stop, p.title,
+            -- Only one-word titles need these, to confirm the year.
+            CASE WHEN instr(trim(p.title), ' ') = 0
+                THEN substr(p.description, 1, 300) END AS description,
+            CASE WHEN instr(trim(p.title), ' ') = 0
+                THEN p.category END AS category,
             c.display_name AS channel_name, c.icon_url AS channel_icon
         FROM epg_programs p
         LEFT JOIN epg_channels c ON c.id = p.channel_id

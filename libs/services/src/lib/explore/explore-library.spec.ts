@@ -68,8 +68,12 @@ describe('pickKnownTitle', () => {
     });
 
     it('keeps movies and series apart, and never matches people', () => {
-        expect(pickKnownTitle(node('movie:2', 'Polar Station'), index)).toBeNull();
-        expect(pickKnownTitle(node('person:3', 'Northern Route'), index)).toBeNull();
+        expect(
+            pickKnownTitle(node('movie:2', 'Polar Station'), index)
+        ).toBeNull();
+        expect(
+            pickKnownTitle(node('person:3', 'Northern Route'), index)
+        ).toBeNull();
     });
 
     it('accepts a year-tagged provider title only for a compatible year', () => {
@@ -105,7 +109,9 @@ describe('pickKnownTitle', () => {
 describe('exploreStartPoints', () => {
     it('lists watched titles newest first, once each, without favorites', () => {
         const points = exploreStartPoints([
-            known('old', 'Northern Route', { viewedAt: '2026-01-01T10:00:00Z' }),
+            known('old', 'Northern Route', {
+                viewedAt: '2026-01-01T10:00:00Z',
+            }),
             known('fav', 'Never Watched'),
             known('new', 'Polar Station', {
                 type: 'series',
@@ -120,6 +126,21 @@ describe('exploreStartPoints', () => {
             kind: 'tv',
             sourceName: 'Harbour Portal',
         });
+    });
+});
+
+describe('exploreStartPoints adult titles', () => {
+    it('skips adult VOD however the provider tags it', () => {
+        const watched = { viewedAt: '2026-03-01T10:00:00Z' };
+        const points = exploreStartPoints([
+            known('a', '[XXX] Night Shift 4', watched),
+            known('b', 'Erotica: Velvet Rooms', watched),
+            known('c', 'Ночная эротика', watched),
+            known('d', 'Adult Swim Classics 18+', watched),
+            known('e', 'The Adultery Clause', watched),
+            known('f', 'Paper Lanterns', watched),
+        ]);
+        expect(points.map((point) => point.key)).toEqual(['e', 'f']);
     });
 });
 
@@ -167,8 +188,18 @@ describe('filterExploreLinks', () => {
 describe('mapExploreSearchResults', () => {
     it('maps titles and people, drops the rest and duplicates', () => {
         const nodes = mapExploreSearchResults([
-            { id: 2, media_type: 'movie', title: 'Quiet Harbour', release_date: '2021-01-01' },
-            { id: 1, media_type: 'person', name: 'Anna Vell', profile_path: '/a.jpg' },
+            {
+                id: 2,
+                media_type: 'movie',
+                title: 'Quiet Harbour',
+                release_date: '2021-01-01',
+            },
+            {
+                id: 1,
+                media_type: 'person',
+                name: 'Anna Vell',
+                profile_path: '/a.jpg',
+            },
             { id: 2, media_type: 'movie', title: 'Quiet Harbour' },
             { id: 5, media_type: 'collection', name: 'Harbour Collection' },
             { id: 3, media_type: 'tv', name: 'Polar Station' },
@@ -180,7 +211,15 @@ describe('mapExploreSearchResults', () => {
         ]);
         expect(nodes[0].year).toBe(2021);
         expect(nodes[1].imageUrl).toContain('/a.jpg');
-        expect(mapExploreSearchResults([{ id: 9, media_type: 'tv', name: 'A' }, { id: 8, media_type: 'tv', name: 'B' }], 1)).toHaveLength(1);
+        expect(
+            mapExploreSearchResults(
+                [
+                    { id: 9, media_type: 'tv', name: 'A' },
+                    { id: 8, media_type: 'tv', name: 'B' },
+                ],
+                1
+            )
+        ).toHaveLength(1);
     });
 });
 
@@ -198,7 +237,9 @@ describe('ExploreGraphService', () => {
     function setup(options: { matcher: boolean; tmdb?: boolean }) {
         const searchMulti = jest
             .fn()
-            .mockResolvedValue([{ id: 1, media_type: 'person', name: 'Anna Vell' }]);
+            .mockResolvedValue([
+                { id: 1, media_type: 'person', name: 'Anna Vell' },
+            ]);
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -230,10 +271,7 @@ describe('ExploreGraphService', () => {
         node('movie:1', 'Northern Route', 2019),
         node('person:9', 'Anna Vell'),
     ];
-    const history = [
-        known('a', 'Northern Route'),
-        known('b', 'Quiet Harbour'),
-    ];
+    const history = [known('a', 'Northern Route'), known('b', 'Quiet Harbour')];
 
     it('prefers the Xtream catalog and adds titles known from other sources', async () => {
         const { service } = setup({ matcher: true });

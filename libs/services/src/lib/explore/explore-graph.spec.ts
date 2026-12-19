@@ -142,6 +142,59 @@ describe('buildTvExploreGraph', () => {
 });
 
 describe('buildPersonExploreGraph', () => {
+    it('leaves out talk, news and reality guest spots and Self roles', () => {
+        const person: TmdbPersonDetails = {
+            id: 1,
+            name: 'Anna Vell',
+            combined_credits: {
+                cast: [
+                    {
+                        id: 30,
+                        media_type: 'movie',
+                        title: 'Real Role',
+                        character: 'Mara',
+                    },
+                    {
+                        id: 31,
+                        media_type: 'tv',
+                        name: 'Late Couch',
+                        genre_ids: [10767],
+                        character: '',
+                    },
+                    {
+                        id: 32,
+                        media_type: 'tv',
+                        name: 'Morning Desk',
+                        genre_ids: [10763],
+                    },
+                    {
+                        id: 33,
+                        media_type: 'tv',
+                        name: 'House Swap',
+                        genre_ids: [10764, 35],
+                    },
+                    {
+                        id: 34,
+                        media_type: 'movie',
+                        title: 'Making Of',
+                        character: 'Self - Host',
+                    },
+                    {
+                        id: 35,
+                        media_type: 'movie',
+                        title: 'Herself Again',
+                        character: 'Herself',
+                    },
+                ],
+            },
+        };
+        const graph = buildPersonExploreGraph(person, 12);
+        expect(graph.links.map((link) => link.node.key)).toEqual(['movie:30']);
+        expect(graph.filmography?.map((link) => link.node.key)).toEqual([
+            'movie:30',
+        ]);
+    });
+
     it('orders credits by fame and keeps directing separate', () => {
         const person: TmdbPersonDetails = {
             id: 1,
@@ -149,12 +202,32 @@ describe('buildPersonExploreGraph', () => {
             biography: 'An actor and director.',
             combined_credits: {
                 cast: [
-                    { id: 20, media_type: 'movie', title: 'Small Part', vote_count: 5 },
-                    { id: 21, media_type: 'tv', name: 'Big Show', vote_count: 900 },
+                    {
+                        id: 20,
+                        media_type: 'movie',
+                        title: 'Small Part',
+                        vote_count: 5,
+                    },
+                    {
+                        id: 21,
+                        media_type: 'tv',
+                        name: 'Big Show',
+                        vote_count: 900,
+                    },
                 ],
                 crew: [
-                    { id: 22, media_type: 'movie', title: 'Her Film', job: 'Director' },
-                    { id: 23, media_type: 'movie', title: 'Edited', job: 'Editor' },
+                    {
+                        id: 22,
+                        media_type: 'movie',
+                        title: 'Her Film',
+                        job: 'Director',
+                    },
+                    {
+                        id: 23,
+                        media_type: 'movie',
+                        title: 'Edited',
+                        job: 'Editor',
+                    },
                 ],
             },
         };

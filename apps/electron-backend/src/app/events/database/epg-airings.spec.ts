@@ -71,6 +71,34 @@ describe('Explore airings matcher', () => {
         expect(matched['movie:1']).toHaveLength(2);
     });
 
+    it('takes a one-word title only when the listing names its year', () => {
+        const index = indexAiringRows([
+            row('Detour', 2),
+            { ...row('Detour', 4, 'film.hd'), description: 'Thriller, 2031.' },
+            { ...row('Detour', 6, 'kino.two'), category: 'Film 2031' },
+            row('Detour Nights', 8),
+        ]);
+        const ask = (year?: number) =>
+            matchAiringRows(
+                index,
+                normalizeAiringsRequest({
+                    queries: [{ key: 'movie:1', titles: ['Detour'], year }],
+                    fromMs: NOW,
+                    toMs: NOW + 48 * HOUR,
+                })!
+            )['movie:1'];
+        expect(ask()).toBeUndefined();
+        expect(ask(2029)).toBeUndefined();
+        expect(ask(2031)?.map((item) => item.channel_id)).toEqual([
+            'film.hd',
+            'kino.two',
+        ]);
+        // Several words are specific enough on their own.
+        expect(
+            matchAiringRows(index, request(['Detour Nights']))['movie:1']
+        ).toHaveLength(1);
+    });
+
     it('ignores keys too short to trust and malformed requests', () => {
         const index = indexAiringRows([row('Up', 1)]);
         expect(matchAiringRows(index, request(['Up']))).toEqual({});

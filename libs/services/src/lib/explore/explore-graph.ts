@@ -4,6 +4,7 @@ import {
     tmdbPosterUrl,
     tmdbProfileUrl,
     type TmdbMovieDetails,
+    type TmdbPersonCredit,
     type TmdbPersonDetails,
     type TmdbSearchResult,
     type TmdbTvDetails,
@@ -18,12 +19,7 @@ import {
 export type ExploreNodeKind = 'movie' | 'tv' | 'person';
 
 export type ExploreRelation =
-    | 'cast'
-    | 'director'
-    | 'creator'
-    | 'similar'
-    | 'acted-in'
-    | 'directed';
+    'cast' | 'director' | 'creator' | 'similar' | 'acted-in' | 'directed';
 
 export interface ExploreNode {
     /** `movie:603`, `tv:1399`, `person:287` */
@@ -77,9 +73,7 @@ export function parseExploreNodeKey(
     const match = /^(movie|tv|person):(\d{1,10})$/.exec(value?.trim() ?? '');
     if (!match) return null;
     const tmdbId = Number(match[2]);
-    return tmdbId > 0
-        ? { kind: match[1] as ExploreNodeKind, tmdbId }
-        : null;
+    return tmdbId > 0 ? { kind: match[1] as ExploreNodeKind, tmdbId } : null;
 }
 
 /**
@@ -147,6 +141,36 @@ export function exploreTitleNode(
     };
 }
 
+/** TMDB TV genres of programmes people appear in as themselves. */
+const APPEARANCE_GENRES = new Set([10763, 10764, 10767]); // News, Reality, Talk
+const SELF_CHARACTER = /^(self|himself|herself|themselves)\b/i;
+
+/** Guest spots on talk, news and reality shows, and "Self" roles. */
+export function isExploreAppearanceCredit(credit: TmdbPersonCredit): boolean {
+    return (
+        SELF_CHARACTER.test(credit.character?.trim() ?? '') ||
+        (credit.genre_ids ?? []).some((id) => APPEARANCE_GENRES.has(id))
+    );
+}
+
+/**
+ * A person without guest appearances: they are not part of their work, and
+ * a talk show's EPG listing would otherwise read as one of their titles.
+ */
+function withoutAppearances(person: TmdbPersonDetails): TmdbPersonDetails {
+    const credits = person.combined_credits;
+    if (!credits) return person;
+    return {
+        ...person,
+        combined_credits: {
+            ...credits,
+            cast: (credits.cast ?? []).filter(
+                (credit) => !isExploreAppearanceCredit(credit)
+            ),
+        },
+    };
+}
+
 function links(
     nodes: readonly (ExploreNode | null)[],
     relation: ExploreRelation
@@ -175,7 +199,9 @@ export function buildMovieExploreGraph(
         links: balanceExploreLinks(
             [
                 links(
-                    cast.map((member) => explorePersonNode(member, member.character)),
+                    cast.map((member) =>
+                        explorePersonNode(member, member.character)
+                    ),
                     'cast'
                 ),
                 links(
@@ -242,9 +268,10 @@ export function buildTvExploreGraph(
  * as separate relations.
  */
 export function buildPersonExploreGraph(
-    person: TmdbPersonDetails,
+    details: TmdbPersonDetails,
     limit: number
 ): ExploreGraph {
+    const person = withoutAppearances(details);
     const byFame = <T extends { vote_count?: number; popularity?: number }>(
         items: readonly T[]
     ) =>

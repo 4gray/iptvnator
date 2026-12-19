@@ -12,6 +12,9 @@ export interface EpgAiringRow {
     start: string;
     stop: string;
     title: string;
+    /** Start of the description, for one-word titles only. */
+    description?: string | null;
+    category?: string | null;
     channel_name: string | null;
     channel_icon: string | null;
 }
@@ -55,7 +58,13 @@ export function normalizeAiringsRequest(
         const titles = (Array.isArray(query?.titles) ? query.titles : [])
             .filter((title): title is string => typeof title === 'string')
             .slice(0, MAX_TITLES_PER_QUERY);
-        if (key && titles.length) queries.push({ key, titles });
+        const year = Number(query?.year);
+        if (key && titles.length)
+            queries.push({
+                key,
+                titles,
+                ...(Number.isInteger(year) && year > 1800 ? { year } : {}),
+            });
         if (queries.length === EPG_AIRINGS_MAX_QUERIES) break;
     }
     if (!queries.length) return null;
@@ -85,6 +94,22 @@ export function indexAiringRows(
 }
 
 /**
+ * A one-word title ("Action", "Speed") names too many unrelated
+ * programmes; it counts only when the listing mentions the title's year.
+ */
+function confirmsAiring(
+    key: string,
+    row: EpgAiringRow,
+    year: number | undefined
+): boolean {
+    if (key.includes(' ')) return true;
+    if (!year) return false;
+    return `${row.title} ${row.category ?? ''} ${row.description ?? ''}`.includes(
+        String(year)
+    );
+}
+
+/**
  * Up to `EPG_AIRINGS_PER_QUERY` programmes per query overlapping the
  * window, soonest first, one per channel and start.
  */
@@ -106,6 +131,7 @@ export function matchAiringRows(
                 const start = Date.parse(row.start);
                 const stop = Date.parse(row.stop);
                 if (!(stop > request.fromMs && start < request.toMs)) continue;
+                if (!confirmsAiring(key, row, query.year)) continue;
                 const id = `${row.channel_id}|${start}`;
                 if (seen.has(id)) continue;
                 seen.add(id);
