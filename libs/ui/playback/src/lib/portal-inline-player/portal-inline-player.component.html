@@ -1,66 +1,91 @@
-@if (hasPlayback()) {
-    <section
-        class="player-shell"
-        [attr.aria-label]="'PORTALS.INLINE_PLAYER' | translate"
+<!-- Title and actions of the playing item. Web players with shared controls
+     get it laid over the picture, fading with the player's own controls; the
+     other engines (Embedded MPV, native web controls) keep it as a slim bar
+     above the stage, because DOM cannot sit on their video. -->
+<ng-template #chrome>
+    <header
+        class="player-shell__header"
+        [class.player-shell__header--overlay]="overlayChrome()"
     >
-        <header class="player-shell__header">
-            <div class="player-shell__title-row">
-                <div class="player-shell__heading">
-                    <div class="player-shell__eyebrow">
-                        {{ 'PORTALS.NOW_PLAYING' | translate }}
-                    </div>
-                    <h1 class="player-shell__title" [matTooltip]="title()">
-                        {{ title() }}
-                        @if (episodeMetadataText(); as episodeText) {
-                            <span class="player-shell__episode-meta">
-                                · {{ episodeText }}
-                            </span>
-                        }
-                    </h1>
-                </div>
-                <div class="player-shell__actions">
-                    @if (allSources().length > 1) {
-                        <app-vod-sources-chip
-                            variant="secondary"
-                            class="player-shell__sources"
-                            [sources]="allSources()"
-                            [count]="alternativeSources().length"
-                            [matchKind]="sourcesMatchKind()"
-                            [resumeLabel]="sourcesResumeLabel()"
-                            [autoFailoverEnabled]="sourcesAutoFailoverEnabled()"
-                            [autoFailoverSupported]="
-                                sourcesAutoFailoverSupported()
-                            "
-                            [playbackLive]="sourcesPlaybackLive()"
-                            (playRequested)="
-                                alternativeSourceRequested.emit($event)
-                            "
-                            (pinRequested)="sourcePinRequested.emit($event)"
-                            (checkRequested)="sourceCheckRequested.emit($event)"
-                            (autoFailoverToggled)="
-                                sourcesAutoFailoverToggled.emit($event)
-                            "
-                        />
+        <div class="player-shell__title-row">
+            <div class="player-shell__heading">
+                <h1 class="player-shell__title" [matTooltip]="title()">
+                    {{ title() }}
+                    @if (episodeMetadataText(); as episodeText) {
+                        <span class="player-shell__episode-meta">
+                            · {{ episodeText }}
+                        </span>
                     }
+                </h1>
+            </div>
+            <div class="player-shell__actions">
+                @if (allSources().length > 1) {
+                    <app-vod-sources-chip
+                        variant="secondary"
+                        class="player-shell__sources"
+                        [sources]="allSources()"
+                        [count]="alternativeSources().length"
+                        [matchKind]="sourcesMatchKind()"
+                        [resumeLabel]="sourcesResumeLabel()"
+                        [autoFailoverEnabled]="sourcesAutoFailoverEnabled()"
+                        [autoFailoverSupported]="sourcesAutoFailoverSupported()"
+                        [playbackLive]="sourcesPlaybackLive()"
+                        (playRequested)="
+                            alternativeSourceRequested.emit($event)
+                        "
+                        (pinRequested)="sourcePinRequested.emit($event)"
+                        (checkRequested)="sourceCheckRequested.emit($event)"
+                        (autoFailoverToggled)="
+                            sourcesAutoFailoverToggled.emit($event)
+                        "
+                    />
+                }
+                <button
+                    mat-icon-button
+                    type="button"
+                    [cdkCopyToClipboard]="streamUrl()"
+                    [attr.aria-label]="'PORTALS.COPY_STREAM_URL' | translate"
+                    [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
+                    (click)="onCopied()"
+                >
+                    <mat-icon>content_copy</mat-icon>
+                </button>
+                @if (overlayChrome()) {
                     <button
                         mat-icon-button
                         type="button"
-                        [cdkCopyToClipboard]="streamUrl()"
-                        [attr.aria-label]="
-                            'PORTALS.COPY_STREAM_URL' | translate
-                        "
-                        [matTooltip]="'PORTALS.COPY_STREAM_URL' | translate"
-                        (click)="onCopied()"
+                        class="player-shell__close"
+                        [attr.aria-label]="'PORTALS.CLOSE_PLAYER' | translate"
+                        [matTooltip]="'PORTALS.CLOSE_PLAYER' | translate"
+                        (click)="onClose()"
                     >
-                        <mat-icon>content_copy</mat-icon>
+                        <mat-icon>close</mat-icon>
                     </button>
-                    <button mat-flat-button type="button" (click)="onClose()">
+                } @else {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="player-shell__close"
+                        (click)="onClose()"
+                    >
                         <mat-icon>close</mat-icon>
                         {{ 'PORTALS.CLOSE_PLAYER' | translate }}
                     </button>
-                </div>
+                }
             </div>
-        </header>
+        </div>
+    </header>
+</ng-template>
+
+@if (hasPlayback()) {
+    <section
+        class="player-shell"
+        [class.player-shell--overlay]="overlayChrome()"
+        [attr.aria-label]="'PORTALS.INLINE_PLAYER' | translate"
+    >
+        @if (!overlayChrome()) {
+            <ng-container [ngTemplateOutlet]="chrome" />
+        }
 
         <div
             class="player-shell__viewport"
@@ -74,31 +99,37 @@
                     [style.--ambient-image]="ambientImageStyle()"
                 ></div>
             }
-            <app-web-player-view
-                [playbackSessionKey]="playbackSessionKey()"
-                [streamUrl]="streamUrl()"
-                [title]="title()"
-                [mediaTitle]="playerMediaTitle()"
-                [upNext]="playerUpNext()"
-                [playback]="playback()"
-                [volume]="volume()"
-                [playerOverride]="playerOverride()"
-                [startTime]="startTime()"
-                [seriesNavigation]="seriesNavigation()"
-                [alternativeSources]="alternativeSources()"
-                (alternativeSourceRequested)="
-                    alternativeSourceRequested.emit($event)
-                "
-                (sourceCheckRequested)="sourceCheckRequested.emit($event)"
-                (playbackFailed)="playbackFailed.emit($event)"
-                (timeUpdate)="onTimeUpdate($event)"
-                (playbackEnded)="onPlaybackEnded()"
-                (previousEpisodeRequested)="onPreviousEpisodeRequested()"
-                (nextEpisodeRequested)="onNextEpisodeRequested()"
-                (externalFallbackRequested)="
-                    onExternalFallbackRequested($event)
-                "
-            />
+            <div class="player-shell__screen">
+                <app-web-player-view
+                    #webPlayerView
+                    [playbackSessionKey]="playbackSessionKey()"
+                    [streamUrl]="streamUrl()"
+                    [title]="title()"
+                    [mediaTitle]="playerMediaTitle()"
+                    [upNext]="playerUpNext()"
+                    [playback]="playback()"
+                    [volume]="volume()"
+                    [playerOverride]="playerOverride()"
+                    [startTime]="startTime()"
+                    [seriesNavigation]="seriesNavigation()"
+                    [alternativeSources]="alternativeSources()"
+                    (alternativeSourceRequested)="
+                        alternativeSourceRequested.emit($event)
+                    "
+                    (sourceCheckRequested)="sourceCheckRequested.emit($event)"
+                    (playbackFailed)="playbackFailed.emit($event)"
+                    (timeUpdate)="onTimeUpdate($event)"
+                    (playbackEnded)="onPlaybackEnded()"
+                    (previousEpisodeRequested)="onPreviousEpisodeRequested()"
+                    (nextEpisodeRequested)="onNextEpisodeRequested()"
+                    (externalFallbackRequested)="
+                        onExternalFallbackRequested($event)
+                    "
+                />
+                @if (overlayChrome()) {
+                    <ng-container [ngTemplateOutlet]="chrome" />
+                }
+            </div>
             @if (upNextRailVisible()) {
                 <app-up-next-rail
                     class="player-shell__rail"

@@ -277,19 +277,34 @@ Contracts:
 `PortalInlinePlayerComponent`
 (`libs/ui/playback/src/lib/portal-inline-player/`) wraps the projected
 `WebPlayerViewComponent` in a `.player-shell__viewport` "theater stage".
-The stage spans the full content width and is capped at
-`min(70vh, 720px)`; on wide-short windows it becomes wider than 16:9. The
+The stage spans the full width of the detail pane, starts at its top edge
+(no card, padding or radius around it) and is capped at
+`min(76vh, 960px)`; on wide-short windows it becomes wider than 16:9. The
 player is sized as the largest 16:9 box that fits the stage height and is
 centered, so the leftover is always the stage's own black background — never
 a stray strip of app surface. This is the YouTube-style letterbox and is the
 default behavior for every inline engine.
 
-The surrounding panel uses the app's widget surface and text tokens in both
-themes. Its header keeps a single-line, ellipsized title and a labelled copy
-icon beside the secondary Close player action. The header stays visible while
-the inline player is open. Below 600 px of panel width, actions move below the
-title. The detail shell aligns the player with the
-episode section and separates them by 24 px (16 px below 800 px of pane width).
+The title and the actions (sources, copy stream URL, close) are one
+`.player-shell__header` with two placements, chosen by `overlayChrome()`:
+
+- Web players with shared controls (HTML5, Video.js, ArtPlayer): the header
+  lies on the picture's top edge inside `.player-shell__screen`, the 16:9 box
+  that wraps `WebPlayerViewComponent`. It has no wiring to the controls: CSS
+  shows it while `.player-controls__bottom-scrim--visible` is present, while
+  one of its buttons is hovered or keyboard-focused, and whenever the player
+  has no controls mounted (loading, playback error), so closing is always
+  reachable. Close sits in the corner; the controls' Stream info button is
+  moved one slot left inline (not in fullscreen, where the header is not
+  shown and the controls render their own title).
+- Embedded MPV and the native web controls: a single 48 px bar above the
+  stage on the widget surface, always visible, with a labelled Close player
+  button. Below 600 px of panel width its actions move below the title.
+
+The title is a single ellipsized line and stays the page's `h1` in both
+placements. The detail shell separates the stage from the episode section by
+24 px (16 px below 800 px of pane width); the sections below keep the page's
+side padding.
 
 The optional `playerAmbientMode` setting (Settings → Playback, default off,
 shown only for the built-in web players) renders a blurred, dimmed copy of the

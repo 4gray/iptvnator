@@ -72,8 +72,9 @@ test.describe('@xtream inline series fullscreen', () => {
                 name: 'Close player',
                 exact: true,
             });
-            await expect(close).toHaveCSS('border-top-left-radius', '10px');
-            await expect(close).toHaveCSS('border-top-style', 'none');
+            // An icon button on the picture, the same size as Copy.
+            await expect(close).toHaveCSS('width', '40px');
+            await expect(close).toHaveCSS('height', '40px');
             await expect(
                 actions.getByRole('button', {
                     name: 'Copy stream URL',
