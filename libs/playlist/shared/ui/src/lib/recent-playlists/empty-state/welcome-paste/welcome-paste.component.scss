@@ -1,0 +1,138 @@
+@use '@angular/material' as mat;
+@use '../../../../../../../../ui/styles/app-controls' as controls;
+
+// The welcome's paste field: the search field's surface (fill + hairline,
+// accent ring on focus) at the action's height, the accent action beside
+// it, and one line under it that says what was recognized.
+:host {
+    display: block;
+    max-width: 640px;
+    margin-top: var(--app-space-6);
+}
+
+.welcome-paste__label {
+    display: block;
+    margin-bottom: var(--app-space-2);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+}
+
+.welcome-paste__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--app-space-2-5);
+}
+
+.welcome-paste__field {
+    display: flex;
+    flex: 1 1 280px;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 var(--app-space-3);
+    border: 1px solid var(--app-search-border, var(--mat-sys-outline-variant));
+    border-radius: var(--app-radius-lg);
+    background: var(--app-search-bg, var(--mat-sys-surface-container));
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+
+    &:focus-within {
+        border-color: var(--app-focus-ring);
+        box-shadow: 0 0 0 3px
+            color-mix(in srgb, var(--app-focus-ring) 12%, transparent);
+    }
+}
+
+.welcome-paste__icon {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 10px;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 18px;
+}
+
+// One line until a whole provider message lands in it, then up to five.
+.welcome-paste__input {
+    flex: 1;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 38px;
+    min-height: 38px;
+    // Five lines; the component grows the height to the text up to here.
+    max-height: 118px;
+    padding: 9px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--app-heading-color);
+    font: inherit;
+    font-size: var(--app-text-md);
+    line-height: 20px;
+    resize: none;
+
+    &::placeholder {
+        color: var(--mat-sys-on-surface-variant);
+        opacity: 1;
+    }
+
+    // An empty field stays one line on a phone: the hint is cut, not
+    // wrapped under the field's lower edge.
+    &:placeholder-shown {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+}
+
+// The accent pulled 20% toward the heading ink, as on `app-state-view`:
+// the plain selection colour leaves its label under 4.5:1 in the light
+// theme.
+.welcome__add {
+    $fill: color-mix(
+        in srgb,
+        var(--app-selection-color) 80%,
+        var(--app-heading-color)
+    );
+    flex-shrink: 0;
+    @include controls.accent-button(md);
+    @include mat.button-overrides(
+        (
+            filled-container-color: $fill,
+        )
+    );
+}
+
+.welcome-paste__hint {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1-5);
+    min-height: 20px;
+    margin: var(--app-space-2) 0 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    line-height: 1.45;
+}
+
+.welcome-paste__hint--found {
+    color: var(--app-heading-color);
+    font-weight: 500;
+}
+
+.welcome-paste__hint-icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    color: var(--app-selection-color);
+    font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .welcome-paste__field {
+        transition: none;
+    }
+}

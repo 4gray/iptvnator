@@ -26,19 +26,16 @@
     [headingLevel]="type() === 'welcome-dashboard' ? 2 : 1"
 >
     @if (type() === 'welcome-dashboard') {
-        <ul class="welcome__actions" role="list">
-            <li>
-                <button
-                    mat-flat-button
-                    type="button"
-                    class="welcome__add"
-                    data-state-action="action"
-                    (click)="onAddPlaylist()"
-                >
-                    <mat-icon aria-hidden="true">add</mat-icon>
-                    {{ 'WORKSPACE.SOURCES.ADD_SOURCE' | translate }}
-                </button>
-            </li>
+        <app-welcome-paste
+            (pasteSubmitted)="onPaste($event)"
+            (addClicked)="onAddPlaylist()"
+        />
+
+        <ul
+            class="welcome__actions"
+            role="list"
+            [attr.aria-label]="'HOME.PLAYLISTS.PASTE_OR_TYPE' | translate"
+        >
             @for (card of sourceCards; track card.type) {
                 <li>
                     <button
@@ -80,6 +77,11 @@
             }
         </ul>
     } @else {
+        <app-welcome-paste
+            (pasteSubmitted)="onPaste($event)"
+            (addClicked)="onAddPlaylist()"
+        />
+
         <ul class="welcome__sources" role="list">
             @for (card of sourceCards; track card.type) {
                 <li class="welcome__source source-card" data-standby-wire>
