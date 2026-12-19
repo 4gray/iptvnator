@@ -180,11 +180,7 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackEnded = output<void>();
-    /**
-     * The engine this view is playing with, on start and on every change.
-     * It can differ from the saved setting for one session (move to Embedded
-     * MPV, recovery engine), and hosts lay their own chrome out around it.
-     */
+    /** Engine in use; one session can differ from the saved setting. */
     readonly selectedPlayerChange = output<VideoPlayer>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
