@@ -36,3 +36,17 @@
         </span>
     }
 }
+@if (oldestProgrammeStart(); as oldestStart) {
+    <span class="status status--archive">
+        <mat-icon>history</mat-icon>
+        <span class="status__label">{{
+            'SETTINGS.EPG_OLDEST_KEPT'
+                | translate
+                    : {
+                          date:
+                              (oldestStart
+                              | date: 'mediumDate' : '' : currentLocale()),
+                      }
+        }}</span>
+    </span>
+}

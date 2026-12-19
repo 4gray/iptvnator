@@ -1,4 +1,5 @@
 import { effect, inject } from '@angular/core';
+import { PlayerVideoFitStore } from '@iptvnator/services/player-video-fit';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
 import { WEB_PLAYER_SHARED_CONTROLS } from './web-player-controls.flag';
@@ -14,6 +15,7 @@ export function injectWebVideoControls(): WebVideoControlsAdapter {
     if (!inject(WEB_PLAYER_SHARED_CONTROLS)) {
         return adapter;
     }
+    adapter.videoFit.connect(inject(PlayerVideoFitStore));
     const store = inject(PlayerPictureStore);
     adapter.setPictureSource(store);
     effect(() => adapter.applyPicture(store.values()));

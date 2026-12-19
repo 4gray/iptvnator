@@ -466,6 +466,9 @@ test.describe('Electron EPG', () => {
             await expect(
                 app.mainWindow.locator('.epg-progress-panel .status-complete')
             ).toHaveCount(1);
+            await expect(
+                app.mainWindow.locator('app-epg-source-status .status--archive')
+            ).toHaveText(/Oldest kept:\s*Mar 2[78], 2026/);
             epgServer.setBody(
                 epgFixtureXml.replace('Guide Bulletin', 'Updated Bulletin')
             );

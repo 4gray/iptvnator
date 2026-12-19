@@ -14,6 +14,8 @@ export interface ResolvedPortalPlayback {
     requiresFreshStreamUrl?: boolean;
     /** Source-owner supplied, advertised TS alternative for Xtream live Auto only. */
     liveAutoTsUrl?: string;
+    /** Web catch-up only: MPEG-TS archive to switch to when the HLS archive does not start. */
+    archiveTsUrl?: string;
     title: string;
     thumbnail?: string | null;
     isLive?: boolean;

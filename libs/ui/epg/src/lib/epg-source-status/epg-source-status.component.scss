@@ -9,6 +9,8 @@
 
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-1);
     min-height: 22px;
 }
 
@@ -70,5 +72,9 @@
     &--error {
         --badge-color: var(--badge-error);
         cursor: help;
+    }
+
+    &--archive {
+        --badge-color: var(--app-muted-color);
     }
 }

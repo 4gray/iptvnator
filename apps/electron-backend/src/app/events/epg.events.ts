@@ -33,6 +33,12 @@ import {
 } from './epg-mapping.service';
 import { handleBridgeInvoke } from './bridge-invoke-handler';
 
+interface EpgFreshnessIpcArgs {
+    urls: string[];
+    maxAgeHours?: number;
+    includeOldestProgrammeStart?: boolean;
+}
+
 /**
  * EPG Events Handler
  * Manages EPG IPC registration and delegates worker/query behavior.
@@ -195,13 +201,11 @@ export default class EpgEvents {
 
         ipcMain.handle(
             'EPG_CHECK_FRESHNESS',
-            async (
-                _event,
-                args: { urls: string[]; maxAgeHours?: number }
-            ): Promise<{ staleUrls: string[]; freshUrls: string[] }> => {
+            async (_event, args: EpgFreshnessIpcArgs) => {
                 return this.checkEpgFreshness(
                     args.urls,
-                    args.maxAgeHours ?? 12
+                    args.maxAgeHours ?? 12,
+                    args.includeOldestProgrammeStart === true
                 );
             }
         );
@@ -274,9 +278,14 @@ export default class EpgEvents {
 
     private static async checkEpgFreshness(
         urls: string[],
-        maxAgeHours: number
+        maxAgeHours: number,
+        includeOldestProgrammeStart: boolean
     ): Promise<EpgFreshnessResult> {
-        return checkEpgFreshness(urls, maxAgeHours);
+        return checkEpgFreshness(
+            urls,
+            maxAgeHours,
+            includeOldestProgrammeStart
+        );
     }
 
     private static async handleFetchEpg(

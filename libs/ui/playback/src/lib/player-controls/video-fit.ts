@@ -1,8 +1,9 @@
-export const VIDEO_FIT_MODES = ['original', 'crop', 'stretch'] as const;
-export type VideoFitMode = (typeof VIDEO_FIT_MODES)[number];
+import type { VideoFitMode } from '@iptvnator/services/player-video-fit';
 
-// Session-local: fullscreen owners survive engine remounts, not app restarts.
-export const videoFitModes = new WeakMap<HTMLElement, VideoFitMode>();
+export {
+    VIDEO_FIT_MODES,
+    type VideoFitMode,
+} from '@iptvnator/services/player-video-fit';
 
 const fitProperties = {
     width: '100%',

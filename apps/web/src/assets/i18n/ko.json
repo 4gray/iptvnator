@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "최신",
         "EPG_STATUS_STALE": "새로 고침 필요",
         "EPG_STATUS_ERROR": "실패",
+        "EPG_OLDEST_KEPT": "가장 오래된 보관 항목: {{date}}",
         "VIDEO_PLAYER_LABEL": "비디오 플레이어",
         "PLAYER_HTML5": "HTML5 비디오 플레이어",
         "PLAYER_VIDEOJS": "Video.js 플레이어",

@@ -1669,6 +1669,8 @@ export class LiveStreamLayoutComponent
         // the same header requirements.
         const playback: ResolvedPortalPlayback = {
             streamUrl: catchupUrl,
+            archiveTsUrl:
+                this.xtreamUrlService.getCatchupTsFallbackUrl(catchupUrl),
             title: this.getCatchupPlaybackTitle(channel, program),
             thumbnail: channel.poster_url ?? channel.stream_icon ?? null,
             isLive: false,

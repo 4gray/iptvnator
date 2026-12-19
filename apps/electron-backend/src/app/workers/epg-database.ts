@@ -7,6 +7,7 @@ import {
     type ParsedProgram,
 } from './epg-streaming-parser';
 import { restoreSurvivingChannelMetadata } from './epg-source-metadata';
+import { resolveEpgArchiveRetentionDays } from './epg-archive-retention';
 import {
     DELETE_DUPLICATE_EPG_PROGRAMMES,
     DELETE_EXPIRED_EPG_PROGRAMMES,
@@ -16,6 +17,13 @@ import {
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
 } from './epg-import-coverage';
 import { EpgImportStaging } from './epg-import-staging';
+
+function archiveCutoffForRetentionDays(retentionDays: number): number {
+    const cutoff = new Date();
+    cutoff.setUTCHours(0, 0, 0, 0);
+    cutoff.setUTCDate(cutoff.getUTCDate() - retentionDays);
+    return cutoff.getTime() / 1000;
+}
 
 /**
  * Database helper for worker-owned EPG operations.
@@ -131,18 +139,29 @@ export class EpgDatabase {
         channels: ParsedChannel[],
         sourceUrl: string,
         refreshSource: boolean,
-        expireProgrammesSql: string
+        expireProgrammesSql: string,
+        retentionDays?: number
     ): void {
+        const archiveCutoff = refreshSource
+            ? archiveCutoffForRetentionDays(
+                  retentionDays ??
+                      resolveEpgArchiveRetentionDays(this.db, sourceUrl)
+              )
+            : undefined;
         const applyBatch = (batch: ParsedChannel[]) => {
-            if (refreshSource) {
-                this.db.prepare('DROP INDEX IF EXISTS idx_epg_programs_dedup').run();
-                const cutoff = new Date();
-                cutoff.setUTCHours(0, 0, 0, 0);
-                cutoff.setUTCDate(cutoff.getUTCDate() - 7);
-                const archiveCutoff = cutoff.getTime() / 1000;
+            if (refreshSource && archiveCutoff !== undefined) {
+                this.db
+                    .prepare('DROP INDEX IF EXISTS idx_epg_programs_dedup')
+                    .run();
                 this.archiveChannelSourcesStmt.run(sourceUrl);
-                restoreSurvivingChannelMetadata(this.db, sourceUrl, archiveCutoff);
-                this.db.prepare(expireProgrammesSql).run({ sourceUrl, archiveCutoff });
+                restoreSurvivingChannelMetadata(
+                    this.db,
+                    sourceUrl,
+                    archiveCutoff
+                );
+                this.db
+                    .prepare(expireProgrammesSql)
+                    .run({ sourceUrl, archiveCutoff });
                 this.deleteExpiredChannelSourcesStmt.run(sourceUrl);
                 this.deleteChannelNamesStmt.run(sourceUrl);
                 this.deleteOrphanChannelsForSourceStmt.run(sourceUrl);
@@ -266,6 +285,7 @@ export class EpgDatabase {
 
     createImport(sourceUrl: string): EpgImportStaging {
         let upsertProgramme: BetterSqlite3.Statement;
+        let retentionDays: number | undefined;
         return new EpgImportStaging(
             this.db,
             (channels, clear) =>
@@ -273,7 +293,8 @@ export class EpgDatabase {
                     channels,
                     sourceUrl,
                     clear,
-                    DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT
+                    DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT,
+                    retentionDays
                 ),
             (programmes) => {
                 this.writeProgrammeBatch(
@@ -299,6 +320,14 @@ export class EpgDatabase {
                         ON epg_programs(channel_id, start, title, source_url)`);
                 }
                 upsertProgramme = this.prepareProgramInsert(true);
+            },
+            // Scanning playlist/catalog payloads can take time on large
+            // libraries; resolve the cutoff before the writer lock begins.
+            () => {
+                retentionDays = resolveEpgArchiveRetentionDays(
+                    this.db,
+                    sourceUrl
+                );
             }
         );
     }

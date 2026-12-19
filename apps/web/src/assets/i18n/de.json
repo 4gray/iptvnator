@@ -571,6 +571,7 @@
         "EPG_STATUS_FRESH": "Aktuell",
         "EPG_STATUS_STALE": "Aktualisierung nötig",
         "EPG_STATUS_ERROR": "Fehlgeschlagen",
+        "EPG_OLDEST_KEPT": "Ältester behaltener Eintrag: {{date}}",
         "VIDEO_PLAYER_LABEL": "Videoplayer",
         "PLAYER_HTML5": "HTML5-Videoplayer",
         "PLAYER_VIDEOJS": "Video.js-Player",

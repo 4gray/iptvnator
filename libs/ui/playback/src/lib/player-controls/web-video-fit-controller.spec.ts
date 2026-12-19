@@ -1,6 +1,18 @@
+import { TestBed } from '@angular/core/testing';
+import { PlayerVideoFitStore } from '@iptvnator/services/player-video-fit';
 import { WebVideoFitController } from './web-video-fit-controller';
 
 describe('WebVideoFitController', () => {
+    afterEach(() => localStorage.removeItem('playerVideoFit'));
+
+    function connectedFit() {
+        const fit = new WebVideoFitController();
+        TestBed.runInInjectionContext(() =>
+            fit.connect(TestBed.inject(PlayerVideoFitStore))
+        );
+        return fit;
+    }
+
     it('preserves initial inline styles, applies choices and restores Fit exactly', () => {
         const fit = new WebVideoFitController();
         const video = document.createElement('video');
@@ -19,27 +31,23 @@ describe('WebVideoFitController', () => {
         fit.detach();
     });
 
-    it('remembers a choice across engine remounts without affecting another owner', () => {
-        const owner = document.createElement('div');
-        const first = new WebVideoFitController();
-        first.setOwner(owner);
+    it('restores the main choice on another player and follows a reset', () => {
+        const first = connectedFit();
         first.select('crop');
-        const replacement = new WebVideoFitController();
-        replacement.setOwner(owner);
+        const replacement = connectedFit();
         const video = document.createElement('video');
         replacement.attach(video);
         expect(replacement.mode()).toBe('crop');
         expect(video.style.objectFit).toBe('cover');
-        replacement.setOwner(document.createElement('div'));
+        first.select('original');
+        TestBed.tick();
         expect(replacement.mode()).toBe('original');
         expect(video.style.objectFit).toBe('');
-        replacement.setOwner(null);
-        expect(replacement.mode()).toBe('original');
         replacement.detach();
     });
 
     it('restores styles in PiP, reapplies on return, and cleans up replaced elements', () => {
-        const fit = new WebVideoFitController();
+        const fit = connectedFit();
         const video = document.createElement('video');
         fit.attach(video);
         fit.select('stretch');
@@ -50,6 +58,7 @@ describe('WebVideoFitController', () => {
         video.dispatchEvent(new Event('enterpictureinpicture'));
         expect(video.style.objectFit).toBe('');
         expect(fit.mode()).toBe('stretch');
+        expect(localStorage.getItem('playerVideoFit')).toBe('stretch');
         Object.defineProperty(document, 'pictureInPictureElement', {
             configurable: true,
             value: null,
