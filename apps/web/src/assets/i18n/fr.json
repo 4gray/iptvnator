@@ -3062,6 +3062,7 @@
         "RECONNECT": "Se reconnecter",
         "FORGET_SERVER": "Oublier le serveur",
         "SAVED_TOKEN": "Jeton d’accès enregistré. Saisissez-en un nouveau pour le remplacer.",
+        "SELECTION_CHANGED": "Les bibliothèques enregistrées ont changé. Rechargez la page et réessayez.",
         "SAVED_INSTANCE_CHANGED": "Le serveur a changé. Saisissez un nouveau jeton ou oubliez le serveur enregistré.",
         "IMPORT": "Importer les sources locales",
         "IMPORT_EMPTY": "Votre bibliothèque locale d’origine ne contient aucune source à importer.",

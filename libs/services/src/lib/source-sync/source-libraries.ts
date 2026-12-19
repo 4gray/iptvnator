@@ -20,6 +20,7 @@ import {
     readSavedBrowserSourceConnection,
     removeBrowserSourceToken,
 } from './source-browser-settings';
+import { rejectSourceInstance } from './source-authorization';
 
 export const LIBRARIES_KEY = 'iptvnator:source-libraries';
 type Server = SourceServerConnection & { name?: string };
@@ -89,7 +90,7 @@ export async function changeSourceLibrary(
         (expectedSelection || active) &&
         !sameLibrary(expectedSelection, active)
     )
-        throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
+        throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
     const editingActive = sameLibrary(previous, active);
     const replacesDisabled = sameLibrary(
         previous,
@@ -106,7 +107,7 @@ export async function changeSourceLibrary(
     }
     const ensureCurrent = () => {
         if (selectionSnapshot() !== snapshot)
-            throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
+            throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
     };
     const result = await verifyLibrary(
         change,
@@ -142,8 +143,17 @@ export async function changeSourceLibrary(
             };
         }
     ).catch((error) => {
-        if (sourceConnection()?.apiUrl === change.apiUrl)
-            invalidateSourceVerification();
+        if (sourceConnection()?.apiUrl === change.apiUrl) {
+            const key = error instanceof Error ? error.message : '';
+            if (key === 'SOURCE_SYNC.LOCKED') rejectSourceInstance(401);
+            else if (
+                key === 'SOURCE_SYNC.SAVED_INSTANCE_CHANGED' ||
+                key === 'SOURCE_SYNC.INCOMPATIBLE'
+            )
+                rejectSourceInstance(409);
+            else if (key !== 'SOURCE_SYNC.SELECTION_CHANGED')
+                invalidateSourceVerification();
+        }
         throw error;
     });
     if (change.action === 'inspect') return result.count;
@@ -180,7 +190,7 @@ function persistVerifiedLibrary(
         sameLibrary(previous, connection) &&
         token !== (readBrowserSourceToken(previous) ?? '')
     )
-        throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
+        throw new Error('SOURCE_SYNC.SELECTION_CHANGED');
     saveLibraryRecord(
         updated,
         token,

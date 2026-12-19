@@ -3062,6 +3062,7 @@
         "RECONNECT": "Erneut verbinden",
         "FORGET_SERVER": "Server vergessen",
         "SAVED_TOKEN": "Zugriffstoken gespeichert. Gib ein neues ein, um es zu ersetzen.",
+        "SELECTION_CHANGED": "Die gespeicherten Bibliotheken haben sich geändert. Lade die Seite neu und versuche es erneut.",
         "SAVED_INSTANCE_CHANGED": "Der Server hat sich geändert. Gib ein neues Zugriffstoken ein oder entferne den gespeicherten Server.",
         "IMPORT": "Lokale Quellen importieren",
         "IMPORT_EMPTY": "In Ihrer ursprünglichen lokalen Bibliothek gibt es keine Quellen zum Importieren.",

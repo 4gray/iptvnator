@@ -3062,6 +3062,7 @@
         "RECONNECT": "重新連線",
         "FORGET_SERVER": "忘記伺服器",
         "SAVED_TOKEN": "已儲存存取權杖。輸入新權杖即可取代。",
+        "SELECTION_CHANGED": "已儲存的媒體庫已變更。請重新載入頁面後再試一次。",
         "SAVED_INSTANCE_CHANGED": "伺服器已變更。請輸入新權杖，或忘記已儲存的伺服器。",
         "IMPORT": "匯入本機來源",
         "IMPORT_EMPTY": "原來的本機媒體庫中沒有可匯入的來源。",

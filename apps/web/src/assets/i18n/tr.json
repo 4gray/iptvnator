@@ -3062,6 +3062,7 @@
         "RECONNECT": "Yeniden bağlan",
         "FORGET_SERVER": "Sunucuyu unut",
         "SAVED_TOKEN": "Erişim belirteci kaydedildi. Değiştirmek için yeni bir belirteç girin.",
+        "SELECTION_CHANGED": "Kayıtlı kütüphaneler değişti. Sayfayı yenileyip tekrar deneyin.",
         "SAVED_INSTANCE_CHANGED": "Sunucu değişti. Yeni bir erişim belirteci girin veya kayıtlı sunucuyu unutun.",
         "IMPORT": "Yerel kaynakları içe aktar",
         "IMPORT_EMPTY": "Özgün yerel kitaplığınızda içe aktarılacak kaynak yok.",

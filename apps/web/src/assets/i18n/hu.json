@@ -3062,6 +3062,7 @@
         "RECONNECT": "Újracsatlakozás",
         "FORGET_SERVER": "Mentett kiszolgálókapcsolat törlése",
         "SAVED_TOKEN": "A hozzáférési token mentve van. A cseréhez adjon meg egy újat.",
+        "SELECTION_CHANGED": "A mentett könyvtárak megváltoztak. Töltsd újra az oldalt, és próbáld újra.",
         "SAVED_INSTANCE_CHANGED": "A kiszolgáló azonosítója megváltozott. Adjon meg új hozzáférési tokent, vagy törölje a mentett kiszolgálókapcsolatot.",
         "IMPORT": "Helyi források importálása",
         "IMPORT_EMPTY": "Az eredeti helyi médiatár nem tartalmaz importálható forrásokat.",

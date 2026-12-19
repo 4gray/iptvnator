@@ -3062,6 +3062,7 @@
         "RECONNECT": "Volver a conectar",
         "FORGET_SERVER": "Olvidar servidor",
         "SAVED_TOKEN": "Token de acceso guardado. Introduce uno nuevo para sustituirlo.",
+        "SELECTION_CHANGED": "Las bibliotecas guardadas han cambiado. Recarga la página e inténtalo de nuevo.",
         "SAVED_INSTANCE_CHANGED": "El servidor ha cambiado. Introduce un token nuevo u olvida el servidor guardado.",
         "IMPORT": "Importar fuentes locales",
         "IMPORT_EMPTY": "No hay fuentes en tu biblioteca local original para importar.",

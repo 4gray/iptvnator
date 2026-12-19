@@ -3062,6 +3062,7 @@
         "RECONNECT": "重新连接",
         "FORGET_SERVER": "忘记服务器",
         "SAVED_TOKEN": "已保存访问令牌。输入新令牌即可替换。",
+        "SELECTION_CHANGED": "已保存的媒体库已更改。请刷新页面后重试。",
         "SAVED_INSTANCE_CHANGED": "服务器已更改。请输入新令牌，或忘记已保存的服务器。",
         "IMPORT": "导入本地来源",
         "IMPORT_EMPTY": "原来的本地媒体库中没有可导入的来源。",

@@ -10,6 +10,10 @@ import {
     prepareSourceConnection,
     sourceVerificationEpoch,
 } from './source-connection';
+import {
+    sourceVerificationRefusal,
+    verifySourceInstance,
+} from './source-authorization';
 import { disconnectBrowserSourceConnection } from './source-browser-settings';
 
 describe('saved browser libraries', () => {
@@ -251,10 +255,29 @@ describe('saved browser libraries', () => {
                     previous,
                 })
             ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+            expect(sourceVerificationRefusal()).toBe(
+                previous === a ? 409 : undefined
+            );
             expect(sourceVerificationEpoch()).toBe(
                 epoch + (previous === a ? 1 : 0)
             );
         }
+    });
+
+    it('keeps access rejection distinct from a transport outage', async () => {
+        await prepareSourceConnection();
+        const edit = { action: 'save', previous: a, apiUrl: a.apiUrl } as const;
+        const info = await instance('a').json();
+        verifySourceInstance(info);
+        fetchServer.mockRejectedValueOnce(new TypeError('offline'));
+        await expect(changeSourceLibrary(edit)).rejects.toThrow('offline');
+        expect(sourceVerificationRefusal()).toBeUndefined();
+        verifySourceInstance(info);
+        fetchServer
+            .mockResolvedValueOnce(instance('a'))
+            .mockResolvedValueOnce(response({}, 401));
+        await expect(changeSourceLibrary(edit)).rejects.toThrow('LOCKED');
+        expect(sourceVerificationRefusal()).toBe(401);
     });
 
     it('does not remove a library after the confirmed selection changed in another tab', async () => {
@@ -270,7 +293,7 @@ describe('saved browser libraries', () => {
                     },
                     a
                 )
-            ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+            ).rejects.toThrow('SELECTION_CHANGED');
         }
         expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(b));
         expect(sourceLibraries()).toHaveLength(2);
@@ -286,7 +309,7 @@ describe('saved browser libraries', () => {
             });
         await expect(
             changeSourceLibrary({ action: 'select', apiUrl: b.apiUrl })
-        ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+        ).rejects.toThrow('SELECTION_CHANGED');
         expect(localStorage.getItem(CONNECTION_KEY)).toBeNull();
     });
 });

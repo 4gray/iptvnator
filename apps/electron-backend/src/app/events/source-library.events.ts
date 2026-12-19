@@ -13,6 +13,7 @@ import {
     saveSourceServerConfig,
     sourceServerToken,
     storedLibraries,
+    sourceLibraryRevision,
 } from '../services/source-server-config';
 import {
     getHostedServerAccessCode,
@@ -57,6 +58,7 @@ export function registerLibraryEvents(
     handleBridgeInvoke(ipcMain, 'sourceSyncLibrary', async (_event, change) => {
         if (!['inspect', 'remove', 'save', 'select'].includes(change.action))
             throw new Error('SOURCE_SYNC.REQUEST_FAILED');
+        const revision = sourceLibraryRevision();
         const entries = storedLibraries();
         const previous = libraryTarget(entries, change);
         const active = readSourceServerConfig();
@@ -77,7 +79,10 @@ export function registerLibraryEvents(
             apiUrl === previous.apiUrl &&
             apiUrl === HOSTED_SERVER_LOCAL_URL + '/api';
         const ensureCurrent = () => {
-            if (JSON.stringify(entries) !== JSON.stringify(storedLibraries()))
+            if (
+                revision !== sourceLibraryRevision() ||
+                JSON.stringify(entries) !== JSON.stringify(storedLibraries())
+            )
                 throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
         };
         const result = await verifyLibrary(

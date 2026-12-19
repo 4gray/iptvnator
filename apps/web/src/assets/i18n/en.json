@@ -3062,6 +3062,7 @@
         "RECONNECT": "Reconnect",
         "FORGET_SERVER": "Forget server",
         "SAVED_TOKEN": "Saved access token. Enter a new one to replace it.",
+        "SELECTION_CHANGED": "The saved libraries have changed. Reload the page and try again.",
         "SAVED_INSTANCE_CHANGED": "The server has changed. Enter a new token or forget the saved server.",
         "IMPORT": "Import local sources",
         "IMPORT_EMPTY": "There are no sources in your original local library to import.",

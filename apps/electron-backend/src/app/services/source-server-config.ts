@@ -120,6 +120,10 @@ export function activateSourceServerProfile(): void {
     }
 }
 
+// Token-only saves can leave the on-disk record unchanged.
+let libraryRevision = 0;
+export const sourceLibraryRevision = () => libraryRevision;
+
 const sessionTokens = new Map<string, string>();
 const tokenId = ({ apiUrl, instanceId }: SourceServerConnection) =>
     JSON.stringify([apiUrl, instanceId]);
@@ -202,6 +206,7 @@ function writeStoredConnection(config: StoredProfile): void {
             flush: true,
         });
         renameSync(temporary, filename());
+        libraryRevision++;
     } finally {
         try {
             unlinkSync(temporary);
@@ -233,6 +238,7 @@ export function clearSourceServerConfig(): void {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
             throw new Error('SOURCE_SYNC.REQUEST_FAILED', { cause: error });
     }
+    libraryRevision++;
     sessionTokens.clear();
     delete process.env.IPTVNATOR_SOURCE_PROFILE;
 }

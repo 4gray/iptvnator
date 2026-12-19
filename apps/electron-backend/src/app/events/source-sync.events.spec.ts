@@ -14,6 +14,7 @@ import {
     clearSourceServerConfig,
     readSourceServerConfig,
     readSavedSourceServerConfig,
+    sourceLibraryRevision,
     saveSourceServerConfig,
     disconnectSourceServerConfig,
     sourceServerToken,
@@ -35,6 +36,7 @@ jest.mock('electron', () => ({
 jest.mock('../services/source-server-config', () => ({
     readSourceServerConfig: jest.fn(),
     storedLibraries: jest.fn(() => [connection]),
+    sourceLibraryRevision: jest.fn(() => 0),
     hasSessionToken: jest.fn(() => false),
     saveSourceServerConfig: jest.fn(),
     clearSourceServerConfig: jest.fn(),
@@ -482,6 +484,29 @@ describe('native source transport and connection IPC', () => {
             data: source,
             headers: { Authorization: 'Bearer synthetic-nas-token' },
         });
+    });
+
+    it('does not let an older save overwrite a newer process-only credential', async () => {
+        (readSourceServerConfig as jest.Mock).mockReturnValue(null);
+        (requestWithValidatedRedirects as jest.Mock)
+            .mockResolvedValueOnce({ status: 200, headers: {}, data: instance })
+            .mockResolvedValueOnce({
+                status: 200,
+                headers: {},
+                data: { entries: [] },
+            });
+        const saving = handler(SOURCE_SYNC_LIBRARY)(
+            {},
+            {
+                action: 'save',
+                apiUrl: connection.apiUrl,
+                previous: connection,
+                token: 'older',
+            }
+        );
+        jest.mocked(sourceLibraryRevision).mockReturnValueOnce(1);
+        await expect(saving).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+        expect(saveSourceServerConfig).not.toHaveBeenCalled();
     });
 
     it('revokes an open import when editing the active library detects a replacement', async () => {

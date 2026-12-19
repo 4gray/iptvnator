@@ -3062,6 +3062,7 @@
         "RECONNECT": "Opnieuw verbinden",
         "FORGET_SERVER": "Server vergeten",
         "SAVED_TOKEN": "Toegangstoken opgeslagen. Voer een nieuw token in om het te vervangen.",
+        "SELECTION_CHANGED": "De opgeslagen bibliotheken zijn gewijzigd. Laad de pagina opnieuw en probeer het nog eens.",
         "SAVED_INSTANCE_CHANGED": "De server is gewijzigd. Voer een nieuw token in of vergeet de opgeslagen server.",
         "IMPORT": "Lokale bronnen importeren",
         "IMPORT_EMPTY": "Uw oorspronkelijke lokale bibliotheek bevat geen bronnen om te importeren.",
