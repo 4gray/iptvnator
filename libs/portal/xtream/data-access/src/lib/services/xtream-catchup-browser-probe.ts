@@ -46,7 +46,7 @@ export async function probeXtreamCatchupInBrowser(
         });
         if (!response.ok) return response.status;
         const body = await response.text();
-        return body.trimStart().startsWith('#EXTM3U') ? response.status : 0;
+        return /^\s*#EXTM3U/.test(body) ? response.status : 0;
     } catch {
         return 0;
     } finally {
