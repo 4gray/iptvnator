@@ -1993,9 +1993,8 @@ button. There is no illustration, glow or gradient, and the entrance is a
   reasons).
 
 The first-run welcome (`app-empty-state`, `welcome-dashboard` and
-`welcome-sources`, UI-70) is built on the same view: the IPTVnator glyph,
-one "Add source" action, a secondary action per source type and, on the
-dashboard, the feature list; flat token surfaces in every theme.
+`welcome-sources`, UI-70) is the one empty state that is not this view: it
+is a Standby Screen (below).
 
 `pnpm run ui:states:validate` (CI) counts the bespoke empty blocks left in
 templates, outermost elements whose static class names an `empty` or
@@ -2004,13 +2003,48 @@ each remaining file records why it stays bespoke. Counts only go down
 (`pnpm run ui:states:update` lowers them). Classes on `app-state-view` are
 hooks and do not count.
 
+### Standby Screen
+
+An app with no source yet is not an empty list either: nothing is on air.
+The first-run welcome renders `app-standby-view` (`@iptvnator/ui/state`),
+the second exception to the no-illustration rule: the mascot stands in the
+lower right corner, signal waves leave its antennas, and a block on the
+left carries a plate, the heading, one description and the host's content.
+It is the calm sibling of the Source Signal Screen: no static, nothing
+broken.
+
+- The screen lives in the app theme. The glow, the test-card grid, the
+  waves and the lamp take `--app-selection-color`; the copy takes the
+  heading and body ink; surfaces are fills, never outlines. The mascot is a
+  picture and keeps its own teal in every theme.
+- One drawing per screen (`StandbyMascot`): `welcome` waves an open palm on
+  the dashboard, `sources` holds an antenna plug on Sources. Each is a
+  square WebP under `assets/images/mascot/`, standing on its bottom edge;
+  the points the waves and wires use are recorded beside it in
+  `standby-art.ts`.
+- Dashboard: the block sits on the bottom edge with the accent "Add source"
+  action, one secondary action per source type and the feature list.
+  Sources: the block is centred, with one filled card per source type; the
+  page has no other heading, so the screen's is the `<h1>`.
+- A projected card marked `data-standby-wire` gets a dotted signal wire to
+  the plug of the drawing; the wire of the hovered or focused card lights
+  up. Wires are measured from the layout and redrawn on resize, and are not
+  drawn when a card reaches within 72px of the plug.
+- Motion is the waves (one ring crosses in 14 s), the wires and the lamp.
+  All three move in steps, about 24 repaints a second, pause while the
+  document is hidden and stop under reduced motion, where the rings rest as
+  still circles.
+- The mascot, waves and wires show only where the pane is wider than 900px
+  and the window taller than the `compact` height step; below that the
+  screen is the block alone, and it scrolls.
+
 ### Source Signal Screen
 
 A source whose server fails is not an empty list: the whole catalog is gone.
 `app-playlist-error-view` with a `signal` renders `app-source-signal-view`
 (`@iptvnator/portal/shared/ui`), the one exception to the no-illustration
-rule above: the content area becomes a broken TV picture, the mascot points
-back at the picture, and a lower-third block carries the
+rule above: the content area becomes a broken TV picture, the mascot stands
+by with a spanner, and a lower-third block carries the
 copy. One look per cause, so the reason reads before the text:
 
 | Cause (Xtream block reason)      | `signal`       | Picture                | Plate        |
@@ -2500,9 +2534,9 @@ the source with Enter, and deletes and undoes a source keyboard-only.
 
 ### Sources page and playlist switcher
 
-The empty Sources page centers its welcome content when the cards fit. On
-shorter screens the welcome content grows, and the Sources pane owns scrolling
-from the heading to the last source action.
+The empty Sources page is a Standby Screen that fills the pane and centers
+its block when the cards fit. On shorter screens the block grows, and the
+heading through the last source action stay reachable by scrolling.
 
 One `app-source-row` serves both lists: `size="regular"` on the Sources page
 (56px, 36px tile, hover actions Refresh, Edit and ⋯; a failing row keeps
