@@ -1,0 +1,240 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import type { CatalogSyncView } from '@iptvnator/ui/components';
+import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { loadProvidedPortalStores } from './portal-stores/portal-stores.testing';
+import {
+    CATALOG_SYNC_DONE_FLASH_MS,
+    WorkspaceShellCatalogSyncService,
+} from './workspace-shell-catalog-sync.service';
+import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
+import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
+
+const SYNCING_VIEW: CatalogSyncView = {
+    title: 'Syncing catalog',
+    status: '',
+    ariaLabel: 'Catalog sync: 10%',
+    percent: 10,
+    rows: [],
+};
+
+describe('WorkspaceShellCatalogSyncService', () => {
+    const syncingView = signal<CatalogSyncView | null>(null);
+    const refreshPreparation = signal<{ playlistId: string } | null>(null);
+    const isContentInitialized = signal(true);
+    const isContentBlocked = signal(false);
+    const canRefreshPlaylist = signal(true);
+    const context = signal<{ provider: string; playlistId: string }>({
+        provider: 'xtreams',
+        playlistId: 'portal-1',
+    });
+    const defaultPlaylist: Record<string, unknown> = {
+        _id: 'portal-1',
+        title: 'Demo portal',
+        updateDate: Date.UTC(2026, 0, 2, 10, 30),
+        xtreamContentTypes: ['live', 'movie'],
+    };
+    const activePlaylist = signal(defaultPlaylist);
+    const runtime = { supportsXtreamSqliteDataSource: true };
+    const cancelXtreamImport = jest.fn();
+    const refreshCurrentPlaylist = jest.fn();
+    let service: WorkspaceShellCatalogSyncService;
+
+    function flush(ms = 0): void {
+        TestBed.tick();
+        jest.advanceTimersByTime(ms);
+    }
+
+    beforeEach(async () => {
+        jest.useFakeTimers();
+        syncingView.set(null);
+        refreshPreparation.set(null);
+        isContentInitialized.set(true);
+        isContentBlocked.set(false);
+        canRefreshPlaylist.set(true);
+        activePlaylist.set(defaultPlaylist);
+        context.set({ provider: 'xtreams', playlistId: 'portal-1' });
+        runtime.supportsXtreamSqliteDataSource = true;
+        cancelXtreamImport.mockClear();
+        refreshCurrentPlaylist.mockClear();
+        TestBed.configureTestingModule({
+            imports: [TranslateModule.forRoot()],
+            providers: [
+                WorkspaceShellCatalogSyncService,
+                {
+                    provide: XtreamStore,
+                    useValue: {
+                        playlistId: signal('portal-1'),
+                        isContentInitialized,
+                        isContentBlocked,
+                        isAwaitingRestoreImport: signal(false),
+                        liveStreams: signal(new Array(1200)),
+                        vodStreams: signal(new Array(34)),
+                        serialStreams: signal(new Array(5)),
+                    },
+                },
+                {
+                    provide: WorkspaceShellXtreamImportService,
+                    useValue: {
+                        catalogSyncView: syncingView,
+                        activeRefreshPreparation: refreshPreparation,
+                        cancelXtreamImport,
+                    },
+                },
+                {
+                    provide: WorkspaceShellHeaderService,
+                    useValue: { canRefreshPlaylist, refreshCurrentPlaylist },
+                },
+                { provide: RuntimeCapabilitiesService, useValue: runtime },
+                {
+                    provide: WorkspaceShellRouteStateService,
+                    useValue: {
+                        currentContext: context,
+                        activePlaylist,
+                    },
+                },
+            ],
+        });
+        await loadProvidedPortalStores({ xtream: true });
+        service = TestBed.inject(WorkspaceShellCatalogSyncService);
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('rests as a sync button that tells what the saved catalog holds', () => {
+        const view = service.view();
+
+        expect(view?.state).toBe('idle');
+        expect(view?.title).toBe('Demo portal');
+        expect(view?.status).toContain('CATALOG_SYNC_UPDATED');
+        expect(view?.rows.map((row) => [row.id, row.detail])).toEqual([
+            ['vod', '34'],
+            ['live', '1,200'],
+        ]);
+        expect(view?.actionDisabled).toBe(false);
+
+        service.runAction();
+        expect(refreshCurrentPlaylist).toHaveBeenCalledTimes(1);
+        expect(cancelXtreamImport).not.toHaveBeenCalled();
+    });
+
+    it('keeps the sync of a source the user left out of other headers', () => {
+        syncingView.set(SYNCING_VIEW);
+        context.set({ provider: 'xtreams', playlistId: 'portal-2' });
+        expect(service.view()).toBeNull();
+
+        context.set({ provider: 'stalker', playlistId: 'portal-1' });
+        expect(service.view()).toBeNull();
+
+        service.runAction();
+        expect(cancelXtreamImport).not.toHaveBeenCalled();
+    });
+
+    it('formats with app languages that are not BCP 47 tags', () => {
+        TestBed.inject(TranslateService).use('zhtw');
+
+        expect(service.view()?.status).toContain('CATALOG_SYNC_UPDATED');
+        expect(service.view()?.rows[1].detail).toBe('1,200');
+    });
+
+    it('disables Refresh while the source cannot be refreshed', () => {
+        canRefreshPlaylist.set(false);
+
+        expect(service.view()?.actionDisabled).toBe(true);
+    });
+
+    it('shows the running sync and stops it on request', () => {
+        syncingView.set(SYNCING_VIEW);
+
+        expect(service.view()).toBe(SYNCING_VIEW);
+
+        service.runAction();
+        expect(cancelXtreamImport).toHaveBeenCalledTimes(1);
+        expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
+    });
+
+    it('shows a check mark once the finished sync has published its catalog', () => {
+        syncingView.set(SYNCING_VIEW);
+        isContentInitialized.set(false);
+        flush();
+        // The session ends a moment before the store publishes the catalog.
+        syncingView.set(null);
+        flush();
+        expect(service.view()?.state).toBeUndefined();
+        expect(service.view()?.percent).toBeNull();
+
+        isContentInitialized.set(true);
+        flush();
+        expect(service.view()?.state).toBe('done');
+
+        flush(CATALOG_SYNC_DONE_FLASH_MS);
+        expect(service.view()?.state).toBe('idle');
+    });
+
+    it('gives a stopped or failed sync no check mark and no button', () => {
+        syncingView.set(SYNCING_VIEW);
+        isContentInitialized.set(false);
+        flush();
+        isContentBlocked.set(true);
+        syncingView.set(null);
+        flush();
+        expect(service.view()).toBeNull();
+
+        // Nothing is left pending for the next successful load.
+        isContentBlocked.set(false);
+        isContentInitialized.set(true);
+        flush();
+        expect(service.view()?.state).toBe('idle');
+    });
+
+    it('falls back to the import date for a source never refreshed', () => {
+        activePlaylist.set({
+            _id: 'portal-1',
+            title: 'Demo portal',
+            importDate: '2026-01-02T10:30:00.000Z',
+        });
+
+        expect(service.view()?.status).toContain('CATALOG_SYNC_UPDATED');
+    });
+
+    it('keeps a progress ring while a refresh removes the old catalog', () => {
+        refreshPreparation.set({ playlistId: 'portal-1' });
+
+        const view = service.view();
+        expect(view?.state).toBeUndefined();
+        expect(view?.percent).toBeNull();
+        expect(view?.actionLabel).toBeUndefined();
+
+        // Another source being refreshed does not concern this header.
+        refreshPreparation.set({ playlistId: 'portal-2' });
+        expect(service.view()).toBeNull();
+    });
+
+    it.each([
+        [
+            'the browser build',
+            () => (runtime.supportsXtreamSqliteDataSource = false),
+        ],
+        [
+            'another provider',
+            () => context.set({ provider: 'stalker', playlistId: 'portal-1' }),
+        ],
+        [
+            'another source',
+            () => context.set({ provider: 'xtreams', playlistId: 'portal-2' }),
+        ],
+        [
+            'a catalog that is not loaded yet',
+            () => isContentInitialized.set(false),
+        ],
+    ])('stays hidden for %s', (_name, arrange) => {
+        arrange();
+
+        expect(service.view()).toBeNull();
+    });
+});

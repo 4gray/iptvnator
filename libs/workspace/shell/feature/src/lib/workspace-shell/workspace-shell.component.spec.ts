@@ -77,6 +77,8 @@ class MockWorkspaceShellHeaderComponent {
     readonly isFavoriteFolderDrawer = input(false);
     readonly contextDrawerToggleAriaKey = input('');
     readonly contextDrawerTooltipKey = input('');
+    readonly catalogSync = input<unknown>(null);
+    readonly catalogSyncActionRequested = output<void>();
     readonly headerSidebarToggle = input<unknown>(null);
     readonly parentalLockState = input<'off' | 'locked' | 'unlocked'>('off');
     readonly backRequested = output<void>();
@@ -147,7 +149,9 @@ class MockPlaylistDropZoneDirective {
     changeDetection: ChangeDetectionStrategy.Eager,
     standalone: true,
 })
-class MockWorkspaceShellImportOverlayComponent {}
+class MockWorkspaceShellImportOverlayComponent {
+    readonly contained = input(false);
+}
 
 class MockWorkspaceKeyboardShortcutsService {
     openShortcutsDialog = jest.fn();
@@ -200,6 +204,8 @@ class MockWorkspaceShellFacade {
     readonly showExternalPlaybackBar = signal(true);
     readonly externalPlaybackSession = signal({ id: 'session-1' });
     readonly showXtreamImportOverlay = signal(false);
+    readonly catalogSyncView = signal<unknown>(null);
+    runCatalogSyncAction = jest.fn();
     readonly xtreamImportCount = signal(0);
     readonly xtreamItemsToImport = signal(0);
     readonly xtreamActiveImportCount = signal(0);
@@ -429,9 +435,11 @@ describe('WorkspaceShellComponent', () => {
         fixture.detectChanges();
         await deferredBlocksRendered(fixture);
 
+        // An import or refresh covers only the content pane, so the rail
+        // and header stay usable.
         expect(
             fixture.nativeElement.querySelector(
-                'app-workspace-shell-import-overlay'
+                '.workspace-content-frame app-workspace-shell-import-overlay'
             )
         ).not.toBeNull();
     });

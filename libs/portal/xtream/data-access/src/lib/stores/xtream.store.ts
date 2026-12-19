@@ -61,11 +61,13 @@ export const XtreamStore = signalStore(
     withContent(),
     withComputed((store) => ({
         /** The gate shows the signal screen; the shell hides categories. */
-        isSourceSignalBlocked: computed(() =>
-            isSourceSignalBlock(
-                store.contentInitBlockReason(),
-                store.isPendingRestoreBlocked()
-            )
+        isSourceSignalBlocked: computed(
+            () =>
+                !store.isAwaitingRestoreImport() &&
+                isSourceSignalBlock(
+                    store.contentInitBlockReason(),
+                    store.isPendingRestoreBlocked()
+                )
         ),
     })),
     withPlaybackPositions(),

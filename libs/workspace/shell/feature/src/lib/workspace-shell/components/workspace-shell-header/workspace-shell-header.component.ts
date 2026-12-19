@@ -28,7 +28,11 @@ import {
     WorkspaceHeaderAction,
 } from '@iptvnator/portal/shared/util';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { ImeInputDirective } from '@iptvnator/ui/components';
+import {
+    CatalogSyncIndicatorComponent,
+    type CatalogSyncView,
+    ImeInputDirective,
+} from '@iptvnator/ui/components';
 import { WorkspaceHeaderSidebarToggle } from '../../services/helpers/workspace-shell-constants';
 import { LayoutSlideDirective } from '../../layout-slide.directive';
 import {
@@ -44,6 +48,7 @@ import {
 @Component({
     selector: 'app-workspace-shell-header',
     imports: [
+        CatalogSyncIndicatorComponent,
         ImeInputDirective,
         LayoutSlideDirective,
         MatIcon,
@@ -93,6 +98,8 @@ export class WorkspaceShellHeaderComponent {
     );
     readonly isElectron = input(false);
     readonly hasNoPlaylists = input(false);
+    /** Background catalog sync of the open source; `null` hides the ring. */
+    readonly catalogSync = input<CatalogSyncView | null>(null);
     readonly isDownloadsView = input(false);
     readonly activeDownloadsCount = input(0);
     readonly hasActiveDownloads = computed(
@@ -226,6 +233,7 @@ export class WorkspaceShellHeaderComponent {
     readonly headerSidebarToggleRequested = output<void>();
     readonly parentalLockToggleRequested = output<void>();
     readonly downloadsRequested = output<void>();
+    readonly catalogSyncActionRequested = output<void>();
     readonly contextDrawerToggleRequested = output<void>();
     readonly accountInfoForPlaylistRequested = output<PlaylistMeta>();
     readonly clearCategoryScopeRequested = output<void>();

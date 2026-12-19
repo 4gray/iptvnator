@@ -59,6 +59,14 @@
     }
 }
 
+.workspace-loading-overlay--contained {
+    position: absolute;
+    // Above the pane's content, below the header and CDK overlays.
+    z-index: 2;
+    // The content frame rounds only its top-left corner.
+    border-radius: var(--workspace-content-radius, 0) 0 0 0;
+}
+
 .workspace-loading-overlay--inline {
     position: static;
     padding: 0;
