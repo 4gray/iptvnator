@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "CATALOG_SYNC_BUTTON": "카탈로그 동기화",
             "CATALOG_SYNC_UPDATED": "동기화: {{time}}",
+            "CATALOG_SYNC_SAVED": "저장됨",
+            "CATALOG_SYNC_STATUS_REFRESH": "동기화가 끝나면 섹션이 다시 열립니다. 즐겨찾기와 기록은 마지막에 복원됩니다.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "모든 소스 검색",
                 "GLOBAL_SEARCH_DESCRIPTION": "전역 검색 열기",

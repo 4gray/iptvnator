@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "CATALOG_SYNC_BUTTON": "目錄同步",
             "CATALOG_SYNC_UPDATED": "已同步：{{time}}",
+            "CATALOG_SYNC_SAVED": "已儲存",
+            "CATALOG_SYNC_STATUS_REFRESH": "同步完成後各分區會重新開啟。我的最愛與歷史記錄最後還原。",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜尋所有來源",
                 "GLOBAL_SEARCH_DESCRIPTION": "開啟全域搜尋",

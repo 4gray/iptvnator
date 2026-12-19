@@ -322,11 +322,21 @@ describe('WorkspaceShellXtreamImportService', () => {
                 // (100 + 25 + 0) / 3
                 expect(view?.percent).toBe(42);
                 expect(view?.actionDisabled).toBe(false);
-                expect(view?.status).not.toBe('');
+                expect(view?.status).toBe('WORKSPACE.SHELL.CATALOG_SYNC_STATUS');
+                expect(view?.rows[0].detail).toBe(
+                    'WORKSPACE.SHELL.CATALOG_SYNC_DONE'
+                );
 
-                // After a refresh no section opens early, so nothing claims it.
+                // After a refresh no section opens early: a saved type is
+                // not called done, and the panel says when sections reopen.
                 isAwaitingRestoreImport.set(true);
-                expect(service.catalogSyncView()?.status).toBe('');
+                const refreshing = service.catalogSyncView();
+                expect(refreshing?.status).toBe(
+                    'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+                );
+                expect(refreshing?.rows[0].detail).toBe(
+                    'WORKSPACE.SHELL.CATALOG_SYNC_SAVED'
+                );
             });
 
             it('never reports more than the announced total', () => {

@@ -38,7 +38,13 @@ function buildRow(
             label,
             state: 'done',
             percent: 100,
-            detail: translate('WORKSPACE.SHELL.CATALOG_SYNC_DONE'),
+            // After a refresh the section stays closed until the whole
+            // sync ends, so its type is saved, not yet "done" for the user.
+            detail: translate(
+                input.sectionsOpen
+                    ? 'WORKSPACE.SHELL.CATALOG_SYNC_DONE'
+                    : 'WORKSPACE.SHELL.CATALOG_SYNC_SAVED'
+            ),
         };
     }
     if (type !== input.activeType) {
@@ -90,9 +96,11 @@ export function buildXtreamCatalogSyncView(
     const { translate } = input;
     return {
         title: translate('WORKSPACE.SHELL.CATALOG_SYNC_TITLE'),
-        status: input.sectionsOpen
-            ? translate('WORKSPACE.SHELL.CATALOG_SYNC_STATUS')
-            : '',
+        status: translate(
+            input.sectionsOpen
+                ? 'WORKSPACE.SHELL.CATALOG_SYNC_STATUS'
+                : 'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+        ),
         ariaLabel: translate('WORKSPACE.SHELL.CATALOG_SYNC_ARIA', { percent }),
         percent,
         rows,
