@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { start } from './helpers';
+import { addSource, nav, start } from './helpers';
 
 const plate = 'rgb(238, 243, 241)';
 
@@ -35,4 +35,33 @@ test('pointer mode follows the pointer and ends with the next arrow key', async 
     await expect(root).toHaveClass(/tv-pointer/);
     await page.keyboard.press('ArrowDown');
     await expect(root).not.toHaveClass(/tv-pointer/);
+});
+
+test('pointer mode ends when a grid handles the arrow key itself', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    const card = page.locator('.poster-grid .poster-card').first();
+    await card.focus();
+    const root = page.locator('html');
+    await page.mouse.move(600, 400);
+    await page.mouse.move(640, 420);
+    await expect(root).toHaveClass(/tv-pointer/);
+    await page.keyboard.press('ArrowRight');
+    await expect(root).not.toHaveClass(/tv-pointer/);
+});
+
+test('a focused unselected filter keeps dark text on the plate', async ({
+    page,
+}) => {
+    await start(page);
+    await nav(page, 'Sources');
+    const tab = page
+        .locator('.filters button[aria-pressed="false"]:not(:disabled)')
+        .first();
+    await tab.focus();
+    await expect(tab).toHaveCSS('background-color', plate);
+    await expect(tab).toHaveCSS('color', 'rgb(11, 15, 14)');
 });

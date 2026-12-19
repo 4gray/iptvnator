@@ -114,7 +114,6 @@ export function installRemote(
             return;
         }
         if (!direction.startsWith('Arrow')) return;
-        setPointerMode(false);
         const from = document.activeElement as HTMLElement;
         const horizontal = /Left|Right/.test(direction);
         // Keep caret/slider movement native while a field is editable;
@@ -184,9 +183,18 @@ export function installRemote(
         if (spaceHandled) event.preventDefault();
         spaceHandled = false;
     };
+    // Capture phase: grids, rails and the guide stop arrow keys they handle,
+    // and pointer mode must end for those too.
+    const endPointerMode = (event: KeyboardEvent) => {
+        const code = event.keyCode;
+        if ((code >= 37 && code <= 40) || event.key.startsWith('Arrow'))
+            setPointerMode(false);
+    };
+    document.addEventListener('keydown', endPointerMode, true);
     document.addEventListener('keydown', handler);
     document.addEventListener('keyup', keyup);
     return () => {
+        document.removeEventListener('keydown', endPointerMode, true);
         document.removeEventListener('keydown', handler);
         document.removeEventListener('keyup', keyup);
     };

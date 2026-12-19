@@ -112,6 +112,9 @@ nav button[aria-current='page'],
 }
 
 /* A focused choice is a focused button first. */
+.favorite-types button:focus,
+.filters button:focus,
+.programme-guide-days button:focus,
 button[aria-pressed='true']:focus,
 nav button[aria-current='page']:focus,
 .settings-categories [aria-selected='true']:focus,
