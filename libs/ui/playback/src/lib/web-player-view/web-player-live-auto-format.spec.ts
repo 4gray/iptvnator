@@ -10,7 +10,10 @@ import {
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { ErrorDetails } from 'hls.js';
-import { WebPlayerLiveAutoFormat } from './web-player-live-auto-format';
+import {
+    ARCHIVE_HLS_START_TIMEOUT_MS,
+    WebPlayerLiveAutoFormat,
+} from './web-player-live-auto-format';
 
 @Component({ template: '' })
 class Host {}
@@ -180,5 +183,119 @@ describe('Auto live source-format attempt lifecycle', () => {
     it('does not start an Embedded MPV attempt', () => {
         player.set(VideoPlayer.EmbeddedMpv);
         expect(controller.tryFallback(failure)).toBe(false);
+    });
+});
+
+describe('web catch-up HLS archive -> TS archive', () => {
+    const archive: ResolvedPortalPlayback = {
+        streamUrl:
+            'https://fixture.test/timeshift/u/p/60/2026-04-04:10-00/101.m3u8',
+        archiveTsUrl:
+            'https://fixture.test/timeshift/u/p/60/2026-04-04:10-00/101.ts',
+        title: 'Fixture archive',
+        isLive: false,
+    };
+    // A CORS refusal reaches the player as a network error without status.
+    const refused: PlaybackDiagnostic = { ...failure, httpStatus: undefined };
+    const playback = signal<ResolvedPortalPlayback | null>(archive);
+    const player = signal(VideoPlayer.VideoJs);
+    let controller: WebPlayerLiveAutoFormat;
+    let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
+
+    function create() {
+        fixture = TestBed.createComponent(Host);
+        controller = new WebPlayerLiveAutoFormat({
+            playback,
+            sessionKey: signal('playlist-a/channel-101'),
+            player,
+            intent: signal(0),
+            // Live Auto preference does not govern the archive.
+            autoEnabled: signal(false),
+            injector: fixture.debugElement.injector.get(Injector),
+        });
+        fixture.detectChanges();
+    }
+    async function render() {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+    beforeEach(() => {
+        jest.useFakeTimers();
+        playback.set({ ...archive });
+        player.set(VideoPlayer.VideoJs);
+        create();
+    });
+    afterEach(() => {
+        controller.destroy();
+        fixture.destroy();
+        jest.useRealTimers();
+    });
+
+    it('switches to the TS archive on the first failure, once', async () => {
+        expect(controller.tryFallback(refused)).toBe(true);
+        expect(controller.tryFallback(refused)).toBe(false);
+        await render();
+        expect(controller.playback()).toEqual({
+            ...archive,
+            streamUrl: archive.archiveTsUrl,
+            archiveTsUrl: undefined,
+        });
+    });
+
+    it('switches when the HLS archive shows no frame in time', async () => {
+        fixture.detectChanges();
+        jest.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS - 1);
+        expect(controller.pending()).toBe(false);
+        jest.advanceTimersByTime(1);
+        expect(controller.pending()).toBe(true);
+        await render();
+        expect(controller.playback()?.streamUrl).toBe(archive.archiveTsUrl);
+    });
+
+    it('keeps a started HLS archive', () => {
+        fixture.detectChanges();
+        controller.started();
+        fixture.detectChanges();
+        jest.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS * 2);
+        expect(controller.pending()).toBe(false);
+        expect(controller.tryFallback(refused)).toBe(false);
+        expect(controller.playback()?.streamUrl).toBe(archive.streamUrl);
+    });
+
+    it('never downgrades on a key request failure', () => {
+        expect(
+            controller.tryFallback({
+                ...refused,
+                hls: {
+                    engineType: 'unknown',
+                    engineDetails: ErrorDetails.KEY_LOAD_ERROR,
+                    disposition: 'fatal',
+                    stage: 'key',
+                    failure: 'http',
+                    httpStatus: 403,
+                },
+            })
+        ).toBe(false);
+    });
+
+    it.each([
+        { archiveTsUrl: undefined },
+        { isLive: true },
+        { drm: {} },
+        { streamUrl: archive.archiveTsUrl },
+    ])('leaves other playback alone: %j', (overrides) => {
+        controller.destroy();
+        fixture.destroy();
+        playback.set({ ...archive, ...overrides } as ResolvedPortalPlayback);
+        create();
+        jest.advanceTimersByTime(ARCHIVE_HLS_START_TIMEOUT_MS);
+        expect(controller.pending()).toBe(false);
+        expect(controller.tryFallback(refused)).toBe(false);
+    });
+
+    it('does not apply to Embedded MPV', () => {
+        player.set(VideoPlayer.EmbeddedMpv);
+        expect(controller.tryFallback(refused)).toBe(false);
     });
 });

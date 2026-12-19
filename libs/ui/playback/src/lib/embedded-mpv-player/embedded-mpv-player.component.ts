@@ -1,4 +1,7 @@
-import { videoFitModes, type VideoFitMode } from '../player-controls/video-fit';
+import {
+    PlayerVideoFitStore,
+    type VideoFitMode,
+} from '@iptvnator/services/player-video-fit';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -104,6 +107,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly initialVolumeOverride = input<number | null>(null);
     readonly retryEnabled = input(true);
     readonly liveSubtitlesOff = model(false);
+    readonly showCaptions = input(true);
     readonly recordingFolder = input('');
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
@@ -153,16 +157,11 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             void this.controller.setVideoFit(mode);
         };
     });
-    readonly videoFitMode = signal<VideoFitMode>('original');
-    /**
-     * Key for the remembered fit. Multiview players share one fullscreen stage,
-     * so only the primary uses it; companions keep their fit per player root.
-     * ponytail: a companion remount resets to Original; key by slot if that matters.
-     */
-    readonly videoFitOwner = computed(() =>
-        this.multiviewSlot() === 1
-            ? this.fullscreenSurface()
-            : this.playerSurface()
+    private readonly fitStore = inject(PlayerVideoFitStore);
+    // Companion slots share the fullscreen stage but own their fit until teardown.
+    private readonly companionFit = signal<VideoFitMode>('original');
+    readonly videoFitMode = computed(() =>
+        this.multiviewSlot() === 1 ? this.fitStore.mode() : this.companionFit()
     );
     // Linux replaces its MPV process on load; wait until polling confirms IPC readiness.
     readonly videoFitReady = computed(
@@ -253,6 +252,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
         return !playback.contentInfo;
     });
+    private readonly initialSubtitlesOff = computed(
+        () =>
+            this.capabilities().subtitles &&
+            (!this.showCaptions() ||
+                (this.isLivePlayback() && this.liveSubtitlesOff()))
+    );
     /**
      * A live stream that ended and is not being reconnected: a broadcast
      * never ends on its own, so this is a loss the viewer must be able to
@@ -610,12 +615,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 viewport.nativeElement,
                 playback,
                 untracked(() => this.initialVolumeOverride() ?? this.volume()),
-                untracked(
-                    () =>
-                        this.liveSubtitlesOff() &&
-                        this.isLivePlayback() &&
-                        this.capabilities().subtitles
-                )
+                untracked(this.initialSubtitlesOff)
             );
             onCleanup(teardown);
         });
@@ -625,22 +625,16 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
             this.controller.triggerBoundsSync();
         });
 
-        effect(() => {
-            const owner = this.videoFitOwner();
-            untracked(() =>
-                this.videoFitMode.set(
-                    (owner && videoFitModes.get(owner)) || 'original'
-                )
-            );
-        });
-
+        let overriddenSession: string | null = null;
         effect(() => {
             const command = this.videoFitCommand();
             const mode = this.videoFitMode();
-            const owner = this.videoFitOwner();
-            // No implicit reset on mount: only replay an explicit choice.
-            if (command && owner && videoFitModes.has(owner))
-                untracked(() => command(mode));
+            const id = this.videoFitSessionId();
+            if (!command || !id) return;
+            // Fit restores the native baseline only in an overridden session.
+            if (mode === 'original' && overriddenSession !== id) return;
+            untracked(() => command(mode));
+            overriddenSession = mode === 'original' ? null : id;
         });
 
         effect(() => {
@@ -874,9 +868,8 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
     /** Native-view fit picker lives in the dock: a CDK menu would hide MPV. */
     selectVideoFit(mode: VideoFitMode): void {
-        this.videoFitMode.set(mode);
-        const owner = this.videoFitOwner();
-        if (owner) videoFitModes.set(owner, mode);
+        if (this.multiviewSlot() === 1) this.fitStore.select(mode);
+        else this.companionFit.set(mode);
         this.menus.close('fit');
         this.legacyInteractions.scheduleControlsHide();
     }
