@@ -148,13 +148,7 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
                 accepted = response.body as SourceDefinition;
                 revision = response.etag;
                 if (accepted.id !== playlist._id) {
-                    // Older servers folded distinct M3U paths into a single ID.
-                    if (
-                        source.kind === 'm3u-url' &&
-                        sourceImportFingerprint(accepted) !==
-                            sourceImportFingerprint(source)
-                    )
-                        throw new Error('SOURCE_SYNC.CONFLICT');
+                    assertM3uUrlUnchanged(source, accepted);
                     // A server can reuse another client's ID. Seed a new local
                     // projection with this import's device-only EPG choices.
                     const canonical = await this.project(
@@ -295,6 +289,18 @@ export class SyncedPlaylistStore implements PlaylistDocumentStore {
         await this.local.dbDeletePlaylist(id);
         return true;
     }
+}
+
+function assertM3uUrlUnchanged(
+    source: SourceDefinition,
+    accepted: SourceDefinition
+): void {
+    // Older servers folded distinct M3U paths into a single ID.
+    if (
+        source.kind === 'm3u-url' &&
+        sourceImportFingerprint(accepted) !== sourceImportFingerprint(source)
+    )
+        throw new Error('SOURCE_SYNC.CONFLICT');
 }
 
 function mergeActivity<T>(current: T[] = [], incoming: T[] = []): T[] {
