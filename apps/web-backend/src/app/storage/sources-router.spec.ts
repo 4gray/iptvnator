@@ -21,6 +21,40 @@ const body = (method: string, value: unknown, headers = {}): RequestInit => ({
 });
 
 describe('source synchronization API', () => {
+    it('distinguishes M3U paths with a trailing slash when assigning canonical IDs', () =>
+        withTempStorage((storage) =>
+            withServer(
+                createWebBackendApp({
+                    storage,
+                    clientOrigins: ['http://localhost:4200'],
+                    resolveHostname: resolvePublicHost,
+                    httpClient: new StubHttpClient(),
+                }),
+                async (base, fetch) => {
+                    const create = (id: string, url: string) =>
+                        fetch(
+                            `${base}/v1/sources/${id}`,
+                            body(
+                                'PUT',
+                                { id, title: id, kind: 'm3u-url', url },
+                                { 'If-None-Match': '*' }
+                            )
+                        );
+                    expect(
+                        (await create('a', 'https://host.test/list')).status
+                    ).toBe(201);
+                    expect(
+                        (await create('b', 'https://host.test/list/')).status
+                    ).toBe(201);
+                    const same = await create(
+                        'c',
+                        'https://HOST.test:443/list/'
+                    );
+                    expect(await same.json()).toMatchObject({ id: 'b' });
+                }
+            )
+        ));
+
     it('creates, deduplicates and conditionally edits sources without overwriting user data', () =>
         withTempStorage((storage) =>
             withServer(

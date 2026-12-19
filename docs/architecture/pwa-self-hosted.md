@@ -361,7 +361,10 @@ storage: 'server' | 'none', auth: 'none' | 'token' }`
   M3U bodies; collection `ETag` and conditional `304` reads
 - `GET /v1/sources/:id`: complete definition, including uploaded M3U text
 - `PUT /v1/sources/:id`: create with `If-None-Match: *`; matching source
-  fingerprints return the existing source and its ID
+  fingerprints return the existing source and its ID. M3U URL imports preserve
+  path slashes and fragments. Clients reject an older server's remap to a
+  different M3U URL before merging local activity. Persisted activity
+  fingerprints retain their original format.
 - `PATCH|DELETE /v1/sources/:id`: require the current `If-Match` revision;
   stale edits return `412`, missing revisions `428`
 - `DELETE /v1/sources`: requires the collection revision
