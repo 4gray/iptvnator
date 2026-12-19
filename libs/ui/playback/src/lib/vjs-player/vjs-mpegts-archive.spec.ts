@@ -12,6 +12,7 @@ const ARCHIVE: ArchiveSeekSource = {
 
 class FakeVideo extends EventTarget {
     currentTime = 0;
+    paused = false;
     ranges: [number, number][] = [];
     get buffered(): TimeRanges {
         const ranges = this.ranges;
@@ -82,7 +83,7 @@ describe('MpegTsArchiveTimeline', () => {
 
         timeline.seekTo(40 * 60 + 25);
 
-        expect(reopen).toHaveBeenCalledWith(ARCHIVE.urls[40]);
+        expect(reopen).toHaveBeenCalledWith(ARCHIVE.urls[40], true);
         // Reported at the target while the skip waits for data.
         expect(timeline.position()).toBe(40 * 60 + 25);
 
@@ -96,6 +97,17 @@ describe('MpegTsArchiveTimeline', () => {
         expect(timeline.position()).toBe(40 * 60 + 25);
     });
 
+    it('reopens for a target the browser evicted and keeps a paused player paused', () => {
+        const { video, reopen, timeline } = setup();
+        video.ranges = [[120, 300]];
+        video.currentTime = 150;
+        video.paused = true;
+
+        timeline.seekTo(60);
+
+        expect(reopen).toHaveBeenCalledWith(ARCHIVE.urls[1], false);
+    });
+
     it('reopens for a target before the open stream and clamps to the archive', () => {
         const { video, reopen, timeline } = setup();
         timeline.seekTo(30 * 60);
@@ -103,10 +115,10 @@ describe('MpegTsArchiveTimeline', () => {
         video.ranges = [[0, 120]];
 
         timeline.seekTo(5 * 60);
-        expect(reopen).toHaveBeenLastCalledWith(ARCHIVE.urls[5]);
+        expect(reopen).toHaveBeenLastCalledWith(ARCHIVE.urls[5], true);
 
         timeline.seekTo(99_999);
-        expect(reopen).toHaveBeenLastCalledWith(ARCHIVE.urls[59]);
+        expect(reopen).toHaveBeenLastCalledWith(ARCHIVE.urls[59], true);
         timeline.seekTo(Number.NaN);
         expect(reopen).toHaveBeenCalledTimes(2);
     });

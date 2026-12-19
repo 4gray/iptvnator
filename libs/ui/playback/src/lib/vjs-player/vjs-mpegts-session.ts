@@ -45,9 +45,9 @@ export class VjsMpegTsSession {
                 ? (this.config.archiveSeek?.() ?? null)
                 : null,
         video: () => this.video,
-        reopen: (url) => {
+        reopen: (url, play) => {
             const video = this.video;
-            if (video) this.start(url, video);
+            if (video) this.start(url, video, play);
         },
     });
 
@@ -79,7 +79,7 @@ export class VjsMpegTsSession {
         return this.isSupportedSource(source?.src, source?.type);
     }
 
-    start(url: string, video: HTMLVideoElement): void {
+    start(url: string, video: HTMLVideoElement, play = true): void {
         this.destroy();
         const isLive = this.config.isLive();
         const engine = mpegts.createPlayer({
@@ -115,7 +115,7 @@ export class VjsMpegTsSession {
         }
         engine.on(mpegts.Events.ERROR, this.errorListener);
         engine.load();
-        const playResult = engine.play();
+        const playResult = play ? engine.play() : undefined;
         if (playResult) {
             void playResult.catch(() => undefined);
         }

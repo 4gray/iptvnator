@@ -297,6 +297,8 @@ describe('VjsMpegTsSession', () => {
             expect.objectContaining({ url: archiveSeek.urls[5] })
         );
         expect(engines[0].destroy).toHaveBeenCalled();
+        // jsdom's element is paused, so the reopened stream stays paused.
+        expect(engines[1].play).not.toHaveBeenCalled();
         expect(session.timeline()?.position()).toBe(300);
 
         session.destroy();

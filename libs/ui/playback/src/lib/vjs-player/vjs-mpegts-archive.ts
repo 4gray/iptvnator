@@ -6,8 +6,8 @@ export interface MpegTsArchiveDeps {
     readonly source: () => ArchiveSeekSource | null;
     /** The element the session plays into, or null while it plays nothing. */
     readonly video: () => HTMLVideoElement | null;
-    /** Reopens the session on another URL of the archive. */
-    readonly reopen: (url: string) => void;
+    /** Reopens the session on another URL; `play` keeps a paused player paused. */
+    readonly reopen: (url: string, play: boolean) => void;
 }
 
 /** Below this, a reopened stream starts close enough to the target. */
@@ -66,7 +66,7 @@ export class MpegTsArchiveTimeline implements WebVideoTimeline {
             Math.min(seconds, source.durationSeconds - 1)
         );
         const local = target - this.offsetSeconds;
-        if (local >= 0 && local <= bufferedEndAt(video, video.currentTime)) {
+        if (local >= 0 && bufferedEndAt(video, local) >= local) {
             this.clearPendingSkip();
             video.currentTime = local;
             return;
@@ -75,7 +75,7 @@ export class MpegTsArchiveTimeline implements WebVideoTimeline {
             source.urls.length - 1,
             Math.floor(target / source.stepSeconds)
         );
-        this.deps.reopen(source.urls[index]);
+        this.deps.reopen(source.urls[index], !video.paused);
         const reopened = this.deps.video();
         const skip = target - index * source.stepSeconds;
         if (reopened && skip > SKIP_THRESHOLD_SECONDS) {
