@@ -1,0 +1,435 @@
+import { TestBed } from '@angular/core/testing';
+import { DataService } from '@iptvnator/services';
+import type {
+    PlaylistMeta,
+    StalkerCatalogPageWrite,
+    StalkerCatalogTypeState,
+} from '@iptvnator/shared/interfaces';
+import { StalkerCatalogSyncService } from './stalker-catalog-sync.service';
+import { StalkerPortalRepairService } from './stalker-portal-repair.service';
+import { StalkerSessionService } from './stalker-session.service';
+
+jest.mock('@iptvnator/portal/shared/util', () => ({
+    createLogger: () => ({
+        debug: jest.fn(),
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+    }),
+}));
+
+const PLAYLIST = {
+    _id: 'portal-1',
+    title: 'Demo Stalker',
+    portalUrl: 'http://demo.example/stalker_portal/server/load.php',
+    macAddress: '00:1A:79:00:00:01',
+    isFullStalkerPortal: false,
+} as PlaylistMeta;
+const OTHER = { ...PLAYLIST, _id: 'portal-2' } as PlaylistMeta;
+
+type Params = Record<string, string | number>;
+
+/** In-memory stand-in for the three database operations. */
+class FakeCatalogDb {
+    readonly states = new Map<string, StalkerCatalogTypeState>();
+    readonly ids = new Map<string, Map<string, number>>();
+    readonly writes: Array<{ playlistId: string } & StalkerCatalogPageWrite> =
+        [];
+
+    get = jest.fn(async (playlistId: string) =>
+        (['vod', 'series'] as const).flatMap((type) => {
+            const state = this.states.get(`${playlistId}:${type}`);
+            if (!state) return [];
+            const rows = [...(this.ids.get(`${playlistId}:${type}`) ?? [])];
+            return [
+                {
+                    ...state,
+                    loaded: rows.filter(([, run]) => run === state.run).length,
+                    stored: rows.length,
+                },
+            ];
+        })
+    );
+
+    save = jest.fn(
+        async (playlistId: string, page: StalkerCatalogPageWrite) => {
+            this.writes.push({ playlistId, ...page });
+            const key = `${playlistId}:${page.type}`;
+            const rows = this.ids.get(key) ?? new Map<string, number>();
+            this.ids.set(key, rows);
+            for (const item of page.items) rows.set(item.providerId, page.run);
+            if (page.status === 'complete') {
+                for (const [id, run] of rows)
+                    if (run < page.run) rows.delete(id);
+            }
+            const previous = this.states.get(key);
+            this.states.set(key, {
+                type: page.type,
+                status: page.status,
+                run: page.run,
+                nextPage: page.nextPage,
+                total: page.total ?? previous?.total ?? null,
+                loaded: 0,
+                stored: 0,
+                completedAt:
+                    page.status === 'complete'
+                        ? '2026-01-01T00:00:00.000Z'
+                        : (previous?.completedAt ?? null),
+            });
+            return { success: true };
+        }
+    );
+
+    clear = jest.fn(async (playlistId: string) => {
+        for (const type of ['vod', 'series']) {
+            this.states.delete(`${playlistId}:${type}`);
+            this.ids.delete(`${playlistId}:${type}`);
+        }
+        return { success: true };
+    });
+}
+
+const settle = async (rounds = 40) => {
+    for (let i = 0; i < rounds; i++) await Promise.resolve();
+};
+
+describe('StalkerCatalogSyncService', () => {
+    let db: FakeCatalogDb;
+    let service: StalkerCatalogSyncService;
+    let requests: Params[];
+    /** Rows per page, keyed by `type:page`; a function may throw. */
+    let pages: Record<string, unknown[] | (() => unknown)>;
+    let totals: Record<string, number>;
+
+    const row = (id: number) => ({
+        id: String(id),
+        name: `Title ${id}`,
+        category_id: '3',
+        added: '2026-01-01 00:00:00',
+    });
+
+    beforeEach(() => {
+        db = new FakeCatalogDb();
+        requests = [];
+        pages = {
+            'vod:1': [row(1), row(2)],
+            'vod:2': [row(3)],
+            'series:1': [row(10)],
+        };
+        totals = { vod: 3, series: 1 };
+        (window as unknown as { electron: unknown }).electron = {
+            dbGetStalkerCatalogState: db.get,
+            dbSaveStalkerCatalogPage: db.save,
+            dbClearStalkerCatalog: db.clear,
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: DataService,
+                    useValue: {
+                        sendIpcEvent: jest.fn(
+                            async (
+                                _channel: string,
+                                payload: { params: Params }
+                            ) => {
+                                const { params } = payload;
+                                requests.push(params);
+                                const page =
+                                    pages[`${params['type']}:${params['p']}`];
+                                const data =
+                                    typeof page === 'function' ? page() : page;
+                                return {
+                                    js: {
+                                        data: data ?? [],
+                                        total_items: totals[params['type']],
+                                    },
+                                };
+                            }
+                        ),
+                    },
+                },
+                {
+                    provide: StalkerSessionService,
+                    useValue: {
+                        ensureToken: jest.fn(async () => ({ token: null })),
+                    },
+                },
+                {
+                    provide: StalkerPortalRepairService,
+                    useValue: {
+                        waitForPendingRepair: async () => undefined,
+                        applyOverride: <T>(playlist: T) => playlist,
+                        shouldAttemptRepair: () => false,
+                        repairPortal: async () => null,
+                    },
+                },
+            ],
+        });
+        service = TestBed.inject(StalkerCatalogSyncService);
+        service.pacing = { wait: async () => undefined };
+    });
+
+    afterEach(() => {
+        delete (window as unknown as { electron?: unknown }).electron;
+    });
+
+    it('does nothing without the database bridge', async () => {
+        delete (window as unknown as { electron?: unknown }).electron;
+        expect(service.isAvailable).toBe(false);
+        await service.open(PLAYLIST);
+        await service.start(PLAYLIST);
+        expect(service.snapshot(PLAYLIST._id)).toBeNull();
+        expect(requests).toEqual([]);
+    });
+
+    it('reports a source without a local copy and starts nothing on open', async () => {
+        await service.open(PLAYLIST);
+        await settle();
+        expect(service.snapshot(PLAYLIST._id)).toEqual({
+            types: [],
+            activeType: null,
+        });
+        expect(requests).toEqual([]);
+    });
+
+    it('copies movies, then series, one page at a time', async () => {
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        expect(requests.map((r) => `${r['type']}:${r['p']}`)).toEqual([
+            'vod:1',
+            'vod:2',
+            'series:1',
+        ]);
+        expect(requests[0]).toMatchObject({
+            action: 'get_ordered_list',
+            category: '*',
+            genre: '0',
+            sortby: 'added',
+        });
+        expect(requests[2]['genre']).toBeUndefined();
+        expect(service.snapshot(PLAYLIST._id)).toEqual({
+            activeType: null,
+            types: [
+                expect.objectContaining({
+                    type: 'vod',
+                    status: 'complete',
+                    stored: 3,
+                    total: 3,
+                }),
+                expect.objectContaining({
+                    type: 'series',
+                    status: 'complete',
+                    stored: 1,
+                }),
+            ],
+        });
+        expect(service.activePlaylistId()).toBeNull();
+        const stored = db.writes.find((write) => write.items.length === 2);
+        expect(stored?.items[0]).toEqual({
+            providerId: '1',
+            title: 'Title 1',
+            categoryId: '3',
+            added: '2026-01-01 00:00:00',
+            payload: row(1),
+        });
+    });
+
+    it('continues an interrupted crawl on the next visit', async () => {
+        await db.save(PLAYLIST._id, {
+            type: 'vod',
+            status: 'running',
+            run: 1,
+            nextPage: 2,
+            total: 3,
+            items: [
+                {
+                    providerId: '1',
+                    title: '',
+                    categoryId: null,
+                    added: null,
+                    payload: {},
+                },
+                {
+                    providerId: '2',
+                    title: '',
+                    categoryId: null,
+                    added: null,
+                    payload: {},
+                },
+            ],
+        });
+        await db.save(PLAYLIST._id, {
+            type: 'series',
+            status: 'queued',
+            run: 1,
+            nextPage: 1,
+            total: null,
+            items: [],
+        });
+
+        await service.open(PLAYLIST);
+        await settle(200);
+
+        expect(requests.map((r) => `${r['type']}:${r['p']}`)).toEqual([
+            'vod:2',
+            'series:1',
+        ]);
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
+        ).toEqual(['complete', 'complete']);
+    });
+
+    it('stops on a refusal and leaves the rest untouched', async () => {
+        pages['vod:2'] = () => {
+            throw new Error('HTTP Error 429: Too Many Requests');
+        };
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        const types = service.snapshot(PLAYLIST._id)?.types ?? [];
+        expect(types[0]).toMatchObject({
+            status: 'refused',
+            nextPage: 2,
+            stored: 2,
+        });
+        expect(types[1].status).toBe('queued');
+        expect(requests.filter((r) => r['type'] === 'series')).toEqual([]);
+
+        // Reopening the source must not hammer a portal that refused.
+        requests.length = 0;
+        await service.open(PLAYLIST);
+        await settle(200);
+        expect(requests.filter((r) => r['type'] === 'vod')).toEqual([]);
+    });
+
+    it('treats an authorization failure body as a refusal', async () => {
+        pages['vod:1'] = () => 'Authorization failed.';
+        const data = TestBed.inject(DataService) as unknown as {
+            sendIpcEvent: jest.Mock;
+        };
+        data.sendIpcEvent.mockImplementationOnce(
+            async () => 'Authorization failed.'
+        );
+        await service.start(PLAYLIST);
+        await settle(200);
+        expect(service.snapshot(PLAYLIST._id)?.types[0].status).toBe('refused');
+    });
+
+    it('marks a page that keeps failing and can be continued by hand', async () => {
+        let attempts = 0;
+        pages['vod:2'] = () => {
+            attempts++;
+            if (attempts <= 2) throw new Error('socket hang up');
+            return [row(3)];
+        };
+        await service.start(PLAYLIST);
+        await settle(200);
+        expect(service.snapshot(PLAYLIST._id)?.types[0]).toMatchObject({
+            status: 'failed',
+            nextPage: 2,
+        });
+
+        await service.start(PLAYLIST);
+        await settle(200);
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
+        ).toEqual(['complete', 'complete']);
+        expect(service.snapshot(PLAYLIST._id)?.types[0].run).toBe(1);
+    });
+
+    it('refreshes a finished copy as a new pass and drops removed titles', async () => {
+        await service.start(PLAYLIST);
+        await settle(200);
+        pages = { 'vod:1': [row(1), row(4)], 'series:1': [row(10)] };
+        totals = { vod: 2, series: 1 };
+
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        const [vod] = service.snapshot(PLAYLIST._id)?.types ?? [];
+        expect(vod).toMatchObject({ status: 'complete', run: 2, stored: 2 });
+        expect([...(db.ids.get('portal-1:vod')?.keys() ?? [])]).toEqual([
+            '1',
+            '4',
+        ]);
+    });
+
+    it('stops on request and keeps the position', async () => {
+        let release: () => void = () => undefined;
+        service.pacing = {
+            wait: (_ms, signal) =>
+                new Promise<void>((resolve, reject) => {
+                    release = resolve;
+                    signal.addEventListener('abort', () =>
+                        reject(new DOMException('Aborted', 'AbortError'))
+                    );
+                }),
+        };
+        await service.start(PLAYLIST);
+        await settle(200);
+        expect(service.activePlaylistId()).toBe(PLAYLIST._id);
+        expect(service.snapshot(PLAYLIST._id)?.activeType).toBe('vod');
+
+        await service.stop(PLAYLIST._id);
+        await settle(200);
+        release();
+
+        expect(service.activePlaylistId()).toBeNull();
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((state) => state.status)
+        ).toEqual(['stopped', 'stopped']);
+        expect(service.snapshot(PLAYLIST._id)?.types[0].nextPage).toBe(2);
+        const count = requests.length;
+        await service.open(PLAYLIST);
+        await settle(200);
+        expect(requests).toHaveLength(count);
+    });
+
+    it('reads one source at a time and removes a copy', async () => {
+        const waits: Array<() => void> = [];
+        service.pacing = {
+            wait: (_ms, signal) =>
+                new Promise<void>((resolve, reject) => {
+                    waits.push(resolve);
+                    signal.addEventListener('abort', () =>
+                        reject(new DOMException('Aborted', 'AbortError'))
+                    );
+                }),
+        };
+        await service.start(PLAYLIST);
+        await service.start(OTHER);
+        await settle(200);
+        expect(service.activePlaylistId()).toBe(PLAYLIST._id);
+        expect(requests).toHaveLength(1);
+
+        await service.remove(PLAYLIST._id);
+        await settle(200);
+
+        expect(db.clear).toHaveBeenCalledWith(PLAYLIST._id);
+        expect(service.snapshot(PLAYLIST._id)).toEqual({
+            types: [],
+            activeType: null,
+        });
+        expect(service.activePlaylistId()).toBe(OTHER._id);
+    });
+
+    it('fails loudly when a page cannot be stored', async () => {
+        await service.start(PLAYLIST);
+        await settle(200);
+        db.save.mockResolvedValueOnce({ success: false });
+        await expect(service.stop(PLAYLIST._id)).resolves.toBeUndefined();
+        db.states.set('portal-1:vod', {
+            ...(db.states.get('portal-1:vod') as StalkerCatalogTypeState),
+            status: 'running',
+        });
+        (
+            service as unknown as { snapshots: { set(v: unknown): void } }
+        ).snapshots.set({});
+        await service.open(PLAYLIST);
+        db.save.mockResolvedValueOnce({ success: false });
+        await expect(service.stop(PLAYLIST._id)).rejects.toThrow(
+            'was not stored'
+        );
+    });
+});

@@ -89,6 +89,7 @@ export * from './lib/stalker-account-info-dialog-data.interface';
 export * from './lib/title-normalization.util';
 export * from './lib/storage-usage.interface';
 export * from './lib/tmdb.interface';
+export * from './lib/stalker-catalog.interface';
 export * from './lib/vod-source.interface';
 export * from './lib/vod-source-language.util';
 export * from './lib/vod-source-match-key.util';

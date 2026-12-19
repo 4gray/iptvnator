@@ -80,6 +80,10 @@ import {
     VodSourcePin,
 } from './vod-source.interface';
 import { Settings } from './settings.interface';
+import type {
+    StalkerCatalogPageWrite,
+    StalkerCatalogTypeState,
+} from './stalker-catalog.interface';
 import {
     TmdbCacheEntry,
     TmdbCacheMediaType,
@@ -555,8 +559,7 @@ export interface ElectronBridgePlaylistRow {
     lastUpdated?: string;
 }
 
-type ElectronBridgePlaylistUpsertInput =
-    Playlist | ElectronBridgePlaylistInput;
+type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
 export interface ElectronBridgeCategoryRow {
     id: number;
@@ -1429,6 +1432,18 @@ export interface ElectronBridgeApi {
         pins: VodSourcePin[]
     ) => Promise<ElectronBridgeResult>;
     dbClearVodSourcePin: (matchKeys: string[]) => Promise<ElectronBridgeResult>;
+    /** Crawl position of a Stalker source's local copy; empty when it has none. */
+    dbGetStalkerCatalogState: (
+        playlistId: string
+    ) => Promise<StalkerCatalogTypeState[]>;
+    /** Stores one catalog page and the position reached after it. */
+    dbSaveStalkerCatalogPage: (
+        playlistId: string,
+        page: StalkerCatalogPageWrite
+    ) => Promise<ElectronBridgeResult>;
+    dbClearStalkerCatalog: (
+        playlistId: string
+    ) => Promise<ElectronBridgeResult>;
     onChannelChange?: (
         callback: (data: { direction: 'up' | 'down' }) => void
     ) => () => void;

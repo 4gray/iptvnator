@@ -1,0 +1,397 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { createLogger } from '@iptvnator/portal/shared/util';
+import { DataService } from '@iptvnator/services';
+import {
+    STALKER_CATALOG_TYPES,
+    type PlaylistMeta,
+    type StalkerCatalogItemWrite,
+    type StalkerCatalogPageWrite,
+    type StalkerCatalogStatus,
+    type StalkerCatalogType,
+    type StalkerCatalogTypeState,
+} from '@iptvnator/shared/interfaces';
+import {
+    crawlStalkerCatalog,
+    type StalkerCatalogCrawlOptions,
+} from './stalker-catalog-crawl';
+import { normalizeStalkerEntityId } from './stalker-favorite-identity';
+import { StalkerPortalRepairService } from './stalker-portal-repair.service';
+import { isStalkerAuthorizationFailure } from './stalker-response-classification';
+import { StalkerSessionService } from './stalker-session.service';
+import { StalkerRequestDeps, executeStalkerRequest } from './stores/utils';
+
+type WireRow = Record<string, unknown>;
+
+export interface StalkerCatalogSyncSnapshot {
+    /** Empty while the source has no local copy. */
+    types: StalkerCatalogTypeState[];
+    /** The type a crawl is reading right now, if one runs for this source. */
+    activeType: StalkerCatalogType | null;
+}
+
+/** Statuses a later visit continues without being asked. */
+const RESUMABLE: readonly StalkerCatalogStatus[] = ['queued', 'running'];
+
+const text = (value: unknown): string | null =>
+    typeof value === 'string' || typeof value === 'number'
+        ? String(value)
+        : null;
+
+function toItem(row: WireRow): StalkerCatalogItemWrite {
+    return {
+        providerId: normalizeStalkerEntityId(row['id']),
+        title: text(row['name']) ?? text(row['o_name']) ?? '',
+        categoryId: text(row['category_id']),
+        added: text(row['added']),
+        payload: row,
+    };
+}
+
+/** A rate limit is as much a reason to stop as a rejected session. */
+function isRefusal(error: unknown): boolean {
+    const message = (error as { message?: unknown } | null)?.message;
+    return (
+        isStalkerAuthorizationFailure(error) ||
+        (typeof message === 'string' && /HTTP Error 429\b/.test(message))
+    );
+}
+
+/**
+ * Keeps an opt-in local copy of a Stalker portal's movie and series catalog
+ * (Electron only). Browsing and playback stay on the network; the copy is
+ * what search, sorting and library features can later read in full.
+ *
+ * One source and one page at a time, slowly: see `crawlStalkerCatalog` for
+ * why. Every stored page also stores the position after it, so a crawl that
+ * the app's exit interrupts is continued on the next visit to the source.
+ */
+@Injectable({ providedIn: 'root' })
+export class StalkerCatalogSyncService {
+    private readonly logger = createLogger('StalkerCatalogSync');
+    private readonly requestDeps: StalkerRequestDeps = {
+        dataService: inject(DataService),
+        stalkerSession: inject(StalkerSessionService),
+        portalRepair: inject(StalkerPortalRepairService),
+    };
+    private readonly snapshots = signal<
+        Readonly<Record<string, StalkerCatalogSyncSnapshot>>
+    >({});
+    private readonly queue: PlaylistMeta[] = [];
+    private active: { playlistId: string; controller: AbortController } | null =
+        null;
+    /** Test seam: the pauses between pages. */
+    pacing: Pick<
+        StalkerCatalogCrawlOptions<WireRow>,
+        'delayMs' | 'jitterMs' | 'retryDelayMs' | 'wait'
+    > = {};
+
+    /** The source whose catalog is being read, if any. */
+    readonly activePlaylistId = computed(
+        () =>
+            Object.entries(this.snapshots()).find(
+                ([, snapshot]) => snapshot.activeType !== null
+            )?.[0] ?? null
+    );
+
+    get isAvailable(): boolean {
+        return (
+            typeof window !== 'undefined' &&
+            typeof window.electron?.dbSaveStalkerCatalogPage === 'function'
+        );
+    }
+
+    /** `null` until the stored state of this source has been read. */
+    snapshot(playlistId: string): StalkerCatalogSyncSnapshot | null {
+        return this.snapshots()[playlistId] ?? null;
+    }
+
+    /** Reads the stored state and continues a crawl that was interrupted. */
+    async open(playlist: PlaylistMeta): Promise<void> {
+        if (!this.isAvailable || !playlist?._id) {
+            return;
+        }
+        if (!this.snapshot(playlist._id)) {
+            await this.reload(playlist._id);
+        }
+        const types = this.snapshot(playlist._id)?.types ?? [];
+        if (types.some((state) => RESUMABLE.includes(state.status))) {
+            this.enqueue(playlist);
+        }
+    }
+
+    /**
+     * Starts, continues or (for a finished copy) refreshes the local copy.
+     * A refresh is a new full pass: titles it does not meet are removed when
+     * it ends, never before.
+     */
+    async start(playlist: PlaylistMeta): Promise<void> {
+        if (!this.isAvailable || !playlist?._id) {
+            return;
+        }
+        const playlistId = playlist._id;
+        if (!this.snapshot(playlistId)) {
+            await this.reload(playlistId);
+        }
+        const known = this.snapshot(playlistId)?.types ?? [];
+        const isRefresh =
+            known.length === STALKER_CATALOG_TYPES.length &&
+            known.every((state) => state.status === 'complete');
+        for (const type of STALKER_CATALOG_TYPES) {
+            const state = known.find((candidate) => candidate.type === type);
+            if (state?.status === 'complete' && !isRefresh) {
+                continue;
+            }
+            await this.save(playlistId, {
+                type,
+                status: 'queued',
+                run: (state?.run ?? 0) + (isRefresh || !state ? 1 : 0),
+                nextPage: isRefresh ? 1 : (state?.nextPage ?? 1),
+                total: null,
+                items: [],
+            });
+        }
+        await this.reload(playlistId);
+        this.enqueue(playlist);
+    }
+
+    /** Stops the crawl of this source; `start` continues it later. */
+    async stop(playlistId: string): Promise<void> {
+        this.dequeue(playlistId);
+        const wasActive = this.active?.playlistId === playlistId;
+        if (wasActive) {
+            this.active?.controller.abort();
+        }
+        for (const state of this.snapshot(playlistId)?.types ?? []) {
+            if (RESUMABLE.includes(state.status)) {
+                await this.save(playlistId, {
+                    type: state.type,
+                    status: 'stopped',
+                    run: state.run,
+                    nextPage: state.nextPage,
+                    total: state.total,
+                    items: [],
+                });
+            }
+        }
+        await this.reload(playlistId);
+    }
+
+    /** Drops the local copy: the source is read from the network only. */
+    async remove(playlistId: string): Promise<void> {
+        this.dequeue(playlistId);
+        if (this.active?.playlistId === playlistId) {
+            this.active.controller.abort();
+        }
+        if (this.isAvailable) {
+            await window.electron.dbClearStalkerCatalog(playlistId);
+        }
+        await this.reload(playlistId);
+    }
+
+    private enqueue(playlist: PlaylistMeta): void {
+        const playlistId = playlist._id;
+        if (
+            this.active?.playlistId === playlistId ||
+            this.queue.some((queued) => queued._id === playlistId)
+        ) {
+            return;
+        }
+        this.queue.push(playlist);
+        void this.drain();
+    }
+
+    private dequeue(playlistId: string): void {
+        const index = this.queue.findIndex(
+            (queued) => queued._id === playlistId
+        );
+        if (index >= 0) {
+            this.queue.splice(index, 1);
+        }
+    }
+
+    /** One source at a time, in the order they were asked for. */
+    private async drain(): Promise<void> {
+        while (!this.active && this.queue.length > 0) {
+            const playlist = this.queue.shift() as PlaylistMeta;
+            const controller = new AbortController();
+            this.active = { playlistId: playlist._id, controller };
+            try {
+                await this.crawlSource(playlist, controller.signal);
+            } catch (error) {
+                this.logger.warn('Stalker catalog sync failed', error);
+            } finally {
+                this.active = null;
+                this.patch(playlist._id, { activeType: null });
+            }
+        }
+    }
+
+    private async crawlSource(
+        playlist: PlaylistMeta,
+        signal: AbortSignal
+    ): Promise<void> {
+        for (const type of STALKER_CATALOG_TYPES) {
+            const state = this.snapshot(playlist._id)?.types.find(
+                (candidate) => candidate.type === type
+            );
+            if (!state || !RESUMABLE.includes(state.status)) {
+                continue;
+            }
+            const finished = await this.crawlType(playlist, state, signal);
+            // A refusal concerns the portal, not one content type.
+            if (!finished) {
+                return;
+            }
+        }
+    }
+
+    /** Reads one content type to its end; false when the crawl must stop. */
+    private async crawlType(
+        playlist: PlaylistMeta,
+        state: StalkerCatalogTypeState,
+        signal: AbortSignal
+    ): Promise<boolean> {
+        const playlistId = playlist._id;
+        const { type, run } = state;
+        this.patch(playlistId, { activeType: type });
+        const result = await crawlStalkerCatalog<WireRow>({
+            ...this.pacing,
+            signal,
+            startPage: state.nextPage,
+            alreadyLoaded: state.loaded,
+            isRefusal,
+            rowId: (row) => normalizeStalkerEntityId(row['id']) || null,
+            fetchPage: (page) => this.fetchPage(playlist, type, page),
+            onPage: async (rows, progress) => {
+                // A page that arrives after Stop or Remove must not be
+                // written behind the state the user has just chosen.
+                signal.throwIfAborted();
+                await this.save(playlistId, {
+                    type,
+                    status: 'running',
+                    run,
+                    nextPage: progress.page + 1,
+                    total: progress.total,
+                    items: rows.map(toItem),
+                });
+                this.patchType(playlistId, type, {
+                    status: 'running',
+                    nextPage: progress.page + 1,
+                    loaded: progress.loaded,
+                    total: progress.total ?? state.total,
+                });
+            },
+        });
+        if (result.status === 'aborted') {
+            // Stopped or removed by the user, who has written the outcome.
+            return false;
+        }
+        await this.save(playlistId, {
+            type,
+            status: result.status,
+            run,
+            nextPage: result.status === 'complete' ? 1 : result.nextPage,
+            total: result.total,
+            items: [],
+        });
+        await this.reload(playlistId, type);
+        return result.status === 'complete';
+    }
+
+    private async fetchPage(
+        playlist: PlaylistMeta,
+        type: StalkerCatalogType,
+        page: number
+    ) {
+        const response = await executeStalkerRequest<{
+            js?: { data?: unknown; total_items?: unknown };
+        }>(
+            this.requestDeps,
+            playlist,
+            {
+                action: 'get_ordered_list',
+                type,
+                ...(type === 'vod' ? { genre: '0' } : {}),
+                category: '*',
+                sortby: 'added',
+                p: page,
+            },
+            { silent: true }
+        );
+        if (isStalkerAuthorizationFailure(response)) {
+            throw response;
+        }
+        const data = response?.js?.data;
+        if (!Array.isArray(data)) {
+            throw new Error('Invalid Stalker catalog response.');
+        }
+        const total = Number(response.js?.total_items);
+        return {
+            rows: data.filter(
+                (row): row is WireRow => !!row && typeof row === 'object'
+            ),
+            totalItems:
+                Number.isSafeInteger(total) && total >= 0 ? total : null,
+        };
+    }
+
+    private async save(
+        playlistId: string,
+        page: StalkerCatalogPageWrite
+    ): Promise<void> {
+        const result = await window.electron.dbSaveStalkerCatalogPage(
+            playlistId,
+            page
+        );
+        if (result?.success !== true) {
+            throw new Error('The Stalker catalog page was not stored.');
+        }
+    }
+
+    /** Publishes the stored state, keeping the type that is being read. */
+    private async reload(
+        playlistId: string,
+        activeType: StalkerCatalogType | null = null
+    ): Promise<void> {
+        const types = this.isAvailable
+            ? ((await window.electron.dbGetStalkerCatalogState(playlistId)) ??
+              [])
+            : [];
+        this.snapshots.update((all) => ({
+            ...all,
+            [playlistId]: {
+                types,
+                activeType:
+                    this.active?.playlistId === playlistId ? activeType : null,
+            },
+        }));
+    }
+
+    private patch(
+        playlistId: string,
+        change: Partial<StalkerCatalogSyncSnapshot>
+    ): void {
+        const current = this.snapshot(playlistId);
+        if (current) {
+            this.snapshots.update((all) => ({
+                ...all,
+                [playlistId]: { ...current, ...change },
+            }));
+        }
+    }
+
+    private patchType(
+        playlistId: string,
+        type: StalkerCatalogType,
+        change: Partial<StalkerCatalogTypeState>
+    ): void {
+        const current = this.snapshot(playlistId);
+        if (current) {
+            this.patch(playlistId, {
+                types: current.types.map((state) =>
+                    state.type === type ? { ...state, ...change } : state
+                ),
+            });
+        }
+    }
+}
