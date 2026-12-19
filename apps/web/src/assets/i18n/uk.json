@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} з {{total}}",
             "CATALOG_SYNC_BUTTON": "Синхронізація каталогу",
             "CATALOG_SYNC_UPDATED": "Синхронізовано: {{time}}",
+            "CATALOG_SYNC_SAVED": "Збережено",
+            "CATALOG_SYNC_STATUS_REFRESH": "Розділи відкриються, коли синхронізація завершиться. Обране та історія відновлюються наприкінці.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Шукати в усіх джерелах",
                 "GLOBAL_SEARCH_DESCRIPTION": "Відкрити глобальний пошук",

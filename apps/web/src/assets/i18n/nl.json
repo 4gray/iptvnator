@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} van {{total}}",
             "CATALOG_SYNC_BUTTON": "Catalogussynchronisatie",
             "CATALOG_SYNC_UPDATED": "Gesynchroniseerd: {{time}}",
+            "CATALOG_SYNC_SAVED": "Opgeslagen",
+            "CATALOG_SYNC_STATUS_REFRESH": "De secties gaan weer open zodra de synchronisatie klaar is. Favorieten en geschiedenis worden als laatste hersteld.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle bronnen doorzoeken",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globaal zoeken openen",

@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
             "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
             "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
+            "CATALOG_SYNC_SAVED": "تم الحفظ",
+            "CATALOG_SYNC_STATUS_REFRESH": "ستُفتح الأقسام مجددًا عند انتهاء المزامنة. تُستعاد المفضلة والسجل في النهاية.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "البحث في كل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "فتح البحث العام",

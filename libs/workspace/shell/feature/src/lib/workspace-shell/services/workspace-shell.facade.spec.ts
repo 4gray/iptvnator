@@ -519,8 +519,9 @@ describe('WorkspaceShellFacade', () => {
         });
 
         expect(facade.showXtreamImportOverlay()).toBe(true);
-        // Its categories are being deleted, so the column steps aside.
-        expect(facade.showContextPanel()).toBe(false);
+        // Its categories are being deleted: the column stays, frozen.
+        expect(facade.showContextPanel()).toBe(true);
+        expect(facade.isContextPanelFrozen()).toBe(true);
     });
 
     it('keeps a slow cache-only Xtream import session blocking and cancellable', () => {

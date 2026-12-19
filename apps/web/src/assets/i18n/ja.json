@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "CATALOG_SYNC_BUTTON": "カタログの同期",
             "CATALOG_SYNC_UPDATED": "同期日時: {{time}}",
+            "CATALOG_SYNC_SAVED": "保存済み",
+            "CATALOG_SYNC_STATUS_REFRESH": "同期が完了するとセクションが再び開きます。お気に入りと履歴は最後に復元されます。",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "すべてのソースを検索",
                 "GLOBAL_SEARCH_DESCRIPTION": "グローバル検索を開く",

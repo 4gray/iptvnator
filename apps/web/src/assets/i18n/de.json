@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} von {{total}}",
             "CATALOG_SYNC_BUTTON": "Katalog-Synchronisierung",
             "CATALOG_SYNC_UPDATED": "Synchronisiert: {{time}}",
+            "CATALOG_SYNC_SAVED": "Gespeichert",
+            "CATALOG_SYNC_STATUS_REFRESH": "Die Bereiche öffnen sich wieder, sobald die Synchronisierung fertig ist. Favoriten und Verlauf werden zuletzt wiederhergestellt.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle Quellen durchsuchen",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globale Suche öffnen",

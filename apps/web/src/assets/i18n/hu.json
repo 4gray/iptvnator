@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "CATALOG_SYNC_BUTTON": "Katalógus szinkronizálása",
             "CATALOG_SYNC_UPDATED": "Szinkronizálva: {{time}}",
+            "CATALOG_SYNC_SAVED": "Mentve",
+            "CATALOG_SYNC_STATUS_REFRESH": "A szakaszok a szinkronizálás végén nyílnak meg újra. A kedvencek és az előzmények utoljára állnak vissza.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Keresés az összes forrásban",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globális keresés megnyitása",

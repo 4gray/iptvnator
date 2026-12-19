@@ -2422,6 +2422,8 @@
             "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
             "CATALOG_SYNC_BUTTON": "Katalog eşitleme",
             "CATALOG_SYNC_UPDATED": "Eşitlendi: {{time}}",
+            "CATALOG_SYNC_SAVED": "Kaydedildi",
+            "CATALOG_SYNC_STATUS_REFRESH": "Bölümler eşitleme bittiğinde yeniden açılır. Favoriler ve geçmiş en son geri yüklenir.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Tüm kaynaklarda ara",
                 "GLOBAL_SEARCH_DESCRIPTION": "Genel aramayı aç",
