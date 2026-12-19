@@ -40,8 +40,21 @@ export function backspaceEdits(event: {
  * use, cleared by the next remote key. Styles show pointer-only affordances
  * under `.tv-pointer`.
  */
-export function setPointerMode(on: boolean) {
+function setPointerMode(on: boolean) {
     document.documentElement.classList.toggle('tv-pointer', on);
+}
+
+/** A moving pointer enters pointer mode and takes focus to its button. */
+export function pointerMoved(event: MouseEvent) {
+    if (!event.movementX && !event.movementY) return;
+    setPointerMode(true);
+    const button = (event.target as HTMLElement).closest('button');
+    if (
+        button &&
+        !button.hasAttribute('data-tv-pointer-only') &&
+        button !== document.activeElement
+    )
+        button.focus({ preventScroll: true });
 }
 
 export function focusKey() {

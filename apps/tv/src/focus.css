@@ -190,6 +190,8 @@ button:disabled {
 .rail:focus-within > .poster-card:not(:focus),
 .rail:focus-within > .channel-card:not(:focus),
 .rail:focus-within > .person-chip:not(:focus),
+.people-list:focus-within .person-chip:not(:focus),
+.station-grid:focus-within .channel-card:not(:focus),
 .rail:focus-within > .resume-entry:not(:focus-within),
 .episode-rail:focus-within > .episode:not(:focus),
 .poster-grid:focus-within .poster-card:not(:focus) {
