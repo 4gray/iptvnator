@@ -519,12 +519,13 @@ describe('StalkerCatalogSyncService', () => {
 
         const started = service.start(PLAYLIST);
         await settle(20);
-        await service.stopAll();
+        const stopping = service.stopAll();
         (window as unknown as { electron: Record<string, unknown> }).electron[
             'dbSaveStalkerCatalogPage'
         ] = save;
         release();
         await started;
+        await stopping;
         await settle(200);
 
         expect(requests).toEqual([]);
@@ -559,6 +560,50 @@ describe('StalkerCatalogSyncService', () => {
         expect(requests).toEqual([]);
         expect(service.snapshot(PLAYLIST._id)?.types).toEqual([]);
         expect(await db.get(PLAYLIST._id)).toEqual([]);
+    });
+
+    it('keeps the committed page when Stop lands during a page write', async () => {
+        let release: () => void = () => undefined;
+        const electron = (
+            window as unknown as { electron: Record<string, unknown> }
+        ).electron;
+        const save = db.save;
+        electron['dbSaveStalkerCatalogPage'] = async (
+            ...args: Parameters<typeof save>
+        ) => {
+            if (args[1].items.length > 0) {
+                electron['dbSaveStalkerCatalogPage'] = save;
+                await new Promise<void>((resolve) => (release = resolve));
+            }
+            return save(...args);
+        };
+
+        await service.start(PLAYLIST);
+        await settle(50);
+        expect(requests.map((r) => `${r['type']}:${r['p']}`)).toEqual([
+            'vod:1',
+        ]);
+        const stopped = service.stop(PLAYLIST._id);
+        release();
+        await stopped;
+        await settle(200);
+        expect(service.snapshot(PLAYLIST._id)?.types[0]).toMatchObject({
+            status: 'stopped',
+            nextPage: 2,
+            stored: 2,
+        });
+
+        await service.start(PLAYLIST);
+        await settle(200);
+
+        expect(requests.map((r) => `${r['type']}:${r['p']}`)).toEqual([
+            'vod:1',
+            'vod:2',
+            'series:1',
+        ]);
+        expect(
+            service.snapshot(PLAYLIST._id)?.types.map((state) => state.stored)
+        ).toEqual([3, 1]);
     });
 
     it('reads one source at a time and removes a copy', async () => {

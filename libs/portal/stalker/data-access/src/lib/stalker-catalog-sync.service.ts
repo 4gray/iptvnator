@@ -80,6 +80,7 @@ export class StalkerCatalogSyncService {
         string,
         { cancelled: boolean; removed: boolean }
     >();
+    private writes: Promise<unknown> = Promise.resolve();
     /** Test seam: the pauses between pages. */
     pacing: Pick<
         StalkerCatalogCrawlOptions<StalkerCatalogWireRow>,
@@ -300,6 +301,10 @@ export class StalkerCatalogSyncService {
 
     /** Parks every type a crawl would still continue by itself. */
     private async rest(playlistId: string): Promise<void> {
+        // A page that is still being written moves the position: park the
+        // types at what was committed, never at the page before it.
+        await this.writes;
+        await this.reload(playlistId);
         for (const state of this.snapshot(playlistId)?.types ?? []) {
             if (RESUMABLE.includes(state.status)) {
                 await this.save(playlistId, {
@@ -403,10 +408,12 @@ export class StalkerCatalogSyncService {
         playlistId: string,
         page: StalkerCatalogPageWrite
     ): Promise<void> {
-        const result = await window.electron.dbSaveStalkerCatalogPage(
+        const write = window.electron.dbSaveStalkerCatalogPage(
             playlistId,
             page
         );
+        this.writes = Promise.allSettled([this.writes, write]);
+        const result = await write;
         if (result?.success !== true) {
             throw new Error('The Stalker catalog page was not stored.');
         }
