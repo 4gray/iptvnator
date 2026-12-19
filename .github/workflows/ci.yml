@@ -555,6 +555,13 @@ jobs:
             - name: Validate UI-kit buttons and pickers
               run: pnpm run ui:kit-controls:validate
 
+            # Text inputs and textareas use the compact app-field: the
+            # mat-form-fields that wrap no mat-select only go down, per file
+            # (tools/nx/check-text-form-fields.mjs, baseline in
+            # tools/nx/text-form-fields-baseline.json).
+            - name: Validate compact text fields
+              run: pnpm run ui:text-fields:validate
+
             # m3-theme.scss themes only the Material components the app
             # imports; a new import without a theme entry renders unthemed.
             - name: Validate the Material theme scope

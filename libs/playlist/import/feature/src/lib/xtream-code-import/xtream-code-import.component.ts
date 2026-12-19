@@ -86,11 +86,7 @@ function xtreamServerUrlValidator(
                 justify-content: center;
             }
 
-            /* Outranks the dialog's 4px form gap, sized for Material fields. */
-            :host form {
-                display: flex;
-                flex-direction: column;
-                gap: var(--app-space-3);
+            form {
                 width: 100%;
             }
         `,

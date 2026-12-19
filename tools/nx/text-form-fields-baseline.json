@@ -1,0 +1,15 @@
+{
+    "apps/web/src/app/server-storage/server-sign-in.component.html": 1,
+    "libs/portal/shared/ui/src/lib/components/favorite-channel-folders/favorite-folder-dialog.component.html": 1,
+    "libs/portal/shared/ui/src/lib/components/favorite-vod-lists/favorite-vod-list-dialog.component.html": 1,
+    "libs/ui/components/src/lib/channel-list-container/epg-mapping-dialog/epg-mapping-dialog.component.html": 1,
+    "libs/ui/components/src/lib/parental-lock-pin-dialog/parental-lock-pin-dialog.component.html": 2,
+    "libs/ui/components/src/lib/tmdb-match-dialog/tmdb-match-dialog.component.html": 1,
+    "libs/workspace/profiles/ui/src/lib/profile-pin-dialog.component.html": 1,
+    "libs/workspace/settings/feature/src/lib/settings-epg-section.component.html": 1,
+    "libs/workspace/settings/feature/src/lib/settings-playback-section.component.html": 6,
+    "libs/workspace/settings/feature/src/lib/settings-profile-dialog.component.html": 3,
+    "libs/workspace/settings/feature/src/lib/settings-remote-control-section.component.html": 1,
+    "libs/workspace/settings/feature/src/lib/settings-tmdb-section.component.html": 1,
+    "libs/workspace/settings/feature/src/lib/settings-tmdb-transfer-dialog.component.html": 1
+}

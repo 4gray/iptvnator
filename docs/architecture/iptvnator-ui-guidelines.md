@@ -1855,8 +1855,9 @@ vocabulary, so a field reads the same wherever it appears:
   `[type]="toggle.inputType()"`; the button keeps one translated label
   ("Show password", `HOME.SHOW_PASSWORD`) and exposes its state through
   `aria-pressed`, as an ARIA toggle button does.
-- **URLs.** A URL field has a neutral `mat-hint` where the format is not
-  obvious, and its own `mat-error`. Never borrow another field's message.
+- **URLs.** A URL field has a neutral hint where the format is not
+  obvious, and its own error (`app-field`'s `hint` and `error`). Never
+  borrow another field's message.
 - **Feedback.** While the dialog stays open, a check or refusal is shown
   inline under the URL field in a `role="status"` paragraph. The message is
   translated in the template and cleared by any edit. Use a snackbar only for
@@ -1866,9 +1867,9 @@ vocabulary, so a field reads the same wherever it appears:
 ### Compact field
 
 The maintainer chose `app-field` over a denser `mat-form-field` (December
-2026). It is in use on the Xtream form of the Add source dialog and on
-Settings > Connectivity; new text inputs and textareas use it, and the other
-forms move to it one surface at a time. Until a form moves it keeps
+2026). Every form of the Add source dialog, the Edit source dialog and
+Settings > Connectivity use it; new text inputs and textareas use it, and the
+other forms move to it one surface at a time. Until a form moves it keeps
 `mat-form-field`.
 
 - `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
@@ -1893,6 +1894,13 @@ forms move to it one surface at a time. Until a form moves it keeps
   `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
+
+`pnpm run ui:text-fields:validate` (CI) is a ratchet on the
+`mat-form-field`s left in runtime templates that wrap no `mat-select`. Each
+file may keep at most its count in `tools/nx/text-form-fields-baseline.json`;
+a new file or a higher count fails. Counts only go down: a migration that
+leaves an entry above the file's count fails too, until
+`pnpm run ui:text-fields:update` lowers (or drops) it in the same change.
 
 ## Translated Text
 
