@@ -76,7 +76,10 @@ export class StalkerCatalogSyncService {
     private active: { playlistId: string; controller: AbortController } | null =
         null;
     /** Starts still writing their first state: not queued yet, stoppable. */
-    private readonly starting = new Map<string, { cancelled: boolean }>();
+    private readonly starting = new Map<
+        string,
+        { cancelled: boolean; removed: boolean }
+    >();
     /** Test seam: the pauses between pages. */
     pacing: Pick<
         StalkerCatalogCrawlOptions<StalkerCatalogWireRow>,
@@ -135,14 +138,20 @@ export class StalkerCatalogSyncService {
             return;
         }
         const playlistId = playlist._id;
-        const pending = { cancelled: false };
+        if (this.starting.has(playlistId)) {
+            return;
+        }
+        const pending = { cancelled: false, removed: false };
         this.starting.set(playlistId, pending);
         try {
             await this.prepareStart(playlistId);
         } finally {
-            if (this.starting.get(playlistId) === pending) {
-                this.starting.delete(playlistId);
-            }
+            this.starting.delete(playlistId);
+        }
+        if (pending.removed) {
+            // Removed while preparing: the state written meanwhile goes too.
+            await this.clear(playlistId);
+            return;
         }
         if (pending.cancelled) {
             // Stopped (or the experiment switched off) while preparing.
@@ -205,10 +214,18 @@ export class StalkerCatalogSyncService {
 
     /** Drops the local copy: the source is read from the network only. */
     async remove(playlistId: string): Promise<void> {
+        const pending = this.starting.get(playlistId);
+        if (pending) {
+            pending.removed = true;
+        }
         this.dequeue(playlistId);
         if (this.active?.playlistId === playlistId) {
             this.active.controller.abort();
         }
+        await this.clear(playlistId);
+    }
+
+    private async clear(playlistId: string): Promise<void> {
         if (this.isAvailable) {
             await window.electron.dbClearStalkerCatalog(playlistId);
         }

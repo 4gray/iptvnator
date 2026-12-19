@@ -534,6 +534,33 @@ describe('StalkerCatalogSyncService', () => {
         ).toEqual(['stopped', 'stopped']);
     });
 
+    it('does not recreate a copy removed while its start was still preparing', async () => {
+        let release: () => void = () => undefined;
+        const electron = (
+            window as unknown as { electron: Record<string, unknown> }
+        ).electron;
+        const save = db.save;
+        electron['dbSaveStalkerCatalogPage'] = async (
+            ...args: Parameters<typeof save>
+        ) => {
+            await new Promise<void>((resolve) => (release = resolve));
+            return save(...args);
+        };
+
+        const started = service.start(PLAYLIST);
+        await settle(20);
+        await service.start(PLAYLIST);
+        await service.remove(PLAYLIST._id);
+        electron['dbSaveStalkerCatalogPage'] = save;
+        release();
+        await started;
+        await settle(200);
+
+        expect(requests).toEqual([]);
+        expect(service.snapshot(PLAYLIST._id)?.types).toEqual([]);
+        expect(await db.get(PLAYLIST._id)).toEqual([]);
+    });
+
     it('reads one source at a time and removes a copy', async () => {
         const waits: Array<() => void> = [];
         service.pacing = {
