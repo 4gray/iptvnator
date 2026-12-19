@@ -490,6 +490,9 @@ describe('EpgDatabase', () => {
         expect(result.defaultTitles).toEqual(['archive:fallback:inside']);
         expect(result.shortTitles).toEqual(['archive:short:inside']);
         expect(result.nameTitles).toEqual(['archive:name:inside']);
+        expect(result.providerFallbackTitles).toEqual([
+            'archive:providerFallback:inside',
+        ]);
     }, 30000);
 
     it('replaces covered historical windows cleanly across real SQLite imports without breaking archives, gaps, or other sources', () => {

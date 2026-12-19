@@ -14,6 +14,7 @@ interface FakeDatabaseRows {
     channelRows?: readonly Row[];
     aliasRows?: readonly Row[];
     manualRows?: readonly Row[];
+    providerMappingRows?: readonly Row[];
     xtreamRows?: readonly Row[];
     m3uRows?: readonly Row[];
 }
@@ -43,6 +44,8 @@ function createDatabase(rows: FakeDatabaseRows): BetterSqlite3.Database {
             return rows.aliasRows ?? [];
         if (statement.includes('FROM epg_channel_mappings'))
             return rows.manualRows ?? [];
+        if (statement.includes('FROM content'))
+            return rows.providerMappingRows ?? [];
         return [];
     };
     const iterableRowsFor = (statement: string): readonly Row[] => {
@@ -164,6 +167,37 @@ describe('resolveEpgArchiveRetentionDays', () => {
         });
 
         expect(resolveEpgArchiveRetentionDays(db, 'source')).toBe(16);
+    });
+
+    it('applies provider-id mapping fallback to sibling Xtream streams', () => {
+        const db = createDatabase({
+            sourceRows: [sourceRow()],
+            manualRows: [
+                { channelKey: 'xtream:p:110', epgChannelId: 'xmltv-main' },
+            ],
+            providerMappingRows: [
+                {
+                    providerChannelId: 'shared-provider-id',
+                    epgChannelId: 'xmltv-main',
+                },
+            ],
+            xtreamRows: [
+                {
+                    epgChannelId: 'shared-provider-id',
+                    title: 'Unmatched Short',
+                    mappingKey: 'xtream:p:110',
+                    archiveDays: 14,
+                },
+                {
+                    epgChannelId: 'shared-provider-id',
+                    title: 'Unmatched Long',
+                    mappingKey: 'xtream:p:111',
+                    archiveDays: 18,
+                },
+            ],
+        });
+
+        expect(resolveEpgArchiveRetentionDays(db, 'source')).toBe(18);
     });
 
     it('ignores blank directory rows, mappings, and M3U keys', () => {

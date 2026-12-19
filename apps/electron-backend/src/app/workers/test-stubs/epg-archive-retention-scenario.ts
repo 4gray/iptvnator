@@ -15,6 +15,7 @@ export interface EpgArchiveRetentionResult {
     defaultTitles: string[];
     shortTitles: string[];
     nameTitles: string[];
+    providerFallbackTitles: string[];
 }
 
 const NOW = Date.parse('2026-12-03T12:00:00Z');
@@ -88,6 +89,7 @@ const SOURCES = {
     fallback: 'https://epg.example.invalid/default.xml',
     short: 'https://epg.example.invalid/short.xml',
     name: 'https://epg.example.invalid/name.xml',
+    providerFallback: 'https://epg.example.invalid/provider-fallback.xml',
 } as const;
 
 type SourceKey = keyof typeof SOURCES;
@@ -183,7 +185,9 @@ function seedProviderCatalog(sqlite: BetterSqlite3.Database): void {
     insertContent.run('Xtream Manual Archive', 'not-in-feed', 1, 20, 103);
     insertContent.run('Xtream Short Archive', 'xtream-short', 1, 5, 104);
     insertContent.run('Xtream Name Fallback HD', '', 1, 16, 105);
-    insertContent.run('Xtream Disabled Archive', 'xtream-disabled', 0, 25, 106);
+    insertContent.run('Xtream Shared Short', 'shared-provider-id', 1, 14, 106);
+    insertContent.run('Xtream Shared Long', 'shared-provider-id', 1, 19, 107);
+    insertContent.run('Xtream Disabled Archive', 'xtream-disabled', 0, 25, 108);
 
     const insertMapping = sqlite.prepare(
         `INSERT INTO epg_channel_mappings (channel_key, epg_channel_id, playlist_id)
@@ -192,6 +196,11 @@ function seedProviderCatalog(sqlite: BetterSqlite3.Database): void {
     insertMapping.run(
         'xtream:synthetic-xtream:103',
         'manual-xtream.xmltv',
+        'synthetic-xtream'
+    );
+    insertMapping.run(
+        'xtream:synthetic-xtream:106',
+        'manual-shared.xmltv',
         'synthetic-xtream'
     );
     insertMapping.run(
@@ -212,6 +221,7 @@ function seedSourceChannels(sqlite: BetterSqlite3.Database): void {
         ['fallback', 'm3u-plain'],
         ['short', 'xtream-short'],
         ['name', 'xmltv-name-channel'],
+        ['providerFallback', 'manual-shared.xmltv'],
     ];
     const insertChannel = sqlite.prepare(
         `INSERT INTO epg_channels (id, display_name, source_url)
@@ -272,6 +282,7 @@ function seedArchiveProgrammes(sqlite: BetterSqlite3.Database): void {
     seedPair('fallback', 'm3u-plain', 6, 8);
     seedPair('short', 'xtream-short', 4, 6);
     seedPair('name', 'xmltv-name-channel', 15, 17);
+    seedPair('providerFallback', 'manual-shared.xmltv', 18, 20);
 }
 
 function refreshSources(): void {
@@ -285,6 +296,7 @@ function refreshSources(): void {
     importXml(SOURCES.fallback, sourceXml(['m3u-plain']));
     importXml(SOURCES.short, sourceXml(['xtream-short']));
     importXml(SOURCES.name, sourceXml(['xmltv-name-channel']));
+    importXml(SOURCES.providerFallback, sourceXml(['manual-shared.xmltv']));
 }
 
 function readResults(
@@ -298,6 +310,7 @@ function readResults(
         defaultTitles: archiveTitles(sqlite, SOURCES.fallback),
         shortTitles: archiveTitles(sqlite, SOURCES.short),
         nameTitles: archiveTitles(sqlite, SOURCES.name),
+        providerFallbackTitles: archiveTitles(sqlite, SOURCES.providerFallback),
     };
 }
 

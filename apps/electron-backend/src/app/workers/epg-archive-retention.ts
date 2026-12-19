@@ -23,6 +23,11 @@ interface XtreamArchiveRow {
     archiveDays: number | string | null;
 }
 
+interface XtreamProviderMappingRow {
+    providerChannelId: string | null;
+    epgChannelId: string | null;
+}
+
 interface M3uArchiveRow {
     tvgId: unknown;
     tvgName: unknown;
@@ -198,6 +203,48 @@ function manualMappings(db: BetterSqlite3.Database): Map<string, string> {
     return mappings;
 }
 
+/** Mirrors EpgQueryService's provider-id fallback for playlist-scoped Xtream mappings. */
+function xtreamProviderMappings(
+    db: BetterSqlite3.Database
+): Map<string, string> {
+    if (
+        !tableExists(db, 'content') ||
+        !tableExists(db, 'categories') ||
+        !tableExists(db, 'epg_channel_mappings')
+    ) {
+        return new Map();
+    }
+    const rows = db
+        .prepare(
+            `SELECT content.epg_channel_id AS providerChannelId,
+                    epg_channel_mappings.epg_channel_id AS epgChannelId
+             FROM content
+             INNER JOIN categories ON categories.id = content.category_id
+             INNER JOIN epg_channel_mappings
+                 ON epg_channel_mappings.channel_key =
+                    'xtream:' || categories.playlist_id || ':' || content.xtream_id
+             WHERE content.type = 'live'
+               AND epg_channel_mappings.epg_channel_id IN (
+                   SELECT channel_id FROM ${TEMP_SOURCE_CHANNEL_TABLE}
+               )
+             ORDER BY categories.playlist_id, content.xtream_id`
+        )
+        .all() as XtreamProviderMappingRow[];
+    const mappings = new Map<string, string>();
+    for (const row of rows) {
+        const providerChannelId = text(row.providerChannelId);
+        const epgChannelId = text(row.epgChannelId);
+        if (
+            providerChannelId &&
+            epgChannelId &&
+            !mappings.has(providerChannelId)
+        ) {
+            mappings.set(providerChannelId, epgChannelId);
+        }
+    }
+    return mappings;
+}
+
 function mappedSourceChannel(
     keys: readonly string[],
     mappings: ReadonlyMap<string, string>,
@@ -210,7 +257,8 @@ function xtreamArchiveDays(
     db: BetterSqlite3.Database,
     sourceChannels: ReadonlySet<string>,
     sourceLookupKeys: ReadonlySet<string>,
-    mappings: ReadonlyMap<string, string>
+    mappings: ReadonlyMap<string, string>,
+    providerMappings: ReadonlyMap<string, string>
 ): number {
     if (!tableExists(db, 'content') || !tableExists(db, 'categories')) {
         return 0;
@@ -243,7 +291,8 @@ function xtreamArchiveDays(
                 [text(row.mappingKey), ...keys].filter(Boolean),
                 mappings,
                 sourceChannels
-            );
+            ) ||
+            sourceChannels.has(providerMappings.get(epgChannelId) ?? '');
         if (usesSource) maxDays = days;
     }
     return maxDays;
@@ -343,12 +392,14 @@ export function resolveEpgArchiveRetentionDays(
     try {
         const sourceChannels = new Set(directory.ids);
         const mappings = manualMappings(db);
+        const providerMappings = xtreamProviderMappings(db);
         const declaredDays = Math.max(
             xtreamArchiveDays(
                 db,
                 sourceChannels,
                 directory.lookupKeys,
-                mappings
+                mappings,
+                providerMappings
             ),
             m3uArchiveDays(db, sourceChannels, directory.lookupKeys, mappings)
         );
