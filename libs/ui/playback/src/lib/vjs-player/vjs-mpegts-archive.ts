@@ -112,7 +112,10 @@ export class MpegTsArchiveTimeline implements WebVideoTimeline {
 
     private readonly applyPendingSkip = (): void => {
         const pending = this.pendingSkip;
-        if (!pending || bufferedEndAt(pending.video, 0) < pending.seconds) {
+        if (
+            !pending ||
+            bufferedEndAt(pending.video, pending.seconds) < pending.seconds
+        ) {
             return;
         }
         this.clearPendingSkip();

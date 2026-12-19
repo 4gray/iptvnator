@@ -97,6 +97,16 @@ describe('MpegTsArchiveTimeline', () => {
         expect(timeline.position()).toBe(40 * 60 + 25);
     });
 
+    it('skips once the target is buffered even when the range starts late', () => {
+        const { video, timeline } = setup();
+        timeline.seekTo(10 * 60 + 25);
+
+        video.ranges = [[1, 30]];
+        video.dispatchEvent(new Event('progress'));
+
+        expect(video.currentTime).toBe(25);
+    });
+
     it('reopens for a target the browser evicted and keeps a paused player paused', () => {
         const { video, reopen, timeline } = setup();
         video.ranges = [[120, 300]];
