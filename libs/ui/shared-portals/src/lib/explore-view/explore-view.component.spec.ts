@@ -340,6 +340,15 @@ describe('ExploreViewComponent', () => {
         fixture.detectChanges();
         back();
         expect(out).toHaveBeenCalledTimes(1);
+
+        // A start screen that failed or has TMDB off has no map to leave.
+        for (const state of ['error', 'tmdb-off'] as const) {
+            fixture.componentRef.setInput('state', state);
+            fixture.detectChanges();
+            back();
+        }
+        expect(out).toHaveBeenCalledTimes(3);
+        expect(home).toHaveBeenCalledTimes(2);
     });
 
     it('hides search while TMDB is off', () => {

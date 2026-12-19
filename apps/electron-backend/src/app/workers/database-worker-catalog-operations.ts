@@ -9,7 +9,10 @@ import {
     getWorkerSqlite,
     optimizeWorkerDatabase,
 } from './database.worker-connection';
-import type { ContentMetadataPatch } from '@iptvnator/shared/interfaces';
+import type {
+    ContentMetadataPatch,
+    ElectronBridgeEpgAiringsRequest,
+} from '@iptvnator/shared/interfaces';
 import {
     DB_OPERATION_NAMES,
     DB_OPERATION_PHASES,
@@ -44,6 +47,7 @@ import {
     getOldestEpgProgramStarts,
     type EpgOldestProgramStartsRequest,
 } from '../database/operations/epg-oldest-programs.operations';
+import { findEpgAirings } from '../database/operations/epg-airings.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { createWorkerPerformancePhaseAdapter } from './worker-performance-phase';
 
@@ -286,6 +290,11 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         getOldestEpgProgramStarts(
             getWorkerSqlite(),
             message.payload as EpgOldestProgramStartsRequest
+        ),
+    DB_FIND_EPG_AIRINGS: ({ message }) =>
+        findEpgAirings(
+            getWorkerSqlite(),
+            message.payload as ElectronBridgeEpgAiringsRequest
         ),
     DB_SEARCH_CONTENT: ({ db, message, performanceCapture }) => {
         const payload = message.payload as {

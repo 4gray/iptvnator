@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
+import { epgProviderClockMs } from '@iptvnator/shared/interfaces';
 import type { ExploreNode } from './explore-graph';
 import {
     EXPLORE_AIRINGS_WINDOW_MS,
@@ -13,6 +15,12 @@ import {
  */
 @Injectable({ providedIn: 'root' })
 export class ExploreAiringsService {
+    private readonly settings = inject(SettingsStore);
+    private readonly parentalLock = inject(ParentalLockService);
+
+    /** The saved EPG time correction; Explore reloads when it changes. */
+    readonly offsetMinutes = this.settings.resolvedEpgOffsetMinutes;
+
     get isAvailable(): boolean {
         return (
             typeof window !== 'undefined' &&
@@ -27,11 +35,23 @@ export class ExploreAiringsService {
         const queries = exploreAiringQueries(nodes);
         const bridge = this.isAvailable ? window.electron : null;
         if (!bridge?.findEpgAirings || !queries.length) return new Map();
+        // The stored lock flags are not trusted while the lock withholds all.
+        if (this.parentalLock.withholdsEverything()) return new Map();
+        const lockVersion = this.parentalLock.version();
+        // Query in the provider's clock, show in the corrected one, as the guide does.
+        const offset = this.offsetMinutes();
+        const fromMs = epgProviderClockMs(nowMs, offset);
         const answer = await bridge.findEpgAirings({
             queries,
-            fromMs: nowMs,
-            toMs: nowMs + EXPLORE_AIRINGS_WINDOW_MS,
+            fromMs,
+            toMs: fromMs + EXPLORE_AIRINGS_WINDOW_MS,
         });
-        return toExploreAirings(answer);
+        // A reply from before a lock change may name channels now withheld.
+        if (
+            this.parentalLock.version() !== lockVersion ||
+            this.parentalLock.withholdsEverything()
+        )
+            return new Map();
+        return toExploreAirings(answer, offset);
     }
 }

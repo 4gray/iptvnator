@@ -1,6 +1,7 @@
-import type {
-    ElectronBridgeEpgAiring,
-    ElectronBridgeEpgAiringStream,
+import {
+    epgDisplayTimeMs,
+    type ElectronBridgeEpgAiring,
+    type ElectronBridgeEpgAiringStream,
 } from '@iptvnator/shared/interfaces';
 import type { ExploreNode } from './explore-graph';
 
@@ -49,15 +50,16 @@ export function exploreAiringQueries(nodes: readonly ExploreNode[]) {
 }
 
 export function toExploreAirings(
-    answer: Record<string, ElectronBridgeEpgAiring[]> | null | undefined
+    answer: Record<string, ElectronBridgeEpgAiring[]> | null | undefined,
+    offsetMinutes = 0
 ): Map<string, ExploreAiring[]> {
     const airings = new Map<string, ExploreAiring[]>();
     for (const [key, rows] of Object.entries(answer ?? {})) {
         const list = (rows ?? [])
             .map((row) => ({
                 title: row.title,
-                startMs: Date.parse(row.start),
-                stopMs: Date.parse(row.stop),
+                startMs: epgDisplayTimeMs(Date.parse(row.start), offsetMinutes),
+                stopMs: epgDisplayTimeMs(Date.parse(row.stop), offsetMinutes),
                 channelName: row.channelName,
                 channelIcon: row.channelIcon,
                 stream: row.stream,

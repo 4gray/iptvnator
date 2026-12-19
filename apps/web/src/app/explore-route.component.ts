@@ -106,7 +106,6 @@ export class ExploreRouteComponent {
     private readonly reloads = signal(0);
     private request = 0;
     private searchRequest = 0;
-
     /** Watched and favorite titles of every source type. */
     private readonly known = signal<readonly ExploreKnownTitle[]>([]);
     private knownGeneration = '';
@@ -163,6 +162,7 @@ export class ExploreRouteComponent {
             const params = this.params();
             const options = this.options();
             this.reloads();
+            this.onAir.offsetMinutes(); // a new EPG time correction re-queries
             // A relock or profile switch changes what may show: start over.
             const generation = this.library.generation();
             untracked(() => {
@@ -172,8 +172,8 @@ export class ExploreRouteComponent {
                     this.airings.set(new Map());
                 }
                 this.knownGeneration = generation;
+                void this.run(centre, params, options);
             });
-            untracked(() => void this.run(centre, params, options));
         });
         effect(() => {
             const candidates = this.startCandidates();
@@ -229,12 +229,8 @@ export class ExploreRouteComponent {
 
     async search(query: string): Promise<void> {
         const request = ++this.searchRequest;
-        if (!query) {
-            this.searchResults.set([]);
-            this.searching.set(false);
-            return;
-        }
-        this.searching.set(true);
+        this.searching.set(!!query);
+        if (!query) return this.searchResults.set([]);
         const results = await this.explore.search(query).catch(() => []);
         if (request !== this.searchRequest) return;
         this.searchResults.set(results);

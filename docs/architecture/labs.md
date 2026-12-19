@@ -11,14 +11,14 @@ One registry describes every lab:
 `LAB_DEFINITIONS` in `libs/shared/interfaces/src/lib/labs-settings.ts`.
 Everything else reads it.
 
-| Reader | What it takes from the registry |
-| --- | --- |
-| Labs page, `libs/workspace/settings/feature/src/lib/settings-labs-section.component.*` | One card per lab: icon, title, description, switch, requirements checklist; Open and Options links while the lab is on |
-| Stored settings, `normalizeLabsSettings()` | `labs.<id>` (only a stored `true` is on) and `labs.<id>Options` through the lab's `normalizeOptions` |
-| Settings navigation and search, `libs/workspace/shell/util/src/lib/settings-search/` | A search row `labs-<id>` per lab; the options page of a lab is a section that requires the capability `lab-<id>` and exists only while the lab is on |
-| Workspace rail, `workspace-shell-route-state.service.ts` | A link to `route` while the lab is on |
-| Route guard, `labRouteGuard(id)` in `apps/web/src/app/app.routes.ts` | With the lab off, its route redirects to Settings → Labs |
-| Requirement checks, `libs/workspace/shell/util/src/lib/lab-requirements.ts` | Live status for each `requirements[].check` |
+| Reader                                                                                 | What it takes from the registry                                                                                                                      |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Labs page, `libs/workspace/settings/feature/src/lib/settings-labs-section.component.*` | One card per lab: icon, title, description, switch, requirements checklist; Open and Options links while the lab is on                               |
+| Stored settings, `normalizeLabsSettings()`                                             | `labs.<id>` (only a stored `true` is on) and `labs.<id>Options` through the lab's `normalizeOptions`                                                 |
+| Settings navigation and search, `libs/workspace/shell/util/src/lib/settings-search/`   | A search row `labs-<id>` per lab; the options page of a lab is a section that requires the capability `lab-<id>` and exists only while the lab is on |
+| Workspace rail, `workspace-shell-route-state.service.ts`                               | A link to `route` while the lab is on                                                                                                                |
+| Route guard, `labRouteGuard(id)` in `apps/web/src/app/app.routes.ts`                   | With the lab off, its route redirects to Settings → Labs                                                                                             |
+| Requirement checks, `libs/workspace/shell/util/src/lib/lab-requirements.ts`            | Live status for each `requirements[].check`                                                                                                          |
 
 A `LabDefinition` has:
 
@@ -116,19 +116,21 @@ Code: graph, search, library matching, filters and airings are pure modules
 plus two services in `libs/shared/tmdb-runtime/src/lib/explore/`; the views are in
 `libs/ui/shared-portals/src/lib/explore-view/`; the route, which owns
 loading and navigation, is `apps/web/src/app/explore-route.component.ts`;
-the airings query runs in
-`apps/electron-backend/src/app/events/database/epg-airings.ts`.
+the airings query runs on the read-only EPG search worker
+(`DB_FIND_EPG_AIRINGS`,
+`apps/electron-backend/src/app/database/operations/epg-airings.operations.ts`),
+off Electron's main thread.
 
 ### What to enable for full functionality
 
-| Needed for | What to do | Without it |
-| --- | --- | --- |
-| Everything (required) | Settings → Metadata: turn on TMDB and enter a TMDB API key | Explore shows "Turn on TMDB to explore" |
-| Everything (required) | An internet connection | Maps opened before stay available from the TMDB cache; new ones fail with a retry |
-| "In your library" and Open | Desktop app with at least one Xtream source whose catalog is imported | Titles are shown but not marked as available |
-| "In your library" for Stalker | Watch or favorite titles in the Stalker portal | Stalker titles are not marked |
-| On air badges and Watch | Desktop app; Settings → EPG: add XMLTV sources and refresh them. Watch needs an Xtream live channel that carries the XMLTV channel id | No on-air information |
-| "Because you watched" | Watch movies or series from any source | The start screen shows only trending |
+| Needed for                    | What to do                                                                                                                            | Without it                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Everything (required)         | Settings → Metadata: turn on TMDB and enter a TMDB API key                                                                            | Explore shows "Turn on TMDB to explore"                                           |
+| Everything (required)         | An internet connection                                                                                                                | Maps opened before stay available from the TMDB cache; new ones fail with a retry |
+| "In your library" and Open    | Desktop app with at least one Xtream source whose catalog is imported                                                                 | Titles are shown but not marked as available                                      |
+| "In your library" for Stalker | Watch or favorite titles in the Stalker portal                                                                                        | Stalker titles are not marked                                                     |
+| On air badges and Watch       | Desktop app; Settings → EPG: add XMLTV sources and refresh them. Watch needs an Xtream live channel that carries the XMLTV channel id | No on-air information                                                             |
+| "Because you watched"         | Watch movies or series from any source                                                                                                | The start screen shows only trending                                              |
 
 The Labs card and Settings → Explore show this list with the live status of
 each item.

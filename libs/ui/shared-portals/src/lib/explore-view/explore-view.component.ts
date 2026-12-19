@@ -131,7 +131,9 @@ export class ExploreViewComponent {
         const trail = this.trail();
         if (trail.length > 1) {
             this.trailSelected.emit(trail[trail.length - 2].key);
-        } else if (this.state() !== 'start') {
+        } else if (trail.length > 0) {
+            // Only a map has a start screen to return to; an empty, failed or
+            // TMDB-off start screen leaves Explore.
             this.homeSelected.emit();
         } else {
             this.backClicked.emit();
