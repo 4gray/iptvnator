@@ -105,12 +105,10 @@
 // Player region (full content width in watch state)
 // ============================================================================
 
+// The player owns the whole pane width and starts at its top edge: the stage
+// is a theater, not a card among the page sections.
 .shell__player {
-    max-width: var(--content-max-width);
-    margin: 0 auto;
-
     &--active {
-        padding: 16px 32px 0;
         animation: shell-fade-in 300ms ease 50ms both;
     }
 }
@@ -177,10 +175,6 @@
 }
 
 @container detail (max-width: 800px) {
-    .shell__player--active {
-        padding: 8px 20px 0;
-    }
-
     .shell__player--active + .shell__episodes:not(:empty) {
         margin-top: 16px;
     }

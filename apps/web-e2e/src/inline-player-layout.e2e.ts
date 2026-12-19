@@ -93,9 +93,13 @@ for (const language of ['en', 'ru']) {
                     expect(
                         section!.y - (panel!.y + panel!.height)
                     ).toBeGreaterThanOrEqual(16);
-                    expect(Math.abs(section!.x - panel!.x)).toBeLessThanOrEqual(
-                        1
-                    );
+                    // The stage runs edge to edge of the detail pane; the
+                    // episode section keeps the page's side padding.
+                    const pane = await page
+                        .locator('app-portal-detail-shell')
+                        .boundingBox();
+                    expect(Math.abs(panel!.x - pane!.x)).toBeLessThanOrEqual(1);
+                    expect(section!.x).toBeGreaterThan(panel!.x);
                 }).toPass({ timeout: 5_000 });
                 await expect(heading).toContainText(longTitle);
                 await expect(copy).toBeVisible();
@@ -117,16 +121,14 @@ for (const language of ['en', 'ru']) {
                 }
                 await expect(copy).toHaveCSS('width', '40px');
                 await expect(shell).toHaveCSS('background-image', 'none');
-                // Match the shared widget and heading palette in m3-theme.scss.
-                // Fixed expectations catch a panel stuck in the opposite theme.
+                // No card around the stage, and the title lies on the
+                // picture: white in both themes.
                 await expect(shell).toHaveCSS(
                     'background-color',
-                    dark ? 'rgb(30, 35, 48)' : 'rgb(255, 255, 255)'
+                    'rgba(0, 0, 0, 0)'
                 );
-                await expect(heading).toHaveCSS(
-                    'color',
-                    dark ? 'rgb(216, 220, 232)' : 'rgb(26, 29, 35)'
-                );
+                await expect(shell).toHaveCSS('border-top-width', '0px');
+                await expect(heading).toHaveCSS('color', 'rgb(255, 255, 255)');
                 await shell.screenshot({
                     path: testInfo.outputPath(
                         `player-${language}-${dark ? 'dark' : 'light'}-${width}.png`

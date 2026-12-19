@@ -1,5 +1,6 @@
 import type { PlaybackPositionUpdate } from '@iptvnator/shared/interfaces';
 import { ClipboardModule } from '@angular/cdk/clipboard';
+import { NgTemplateOutlet } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -31,6 +32,7 @@ import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
 import { SettingsStore } from '@iptvnator/services';
 import { AutoplayStreakService } from './autoplay-streak.service';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import { WEB_PLAYER_SHARED_CONTROLS_ENABLED } from '../player-controls';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import {
@@ -69,6 +71,7 @@ import type { UpNextRailItem } from './up-next-rail.util';
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
+        NgTemplateOutlet,
         TranslateModule,
         UpNextRailComponent,
         VodSourcesChipComponent,
@@ -165,6 +168,12 @@ export class PortalInlinePlayerComponent {
     // Web players only — mirrors the settings UI, which offers the ambient
     // and Up Next toggles for HTML5, Video.js, and ArtPlayer. Embedded MPV
     // composites a native video layer, so extra DOM stays out of the mix.
+    private readonly sharedControlsEnabled = computed<boolean>(() => {
+        const stored = this.settingsStore.webPlayerSharedControls?.();
+        return typeof stored === 'boolean'
+            ? stored
+            : WEB_PLAYER_SHARED_CONTROLS_ENABLED;
+    });
     private readonly isWebPlayerEngine = computed<boolean>(() => {
         const player = this.settingsStore.player?.();
         return (
@@ -180,6 +189,15 @@ export class PortalInlinePlayerComponent {
             !!this.ambientImageStyle()
         );
     });
+    /**
+     * Title and actions sit on the picture and fade with the shared player
+     * controls. Engines without those controls keep a bar above the stage:
+     * Embedded MPV composites native video, and the native web controls give
+     * the shell nothing to follow.
+     */
+    readonly overlayChrome = computed<boolean>(
+        () => this.isWebPlayerEngine() && this.sharedControlsEnabled()
+    );
     readonly contentInfo = computed<PlayerContentInfo | undefined>(
         () => this.playback()?.contentInfo
     );

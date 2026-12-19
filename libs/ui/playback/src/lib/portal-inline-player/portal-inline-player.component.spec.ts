@@ -324,6 +324,94 @@ describe('PortalInlinePlayerComponent', () => {
         });
     });
 
+    describe('title and actions placement', () => {
+        async function setup(
+            player: string,
+            sharedControls?: boolean
+        ): Promise<void> {
+            TestBed.resetTestingModule();
+            await TestBed.configureTestingModule({
+                imports: [
+                    PortalInlinePlayerComponent,
+                    TranslateModule.forRoot(),
+                ],
+                providers: [
+                    {
+                        provide: SettingsStore,
+                        useValue: {
+                            player: signal(player),
+                            webPlayerSharedControls: signal(sharedControls),
+                            stripCountryPrefix: signal(false),
+                        },
+                    },
+                ],
+            })
+                .overrideComponent(PortalInlinePlayerComponent, {
+                    remove: { imports: [WebPlayerViewComponent] },
+                    add: { imports: [StubWebPlayerViewComponent] },
+                })
+                .compileComponents();
+
+            fixture = TestBed.createComponent(PortalInlinePlayerComponent);
+            fixture.componentRef.setInput(
+                'playbackSessionKey',
+                'host-owned-session-key'
+            );
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/movie.mp4',
+                title: 'Some Movie',
+            });
+            fixture.detectChanges();
+        }
+
+        const header = () =>
+            fixture.nativeElement.querySelector(
+                '.player-shell__header'
+            ) as HTMLElement;
+
+        it('lays the header on the picture for a web player with shared controls', async () => {
+            await setup('videojs');
+
+            expect(header().parentElement?.className).toBe(
+                'player-shell__screen'
+            );
+            expect(header().className).toContain(
+                'player-shell__header--overlay'
+            );
+            expect(header().querySelector('h1')?.textContent).toContain(
+                'Some Movie'
+            );
+            const close = header().querySelector(
+                '.player-shell__close'
+            ) as HTMLElement;
+            // Icon only on the picture, so the name comes from the label.
+            expect(close.getAttribute('aria-label')).toBe(
+                'PORTALS.CLOSE_PLAYER'
+            );
+        });
+
+        it.each([
+            ['Embedded MPV', 'embedded-mpv', undefined],
+            ['native web controls', 'html5', false],
+        ])(
+            'keeps a bar above the stage for %s',
+            async (_name, player, sharedControls) => {
+                await setup(player, sharedControls);
+
+                expect(header().parentElement?.className).toContain(
+                    'player-shell'
+                );
+                expect(header().closest('.player-shell__viewport')).toBeNull();
+                expect(header().className).not.toContain('--overlay');
+                expect(
+                    header()
+                        .querySelector('.player-shell__close')
+                        ?.textContent?.trim()
+                ).toContain('PORTALS.CLOSE_PLAYER');
+            }
+        );
+    });
+
     describe('ambient background fill', () => {
         async function setup(
             ambientEnabled: boolean,

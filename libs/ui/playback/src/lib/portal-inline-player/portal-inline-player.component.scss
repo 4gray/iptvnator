@@ -6,29 +6,25 @@
     container: inline-player / inline-size;
 }
 
+// No card around the player: the stage runs edge to edge of the detail pane
+// and starts right under the app header, so the picture gets the room.
 .player-shell {
     display: grid;
-    gap: var(--app-space-4);
-    padding: var(--app-space-4);
-    margin-top: var(--app-space-2);
-    border-radius: 16px;
-    border: 1px solid var(--app-widget-border);
-    background: var(--app-widget-bg);
 }
 
+// Bar variant (Embedded MPV, native web controls): one slim row above the
+// stage. The overlay variant below re-places the same element on the picture.
 .player-shell__header {
     display: grid;
-    gap: var(--app-space-2);
+    box-sizing: border-box;
+    min-height: 48px;
+    padding: var(--app-space-1) var(--app-space-3) var(--app-space-1)
+        var(--app-space-6);
+    align-content: center;
+    background: var(--app-widget-bg);
     // Allow the nowrap title to shrink instead of widening the grid track
     // and pushing the actions out of the viewport.
     min-width: 0;
-}
-
-.player-shell__eyebrow {
-    font-size: var(--app-text-xs);
-    font-weight: 500;
-    line-height: 1.4;
-    color: var(--app-muted-color);
 }
 
 .player-shell__title-row {
@@ -48,7 +44,7 @@
 
 .player-shell__title {
     margin: 0;
-    font-size: clamp(1.05rem, 1vw + 0.9rem, 1.25rem);
+    font-size: var(--app-text-lg);
     font-weight: 600;
     line-height: 1.3;
     color: var(--app-heading-color);
@@ -59,8 +55,7 @@
 
 .player-shell__episode-meta {
     color: var(--app-muted-color);
-    font-size: var(--app-text-lg);
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .player-shell__actions {
@@ -86,6 +81,62 @@
     flex-shrink: 0;
 }
 
+// Overlay variant: title and actions lie on the picture's top edge. Hidden
+// by default; the visibility rules at the end of the file tie them to the
+// player's own controls.
+.player-shell__header--overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    min-height: 0;
+    padding: var(--app-space-4) var(--app-space-5) var(--app-space-10) 28px;
+    align-content: start;
+    background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.72) 0%,
+        rgba(0, 0, 0, 0.4) 45%,
+        transparent 100%
+    );
+    opacity: 0;
+    // The scrim and the title never take a click meant for the video.
+    pointer-events: none;
+    transform: translateY(-8px);
+    transition:
+        opacity 200ms ease-out,
+        transform 220ms ease-out;
+
+    .player-shell__title-row {
+        align-items: start;
+    }
+
+    .player-shell__heading {
+        // Optical: the title's cap height lines up with the 40px buttons.
+        padding-top: var(--app-space-2);
+    }
+
+    .player-shell__title {
+        color: #fff;
+        font-size: clamp(1.05rem, 0.6vw + 0.95rem, 1.25rem);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+    }
+
+    .player-shell__episode-meta {
+        color: rgba(255, 255, 255, 0.82);
+    }
+
+    .player-shell__actions {
+        flex-wrap: nowrap;
+    }
+
+    .player-shell__actions > .mat-mdc-icon-button {
+        --mat-icon-button-icon-color: #fff;
+        --mat-icon-button-state-layer-color: #fff;
+        color: #fff;
+    }
+}
+
 // The viewport is the "theater stage": it spans the full content width and,
 // on wide-short windows, becomes wider than 16:9. The player is centered and
 // letterboxed inside it, so the leftover is always the black stage (or the
@@ -104,15 +155,15 @@
     // would otherwise widen the stage past its container and get clipped.
     box-sizing: border-box;
     min-height: 320px;
-    max-height: min(70vh, 720px);
+    max-height: min(76vh, 960px);
     aspect-ratio: 16 / 9;
-    border-radius: 14px;
     background: #000;
 }
 
 // Player: largest 16:9 box that fits the stage height, horizontally centered.
 // The stage is never narrower than 16:9, so height-driven sizing never overflows.
-.player-shell__viewport > app-web-player-view {
+.player-shell__screen {
+    container: player-screen / inline-size;
     position: relative;
     z-index: 1;
     display: block;
@@ -121,6 +172,12 @@
     width: auto;
     max-width: 100%;
     aspect-ratio: 16 / 9;
+}
+
+.player-shell__screen > app-web-player-view {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 // "Up Next" rail: instead of centering, the player docks left and the
@@ -154,26 +211,113 @@
     background-image: var(--ambient-image);
     background-position: center;
     background-size: cover;
-    filter: blur(34px) brightness(0.5) saturate(1.15);
+    filter: blur(34px) brightness(0.62) saturate(1.25);
     transform: scale(1.18);
     pointer-events: none;
 }
 
-@container inline-player (max-width: 600px) {
-    .player-shell {
-        padding: 14px;
-    }
-
-    .player-shell__title-row {
-        grid-template-columns: minmax(0, 1fr);
-        align-items: stretch;
-    }
+// The overlay follows the shared controls without any wiring between the two
+// components: it shows while the controls' dock backdrop is visible, while
+// one of its own buttons is hovered or keyboard-focused, and for as long as the
+// player has no controls mounted at all (loading, playback error), so the
+// close button is never out of reach.
+::ng-deep
+    .player-shell__screen:has(.player-controls__bottom-scrim--visible)
+    > .player-shell__header--overlay,
+::ng-deep
+    .player-shell__screen:not(:has(.player-controls__bottom-scrim))
+    > .player-shell__header--overlay,
+.player-shell__header--overlay:has(.player-shell__actions:hover),
+.player-shell__header--overlay:has(:focus-visible) {
+    opacity: 1;
+    transform: none;
 
     .player-shell__actions {
-        justify-content: flex-start;
+        pointer-events: auto;
+    }
+}
+
+// The controls paint their own top scrim for Stream info; do not darken twice.
+::ng-deep
+    .player-shell__screen:has(.player-controls__top-scrim)
+    > .player-shell__header--overlay {
+    background: none;
+}
+
+// Stream info is the controls' own button in the picture's top-right corner.
+// Closing belongs in that corner, so inline (not in fullscreen, where this
+// header is not shown) Stream info moves one slot left and the close button
+// leaves that slot free: copy, Stream info, close.
+::ng-deep
+    .player-shell__screen:not(:has(:fullscreen)):has(
+        > .player-shell__header--overlay
+    )
+    .player-controls__corner {
+    right: 68px;
+}
+
+::ng-deep
+    .player-shell__screen:has(.player-controls__corner)
+    > .player-shell__header--overlay
+    .player-shell__close {
+    margin-left: 48px;
+}
+
+// The settings panel opens over the right edge: the header ends where the
+// panel starts, and Stream info keeps its slot inside it.
+::ng-deep
+    .player-shell__screen:has(.player-controls__corner--panel-open)
+    > .player-shell__header--overlay {
+    right: 354px;
+}
+
+::ng-deep
+    .player-shell__screen:not(:has(:fullscreen)):has(
+        > .player-shell__header--overlay
+    )
+    .player-controls__corner--panel-open {
+    right: 422px;
+}
+
+// Same breakpoint as the controls' compact layout (`player-controls`
+// container, 719px), measured on the same box.
+@container player-screen (max-width: 719px) {
+    .player-shell__header--overlay {
+        padding: var(--app-space-2) var(--app-space-2) var(--app-space-8)
+            var(--app-space-4);
+    }
+
+    ::ng-deep
+        .player-shell__screen:not(:has(:fullscreen)):has(
+            > .player-shell__header--overlay
+        )
+        .player-controls__corner {
+        right: 56px;
+    }
+}
+
+@container inline-player (max-width: 600px) {
+    .player-shell__header:not(.player-shell__header--overlay) {
+        padding: var(--app-space-2) var(--app-space-3);
+
+        .player-shell__title-row {
+            grid-template-columns: minmax(0, 1fr);
+            align-items: stretch;
+        }
+
+        .player-shell__actions {
+            justify-content: flex-start;
+        }
     }
 
     .player-shell__viewport {
         min-height: 220px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .player-shell__header--overlay {
+        transform: none;
+        transition: none;
     }
 }

@@ -148,7 +148,12 @@ test.describe('Xtream VOD Details', () => {
             await copy.click();
             await expect(copy).toBeFocused();
             await page.clock.fastForward(3500);
-            await expect(header).toHaveCSS('pointer-events', 'auto');
+            // The header lies on the picture and fades with the controls,
+            // but not while one of its own buttons is under the pointer.
+            await expect(header.locator('.player-shell__actions')).toHaveCSS(
+                'pointer-events',
+                'auto'
+            );
             await expect(header).toHaveCSS('opacity', '1');
 
             await page.keyboard.press('Tab');
