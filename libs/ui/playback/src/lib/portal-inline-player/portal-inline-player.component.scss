@@ -232,7 +232,9 @@
     opacity: 1;
     transform: none;
 
-    .player-shell__actions {
+    // The buttons only, not their row: the row's box also covers the slot
+    // left free for the controls' Stream info button underneath.
+    .player-shell__actions > * {
         pointer-events: auto;
     }
 }

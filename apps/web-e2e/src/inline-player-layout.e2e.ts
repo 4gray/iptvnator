@@ -81,6 +81,19 @@ for (const language of ['en', 'ru']) {
             exact: true,
         });
 
+        // Stream info keeps its slot between the header's own buttons and
+        // must stay clickable under the header that lies on the picture.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await video.hover();
+        const streamInfo = page.locator(
+            '[data-test-id="player-controls-stream-info-button"]'
+        );
+        await streamInfo.click();
+        await expect(
+            page.locator('[data-test-id="player-controls-stream-info-panel"]')
+        ).toBeVisible();
+        await streamInfo.click();
+
         for (const dark of [false, true]) {
             await applyUiTheme(page, dark);
             for (const width of [1440, 980, 390]) {
