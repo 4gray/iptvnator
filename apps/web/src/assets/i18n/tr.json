@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} dakika sonra",
         "CHIP_RESTART": "Yeniden başlatma",
         "CHIP_EXPERIMENTAL": "Deneysel",
+        "WEB_XTREAM_CATCHUP_TITLE": "Web sürümünde geçmiş yayınlar",
+        "WEB_XTREAM_CATCHUP_HINT": "Xtream arşivindeki geçmiş programları bu tarayıcı sürümünde oynatın. Oynatma her sağlayıcıda başlamayabilir. Masaüstü uygulaması geçmiş yayınları her zaman destekler.",
         "UPDATE_UP_TO_DATE": "Güncel",
         "UPDATE_AVAILABLE_CHIP": "Güncelleme mevcut",
         "UNSAVED_CHANGES_ONE": "1 kaydedilmemiş değişiklik",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "Oynatma ilerlemesi",
             "PART_SEPARATE": "Ayrı",
             "PART_SHARED": "Ortak (eşitleme kapalı)",
-            "HOUSEHOLD_NOTE": "Oynatma listeleri, kaynaklar ve ayarlar herkes için ortaktır.",
+            "HOUSEHOLD_NOTE": "Kaynaklar ve ayarlar herkes için ortaktır.",
             "KIDS_PARENTAL_NOTE": "Bu cihazda PIN yoksa, ebeveyn kilidi PIN'i ilk çocuk profili kaydedilirken belirlenir."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Oynatma kullanılamıyor — bu sağlayıcı bir arşiv sunmuyor.",
             "CATCHUP_FAILED": "Bu program için arşiv oynatma başlatılamadı",
             "SCHEDULE_ONLY_NOTICE": "Yalnızca program çizelgesi. Bu sağlayıcı program geçmişini sunar ancak catch-up sunmaz — geçmiş programlar oynatılamaz.",
+            "WEB_CATCHUP_OFF_NOTICE": "Geçmiş yayınlar web sürümünde kapalı. Bu kanalın arşivi var: Ayarlar → EPG bölümünden deneysel olarak açabilirsiniz.",
             "EMPTY_DAY_TITLE": "Bu gün için program yok",
             "EMPTY_DAY_DESCRIPTION": "Seçilen güne ait program çizelgesi henüz gelmedi. Diğer günlerde veri var.",
             "JUMP_TODAY": "Bugüne git",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "Bu filtre için sonuç bulunamadı",
         "ACTOR_IN_LIBRARY": "Kitaplığınızda mevcut",
         "ACTOR_SEARCH_IN_PORTAL": "Bu kaynakta ara",
+        "ACTOR_SEARCH_EVERYWHERE": "Tüm kaynaklarda ara",
         "ACTOR_BORN": "Doğum",
         "ACTOR_DIED": "Vefat",
         "DISCOVER_TITLE": "Keşfet",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Tüm filmlere göz at",
         "BROWSE_ALL_SERIES": "Tüm dizilere göz at",
         "BROWSE_ALL_LIVE": "Tüm canlı TV'ye göz at",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Yeni bölümler · {{when}}",
+            "NEW_SERIES": "Yeni dizi · {{when}}",
+            "EMPTY_TITLE": "Henüz yeni bir şey yok",
+            "EMPTY_DESCRIPTION": "Bu kaynaktaki yeni filmler, diziler ve kanallar sağlayıcı eklediği anda burada görünür.",
+            "SUBTITLE": "Son {{days}} gün",
+            "UPDATED_TODAY": "Katalog bugün {{time}} itibarıyla güncellendi",
+            "UPDATED_YESTERDAY": "Katalog dün {{time}} itibarıyla güncellendi",
+            "UPDATED": "Katalog güncellendi: {{when}}"
+        },
         "VIEW_IN_PORTAL": "Kaynakta görüntüle",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}} içinde aç",
         "STATUS_NOTICE": {
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "Kaynak ayarları",
             "HOME": "Ana Sayfa",
             "DELETE": "Sil"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Sinyal yok",
+                "TITLE": "{{name}} yanıt vermiyor",
+                "DESCRIPTION": "Kaynak yanıt vermedi. Kısa süreliğine kapalı olabilir ya da sunucu adresi değişmiş olabilir. IPTVnator arka planda denemeye devam ediyor."
+            },
+            "OFF_AIR": {
+                "PLATE": "Yayın dışı",
+                "TITLE": "{{name}} aboneliğiniz sona erdi",
+                "DESCRIPTION": "Sağlayıcı bu hesabın süresinin dolduğunu bildiriyor. Sağlayıcıdan yenileyin, sonra tekrar kontrol edin. Yeni giriş bilgileri aldıysanız girişi güncelleyin."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Şifreli",
+                "TITLE": "{{name}} girişi kabul etmedi",
+                "DESCRIPTION": "Sağlayıcı bu hesabı kapattı ya da kullanıcı adı veya şifre artık eşleşmiyor. Girişi kontrol edin veya sağlayıcıya hesabın aktif olup olmadığını sorun."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Parazit",
+                "TITLE": "{{name}} bir hata döndürdü",
+                "DESCRIPTION": "Kaynak yanıt verdi ama IPTVnator'ın okuyabileceği bir katalogla değil. Tekrar deneyin. Devam ederse kaynak ayarlarını kontrol edin."
+            },
+            "UPDATE_LOGIN": "Girişi güncelle",
+            "CHECK_AGAIN": "Tekrar kontrol et",
+            "SWITCH_SOURCE": "Kaynağı değiştir",
+            "MORE": "Diğer işlemler",
+            "NEXT_TRY": "Sonraki deneme: {{time}}",
+            "EXPIRED_ON": "Bitiş tarihi: {{date}}"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Sonuç bulunamadı",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "Fragman sesini aç",
             "PROGRESS_RESET": "İlerleme sıfırlandı",
             "HIDDEN_FROM_CONTINUE_WATCHING": "“İzlemeye devam et”ten gizlendi",
-            "AGE_RATING_UNKNOWN": "Yaş: veri yok",
             "AGE_RATING_PROVIDER": "Sağlayıcı",
             "AGE_RATING_DESCRIPTION": "Yaş sınıflandırması: {{rating}}. Kaynak: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}} için sınıflandırma yok; {{fallback}} gösteriliyor.",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "Slayt gösterisini oynat"
         },
         "SHELL": {
+            "RAIL_LABEL": "Uygulama kenar çubuğu",
+            "RAIL_MAIN_NAVIGATION": "Ana gezinme",
+            "RAIL_SOURCE_SECTIONS": "Kaynak bölümleri",
+            "RAIL_SOURCE_TOOLS": "Kaynak araçları",
             "RAIL_DASHBOARD": "Pano",
             "RAIL_SOURCES": "Kaynaklar",
             "RAIL_GLOBAL_FAVORITES": "Favoriler",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} içe aktarıldı: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Eşitlemeyi durdur",
             "XTREAM_IMPORT_CANCELLING": "Eşitleme durduruluyor...",
+            "CATALOG_SYNC_TITLE": "Katalog eşitleniyor",
+            "CATALOG_SYNC_STATUS": "Hazır bölümler açıldı. Geri kalanı arka planda yükleniyor.",
+            "CATALOG_SYNC_ARIA": "Katalog eşitleme: %{{percent}}",
+            "CATALOG_SYNC_QUEUED": "Sırada",
+            "CATALOG_SYNC_DONE": "Tamamlandı",
+            "CATALOG_SYNC_LOADING": "Yükleniyor…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalog eşitleme",
+            "CATALOG_SYNC_UPDATED": "Eşitlendi: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Tüm kaynaklarda ara",
                 "GLOBAL_SEARCH_DESCRIPTION": "Genel aramayı aç",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "Canlı kanallardan, filmlerden ve dizilerden favoriler toplamaya başlamak için bir kaynak ekleyin.",
             "NO_ITEMS_TITLE": "Henüz favori yok",
             "NO_ITEMS_BODY": "Buraya kaydetmek için herhangi bir kanal, film veya dizideki kalp simgesine dokunun.",
-            "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde favori yok",
-            "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin.",
+            "PLAYLIST_EMPTY_TITLE": "Bu kaynakta favori yok",
+            "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda olabilir. Görmek için Tüm kaynaklar seçeneğine geçin.",
             "UNKNOWN_CHANNEL": "Bilinmiyor",
             "ITEM_ACTIONS": "{{name}} için diğer işlemler"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "Bir kaynak ekleyin; izleme geçmişiniz burada görünecek.",
             "NO_ITEMS_TITLE": "Henüz hiçbir şey izlenmedi",
             "NO_ITEMS_BODY": "Kitaplığınızdaki herhangi bir şeyi izlemeye başlayın, burada görünecek.",
-            "PLAYLIST_EMPTY_TITLE": "Bu oynatma listesinde izlenen bir şey yok",
-            "PLAYLIST_EMPTY_BODY": "Diğer listelerinizde geçmiş olabilir. Görmek için Tüm oynatma listeleri seçeneğine geçin."
+            "PLAYLIST_EMPTY_TITLE": "Bu kaynakta izlenen bir şey yok",
+            "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda geçmiş olabilir. Görmek için Tüm kaynaklar seçeneğine geçin."
         },
         "SWITCHER": {
             "SEARCH": "Kaynak bul…",

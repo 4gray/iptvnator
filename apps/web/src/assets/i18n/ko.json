@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}}분 늦추기",
         "CHIP_RESTART": "다시 시작",
         "CHIP_EXPERIMENTAL": "실험적",
+        "WEB_XTREAM_CATCHUP_TITLE": "웹 버전에서 다시보기",
+        "WEB_XTREAM_CATCHUP_HINT": "이 브라우저 버전에서 Xtream 아카이브의 지난 프로그램을 재생합니다. 일부 제공업체에서는 재생이 시작되지 않을 수 있습니다. 데스크톱 앱은 항상 다시보기를 지원합니다.",
         "UPDATE_UP_TO_DATE": "최신 상태",
         "UPDATE_AVAILABLE_CHIP": "업데이트 가능",
         "UNSAVED_CHANGES_ONE": "저장되지 않은 변경 사항 1개",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "재생 진행 상황",
             "PART_SEPARATE": "분리됨",
             "PART_SHARED": "공유됨(동기화 꺼짐)",
-            "HOUSEHOLD_NOTE": "재생목록, 소스, 설정은 모두가 함께 사용합니다.",
+            "HOUSEHOLD_NOTE": "소스와 설정은 모두가 함께 사용합니다.",
             "KIDS_PARENTAL_NOTE": "이 기기에 PIN이 없으면 첫 어린이 프로필을 저장할 때 자녀 보호 PIN을 설정합니다."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "재생할 수 없습니다 — 이 공급자는 아카이브를 제공하지 않습니다.",
             "CATCHUP_FAILED": "이 프로그램의 아카이브 재생을 시작할 수 없습니다",
             "SCHEDULE_ONLY_NOTICE": "편성표만 제공됩니다. 이 공급자는 프로그램 이력을 제공하지만 catch-up은 제공하지 않으므로 지난 프로그램은 재생할 수 없습니다.",
+            "WEB_CATCHUP_OFF_NOTICE": "웹 버전에서는 다시보기가 꺼져 있습니다. 이 채널에는 아카이브가 있습니다. 설정 → EPG에서 실험적으로 켤 수 있습니다.",
             "EMPTY_DAY_TITLE": "이 날짜에는 프로그램이 없습니다",
             "EMPTY_DAY_DESCRIPTION": "선택한 날짜의 편성표가 아직 도착하지 않았습니다. 다른 날짜에는 데이터가 있습니다.",
             "JUMP_TODAY": "오늘로 이동",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "이 필터에 해당하는 결과가 없습니다",
         "ACTOR_IN_LIBRARY": "내 라이브러리에 있음",
         "ACTOR_SEARCH_IN_PORTAL": "이 소스에서 검색",
+        "ACTOR_SEARCH_EVERYWHERE": "모든 소스에서 검색",
         "ACTOR_BORN": "출생",
         "ACTOR_DIED": "사망",
         "DISCOVER_TITLE": "탐색",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "모든 영화 둘러보기",
         "BROWSE_ALL_SERIES": "모든 시리즈 둘러보기",
         "BROWSE_ALL_LIVE": "모든 라이브 TV 둘러보기",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "새 에피소드 · {{when}}",
+            "NEW_SERIES": "새 시리즈 · {{when}}",
+            "EMPTY_TITLE": "아직 새로운 항목이 없습니다",
+            "EMPTY_DESCRIPTION": "이 소스의 새 영화, 시리즈, 채널은 제공자가 추가하는 즉시 여기에 표시됩니다.",
+            "SUBTITLE": "최근 {{days}}일",
+            "UPDATED_TODAY": "카탈로그 업데이트: 오늘 {{time}}",
+            "UPDATED_YESTERDAY": "카탈로그 업데이트: 어제 {{time}}",
+            "UPDATED": "카탈로그 업데이트: {{when}}"
+        },
         "VIEW_IN_PORTAL": "소스에서 보기",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}}에서 열기",
         "STATUS_NOTICE": {
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "소스 설정",
             "HOME": "홈",
             "DELETE": "삭제"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "신호 없음",
+                "TITLE": "{{name}}이(가) 응답하지 않습니다",
+                "DESCRIPTION": "소스가 응답하지 않았습니다. 잠시 중단되었거나 서버 주소가 바뀌었을 수 있습니다. IPTVnator가 백그라운드에서 계속 시도합니다."
+            },
+            "OFF_AIR": {
+                "PLATE": "방송 중단",
+                "TITLE": "{{name}} 구독이 종료되었습니다",
+                "DESCRIPTION": "제공자에 따르면 이 계정은 만료되었습니다. 제공자에게서 갱신한 후 다시 확인하세요. 새 로그인 정보를 받았다면 로그인을 업데이트하세요."
+            },
+            "SCRAMBLED": {
+                "PLATE": "스크램블",
+                "TITLE": "{{name}}이(가) 로그인을 거부했습니다",
+                "DESCRIPTION": "제공자가 이 계정을 비활성화했거나 사용자 이름 또는 비밀번호가 더 이상 맞지 않습니다. 로그인을 확인하거나 계정이 활성 상태인지 제공자에게 문의하세요."
+            },
+            "INTERFERENCE": {
+                "PLATE": "전파 간섭",
+                "TITLE": "{{name}}이(가) 오류를 반환했습니다",
+                "DESCRIPTION": "소스가 응답했지만 IPTVnator가 읽을 수 있는 카탈로그가 아니었습니다. 다시 시도하세요. 계속 발생하면 소스 설정을 확인하세요."
+            },
+            "UPDATE_LOGIN": "로그인 업데이트",
+            "CHECK_AGAIN": "다시 확인",
+            "SWITCH_SOURCE": "소스 전환",
+            "MORE": "추가 작업",
+            "NEXT_TRY": "{{time}} 후 다시 시도",
+            "EXPIRED_ON": "{{date}}에 만료됨"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "결과를 찾을 수 없습니다",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "예고편 소리 켜기",
             "PROGRESS_RESET": "진행 상태를 초기화했습니다",
             "HIDDEN_FROM_CONTINUE_WATCHING": "‘이어서 보기’에서 숨겼습니다",
-            "AGE_RATING_UNKNOWN": "연령: 정보 없음",
             "AGE_RATING_PROVIDER": "제공업체",
             "AGE_RATING_DESCRIPTION": "연령 등급: {{rating}}. 출처: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}} 등급이 없어 {{fallback}} 정보를 표시합니다.",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "슬라이드쇼 재생"
         },
         "SHELL": {
+            "RAIL_LABEL": "앱 사이드바",
+            "RAIL_MAIN_NAVIGATION": "기본 탐색",
+            "RAIL_SOURCE_SECTIONS": "소스 섹션",
+            "RAIL_SOURCE_TOOLS": "소스 도구",
             "RAIL_DASHBOARD": "대시보드",
             "RAIL_SOURCES": "소스",
             "RAIL_GLOBAL_FAVORITES": "즐겨찾기",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} 가져오는 중: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "동기화 중지",
             "XTREAM_IMPORT_CANCELLING": "동기화를 중지하는 중...",
+            "CATALOG_SYNC_TITLE": "카탈로그 동기화 중",
+            "CATALOG_SYNC_STATUS": "준비된 섹션은 이미 열려 있습니다. 나머지는 백그라운드에서 불러옵니다.",
+            "CATALOG_SYNC_ARIA": "카탈로그 동기화: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "대기 중",
+            "CATALOG_SYNC_DONE": "완료",
+            "CATALOG_SYNC_LOADING": "불러오는 중…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "카탈로그 동기화",
+            "CATALOG_SYNC_UPDATED": "동기화: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "모든 소스 검색",
                 "GLOBAL_SEARCH_DESCRIPTION": "전역 검색 열기",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "소스를 추가하면 라이브 채널, 영화, 시리즈에서 즐겨찾기를 모을 수 있습니다.",
             "NO_ITEMS_TITLE": "아직 즐겨찾기가 없습니다",
             "NO_ITEMS_BODY": "채널, 영화 또는 시리즈의 하트 아이콘을 누르면 여기에 저장됩니다.",
-            "PLAYLIST_EMPTY_TITLE": "이 재생목록에 즐겨찾기가 없습니다",
-            "PLAYLIST_EMPTY_BODY": "다른 재생목록에 있을 수 있습니다. 모든 재생목록으로 전환해 확인하세요.",
+            "PLAYLIST_EMPTY_TITLE": "이 소스에 즐겨찾기가 없습니다",
+            "PLAYLIST_EMPTY_BODY": "다른 소스에 있을 수 있습니다. 모든 소스로 전환해 확인하세요.",
             "UNKNOWN_CHANNEL": "알 수 없는 채널",
             "ITEM_ACTIONS": "{{name}} 추가 작업"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "소스를 추가하면 시청 기록이 여기에 표시됩니다.",
             "NO_ITEMS_TITLE": "아직 시청 기록이 없습니다",
             "NO_ITEMS_BODY": "라이브러리의 콘텐츠를 시청하기 시작하면 여기에 표시됩니다.",
-            "PLAYLIST_EMPTY_TITLE": "이 재생목록에서 시청한 항목이 없습니다",
-            "PLAYLIST_EMPTY_BODY": "다른 재생목록에 기록이 있을 수 있습니다. 모든 재생목록으로 전환해 확인하세요."
+            "PLAYLIST_EMPTY_TITLE": "이 소스에서 시청한 항목이 없습니다",
+            "PLAYLIST_EMPTY_BODY": "다른 소스에 기록이 있을 수 있습니다. 모든 소스로 전환해 확인하세요."
         },
         "SWITCHER": {
             "SEARCH": "소스 찾기…",

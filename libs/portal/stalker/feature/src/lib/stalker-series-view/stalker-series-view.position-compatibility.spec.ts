@@ -21,8 +21,8 @@ import {
     CrossPortalSimilarService,
     DownloadsService,
     PlaybackPositionRuntimeBridgeService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, of } from 'rxjs';
 import { StalkerSeriesViewComponent } from './stalker-series-view.component';
 const PLAYLIST_ID = 'playlist-1';

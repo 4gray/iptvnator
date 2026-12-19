@@ -35,7 +35,9 @@ async function openSources(page: Parameters<typeof addXtreamPortal>[0]) {
 }
 
 function xtreamBlockedStateTitle(page: Parameters<typeof addXtreamPortal>[0]) {
-    return page.locator('.xtream-content-gate .app-state-view__title');
+    return page.locator(
+        '.xtream-content-gate :is(.source-signal__title, .app-state-view__title)'
+    );
 }
 
 test.describe('Electron Xtream Responsiveness', () => {
@@ -201,7 +203,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             });
 
             await expect(xtreamBlockedStateTitle(app.mainWindow)).toHaveText(
-                'Account expired',
+                'Your Expired Xtream Portal subscription has ended',
                 { timeout: 20000 }
             );
             await expect(
@@ -217,7 +219,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             });
 
             await expect(xtreamBlockedStateTitle(app.mainWindow)).toHaveText(
-                'Account inactive',
+                "Inactive Xtream Portal didn't accept the login",
                 { timeout: 20000 }
             );
             await expect(
@@ -245,7 +247,7 @@ test.describe('Electron Xtream Responsiveness', () => {
             });
 
             await expect(xtreamBlockedStateTitle(app.mainWindow)).toHaveText(
-                'Source unavailable',
+                "Unavailable Xtream Portal isn't answering",
                 { timeout: 20000 }
             );
             await expect(

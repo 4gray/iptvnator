@@ -72,6 +72,9 @@ const STALKER_PLAYLIST_METADATA_MIGRATION_FLAG =
     'm3u-playlists-stalker-metadata-v1';
 
 import type { PortalFavoriteItem } from './playlist-favorites';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlists');
 
 type PlaylistRawItem = {
     raw?: string;
@@ -348,7 +351,7 @@ export class PlaylistsService {
                 '1'
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in SQLite:',
                 error
             );
@@ -394,7 +397,7 @@ export class PlaylistsService {
                 STALKER_PLAYLIST_METADATA_MIGRATION_FLAG
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in IndexedDB:',
                 error
             );
@@ -774,7 +777,7 @@ export class PlaylistsService {
         ).filter((error) => error !== null);
 
         for (const failure of failures) {
-            console.warn(
+            logger.warn(
                 'Playlist cleanup failed after playlist deletion:',
                 failure
             );

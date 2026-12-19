@@ -1,4 +1,7 @@
 @if (!hasAnyGroups() && withheldGroupCount() === 0) {
+    @if (showHeader() && pageHeading()) {
+        <h1 class="visually-hidden">{{ 'CHANNELS.GROUPS' | translate }}</h1>
+    }
     <app-state-view
         class="groups-view-empty-state"
         size="panel"
@@ -21,6 +24,7 @@
     <div class="groups-view-layout">
         <aside
             class="groups-nav-panel"
+            [attr.aria-label]="'CHANNELS.GROUPS' | translate"
             [class.groups-nav-panel--compact]="compact()"
             appResizable
             [minWidth]="navMinWidth()"
@@ -216,6 +220,7 @@
                         <app-state-view
                             class="groups-nav-empty"
                             size="panel"
+                            [headingLevel]="3"
                             [variant]="
                                 hasSearchQuery() ? 'no-results' : 'empty'
                             "
@@ -266,13 +271,15 @@
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
                         <div class="category-meta category-meta--stacked">
-                            <h2 class="category-title">
-                                @if (group.key) {
-                                    {{ group.key | titlecase }}
-                                } @else {
-                                    {{ 'CHANNELS.UNGROUPED' | translate }}
-                                }
-                            </h2>
+                            @let groupTitle =
+                                group.key.trim()
+                                    ? (group.key | titlecase)
+                                    : ('CHANNELS.UNGROUPED' | translate);
+                            @if (pageHeading()) {
+                                <h1 class="category-title">{{ groupTitle }}</h1>
+                            } @else {
+                                <h2 class="category-title">{{ groupTitle }}</h2>
+                            }
                             <span class="category-subtitle">
                                 {{
                                     (group.count === 1
@@ -429,9 +436,15 @@
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
                         <div class="category-meta">
-                            <h2 class="category-title">
-                                {{ 'CHANNELS.GROUPS' | translate }}
-                            </h2>
+                            @if (pageHeading()) {
+                                <h1 class="category-title">
+                                    {{ 'CHANNELS.GROUPS' | translate }}
+                                </h1>
+                            } @else {
+                                <h2 class="category-title">
+                                    {{ 'CHANNELS.GROUPS' | translate }}
+                                </h2>
+                            }
                         </div>
                         @if (canRevealPlayingChannel()) {
                             <button
@@ -452,9 +465,11 @@
                     </header>
                 }
 
+                <!-- Below the group title, an h2 beside a movie detail. -->
                 <app-state-view
                     class="groups-content-empty-state"
                     size="panel"
+                    [headingLevel]="showHeader() && !pageHeading() ? 3 : 2"
                     [variant]="hasSearchQuery() ? 'no-results' : 'empty'"
                     icon="visibility_off"
                     [heading]="

@@ -1,5 +1,6 @@
 import {
     addStalkerPortal,
+    catalogCardByTitle,
     closeElectronApp,
     expect,
     expectPathname,
@@ -21,10 +22,9 @@ test('@electron @stalker @persistence hide watched follows SQLite marks and exte
         });
         const cards = page.locator('app-grid-list mat-card');
         await expect(cards.first()).toBeVisible();
-        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-        const title = (await cards
-            .first()
-            .getAttribute('aria-label')) as string;
+        const firstTitle = cards.first().locator('.title');
+        await expect(firstTitle).toHaveText(/\S/);
+        const title = (await firstTitle.innerText()).trim();
         const playlistId = new URL(page.url()).pathname.match(
             /stalker\/([^/]+)/
         )?.[1];
@@ -53,11 +53,7 @@ test('@electron @stalker @persistence hide watched follows SQLite marks and exte
         expect(marked).toBeTruthy();
         await page.getByTestId('workspace-header-back').click();
         await expect(cards.first()).toBeVisible();
-        await expect(
-            page
-                .locator('app-grid-list')
-                .getByRole('button', { name: title, exact: true })
-        ).toHaveCount(0);
+        await expect(catalogCardByTitle(page, title)).toHaveCount(0);
 
         // Exercise the real main -> preload -> runtime bridge subscription used
         // by external players, while retaining the normal database save path.
@@ -69,11 +65,7 @@ test('@electron @stalker @persistence hide watched follows SQLite marks and exte
                 });
             }
         }, marked);
-        await expect(
-            page
-                .locator('app-grid-list')
-                .getByRole('button', { name: title, exact: true })
-        ).toHaveCount(1);
+        await expect(catalogCardByTitle(page, title)).toHaveCount(1);
         await expect
             .poll(() =>
                 page.evaluate(
@@ -97,22 +89,14 @@ test('@electron @stalker @persistence hide watched follows SQLite marks and exte
             for (const window of BrowserWindow.getAllWindows())
                 window.webContents.send('playback-position-update', row);
         }, marked);
-        await expect(
-            page
-                .locator('app-grid-list')
-                .getByRole('button', { name: title, exact: true })
-        ).toHaveCount(0);
+        await expect(catalogCardByTitle(page, title)).toHaveCount(0);
         await page
             .getByRole('button', {
                 name: 'Clear hide watched filter',
                 exact: true,
             })
             .click();
-        await expect(
-            page
-                .locator('app-grid-list')
-                .getByRole('button', { name: title, exact: true })
-        ).toHaveCount(1);
+        await expect(catalogCardByTitle(page, title)).toHaveCount(1);
     } finally {
         await closeElectronApp(app);
     }
@@ -132,10 +116,9 @@ test('@electron @stalker @persistence refreshes hide watched after marking and u
         const grid = page.locator('app-grid-list');
         const cards = grid.locator('mat-card');
         await expect(cards.first()).toBeVisible();
-        await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-        const title = (await cards
-            .first()
-            .getAttribute('aria-label')) as string;
+        const firstTitle = cards.first().locator('.title');
+        await expect(firstTitle).toHaveText(/\S/);
+        const title = (await firstTitle.innerText()).trim();
         await cards.first().click();
         await page.getByRole('button', { name: 'Add to favorites' }).click();
         await expect(
@@ -174,9 +157,9 @@ test('@electron @stalker @persistence refreshes hide watched after marking and u
                     exact: true,
                 })
             ).toBeVisible();
-            await expect(
-                grid.getByRole('button', { name: title, exact: true })
-            ).toHaveCount(watched ? 0 : 1);
+            await expect(catalogCardByTitle(page, title)).toHaveCount(
+                watched ? 0 : 1
+            );
         }
     } finally {
         await closeElectronApp(app);

@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "Later by {{minutes}} minutes",
         "CHIP_RESTART": "Restart",
         "CHIP_EXPERIMENTAL": "Experimental",
+        "WEB_XTREAM_CATCHUP_TITLE": "Catch-up in the web version",
+        "WEB_XTREAM_CATCHUP_HINT": "Play past programmes from the Xtream archive in this browser version. Playback may not start with every provider. The desktop app always supports catch-up.",
         "UPDATE_UP_TO_DATE": "Up to date",
         "UPDATE_AVAILABLE_CHIP": "Update available",
         "UNSAVED_CHANGES_ONE": "1 unsaved change",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "Playback progress",
             "PART_SEPARATE": "Separate",
             "PART_SHARED": "Shared (sync is off)",
-            "HOUSEHOLD_NOTE": "Playlists, sources and settings are shared by everyone.",
+            "HOUSEHOLD_NOTE": "Sources and settings are shared by everyone.",
             "KIDS_PARENTAL_NOTE": "A parental PIN is set up when you save the first kids profile, if this device has none."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Playback unavailable — this provider does not expose an archive.",
             "CATCHUP_FAILED": "Couldn't start archive playback for this program",
             "SCHEDULE_ONLY_NOTICE": "Schedule only. This provider exposes programme history but not catch-up — past programmes can't be played.",
+            "WEB_CATCHUP_OFF_NOTICE": "Catch-up is off in the web version. This channel has an archive: you can turn catch-up on experimentally in Settings → EPG.",
             "EMPTY_DAY_TITLE": "No programme for this day",
             "EMPTY_DAY_DESCRIPTION": "The schedule for the selected day hasn't arrived yet. Other days have data.",
             "JUMP_TODAY": "Go to today",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "Nothing found for this filter",
         "ACTOR_IN_LIBRARY": "In your library",
         "ACTOR_SEARCH_IN_PORTAL": "Search in this source",
+        "ACTOR_SEARCH_EVERYWHERE": "Search all sources",
         "ACTOR_BORN": "Born",
         "ACTOR_DIED": "Died",
         "DISCOVER_TITLE": "Discover",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Browse all movies",
         "BROWSE_ALL_SERIES": "Browse all series",
         "BROWSE_ALL_LIVE": "Browse all live TV",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "New episodes · {{when}}",
+            "NEW_SERIES": "New series · {{when}}",
+            "EMPTY_TITLE": "Nothing new yet",
+            "EMPTY_DESCRIPTION": "New movies, series and channels from this source appear here as soon as the provider adds them.",
+            "SUBTITLE": "Last {{days}} days",
+            "UPDATED_TODAY": "Catalog updated today at {{time}}",
+            "UPDATED_YESTERDAY": "Catalog updated yesterday at {{time}}",
+            "UPDATED": "Catalog updated {{when}}"
+        },
         "VIEW_IN_PORTAL": "View in source",
         "VIEW_IN_PORTAL_TOOLTIP": "Open in {{name}}",
         "STATUS_NOTICE": {
@@ -1742,7 +1756,7 @@
             },
             "ACCOUNT_EXPIRED": {
                 "TITLE": "Account expired",
-                "DESCRIPTION": "This account has been expired. Please check the credentials in source settings or remove it."
+                "DESCRIPTION": "This account has expired. Please check the credentials in source settings or remove it."
             },
             "ACCOUNT_INACTIVE": {
                 "TITLE": "Account inactive",
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "Source settings",
             "HOME": "Home",
             "DELETE": "Delete"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "No signal",
+                "TITLE": "{{name}} isn't answering",
+                "DESCRIPTION": "The source didn't respond. It may be down for a moment, or its server address may have changed. IPTVnator keeps trying in the background."
+            },
+            "OFF_AIR": {
+                "PLATE": "Off air",
+                "TITLE": "Your {{name}} subscription has ended",
+                "DESCRIPTION": "The provider says this account has expired. Renew it with them, then check again. If they gave you new login details, update the login."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Scrambled",
+                "TITLE": "{{name}} didn't accept the login",
+                "DESCRIPTION": "The provider turned this account off, or the username or password no longer match. Check the login, or ask the provider whether the account is active."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Interference",
+                "TITLE": "{{name}} sent back an error",
+                "DESCRIPTION": "The source answered, but not with a catalog IPTVnator can read. Try again. If it keeps happening, check the source settings."
+            },
+            "UPDATE_LOGIN": "Update login",
+            "CHECK_AGAIN": "Check again",
+            "SWITCH_SOURCE": "Switch source",
+            "MORE": "More actions",
+            "NEXT_TRY": "Next try in {{time}}",
+            "EXPIRED_ON": "Expired on {{date}}"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "No results found",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "Unmute trailer",
             "PROGRESS_RESET": "Progress reset",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Hidden from Continue watching",
-            "AGE_RATING_UNKNOWN": "Age: no data",
             "AGE_RATING_PROVIDER": "Provider",
             "AGE_RATING_DESCRIPTION": "Age classification: {{rating}}. Source: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "No classification for {{country}}; showing {{fallback}}.",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "Play slideshow"
         },
         "SHELL": {
+            "RAIL_LABEL": "App sidebar",
+            "RAIL_MAIN_NAVIGATION": "Main navigation",
+            "RAIL_SOURCE_SECTIONS": "Source sections",
+            "RAIL_SOURCE_TOOLS": "Source tools",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Sources",
             "RAIL_GLOBAL_FAVORITES": "Favorites",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} imported: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Stop sync",
             "XTREAM_IMPORT_CANCELLING": "Stopping sync...",
+            "CATALOG_SYNC_TITLE": "Syncing catalog",
+            "CATALOG_SYNC_STATUS": "Ready sections are open. The rest loads in the background.",
+            "CATALOG_SYNC_ARIA": "Catalog sync: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "Queued",
+            "CATALOG_SYNC_DONE": "Done",
+            "CATALOG_SYNC_LOADING": "Loading…",
+            "CATALOG_SYNC_COUNT": "{{current}} of {{total}}",
+            "CATALOG_SYNC_BUTTON": "Catalog sync",
+            "CATALOG_SYNC_UPDATED": "Synced: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Search all sources",
                 "GLOBAL_SEARCH_DESCRIPTION": "Open global search",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "Add a source to start collecting favorites from live channels, movies, and series.",
             "NO_ITEMS_TITLE": "No favorites yet",
             "NO_ITEMS_BODY": "Tap the heart icon on any channel, movie, or series to save it here.",
-            "PLAYLIST_EMPTY_TITLE": "No favorites in this playlist",
-            "PLAYLIST_EMPTY_BODY": "Your other playlists may have some. Switch to All playlists to see them.",
+            "PLAYLIST_EMPTY_TITLE": "No favorites in this source",
+            "PLAYLIST_EMPTY_BODY": "Your other sources may have some. Switch to All sources to see them.",
             "UNKNOWN_CHANNEL": "Unknown",
             "ITEM_ACTIONS": "More actions for {{name}}"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "Add a source and your watching history will appear here.",
             "NO_ITEMS_TITLE": "Nothing watched yet",
             "NO_ITEMS_BODY": "Start watching anything from your library and it will show up here.",
-            "PLAYLIST_EMPTY_TITLE": "Nothing watched in this playlist",
-            "PLAYLIST_EMPTY_BODY": "Your other playlists may have history. Switch to All playlists to see it."
+            "PLAYLIST_EMPTY_TITLE": "Nothing watched in this source",
+            "PLAYLIST_EMPTY_BODY": "Your other sources may have history. Switch to All sources to see it."
         },
         "SWITCHER": {
             "SEARCH": "Find a source…",

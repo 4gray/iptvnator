@@ -7,6 +7,9 @@ import { updateDownloadMetadata } from './downloads-metadata-update';
 import type { DownloadItem, DownloadStartInput } from './downloads.models';
 import { formatDownloadBytes } from './downloads.utils';
 import { RuntimeCapabilitiesService } from './runtime-capabilities.service';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DownloadsService');
 
 export type {
     DownloadItem,
@@ -103,10 +106,7 @@ export class DownloadsService implements OnDestroy {
                 this.downloads.set(list);
                 this.downloadListLoadState.markSucceeded();
             } catch (error) {
-                console.error(
-                    '[DownloadsService] Error loading downloads:',
-                    error
-                );
+                logger.error('Error loading downloads:', error);
                 this.downloadListLoadState.markFailed();
             }
         });
@@ -127,10 +127,7 @@ export class DownloadsService implements OnDestroy {
             this.downloadFolder.set(defaultFolder);
             return defaultFolder;
         } catch (error) {
-            console.error(
-                '[DownloadsService] Error getting default folder:',
-                error
-            );
+            logger.error('Error getting default folder:', error);
             return '';
         }
     }
@@ -157,7 +154,7 @@ export class DownloadsService implements OnDestroy {
             });
             return result;
         } catch (error) {
-            console.error('[DownloadsService] Error starting download:', error);
+            logger.error('Error starting download:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -178,10 +175,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsCancel(downloadId);
         } catch (error) {
-            console.error(
-                '[DownloadsService] Error canceling download:',
-                error
-            );
+            logger.error('Error canceling download:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -202,7 +196,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsPause(downloadId);
         } catch (error) {
-            console.error('[DownloadsService] Error pausing download:', error);
+            logger.error('Error pausing download:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -228,7 +222,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsResume(downloadId, folder);
         } catch (error) {
-            console.error('[DownloadsService] Error resuming download:', error);
+            logger.error('Error resuming download:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -254,7 +248,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsRetry(downloadId, folder);
         } catch (error) {
-            console.error('[DownloadsService] Error retrying download:', error);
+            logger.error('Error retrying download:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -275,10 +269,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsRedownloadMissing(downloadId);
         } catch (error) {
-            console.error(
-                '[DownloadsService] Error re-downloading missing file:',
-                error
-            );
+            logger.error('Error re-downloading missing file:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -297,7 +288,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsRemove(downloadId);
         } catch (error) {
-            console.error('[DownloadsService] Error removing download:', error);
+            logger.error('Error removing download:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -326,7 +317,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsPlayFile(filePath);
         } catch (error) {
-            console.error('[DownloadsService] Error playing file:', error);
+            logger.error('Error playing file:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -347,7 +338,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsRevealFile(filePath);
         } catch (error) {
-            console.error('[DownloadsService] Error revealing file:', error);
+            logger.error('Error revealing file:', error);
             return {
                 success: false,
                 error: error instanceof Error ? error.message : String(error),
@@ -370,7 +361,7 @@ export class DownloadsService implements OnDestroy {
             }
             return folder;
         } catch (error) {
-            console.error('[DownloadsService] Error selecting folder:', error);
+            logger.error('Error selecting folder:', error);
             return null;
         }
     }
@@ -386,10 +377,7 @@ export class DownloadsService implements OnDestroy {
         try {
             return await window.electron.downloadsClearCompleted(playlistId);
         } catch (error) {
-            console.error(
-                '[DownloadsService] Error clearing completed:',
-                error
-            );
+            logger.error('Error clearing completed:', error);
             return { success: false };
         }
     }

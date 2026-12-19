@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -27,6 +28,7 @@ import { WorkspaceShellRailComponent } from './workspace-shell-rail.component';
     standalone: true,
 })
 class MockWorkspaceShellRailLinksComponent {
+    readonly label = input<string>();
     readonly links = input<unknown[]>([]);
     readonly selectedSection = input<string | null>(null);
     readonly activeClass = input('active');
@@ -117,6 +119,32 @@ describe('WorkspaceShellRailComponent', () => {
         expect(
             fixture.nativeElement.querySelector('.rail-shortcut.is-active')
         ).not.toBeNull();
+    });
+
+    it('names the rail and each of its navigation groups', () => {
+        const link = {
+            icon: 'movie',
+            tooltip: 'Movies',
+            path: ['/workspace', 'xtreams', 'pl-1', 'vod'],
+        };
+        fixture.componentRef.setInput('primaryContextLinks', [link]);
+        fixture.componentRef.setInput('secondaryContextLinks', [link]);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement
+                .querySelector('.app-rail')
+                .getAttribute('aria-label')
+        ).toBe('WORKSPACE.SHELL.RAIL_LABEL');
+        expect(
+            fixture.debugElement
+                .queryAll(By.directive(MockWorkspaceShellRailLinksComponent))
+                .map((links) => links.componentInstance.label())
+        ).toEqual([
+            'WORKSPACE.SHELL.RAIL_MAIN_NAVIGATION',
+            'WORKSPACE.SHELL.RAIL_SOURCE_SECTIONS',
+            'WORKSPACE.SHELL.RAIL_SOURCE_TOOLS',
+        ]);
     });
 
     it('has no brand mark duplicating the first workspace link', () => {

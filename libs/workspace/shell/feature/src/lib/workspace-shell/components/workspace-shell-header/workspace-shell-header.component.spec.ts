@@ -300,6 +300,17 @@ describe('WorkspaceShellHeaderComponent', () => {
         expect(searchInput().disabled).toBe(false);
     });
 
+    it('names the palette trigger with the shortcut it shows', () => {
+        const trigger: HTMLButtonElement =
+            fixture.nativeElement.querySelector('.command-trigger');
+        const shown = trigger
+            .querySelector('.command-trigger__shortcut')
+            ?.textContent?.trim();
+
+        expect(shown).toBeTruthy();
+        expect(trigger.getAttribute('aria-label')).toContain(`, ${shown}`);
+    });
+
     it('never renders a disabled search field', () => {
         const searchField = () =>
             fixture.nativeElement.querySelector('.search-field');

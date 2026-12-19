@@ -6,8 +6,20 @@ The website is an Astro static site deployed to GitHub Pages at `https://4gray.g
 
 The homepage and root README share `public/screenshots/dashboard-themes.webp`,
 a static diagonal light/dark dashboard cover. Show the full 1600×1100 frame
-without cropping; Live TV remains in the existing screenshot showcase below.
-That showcase has seven screens, including separate movie and series details.
+without cropping in the README. On the homepage it belongs to the Download
+channel of the hero.
+
+The homepage works like a TV. `src/lib/channels.ts` lists its seven channels
+(name, ident colour, headline, screenshot); the hero's rail tunes the big screen
+to a channel and the sections below carry the same number and colour. Without
+JavaScript the rail is a list of links to those sections. The showcase further
+down has seven screens of its own, including separate movie and series details.
+Switching either one plays a 250 ms burst of static (`src/lib/static-noise.ts`),
+which `prefers-reduced-motion` turns off.
+
+Every screenshot on these pages shows fictional demo data. Do not bring back
+`screenshot-player.webp` or `multi-epg-view.webp`: they were captured from real
+playlists and are kept only for the pages that still reference them.
 The root README links to the full [screenshot gallery](../../docs/screenshots.md).
 
 The marketing WebP copies come from committed v0.25 cinematic captures:
@@ -19,6 +31,15 @@ The marketing WebP copies come from committed v0.25 cinematic captures:
 | `dashboard-light-cinematic.webp` | `screenshots/dashboard-live-channels-light.png` |
 | `movie-details-cinematic.webp` | `screenshots/xtream-vod-details-dark.png` |
 | `series-details-cinematic.webp` | `screenshots/xtream-series-season-open-dark.png` |
+
+Four more come from other posts, scaled to 1600 px wide where they were larger:
+
+| Marketing asset in `public/screenshots/` | Source under `public/blog/` |
+| --- | --- |
+| `programme-guide.webp` | `v0-26/screenshots/fullscreen-panel-timeline-dark.webp` |
+| `settings-appearance.webp` | `v0-26/screenshots/settings-appearance-accent-dark.webp` |
+| `live-channels.webp` | `feature-guides/screenshots/guide-fullscreen-channels-dark.png` |
+| `downloads-queue.webp` | `guides/screenshots/guide-downloads-manager-dark.png` |
 
 Encode these copies with `cwebp -q 84 -m 6`, retaining the source dimensions.
 Keep the versioned PNGs, preview provenance JSON and older images referenced by
@@ -67,10 +88,11 @@ against this: fonts come from the `@fontsource` packages imported in
 from a font CDN), the author avatar is `public/author-4gray.jpg` rather than a
 `githubusercontent.com` URL, and comments are click-to-load as described above.
 
-The display family is the **variable** package, which declares itself as
-`Bricolage Grotesque Variable` — that exact name leads the `display` stack in
-`tailwind.config.mjs`, with the static `Bricolage Grotesque` kept behind it as a
-fallback. Adding a weight or style means adding its `@fontsource` import;
+Headings use Archivo with its width axis (condensed through `font-stretch` in
+`src/styles/global.css`), body text Atkinson Hyperlegible Next. Both are
+**variable** packages whose family names end in `Variable`; those exact names
+lead the stacks in `tailwind.config.mjs`. IBM Plex Mono is for commands, file
+names and times only. Adding a weight or style means adding its `@fontsource` import;
 nothing is fetched at runtime.
 
 Before adding any embed (analytics, a video, a widget, a webfont), check what it
@@ -83,7 +105,7 @@ the site from needing a consent banner.
 and `/download/docker/` (the self-hosted browser version: quick start, variables,
 tags, FAQ, with `docker/README.md` as the reference behind it) are landing pages (`apps/website/src/pages/download/`). They exist for
 search visibility on "IPTVnator <OS> download" style queries and to spare users
-the 27-asset GitHub release page; each carries OS-specific install steps,
+the 28-asset GitHub release page; each carries OS-specific install steps,
 requirements, an FAQ and `SoftwareApplication` / `FAQPage` / `BreadcrumbList`
 structured data. Shared pieces live in `src/components/download/` and reuse the
 blog components (`StepRail`, `Alert`, `FaqAccordion`, `CopyCommand`).
@@ -122,11 +144,14 @@ without depending on a specific version. Resolver regression tests use the real
 Astro build constants and cover offline builds, rate limits and timeouts,
 ensuring each platform keeps links to the pinned published release.
 
-Two of the suites drive the built site in a real browser:
+Three of the suites drive the built site in a real browser:
 `tools/testing/website-screenshot-showcase.test.mjs` (the home page channel
 switcher: autoplay, hover/focus pausing, keyboard navigation, deferred frame
 sources) and `tools/testing/website-home-sections.test.mjs` (the hero and
-download panel following the visitor's OS, the copy buttons). They share
+download panel following the visitor's OS, the copy buttons) and
+`tools/testing/website-on-air.test.mjs` (the hero's channel rail, the page
+without JavaScript, the 404 screen, the download hub's OS block, the blog
+filter and search, stacked compare tables). They share
 `tools/testing/website-browser-support.mjs`, which serves `dist/apps/website`
 on a loopback port and launches Chromium from the Playwright download or,
 failing that, the system Chrome/Chromium channel. Without any Chromium the
@@ -213,6 +238,23 @@ grouping, draft visibility, article links, structured data and navigation at
 phone, tablet and desktop widths. Run the hub checks against a build made with
 `PUBLIC_INCLUDE_DRAFTS=true` using the same environment flag to verify previews.
 
+## Blog Index
+
+`/blog/` is a programme guide (`src/components/ProgrammeGuide.astro`): one lane
+per topic, one block per post at its publication date, a red line at today. Below
+1024px the same markup is a list per lane. `src/lib/programme.ts` assigns a post
+to a lane from its tags; a post whose tags name the technology rather than the
+topic gets an entry in `LANE_BY_POST`. The filter is CSS only; search matches
+titles, descriptions and tags in the browser.
+
+Posts with four or more `##` sections get an "On this page" schedule
+automatically (`src/components/blog/PostSchedule.astro`, timing in
+`src/lib/reading-schedule.ts`): each section carries the clock time the reader
+gets to it, the current one fills up to a red line, and the post ends at a time
+that follows the reader's pace. The total is the word count at 220 words per
+minute. On narrow screens it is a bar under the site header; without JavaScript
+a plain table of contents.
+
 ## Blog Tags
 
 Blog tags are a closed vocabulary in `apps/website/src/lib/blog-tags.ts`
@@ -221,7 +263,7 @@ Blog tags are a closed vocabulary in `apps/website/src/lib/blog-tags.ts`
 only accepts those slugs, so a typo in a post's `tags:` fails the build. Every
 tag with at least one published post gets a hub page at `/blog/tag/<tag>/`
 (`src/pages/blog/tag/[tag].astro`, `CollectionPage` + `BreadcrumbList` JSON-LD),
-the blog index and the hubs show a "Topics" rail with post counts
+the blog index and the hubs show a topic rail with post counts
 (`BlogTagRail.astro`), and every chip on a card or a post header links to its
 hub (`BlogTagChip.astro`). The cards are `<article>` elements with the title
 link stretched over the whole card, because a card that is one big `<a>` cannot

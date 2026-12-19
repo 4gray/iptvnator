@@ -1,5 +1,6 @@
 export * from './lib/xtream-content-selection/xtream-content-selection.component';
 export * from './lib/import-progress/import-progress.component';
+export * from './lib/catalog-sync-indicator/catalog-sync-indicator.component';
 export * from './lib/channel-list-container/channel-list-container.component';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-context-menu/m3u-favorite-folder-menu';

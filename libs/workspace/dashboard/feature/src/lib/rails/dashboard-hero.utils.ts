@@ -1,5 +1,5 @@
 import type { CollectionContentType } from '@iptvnator/portal/shared/util';
-import { TMDB_IMAGE_BASE_URL } from '@iptvnator/services';
+import { TMDB_IMAGE_BASE_URL } from '@iptvnator/shared/tmdb-runtime';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 import type { DashboardHeroSlideKind } from './dashboard-hero-slides.utils';
 

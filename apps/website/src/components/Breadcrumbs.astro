@@ -1,0 +1,25 @@
+---
+interface Props {
+  /** The trail below "IPTVnator"; the last entry is the current page. */
+  items: { label: string; href?: string }[];
+}
+
+const trail = [{ label: 'IPTVnator', href: '/iptvnator/' }, ...Astro.props.items];
+---
+
+<nav aria-label="Breadcrumb" class="text-sm text-surface-300">
+  <ol class="flex flex-wrap items-center gap-x-2">
+    {
+      trail.map((item, i) => (
+        <li class="flex items-center gap-2">
+          {i > 0 && <span aria-hidden="true">/</span>}
+          {item.href ? (
+            <a href={item.href} class="inline-flex min-h-11 items-center transition-colors hover:text-surface-50">{item.label}</a>
+          ) : (
+            <span aria-current="page" class="text-surface-100">{item.label}</span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</nav>

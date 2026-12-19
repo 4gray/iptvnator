@@ -172,7 +172,8 @@ describe('playlist_payloads', () => {
         } as unknown as Database.Database;
         expect(reconcilePlaylistPayloadTable(broken, true)).toBe('failed');
         expect(warn).toHaveBeenCalledWith(
-            '[DB] playlist document reconcile failed:',
+            '[DB]',
+            'playlist document reconcile failed:',
             'unknown error'
         );
     });

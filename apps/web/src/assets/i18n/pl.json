@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "O {{minutes}} minut później",
         "CHIP_RESTART": "Restart",
         "CHIP_EXPERIMENTAL": "Eksperymentalne",
+        "WEB_XTREAM_CATCHUP_TITLE": "Archiwum w wersji webowej",
+        "WEB_XTREAM_CATCHUP_HINT": "Odtwarzaj minione programy z archiwum Xtream w tej wersji przeglądarkowej. Odtwarzanie może nie ruszyć u każdego dostawcy. Aplikacja desktopowa zawsze obsługuje archiwum.",
         "UPDATE_UP_TO_DATE": "Aktualna",
         "UPDATE_AVAILABLE_CHIP": "Dostępna aktualizacja",
         "UNSAVED_CHANGES_ONE": "1 niezapisana zmiana",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "Postęp odtwarzania",
             "PART_SEPARATE": "Osobno",
             "PART_SHARED": "Wspólne (synchronizacja wyłączona)",
-            "HOUSEHOLD_NOTE": "Playlisty, źródła i ustawienia są wspólne dla wszystkich.",
+            "HOUSEHOLD_NOTE": "Źródła i ustawienia są wspólne dla wszystkich.",
             "KIDS_PARENTAL_NOTE": "Kod PIN kontroli rodzicielskiej jest ustawiany przy zapisie pierwszego profilu dziecka, jeśli urządzenie jeszcze go nie ma."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Odtwarzanie niedostępne — ten dostawca nie udostępnia archiwum.",
             "CATCHUP_FAILED": "Nie udało się uruchomić odtwarzania z archiwum dla tego programu",
             "SCHEDULE_ONLY_NOTICE": "Tylko program. Ten dostawca udostępnia historię programów, ale nie catch-up — minionych programów nie można odtworzyć.",
+            "WEB_CATCHUP_OFF_NOTICE": "Archiwum jest wyłączone w wersji webowej. Ten kanał ma archiwum: możesz je włączyć eksperymentalnie w Ustawienia → EPG.",
             "EMPTY_DAY_TITLE": "Brak programu na ten dzień",
             "EMPTY_DAY_DESCRIPTION": "Program na wybrany dzień jeszcze nie dotarł. Inne dni mają dane.",
             "JUMP_TODAY": "Przejdź do dzisiaj",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "Nic nie znaleziono dla tego filtra",
         "ACTOR_IN_LIBRARY": "W twojej bibliotece",
         "ACTOR_SEARCH_IN_PORTAL": "Szukaj w tym źródle",
+        "ACTOR_SEARCH_EVERYWHERE": "Szukaj we wszystkich źródłach",
         "ACTOR_BORN": "Urodzony",
         "ACTOR_DIED": "Zmarł",
         "DISCOVER_TITLE": "Odkrywaj",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Przeglądaj wszystkie filmy",
         "BROWSE_ALL_SERIES": "Przeglądaj wszystkie seriale",
         "BROWSE_ALL_LIVE": "Przeglądaj całą telewizję na żywo",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Nowe odcinki · {{when}}",
+            "NEW_SERIES": "Nowy serial · {{when}}",
+            "EMPTY_TITLE": "Na razie nic nowego",
+            "EMPTY_DESCRIPTION": "Nowe filmy, seriale i kanały z tego źródła pojawią się tutaj, gdy tylko dostawca je doda.",
+            "SUBTITLE": "Ostatnie {{days}} dni",
+            "UPDATED_TODAY": "Katalog zaktualizowano dziś o {{time}}",
+            "UPDATED_YESTERDAY": "Katalog zaktualizowano wczoraj o {{time}}",
+            "UPDATED": "Katalog zaktualizowano {{when}}"
+        },
         "VIEW_IN_PORTAL": "Pokaż w źródle",
         "VIEW_IN_PORTAL_TOOLTIP": "Otwórz w {{name}}",
         "STATUS_NOTICE": {
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "Ustawienia źródła",
             "HOME": "Strona główna",
             "DELETE": "Usuń"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Brak sygnału",
+                "TITLE": "{{name}} nie odpowiada",
+                "DESCRIPTION": "Źródło nie odpowiedziało. Może jest chwilowo niedostępne albo zmienił się adres serwera. IPTVnator próbuje dalej w tle."
+            },
+            "OFF_AIR": {
+                "PLATE": "Poza anteną",
+                "TITLE": "Twoja subskrypcja {{name}} wygasła",
+                "DESCRIPTION": "Dostawca informuje, że to konto wygasło. Odnów je u dostawcy, a potem sprawdź ponownie. Jeśli dostałeś nowe dane logowania, zaktualizuj login."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Zakodowany",
+                "TITLE": "{{name}} nie przyjął logowania",
+                "DESCRIPTION": "Dostawca wyłączył to konto albo nazwa użytkownika lub hasło już nie pasują. Sprawdź dane logowania lub zapytaj dostawcę, czy konto jest aktywne."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Zakłócenia",
+                "TITLE": "{{name}} zwrócił błąd",
+                "DESCRIPTION": "Źródło odpowiedziało, ale nie katalogiem, który IPTVnator potrafi odczytać. Spróbuj ponownie. Jeśli to się powtarza, sprawdź ustawienia źródła."
+            },
+            "UPDATE_LOGIN": "Zaktualizuj login",
+            "CHECK_AGAIN": "Sprawdź ponownie",
+            "SWITCH_SOURCE": "Zmień źródło",
+            "MORE": "Więcej działań",
+            "NEXT_TRY": "Następna próba za {{time}}",
+            "EXPIRED_ON": "Wygasło {{date}}"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nie znaleziono wyników",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "Włącz dźwięk zwiastuna",
             "PROGRESS_RESET": "Postęp zresetowany",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Ukryto z „Kontynuuj oglądanie”",
-            "AGE_RATING_UNKNOWN": "Wiek: brak danych",
             "AGE_RATING_PROVIDER": "Dostawca",
             "AGE_RATING_DESCRIPTION": "Klasyfikacja wiekowa: {{rating}}. Źródło: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Brak klasyfikacji dla {{country}}; wyświetlono {{fallback}}.",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "Odtwórz pokaz"
         },
         "SHELL": {
+            "RAIL_LABEL": "Pasek boczny aplikacji",
+            "RAIL_MAIN_NAVIGATION": "Nawigacja główna",
+            "RAIL_SOURCE_SECTIONS": "Sekcje źródła",
+            "RAIL_SOURCE_TOOLS": "Narzędzia źródła",
             "RAIL_DASHBOARD": "Pulpit",
             "RAIL_SOURCES": "Źródła",
             "RAIL_GLOBAL_FAVORITES": "Ulubione",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "Zaimportowano {{type}}: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Zatrzymaj synchronizację",
             "XTREAM_IMPORT_CANCELLING": "Zatrzymywanie synchronizacji...",
+            "CATALOG_SYNC_TITLE": "Synchronizacja katalogu",
+            "CATALOG_SYNC_STATUS": "Gotowe sekcje są już otwarte. Reszta ładuje się w tle.",
+            "CATALOG_SYNC_ARIA": "Synchronizacja katalogu: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "W kolejce",
+            "CATALOG_SYNC_DONE": "Gotowe",
+            "CATALOG_SYNC_LOADING": "Ładowanie…",
+            "CATALOG_SYNC_COUNT": "{{current}} z {{total}}",
+            "CATALOG_SYNC_BUTTON": "Synchronizacja katalogu",
+            "CATALOG_SYNC_UPDATED": "Zsynchronizowano: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Przeszukaj wszystkie źródła",
                 "GLOBAL_SEARCH_DESCRIPTION": "Otwórz wyszukiwanie globalne",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, aby zacząć zbierać ulubione z kanałów na żywo, filmów i seriali.",
             "NO_ITEMS_TITLE": "Brak ulubionych",
             "NO_ITEMS_BODY": "Dotknij ikony serca przy dowolnym kanale, filmie lub serialu, aby zapisać go tutaj.",
-            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych na tej liście odtwarzania",
-            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą je mieć. Przełącz na Wszystkie listy odtwarzania, aby je zobaczyć.",
+            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych w tym źródle",
+            "PLAYLIST_EMPTY_BODY": "Inne źródła mogą je mieć. Przełącz na Wszystkie źródła, aby je zobaczyć.",
             "UNKNOWN_CHANNEL": "Nieznany kanał",
             "ITEM_ACTIONS": "Więcej działań dla {{name}}"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, a historia oglądania pojawi się tutaj.",
             "NO_ITEMS_TITLE": "Jeszcze nic nie oglądano",
             "NO_ITEMS_BODY": "Zacznij oglądać cokolwiek ze swojej biblioteki, a pojawi się tutaj.",
-            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano na tej liście odtwarzania",
-            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą mieć historię. Przełącz na Wszystkie listy odtwarzania, aby ją zobaczyć."
+            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano w tym źródle",
+            "PLAYLIST_EMPTY_BODY": "Inne źródła mogą mieć historię. Przełącz na Wszystkie źródła, aby ją zobaczyć."
         },
         "SWITCHER": {
             "SEARCH": "Znajdź źródło…",

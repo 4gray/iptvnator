@@ -7,7 +7,7 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { SwUpdate } from '@angular/service-worker';
 import { PwaUpdateNotificationComponent } from './pwa-update-notification.component';
-import { PwaUpdateService } from './services/pwa-update.service';
+import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
 import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import {
@@ -19,7 +19,11 @@ import {
     AppUpdateNotificationPanelComponent,
     DISMISSED_APP_UPDATE_VERSION_KEY,
 } from './app-update-notification-panel.component';
-import { AppUpdateReleaseNotesDialogComponent } from './settings/app-update-release-notes-dialog.component';
+
+// The card imports the dialog on demand, so the spec does too.
+const { AppUpdateReleaseNotesDialogComponent } = await import(
+    '@iptvnator/workspace/release-notes/ui'
+);
 
 const availableStatus: ElectronBridgeAppUpdateStatus = {
     currentVersion: '0.22.0',

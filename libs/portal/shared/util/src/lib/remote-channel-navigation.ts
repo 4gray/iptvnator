@@ -1,4 +1,7 @@
-import { ElectronBridgeRemoteControlStatus } from '@iptvnator/shared/interfaces';
+import {
+    ElectronBridgeRemoteControlCommand,
+    ElectronBridgeRemoteControlStatus,
+} from '@iptvnator/shared/interfaces';
 
 export type RemoteChannelDirection = 'up' | 'down';
 
@@ -16,6 +19,46 @@ export const REMOTE_CONTROL_RESET_STATUS: ElectronBridgeRemoteControlStatus =
         isLiveView: false,
         supportsVolume: false,
     });
+
+/** The remote-control part of the Electron bridge a live surface uses. */
+export interface RemoteControlBridge {
+    onChannelChange?: (
+        callback: (data: { direction: RemoteChannelDirection }) => void
+    ) => () => void;
+    onRemoteControlCommand?: (
+        callback: (data: ElectronBridgeRemoteControlCommand) => void
+    ) => () => void;
+    updateRemoteControlStatus?: (
+        status: ElectronBridgeRemoteControlStatus
+    ) => void;
+}
+
+/**
+ * Subscribes a live surface to the remote's channel up/down and commands.
+ * The returned disconnect unsubscribes both and publishes the reset
+ * snapshot: leaving the live view would otherwise keep the last channel
+ * advertised as live on the remote forever. A missing bridge (browser,
+ * no remote support) connects nothing and disconnects as a no-op.
+ */
+export function connectRemoteControl(
+    bridge: RemoteControlBridge | undefined,
+    handlers: {
+        channelChange(direction: RemoteChannelDirection): void;
+        command(command: ElectronBridgeRemoteControlCommand): void;
+    }
+): () => void {
+    const offChannelChange = bridge?.onChannelChange?.(({ direction }) =>
+        handlers.channelChange(direction)
+    );
+    const offCommand = bridge?.onRemoteControlCommand?.((command) =>
+        handlers.command(command)
+    );
+    return () => {
+        if (typeof offChannelChange === 'function') offChannelChange();
+        if (typeof offCommand === 'function') offCommand();
+        bridge?.updateRemoteControlStatus?.(REMOTE_CONTROL_RESET_STATUS);
+    };
+}
 
 /**
  * Returns the adjacent item in the list for remote channel navigation.

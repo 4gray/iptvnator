@@ -24,9 +24,12 @@ import {
     type XtreamPendingRestoreState,
 } from '@iptvnator/shared/interfaces';
 import {
+    createLogger,
     measureRendererPerformancePhase,
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlist refresh');
 
 /** Identifies one confirmed run, so a reporter can scope its own state to it. */
 export interface XtreamRefreshRun {
@@ -343,7 +346,7 @@ export class XtreamRefreshFlowService {
             return true;
         } catch (error) {
             if (!isDbAbortError(error)) {
-                console.error('Error refreshing Xtream playlist:', error);
+                logger.error('Error refreshing Xtream playlist:', error);
                 // The storage page reports its own failure.
                 if (reimport) {
                     this.notifications.error(

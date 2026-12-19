@@ -39,11 +39,11 @@ import {
     CollectionScope,
     clearNavigationStateKeys,
     CollectionContentType,
-    isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
     queryParamSignal,
     UnifiedCollectionItem,
+    isLiveSidebarShortcut,
 } from '@iptvnator/portal/shared/util';
 import {
     CollectionMode,
@@ -352,13 +352,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     handleSidebarShortcut(event: KeyboardEvent): void {
         if (
             this.showSidebarToggle() &&
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured rail.
-            !this.hostElement.nativeElement.closest('[inert]')
+            isLiveSidebarShortcut(event, this.hostElement.nativeElement)
         ) {
             event.preventDefault();
             this.toggleSidebar();

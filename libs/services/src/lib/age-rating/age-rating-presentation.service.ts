@@ -1,7 +1,7 @@
 import { AGE_RATING_COUNTRY_CODES, normalizeAgeRatingCountry } from '@iptvnator/shared/interfaces/age-rating';
 import { computed, inject, Injectable } from '@angular/core';
 
-import { toTmdbLanguage } from '../tmdb/tmdb-config';
+import { toTmdbLanguage } from '@iptvnator/shared/tmdb';
 import { SettingsStore } from '../settings-store.service';
 
 interface RegionNames {

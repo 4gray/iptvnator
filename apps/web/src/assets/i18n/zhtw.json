@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "延後 {{minutes}} 分鐘",
         "CHIP_RESTART": "需重新啟動",
         "CHIP_EXPERIMENTAL": "實驗性",
+        "WEB_XTREAM_CATCHUP_TITLE": "網頁版回看",
+        "WEB_XTREAM_CATCHUP_HINT": "在此瀏覽器版本中播放 Xtream 存檔的過往節目。部分服務商可能無法開始播放。桌面應用程式一律支援回看。",
         "UPDATE_UP_TO_DATE": "已是最新",
         "UPDATE_AVAILABLE_CHIP": "有可用更新",
         "UNSAVED_CHANGES_ONE": "1 項未儲存的變更",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "播放進度",
             "PART_SEPARATE": "獨立",
             "PART_SHARED": "共用(同步已關閉)",
-            "HOUSEHOLD_NOTE": "播放清單、來源和設定由所有人共用。",
+            "HOUSEHOLD_NOTE": "來源和設定由所有人共用。",
             "KIDS_PARENTAL_NOTE": "如果此裝置還沒有 PIN,會在儲存第一個兒童個人檔案時設定家長監護 PIN。"
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "無法播放——此供應商未提供存檔。",
             "CATCHUP_FAILED": "無法開始播放此節目的回看",
             "SCHEDULE_ONLY_NOTICE": "僅提供節目表。此供應商提供節目歷史紀錄，但未提供 catch-up——無法播放過去的節目。",
+            "WEB_CATCHUP_OFF_NOTICE": "網頁版已關閉回看。此頻道有存檔：可在 設定 → EPG 中以實驗方式開啟回看。",
             "EMPTY_DAY_TITLE": "這一天沒有節目",
             "EMPTY_DAY_DESCRIPTION": "所選日期的節目表尚未送達。其他日期有資料。",
             "JUMP_TODAY": "前往今天",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "此篩選條件下沒有結果",
         "ACTOR_IN_LIBRARY": "已在您的媒體庫中",
         "ACTOR_SEARCH_IN_PORTAL": "在此來源中搜尋",
+        "ACTOR_SEARCH_EVERYWHERE": "在所有來源中搜尋",
         "ACTOR_BORN": "出生:",
         "ACTOR_DIED": "逝世",
         "DISCOVER_TITLE": "探索",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "瀏覽所有電影",
         "BROWSE_ALL_SERIES": "瀏覽所有影集",
         "BROWSE_ALL_LIVE": "瀏覽所有直播電視",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新集數 · {{when}}",
+            "NEW_SERIES": "新劇集 · {{when}}",
+            "EMPTY_TITLE": "目前沒有新內容",
+            "EMPTY_DESCRIPTION": "提供者新增此來源的電影、影集和頻道後，會立即顯示在這裡。",
+            "SUBTITLE": "最近 {{days}} 天",
+            "UPDATED_TODAY": "目錄更新於今天 {{time}}",
+            "UPDATED_YESTERDAY": "目錄更新於昨天 {{time}}",
+            "UPDATED": "目錄更新於{{when}}"
+        },
         "VIEW_IN_PORTAL": "在來源中檢視",
         "VIEW_IN_PORTAL_TOOLTIP": "在 {{name}} 中開啟",
         "STATUS_NOTICE": {
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "來源設定",
             "HOME": "首頁",
             "DELETE": "刪除"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "無訊號",
+                "TITLE": "{{name}} 沒有回應",
+                "DESCRIPTION": "來源沒有回應。可能暫時無法存取，或伺服器位址已變更。IPTVnator 會在背景繼續嘗試。"
+            },
+            "OFF_AIR": {
+                "PLATE": "停播",
+                "TITLE": "你的 {{name}} 訂閱已結束",
+                "DESCRIPTION": "供應商表示此帳戶已到期。請向供應商續訂，然後再次檢查。如果你收到了新的登入資訊，請更新登入。"
+            },
+            "SCRAMBLED": {
+                "PLATE": "已加密",
+                "TITLE": "{{name}} 拒絕了登入",
+                "DESCRIPTION": "供應商已停用此帳戶，或使用者名稱或密碼已不相符。請檢查登入資訊，或詢問供應商帳戶是否有效。"
+            },
+            "INTERFERENCE": {
+                "PLATE": "訊號干擾",
+                "TITLE": "{{name}} 傳回了錯誤",
+                "DESCRIPTION": "來源有回應，但傳回的不是 IPTVnator 能讀取的目錄。請重試。如果問題持續，請檢查來源設定。"
+            },
+            "UPDATE_LOGIN": "更新登入",
+            "CHECK_AGAIN": "再次檢查",
+            "SWITCH_SOURCE": "切換來源",
+            "MORE": "更多操作",
+            "NEXT_TRY": "{{time}} 後重試",
+            "EXPIRED_ON": "已於 {{date}} 到期"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "找不到結果",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "取消預告片靜音",
             "PROGRESS_RESET": "進度已重設",
             "HIDDEN_FROM_CONTINUE_WATCHING": "已從「繼續觀看」隱藏",
-            "AGE_RATING_UNKNOWN": "年齡分級：暫無資料",
             "AGE_RATING_PROVIDER": "供應商",
             "AGE_RATING_DESCRIPTION": "年齡分級：{{rating}}。來源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "沒有{{country}}的分級，顯示{{fallback}}的資料。",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "播放輪播"
         },
         "SHELL": {
+            "RAIL_LABEL": "應用程式側邊欄",
+            "RAIL_MAIN_NAVIGATION": "主導覽",
+            "RAIL_SOURCE_SECTIONS": "來源分區",
+            "RAIL_SOURCE_TOOLS": "來源工具",
             "RAIL_DASHBOARD": "儀表板",
             "RAIL_SOURCES": "來源",
             "RAIL_GLOBAL_FAVORITES": "我的最愛",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "已匯入 {{type}}：{{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "停止同步",
             "XTREAM_IMPORT_CANCELLING": "正在停止同步...",
+            "CATALOG_SYNC_TITLE": "正在同步目錄",
+            "CATALOG_SYNC_STATUS": "已就緒的分區已開啟，其餘內容在背景載入。",
+            "CATALOG_SYNC_ARIA": "目錄同步：{{percent}}%",
+            "CATALOG_SYNC_QUEUED": "排隊中",
+            "CATALOG_SYNC_DONE": "完成",
+            "CATALOG_SYNC_LOADING": "載入中…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "目錄同步",
+            "CATALOG_SYNC_UPDATED": "已同步：{{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜尋所有來源",
                 "GLOBAL_SEARCH_DESCRIPTION": "開啟全域搜尋",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "新增來源後，即可開始收集直播頻道、電影和影集中的收藏。",
             "NO_ITEMS_TITLE": "還沒有收藏",
             "NO_ITEMS_BODY": "點選任意頻道、電影或影集上的愛心圖示，即可儲存到這裡。",
-            "PLAYLIST_EMPTY_TITLE": "此播放清單中沒有收藏",
-            "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有。切換到「所有播放清單」即可查看。",
+            "PLAYLIST_EMPTY_TITLE": "此來源中沒有收藏",
+            "PLAYLIST_EMPTY_BODY": "其他來源中可能有。切換到「所有來源」即可查看。",
             "UNKNOWN_CHANNEL": "未知",
             "ITEM_ACTIONS": "{{name}} 的更多動作"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "新增來源後，您的觀看歷史會顯示在這裡。",
             "NO_ITEMS_TITLE": "還沒有觀看記錄",
             "NO_ITEMS_BODY": "開始觀看媒體庫中的任意內容後，它會顯示在這裡。",
-            "PLAYLIST_EMPTY_TITLE": "此播放清單中還沒有觀看紀錄",
-            "PLAYLIST_EMPTY_BODY": "其他播放清單中可能有紀錄。切換到「所有播放清單」即可查看。"
+            "PLAYLIST_EMPTY_TITLE": "此來源中還沒有觀看紀錄",
+            "PLAYLIST_EMPTY_BODY": "其他來源中可能有紀錄。切換到「所有來源」即可查看。"
         },
         "SWITCHER": {
             "SEARCH": "尋找來源…",

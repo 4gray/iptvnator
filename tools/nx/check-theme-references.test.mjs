@@ -133,7 +133,7 @@ test('reports prefers-color-scheme in app styles, outside the settings resolver'
     );
     assert.deepEqual(
         findColorSchemeQueries(
-            'apps/web/src/app/services/settings.service.ts',
+            'libs/workspace/runtime/data-access/src/lib/settings.service.ts',
             "window.matchMedia('(prefers-color-scheme: dark)')"
         ),
         []

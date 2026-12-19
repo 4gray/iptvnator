@@ -1,0 +1,82 @@
+---
+import { channelById } from '../lib/channels';
+
+/**
+ * One home page section as a channel: its number and name, the claim, and the
+ * app running off the edge of the page. `side` is the edge the picture leaves by.
+ */
+interface Props {
+  id: string;
+  side?: 'left' | 'right';
+  links: { label: string; href: string }[];
+}
+
+const { id, side = 'right', links } = Astro.props;
+const channel = channelById(id);
+---
+
+<section id={id} class="relative overflow-hidden py-14 sm:py-20" style={`--ch:${channel.color}`} aria-labelledby={`${id}-title`}>
+  <div class:list={['band grid items-center gap-y-9 lg:gap-x-16', side === 'left' && 'is-left']}>
+    <div class="copy px-5 sm:px-8">
+      <p class="flex items-center gap-4">
+        <span class="channel-digit text-7xl" aria-hidden="true">{channel.number}</span>
+        <span class="text-lg font-semibold text-surface-100">{channel.name}</span>
+      </p>
+      <h2 id={`${id}-title`} class="mt-5 font-display text-4xl font-extrabold text-surface-50 sm:text-5xl lg:text-6xl">{channel.title}</h2>
+      <p class="mt-5 max-w-[52ch] text-lg leading-relaxed text-surface-200">{channel.text}</p>
+      <slot />
+      <ul class="mt-5 flex flex-wrap gap-x-7">
+        {links.map((link) => <li><a href={link.href} class="text-link inline-flex min-h-11 items-center text-base">{link.label}</a></li>)}
+      </ul>
+    </div>
+    <div class="screen relative">
+      <div class="glow" aria-hidden="true"></div>
+      <img
+        src={channel.image.src}
+        alt={channel.image.alt}
+        width={channel.image.width}
+        height={channel.image.height}
+        class="relative h-auto w-full"
+        loading="lazy"
+        decoding="async"
+      />
+    </div>
+  </div>
+</section>
+
+<style>
+  .screen img {
+    border-radius: 12px 0 0 12px;
+  }
+  .glow {
+    position: absolute;
+    inset: -18%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--ch) 26%, transparent), transparent);
+  }
+  @media (min-width: 1024px) {
+    .band {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    /* Keep the copy on the page's own left or right margin while the picture bleeds. */
+    .copy {
+      padding-left: max(2rem, calc((100vw - 80rem) / 2 + 2rem));
+      padding-right: 0;
+    }
+    .is-left {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+    .is-left .copy {
+      order: 2;
+      padding-left: 0;
+      padding-right: max(2rem, calc((100vw - 80rem) / 2 + 2rem));
+    }
+    .is-left .screen img {
+      border-radius: 0 12px 12px 0;
+    }
+  }
+  @media (max-width: 1023px) {
+    .screen {
+      margin-left: 1.25rem;
+    }
+  }
+</style>

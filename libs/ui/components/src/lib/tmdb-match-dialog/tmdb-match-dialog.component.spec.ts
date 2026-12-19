@@ -1,4 +1,4 @@
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -10,7 +10,7 @@ import {
     type TmdbMatchChoice,
     type TmdbMatchContext,
     type TmdbSearchResult,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { TmdbMatchDialogComponent } from './tmdb-match-dialog.component';
 
 describe('TmdbMatchDialogComponent', () => {

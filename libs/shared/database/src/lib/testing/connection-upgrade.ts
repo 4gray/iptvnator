@@ -188,7 +188,7 @@ async function main() {
     );
     const warnings: unknown[][] = [];
     console.warn = (...args) => warnings.push(args);
-    console.log = () => undefined;
+    console.log = console.info = () => undefined;
     const databasePath = getDatabasePath();
     const execBatches = requireSingleStatementExec();
 

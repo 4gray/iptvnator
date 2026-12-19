@@ -1144,7 +1144,7 @@ test('Windows CI packages embedded MPV from a staged x64 runtime', () => {
     );
     assert.match(
         windowsRuntimeRefreshWorkflow,
-        /actions\/setup-node@820762786026740c76f36085b0efc47a31fe5020/
+        /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/
     );
     assert.doesNotMatch(
         windowsRuntimeRefreshWorkflow,

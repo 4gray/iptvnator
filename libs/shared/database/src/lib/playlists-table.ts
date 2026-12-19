@@ -1,4 +1,7 @@
 import type Database from 'better-sqlite3';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB');
 
 /**
  * The playlists table's columns in creation order. `payload` (an M3U
@@ -107,8 +110,8 @@ export function ensurePlaylistsPayloadLast(sqliteDb: Database.Database): void {
     const canonical = PLAYLISTS_COLUMNS.map(([name]) => name);
     const missing = canonical.filter((name) => !names.includes(name));
     if (missing.length > 0) {
-        console.warn(
-            `[DB] playlists rebuild skipped, columns missing: ${missing.join(', ')}`
+        logger.warn(
+            `playlists rebuild skipped, columns missing: ${missing.join(', ')}`
         );
         return;
     }
@@ -160,11 +163,9 @@ export function ensurePlaylistsPayloadLast(sqliteDb: Database.Database): void {
             }
         });
         rebuild();
-        console.log(
-            '[DB] Rebuilt playlists table with payload as its last column'
-        );
+        logger.info('Rebuilt playlists table with payload as its last column');
     } catch (error) {
-        console.warn('[DB] playlists payload-last rebuild failed:', error);
+        logger.warn('playlists payload-last rebuild failed:', error);
     } finally {
         sqliteDb.pragma('foreign_keys = ON');
     }

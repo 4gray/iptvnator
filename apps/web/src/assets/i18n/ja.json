@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} 分遅らせる",
         "CHIP_RESTART": "再起動",
         "CHIP_EXPERIMENTAL": "試験的",
+        "WEB_XTREAM_CATCHUP_TITLE": "Web 版でのキャッチアップ",
+        "WEB_XTREAM_CATCHUP_HINT": "このブラウザー版で Xtream アーカイブの過去番組を再生します。プロバイダーによっては再生が始まらない場合があります。デスクトップアプリでは常にキャッチアップを利用できます。",
         "UPDATE_UP_TO_DATE": "最新",
         "UPDATE_AVAILABLE_CHIP": "アップデートあり",
         "UNSAVED_CHANGES_ONE": "未保存の変更: 1件",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "再生の進行状況",
             "PART_SEPARATE": "分離",
             "PART_SHARED": "共有(同期オフ)",
-            "HOUSEHOLD_NOTE": "プレイリスト、ソース、設定は全員で共有されます。",
+            "HOUSEHOLD_NOTE": "ソースと設定は全員で共有されます。",
             "KIDS_PARENTAL_NOTE": "この端末にPINがない場合、最初のキッズプロフィールを保存するときにペアレンタルロックのPINを設定します。"
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "再生できません — このプロバイダーはアーカイブを提供していません。",
             "CATCHUP_FAILED": "この番組のアーカイブ再生を開始できませんでした",
             "SCHEDULE_ONLY_NOTICE": "番組表のみです。このプロバイダーは番組履歴を提供しますが catch-up には対応していないため、過去の番組は再生できません。",
+            "WEB_CATCHUP_OFF_NOTICE": "Web 版ではキャッチアップがオフです。このチャンネルにはアーカイブがあります。設定 → EPG で試験的にオンにできます。",
             "EMPTY_DAY_TITLE": "この日の番組はありません",
             "EMPTY_DAY_DESCRIPTION": "選択した日の番組表はまだ届いていません。他の日にはデータがあります。",
             "JUMP_TODAY": "今日へ移動",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "このフィルターに一致するものはありません",
         "ACTOR_IN_LIBRARY": "ライブラリにあり",
         "ACTOR_SEARCH_IN_PORTAL": "このソース内を検索",
+        "ACTOR_SEARCH_EVERYWHERE": "すべてのソースで検索",
         "ACTOR_BORN": "生年月日",
         "ACTOR_DIED": "死去",
         "DISCOVER_TITLE": "発見",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "すべての映画を表示",
         "BROWSE_ALL_SERIES": "すべてのシリーズを表示",
         "BROWSE_ALL_LIVE": "すべてのライブTVを表示",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新しいエピソード · {{when}}",
+            "NEW_SERIES": "新しいシリーズ · {{when}}",
+            "EMPTY_TITLE": "まだ新着はありません",
+            "EMPTY_DESCRIPTION": "このソースの新しい映画、シリーズ、チャンネルは、プロバイダーが追加するとここに表示されます。",
+            "SUBTITLE": "過去{{days}}日間",
+            "UPDATED_TODAY": "カタログ更新: 今日 {{time}}",
+            "UPDATED_YESTERDAY": "カタログ更新: 昨日 {{time}}",
+            "UPDATED": "カタログ更新: {{when}}"
+        },
         "VIEW_IN_PORTAL": "ソースで表示",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}}で開く",
         "STATUS_NOTICE": {
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "ソース設定",
             "HOME": "ホーム",
             "DELETE": "削除"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "信号なし",
+                "TITLE": "{{name}} から応答がありません",
+                "DESCRIPTION": "ソースから応答がありません。一時的に停止しているか、サーバーのアドレスが変わった可能性があります。IPTVnator はバックグラウンドで再試行を続けます。"
+            },
+            "OFF_AIR": {
+                "PLATE": "放送休止",
+                "TITLE": "{{name}} のサブスクリプションが終了しました",
+                "DESCRIPTION": "プロバイダーによると、このアカウントは期限切れです。プロバイダーで更新してから、もう一度確認してください。新しいログイン情報を受け取った場合は、ログインを更新してください。"
+            },
+            "SCRAMBLED": {
+                "PLATE": "スクランブル",
+                "TITLE": "{{name}} がログインを受け付けませんでした",
+                "DESCRIPTION": "プロバイダーがこのアカウントを無効にしたか、ユーザー名またはパスワードが一致しなくなりました。ログインを確認するか、アカウントが有効かプロバイダーに問い合わせてください。"
+            },
+            "INTERFERENCE": {
+                "PLATE": "受信障害",
+                "TITLE": "{{name}} がエラーを返しました",
+                "DESCRIPTION": "ソースは応答しましたが、IPTVnator が読み取れるカタログではありませんでした。もう一度お試しください。繰り返し発生する場合は、ソースの設定を確認してください。"
+            },
+            "UPDATE_LOGIN": "ログインを更新",
+            "CHECK_AGAIN": "再確認",
+            "SWITCH_SOURCE": "ソースを切り替え",
+            "MORE": "その他の操作",
+            "NEXT_TRY": "{{time}} 後に再試行",
+            "EXPIRED_ON": "{{date}} に期限切れ"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "結果が見つかりません",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "予告編の音を出す",
             "PROGRESS_RESET": "再生位置をリセットしました",
             "HIDDEN_FROM_CONTINUE_WATCHING": "「続きを見る」から隠しました",
-            "AGE_RATING_UNKNOWN": "年齢区分：データなし",
             "AGE_RATING_PROVIDER": "プロバイダー",
             "AGE_RATING_DESCRIPTION": "年齢区分：{{rating}}。情報源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}}の区分がないため、{{fallback}}の情報を表示しています。",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "スライドショーを再生"
         },
         "SHELL": {
+            "RAIL_LABEL": "アプリのサイドバー",
+            "RAIL_MAIN_NAVIGATION": "メインナビゲーション",
+            "RAIL_SOURCE_SECTIONS": "ソースのセクション",
+            "RAIL_SOURCE_TOOLS": "ソースのツール",
             "RAIL_DASHBOARD": "ダッシュボード",
             "RAIL_SOURCES": "ソース",
             "RAIL_GLOBAL_FAVORITES": "お気に入り",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}}インポート済み：{{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "同期を停止",
             "XTREAM_IMPORT_CANCELLING": "同期を停止中...",
+            "CATALOG_SYNC_TITLE": "カタログを同期中",
+            "CATALOG_SYNC_STATUS": "準備できたセクションは開いています。残りはバックグラウンドで読み込まれます。",
+            "CATALOG_SYNC_ARIA": "カタログの同期: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "待機中",
+            "CATALOG_SYNC_DONE": "完了",
+            "CATALOG_SYNC_LOADING": "読み込み中…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "カタログの同期",
+            "CATALOG_SYNC_UPDATED": "同期日時: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "すべてのソースを検索",
                 "GLOBAL_SEARCH_DESCRIPTION": "グローバル検索を開く",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、ライブチャンネル、映画、シリーズのお気に入りを集め始められます。",
             "NO_ITEMS_TITLE": "お気に入りはまだありません",
             "NO_ITEMS_BODY": "チャンネル、映画、シリーズのハートアイコンをタップすると、ここに保存できます。",
-            "PLAYLIST_EMPTY_TITLE": "このプレイリストにお気に入りはありません",
-            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストにあるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。",
+            "PLAYLIST_EMPTY_TITLE": "このソースにお気に入りはありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのソースにあるかもしれません。「すべてのソース」に切り替えて確認してください。",
             "UNKNOWN_CHANNEL": "不明なチャンネル",
             "ITEM_ACTIONS": "{{name}} のその他の操作"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、視聴履歴がここに表示されます。",
             "NO_ITEMS_TITLE": "視聴履歴はまだありません",
             "NO_ITEMS_BODY": "ライブラリ内のコンテンツを視聴し始めると、ここに表示されます。",
-            "PLAYLIST_EMPTY_TITLE": "このプレイリストの視聴履歴はありません",
-            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストに履歴があるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。"
+            "PLAYLIST_EMPTY_TITLE": "このソースの視聴履歴はありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのソースに履歴があるかもしれません。「すべてのソース」に切り替えて確認してください。"
         },
         "SWITCHER": {
             "SEARCH": "ソースを検索…",

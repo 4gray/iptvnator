@@ -229,6 +229,28 @@ describe('GlobalFavoritesListComponent', () => {
         return { alpha, beta, view };
     }
 
+    it('nests the empty state under the folder heading only when folders exist', () => {
+        const emptyTitle = () =>
+            (
+                fixture.nativeElement.querySelector(
+                    '.app-state-view__title'
+                ) as HTMLElement
+            ).tagName;
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H2');
+
+        const { view } = setupFolderList();
+        Object.assign(view, { hasFolderAssignments: () => false });
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H3');
+
+        view.folders.set([]);
+        fixture.detectChanges();
+        expect(emptyTitle()).toBe('H2');
+    });
+
     it('selects only fileable rows without changing playback, then returns to normal activation', () => {
         const { alpha, beta, view } = setupFolderList();
         const { channelSelected, playbackRequested } =

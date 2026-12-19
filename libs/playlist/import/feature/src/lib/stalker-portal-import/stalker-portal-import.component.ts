@@ -54,6 +54,9 @@ import {
 import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('StalkerImport');
 
 /**
  * A MAC and the device IDs that belong to exactly it. Kept together because
@@ -492,10 +495,7 @@ export class StalkerPortalImportComponent {
                     );
                 }
             } else if (discovery.status === 'auth-rejected') {
-                console.error(
-                    '[StalkerImport] Authentication failed:',
-                    discovery.error
-                );
+                logger.error('Authentication failed:', discovery.error);
                 // The portal explains its own refusals — a demanded login, a
                 // rejected one, a device conflict — so relay those words
                 // instead of the generic "check URL and MAC".

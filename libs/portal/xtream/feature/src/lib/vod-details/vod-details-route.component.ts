@@ -40,11 +40,8 @@ import {
     type PlaybackFallbackRequest,
     PortalInlinePlayerComponent,
 } from '@iptvnator/ui/playback';
-import {
-    DownloadsService,
-    SettingsStore,
-    type TmdbMatchContext,
-} from '@iptvnator/services';
+import { DownloadsService, SettingsStore } from '@iptvnator/services';
+import { type TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import {
     getXtreamVodInfo,
     normalizeXtreamVod,

@@ -10,39 +10,41 @@
  */
 
 import { ipcMain } from 'electron';
-import {
-    ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
-    ANNOUNCE_PLAYLIST_OPEN_LISTENER,
-    OPEN_FILE,
-} from '@iptvnator/shared/interfaces';
+import { OPEN_FILE } from '@iptvnator/shared/interfaces';
 import { playlistOpenRequests } from '../services/playlist-open-request';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 export default class PlaylistOpenEvents {
     static bootstrapPlaylistOpenEvents(): Electron.IpcMain {
-        ipcMain.handle(
-            ACKNOWLEDGE_PLAYLIST_OPEN_REQUEST,
+        handleBridgeInvoke(
+            ipcMain,
+            'acknowledgePlaylistOpenRequest',
             (_event, requestId: string): void => {
                 playlistOpenRequests.acknowledge(requestId);
             }
         );
 
-        ipcMain.handle(ANNOUNCE_PLAYLIST_OPEN_LISTENER, (event): void => {
-            playlistOpenRequests.setDelivery((request) => {
-                if (event.sender.isDestroyed()) {
-                    return false;
-                }
+        handleBridgeInvoke(
+            ipcMain,
+            'announcePlaylistOpenListener',
+            (event): void => {
+                playlistOpenRequests.setDelivery((request) => {
+                    if (event.sender.isDestroyed()) {
+                        return false;
+                    }
 
-                try {
-                    event.sender.send(OPEN_FILE, request);
-                } catch {
-                    // The WebContents went away between the check and the
-                    // send; keep the request for the next renderer.
-                    return false;
-                }
+                    try {
+                        event.sender.send(OPEN_FILE, request);
+                    } catch {
+                        // The WebContents went away between the check and the
+                        // send; keep the request for the next renderer.
+                        return false;
+                    }
 
-                return true;
-            });
-        });
+                    return true;
+                });
+            }
+        );
 
         return ipcMain;
     }

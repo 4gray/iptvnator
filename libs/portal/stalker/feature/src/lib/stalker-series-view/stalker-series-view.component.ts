@@ -100,10 +100,12 @@ import {
     CrossPortalSimilarService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
-    TmdbEnrichmentService,
-    type TmdbMatchContext,
     injectTranslationTick,
 } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    type TmdbMatchContext,
+} from '@iptvnator/shared/tmdb-runtime';
 import { StalkerSeriesTmdbSeasonsService } from './stalker-series-tmdb-seasons.service';
 import { StalkerSeriesHeroPresenter } from './stalker-series-hero.presenter';
 import { StalkerSeriesLaunchQueue } from './stalker-series-launch-queue';

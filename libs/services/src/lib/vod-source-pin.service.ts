@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import type { VodSourcePin } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
+
+const logger = createLogger('VOD sources');
 
 /**
  * Persistence for the per-movie pinned source ("play this film from here").
@@ -33,7 +35,7 @@ export class VodSourcePinService {
         try {
             return await window.electron.dbGetVodSourcePin(matchKeys);
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Reading the pinned VOD source failed:',
                 redactSensitiveData(error)
             );
@@ -59,7 +61,7 @@ export class VodSourcePinService {
                 );
             return result?.success === true;
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Clearing pinned VOD sources failed:',
                 redactSensitiveData(error)
             );
@@ -75,7 +77,7 @@ export class VodSourcePinService {
         try {
             return await this.readForPlaylist(playlistId);
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Listing pinned VOD sources failed:',
                 redactSensitiveData(error)
             );
@@ -131,7 +133,7 @@ export class VodSourcePinService {
             );
             return result?.success === true;
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Pinning the VOD source failed:',
                 redactSensitiveData(error)
             );
@@ -162,7 +164,7 @@ export class VodSourcePinService {
             );
             return result?.success === true;
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Replacing pinned VOD sources failed:',
                 redactSensitiveData(error)
             );
@@ -181,7 +183,7 @@ export class VodSourcePinService {
             const result = await window.electron.dbClearVodSourcePin(matchKeys);
             return result?.success === true;
         } catch (error) {
-            console.warn(
+            logger.warn(
                 'Unpinning the VOD source failed:',
                 redactSensitiveData(error)
             );

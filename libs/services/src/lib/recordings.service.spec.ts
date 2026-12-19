@@ -1,3 +1,4 @@
+import { redactSensitiveData } from '@iptvnator/shared/logging';
 import {
     EnvironmentInjector,
     Injector,
@@ -111,8 +112,7 @@ describe('RecordingsService', () => {
         return service;
     }
 
-    const flush = () =>
-        new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
     it('never touches the bridge when recordings are unavailable', async () => {
         const electron: RecordingsElectronStub = {
@@ -238,8 +238,9 @@ describe('RecordingsService', () => {
         expect(service.hasAuthoritativeRecordingList()).toBe(false);
         expect(service.hasLoadedRecordings()).toBe(true);
         expect(console.error).toHaveBeenCalledWith(
-            '[RecordingsService] Error loading recordings:',
-            error
+            '[RecordingsService]',
+            'Error loading recordings:',
+            redactSensitiveData(error)
         );
     });
 
@@ -259,12 +260,12 @@ describe('RecordingsService', () => {
         await expect(
             service.updatePrograms('/recordings/1.ts', [])
         ).resolves.toEqual(unavailable);
-        await expect(
-            service.revealFile('/recordings/1.ts')
-        ).resolves.toEqual(unavailable);
-        await expect(
-            service.playFile('/recordings/1.ts')
-        ).resolves.toEqual(unavailable);
+        await expect(service.revealFile('/recordings/1.ts')).resolves.toEqual(
+            unavailable
+        );
+        await expect(service.playFile('/recordings/1.ts')).resolves.toEqual(
+            unavailable
+        );
         expect(electron.recordingsGetList).not.toHaveBeenCalled();
     });
 
@@ -276,10 +277,7 @@ describe('RecordingsService', () => {
             recordingsRemove: jest.fn(async () => ({ success: true })),
         };
         testWindow.electron = electron;
-        const service = createService([
-            createRecording(1),
-            createRecording(2),
-        ]);
+        const service = createService([createRecording(1), createRecording(2)]);
 
         await expect(service.stopRecording(1)).resolves.toEqual({
             success: true,
@@ -320,8 +318,9 @@ describe('RecordingsService', () => {
             success: false,
         });
         expect(console.error).toHaveBeenCalledWith(
-            '[RecordingsService] Error (stop):',
-            error
+            '[RecordingsService]',
+            'Error (stop):',
+            redactSensitiveData(error)
         );
     });
 

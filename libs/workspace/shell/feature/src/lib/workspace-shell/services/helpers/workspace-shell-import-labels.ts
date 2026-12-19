@@ -1,3 +1,4 @@
+import { normalizeDateLocale } from '@iptvnator/pipes';
 import type { XtreamImportPhaseTone } from './workspace-shell-constants';
 import type { TranslateFn } from './workspace-shell-search-labels';
 
@@ -165,6 +166,8 @@ export function formatLocalizedNumber(
     currentLang: string | null | undefined,
     defaultLang: string | null | undefined
 ): string {
-    const locale = currentLang || defaultLang || 'en';
+    // App language codes are not all BCP 47 tags (`zhtw`), and `Intl`
+    // throws on those.
+    const locale = normalizeDateLocale(currentLang || defaultLang);
     return new Intl.NumberFormat(locale).format(value);
 }

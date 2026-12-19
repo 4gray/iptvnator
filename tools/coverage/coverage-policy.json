@@ -97,6 +97,27 @@
                 "e2eTags": ["@m3u", "@persistence", "@settings"]
             },
             {
+                "name": "shared-server-storage",
+                "root": "libs/shared/server-storage",
+                "sourceRoot": "libs/shared/server-storage/src",
+                "validationCommand": "pnpm nx test shared-server-storage",
+                "e2eTags": ["@self-hosted"]
+            },
+            {
+                "name": "shared-sync",
+                "root": "libs/shared/sync",
+                "sourceRoot": "libs/shared/sync/src",
+                "validationCommand": "pnpm nx test shared-sync",
+                "e2eTags": ["@persistence", "@self-hosted"]
+            },
+            {
+                "name": "shared-tmdb-runtime",
+                "root": "libs/shared/tmdb-runtime",
+                "sourceRoot": "libs/shared/tmdb-runtime/src",
+                "validationCommand": "pnpm nx test shared-tmdb-runtime",
+                "e2eTags": ["@tmdb"]
+            },
+            {
                 "name": "epg-data-access",
                 "root": "libs/epg/data-access",
                 "sourceRoot": "libs/epg/data-access/src",
@@ -272,6 +293,13 @@
                 "e2eTags": ["@mobile", "@electron"]
             },
             {
+                "name": "ui-motion",
+                "root": "libs/ui/motion",
+                "sourceRoot": "libs/ui/motion/src",
+                "validationCommand": "pnpm nx test ui-motion",
+                "e2eTags": ["@a11y"]
+            },
+            {
                 "name": "ui-state",
                 "root": "libs/ui/state",
                 "sourceRoot": "libs/ui/state/src",
@@ -305,6 +333,41 @@
                 "sourceRoot": "libs/workspace/dashboard/data-access/src",
                 "validationCommand": "pnpm nx test workspace-dashboard-data-access",
                 "e2eTags": ["@dashboard", "@persistence"]
+            },
+            {
+                "name": "workspace-runtime-data-access",
+                "root": "libs/workspace/runtime/data-access",
+                "sourceRoot": "libs/workspace/runtime/data-access/src",
+                "validationCommand": "pnpm nx test workspace-runtime-data-access",
+                "e2eTags": ["@settings", "@persistence", "@pwa"]
+            },
+            {
+                "name": "workspace-settings-feature",
+                "root": "libs/workspace/settings/feature",
+                "sourceRoot": "libs/workspace/settings/feature/src",
+                "validationCommand": "pnpm nx test workspace-settings-feature",
+                "e2eTags": ["@settings", "@persistence"]
+            },
+            {
+                "name": "workspace-profiles-ui",
+                "root": "libs/workspace/profiles/ui",
+                "sourceRoot": "libs/workspace/profiles/ui/src",
+                "validationCommand": "pnpm nx test workspace-profiles-ui",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-profiles-util",
+                "root": "libs/workspace/profiles/util",
+                "sourceRoot": "libs/workspace/profiles/util/src",
+                "validationCommand": "pnpm nx test workspace-profiles-util",
+                "e2eTags": ["@settings", "@pwa"]
+            },
+            {
+                "name": "workspace-release-notes-ui",
+                "root": "libs/workspace/release-notes/ui",
+                "sourceRoot": "libs/workspace/release-notes/ui/src",
+                "validationCommand": "pnpm nx test workspace-release-notes-ui",
+                "e2eTags": ["@settings"]
             },
             {
                 "name": "workspace-dashboard-feature",

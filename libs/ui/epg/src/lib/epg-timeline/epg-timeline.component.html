@@ -12,12 +12,17 @@
             class="epg-timeline__collapse"
             (click)="toggleCollapsed()"
             [attr.aria-expanded]="!collapsed()"
-            [attr.aria-label]="
-                (collapsed() ? 'EPG.EXPAND_PANEL' : 'EPG.COLLAPSE_PANEL')
-                    | translate
-            "
         >
-            <span class="epg-timeline__collapse-icon">
+            <!-- The icon names the action and the text beside it stays in the
+                 button's name, so voice control can use what it shows. -->
+            <span
+                class="epg-timeline__collapse-icon"
+                role="img"
+                [attr.aria-label]="
+                    (collapsed() ? 'EPG.EXPAND_PANEL' : 'EPG.COLLAPSE_PANEL')
+                        | translate
+                "
+            >
                 <mat-icon>keyboard_arrow_down</mat-icon>
             </span>
             <span class="epg-timeline__heading">
@@ -116,7 +121,7 @@
                 }
                 @if (state === 'ribbon' && !archivePlaybackAvailable()) {
                     <!-- the provider has history but no catch-up -->
-                    <app-epg-schedule-notice />
+                    <app-epg-schedule-notice [textKey]="archiveNoticeKey()" />
                 }
                 @if (showRibbonControls()) {
                     @if (guideAvailable()) {

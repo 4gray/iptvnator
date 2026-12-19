@@ -1,4 +1,5 @@
 import { isLegacyRailChevronBlur } from '@iptvnator/ui/components';
+import { LiveChannelCardComponent } from '@iptvnator/portal/shared/ui';
 import type { XtreamFavoriteCatalogStatus } from '@iptvnator/shared/interfaces';
 import {
     AfterViewInit,
@@ -24,6 +25,7 @@ import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 
 export interface DashboardRailAction {
@@ -131,6 +133,7 @@ export interface DashboardRailImageFailure {
 @Component({
     selector: 'lib-dashboard-rail',
     imports: [
+        LiveChannelCardComponent,
         MatButtonModule,
         MatDividerModule,
         MatIcon,
@@ -396,7 +399,7 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         const el = this.track().nativeElement;
         el.scrollBy({
             left: direction * el.clientWidth * 0.85,
-            behavior: 'smooth',
+            behavior: smoothScrollBehavior(),
         });
     }
 

@@ -13,6 +13,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { Params, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 /**
  * Reusable horizontal-rail chrome: label + count badge + "see all" link,
@@ -84,7 +85,7 @@ export class ContentRailShellComponent implements AfterViewInit, OnDestroy {
         const el = this.track().nativeElement;
         el.scrollBy({
             left: direction * el.clientWidth * 0.85,
-            behavior: 'smooth',
+            behavior: smoothScrollBehavior(),
         });
     }
 

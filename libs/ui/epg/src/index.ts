@@ -6,6 +6,7 @@ export * from './lib/epg-list-view/epg-list-view-row/epg-list-view-row.component
 export * from './lib/epg-list-view/epg-list-view.utils';
 export * from './lib/epg-date';
 export * from './lib/epg-timeline/epg-timeline.component';
+export * from './lib/live-epg-panel/live-epg-panel.component';
 export * from './lib/epg-timeline/epg-timeline-empty-state.component';
 export * from './lib/epg-timeline/epg-timeline-track.component';
 export * from './lib/epg-timeline/epg-timeline.utils';

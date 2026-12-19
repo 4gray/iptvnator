@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { TmdbRuntimeService } from '@iptvnator/services';
+import { TmdbRuntimeService } from '@iptvnator/shared/tmdb-runtime';
 import {
     VIEW_IN_PORTAL_HANDOFF,
     type ViewInPortalHandoff,

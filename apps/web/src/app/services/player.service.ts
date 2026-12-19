@@ -13,7 +13,10 @@ import {
 import type { ExternalPlayerName } from '@iptvnator/shared/interfaces';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
-import { SettingsStore } from './settings-store.service';
+import { SettingsStore } from '@iptvnator/workspace/runtime/data-access';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Player');
 
 @Injectable({
     providedIn: 'root',
@@ -106,7 +109,7 @@ export class PlayerService {
             )
             .catch((error: unknown) => {
                 // Informational only: playback is already starting.
-                console.error(
+                logger.error(
                     'Could not load the external player info dialog:',
                     error
                 );

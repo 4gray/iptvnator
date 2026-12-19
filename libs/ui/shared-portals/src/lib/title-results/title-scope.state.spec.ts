@@ -148,12 +148,29 @@ describe('createTitleScopeState', () => {
             7,
             70,
         ]);
-        // No global hit: the current portal's search
+        // No local hit: the global search, which also asks Stalker portals
+        state.openItem(fargo);
+        expect(navigate).toHaveBeenLastCalledWith(['/workspace/search'], {
+            queryParams: { q: 'Fargo TV' },
+        });
+
+        // Back in this portal the same title opens the portal's own search
+        state.onScopeChanged('portal');
         state.openItem(fargo);
         expect(navigate).toHaveBeenLastCalledWith(
             ['/workspace', 'stalker', 'pl-1', 'search'],
             { queryParams: { q: 'Fargo TV' } }
         );
+    });
+
+    it('sends every first name before any alternate name', async () => {
+        // The match service caps a call: alternates must be what it cuts
+        titles.set([fargo, heat]);
+        const state = create();
+        state.onScopeChanged('global');
+        await Promise.resolve();
+
+        expect(matchTitles).toHaveBeenCalledWith(['Fargo TV', 'Heat', 'Fargo']);
     });
 
     it('drops matches that arrive for an older subject', async () => {

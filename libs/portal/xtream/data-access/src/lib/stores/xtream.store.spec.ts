@@ -8,9 +8,9 @@ import {
     PlaylistsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
     XtreamPendingRestoreService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PORTAL_PLAYER } from '@iptvnator/portal/shared/util';
 import {
     PlaybackPositionData,

@@ -494,6 +494,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} Minuten später",
         "CHIP_RESTART": "Neustart",
         "CHIP_EXPERIMENTAL": "Experimentell",
+        "WEB_XTREAM_CATCHUP_TITLE": "Catch-up in der Web-Version",
+        "WEB_XTREAM_CATCHUP_HINT": "Vergangene Sendungen aus dem Xtream-Archiv in dieser Browser-Version abspielen. Die Wiedergabe startet nicht bei jedem Anbieter. Die Desktop-App unterstützt Catch-up immer.",
         "UPDATE_UP_TO_DATE": "Aktuell",
         "UPDATE_AVAILABLE_CHIP": "Update verfügbar",
         "UNSAVED_CHANGES_ONE": "1 ungespeicherte Änderung",
@@ -932,7 +934,7 @@
             "PART_ACTIVITY": "Wiedergabefortschritt",
             "PART_SEPARATE": "Getrennt",
             "PART_SHARED": "Gemeinsam (Synchronisierung aus)",
-            "HOUSEHOLD_NOTE": "Playlists, Quellen und Einstellungen teilen sich alle.",
+            "HOUSEHOLD_NOTE": "Quellen und Einstellungen teilen sich alle.",
             "KIDS_PARENTAL_NOTE": "Eine PIN für die Kindersicherung wird beim Speichern des ersten Kinderprofils festgelegt, falls dieses Gerät noch keine hat."
         },
         "STORAGE": {
@@ -1477,6 +1479,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Wiedergabe nicht verfügbar – dieser Anbieter stellt kein Archiv bereit.",
             "CATCHUP_FAILED": "Archivwiedergabe für diese Sendung konnte nicht gestartet werden",
             "SCHEDULE_ONLY_NOTICE": "Nur Programm. Dieser Anbieter stellt den Programmverlauf bereit, aber kein Catchup – vergangene Sendungen können nicht abgespielt werden.",
+            "WEB_CATCHUP_OFF_NOTICE": "Catch-up ist in der Web-Version aus. Dieser Sender hat ein Archiv: Du kannst Catch-up experimentell unter Einstellungen → EPG einschalten.",
             "EMPTY_DAY_TITLE": "Kein Programm für diesen Tag",
             "EMPTY_DAY_DESCRIPTION": "Das Programm für den ausgewählten Tag ist noch nicht eingetroffen. Für andere Tage sind Daten vorhanden.",
             "JUMP_TODAY": "Zu heute springen",
@@ -1582,6 +1585,7 @@
         "ACTOR_NO_RESULTS": "Für diesen Filter wurde nichts gefunden",
         "ACTOR_IN_LIBRARY": "In Ihrer Bibliothek",
         "ACTOR_SEARCH_IN_PORTAL": "In dieser Quelle suchen",
+        "ACTOR_SEARCH_EVERYWHERE": "In allen Quellen suchen",
         "ACTOR_BORN": "Geboren",
         "ACTOR_DIED": "Gestorben",
         "DISCOVER_TITLE": "Entdecken",
@@ -1718,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Alle Filme durchsuchen",
         "BROWSE_ALL_SERIES": "Alle Serien durchsuchen",
         "BROWSE_ALL_LIVE": "Gesamtes Live-TV durchsuchen",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Neue Folgen · {{when}}",
+            "NEW_SERIES": "Neue Serie · {{when}}",
+            "EMPTY_TITLE": "Noch nichts Neues",
+            "EMPTY_DESCRIPTION": "Neue Filme, Serien und Sender dieser Quelle erscheinen hier, sobald der Anbieter sie hinzufügt.",
+            "SUBTITLE": "Letzte {{days}} Tage",
+            "UPDATED_TODAY": "Katalog heute um {{time}} aktualisiert",
+            "UPDATED_YESTERDAY": "Katalog gestern um {{time}} aktualisiert",
+            "UPDATED": "Katalog aktualisiert: {{when}}"
+        },
         "VIEW_IN_PORTAL": "In der Quelle anzeigen",
         "VIEW_IN_PORTAL_TOOLTIP": "In {{name}} öffnen",
         "STATUS_NOTICE": {
@@ -1781,6 +1795,34 @@
             "PLAYLIST_SETTINGS": "Quelleneinstellungen",
             "HOME": "Startseite",
             "DELETE": "Löschen"
+        },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Kein Signal",
+                "TITLE": "{{name}} antwortet nicht",
+                "DESCRIPTION": "Die Quelle hat nicht geantwortet. Sie ist vielleicht kurz offline oder die Serveradresse hat sich geändert. IPTVnator versucht es im Hintergrund weiter."
+            },
+            "OFF_AIR": {
+                "PLATE": "Sendepause",
+                "TITLE": "Dein Abo bei {{name}} ist abgelaufen",
+                "DESCRIPTION": "Laut Anbieter ist dieses Konto abgelaufen. Verlängere es dort und prüfe dann erneut. Wenn du neue Zugangsdaten bekommen hast, aktualisiere die Anmeldung."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Verschlüsselt",
+                "TITLE": "{{name}} hat die Anmeldung abgelehnt",
+                "DESCRIPTION": "Der Anbieter hat dieses Konto deaktiviert oder Benutzername bzw. Passwort stimmen nicht mehr. Prüfe die Anmeldung oder frag den Anbieter, ob das Konto aktiv ist."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Störung",
+                "TITLE": "{{name}} hat einen Fehler gemeldet",
+                "DESCRIPTION": "Die Quelle hat geantwortet, aber nicht mit einem Katalog, den IPTVnator lesen kann. Versuch es erneut. Wenn das wieder passiert, prüfe die Quelleneinstellungen."
+            },
+            "UPDATE_LOGIN": "Anmeldung aktualisieren",
+            "CHECK_AGAIN": "Erneut prüfen",
+            "SWITCH_SOURCE": "Quelle wechseln",
+            "MORE": "Weitere Aktionen",
+            "NEXT_TRY": "Nächster Versuch in {{time}}",
+            "EXPIRED_ON": "Abgelaufen am {{date}}"
         },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Keine Ergebnisse gefunden",
@@ -1913,7 +1955,6 @@
             "TRAILER_UNMUTE": "Trailer-Ton einschalten",
             "PROGRESS_RESET": "Fortschritt zurückgesetzt",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Aus „Weiterschauen“ ausgeblendet",
-            "AGE_RATING_UNKNOWN": "Alter: keine Angaben",
             "AGE_RATING_PROVIDER": "Anbieter",
             "AGE_RATING_DESCRIPTION": "Altersfreigabe: {{rating}}. Quelle: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Keine Freigabe für {{country}}; angezeigt wird {{fallback}}.",
@@ -2277,6 +2318,10 @@
             "HERO_PLAY": "Diashow abspielen"
         },
         "SHELL": {
+            "RAIL_LABEL": "App-Seitenleiste",
+            "RAIL_MAIN_NAVIGATION": "Hauptnavigation",
+            "RAIL_SOURCE_SECTIONS": "Bereiche der Quelle",
+            "RAIL_SOURCE_TOOLS": "Werkzeuge der Quelle",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Quellen",
             "RAIL_GLOBAL_FAVORITES": "Favoriten",
@@ -2368,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} importiert: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Synchronisierung stoppen",
             "XTREAM_IMPORT_CANCELLING": "Synchronisierung wird gestoppt...",
+            "CATALOG_SYNC_TITLE": "Katalog wird synchronisiert",
+            "CATALOG_SYNC_STATUS": "Fertige Bereiche sind schon geöffnet. Der Rest lädt im Hintergrund.",
+            "CATALOG_SYNC_ARIA": "Katalogsynchronisierung: {{percent}} %",
+            "CATALOG_SYNC_QUEUED": "In Warteschlange",
+            "CATALOG_SYNC_DONE": "Fertig",
+            "CATALOG_SYNC_LOADING": "Wird geladen…",
+            "CATALOG_SYNC_COUNT": "{{current}} von {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalog-Synchronisierung",
+            "CATALOG_SYNC_UPDATED": "Synchronisiert: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle Quellen durchsuchen",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globale Suche öffnen",
@@ -2538,8 +2592,8 @@
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, um Favoriten aus Live-Kanälen, Filmen und Serien zu sammeln.",
             "NO_ITEMS_TITLE": "Noch keine Favoriten",
             "NO_ITEMS_BODY": "Tippe bei einem Kanal, Film oder einer Serie auf das Herzsymbol, um ihn bzw. sie hier zu speichern.",
-            "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Playlist",
-            "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists enthalten vielleicht welche. Wechsle zu „Alle Playlists“, um sie zu sehen.",
+            "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Quelle",
+            "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen enthalten vielleicht welche. Wechsle zu „Alle Quellen“, um sie zu sehen.",
             "UNKNOWN_CHANNEL": "Unbekannt",
             "ITEM_ACTIONS": "Weitere Aktionen für {{name}}"
         },
@@ -2552,8 +2606,8 @@
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, und dein Wiedergabeverlauf erscheint hier.",
             "NO_ITEMS_TITLE": "Noch nichts angesehen",
             "NO_ITEMS_BODY": "Beginne, etwas aus deiner Bibliothek anzusehen, dann erscheint es hier.",
-            "PLAYLIST_EMPTY_TITLE": "In dieser Playlist wurde noch nichts angesehen",
-            "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists haben vielleicht einen Verlauf. Wechsle zu „Alle Playlists“, um ihn zu sehen."
+            "PLAYLIST_EMPTY_TITLE": "In dieser Quelle wurde noch nichts angesehen",
+            "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen haben vielleicht einen Verlauf. Wechsle zu „Alle Quellen“, um ihn zu sehen."
         },
         "SWITCHER": {
             "SEARCH": "Quelle suchen…",

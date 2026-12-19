@@ -7,6 +7,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
+    input,
     signal,
     viewChild,
 } from '@angular/core';
@@ -16,6 +17,9 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 
 let nextId = 0;
+
+/** Default text of the "no catch-up" notice in the timeline and list views. */
+export const EPG_SCHEDULE_ONLY_NOTICE_KEY = 'EPG.TIMELINE.SCHEDULE_ONLY_NOTICE';
 
 /**
  * The timeline's "schedule only" notice (the provider has programme history
@@ -38,6 +42,8 @@ let nextId = 0;
     ],
 })
 export class EpgScheduleNoticeComponent {
+    /** Translation key of the notice; hosts swap it when catch-up is off for another reason. */
+    readonly textKey = input(EPG_SCHEDULE_ONLY_NOTICE_KEY);
     readonly popoverId = `epg-schedule-notice-${nextId++}`;
     readonly open = signal(false);
     readonly positions: ConnectedPosition[] = [

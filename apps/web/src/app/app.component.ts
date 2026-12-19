@@ -35,8 +35,8 @@ import {
     Theme,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
-import { AppDateLocaleService } from './app-date-locales';
-import { SettingsService } from './services/settings.service';
+import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';
@@ -44,6 +44,9 @@ import { AppUpdateNotificationPanelComponent } from './app-update-notification-p
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('App');
 
 @Component({
     selector: 'app-root',
@@ -250,7 +253,7 @@ export class AppComponent implements OnInit {
                         refreshStartupPlaylists(this.injector, playlists)
                     )
                     .catch((error: unknown) =>
-                        console.error(
+                        logger.error(
                             'Could not refresh sources on startup.',
                             error
                         )

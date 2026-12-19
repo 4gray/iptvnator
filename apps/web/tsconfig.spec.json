@@ -36,6 +36,21 @@
         "../../libs/playback/util/src/**/*.d.ts",
         "../../libs/playlist/m3u/feature-player/src/**/*.test.ts",
         "../../libs/playlist/m3u/feature-player/src/**/*.spec.ts",
-        "../../libs/playlist/m3u/feature-player/src/**/*.d.ts"
+        "../../libs/playlist/m3u/feature-player/src/**/*.d.ts",
+        "../../libs/workspace/runtime/data-access/src/**/*.test.ts",
+        "../../libs/workspace/runtime/data-access/src/**/*.spec.ts",
+        "../../libs/workspace/runtime/data-access/src/**/*.d.ts",
+        "../../libs/workspace/profiles/ui/src/**/*.test.ts",
+        "../../libs/workspace/profiles/ui/src/**/*.spec.ts",
+        "../../libs/workspace/profiles/ui/src/**/*.d.ts",
+        "../../libs/workspace/profiles/util/src/**/*.test.ts",
+        "../../libs/workspace/profiles/util/src/**/*.spec.ts",
+        "../../libs/workspace/profiles/util/src/**/*.d.ts",
+        "../../libs/workspace/release-notes/ui/src/**/*.test.ts",
+        "../../libs/workspace/release-notes/ui/src/**/*.spec.ts",
+        "../../libs/workspace/release-notes/ui/src/**/*.d.ts",
+        "../../libs/workspace/settings/feature/src/**/*.test.ts",
+        "../../libs/workspace/settings/feature/src/**/*.spec.ts",
+        "../../libs/workspace/settings/feature/src/**/*.d.ts"
     ]
 }

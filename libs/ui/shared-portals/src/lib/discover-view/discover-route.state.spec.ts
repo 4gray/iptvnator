@@ -3,11 +3,11 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
+import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
-    CatalogTitleMatchService,
     type DiscoverTitle,
     TmdbEnrichmentService,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import { createDiscoverRouteState } from './discover-route.state';
 
 function title(tmdbId: number, name: string): DiscoverTitle {

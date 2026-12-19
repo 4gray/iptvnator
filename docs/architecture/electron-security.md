@@ -41,6 +41,22 @@ Keep these surfaces in sync when adding or changing a preload method:
 `main.preload.ts` is typed as `ElectronBridgeApi`, so missing or extra preload
 methods fail typecheck instead of silently drifting from renderer typings.
 
+### Invoke-forwarded methods
+
+A method that passes its arguments unchanged to `ipcRenderer.invoke` is not
+written by hand in the preload. Add it to `ELECTRON_BRIDGE_INVOKE_CHANNELS`
+(`libs/shared/interfaces/src/lib/electron-bridge-invoke-channels.ts`) with its
+channel; the preload spreads `createElectronBridgeInvokers(...)` into the API.
+Register its main-process handler with
+`handleBridgeInvoke(ipcMain, '<method>', handler)` from
+`apps/electron-backend/src/app/events/bridge-invoke-handler.ts`: the handler's
+arguments and result are typed from `ElectronBridgeApi`, so a changed signature
+fails to compile on both sides. Handlers still validate the payload, because it
+crosses a process boundary. Methods that reshape arguments, coerce flags, use
+`sendSync` or attach listeners stay hand-written in the preload. Event modules
+not yet moved to `handleBridgeInvoke` keep plain `ipcMain.handle(...)` with the
+same channel and migrate in groups.
+
 ## Navigation And External URLs
 
 The main window owns three navigation gates:

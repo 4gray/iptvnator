@@ -761,7 +761,7 @@ an empty browser library. Until that reload it sends no writes
 is null for an unverified instance): the address may lead to another
 server or database by then, which the reload's probe finds out. An answer without server storage, or a 404 from
 an older backend, forgets it (`server-storage-start.ts`). Everything else of the
-client lives behind the `@iptvnator/services/server-storage` sub-entry, so
+client lives behind the `@iptvnator/shared/server-storage` sub-entry, so
 other builds never load it; `ServerStorageStatusService` and the token
 helpers stay in the main `@iptvnator/services` barrel because the rail,
 settings and guards read them in every build.
@@ -1282,7 +1282,7 @@ The implementation uses narrow entry points, outside the eager main barrels:
   session/reset rules and local transactions;
 - `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
   server state/idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+- `@iptvnator/shared/sync/activity`: client delivery, IndexedDB and Electron
   local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.
@@ -2282,7 +2282,7 @@ the worker at once, before the settings have loaded (the first catalog read is f
 It is never persisted and never mirrored into the settings or electron-conf. While it is
 on, Settings > Parental lock disables the switch with an explanation, replacing the PIN
 needs the current one (`setupPin` verifies it), and turning the lock off still needs the
-PIN. `ProfilesKidsLock` (`services/profiles-kids-lock.ts`) drives it: forced while the
+PIN. `ProfilesKidsLock` (`libs/workspace/runtime/data-access/src/lib/profiles-kids-lock.ts`) drives it: forced while the
 active profile is kids, or while the device cannot tell yet.
 
 **Slow start.** The device remembers per server instance that the last profile was kids
