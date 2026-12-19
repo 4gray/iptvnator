@@ -414,22 +414,21 @@ describe('StalkerCatalogSyncService', () => {
         expect(service.activePlaylistId()).toBe(OTHER._id);
     });
 
-    it('fails loudly when a page cannot be stored', async () => {
+    it('marks the copy failed when a page cannot be stored', async () => {
+        // Two queued writes open the copy; the third is the first page.
+        db.save
+            .mockImplementationOnce(db.save.getMockImplementation() as never)
+            .mockImplementationOnce(db.save.getMockImplementation() as never)
+            .mockResolvedValueOnce({ success: false });
+
         await service.start(PLAYLIST);
         await settle(200);
-        db.save.mockResolvedValueOnce({ success: false });
-        await expect(service.stop(PLAYLIST._id)).resolves.toBeUndefined();
-        db.states.set('portal-1:vod', {
-            ...(db.states.get('portal-1:vod') as StalkerCatalogTypeState),
-            status: 'running',
+
+        expect(service.snapshot(PLAYLIST._id)?.types[0]).toMatchObject({
+            status: 'failed',
+            nextPage: 1,
+            stored: 0,
         });
-        (
-            service as unknown as { snapshots: { set(v: unknown): void } }
-        ).snapshots.set({});
-        await service.open(PLAYLIST);
-        db.save.mockResolvedValueOnce({ success: false });
-        await expect(service.stop(PLAYLIST._id)).rejects.toThrow(
-            'was not stored'
-        );
+        expect(requests.filter((r) => r['type'] === 'series')).toEqual([]);
     });
 });

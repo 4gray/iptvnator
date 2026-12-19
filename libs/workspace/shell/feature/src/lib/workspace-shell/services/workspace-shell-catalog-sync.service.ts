@@ -8,7 +8,10 @@ import {
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import type { CatalogSyncView } from '@iptvnator/ui/components';
+import type {
+    CatalogSyncAction,
+    CatalogSyncView,
+} from '@iptvnator/ui/components';
 import {
     RuntimeCapabilitiesService,
     injectTranslationTick,
@@ -18,13 +21,16 @@ import { formatLocalizedNumber } from './helpers/workspace-shell-import-labels';
 import { WorkspacePortalStoresService } from './portal-stores/workspace-portal-stores.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 
 /** How long the check mark stays after a sync has finished. */
 export const CATALOG_SYNC_DONE_FLASH_MS = 4000;
 
 /**
- * Header sync button of an Xtream source. While an import runs it shows
+ * Header sync button. A Stalker source with the local-copy experiment has
+ * its own view (`WorkspaceShellStalkerCatalogSyncService`); the rest of this
+ * service is the Xtream source. While an import runs it shows
  * the progress per content type; otherwise it rests as a sync icon whose
  * panel tells what the saved catalog holds and offers Refresh. A ring
  * that only existed during an import was gone within seconds on a fast
@@ -36,6 +42,9 @@ export class WorkspaceShellCatalogSyncService {
     private readonly xtreamImport = inject(WorkspaceShellXtreamImportService);
     private readonly header = inject(WorkspaceShellHeaderService);
     private readonly routeState = inject(WorkspaceShellRouteStateService);
+    private readonly stalkerSync = inject(
+        WorkspaceShellStalkerCatalogSyncService
+    );
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
@@ -91,6 +100,10 @@ export class WorkspaceShellCatalogSyncService {
 
     readonly view = computed<CatalogSyncView | null>(() => {
         this.languageTick();
+        const stalkerView = this.stalkerSync.view();
+        if (stalkerView) {
+            return stalkerView;
+        }
         // The store outlives the route: a sync of the source the user left
         // must not put its progress and Stop action into another header.
         const isRoutedSource = this.isRoutedSourceLoaded();
@@ -196,8 +209,12 @@ export class WorkspaceShellCatalogSyncService {
     }
 
     /** Stop for a running sync, Refresh for a resting catalog. */
-    runAction(): void {
-        if (
+    runAction(action: CatalogSyncAction = 'primary'): void {
+        if (this.stalkerSync.view()) {
+            this.stalkerSync.runAction(action);
+        } else if (action !== 'primary') {
+            return;
+        } else if (
             this.isRoutedSourceLoaded() &&
             this.xtreamImport.catalogSyncView()
         ) {

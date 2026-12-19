@@ -17,14 +17,14 @@ export interface StalkerCatalogCrawlPage<Row> {
     totalItems: number | null;
 }
 
-export interface StalkerCatalogCrawlProgress {
+interface StalkerCatalogCrawlProgress {
     /** The page that was just stored. */
     page: number;
     loaded: number;
     total: number | null;
 }
 
-export type StalkerCatalogCrawlStatus =
+type StalkerCatalogCrawlStatus =
     /** Every page was read. */
     | 'complete'
     /** The caller aborted; `nextPage` resumes it. */
@@ -74,11 +74,11 @@ export interface StalkerCatalogCrawlOptions<Row> {
     random?: () => number;
 }
 
-export const STALKER_CATALOG_CRAWL_DELAY_MS = 900;
-export const STALKER_CATALOG_CRAWL_JITTER_MS = 400;
-export const STALKER_CATALOG_CRAWL_RETRY_DELAY_MS = 5_000;
-export const STALKER_CATALOG_CRAWL_PAUSE_POLL_MS = 2_000;
-export const STALKER_CATALOG_CRAWL_MAX_ITEMS = 250_000;
+const STALKER_CATALOG_CRAWL_DELAY_MS = 900;
+const STALKER_CATALOG_CRAWL_JITTER_MS = 400;
+const STALKER_CATALOG_CRAWL_RETRY_DELAY_MS = 5_000;
+const STALKER_CATALOG_CRAWL_PAUSE_POLL_MS = 2_000;
+const STALKER_CATALOG_CRAWL_MAX_ITEMS = 250_000;
 /** One retry per page: a second failure is not a blip. */
 const PAGE_ATTEMPTS = 2;
 

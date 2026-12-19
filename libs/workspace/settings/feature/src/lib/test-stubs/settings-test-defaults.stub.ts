@@ -69,6 +69,7 @@ export const DEFAULT_SETTINGS = {
     preferUploadedEpgOverXtream: false,
     preferEpgChannelLogos: false,
     webXtreamCatchUp: false,
+    stalkerLocalCatalog: false,
     epgViewMode: 'timeline',
     epgOffsetMinutes: 0,
     tmdb: { enabled: false, apiKey: '' },
