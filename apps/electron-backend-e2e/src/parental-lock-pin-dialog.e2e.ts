@@ -141,11 +141,12 @@ test.describe('Electron parental-lock PIN dialog', () => {
                 .locator('xpath=ancestor::app-field')
                 .locator('.app-field__box');
             for (const theme of THEMES) {
-                await page.evaluate(
-                    (dark) =>
-                        document.body.classList.toggle('dark-theme', dark),
-                    theme.dark
-                );
+                // Swap both mode classes: with `light-theme` left on the
+                // body the app palette (and its danger red) stays light.
+                await page.evaluate((dark) => {
+                    document.body.classList.toggle('dark-theme', dark);
+                    document.body.classList.toggle('light-theme', !dark);
+                }, theme.dark);
                 await expect(mismatch).toHaveCSS('color', theme.color);
                 await expect(outline).toHaveCSS(
                     'border-top-color',
