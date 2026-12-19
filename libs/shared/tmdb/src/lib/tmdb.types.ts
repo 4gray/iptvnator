@@ -211,6 +211,14 @@ export interface TmdbPersonCredit {
     poster_path?: string | null;
     vote_count?: number;
     popularity?: number;
+    genre_ids?: number[];
+}
+
+/** One `/search/multi` row: a title, or a person with a profile image. */
+export interface TmdbMultiSearchResult extends TmdbSearchResult {
+    media_type?: string;
+    profile_path?: string | null;
+    known_for_department?: string;
 }
 
 export interface TmdbPersonDetails {

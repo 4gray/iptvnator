@@ -1,5 +1,6 @@
 import {
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_LABS_SETTINGS,
     DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
     DEFAULT_TMDB_SETTINGS,
     Language,
@@ -7,6 +8,7 @@ import {
     normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
+    normalizeLabsSettings,
     normalizeParentalLockRelockMinutes,
     normalizeTheme,
     normalizeStartupWindowMode,
@@ -80,6 +82,7 @@ export const DEFAULT_SETTINGS = {
     ageRatingCountry: 'auto',
     parentalLockEnabled: false,
     parentalLockRelockMinutes: DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
+    labs: DEFAULT_LABS_SETTINGS,
 } satisfies Settings;
 
 /**
@@ -137,6 +140,9 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
+        ...(settings.labs !== undefined
+            ? { labs: normalizeLabsSettings(settings.labs) }
+            : {}),
         ...(settings.parentalLockEnabled !== undefined
             ? {
                   parentalLockEnabled: settings.parentalLockEnabled === true,
@@ -183,6 +189,7 @@ const nullishDefaults = [
     'trustedInsecureTlsHosts',
     'tmdb',
     'ageRatingCountry',
+    'labs',
 ] as const;
 
 type DefaultedSettings = {

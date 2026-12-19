@@ -6,3 +6,8 @@ export * from './lib/title-results/title-results.component';
 export * from './lib/discover-view/discover-route.state';
 export * from './lib/actor-view/actor-route.state';
 export * from './lib/title-results/title-scope.state';
+export * from './lib/explore-view/explore-view.component';
+export * from './lib/explore-view/explore-map.component';
+export * from './lib/explore-view/explore-panel.component';
+export * from './lib/explore-view/explore-search.component';
+export * from './lib/explore-view/explore-start.component';

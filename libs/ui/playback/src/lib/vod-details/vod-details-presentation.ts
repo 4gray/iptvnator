@@ -16,6 +16,7 @@ import type {
 import type { CrossPortalSimilarItem } from '@iptvnator/services';
 import {
     castMembersFromNames,
+    EXPLORE_MENU_ACTION,
     splitPeopleNames,
     type DetailActionButtonState,
     type SimilarRailItem,
@@ -40,6 +41,7 @@ export const VOD_DETAILS_MENU_ACTION = {
     ExternalPlayer: 'external-player',
     StartOver: 'start-over',
     ResetProgress: 'reset-progress',
+    Explore: EXPLORE_MENU_ACTION,
 } as const;
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;

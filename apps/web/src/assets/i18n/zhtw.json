@@ -983,6 +983,48 @@
             "CLEAR_FAILED": "無法釋放空間，請再試一次。",
             "COMPACT_BUSY": "資料庫忙碌中。請在匯入和節目表更新完成後再試一次。",
             "COMPACT_NO_SPACE": "磁碟可用空間不足，無法壓縮資料庫。"
+        },
+        "NAV_GROUP_LABS": "實驗室",
+        "NAV_LABS": "實驗功能",
+        "NAV_EXPLORE": "探索",
+        "LABS": {
+            "TITLE": "實驗室",
+            "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
+            "EXPLORE": "探索",
+            "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "EXPERIMENTAL": "實驗性",
+            "OPEN_EXPLORE": "開啟探索",
+            "OPTIONS": "選項",
+            "NOTE": "實驗室設定立即生效，並儲存在此裝置上。",
+            "REQUIREMENTS": {
+                "TITLE": "充分發揮它的功能",
+                "SUMMARY": "{{total}} 項中已就緒 {{ready}} 項",
+                "OPEN": "前往設定",
+                "REQUIRED": "必要",
+                "STATUS_OK": "已就緒",
+                "STATUS_PARTIAL": "部分可用",
+                "STATUS_MISSING": "未設定",
+                "STATUS_UNAVAILABLE": "僅限桌面應用程式",
+                "TMDB": "附 API 金鑰的 TMDB 中繼資料",
+                "TMDB_HINT": "地圖、人物和搜尋都來自 TMDB。請在設定中開啟 TMDB 中繼資料並加入你的 API 金鑰。",
+                "NETWORK": "網際網路連線",
+                "NETWORK_HINT": "需要透過網際網路存取 TMDB。已開啟過的地圖會保留在快取中。",
+                "LIBRARY": "Xtream 或 Stalker 來源",
+                "LIBRARY_HINT": "Xtream 目錄會在桌面應用程式中完整比對。Stalker 的影片根據觀看紀錄和收藏進行比對。M3U 播放清單暫不比對。",
+                "EPG": "已匯入 XMLTV 節目表",
+                "EPG_HINT": "在設定中加入 EPG 來源並重新整理，即可查看未來 48 小時的播出內容。",
+                "HISTORY": "觀看紀錄",
+                "HISTORY_HINT": "你看過的電影和影集會成為探索起始頁上的起點。"
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "探索",
+            "DESCRIPTION": "探索地圖的選項，立即生效。",
+            "MAX_LINKS": "地圖上的關聯數",
+            "MAX_LINKS_DESCRIPTION": "圍繞中心作品的人物和作品數量。",
+            "LINKS_COUNT": "{{count}} 個關聯",
+            "AVAILABLE_ONLY": "只顯示我有的作品",
+            "AVAILABLE_ONLY_DESCRIPTION": "隱藏所有來源中都沒有的電影和影集。人物始終保留在地圖上。"
         }
     },
     "SERVER_STORAGE": {
@@ -2485,7 +2527,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "我的最愛、觀看記錄、隱藏分類和播放進度會保留，以便同步後還原。",
             "XTREAM_REFRESH_PROGRESS": "已處理本機記錄：{{current}} / {{total}}",
             "RAIL_RADIO": "廣播",
-            "MORE_ACTIONS": "更多動作"
+            "MORE_ACTIONS": "更多動作",
+            "RAIL_EXPLORE": "探索"
         },
         "SOURCES": {
             "TITLE": "來源",
@@ -3129,6 +3172,78 @@
         "SWITCHER": {
             "BUTTON": "個人檔案:{{name}}。切換個人檔案",
             "MANAGE": "管理個人檔案"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "探索",
+        "LAB": "實驗室",
+        "TRAIL": "你的路徑",
+        "MAP_LABEL": "{{title}} 的關聯",
+        "TMDB_OFF": "開啟 TMDB 以開始探索",
+        "TMDB_OFF_DESCRIPTION": "探索從 TMDB 取得演員、導演和相似作品。",
+        "OPEN_TMDB_SETTINGS": "開啟 TMDB 設定",
+        "ERROR": "無法載入關聯",
+        "ERROR_DESCRIPTION": "TMDB 沒有回應。請檢查網路連線後重試。",
+        "NOT_FOUND": "這裡沒有可探索的內容",
+        "NOT_FOUND_DESCRIPTION": "TMDB 中沒有這部作品的條目，因此無法顯示關聯。",
+        "START_TITLE": "從哪裡開始",
+        "START_DESCRIPTION": "搜尋影片或人物，從看過的內容繼續，或從本週熱門開始。",
+        "PERSON_AVAILABLE": "其中 {{count}} 部在你的來源中",
+        "IN_SOURCE": "在 {{source}} 中",
+        "OPEN": "開啟",
+        "NOT_IN_SOURCES": "不在你的來源中",
+        "OPEN_IN": "在 {{source}} 中開啟 {{title}}",
+        "TMDB_CREDIT": "關聯資料來自 TMDB。",
+        "MENU_ACTION": "探索關聯",
+        "KIND": {
+            "MOVIE": "電影",
+            "TV": "影集",
+            "PERSON": "人物"
+        },
+        "RELATION": {
+            "CAST": "演員",
+            "DIRECTOR": "導演",
+            "CREATOR": "主創",
+            "SIMILAR": "相似作品",
+            "ACTED_IN": "代表作品",
+            "DIRECTED": "執導作品"
+        },
+        "ON_AIR": {
+            "TITLE": "播出中",
+            "RELATED": "此地圖中即將播出",
+            "NOW_UNTIL": "播出中 · 至 {{time}}",
+            "TODAY_AT": "今天 {{time}}",
+            "TOMORROW_AT": "明天 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "觀看",
+            "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
+            "BADGE_LIVE": "現正播出",
+            "BADGE_SOON": "即將播出"
+        },
+        "HOME": "起點",
+        "SEARCH": {
+            "LABEL": "搜尋電影、影集和人物",
+            "PLACEHOLDER": "尋找影片或人物"
+        },
+        "START": {
+            "HISTORY": "因為你看過",
+            "HISTORY_EMPTY": "你觀看的電影和影集會作為起點顯示在這裡。",
+            "SETUP": "探索還能做得更多。",
+            "SETUP_DESCRIPTION": "尚未設定：{{count}} 項。",
+            "SETUP_ACTION": "查看需要開啟的項目"
+        },
+        "FILTER": {
+            "LABEL": "篩選",
+            "LIBRARY": "在我的媒體庫中",
+            "ON_AIR": "電視播出",
+            "PEOPLE": "人物",
+            "EMPTY": "沒有符合這些篩選條件的內容",
+            "RESET": "顯示全部"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "作品年表",
+            "IN_LIBRARY": "在你的媒體庫中",
+            "CHECKING": "正在核對你的媒體庫…"
         }
     }
 }

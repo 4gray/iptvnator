@@ -55,6 +55,20 @@ it('disabled/invalid lookups make no request, and API failures are sanitized and
     expect(report).toHaveBeenCalledWith('TMDB person enrichment failed.');
     expect(await client.getPersonDetails(10)).toMatchObject({ id: 10 });
 });
+it('rethrow passes a failed request on but keeps a 404 as null', async () => {
+    jest.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response('', { status: 503 }))
+        .mockResolvedValueOnce(new Response('', { status: 404 }));
+    const client = new TmdbPersonClient(
+        runtime,
+        new TmdbApiClient(),
+        new TmdbMemoryCache()
+    );
+    await expect(client.getPersonDetails(10, undefined, true)).rejects.toThrow(
+        '503'
+    );
+    expect(await client.getPersonDetails(10, undefined, true)).toBeNull();
+});
 it('TV can display all deduplicated acting/directing credits while Angular keeps its existing default limit', () => {
     const person = {
         id: 10,
