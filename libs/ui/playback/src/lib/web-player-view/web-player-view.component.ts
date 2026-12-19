@@ -180,6 +180,12 @@ export class WebPlayerViewComponent implements OnDestroy {
     readonly playbackFailed = output<PlaybackDiagnosticCode>();
     readonly playbackStarted = output<ResolvedPortalPlayback>();
     readonly playbackEnded = output<void>();
+    /**
+     * The engine this view is playing with, on start and on every change.
+     * It can differ from the saved setting for one session (move to Embedded
+     * MPV, recovery engine), and hosts lay their own chrome out around it.
+     */
+    readonly selectedPlayerChange = output<VideoPlayer>();
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
     /** Re-emitted embedded-MPV clean recording stop (stop enrichment). */
@@ -405,6 +411,7 @@ export class WebPlayerViewComponent implements OnDestroy {
 
     constructor() {
         effect(() => this.activity.begin(this.playback()));
+        effect(() => this.selectedPlayerChange.emit(this.selectedPlayer()));
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;
             untracked(() => this.externalRecovery.observe(session));

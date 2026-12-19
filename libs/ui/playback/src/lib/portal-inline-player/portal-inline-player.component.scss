@@ -89,7 +89,9 @@
     top: 0;
     right: 0;
     left: 0;
-    z-index: 2;
+    // Above the playback error panel (5) inside the player view, which fills
+    // the stage: Close has to stay reachable when a stream fails.
+    z-index: 6;
     min-height: 0;
     padding: var(--app-space-4) var(--app-space-5) var(--app-space-10) 28px;
     align-content: start;
@@ -134,6 +136,16 @@
         --mat-icon-button-icon-color: #fff;
         --mat-icon-button-state-layer-color: #fff;
         color: #fff;
+    }
+
+    // The picture is dark in either theme, so everything drawn on it reads
+    // light-on-dark: the Sources chip takes its fill and text from these two
+    // tokens, which are dark in the light theme, and its count and open state
+    // from the selection text colour.
+    .player-shell__actions {
+        --app-on-surface: #fff;
+        --app-heading-color: #fff;
+        --app-selection-text-color: #fff;
     }
 }
 

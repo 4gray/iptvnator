@@ -28,6 +28,7 @@ class StubWebPlayerViewComponent {
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
     readonly playerOverride = input<unknown>(null);
+    readonly selectedPlayerChange = output<string>();
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
@@ -410,6 +411,44 @@ describe('PortalInlinePlayerComponent', () => {
                 ).toContain('PORTALS.CLOSE_PLAYER');
             }
         );
+    });
+
+    describe('title and actions follow the playing engine', () => {
+        const header = () =>
+            fixture.nativeElement.querySelector(
+                '.player-shell__header'
+            ) as HTMLElement;
+
+        beforeEach(() => {
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/movie.mp4',
+                title: 'Some Movie',
+            });
+        });
+
+        it('uses the engine the host resolved, not the saved one', () => {
+            fixture.componentRef.setInput('playerOverride', 'embedded-mpv');
+            fixture.detectChanges();
+
+            expect(header().className).not.toContain('--overlay');
+            expect(header().closest('.player-shell__viewport')).toBeNull();
+        });
+
+        it('moves the header to a bar when one session switches to Embedded MPV', () => {
+            fixture.detectChanges();
+            expect(header().className).toContain(
+                'player-shell__header--overlay'
+            );
+
+            const view = fixture.debugElement.query(
+                By.directive(StubWebPlayerViewComponent)
+            ).componentInstance as StubWebPlayerViewComponent;
+            view.selectedPlayerChange.emit('embedded-mpv');
+            fixture.detectChanges();
+
+            expect(header().className).not.toContain('--overlay');
+            expect(header().closest('.player-shell__viewport')).toBeNull();
+        });
     });
 
     describe('ambient background fill', () => {

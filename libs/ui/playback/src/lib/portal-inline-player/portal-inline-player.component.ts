@@ -174,8 +174,23 @@ export class PortalInlinePlayerComponent {
             ? stored
             : WEB_PLAYER_SHARED_CONTROLS_ENABLED;
     });
+    /** The engine the web player view reports; `null` until it does. */
+    readonly sessionPlayer = signal<VideoPlayer | null>(null);
+    /**
+     * The engine that is actually playing. The saved setting is not enough:
+     * the host can pass `playerOverride`, and the web player view can move a
+     * single session to Embedded MPV (silent-audio notice) or to a recovery
+     * engine without touching the setting. Until the view reports, the same
+     * preference it starts from is used.
+     */
+    private readonly activePlayer = computed<VideoPlayer | undefined>(
+        () =>
+            this.sessionPlayer() ??
+            this.playerOverride() ??
+            this.settingsStore.player?.()
+    );
     private readonly isWebPlayerEngine = computed<boolean>(() => {
-        const player = this.settingsStore.player?.();
+        const player = this.activePlayer();
         return (
             player === VideoPlayer.VideoJs ||
             player === VideoPlayer.Html5Player ||

@@ -109,6 +109,7 @@
                     [playback]="playback()"
                     [volume]="volume()"
                     [playerOverride]="playerOverride()"
+                    (selectedPlayerChange)="sessionPlayer.set($event)"
                     [startTime]="startTime()"
                     [seriesNavigation]="seriesNavigation()"
                     [alternativeSources]="alternativeSources()"
