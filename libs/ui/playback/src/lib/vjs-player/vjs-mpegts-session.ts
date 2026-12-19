@@ -9,6 +9,10 @@ import {
     getPlaybackMediaExtensionFromUrl,
 } from '@iptvnator/playback/util';
 
+import type { ArchiveSeekSource } from '@iptvnator/shared/interfaces';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
+import { MpegTsArchiveTimeline } from './vjs-mpegts-archive';
+
 export const MPEG_TS_SOURCE_TYPE = 'video/mp2t';
 
 interface VjsDurationPlayer {
@@ -19,6 +23,8 @@ export interface VjsMpegTsSessionConfig {
     player: () => VjsDurationPlayer;
     isLive: () => boolean;
     emitPlaybackIssue: (issue: PlaybackDiagnostic) => void;
+    /** Catch-up archive that seeks by reopening the stream. */
+    archiveSeek?: () => ArchiveSeekSource | null | undefined;
 }
 
 const VOD_DURATION_EVENTS = [
@@ -33,8 +39,42 @@ export class VjsMpegTsSession {
     private engine: mpegts.Player | null = null;
     private video: HTMLVideoElement | null = null;
     private errorListener: ((...args: unknown[]) => void) | null = null;
+    /** True until the player's resume point is applied to a new stream. */
+    private resumePending = false;
+    private readonly archive = new MpegTsArchiveTimeline({
+        source: () =>
+            this.engine && !this.config.isLive()
+                ? (this.config.archiveSeek?.() ?? null)
+                : null,
+        video: () => this.video,
+        reopen: (url, play) => {
+            const video = this.video;
+            if (!video) return;
+            this.start(url, video, play);
+            this.resumePending = false;
+        },
+    });
 
     constructor(private readonly config: VjsMpegTsSessionConfig) {}
+
+    /** The archive timeline while one is playing, for the shared controls. */
+    timeline(): WebVideoTimeline | null {
+        return this.archive.active();
+    }
+
+    /**
+     * Applies the player's resume point. For an archive it is on the
+     * archive clock and applies once per stream the player opened, not
+     * again for each reopen a seek causes.
+     */
+    resumeAt(seconds: number, seekElement: (seconds: number) => void): void {
+        const pending = this.resumePending;
+        this.resumePending = false;
+        const timeline = this.archive.active();
+        if (seconds <= 0 || (timeline && !pending)) return;
+        if (timeline) timeline.seekTo(seconds);
+        else seekElement(seconds);
+    }
 
     /**
      * `type` is the source MIME type the web player view chose. When present
@@ -57,7 +97,7 @@ export class VjsMpegTsSession {
         return this.isSupportedSource(source?.src, source?.type);
     }
 
-    start(url: string, video: HTMLVideoElement): void {
+    start(url: string, video: HTMLVideoElement, play = true): void {
         this.destroy();
         const isLive = this.config.isLive();
         const engine = mpegts.createPlayer({
@@ -67,6 +107,7 @@ export class VjsMpegTsSession {
         });
         this.engine = engine;
         this.video = video;
+        this.resumePending = true;
         this.errorListener = (
             type: unknown,
             details: unknown,
@@ -87,12 +128,13 @@ export class VjsMpegTsSession {
         };
 
         engine.attachMediaElement(video);
+        this.archive.opened(url);
         if (!isLive) {
             this.bindDurationEvents(video);
         }
         engine.on(mpegts.Events.ERROR, this.errorListener);
         engine.load();
-        const playResult = engine.play();
+        const playResult = play ? engine.play() : undefined;
         if (playResult) {
             void playResult.catch(() => undefined);
         }
@@ -117,6 +159,7 @@ export class VjsMpegTsSession {
     }
 
     destroy(): void {
+        this.archive.destroy();
         const video = this.video;
         if (video) {
             for (const eventName of VOD_DURATION_EVENTS) {

@@ -51,7 +51,7 @@
         [contextDrawerToggleAriaKey]="facade.contextDrawerLabelKeys().aria"
         [contextDrawerTooltipKey]="facade.contextDrawerLabelKeys().tooltip"
         [catalogSync]="facade.catalogSyncView()"
-        (catalogSyncActionRequested)="facade.runCatalogSyncAction()"
+        (catalogSyncActionRequested)="facade.runCatalogSyncAction($event)"
         (backRequested)="facade.goBack()"
         (contextDrawerToggleRequested)="contextDrawer.toggle()"
         (clearCategoryScopeRequested)="facade.clearCategoryScope()"

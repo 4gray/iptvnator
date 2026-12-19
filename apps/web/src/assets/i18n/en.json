@@ -407,6 +407,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "Pause requests to unavailable sources",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "After repeated connection failures, pause new Xtream and Stalker requests for 30 seconds. Try disabling this if a source becomes unavailable intermittently. Applies after saving, without restarting.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Each request will run independently. Unavailable servers may take longer to report an error.",
+        "STALKER_LOCAL_CATALOG": "Local copy of Stalker catalogs",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Adds a sync button to Stalker sources. It can save a source's movies and series on this device, slowly and one page at a time, so the portal is not overloaded. Sections are still read from the network for now.",
         "TITLE": "Settings",
         "SEARCH_RESULTS_TITLE": "Search results",
         "SEARCH_RESULTS_COUNT": "Settings matching “{{query}}”: {{count}}",
@@ -992,6 +994,48 @@
             "CLEAR_FAILED": "Could not free the space. Please try again.",
             "COMPACT_BUSY": "The database is busy. Try again when imports and guide updates have finished.",
             "COMPACT_NO_SPACE": "Not enough free disk space to compact the database."
+        },
+        "NAV_GROUP_LABS": "Labs",
+        "NAV_LABS": "Experiments",
+        "NAV_EXPLORE": "Explore",
+        "LABS": {
+            "TITLE": "Labs",
+            "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
+            "EXPLORE": "Explore",
+            "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
+            "EXPERIMENTAL": "Experimental",
+            "OPEN_EXPLORE": "Open Explore",
+            "OPTIONS": "Options",
+            "NOTE": "Labs settings apply at once and stay on this device.",
+            "REQUIREMENTS": {
+                "TITLE": "To get the most out of it",
+                "SUMMARY": "{{ready}} of {{total}} ready",
+                "OPEN": "Set up",
+                "REQUIRED": "Required",
+                "STATUS_OK": "Ready",
+                "STATUS_PARTIAL": "Partly",
+                "STATUS_MISSING": "Not set up",
+                "STATUS_UNAVAILABLE": "Desktop app only",
+                "TMDB": "TMDB metadata with an API key",
+                "TMDB_HINT": "The map, people and search come from TMDB. Turn on TMDB metadata in Settings and add your API key.",
+                "NETWORK": "Internet connection",
+                "NETWORK_HINT": "TMDB is reached over the internet. Maps you already opened are kept in the cache.",
+                "LIBRARY": "An Xtream or Stalker source",
+                "LIBRARY_HINT": "Xtream catalogs are matched in full in the desktop app. Stalker titles are matched from your watch history and favorites. M3U playlists are not matched yet.",
+                "EPG": "XMLTV guide imported",
+                "EPG_HINT": "Add EPG sources in Settings and refresh them to see what airs in the next 48 hours.",
+                "HISTORY": "Watch history",
+                "HISTORY_HINT": "Movies and series you watched become starting points on the Explore start screen."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Explore",
+            "DESCRIPTION": "Options for the Explore map. They apply at once.",
+            "MAX_LINKS": "Links on the map",
+            "MAX_LINKS_DESCRIPTION": "How many people and titles surround the one in the middle.",
+            "LINKS_COUNT": "{{count}} links",
+            "AVAILABLE_ONLY": "Only titles I have",
+            "AVAILABLE_ONLY_DESCRIPTION": "Hide movies and series none of your sources has. People always stay on the map."
         }
     },
     "SERVER_STORAGE": {
@@ -2440,6 +2484,15 @@
             "CATALOG_SYNC_UPDATED": "Synced: {{time}}",
             "CATALOG_SYNC_SAVED": "Saved",
             "CATALOG_SYNC_STATUS_REFRESH": "Sections reopen when the sync finishes. Favorites and history are restored last.",
+            "CATALOG_SYNC_LOCAL_OFF": "Movies and series are read from the network. No local copy is kept.",
+            "CATALOG_SYNC_LOCAL_START": "Save a local copy",
+            "CATALOG_SYNC_LOCAL_STATUS": "Saving slowly, one page at a time, so the portal is not overloaded. You can keep browsing.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "Stopped. Continue picks up where it ended.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "The portal refused further requests, so the copy was paused. Try again later.",
+            "CATALOG_SYNC_LOCAL_FAILED": "A page could not be loaded. Try again later.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "Continue",
+            "CATALOG_SYNC_LOCAL_REMOVE": "Remove local copy",
+            "CATALOG_SYNC_LOCAL_WAITING": "Waiting for another source to finish.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Search all sources",
                 "GLOBAL_SEARCH_DESCRIPTION": "Open global search",
@@ -2494,7 +2547,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Keeping favorites, watch history, hidden categories, and playback progress ready for restore after sync.",
             "XTREAM_REFRESH_PROGRESS": "Local records processed: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio",
-            "MORE_ACTIONS": "More actions"
+            "MORE_ACTIONS": "More actions",
+            "RAIL_EXPLORE": "Explore"
         },
         "SOURCES": {
             "TITLE": "Sources",
@@ -3138,6 +3192,78 @@
         "SWITCHER": {
             "BUTTON": "Profile: {{name}}. Switch profile",
             "MANAGE": "Manage profiles"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Explore",
+        "LAB": "Labs",
+        "TRAIL": "Your path",
+        "MAP_LABEL": "Connections of {{title}}",
+        "TMDB_OFF": "Turn on TMDB to explore",
+        "TMDB_OFF_DESCRIPTION": "Explore gets actors, directors and similar titles from TMDB.",
+        "OPEN_TMDB_SETTINGS": "Open TMDB settings",
+        "ERROR": "Connections could not be loaded",
+        "ERROR_DESCRIPTION": "TMDB did not answer. Check the connection and try again.",
+        "NOT_FOUND": "Nothing to explore here",
+        "NOT_FOUND_DESCRIPTION": "TMDB has no entry for this title, so there are no connections to show.",
+        "START_TITLE": "Where to start",
+        "START_DESCRIPTION": "Search for a title or a person, pick up from something you watched, or start from this week's trending.",
+        "PERSON_AVAILABLE": "{{count}} of these titles are in your sources",
+        "IN_SOURCE": "In {{source}}",
+        "OPEN": "Open",
+        "NOT_IN_SOURCES": "Not in your sources",
+        "OPEN_IN": "Open {{title}} in {{source}}",
+        "TMDB_CREDIT": "Connections from TMDB.",
+        "MENU_ACTION": "Explore connections",
+        "KIND": {
+            "MOVIE": "Movie",
+            "TV": "Series",
+            "PERSON": "Person"
+        },
+        "RELATION": {
+            "CAST": "Cast",
+            "DIRECTOR": "Director",
+            "CREATOR": "Created by",
+            "SIMILAR": "Similar",
+            "ACTED_IN": "Known for",
+            "DIRECTED": "Directed"
+        },
+        "ON_AIR": {
+            "TITLE": "On air",
+            "RELATED": "Soon on TV from this map",
+            "NOW_UNTIL": "Now · until {{time}}",
+            "TODAY_AT": "Today {{time}}",
+            "TOMORROW_AT": "Tomorrow {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Watch",
+            "WATCH_ON": "Watch {{title}} on {{channel}}",
+            "BADGE_LIVE": "On air now",
+            "BADGE_SOON": "On TV soon"
+        },
+        "HOME": "Start",
+        "SEARCH": {
+            "LABEL": "Search movies, series and people",
+            "PLACEHOLDER": "Find a title or a person"
+        },
+        "START": {
+            "HISTORY": "Because you watched",
+            "HISTORY_EMPTY": "Movies and series you watch will show up here as starting points.",
+            "SETUP": "Explore can do more.",
+            "SETUP_DESCRIPTION": "Not set up yet: {{count}}.",
+            "SETUP_ACTION": "See what to enable"
+        },
+        "FILTER": {
+            "LABEL": "Filters",
+            "LIBRARY": "In my library",
+            "ON_AIR": "On TV",
+            "PEOPLE": "People",
+            "EMPTY": "Nothing matches these filters",
+            "RESET": "Show all"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmography",
+            "IN_LIBRARY": "In your library",
+            "CHECKING": "Checking your library…"
         }
     }
 }

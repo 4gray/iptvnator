@@ -1461,6 +1461,16 @@ contract. It uses DOM/media events and accepts optional engine-specific track
 accessors through `WebVideoControlsOptions`, so the adapter itself stays usable
 in the PWA and does not import a concrete web engine.
 
+An engine can own the timeline through `getTimeline()` (position, duration,
+`seekTo`); while it returns one, the adapter reads position and duration from
+it, seeks only through it, and treats the stream as seekable without an
+element seekable range. Video.js uses this for MPEG-TS catch-up archives that
+carry `ArchiveSeekSource` (`archiveSeek` on the playback): mpegts.js buffers
+only about three minutes ahead and can't seek raw TS past its buffer, so
+`MpegTsArchiveTimeline` spans the whole programme, seeks inside the buffer on
+the element, and otherwise reopens the archive from the provider's closest
+earlier start (Xtream: whole minutes) and skips the rest once it is buffered.
+
 ### Caption preference in both modes
 
 The `Settings.showCaptions` preference is **not** part of the rollout gate. It

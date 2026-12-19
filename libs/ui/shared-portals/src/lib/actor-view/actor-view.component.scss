@@ -29,7 +29,7 @@
     display: block;
     height: 100%;
     overflow-y: auto;
-    padding: 24px 32px 48px;
+    padding: var(--app-space-6) var(--app-space-8) var(--app-space-12);
     position: relative;
 
     &__loading {
@@ -41,8 +41,8 @@
 
     &__header {
         display: flex;
-        gap: 24px;
-        margin-bottom: 32px;
+        gap: var(--app-space-6);
+        margin-bottom: var(--app-space-8);
     }
 
     &__photo {
@@ -69,14 +69,14 @@
             color: var(--text-primary);
             font-size: 2rem;
             font-weight: 700;
-            margin: 0 0 8px;
+            margin: 0 0 var(--app-space-2);
         }
     }
 
     &__born {
         color: var(--text-muted);
         font-size: var(--app-text-lg);
-        margin: 0 0 12px;
+        margin: 0 0 var(--app-space-3);
     }
 
     &__bio {
@@ -89,5 +89,36 @@
         overflow: hidden;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 6;
+    }
+
+    &__explore {
+        align-items: center;
+        align-self: flex-start;
+        background: var(--chip-bg);
+        border-radius: 999px;
+        color: var(--text-primary);
+        display: inline-flex;
+        font-size: var(--app-text-md, 14px);
+        gap: var(--app-space-1-5);
+        margin-top: var(--app-space-3);
+        padding: var(--app-space-1-5) var(--app-space-3) var(--app-space-1-5)
+            var(--app-space-2-5);
+        text-decoration: none;
+
+        &:hover {
+            background: var(--chip-border);
+        }
+
+        &:focus-visible {
+            outline: var(--app-focus-ring-width, 2px) solid
+                var(--app-focus-ring);
+            outline-offset: 2px;
+        }
+
+        mat-icon {
+            font-size: 18px;
+            height: 18px;
+            width: 18px;
+        }
     }
 }

@@ -65,12 +65,16 @@
                                     'SETTINGS.PORT_REQUIRED' | translate
                                 }}</mat-error>
                             }
-                            @if (form().get('remoteControlPort')?.hasError('min')) {
+                            @if (
+                                form().get('remoteControlPort')?.hasError('min')
+                            ) {
                                 <mat-error>{{
                                     'SETTINGS.PORT_MIN' | translate
                                 }}</mat-error>
                             }
-                            @if (form().get('remoteControlPort')?.hasError('max')) {
+                            @if (
+                                form().get('remoteControlPort')?.hasError('max')
+                            ) {
                                 <mat-error>{{
                                     'SETTINGS.PORT_MAX' | translate
                                 }}</mat-error>
@@ -89,7 +93,10 @@
                 </div>
 
                 @if (localIpAddresses().length > 0) {
-                    <div class="setting-item" data-setting-id="remote-control-url">
+                    <div
+                        class="setting-item"
+                        data-setting-id="remote-control-url"
+                    >
                         <div class="setting-item__meta">
                             <div class="setting-item__title">
                                 {{ 'SETTINGS.REMOTE_CONTROL_URL' | translate }}
@@ -124,10 +131,12 @@
                                             type="button"
                                             (click)="toggleQrCode.emit(ip)"
                                             [matTooltip]="
-                                                'SETTINGS.SHOW_QR_CODE' | translate
+                                                'SETTINGS.SHOW_QR_CODE'
+                                                    | translate
                                             "
                                             [attr.aria-label]="
-                                                'SETTINGS.SHOW_QR_CODE' | translate
+                                                'SETTINGS.SHOW_QR_CODE'
+                                                    | translate
                                             "
                                         >
                                             <mat-icon>qr_code_2</mat-icon>

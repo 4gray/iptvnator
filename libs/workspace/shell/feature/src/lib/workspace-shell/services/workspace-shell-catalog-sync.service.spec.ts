@@ -11,6 +11,7 @@ import {
 } from './workspace-shell-catalog-sync.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 
 const SYNCING_VIEW: CatalogSyncView = {
@@ -40,6 +41,8 @@ describe('WorkspaceShellCatalogSyncService', () => {
     };
     const activePlaylist = signal(defaultPlaylist);
     const runtime = { supportsXtreamSqliteDataSource: true };
+    const stalkerView = signal<CatalogSyncView | null>(null);
+    const runStalkerAction = jest.fn();
     const cancelXtreamImport = jest.fn();
     const refreshCurrentPlaylist = jest.fn();
     let service: WorkspaceShellCatalogSyncService;
@@ -60,6 +63,8 @@ describe('WorkspaceShellCatalogSyncService', () => {
         activePlaylist.set(defaultPlaylist);
         context.set({ provider: 'xtreams', playlistId: 'portal-1' });
         runtime.supportsXtreamSqliteDataSource = true;
+        stalkerView.set(null);
+        runStalkerAction.mockClear();
         cancelXtreamImport.mockClear();
         refreshCurrentPlaylist.mockClear();
         TestBed.configureTestingModule({
@@ -91,6 +96,13 @@ describe('WorkspaceShellCatalogSyncService', () => {
                     useValue: { canRefreshPlaylist, refreshCurrentPlaylist },
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+                {
+                    provide: WorkspaceShellStalkerCatalogSyncService,
+                    useValue: {
+                        view: stalkerView,
+                        runAction: runStalkerAction,
+                    },
+                },
                 {
                     provide: WorkspaceShellRouteStateService,
                     useValue: {
@@ -250,5 +262,22 @@ describe('WorkspaceShellCatalogSyncService', () => {
         arrange();
 
         expect(service.view()).toBeNull();
+    });
+
+    it('hands the button to a Stalker source with the local-copy experiment', () => {
+        const view: CatalogSyncView = { ...SYNCING_VIEW, title: 'Stalker' };
+        stalkerView.set(view);
+
+        expect(service.view()).toBe(view);
+        service.runAction('secondary');
+        expect(runStalkerAction).toHaveBeenCalledWith('secondary');
+        expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
+    });
+
+    it('ignores a secondary action on an Xtream source', () => {
+        service.runAction('secondary');
+
+        expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
+        expect(cancelXtreamImport).not.toHaveBeenCalled();
     });
 });
