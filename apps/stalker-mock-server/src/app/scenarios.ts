@@ -1,5 +1,7 @@
 export interface ScenarioConfig {
     tvLazySeriesFixture?: true;
+    /** First VOD row carries scalar series=1 instead of is_series. */
+    inlineSeriesFixture?: true;
     name: string;
     description: string;
     seed: number;
@@ -202,6 +204,18 @@ export const SCENARIOS: Record<string, ScenarioConfig> = {
         isSeriesFraction: 0,
         embeddedSeriesFraction: 0,
         staticChannelCmd: true,
+    },
+    '00:1a:79:00:00:0d': {
+        name: 'inline-series-flag',
+        description: 'VOD row marked by scalar series=1 rather than is_series',
+        seed: 1313,
+        categoryCount: { itv: 1, radio: 0, vod: 1, series: 0 },
+        itemsPerCategory: 2,
+        seasonsPerSeries: 3,
+        episodesPerSeason: 3,
+        isSeriesFraction: 0,
+        embeddedSeriesFraction: 0,
+        inlineSeriesFixture: true,
     },
     '00:1a:79:00:00:0c': {
         name: 'reseller-panel',

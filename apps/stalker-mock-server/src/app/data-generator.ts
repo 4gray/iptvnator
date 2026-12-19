@@ -78,8 +78,8 @@ export interface RawVodItem {
     category_id: string;
     is_series: 0 | 1 | '1';
     has_files: number;
-    /** vclub-style embedded episode numbers, e.g. ['1', '2', '3'] */
-    series?: string[];
+    /** vclub-style embedded episode numbers, or a scalar series marker. */
+    series?: string[] | number;
 }
 
 export interface RawSeriesItem {
@@ -347,6 +347,20 @@ export function generatePortalData(config: ScenarioConfig): GeneratedPortalData 
             );
             data.vod.set(cat.id, items);
             vodIndex += config.itemsPerCategory;
+        }
+    }
+
+    if (config.inlineSeriesFixture) {
+        const firstCategory = data.vodCategories[0]?.id;
+        const first = firstCategory
+            ? data.vod.get(firstCategory)?.[0]
+            : undefined;
+        if (first) {
+            first.name = 'Scalar Marker Series';
+            first.o_name = first.name;
+            first.title = first.name;
+            first.series = 1;
+            first.has_files = 0;
         }
     }
 

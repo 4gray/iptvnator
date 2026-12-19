@@ -34,6 +34,7 @@ import {
     ambiguousDashboardStalkerSeriesParents,
     createDashboardSeriesEpisodesRequest,
     dashboardSeriesEpisodesRequestKey,
+    dashboardStalkerSeriesMode,
     type DashboardSeriesEpisodesRequest,
 } from './dashboard-series-episodes-request';
 import {
@@ -116,6 +117,18 @@ function position(
         activityIdentity: episode.activityIdentity,
     };
 }
+
+describe('dashboardStalkerSeriesMode', () => {
+    it('treats a scalar series marker as lazy mode', () => {
+        expect(
+            dashboardStalkerSeriesMode({
+                id: PARENT,
+                category_id: 'vod',
+                series: 1,
+            })
+        ).toBe('lazy');
+    });
+});
 
 describe('Shared dashboard Stalker episode lookup', () => {
     let catalogs: DashboardSeriesEpisodesService;
