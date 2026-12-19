@@ -200,14 +200,21 @@ export function isFrameCopyRuntimeUsable(
 
 /**
  * Frame-copy is the default Embedded MPV engine wherever its runtime is
- * usable. It stays off when the user chose the native-view compatibility
- * mode, and an explicitly set env var (including `0`) is left to decide on
- * its own. The runtime probe runs only when neither of those settled it.
+ * usable, for users whose saved player is Embedded MPV: the engine relaxes
+ * the window sandbox, so nobody else pays for it. It stays off when the user
+ * chose the native-view compatibility mode, and an explicitly set env var
+ * (including `0`) is left to decide on its own. The runtime probe runs only
+ * when none of those settled it.
  */
 export function shouldUseFrameCopyEngineByDefault(
-    nativeViewRequested: boolean,
+    choice: { embeddedMpvSelected: boolean; nativeViewRequested: boolean },
     explicitEnv: string | undefined,
     runtimeUsable: () => boolean = isFrameCopyRuntimeUsable
 ): boolean {
-    return explicitEnv === undefined && !nativeViewRequested && runtimeUsable();
+    return (
+        explicitEnv === undefined &&
+        choice.embeddedMpvSelected &&
+        !choice.nativeViewRequested &&
+        runtimeUsable()
+    );
 }

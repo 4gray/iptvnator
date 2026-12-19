@@ -240,9 +240,17 @@ the frame-copy canvas.
 
 Frame-copy is the default Embedded MPV engine wherever its runtime is usable
 (owner decision 2026-12-19); native-view remains as the fallback and as the
-`Settings > Playback > Embedded MPV: compatibility mode` choice.
+`Settings > Playback > Embedded MPV: compatibility mode` choice. The app
+starts with frame-copy only while Embedded MPV is the saved player: the
+renderer reports that player to the main process on load and on every change
+(`mirrorSavedPlayer` → `EMBEDDED_MPV_SELECTED` in the config store), because
+the engine relaxes the window sandbox and other users should not pay for it.
+A first switch to Embedded MPV therefore runs native-view until the app is
+restarted (Settings shows the restart notice), and an install that already
+used Embedded MPV gets frame-copy from its second launch after updating.
 `IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1` (on top of the regular
-embedded MPV experiment flag; `main.ts` sets it by default in packaged apps)
+embedded MPV experiment flag; `main.ts` sets it by default in packaged apps
+under the conditions above)
 switches macOS/arm64, Linux and Windows to a
 second rendering engine that replaces the native-view compositing entirely
 (gate: `isFrameCopyPlatformSupported()` in
@@ -314,9 +322,9 @@ next launch. The earlier opt-in key `EMBEDDED_MPV_FRAME_COPY` is ignored:
 nearly every install stored an explicit `false` there without the user
 choosing it, so honoring it would have kept existing users on native-view.
 An explicitly set env var (including `0`) wins over the stored preference,
-but cannot bypass the platform/runtime safety gate. Because the default now
-runs the runtime decision on every launch, Linux x64 pays the bounded helper
-probe at startup even when another player is selected. Frame-copy can relax the window sandbox only
+but cannot bypass the platform/runtime safety gate. The runtime
+decision runs at launch only while Embedded MPV is the saved player, so Linux
+x64 pays the bounded helper probe at startup only then. Frame-copy can relax the window sandbox only
 when embedded MPV itself is enabled for the current run (packaged app or the
 regular development experiment flag) and one process-wide capability decision
 has succeeded. On Linux x64 that decision validates the profile manifest,
@@ -518,9 +526,12 @@ Trade-offs and constraints:
   while the base embedded-MPV feature is enabled (preload must
   `require` the reader addon); `contextIsolation` and
   `nodeIntegration:false` stay on. As the default engine this applies to
-  every packaged desktop window with a usable frame-copy runtime, whichever
-  player is selected; compatibility mode keeps the sandbox. Accepted by
-  owner decision (2026-12-19). Candidates if it is revisited:
+  packaged desktop windows with a usable frame-copy runtime only while
+  Embedded MPV is the saved player; every other player and compatibility
+  mode keep the sandbox (owner decision 2026-12-19). The relaxed window
+  also hosts third-party content (trailer iframes, remote images), which is
+  why Embedded MPV is not the default player yet. Candidates for keeping the
+  sandbox with frame-copy:
   utilityProcess + MessagePort (costs one extra copy + GC churn since
   Electron ports clone ArrayBuffers) or a WebCodecs-based path.
 - Scope: on macOS Apple Silicon only by owner decision (2026-07-10);

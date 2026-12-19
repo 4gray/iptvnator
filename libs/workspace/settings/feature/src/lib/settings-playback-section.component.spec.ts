@@ -486,22 +486,67 @@ describe('SettingsPlaybackSectionComponent', () => {
         }
     );
 
-    it.each<[string, boolean, boolean, boolean, boolean]>([
-        ['frame-copy runs and is wanted', true, false, true, false],
+    it.each<[string, VideoPlayer, boolean, boolean, boolean, boolean]>([
         [
-            'frame-copy runs but compatibility mode is saved',
+            'frame-copy runs and is wanted',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            false,
+            true,
+            false,
+        ],
+        [
+            'compatibility mode is saved',
+            VideoPlayer.EmbeddedMpv,
             true,
             true,
             true,
             true,
         ],
-        ['native-view runs and is wanted', true, true, false, false],
-        ['native-view runs but frame-copy is wanted', true, false, false, true],
-        ['frame-copy is not available at all', false, true, false, false],
+        [
+            'native-view runs and is wanted',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            true,
+            false,
+            false,
+        ],
+        [
+            'frame-copy is wanted',
+            VideoPlayer.EmbeddedMpv,
+            true,
+            false,
+            false,
+            true,
+        ],
+        [
+            'frame-copy is not available',
+            VideoPlayer.EmbeddedMpv,
+            false,
+            true,
+            false,
+            false,
+        ],
+        // The app starts with frame-copy only for Embedded MPV users.
+        [
+            'another player is selected',
+            VideoPlayer.VideoJs,
+            true,
+            false,
+            false,
+            false,
+        ],
     ])(
         'restart chip: %s',
-        (_description, available, nativeView, active, expected) => {
-            const form = createForm();
+        (_description, player, available, nativeView, active, expected) => {
+            const form = createForm(player);
+            for (const control of [
+                'embeddedMpvExtraOptions',
+                'embeddedMpvScreenResolution',
+                'embeddedMpvAutoReconnect',
+            ]) {
+                form.addControl(control, new FormControl(''));
+            }
             form.controls['embeddedMpvNativeView'].setValue(nativeView);
             fixture.componentRef.setInput('form', form);
             fixture.componentRef.setInput('isDesktop', true);

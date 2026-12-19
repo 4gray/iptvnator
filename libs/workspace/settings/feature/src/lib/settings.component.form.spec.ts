@@ -1035,7 +1035,9 @@ describe('SettingsComponent form', () => {
                 frameCopyAvailable: signal(true),
             });
             // Frame-copy is usable, yet this launch runs native-view (an env
-            // override): the saved default needs a restart to apply.
+            // override, or Embedded MPV was picked after launch): the saved
+            // default needs a restart to apply.
+            settingsStore._setSettings({ player: VideoPlayer.EmbeddedMpv });
             component.embeddedMpv.support.set({
                 supported: true,
                 platform: 'darwin',
@@ -1048,6 +1050,22 @@ describe('SettingsComponent form', () => {
             expect(component.form.restartPendingControls()).toEqual([
                 'embeddedMpvNativeView',
             ]);
+        });
+
+        it('asks for no engine restart while another player is saved', async () => {
+            Object.assign(component.embeddedMpv, {
+                frameCopyAvailable: signal(true),
+            });
+            component.embeddedMpv.support.set({
+                supported: true,
+                platform: 'darwin',
+                engine: 'native',
+                frameCopyAvailable: true,
+            });
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            expect(component.form.restartPendingControls()).toEqual([]);
         });
 
         it('asks for no restart when the engine choice cannot change what runs', async () => {

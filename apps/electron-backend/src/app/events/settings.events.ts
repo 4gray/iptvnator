@@ -4,6 +4,7 @@ import {
     normalizeExternalPlayerArguments,
     normalizeStartupWindowMode,
     type Settings,
+    VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
 import {
@@ -11,6 +12,7 @@ import {
     EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_NATIVE_VIEW,
     EMBEDDED_MPV_SCREEN_RESOLUTION,
+    EMBEDDED_MPV_SELECTED,
     MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE,
     PARENTAL_LOCK_ENABLED,
@@ -41,6 +43,14 @@ export default class SettingsEvents {
 }
 
 function mirrorEmbeddedMpvSettings(arg: Partial<Settings>): void {
+    // The renderer reports the saved player on every load, so the config
+    // file is only written when the answer changed.
+    if (arg.player !== undefined) {
+        const selected = arg.player === VideoPlayer.EmbeddedMpv;
+        if (store.get(EMBEDDED_MPV_SELECTED, false) !== selected) {
+            store.set(EMBEDDED_MPV_SELECTED, selected);
+        }
+    }
     // Applied on the next app start (window sandbox is fixed at creation).
     if (arg.embeddedMpvNativeView !== undefined) {
         store.set(EMBEDDED_MPV_NATIVE_VIEW, arg.embeddedMpvNativeView === true);

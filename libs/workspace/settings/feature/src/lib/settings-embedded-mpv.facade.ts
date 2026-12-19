@@ -5,9 +5,10 @@ import {
     Injectable,
     signal,
 } from '@angular/core';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     EmbeddedMpvSupport,
+    VideoPlayer,
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 
@@ -18,6 +19,7 @@ import {
 @Injectable()
 export class SettingsEmbeddedMpvFacade {
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly settingsStore = inject(SettingsStore);
     private stopSupportWatch: (() => void) | undefined;
 
     readonly support = signal<EmbeddedMpvSupport | null>(null);
@@ -32,6 +34,19 @@ export class SettingsEmbeddedMpvFacade {
 
     readonly frameCopyActive = computed(
         () => this.support()?.engine === 'frame-copy'
+    );
+
+    /**
+     * The compatibility-mode value the running app effectively uses, for the
+     * restart notice. `undefined` where a restart would not change the
+     * engine: frame-copy is not available here, or the saved player is not
+     * Embedded MPV (the app only starts with frame-copy for its users).
+     */
+    readonly runningNativeView = computed(() =>
+        this.frameCopyAvailable() &&
+        this.settingsStore.getSettings().player === VideoPlayer.EmbeddedMpv
+            ? !this.frameCopyActive()
+            : undefined
     );
 
     constructor() {

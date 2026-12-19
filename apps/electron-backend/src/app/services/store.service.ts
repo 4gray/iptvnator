@@ -29,6 +29,13 @@ export const VLC_REUSE_INSTANCE = 'VLC_REUSE_INSTANCE';
  */
 export const EMBEDDED_MPV_NATIVE_VIEW = 'EMBEDDED_MPV_NATIVE_VIEW';
 /**
+ * Whether Embedded MPV is the saved video player, mirrored from the
+ * renderer's settings (on load and on every player change). Frame-copy
+ * relaxes the window sandbox, so the window is created that way only for
+ * users who chose this player; absent means another player.
+ */
+export const EMBEDDED_MPV_SELECTED = 'EMBEDDED_MPV_SELECTED';
+/**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
  * Mirrored here from the renderer's settings by the SETTINGS_UPDATE handler
  * for the same reason as the frame-copy flag: `initMainWindow` needs it
@@ -115,6 +122,7 @@ export type StoreType = {
     [MPV_REUSE_INSTANCE]: boolean;
     [VLC_REUSE_INSTANCE]: boolean;
     [EMBEDDED_MPV_NATIVE_VIEW]: boolean;
+    [EMBEDDED_MPV_SELECTED]: boolean;
     [EMBEDDED_MPV_EXTRA_OPTIONS]: string;
     [EMBEDDED_MPV_AUTO_RECONNECT]: boolean;
     [EMBEDDED_MPV_SCREEN_RESOLUTION]: boolean;

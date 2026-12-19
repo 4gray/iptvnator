@@ -121,11 +121,12 @@ export function isTrustedRendererNavigationUrl(
 export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructorOptions['webPreferences'] {
     // The frame-copy embedded MPV engine needs the preload script to load
     // the shm frame-reader native addon, which the renderer sandbox forbids.
-    // Only a usable frame-copy runtime relaxes the sandbox (main.ts sets the
-    // flag by default and leaves it unset in native-view compatibility
-    // mode); context isolation and nodeIntegration:false stay on either
-    // way, so page code never gains Node access. Accepted for the default
-    // engine by owner decision (2026-12-19).
+    // Only a usable frame-copy runtime relaxes the sandbox, and main.ts sets
+    // the flag by default only while Embedded MPV is the saved player (not
+    // in native-view compatibility mode), so everyone else keeps the
+    // sandbox (owner decision 2026-12-19). Context isolation and
+    // nodeIntegration:false stay on either way, so page code never gains
+    // Node access.
     const frameCopyExperiment =
         isEmbeddedMpvFeatureEnabled() &&
         ['1', 'true', 'yes', 'on'].includes(

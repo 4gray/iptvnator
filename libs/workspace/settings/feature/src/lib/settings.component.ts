@@ -335,18 +335,17 @@ export class SettingsComponent
             }
             this.settingsCtx.setDirtySections(sections);
         });
-        // The saved engine choice may not be what the app runs (frame-copy
-        // was not usable at launch, or an env override decided): the restart
-        // notice compares against the running engine. Where frame-copy is
-        // not available at all both values run native-view, so the control
-        // leaves the notice (clearing a saved compatibility mode there).
+        // The saved engine choice may not be what the app runs (another
+        // player was saved at launch, frame-copy was not usable, or an env
+        // override decided): the restart notice compares against the running
+        // engine, and skips the control where a restart changes nothing.
         effect(() => {
             const mpv = this.embeddedMpv;
             if (!mpv.support()) return;
-            const running = mpv.frameCopyAvailable()
-                ? !mpv.frameCopyActive()
-                : undefined;
-            this.form.setRunningValue('embeddedMpvNativeView', running);
+            this.form.setRunningValue(
+                'embeddedMpvNativeView',
+                mpv.runningNativeView()
+            );
         });
         effect(() => {
             const status = this.appUpdate.status()?.status;

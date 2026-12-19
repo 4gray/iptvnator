@@ -311,29 +311,44 @@ describe('embedded-mpv-frame-copy-platform.util', () => {
         });
     });
 
-    it('defaults to frame-copy unless native-view or an env override decides', () => {
+    it('defaults to frame-copy only for a saved Embedded MPV player', () => {
         const runtimeUsable = jest.fn(() => true);
-        // The compatibility mode and an explicit env var settle it without
-        // paying for the runtime probe.
+        const wanted = {
+            embeddedMpvSelected: true,
+            nativeViewRequested: false,
+        };
+        // Another player, the compatibility mode and an explicit env var
+        // settle it without paying for the runtime probe.
         expect(
-            shouldUseFrameCopyEngineByDefault(true, undefined, runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(
+                { ...wanted, embeddedMpvSelected: false },
+                undefined,
+                runtimeUsable
+            )
         ).toBe(false);
         expect(
-            shouldUseFrameCopyEngineByDefault(false, '0', runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(
+                { ...wanted, nativeViewRequested: true },
+                undefined,
+                runtimeUsable
+            )
         ).toBe(false);
         expect(
-            shouldUseFrameCopyEngineByDefault(false, '1', runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(wanted, '0', runtimeUsable)
+        ).toBe(false);
+        expect(
+            shouldUseFrameCopyEngineByDefault(wanted, '1', runtimeUsable)
         ).toBe(false);
         expect(runtimeUsable).not.toHaveBeenCalled();
 
         expect(
-            shouldUseFrameCopyEngineByDefault(false, undefined, runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(wanted, undefined, runtimeUsable)
         ).toBe(true);
         expect(runtimeUsable).toHaveBeenCalledTimes(1);
 
         runtimeUsable.mockReturnValue(false);
         expect(
-            shouldUseFrameCopyEngineByDefault(false, undefined, runtimeUsable)
+            shouldUseFrameCopyEngineByDefault(wanted, undefined, runtimeUsable)
         ).toBe(false);
         expect(runtimeUsable).toHaveBeenCalledTimes(2);
     });

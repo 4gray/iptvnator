@@ -27,6 +27,7 @@ const STORE_KEYS = {
     EMBEDDED_MPV_EXTRA_OPTIONS: 'EMBEDDED_MPV_EXTRA_OPTIONS',
     EMBEDDED_MPV_NATIVE_VIEW: 'EMBEDDED_MPV_NATIVE_VIEW',
     EMBEDDED_MPV_SCREEN_RESOLUTION: 'EMBEDDED_MPV_SCREEN_RESOLUTION',
+    EMBEDDED_MPV_SELECTED: 'EMBEDDED_MPV_SELECTED',
     MPV_PLAYER_ARGUMENTS: 'MPV_PLAYER_ARGUMENTS',
     MPV_REUSE_INSTANCE: 'MPV_REUSE_INSTANCE',
     STARTUP_WINDOW_MODE: 'STARTUP_WINDOW_MODE',
@@ -59,6 +60,7 @@ jest.mock('../services/store.service', () => ({
     EMBEDDED_MPV_EXTRA_OPTIONS: STORE_KEYS.EMBEDDED_MPV_EXTRA_OPTIONS,
     EMBEDDED_MPV_NATIVE_VIEW: STORE_KEYS.EMBEDDED_MPV_NATIVE_VIEW,
     EMBEDDED_MPV_SCREEN_RESOLUTION: STORE_KEYS.EMBEDDED_MPV_SCREEN_RESOLUTION,
+    EMBEDDED_MPV_SELECTED: STORE_KEYS.EMBEDDED_MPV_SELECTED,
     MPV_PLAYER_ARGUMENTS: STORE_KEYS.MPV_PLAYER_ARGUMENTS,
     MPV_REUSE_INSTANCE: STORE_KEYS.MPV_REUSE_INSTANCE,
     STARTUP_WINDOW_MODE: STORE_KEYS.STARTUP_WINDOW_MODE,
@@ -217,6 +219,38 @@ describe('SETTINGS_UPDATE', () => {
             true
         );
         expect(mockUpdateSettings).not.toHaveBeenCalled();
+    });
+
+    it('remembers whether Embedded MPV is the saved player, writing only on change', () => {
+        let stored = false;
+        mockStoreGet.mockImplementation(() => stored);
+        mockStoreSet.mockImplementation((_key: string, value: boolean) => {
+            stored = value;
+        });
+
+        // The renderer reports the saved player on every load.
+        settingsUpdateHandler({}, { player: 'videojs' as Settings['player'] });
+        expect(mockStoreSet).not.toHaveBeenCalled();
+
+        settingsUpdateHandler(
+            {},
+            { player: 'embedded-mpv' as Settings['player'] }
+        );
+        settingsUpdateHandler(
+            {},
+            { player: 'embedded-mpv' as Settings['player'] }
+        );
+        expect(mockStoreSet).toHaveBeenCalledTimes(1);
+        expect(mockStoreSet).toHaveBeenLastCalledWith(
+            STORE_KEYS.EMBEDDED_MPV_SELECTED,
+            true
+        );
+
+        settingsUpdateHandler({}, { player: 'mpv' as Settings['player'] });
+        expect(mockStoreSet).toHaveBeenLastCalledWith(
+            STORE_KEYS.EMBEDDED_MPV_SELECTED,
+            false
+        );
     });
 
     it('mirrors the embedded MPV extra options in canonical form', () => {

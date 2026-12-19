@@ -243,6 +243,39 @@ describe('SettingsStore dashboard rail settings', () => {
         }
     });
 
+    it('reports the saved player to the desktop main process on load and on change', async () => {
+        const originalBridge = window.electron;
+        const updateSettings = jest.fn().mockResolvedValue(undefined);
+        window.electron = {
+            ...originalBridge,
+            updateSettings,
+        } as typeof window.electron;
+        try {
+            storedSettings = { player: VideoPlayer.Html5Player };
+            const store = injector.get(SettingsStore);
+            await store.loadSettings();
+            expect(updateSettings.mock.calls).toEqual([
+                [{ player: VideoPlayer.Html5Player }],
+            ]);
+
+            // The player also changes outside the settings page.
+            await store.updateSettings({ player: VideoPlayer.ArtPlayer });
+            await store.updateSettings({ showCaptions: true });
+            expect(updateSettings.mock.calls).toEqual([
+                [{ player: VideoPlayer.Html5Player }],
+                [{ player: VideoPlayer.ArtPlayer }],
+            ]);
+
+            // A failing bridge must not fail the save.
+            updateSettings.mockRejectedValue(new Error('synthetic failure'));
+            await expect(
+                store.updateSettings({ player: VideoPlayer.VideoJs })
+            ).resolves.toBeUndefined();
+        } finally {
+            window.electron = originalBridge;
+        }
+    });
+
     it('keeps the committed EPG preference when persistence fails', async () => {
         const store = injector.get(SettingsStore);
         await store.loadSettings();

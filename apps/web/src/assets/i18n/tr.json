@@ -814,6 +814,7 @@
         "APP_UPDATE_CHECK_ON_STARTUP": "Başlangıçta güncellemeleri denetle",
         "APP_UPDATE_CHECK_ON_STARTUP_DESCRIPTION": "IPTVnator her başladığında yeni sürüm ara. Kapalıyken buradan elle denetleyin. Bir sonraki başlatmada uygulanır.",
         "APP_UPDATE_NIGHTLY_ON_STABLE_HINT": "Bir nightly derlemesi kullanıyorsunuz. Stable kanalı, bu derlemeden daha yeni olduğunda sonraki kararlı sürümü sunacaktır.",
+        "EMBEDDED_MPV_ENGINE": "Embedded MPV video motoru",
         "EMBEDDED_MPV_NATIVE_VIEW": "Embedded MPV: uyumluluk modu",
         "EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION": "Videoyu sayfanın içinde değil, pencerenin üzerindeki ayrı bir yerel katmanda çizer. Yalnızca görüntü siyah kalıyorsa veya takılıyorsa açın: bu modda menüler ve iletişim kutuları videonun üzerinde görünemez.",
         "EMBEDDED_MPV_NATIVE_VIEW_RESTART": "Uygulama yeniden başlatıldıktan sonra geçerli olur.",

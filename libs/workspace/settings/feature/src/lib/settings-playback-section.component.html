@@ -358,6 +358,7 @@
                                 }}
                                 @if (
                                     frameCopyAvailable() &&
+                                    isEmbeddedMpvSelected() &&
                                     !!form().value.embeddedMpvNativeView ===
                                         frameCopyActive()
                                 ) {

@@ -814,6 +814,7 @@
         "APP_UPDATE_CHECK_ON_STARTUP": "起動時にアップデートを確認",
         "APP_UPDATE_CHECK_ON_STARTUP_DESCRIPTION": "IPTVnator の起動ごとに新しいバージョンを確認します。オフの場合はここから手動で確認してください。次回起動時から適用されます。",
         "APP_UPDATE_NIGHTLY_ON_STABLE_HINT": "Nightly ビルドを使用中です。Stable チャンネルは、このビルドより新しい安定版がリリースされ次第、それを提案します。",
+        "EMBEDDED_MPV_ENGINE": "Embedded MPV の映像エンジン",
         "EMBEDDED_MPV_NATIVE_VIEW": "Embedded MPV: 互換モード",
         "EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION": "映像をページ内ではなく、ウィンドウ上の独立したネイティブレイヤーに描画します。映像が黒いまま、またはカクつく場合にのみオンにしてください。このモードではメニューやダイアログを映像の上に重ねて表示できません。",
         "EMBEDDED_MPV_NATIVE_VIEW_RESTART": "アプリの再起動後に有効になります。",

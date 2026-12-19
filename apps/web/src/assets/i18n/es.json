@@ -814,6 +814,7 @@
         "APP_UPDATE_CHECK_ON_STARTUP": "Buscar actualizaciones al iniciar",
         "APP_UPDATE_CHECK_ON_STARTUP_DESCRIPTION": "Buscar una nueva versión cada vez que se inicia IPTVnator. Si está desactivado, compruébalo manualmente aquí. Se aplica en el próximo inicio.",
         "APP_UPDATE_NIGHTLY_ON_STABLE_HINT": "Estás usando una compilación nightly. El canal Stable ofrecerá la próxima versión estable en cuanto sea más reciente que esta compilación.",
+        "EMBEDDED_MPV_ENGINE": "Motor de vídeo de Embedded MPV",
         "EMBEDDED_MPV_NATIVE_VIEW": "Embedded MPV: modo de compatibilidad",
         "EMBEDDED_MPV_NATIVE_VIEW_DESCRIPTION": "Dibuja el vídeo en una capa nativa separada sobre la ventana en lugar de dentro de la página. Actívalo solo si la imagen se queda en negro o va a saltos: en este modo los menús y diálogos no pueden superponerse al vídeo.",
         "EMBEDDED_MPV_NATIVE_VIEW_RESTART": "Se aplica tras reiniciar la aplicación.",
