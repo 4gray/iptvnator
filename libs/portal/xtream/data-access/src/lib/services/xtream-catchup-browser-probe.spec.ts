@@ -100,6 +100,48 @@ describe('xtream catch-up browser probe', () => {
         ]);
     });
 
+    it('trusts the playlist where the browser plays HLS natively', async () => {
+        const fetchFn = jest.fn(async (url: string) =>
+            fakeResponse(
+                url === HLS ? '#EXTM3U\n#EXTINF:10,\nseg-1.ts\n' : '',
+                url === HLS ? 200 : 404
+            )
+        );
+
+        await expect(
+            probeXtreamCatchupInBrowser(
+                HLS,
+                fetchFn as unknown as typeof fetch,
+                () => true
+            )
+        ).resolves.toBe(200);
+        expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops the segment download once its headers arrive', async () => {
+        let segmentSignal: AbortSignal | undefined;
+        let abortedBeforeResolve = false;
+        const fetchFn = jest.fn(async (url: string, init?: RequestInit) => {
+            if (url === HLS) {
+                return fakeResponse('#EXTM3U\n#EXTINF:10,\nseg-1.ts\n');
+            }
+            segmentSignal = init?.signal ?? undefined;
+            return fakeResponse('');
+        });
+
+        const status = await probeXtreamCatchupInBrowser(
+            HLS,
+            fetchFn as unknown as typeof fetch,
+            () => false
+        ).then((result) => {
+            abortedBeforeResolve = segmentSignal?.aborted === true;
+            return result;
+        });
+
+        expect(status).toBe(200);
+        expect(abortedBeforeResolve).toBe(true);
+    });
+
     it('answers 0 when the request fails or times out', async () => {
         jest.useFakeTimers();
         try {

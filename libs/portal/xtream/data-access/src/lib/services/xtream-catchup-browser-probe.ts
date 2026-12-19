@@ -28,12 +28,14 @@ export function isXtreamCatchupHlsUrl(url: string): boolean {
  * the player then waits forever. So the probe follows the playlist (and one
  * master-playlist level) to its first segment and only accepts the archive
  * when that segment answers too; the segment body is not downloaded.
+ * Browsers that play HLS natively skip the segment check (see below).
  * Anything else, a CORS refusal or a timeout answers 0 so the caller keeps
  * the TS fallback.
  */
 export async function probeXtreamCatchupInBrowser(
     url: string,
-    fetchFn: typeof fetch | undefined = globalThis.fetch
+    fetchFn: typeof fetch | undefined = globalThis.fetch,
+    nativeHls: () => boolean = canPlayHlsNatively
 ): Promise<number> {
     if (typeof fetchFn !== 'function' || !isXtreamCatchupHlsUrl(url)) {
         return 0;
@@ -52,8 +54,14 @@ export async function probeXtreamCatchupInBrowser(
     try {
         const response = await fetchFn(url, init);
         if (!response.ok) return response.status;
+        const playlist = await response.text();
+        if (!/^\s*#EXTM3U/.test(playlist)) return 0;
+        // Native HLS (Safari, iOS; Video.js uses it there) loads segments
+        // like a plain <video> and needs no CORS on them, so a refused
+        // segment fetch says nothing about it.
+        if (nativeHls()) return response.status;
         const reachable = await isFirstSegmentReachable(
-            await response.text(),
+            playlist,
             response.url || url,
             fetchFn,
             init,
@@ -96,5 +104,14 @@ async function isFirstSegmentReachable(
             init,
             masterLevelsLeft - 1
         )
+    );
+}
+
+function canPlayHlsNatively(): boolean {
+    return (
+        typeof document !== 'undefined' &&
+        document
+            .createElement('video')
+            .canPlayType('application/vnd.apple.mpegurl') !== ''
     );
 }
