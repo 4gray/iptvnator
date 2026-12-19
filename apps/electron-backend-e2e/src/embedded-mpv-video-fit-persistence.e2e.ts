@@ -5,6 +5,7 @@ import {
     goToDashboard,
     importM3uPlaylistFromNativeDialog,
     launchElectronApp,
+    type LaunchedElectronApp,
     openSettings,
     openSettingsSection,
     openSources,
@@ -19,6 +20,30 @@ import {
     installEmbeddedMpvSessionCapture,
 } from './embedded-mpv-frame-copy-packaged-fixtures';
 import { createGridMedia } from './multiview-grid-mpv-media';
+
+// Keep the real handler and count only commands acknowledged for that session.
+// The menu alone reflects the saved preference even if MPV never receives it.
+function captureFitCommands(app: LaunchedElectronApp) {
+    return app.electronApp.evaluateHandle(({ ipcMain }) => {
+        const channel = 'EMBEDDED_MPV_SET_VIDEO_FIT';
+        type Handler = (...args: unknown[]) => Promise<{ id: string } | null>;
+        const handlers = (
+            ipcMain as typeof ipcMain & {
+                _invokeHandlers: Map<string, Handler>;
+            }
+        )._invokeHandlers;
+        const original = handlers.get(channel);
+        if (!original) throw new Error('Missing MPV video fit handler');
+        const commands: { id: string; mode: string }[] = [];
+        ipcMain.removeHandler(channel);
+        ipcMain.handle(channel, async (event, id: string, mode: string) => {
+            const result = await original(event, id, mode);
+            if (result?.id === id) commands.push({ id, mode });
+            return result;
+        });
+        return commands;
+    });
+}
 
 for (const engine of ['native', 'frame-copy'] as const) {
     test(`@playback @electron @embedded-mpv ${engine} remembers video fit across channels and app restarts`, async ({
@@ -62,6 +87,8 @@ for (const engine of ['native', 'frame-copy'] as const) {
             await goToDashboard(page);
             await importM3uPlaylistFromNativeDialog(app, playlist);
 
+            let commands = await captureFitCommands(app);
+
             async function play(
                 channel: number,
                 expected: 'Fit' | 'Stretch',
@@ -71,19 +98,21 @@ for (const engine of ['native', 'frame-copy'] as const) {
                 const title = `Test channel ${channel}`;
                 await installEmbeddedMpvSessionCapture(app);
                 await channelItemByTitle(current, title).first().click();
-                await expect
-                    .poll(() =>
-                        current.evaluate(
-                            (name) =>
-                                window.__packagedEmbeddedMpvSessions?.some(
-                                    (session) =>
-                                        session.title === name &&
-                                        session.status === 'playing'
-                                ),
-                            title
-                        )
-                    )
-                    .toBe(true);
+                const playing = await current.waitForFunction(
+                    (name) =>
+                        window.__packagedEmbeddedMpvSessions?.find(
+                            (session) =>
+                                session.title === name &&
+                                session.status === 'playing'
+                        )?.id,
+                    title,
+                    { timeout: 15_000 }
+                );
+                const sessionId = await playing.jsonValue();
+                const modes = async () =>
+                    (await commands.jsonValue())
+                        .filter(({ id }) => id === sessionId)
+                        .map(({ mode }) => mode);
                 await current.locator('app-embedded-mpv-player').hover();
                 await current
                     .getByTestId(
@@ -101,12 +130,23 @@ for (const engine of ['native', 'frame-copy'] as const) {
                     'aria-checked',
                     'true'
                 );
-                if (select) await option(select).click();
+                const replay = expected === 'Stretch' ? ['stretch'] : [];
+                await expect.poll(modes).toEqual(replay);
+                if (select) {
+                    await option(select).click();
+                    await expect
+                        .poll(modes)
+                        .toEqual([
+                            ...replay,
+                            select === 'Fit' ? 'original' : 'stretch',
+                        ]);
+                }
                 if (frameCopy)
                     await current.getByTestId('player-settings-close').click();
             }
             async function restart() {
                 app = await restartElectronApp(app, dataDir, options);
+                commands = await captureFitCommands(app);
                 await openSources(app.mainWindow);
                 await app.mainWindow
                     .locator('app-source-row .source-row__body')
