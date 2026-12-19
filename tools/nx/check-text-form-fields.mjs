@@ -152,21 +152,35 @@ export function raisedEntries(baseline, baseBaseline) {
         }));
 }
 
-/** The baseline file at a git revision, or null where it does not exist. */
+/**
+ * The baseline file at a git revision, or null where the revision has none yet
+ * (the PR that adds it). A revision that cannot be read or a baseline that does
+ * not parse throws: either would otherwise switch the cap off without a word.
+ */
 export function readBaselineAt(rootDir, revision) {
+    const git = (args) =>
+        execFileSync('git', args, {
+            cwd: rootDir,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
     try {
-        const text = execFileSync(
-            'git',
-            ['show', `${revision}:${BASELINE_FILE}`],
-            {
-                cwd: rootDir,
-                encoding: 'utf8',
-                stdio: ['ignore', 'pipe', 'ignore'],
-            }
-        );
-        return JSON.parse(text);
+        git(['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]);
+    } catch {
+        throw new Error(`Cannot read the base revision ${revision}.`);
+    }
+    try {
+        git(['cat-file', '-e', `${revision}:${BASELINE_FILE}`]);
     } catch {
         return null;
+    }
+    const text = git(['show', `${revision}:${BASELINE_FILE}`]);
+    try {
+        return JSON.parse(text);
+    } catch (error) {
+        throw new Error(
+            `${BASELINE_FILE} at ${revision} is not valid JSON: ${error.message}`
+        );
     }
 }
 
@@ -208,6 +222,11 @@ if (isMain) {
     const update = process.argv.includes('--update');
     const baseIndex = process.argv.indexOf('--base');
     const baseRevision = baseIndex > 0 ? process.argv[baseIndex + 1] : null;
+    if (baseIndex > 0 && !baseRevision) {
+        throw new Error(
+            '--base needs a git revision, for example --base HEAD^1.'
+        );
+    }
     const files = listScannedFiles(rootDir);
     const baselinePath = path.join(rootDir, BASELINE_FILE);
     const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));

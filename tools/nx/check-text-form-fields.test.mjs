@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -8,6 +12,7 @@ import {
     isScanned,
     loweredBaseline,
     raisedEntries,
+    readBaselineAt,
     total,
 } from './check-text-form-fields.mjs';
 
@@ -124,4 +129,46 @@ test('fails an entry raised against the base revision, or new to it', () => {
 
 test('accepts any baseline when the base revision has none', () => {
     assert.deepEqual(raisedEntries({ 'a.html': 4 }, null), []);
+});
+
+test('reads the base baseline, and fails loudly instead of dropping the cap', (t) => {
+    const repo = mkdtempSync(path.join(tmpdir(), 'text-fields-'));
+    t.after(() => rmSync(repo, { recursive: true, force: true }));
+    const git = (...args) =>
+        execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    const baselineFile = path.join(
+        repo,
+        'tools/nx/text-form-fields-baseline.json'
+    );
+    const commit = (message) =>
+        git(
+            '-c',
+            'user.name=t',
+            '-c',
+            'user.email=t@example.com',
+            'commit',
+            '-qm',
+            message
+        );
+    git('init', '-q');
+    writeFileSync(path.join(repo, 'README.md'), 'synthetic\n');
+    git('add', '.');
+    commit('no baseline yet');
+    assert.equal(readBaselineAt(repo, 'HEAD'), null);
+
+    mkdirSync(path.dirname(baselineFile), { recursive: true });
+    writeFileSync(baselineFile, '{"a.html": 2}\n');
+    git('add', '.');
+    commit('baseline');
+    assert.deepEqual(readBaselineAt(repo, 'HEAD'), { 'a.html': 2 });
+
+    assert.throws(
+        () => readBaselineAt(repo, 'no-such-revision'),
+        /base revision/
+    );
+
+    writeFileSync(baselineFile, '{"a.html": ');
+    git('add', '.');
+    commit('broken baseline');
+    assert.throws(() => readBaselineAt(repo, 'HEAD'), /not valid JSON/);
 });
