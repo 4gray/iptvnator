@@ -12,7 +12,7 @@ const logger = createLogger('Settings');
  * page. A no-op for a save that leaves the player alone and outside the
  * desktop app.
  */
-export function mirrorSavedPlayer(
+function mirrorSavedPlayer(
     player: Settings['player'] | undefined
 ): void {
     const bridge = typeof window === 'undefined' ? undefined : window.electron;
@@ -40,5 +40,20 @@ export async function afterPlayerSaved(
         const { scheduleEmbeddedMpvPrepare } =
             await import('./settings-store.embedded-mpv');
         scheduleEmbeddedMpvPrepare();
+    }
+}
+
+/**
+ * The report after settings load. Skipped when the main process already had
+ * the same answer at launch, so an ordinary start costs no IPC call; a
+ * bridge that does not say is always told.
+ */
+export function mirrorLoadedPlayer(player: Settings['player']): void {
+    const known =
+        typeof window === 'undefined'
+            ? undefined
+            : window.electron?.embeddedMpvSelectedAtLaunch;
+    if (known !== (player === VideoPlayer.EmbeddedMpv)) {
+        mirrorSavedPlayer(player);
     }
 }

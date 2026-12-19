@@ -266,6 +266,31 @@ describe('SettingsStore dashboard rail settings', () => {
                 [{ player: VideoPlayer.ArtPlayer }],
             ]);
 
+            // A main process that knew the answer at launch is not told
+            // again on load.
+            for (const [known, calls] of [
+                [false, 0],
+                [true, 1],
+            ] as const) {
+                updateSettings.mockClear();
+                window.electron = {
+                    ...window.electron,
+                    embeddedMpvSelectedAtLaunch: known,
+                } as typeof window.electron;
+                const fresh = Injector.create({
+                    providers: [
+                        EpgPreferencesService,
+                        SettingsStore,
+                        EpgSourceSettingsService,
+                        { provide: StorageMap, useValue: storage },
+                    ],
+                });
+                await fresh.get(SettingsStore).loadSettings();
+                await Promise.resolve();
+                expect(updateSettings).toHaveBeenCalledTimes(calls);
+                fresh.destroy();
+            }
+
             // A failing bridge must not fail the save.
             updateSettings.mockRejectedValue(new Error('synthetic failure'));
             await expect(

@@ -853,6 +853,11 @@ export interface ElectronBridgeApi {
     ) => () => void;
     getAppVersion: () => Promise<string>;
     platform: string;
+    /**
+     * Whether the main process had Embedded MPV recorded as the saved player
+     * when this window was created.
+     */
+    embeddedMpvSelectedAtLaunch?: boolean;
     /** Version of the guarded Xtream Live TV startup replacement protocol. */
     xtreamStartupRefreshVersion?: number;
     getAppUpdateStatus: () => Promise<ElectronBridgeAppUpdateStatus>;

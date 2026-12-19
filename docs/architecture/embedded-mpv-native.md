@@ -243,7 +243,7 @@ Frame-copy is the default Embedded MPV engine wherever its runtime is usable
 `Settings > Playback > Embedded MPV: compatibility mode` choice. The app
 starts with frame-copy only while Embedded MPV is the saved player: the
 renderer reports that player to the main process on load and on every change
-(`mirrorSavedPlayer` → `EMBEDDED_MPV_SELECTED` in the config store), because
+(`settings-store.player-mirror.ts` → `EMBEDDED_MPV_SELECTED` in the config store; the load-time report is skipped when the preload's `embeddedMpvSelectedAtLaunch` already matches, so it adds no launch IPC), because
 the engine relaxes the window sandbox and other users should not pay for it.
 A first switch to Embedded MPV therefore runs native-view until the app is
 restarted (Settings shows the restart notice), and an install that already

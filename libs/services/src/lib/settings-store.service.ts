@@ -41,7 +41,7 @@ import {
 } from './settings-store.defaults';
 import {
     afterPlayerSaved,
-    mirrorSavedPlayer,
+    mirrorLoadedPlayer,
 } from './settings-store.player-mirror';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -349,7 +349,7 @@ export const SettingsStore = signalStore(
         onInit(store) {
             void store
                 .loadSettings()
-                .then(() => mirrorSavedPlayer(store.player()));
+                .then(() => mirrorLoadedPlayer(store.player()));
             const refresh = (event: StorageEvent) => {
                 if (event.key === TMDB_KEY_CHANGE && event.newValue !== null)
                     void store.refreshSavedTmdbKey().catch(() => undefined);

@@ -413,6 +413,10 @@ const electronApi: ElectronBridgeApi = {
         dbSaveContentProgressListeners.clear();
     },
     platform: process.platform,
+    // Set by getMainWindowWebPreferences from the main-process store.
+    embeddedMpvSelectedAtLaunch: process.argv.includes(
+        '--iptvnator-embedded-mpv-selected'
+    ),
     xtreamStartupRefreshVersion: 1,
     onAppUpdateStatusChange: (
         callback: (status: ElectronBridgeAppUpdateStatus) => void

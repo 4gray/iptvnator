@@ -22,6 +22,7 @@ import {
 } from './services/main-window-first-show';
 import { attachMainWindowPerformanceCounters } from './services/performance-counters';
 import {
+    EMBEDDED_MPV_SELECTED,
     STARTUP_WINDOW_MODE,
     store,
     WINDOW_BOUNDS,
@@ -145,6 +146,13 @@ export function getMainWindowWebPreferences(): Electron.BrowserWindowConstructor
         // audible media and picture-in-picture running at full rate.
         backgroundThrottling: true,
         preload: join(__dirname, 'main.preload.js'),
+        // Lets the renderer skip reporting a saved player the main process
+        // already knows (read back in main.preload.ts), which keeps that
+        // report off the launch path.
+        additionalArguments:
+            store.get(EMBEDDED_MPV_SELECTED, false) === true
+                ? ['--iptvnator-embedded-mpv-selected']
+                : [],
     };
 }
 
