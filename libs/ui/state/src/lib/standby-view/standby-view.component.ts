@@ -22,7 +22,7 @@ import {
 } from './standby-art';
 
 /** Marks a projected card that a signal wire starts from. */
-export const STANDBY_WIRE_ATTRIBUTE = 'data-standby-wire';
+const STANDBY_WIRE_ATTRIBUTE = 'data-standby-wire';
 const WIRE_SELECTOR = `[${STANDBY_WIRE_ATTRIBUTE}]`;
 
 /**

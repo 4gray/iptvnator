@@ -210,7 +210,9 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-dashboard',
                         scope: dashboard,
                         texts: [
-                            dashboard.locator('.standby__plate'),
+                            // The text alone: the lamp beside it is a
+                            // decorative accent dot, not its backdrop.
+                            dashboard.locator('.standby__plate-text'),
                             dashboard.locator('.standby__title'),
                             dashboard.locator('.standby__description'),
                             dashboard

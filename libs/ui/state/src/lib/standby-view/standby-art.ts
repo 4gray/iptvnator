@@ -8,7 +8,7 @@ export type StandbyMascot = 'welcome' | 'sources';
 /** The side of the square the drawings were made on. */
 export const STANDBY_ART_UNITS = 1254;
 
-export interface StandbyWave {
+interface StandbyWave {
     /** The antenna tip the rings leave from. */
     readonly x: number;
     readonly y: number;
