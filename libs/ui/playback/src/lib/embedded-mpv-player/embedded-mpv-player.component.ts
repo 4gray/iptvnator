@@ -107,6 +107,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
     readonly initialVolumeOverride = input<number | null>(null);
     readonly retryEnabled = input(true);
     readonly liveSubtitlesOff = model(false);
+    readonly showCaptions = input(true);
     readonly recordingFolder = input('');
     readonly recordingMetadata = input<RecordingStartMetadata | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
@@ -251,6 +252,12 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
 
         return !playback.contentInfo;
     });
+    private readonly initialSubtitlesOff = computed(
+        () =>
+            this.capabilities().subtitles &&
+            (!this.showCaptions() ||
+                (this.isLivePlayback() && this.liveSubtitlesOff()))
+    );
     /**
      * A live stream that ended and is not being reconnected: a broadcast
      * never ends on its own, so this is a loss the viewer must be able to
@@ -608,12 +615,7 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
                 viewport.nativeElement,
                 playback,
                 untracked(() => this.initialVolumeOverride() ?? this.volume()),
-                untracked(
-                    () =>
-                        this.liveSubtitlesOff() &&
-                        this.isLivePlayback() &&
-                        this.capabilities().subtitles
-                )
+                untracked(this.initialSubtitlesOff)
             );
             onCleanup(teardown);
         });

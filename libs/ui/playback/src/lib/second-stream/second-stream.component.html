@@ -34,6 +34,7 @@
                         flashSlot() === slot
                     "
                     [playback]="current.playback"
+                    [showCaptions]="primary()?.showCaptions() ?? false"
                     [initialVolumeOverride]="
                         audioSlot() === slot ? audibleVolume() : 0
                     "

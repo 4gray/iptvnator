@@ -135,6 +135,7 @@ export class StubEmbeddedMpvPlayerComponent {
     readonly support = signal<EmbeddedMpvSupport | null>(null);
     readonly session = signal<EmbeddedMpvSession | null>(null);
     readonly liveSubtitlesOff = model(false);
+    readonly showCaptions = input(true);
     readonly playback = input.required<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
