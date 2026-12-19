@@ -24,7 +24,9 @@ import { inlineTemplates } from './inline-templates.mjs';
  * place to edit. Counts only go down: a file above its entry, or a file
  * without one, fails; an entry above the current count fails too, so a
  * migration lowers it in the same change (`--update` lowers or drops entries
- * and never raises one).
+ * and never raises one). With `--base <rev>` (CI passes the PR's base) an
+ * entry above its value in that revision's baseline, or new to it, fails as
+ * well, so a change cannot raise a count and its entry together.
  */
 export const BASELINE_FILE = 'tools/nx/text-form-fields-baseline.json';
 
@@ -135,6 +137,39 @@ export function compareWithBaseline(counts, baseline) {
     return { over, stale };
 }
 
+/**
+ * Entries raised above the base revision's baseline, or added to it. With no
+ * baseline in the base revision (the guard's first change) nothing is raised.
+ */
+export function raisedEntries(baseline, baseBaseline) {
+    if (!baseBaseline) return [];
+    return Object.entries(baseline)
+        .filter(([file, count]) => count > (baseBaseline[file] ?? 0))
+        .map(([file, count]) => ({
+            file,
+            count,
+            base: baseBaseline[file] ?? 0,
+        }));
+}
+
+/** The baseline file at a git revision, or null where it does not exist. */
+export function readBaselineAt(rootDir, revision) {
+    try {
+        const text = execFileSync(
+            'git',
+            ['show', `${revision}:${BASELINE_FILE}`],
+            {
+                cwd: rootDir,
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'ignore'],
+            }
+        );
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}
+
 /** The baseline lowered to the current counts, sorted; never raised. */
 export function loweredBaseline(counts, baseline) {
     const next = {};
@@ -171,6 +206,8 @@ const isMain =
 if (isMain) {
     const rootDir = process.cwd();
     const update = process.argv.includes('--update');
+    const baseIndex = process.argv.indexOf('--base');
+    const baseRevision = baseIndex > 0 ? process.argv[baseIndex + 1] : null;
     const files = listScannedFiles(rootDir);
     const baselinePath = path.join(rootDir, BASELINE_FILE);
     const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
@@ -182,6 +219,9 @@ if (isMain) {
     }
     const counts = countByFile(fields);
     const { over, stale } = compareWithBaseline(counts, baseline);
+    const raised = baseRevision
+        ? raisedEntries(baseline, readBaselineAt(rootDir, baseRevision))
+        : [];
 
     if (update && stale.length > 0) {
         const next = loweredBaseline(counts, baseline);
@@ -213,7 +253,15 @@ if (isMain) {
             console.error(`- ${file}: ${count} (baseline ${allowed})`);
         }
     }
-    if (over.length > 0 || (stale.length > 0 && !update)) {
+    if (raised.length > 0) {
+        console.error(
+            `Baseline entries raised against ${baseRevision}; ${BASELINE_FILE} only goes down. Move the new fields to app-field instead:`
+        );
+        for (const { file, count, base } of raised) {
+            console.error(`- ${file}: ${count} (base ${base})`);
+        }
+    }
+    if (over.length > 0 || raised.length > 0 || (stale.length > 0 && !update)) {
         process.exitCode = 1;
     } else {
         console.log(

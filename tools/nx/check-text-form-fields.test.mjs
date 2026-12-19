@@ -7,6 +7,7 @@ import {
     findTextFields,
     isScanned,
     loweredBaseline,
+    raisedEntries,
     total,
 } from './check-text-form-fields.mjs';
 
@@ -107,4 +108,20 @@ test('skips specs, harnesses and test helpers', () => {
     assert.equal(isScanned('libs/a/a.component.spec.ts'), false);
     assert.equal(isScanned('libs/a/a.harness.ts'), false);
     assert.equal(isScanned('libs/a/testing/stub.component.ts'), false);
+});
+
+test('fails an entry raised against the base revision, or new to it', () => {
+    const base = { 'a.html': 2, 'b.html': 1 };
+    assert.deepEqual(
+        raisedEntries({ 'a.html': 3, 'b.html': 1, 'c.html': 1 }, base),
+        [
+            { file: 'a.html', count: 3, base: 2 },
+            { file: 'c.html', count: 1, base: 0 },
+        ]
+    );
+    assert.deepEqual(raisedEntries({ 'a.html': 1 }, base), []);
+});
+
+test('accepts any baseline when the base revision has none', () => {
+    assert.deepEqual(raisedEntries({ 'a.html': 4 }, null), []);
 });

@@ -1901,6 +1901,8 @@ file may keep at most its count in `tools/nx/text-form-fields-baseline.json`;
 a new file or a higher count fails. Counts only go down: a migration that
 leaves an entry above the file's count fails too, until
 `pnpm run ui:text-fields:update` lowers (or drops) it in the same change.
+CI also compares the baseline with the pull request's base, so an entry
+cannot be raised or added.
 
 ## Translated Text
 
