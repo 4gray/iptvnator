@@ -74,6 +74,8 @@ export class StandbyViewComponent {
         viewChild.required<ElementRef<HTMLElement>>('mascotBox');
     private readonly scroller =
         viewChild.required<ElementRef<HTMLElement>>('scroller');
+    private resizeObserver: ResizeObserver | null = null;
+    private readonly watchedCards = new Set<HTMLElement>();
 
     constructor() {
         const destroyRef = inject(DestroyRef);
@@ -88,11 +90,16 @@ export class StandbyViewComponent {
                 typeof ResizeObserver === 'undefined'
                     ? null
                     : new ResizeObserver(measure);
+            this.resizeObserver = observer;
             // Layout work only: nothing here needs a change detection pass
             // until a wire actually changes.
             this.zone.runOutsideAngular(() => {
                 observer?.observe(host);
                 observer?.observe(this.mascotBox().nativeElement);
+                // The block grows when cards come, go or rewrap (a late
+                // font, a longer translation) while the host keeps its size.
+                const copy = this.scroller().nativeElement.firstElementChild;
+                if (copy) observer?.observe(copy);
                 this.scroller().nativeElement.addEventListener(
                     'scroll',
                     measure,
@@ -121,8 +128,27 @@ export class StandbyViewComponent {
         );
     }
 
+    /** A card can change height on its own, which moves its wire. */
+    private watchCards(cards: readonly HTMLElement[]): void {
+        const observer = this.resizeObserver;
+        if (!observer) return;
+        const present = new Set(cards);
+        for (const card of this.watchedCards) {
+            if (present.has(card)) continue;
+            observer.unobserve(card);
+            this.watchedCards.delete(card);
+        }
+        for (const card of cards) {
+            if (this.watchedCards.has(card)) continue;
+            this.watchedCards.add(card);
+            observer.observe(card);
+        }
+    }
+
     private measureWires(): void {
         const plug = this.art().plug;
+        const cards = plug ? this.cards() : [];
+        this.watchCards(cards);
         const frame = this.host.nativeElement.getBoundingClientRect();
         const box = (element: HTMLElement): StandbyBox => {
             const rect = element.getBoundingClientRect();
@@ -134,7 +160,7 @@ export class StandbyViewComponent {
             };
         };
         const next = standbyWirePaths(
-            plug ? this.cards().map(box) : [],
+            cards.map(box),
             box(this.mascotBox().nativeElement),
             plug
         );

@@ -89,4 +89,88 @@ describe('StandbyViewComponent', () => {
     it('draws no wires while nothing has a size (a test DOM)', () => {
         expect(host.querySelectorAll('.standby__wire')).toHaveLength(0);
     });
+
+    describe('with a laid out page', () => {
+        const rect = (
+            left: number,
+            top: number,
+            width: number,
+            height: number
+        ): DOMRect =>
+            ({
+                left,
+                top,
+                width,
+                height,
+                right: left + width,
+                bottom: top + height,
+                x: left,
+                y: top,
+                toJSON: () => ({}),
+            }) as DOMRect;
+        const original = globalThis.ResizeObserver;
+        let observed: Element[];
+        let notify: () => void;
+        let cardHeight: number;
+
+        beforeEach(() => {
+            observed = [];
+            cardHeight = 80;
+            globalThis.ResizeObserver = class {
+                constructor(callback: ResizeObserverCallback) {
+                    notify = () =>
+                        callback([], this as unknown as ResizeObserver);
+                }
+                observe(element: Element): void {
+                    observed.push(element);
+                }
+                unobserve(): void {
+                    return;
+                }
+                disconnect(): void {
+                    return;
+                }
+            } as unknown as typeof ResizeObserver;
+            jest.spyOn(
+                HTMLElement.prototype,
+                'getBoundingClientRect'
+            ).mockImplementation(function (this: HTMLElement) {
+                if (this.hasAttribute('data-standby-wire')) {
+                    return rect(40, 300, 300, cardHeight);
+                }
+                if (this.classList.contains('standby__mascot')) {
+                    return rect(700, 200, 500, 500);
+                }
+                return rect(0, 0, 1200, 700);
+            });
+
+            fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.mascot.set('sources');
+            host = fixture.nativeElement;
+            fixture.detectChanges();
+        });
+
+        afterEach(() => {
+            globalThis.ResizeObserver = original;
+            jest.restoreAllMocks();
+        });
+
+        const wire = () =>
+            host.querySelector('.standby__wire')?.getAttribute('d');
+
+        it('follows a card that changes height while the page keeps its size', () => {
+            const card = host.querySelector('[data-standby-wire]');
+            const before = wire();
+            expect(before).toBeTruthy();
+            expect(observed).toContain(card);
+            expect(observed).toContain(host.querySelector('.standby__copy'));
+
+            cardHeight = 160;
+            notify();
+            fixture.detectChanges();
+
+            expect(wire()).toBeTruthy();
+            expect(wire()).not.toBe(before);
+        });
+    });
 });
