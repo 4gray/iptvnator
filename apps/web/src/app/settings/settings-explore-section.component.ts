@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import {
     MatSlideToggleChange,
@@ -10,10 +9,12 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
+    EXPLORE_LAB,
     EXPLORE_MAX_LINKS_OPTIONS,
     ExploreMaxLinks,
 } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { LabRequirementsComponent } from './lab-requirements.component';
 import { SettingsLabsFacade } from './settings-labs.facade';
 
 /**
@@ -25,9 +26,9 @@ import { SettingsLabsFacade } from './settings-labs.facade';
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [SettingsLabsFacade, provideFormFieldDefaults()],
     imports: [
+        LabRequirementsComponent,
         MatButtonModule,
         MatFormFieldModule,
-        MatIconModule,
         MatSelectModule,
         MatSlideToggleModule,
         RouterLink,
@@ -38,14 +39,15 @@ import { SettingsLabsFacade } from './settings-labs.facade';
 })
 export class SettingsExploreSectionComponent {
     readonly facade = inject(SettingsLabsFacade);
+    readonly lab = EXPLORE_LAB;
     readonly maxLinksOptions = EXPLORE_MAX_LINKS_OPTIONS;
 
     setMaxLinks(maxLinks: ExploreMaxLinks): void {
-        void this.facade.setExploreOptions({ maxLinks });
+        void this.facade.setOptions('explore', { maxLinks });
     }
 
     async onToggleAvailableOnly(event: MatSlideToggleChange): Promise<void> {
-        const saved = await this.facade.setExploreOptions({
+        const saved = await this.facade.setOptions('explore', {
             availableOnly: event.checked,
         });
         if (!saved) {

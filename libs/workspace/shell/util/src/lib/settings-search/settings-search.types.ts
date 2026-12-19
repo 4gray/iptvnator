@@ -1,3 +1,5 @@
+import type { LabId } from '@iptvnator/shared/interfaces';
+
 /**
  * Runtime capabilities a settings row can depend on. The settings search
  * index must hide rows the settings page itself never renders on this
@@ -23,8 +25,8 @@ export type SettingsSearchRequirement =
     | 'server-storage'
     /** Household profiles: the UI switch is on, a server is connected and it supports them. */
     | 'profiles'
-    /** Settings → Labs → Explore is on: its options page exists. */
-    | 'lab-explore';
+    /** A Settings → Labs experiment is on: its options page exists. */
+    | `lab-${LabId}`;
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>

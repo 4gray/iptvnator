@@ -1,6 +1,13 @@
 import {
     DEFAULT_LABS_SETTINGS,
+    EXPLORE_LAB,
+    findLabDefinition,
+    isLabEnabled,
+    LAB_DEFINITIONS,
+    labCapability,
+    labOptionsKey,
     normalizeLabsSettings,
+    type LabDefinition,
 } from './labs-settings';
 
 describe('normalizeLabsSettings', () => {
@@ -30,5 +37,53 @@ describe('normalizeLabsSettings', () => {
             normalizeLabsSettings({ exploreOptions: { maxLinks: 99 } })
                 .exploreOptions
         ).toEqual(DEFAULT_LABS_SETTINGS.exploreOptions);
+    });
+});
+
+describe('lab registry', () => {
+    it('has unique ids, option sections and known requirement fields', () => {
+        const ids = LAB_DEFINITIONS.map((lab) => lab.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const lab of LAB_DEFINITIONS) {
+            expect(lab.titleKey).toBeTruthy();
+            expect(lab.descriptionKey).toBeTruthy();
+            // A lab with a route can be opened and named on the rail.
+            if (lab.route) {
+                expect(lab.openLabelKey).toBeTruthy();
+                expect(lab.railLabelKey).toBeTruthy();
+            }
+            if (lab.optionsSection) {
+                expect(lab.optionsNavLabelKey).toBeTruthy();
+                expect(lab.normalizeOptions).toBeDefined();
+            }
+            const checks = lab.requirements.map((item) => item.check);
+            expect(new Set(checks).size).toBe(checks.length);
+        }
+    });
+
+    it('normalizes any registered lab the same way', () => {
+        const lab = {
+            ...EXPLORE_LAB,
+            id: 'sample',
+            normalizeOptions: (value: unknown) => ({
+                size: (value as { size?: number } | undefined)?.size ?? 1,
+            }),
+        } as unknown as LabDefinition;
+        expect(normalizeLabsSettings({ sample: true }, [lab])).toEqual({
+            sample: true,
+            sampleOptions: { size: 1 },
+        });
+        expect(
+            normalizeLabsSettings({ sample: 'yes', other: true }, [lab])
+        ).toEqual({ sample: false, sampleOptions: { size: 1 } });
+    });
+
+    it('reads a lab switch from stored settings of any shape', () => {
+        expect(isLabEnabled({ explore: true }, 'explore')).toBe(true);
+        expect(isLabEnabled({ explore: 'true' }, 'explore')).toBe(false);
+        expect(isLabEnabled(undefined, 'explore')).toBe(false);
+        expect(labOptionsKey('explore')).toBe('exploreOptions');
+        expect(labCapability('explore')).toBe('lab-explore');
+        expect(findLabDefinition('explore')).toBe(EXPLORE_LAB);
     });
 });

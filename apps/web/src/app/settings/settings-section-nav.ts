@@ -12,7 +12,7 @@ import type { SettingsSection } from './settings.models';
 /** Host capabilities that the settings page knows itself. */
 export type SettingsHostCapabilities = Omit<
     SettingsSectionVisibility,
-    'supportsProfiles' | 'labExplore'
+    'supportsProfiles' | 'labs'
 >;
 
 /**
@@ -29,7 +29,7 @@ export function injectSettingsSectionNav(
             ...host(),
             supportsProfiles: supportsProfiles(),
             // Optional call: hosts and tests may provide a partial store.
-            labExplore: settingsStore.labs?.()?.explore === true,
+            labs: settingsStore.labs?.(),
         })
     );
 }

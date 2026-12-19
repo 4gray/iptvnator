@@ -136,12 +136,12 @@ describe('buildSettingsSectionNavItems', () => {
     });
 
     it('shows a lab options page only while that lab is on', () => {
-        const visible = (labExplore?: boolean) =>
+        const visible = (explore?: boolean) =>
             buildSettingsSectionNavItems({
                 supportsEpg: true,
                 supportsRemoteControl: true,
                 supportsServerStorage: true,
-                labExplore,
+                labs: { explore },
             }).find((item) => item.id === 'explore')?.visible;
 
         expect(visible()).toBe(false);

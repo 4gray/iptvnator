@@ -28,8 +28,19 @@
     }
 }
 
-.lab-item__needs {
-    color: var(--app-muted-color);
+.lab-card + .lab-card {
+    margin-top: 12px;
+}
+
+// Aligned with the lab's text, under the glyph column.
+.lab-card__requirements {
+    padding: 0 16px 10px 66px;
+}
+
+@media (max-width: 560px) {
+    .lab-card__requirements {
+        padding-left: 16px;
+    }
 }
 
 .lab-item__actions {

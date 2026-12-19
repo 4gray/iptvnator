@@ -2,8 +2,10 @@ import { inject, Injectable, signal } from '@angular/core';
 import { SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
-    ExploreLabOptions,
-    LabsSettings,
+    isLabEnabled,
+    type LabId,
+    labOptionsKey,
+    type LabsSettings,
     normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
@@ -18,19 +20,24 @@ export class SettingsLabsFacade {
     private readonly notifications = inject(NotificationService);
 
     readonly labs = this.settings.resolvedLabs;
-    readonly tmdbEnabled = () => this.settings.tmdb?.()?.enabled === true;
     readonly busy = signal(false);
 
-    setExplore(enabled: boolean): Promise<boolean> {
-        return this.write({ ...this.labs(), explore: enabled });
+    isEnabled(id: LabId): boolean {
+        return isLabEnabled(this.labs(), id);
     }
 
-    setExploreOptions(patch: Partial<ExploreLabOptions>): Promise<boolean> {
+    setEnabled(id: LabId, enabled: boolean): Promise<boolean> {
+        return this.write({ ...this.labs(), [id]: enabled });
+    }
+
+    /** Merges a patch into a lab's options (`<id>Options`). */
+    setOptions<Key extends `${LabId}Options`>(
+        id: LabId,
+        patch: Partial<LabsSettings[Key]>
+    ): Promise<boolean> {
         const labs = this.labs();
-        return this.write({
-            ...labs,
-            exploreOptions: { ...labs.exploreOptions, ...patch },
-        });
+        const key = labOptionsKey(id);
+        return this.write({ ...labs, [key]: { ...labs[key], ...patch } });
     }
 
     /**

@@ -5,6 +5,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { isLabEnabled, type LabId } from '@iptvnator/shared/interfaces';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import {
     serverAccessGuard,
@@ -56,23 +57,26 @@ const electronOnlyGlobalSearchGuard = () => {
 };
 
 /**
- * Explore is a Settings → Labs experiment: with the lab off its URL leads
- * to Settings → Labs, where it can be switched on.
+ * A Settings → Labs experiment's route: with the lab off its URL leads to
+ * Settings → Labs, where it can be switched on.
  */
-export function resolveExploreLabRoute(
-    labs: () => { explore: boolean },
+export function resolveLabRoute(
+    labs: () => unknown,
+    id: LabId,
     router: Pick<Router, 'parseUrl'>
 ) {
-    return labs().explore ? true : router.parseUrl('/workspace/settings/labs');
+    return isLabEnabled(labs(), id)
+        ? true
+        : router.parseUrl('/workspace/settings/labs');
 }
 
 // Guards run before the workspace's settings resolver: on a cold start the
 // lab would still read as off, so wait for the stored settings first.
-const exploreLabGuard = async () => {
+const labRouteGuard = (id: LabId) => async () => {
     const settingsStore = inject(SettingsStore);
     const router = inject(Router);
     await settingsStore.loadSettings();
-    return resolveExploreLabRoute(settingsStore.resolvedLabs, router);
+    return resolveLabRoute(settingsStore.resolvedLabs, id, router);
 };
 
 /**
@@ -176,7 +180,7 @@ export const routes: Routes = [
             },
             {
                 path: 'explore',
-                canActivate: [exploreLabGuard],
+                canActivate: [labRouteGuard('explore')],
                 loadComponent: () =>
                     import('./explore-route.component').then(
                         (c) => c.ExploreRouteComponent

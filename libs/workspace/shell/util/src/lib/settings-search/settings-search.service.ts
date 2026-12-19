@@ -11,6 +11,7 @@ import {
 } from '@iptvnator/services';
 import {
     EmbeddedMpvSupport,
+    labCapabilities,
     watchEmbeddedMpvSupport,
 } from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
@@ -81,7 +82,8 @@ export class SettingsSearchService {
                 !!this.embeddedMpvSupport()?.frameCopyAvailable,
             'server-storage': this.serverStorageStatus.isActive(),
             profiles: this.profilesAvailable(),
-            'lab-explore': this.settingsStore.labs?.()?.explore === true,
+            // Optional call: hosts and tests may provide a partial store.
+            ...labCapabilities(this.settingsStore.labs?.()),
         };
     }
 

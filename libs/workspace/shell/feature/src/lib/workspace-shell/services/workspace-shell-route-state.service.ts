@@ -18,6 +18,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
+import { isLabEnabled, LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
 import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
@@ -106,12 +107,14 @@ export class WorkspaceShellRouteStateService {
             exact: true,
         });
 
-        // Settings → Labs → Explore; the link exists only while the lab is on.
-        if (this.settingsStore.labs?.()?.explore === true) {
+        // Settings → Labs: a lab's link exists only while the lab is on.
+        const labs = this.settingsStore.labs?.();
+        for (const lab of LAB_DEFINITIONS) {
+            if (!lab.route || !isLabEnabled(labs, lab.id)) continue;
             links.push({
-                icon: 'hub',
-                tooltip: this.translateText('WORKSPACE.SHELL.RAIL_EXPLORE'),
-                path: ['/workspace/explore'],
+                icon: lab.icon,
+                tooltip: this.translateText(lab.railLabelKey ?? lab.titleKey),
+                path: [lab.route],
             });
         }
 

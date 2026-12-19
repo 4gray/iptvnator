@@ -2,6 +2,10 @@
  * Settings → Labs: experimental features, all off by default. A lab is
  * switched on and off immediately (it is not part of the staged settings
  * form), and a lab with options gets its own settings page while it is on.
+ *
+ * `LAB_DEFINITIONS` is the registry: the Labs page, the settings navigation
+ * and search, the workspace rail, the route guard and the stored-settings
+ * normalization all read it. Adding a lab: docs/architecture/labs.md.
  */
 
 /** How many links the Explore map draws around its centre. */
@@ -17,10 +21,57 @@ export interface ExploreLabOptions {
     availableOnly: boolean;
 }
 
+/**
+ * The stored shape: `<id>: boolean` per lab plus `<id>Options` for a lab
+ * with options. Flat on purpose, so settings written before the registry
+ * keep their meaning.
+ */
 export interface LabsSettings {
     /** Explore: a map of how titles, people and sources connect. */
     explore: boolean;
     exploreOptions: ExploreLabOptions;
+}
+
+/** Ids of the labs: the boolean keys of the stored shape. */
+export type LabId = {
+    [K in keyof LabsSettings]: LabsSettings[K] extends boolean ? K : never;
+}[keyof LabsSettings];
+
+/** `required`: the lab does nothing without it. `recommended`: it does more. */
+export type LabRequirementLevel = 'required' | 'recommended';
+
+/**
+ * One thing a lab needs. The live status is looked up by `check` in the
+ * app's requirement checks (`apps/web/src/app/settings/lab-requirements.ts`).
+ */
+export interface LabRequirementDefinition {
+    readonly check: string;
+    readonly level: LabRequirementLevel;
+    readonly labelKey: string;
+    readonly hintKey: string;
+    /** Route that fixes it, e.g. `/workspace/settings/tmdb`. */
+    readonly link?: string;
+}
+
+export interface LabDefinition<Options = unknown> {
+    readonly id: LabId;
+    /** Material icon ligature. */
+    readonly icon: string;
+    readonly titleKey: string;
+    readonly descriptionKey: string;
+    /** Where the lab lives; guarded and linked from the rail while on. */
+    readonly route?: string;
+    readonly openLabelKey?: string;
+    readonly railLabelKey?: string;
+    /** Settings section id of its options page (`/workspace/settings/<id>`). */
+    readonly optionsSection?: string;
+    readonly optionsNavLabelKey?: string;
+    readonly requirements: readonly LabRequirementDefinition[];
+    /** Extra words the settings search finds the lab by (English). */
+    readonly searchKeywords?: readonly string[];
+    readonly defaultOptions?: Options;
+    /** Stored options → valid options; unknown values fall back. */
+    readonly normalizeOptions?: (value: unknown) => Options;
 }
 
 export const DEFAULT_EXPLORE_LAB_OPTIONS: ExploreLabOptions = {
@@ -28,30 +79,122 @@ export const DEFAULT_EXPLORE_LAB_OPTIONS: ExploreLabOptions = {
     availableOnly: false,
 };
 
-export const DEFAULT_LABS_SETTINGS: LabsSettings = {
-    explore: false,
-    exploreOptions: DEFAULT_EXPLORE_LAB_OPTIONS,
-};
-
-/** Anything not explicitly on stays off; unknown option values fall back. */
-export function normalizeLabsSettings(value: unknown): LabsSettings {
-    const input = isRecord(value) ? value : {};
-    const options = isRecord(input['exploreOptions'])
-        ? input['exploreOptions']
-        : {};
+function normalizeExploreLabOptions(value: unknown): ExploreLabOptions {
+    const options = isRecord(value) ? value : {};
     const maxLinks = options['maxLinks'];
     return {
-        explore: input['explore'] === true,
-        exploreOptions: {
-            maxLinks: EXPLORE_MAX_LINKS_OPTIONS.includes(
-                maxLinks as ExploreMaxLinks
-            )
-                ? (maxLinks as ExploreMaxLinks)
-                : DEFAULT_EXPLORE_LAB_OPTIONS.maxLinks,
-            availableOnly: options['availableOnly'] === true,
-        },
+        maxLinks: EXPLORE_MAX_LINKS_OPTIONS.includes(maxLinks as ExploreMaxLinks)
+            ? (maxLinks as ExploreMaxLinks)
+            : DEFAULT_EXPLORE_LAB_OPTIONS.maxLinks,
+        availableOnly: options['availableOnly'] === true,
     };
 }
+
+const REQUIREMENTS = 'SETTINGS.LABS.REQUIREMENTS';
+
+export const EXPLORE_LAB: LabDefinition<ExploreLabOptions> = {
+    id: 'explore',
+    icon: 'hub',
+    titleKey: 'SETTINGS.LABS.EXPLORE',
+    descriptionKey: 'SETTINGS.LABS.EXPLORE_DESCRIPTION',
+    route: '/workspace/explore',
+    openLabelKey: 'SETTINGS.LABS.OPEN_EXPLORE',
+    railLabelKey: 'WORKSPACE.SHELL.RAIL_EXPLORE',
+    optionsSection: 'explore',
+    optionsNavLabelKey: 'SETTINGS.NAV_EXPLORE',
+    requirements: [
+        {
+            check: 'tmdb',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.TMDB`,
+            hintKey: `${REQUIREMENTS}.TMDB_HINT`,
+            link: '/workspace/settings/tmdb',
+        },
+        {
+            check: 'network',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.NETWORK`,
+            hintKey: `${REQUIREMENTS}.NETWORK_HINT`,
+        },
+        {
+            check: 'library',
+            level: 'recommended',
+            labelKey: `${REQUIREMENTS}.LIBRARY`,
+            hintKey: `${REQUIREMENTS}.LIBRARY_HINT`,
+            link: '/workspace/sources',
+        },
+        {
+            check: 'epg',
+            level: 'recommended',
+            labelKey: `${REQUIREMENTS}.EPG`,
+            hintKey: `${REQUIREMENTS}.EPG_HINT`,
+            link: '/workspace/settings/epg',
+        },
+        {
+            check: 'history',
+            level: 'recommended',
+            labelKey: `${REQUIREMENTS}.HISTORY`,
+            hintKey: `${REQUIREMENTS}.HISTORY_HINT`,
+        },
+    ],
+    searchKeywords: ['graph', 'connections', 'map', 'people', 'filmography'],
+    defaultOptions: DEFAULT_EXPLORE_LAB_OPTIONS,
+    normalizeOptions: normalizeExploreLabOptions,
+};
+
+/** Every lab, in the order the Labs page lists them. */
+export const LAB_DEFINITIONS: readonly LabDefinition[] = [EXPLORE_LAB];
+
+export function findLabDefinition(id: string): LabDefinition | undefined {
+    return LAB_DEFINITIONS.find((lab) => lab.id === id);
+}
+
+/** The stored key of a lab's options: `explore` → `exploreOptions`. */
+export function labOptionsKey(id: LabId): `${LabId}Options` {
+    return `${id}Options`;
+}
+
+/** The settings search/navigation capability of an enabled lab. */
+export function labCapability(id: LabId): `lab-${LabId}` {
+    return `lab-${id}`;
+}
+
+/** `lab-<id>` → whether that lab is on, for every registered lab. */
+export function labCapabilities(
+    labs: unknown,
+    definitions: readonly LabDefinition[] = LAB_DEFINITIONS
+): Record<`lab-${LabId}`, boolean> {
+    const capabilities: Record<string, boolean> = {};
+    for (const lab of definitions)
+        capabilities[labCapability(lab.id)] = isLabEnabled(labs, lab.id);
+    return capabilities as Record<`lab-${LabId}`, boolean>;
+}
+
+/** Whether a lab is on; anything but a stored `true` is off. */
+export function isLabEnabled(labs: unknown, id: LabId): boolean {
+    return isRecord(labs) && labs[id] === true;
+}
+
+/** Anything not explicitly on stays off; unknown option values fall back. */
+export function normalizeLabsSettings(
+    value: unknown,
+    definitions: readonly LabDefinition[] = LAB_DEFINITIONS
+): LabsSettings {
+    const input = isRecord(value) ? value : {};
+    const labs: Record<string, unknown> = {};
+    for (const lab of definitions) {
+        labs[lab.id] = input[lab.id] === true;
+        if (lab.normalizeOptions) {
+            labs[labOptionsKey(lab.id)] = lab.normalizeOptions(
+                input[labOptionsKey(lab.id)]
+            );
+        }
+    }
+    return labs as unknown as LabsSettings;
+}
+
+export const DEFAULT_LABS_SETTINGS: LabsSettings =
+    normalizeLabsSettings(undefined);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);

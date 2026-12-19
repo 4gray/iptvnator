@@ -5,24 +5,22 @@
         <p>{{ 'SETTINGS.EXPLORE.DESCRIPTION' | translate }}</p>
     </header>
 
-    @if (!facade.tmdbEnabled()) {
-        <div
-            class="settings-callout settings-callout--warn"
-            role="status"
-            data-test-id="explore-needs-tmdb"
-        >
-            <mat-icon>info</mat-icon>
-            <div>
-                <b>{{ 'SETTINGS.EXPLORE.NEEDS_TMDB' | translate }}</b>
-                {{ 'SETTINGS.EXPLORE.NEEDS_TMDB_DESCRIPTION' | translate }}
-                <div class="settings-callout__actions">
-                    <a mat-button routerLink="/workspace/settings/tmdb">
-                        {{ 'SETTINGS.EXPLORE.OPEN_TMDB' | translate }}
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item setting-item--full-control">
+                <app-lab-requirements [lab]="lab" />
+                <div>
+                    <a
+                        mat-flat-button
+                        [routerLink]="lab.route"
+                        data-test-id="explore-options-open"
+                    >
+                        {{ 'SETTINGS.LABS.OPEN_EXPLORE' | translate }}
                     </a>
                 </div>
             </div>
         </div>
-    }
+    </section>
 
     <section class="settings-section">
         <div class="settings-card">

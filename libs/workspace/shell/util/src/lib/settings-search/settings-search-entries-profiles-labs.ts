@@ -1,3 +1,4 @@
+import { LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
 import { SettingsSearchEntry } from './settings-search.types';
 
 /** Profiles, then Labs toggles and the pages of enabled experiments. */
@@ -18,13 +19,22 @@ export const PROFILES_LABS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['profiles', "who's watching", 'picker', 'startup', 'last'],
         requires: ['profiles'],
     },
-    {
-        id: 'labs-explore',
-        section: 'labs',
-        labelKey: 'SETTINGS.LABS.EXPLORE',
-        descriptionKey: 'SETTINGS.LABS.EXPLORE_DESCRIPTION',
-        keywords: ['labs', 'experimental', 'explore', 'graph', 'connections'],
-    },
+    // One row per registered lab; the Labs page renders the same list.
+    ...LAB_DEFINITIONS.map(
+        (lab): SettingsSearchEntry => ({
+            id: `labs-${lab.id}`,
+            section: 'labs',
+            labelKey: lab.titleKey,
+            descriptionKey: lab.descriptionKey,
+            keywords: [
+                'labs',
+                'experimental',
+                'requirements',
+                lab.id,
+                ...(lab.searchKeywords ?? []),
+            ],
+        })
+    ),
     {
         id: 'explore-max-links',
         section: 'explore',
