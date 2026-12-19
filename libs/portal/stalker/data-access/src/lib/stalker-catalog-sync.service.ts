@@ -102,7 +102,10 @@ export class StalkerCatalogSyncService {
     }
 
     /** Reads the stored state and continues a crawl that was interrupted. */
-    async open(playlist: PlaylistMeta): Promise<void> {
+    async open(
+        playlist: PlaylistMeta,
+        mayResume: () => boolean = () => true
+    ): Promise<void> {
         if (!this.isAvailable || !playlist?._id) {
             return;
         }
@@ -110,7 +113,12 @@ export class StalkerCatalogSyncService {
             await this.reload(playlist._id);
         }
         const types = this.snapshot(playlist._id)?.types ?? [];
-        if (types.some((state) => RESUMABLE.includes(state.status))) {
+        // Asked again after the read: the caller may have been switched off
+        // while the stored state was loading.
+        if (
+            mayResume() &&
+            types.some((state) => RESUMABLE.includes(state.status))
+        ) {
             this.enqueue(playlist);
         }
     }

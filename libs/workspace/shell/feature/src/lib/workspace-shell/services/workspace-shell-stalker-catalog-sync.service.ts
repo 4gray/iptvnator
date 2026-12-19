@@ -103,6 +103,10 @@ export class WorkspaceShellStalkerCatalogSyncService {
         });
     }
 
+    private isEnabled(): boolean {
+        return this.settings.stalkerLocalCatalog?.() === true;
+    }
+
     /** Start, continue or refresh; Stop while it runs; or remove the copy. */
     runAction(action: CatalogSyncAction = 'primary'): void {
         const playlist = this.playlist();
@@ -131,6 +135,8 @@ export class WorkspaceShellStalkerCatalogSyncService {
             sync = this.injector.get(StalkerCatalogSyncService);
             this.sync.set(sync);
         }
-        await sync.open(playlist);
+        // The setting may have been switched off while the crawl was loading
+        // or while the stored state is read: nothing may resume then.
+        await sync.open(playlist, () => this.isEnabled());
     }
 }

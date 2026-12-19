@@ -86,7 +86,8 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
         await settle();
 
         expect(sync.open).toHaveBeenCalledWith(
-            expect.objectContaining({ _id: 'portal-1' })
+            expect.objectContaining({ _id: 'portal-1' }),
+            expect.any(Function)
         );
         expect(service.view()).toMatchObject({
             state: 'idle',
@@ -164,6 +165,19 @@ describe('WorkspaceShellStalkerCatalogSyncService', () => {
 
         expect(sync.stopAll).toHaveBeenCalledTimes(1);
         expect(service.view()).toBeNull();
+    });
+
+    it('lets a pending open resume nothing once the experiment is off', async () => {
+        create();
+        await settle();
+        const mayResume = (
+            sync.open.mock.calls[0] as unknown[]
+        )[1] as () => boolean;
+        expect(mayResume()).toBe(true);
+
+        stalkerLocalCatalog.set(false);
+
+        expect(mayResume()).toBe(false);
     });
 
     it('formats the time of the last pass in the app language', async () => {

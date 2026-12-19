@@ -282,6 +282,23 @@ describe('StalkerCatalogSyncService', () => {
         ).toEqual(['complete', 'complete']);
     });
 
+    it('reads a queued copy without resuming it when the caller was switched off', async () => {
+        await db.save(PLAYLIST._id, {
+            type: 'vod',
+            status: 'queued',
+            run: 1,
+            nextPage: 1,
+            total: null,
+            items: [],
+        });
+
+        await service.open(PLAYLIST, () => false);
+        await settle(200);
+
+        expect(requests).toEqual([]);
+        expect(service.snapshot(PLAYLIST._id)?.types[0].status).toBe('queued');
+    });
+
     it('stops on a refusal and leaves the rest untouched', async () => {
         pages['vod:2'] = () => {
             throw new Error('HTTP Error 429: Too Many Requests');
