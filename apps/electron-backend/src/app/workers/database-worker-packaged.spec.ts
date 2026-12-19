@@ -203,7 +203,7 @@ describe('database worker in a packaged resource layout', () => {
                     success: true,
                     result: {
                         'https://first.example/guide.xml':
-                            '2026-06-21T09:45:00.000Z',
+                            '2026-06-21T06:45:00.000Z',
                         'https://second.example/guide.xml':
                             '2026-06-21T10:00:00.000Z',
                         'https://missing.example/guide.xml': null,
@@ -313,6 +313,8 @@ function seedEpgArchive(filename: string): void {
                  'Live Bulletin', 'Timed listing', 'https://second.example/guide.xml'),
                 ('synthetic.news', '2026-06-21 11:45:00 GMT+0200', '',
                  'Archived Bulletin', 'Legacy listing', 'https://first.example/guide.xml'),
+                ('synthetic.news', '2026-06-21 08:45:00 GMT+0200', '',
+                 'Early Archive', 'Legacy oldest listing', 'https://first.example/guide.xml'),
                 ('synthetic.news', '2026-06-21T09:45:00Z', '2026-06-21T10:00:00Z',
                  'Archived Bulletin', 'Archived timed listing', 'https://first.example/guide.xml'),
                 ('synthetic.news', '20260619240100 +0000', '',

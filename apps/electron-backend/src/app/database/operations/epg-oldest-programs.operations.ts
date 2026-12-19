@@ -1,5 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import { epgStartInstant } from '@iptvnator/shared/database';
+import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
 
 export interface EpgOldestProgramStartsRequest {
     sourceUrls: string[];
@@ -20,7 +20,12 @@ export function getOldestEpgProgramStarts(
     );
     if (urls.length === 0) return result;
 
-    const startInstant = epgStartInstant('start');
+    const startInstant = epgSqlTimestamp(
+        String.raw,
+        'start',
+        (value) => `unixepoch(${value}, 'subsec')`,
+        'xmltv_legacy_epoch(start)'
+    );
     let statement: BetterSqlite3.Statement;
     try {
         statement = sqlite.prepare(
