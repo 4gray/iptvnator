@@ -13,8 +13,9 @@ import { getProgramMetadataScore } from '../epg-program.utils';
  * `resolveTimelineLane` keeps one consistent schedule: the non-overlapping
  * set that covers the most air time, preferring programmes that follow each
  * other without a gap and carry more metadata. A small overrun (up to
- * `TIMELINE_LANE_OVERRUN_TOLERANCE_MS`) is not a conflict: the earlier
- * programme is shortened to the next one's start instead of being dropped.
+ * `TIMELINE_LANE_OVERRUN_TOLERANCE_MS`, and never more than half of the
+ * programme) is not a conflict: the earlier programme is shortened to the
+ * next one's start instead of being dropped.
  */
 export const TIMELINE_LANE_OVERRUN_TOLERANCE_MS = 5 * 60_000;
 
@@ -62,32 +63,40 @@ function dropSameSlotDuplicates<T extends TimelineLaneEntry>(
 }
 
 /**
- * Index of the last entry (in stop order, before `index`) that can precede
- * `entries[index]`: it started earlier and overruns it by no more than the
- * tolerance. -1 when there is none.
+ * When an entry counts as over for the programme after it: its stop less the
+ * tolerated overrun, which never takes more than half of the programme. It is
+ * always after the entry's own start, so whatever follows starts later and
+ * shortening the entry to that start leaves it a real duration.
+ */
+function laneStopMs(entry: TimelineLaneEntry): number {
+    const durationMs = entry.stopMs - entry.startMs;
+    return (
+        entry.stopMs -
+        Math.min(TIMELINE_LANE_OVERRUN_TOLERANCE_MS, durationMs / 2)
+    );
+}
+
+/**
+ * Index of the last entry (in lane-stop order, before `index`) that is over
+ * when `entries[index]` starts; every entry before it is over as well. -1
+ * when there is none.
  */
 function findPredecessor(
-    entries: readonly TimelineLaneEntry[],
-    index: number
+    laneStops: readonly number[],
+    index: number,
+    startMs: number
 ): number {
-    const entry = entries[index];
-    const latestStopMs = entry.startMs + TIMELINE_LANE_OVERRUN_TOLERANCE_MS;
     let low = 0;
     let high = index - 1;
     let candidate = -1;
     while (low <= high) {
         const middle = (low + high) >> 1;
-        if (entries[middle].stopMs <= latestStopMs) {
+        if (laneStops[middle] <= startMs) {
             candidate = middle;
             low = middle + 1;
         } else {
             high = middle - 1;
         }
-    }
-    // A programme shorter than the tolerance can end in time yet start no
-    // earlier than this one; it cannot come before it.
-    while (candidate >= 0 && entries[candidate].startMs >= entry.startMs) {
-        candidate--;
     }
     return candidate;
 }
@@ -104,20 +113,28 @@ export function resolveTimelineLane<T extends TimelineLaneEntry>(
         return entries.slice();
     }
 
-    // Weighted interval scheduling over entries in stop order.
+    // Weighted interval scheduling over entries in lane-stop order: every
+    // entry up to an entry's predecessor is over before it starts, so any
+    // chain chosen among them can come before it.
     const byStop = dropSameSlotDuplicates(entries).sort(
         (left, right) =>
-            left.stopMs - right.stopMs || left.startMs - right.startMs
+            laneStopMs(left) - laneStopMs(right) || left.startMs - right.startMs
     );
+    const laneStops = byStop.map(laneStopMs);
     const count = byStop.length;
     const best = new Array<number>(count).fill(0);
     const predecessor = new Array<number>(count).fill(-1);
     const taken = new Array<boolean>(count).fill(false);
+    /** Last entry of the best chain among entries 0..index, or -1. */
+    const chainEnd = new Array<number>(count).fill(-1);
 
     for (let index = 0; index < count; index++) {
         const entry = byStop[index];
-        const before = findPredecessor(byStop, index);
-        const previous = before >= 0 ? byStop[before] : null;
+        const before = findPredecessor(laneStops, index, entry.startMs);
+        const previous =
+            before >= 0 && chainEnd[before] >= 0
+                ? byStop[chainEnd[before]]
+                : null;
         const overrunMs = previous
             ? Math.max(0, previous.stopMs - entry.startMs)
             : 0;
@@ -136,8 +153,10 @@ export function resolveTimelineLane<T extends TimelineLaneEntry>(
             best[index] = weight;
             predecessor[index] = before;
             taken[index] = true;
+            chainEnd[index] = index;
         } else {
             best[index] = withoutEntry;
+            chainEnd[index] = chainEnd[index - 1];
         }
     }
 

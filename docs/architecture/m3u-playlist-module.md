@@ -1358,8 +1358,9 @@ action is reachable whichever view the setting selects.
   time, those cards sat on top of each other at every zoom. The lane keeps the
   non-overlapping set that covers the most air time (weighted interval
   scheduling; ties go to programmes that follow each other without a gap and
-  carry more metadata). An overrun of up to five minutes is not a conflict: the
-  earlier programme is shortened to the next start. A schedule without overlaps
+  carry more metadata). An overrun of up to five minutes (and never more than half
+  of the programme) is not a conflict: the earlier programme is shortened to
+  the next start. A schedule without overlaps
   passes through untouched.
 - **Short-programme strategy.** In a proportional ribbon a 5-minute programme
   would be an unreadable sliver, so `buildTimelineRenderItems`
@@ -1367,7 +1368,8 @@ action is reachable whichever view the setting selects.
   (`TIMELINE_MIN_BLOCK_WIDTH_PX`), taken from free air or from at most a fifth
   of the next block's width (that block's left edge moves, its end stays on the
   axis), never drawn over a neighbour; a short block with no room shrinks to a
-  12px marker; (B) width-adaptive **content tiers** —
+  12px marker, and to a 2px sliver once it is itself a minimum width behind its
+  time, so a long run of shorts cannot keep delaying what follows; (B) width-adaptive **content tiers** —
   `wide` (title + time, 3-line clamp) → `med` (one-line ellipsis) → `narrow`
   (**vertical title**, no time) → `micro` (just a marker); (C) a **hover/focus
   popover** revealing the full title + time + description for any non-`wide`

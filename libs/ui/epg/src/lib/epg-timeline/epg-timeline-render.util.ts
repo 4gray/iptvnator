@@ -13,6 +13,8 @@ import { TIMELINE_MINUTE_MS, TimelineBlock } from './epg-timeline.utils';
 export const TIMELINE_MIN_BLOCK_WIDTH_PX = 40;
 /** Narrowest a short block gets when the next programme leaves it no room. */
 export const TIMELINE_SQUEEZED_BLOCK_WIDTH_PX = 12;
+/** Width left to a short block that is already far behind its time. */
+export const TIMELINE_SLIVER_BLOCK_WIDTH_PX = 2;
 /** Share of the next programme's width a widened short block may take. */
 export const TIMELINE_SHORT_BORROW_SHARE = 0.2;
 /** Gap subtracted from each block so neighbours don't touch. */
@@ -159,8 +161,16 @@ function toRenderBlock(
           ) -
           leftPx
         : Number.POSITIVE_INFINITY;
+    // The marker floor is what moves later blocks off their time. Once a
+    // block is itself a minimum width late, it gives the floor up for a
+    // sliver, so a long run of shorts stops adding to the delay.
+    const latePx = leftPx - block.offsetMin * scale;
+    const floorPx =
+        latePx > minWidthPx
+            ? TIMELINE_SLIVER_BLOCK_WIDTH_PX
+            : TIMELINE_SQUEEZED_BLOCK_WIDTH_PX;
     const rawWidth = Math.max(
-        Math.min(minWidthPx, TIMELINE_SQUEEZED_BLOCK_WIDTH_PX + gapPx),
+        Math.min(minWidthPx, floorPx + gapPx),
         Math.min(
             Math.max(minWidthPx, naturalWidth),
             Math.max(naturalWidth, roomPx)

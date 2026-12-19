@@ -403,6 +403,24 @@ describe('epg-timeline.utils', () => {
             expect(items[5].tier).toBe('med');
         });
 
+        it('stops a long run of shorts from delaying what follows', () => {
+            // Twelve 5-minute programmes at the default scale, then an hour.
+            const blocks = blocksFor([...Array(12).fill(5), 60]);
+            const items = buildTimelineRenderItems(blocks, 1.75, {
+                nowMs: NOW,
+            }) as TimelineRenderBlock[];
+            expectNoOverlap(items);
+            items.forEach((item, index) => {
+                const late = item.leftPx - blocks[index].offsetMin * 1.75;
+                expect(late).toBeLessThanOrEqual(
+                    TIMELINE_MIN_BLOCK_WIDTH_PX +
+                        TIMELINE_SQUEEZED_BLOCK_WIDTH_PX +
+                        TIMELINE_BLOCK_GAP_PX
+                );
+            });
+            expect(items[12].tier).not.toBe('micro');
+        });
+
         it('draws one lane when the listing carries two schedules', () => {
             const day = (hour: number, minute: number) =>
                 localIso(2026, 6, 28, hour, minute);

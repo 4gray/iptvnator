@@ -128,6 +128,27 @@ describe('resolveTimelineLane', () => {
         expect(titles(lane)).toEqual(['Film', 'After']);
     });
 
+    it('keeps a lane when short programmes overlap each other', () => {
+        const lane = resolveTimelineLane(
+            sorted([
+                entry('06:00', '06:15', 'A', 'x'),
+                entry('06:07', '06:17', 'B', 'x'),
+                entry('06:13', '06:25', 'C', 'x'),
+                entry('06:14', '06:15', 'D', 'x'),
+            ])
+        );
+        expect(lane.length).toBeGreaterThan(0);
+        expectLane(lane);
+    });
+
+    it('never shortens a programme by more than half', () => {
+        const lane = resolveTimelineLane([
+            entry('06:00', '06:04', 'Four minutes'),
+            entry('06:01', '07:00', 'Long'),
+        ]);
+        expect(titles(lane)).toEqual(['Long']);
+    });
+
     it('never returns overlapping or empty programmes', () => {
         let seed = 7;
         const random = () => {
@@ -137,7 +158,7 @@ describe('resolveTimelineLane', () => {
         const entries: TimelineLaneEntry[] = [];
         for (let index = 0; index < 300; index++) {
             const startMin = Math.floor(random() * 1380);
-            const duration = 1 + Math.floor(random() * 59);
+            const duration = 1 + Math.floor(random() * (index % 2 ? 59 : 8));
             const format = (minutes: number) =>
                 `${Math.floor(minutes / 60)}:${minutes % 60}`;
             entries.push(
