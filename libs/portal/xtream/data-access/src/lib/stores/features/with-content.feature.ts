@@ -113,6 +113,19 @@ export function withContent() {
                     !!store.contentInitBlockReason() ||
                     store.isPendingRestoreBlocked()
             ),
+
+            /**
+             * Blocked only because a refresh parked user data that is replayed
+             * after its replacement import; nothing has failed. Covers the gap
+             * after the route prepared loading, before the session starts.
+             */
+            isAwaitingRestoreImport: computed(
+                () =>
+                    !store.contentInitBlockReason() &&
+                    store.isPendingRestoreBlocked() &&
+                    (store.isLoadingContent() ||
+                        !!store.activeImportSessionId())
+            ),
         })),
 
         withMethods((store) => {

@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Összes film böngészése",
         "BROWSE_ALL_SERIES": "Összes sorozat böngészése",
         "BROWSE_ALL_LIVE": "Összes élő csatorna böngészése",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Új epizódok · {{when}}",
+            "NEW_SERIES": "Új sorozat · {{when}}",
+            "EMPTY_TITLE": "Még nincs újdonság",
+            "EMPTY_DESCRIPTION": "A forrás új filmjei, sorozatai és csatornái itt jelennek meg, amint a szolgáltató hozzáadja őket.",
+            "SUBTITLE": "Az elmúlt {{days}} nap",
+            "UPDATED_TODAY": "Katalógus frissítve ma {{time}}-kor",
+            "UPDATED_YESTERDAY": "Katalógus frissítve tegnap {{time}}-kor",
+            "UPDATED": "Katalógus frissítve: {{when}}"
+        },
         "VIEW_IN_PORTAL": "Megtekintés a forrásban",
         "VIEW_IN_PORTAL_TOOLTIP": "Megnyitás: {{name}}",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}}: {{current}} / {{total}} elem importálva",
             "XTREAM_IMPORT_CANCEL": "Szinkronizálás leállítása",
             "XTREAM_IMPORT_CANCELLING": "Szinkronizálás leállítása…",
+            "CATALOG_SYNC_TITLE": "Katalógus szinkronizálása",
+            "CATALOG_SYNC_STATUS": "A kész szakaszok már megnyíltak. A többi a háttérben töltődik.",
+            "CATALOG_SYNC_ARIA": "Katalógus szinkronizálása: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "Sorban áll",
+            "CATALOG_SYNC_DONE": "Kész",
+            "CATALOG_SYNC_LOADING": "Betöltés…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalógus szinkronizálása",
+            "CATALOG_SYNC_UPDATED": "Szinkronizálva: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Keresés az összes forrásban",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globális keresés megnyitása",

@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "تصفح جميع الأفلام",
         "BROWSE_ALL_SERIES": "تصفح جميع السلاسل",
         "BROWSE_ALL_LIVE": "تصفح جميع البث المباشر",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "حلقات جداد · {{when}}",
+            "NEW_SERIES": "مسلسل جديد · {{when}}",
+            "EMPTY_TITLE": "حتى حاجة جديدة باقي",
+            "EMPTY_DESCRIPTION": "الأفلام والمسلسلات والقنوات الجداد ديال هاد المصدر غادي يبانو هنا غير يزيدهم المزوّد.",
+            "SUBTITLE": "آخر {{days}} يوم",
+            "UPDATED_TODAY": "الكتالوج تحدّث اليوم مع {{time}}",
+            "UPDATED_YESTERDAY": "الكتالوج تحدّث البارح مع {{time}}",
+            "UPDATED": "الكتالوج تحدّث {{when}}"
+        },
         "VIEW_IN_PORTAL": "شوف فالمصدر",
         "VIEW_IN_PORTAL_TOOLTIP": "افتح ف {{name}}",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} مستوردة: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "وقف المزامنة",
             "XTREAM_IMPORT_CANCELLING": "جاري وقف المزامنة...",
+            "CATALOG_SYNC_TITLE": "مزامنة الكتالوج",
+            "CATALOG_SYNC_STATUS": "الأقسام الواجدة محلولة. الباقي كيتشارجا فالخلفية.",
+            "CATALOG_SYNC_ARIA": "مزامنة الكتالوج: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "فالانتظار",
+            "CATALOG_SYNC_DONE": "تم",
+            "CATALOG_SYNC_LOADING": "كيتشارجا…",
+            "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
+            "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
+            "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "قلب فكل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "حل البحث العام",

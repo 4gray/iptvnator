@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Tüm filmlere göz at",
         "BROWSE_ALL_SERIES": "Tüm dizilere göz at",
         "BROWSE_ALL_LIVE": "Tüm canlı TV'ye göz at",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Yeni bölümler · {{when}}",
+            "NEW_SERIES": "Yeni dizi · {{when}}",
+            "EMPTY_TITLE": "Henüz yeni bir şey yok",
+            "EMPTY_DESCRIPTION": "Bu kaynaktaki yeni filmler, diziler ve kanallar sağlayıcı eklediği anda burada görünür.",
+            "SUBTITLE": "Son {{days}} gün",
+            "UPDATED_TODAY": "Katalog bugün {{time}} itibarıyla güncellendi",
+            "UPDATED_YESTERDAY": "Katalog dün {{time}} itibarıyla güncellendi",
+            "UPDATED": "Katalog güncellendi: {{when}}"
+        },
         "VIEW_IN_PORTAL": "Kaynakta görüntüle",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}} içinde aç",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} içe aktarıldı: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Eşitlemeyi durdur",
             "XTREAM_IMPORT_CANCELLING": "Eşitleme durduruluyor...",
+            "CATALOG_SYNC_TITLE": "Katalog eşitleniyor",
+            "CATALOG_SYNC_STATUS": "Hazır bölümler açıldı. Geri kalanı arka planda yükleniyor.",
+            "CATALOG_SYNC_ARIA": "Katalog eşitleme: %{{percent}}",
+            "CATALOG_SYNC_QUEUED": "Sırada",
+            "CATALOG_SYNC_DONE": "Tamamlandı",
+            "CATALOG_SYNC_LOADING": "Yükleniyor…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalog eşitleme",
+            "CATALOG_SYNC_UPDATED": "Eşitlendi: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Tüm kaynaklarda ara",
                 "GLOBAL_SEARCH_DESCRIPTION": "Genel aramayı aç",

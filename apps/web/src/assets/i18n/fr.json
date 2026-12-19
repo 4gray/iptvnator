@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Parcourir tous les films",
         "BROWSE_ALL_SERIES": "Parcourir toutes les séries",
         "BROWSE_ALL_LIVE": "Parcourir toute la TV en direct",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Nouveaux épisodes · {{when}}",
+            "NEW_SERIES": "Nouvelle série · {{when}}",
+            "EMPTY_TITLE": "Rien de nouveau pour l'instant",
+            "EMPTY_DESCRIPTION": "Les nouveaux films, séries et chaînes de cette source apparaissent ici dès que le fournisseur les ajoute.",
+            "SUBTITLE": "{{days}} derniers jours",
+            "UPDATED_TODAY": "Catalogue mis à jour aujourd’hui à {{time}}",
+            "UPDATED_YESTERDAY": "Catalogue mis à jour hier à {{time}}",
+            "UPDATED": "Catalogue mis à jour {{when}}"
+        },
         "VIEW_IN_PORTAL": "Voir dans la source",
         "VIEW_IN_PORTAL_TOOLTIP": "Ouvrir dans {{name}}",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} importé : {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Arrêter la synchronisation",
             "XTREAM_IMPORT_CANCELLING": "Arrêt de la synchronisation…",
+            "CATALOG_SYNC_TITLE": "Synchronisation du catalogue",
+            "CATALOG_SYNC_STATUS": "Les sections prêtes sont déjà ouvertes. Le reste se charge en arrière-plan.",
+            "CATALOG_SYNC_ARIA": "Synchronisation du catalogue : {{percent}} %",
+            "CATALOG_SYNC_QUEUED": "En attente",
+            "CATALOG_SYNC_DONE": "Terminé",
+            "CATALOG_SYNC_LOADING": "Chargement…",
+            "CATALOG_SYNC_COUNT": "{{current}} sur {{total}}",
+            "CATALOG_SYNC_BUTTON": "Synchronisation du catalogue",
+            "CATALOG_SYNC_UPDATED": "Synchronisé : {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Rechercher dans toutes les sources",
                 "GLOBAL_SEARCH_DESCRIPTION": "Ouvrir la recherche globale",

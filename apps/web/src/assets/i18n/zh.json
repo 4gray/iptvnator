@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "浏览所有电影",
         "BROWSE_ALL_SERIES": "浏览所有剧集",
         "BROWSE_ALL_LIVE": "浏览所有直播电视",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新剧集 · {{when}}",
+            "NEW_SERIES": "新剧 · {{when}}",
+            "EMPTY_TITLE": "暂无新内容",
+            "EMPTY_DESCRIPTION": "提供商添加此来源的新电影、剧集和频道后，会立即显示在这里。",
+            "SUBTITLE": "最近 {{days}} 天",
+            "UPDATED_TODAY": "目录更新于今天 {{time}}",
+            "UPDATED_YESTERDAY": "目录更新于昨天 {{time}}",
+            "UPDATED": "目录更新于{{when}}"
+        },
         "VIEW_IN_PORTAL": "在源中查看",
         "VIEW_IN_PORTAL_TOOLTIP": "在{{name}}中打开",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "已导入{{type}}：{{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "停止同步",
             "XTREAM_IMPORT_CANCELLING": "正在停止同步…",
+            "CATALOG_SYNC_TITLE": "正在同步目录",
+            "CATALOG_SYNC_STATUS": "已就绪的分区已打开，其余内容在后台加载。",
+            "CATALOG_SYNC_ARIA": "目录同步：{{percent}}%",
+            "CATALOG_SYNC_QUEUED": "排队中",
+            "CATALOG_SYNC_DONE": "完成",
+            "CATALOG_SYNC_LOADING": "加载中…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "目录同步",
+            "CATALOG_SYNC_UPDATED": "已同步：{{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "搜索所有源",
                 "GLOBAL_SEARCH_DESCRIPTION": "打开全局搜索",

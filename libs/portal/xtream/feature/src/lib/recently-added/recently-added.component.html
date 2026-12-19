@@ -1,11 +1,19 @@
 <div class="recently-added-page">
-    <h1 class="recently-added-page__title">
-        {{ 'PORTALS.SIDEBAR.RECENTLY_ADDED' | translate }}
-    </h1>
+    <header class="recently-added-page__header">
+        <h1 class="recently-added-page__title">
+            {{ 'PORTALS.SIDEBAR.RECENTLY_ADDED' | translate }}
+        </h1>
+        <p
+            class="recently-added-page__subtitle"
+            data-test-id="recently-added-subtitle"
+        >
+            {{ subtitle() }}
+        </p>
+    </header>
 
     @if (isLoading()) {
-        <!-- Three skeleton rails cover the typical shape of this view. -->
-        @for (_ of [1, 2, 3]; track $index) {
+        <!-- A channel rail, then two poster rails: the shape of the page. -->
+        @for (layout of ['channel', 'cover', 'cover']; track $index) {
             <section class="recently-added-page__skeleton-rail">
                 <div
                     class="recently-added-page__skeleton-header"
@@ -16,70 +24,107 @@
                     aria-hidden="true"
                 >
                     @for (slot of skeletonSlots; track slot) {
-                        <div class="recently-added-page__skeleton-card"></div>
+                        <div
+                            class="recently-added-page__skeleton-card"
+                            [class.recently-added-page__skeleton-card--channel]="
+                                layout === 'channel'
+                            "
+                        ></div>
                     }
                 </div>
             </section>
         }
+    } @else if (isEmpty()) {
+        <app-state-view
+            icon="new_releases"
+            [heading]="'PORTALS.RECENTLY_ADDED_PAGE.EMPTY_TITLE' | translate"
+            [description]="
+                'PORTALS.RECENTLY_ADDED_PAGE.EMPTY_DESCRIPTION' | translate
+            "
+        />
     } @else {
-        @if (recentlyAddedVod().length > 0) {
+        <!-- Channels first: their cards are short, and what is on air now is
+             the most immediate thing on the page. -->
+        @if (live().items.length > 0) {
+            <app-content-rail-shell
+                class="recently-added-page__rail recently-added-page__rail--channels"
+                data-test-id="recently-added-live-rail"
+                [label]="'PORTALS.SIDEBAR.LIVE_TV' | translate"
+                [totalCount]="live().recentCount"
+                [seeAllLink]="liveSeeAllLink()"
+                [seeAllLabel]="'PORTALS.BROWSE_ALL_LIVE' | translate"
+            >
+                @for (item of live().items; track item.xtream_id) {
+                    @let guide = liveEpg.view(item);
+                    <div class="recently-added-page__channel" role="listitem">
+                        <a
+                            #channelCard
+                            class="recently-added-page__channel-link"
+                            [attr.data-stream-id]="item.xtream_id"
+                            [routerLink]="channelLink(item)"
+                            [state]="channelState(item)"
+                            (click)="selectType('live')"
+                        >
+                            <app-live-channel-card
+                                [name]="channelName(item)"
+                                [logoUrl]="item.stream_icon || item.poster_url"
+                                [nowTitle]="guide.nowTitle"
+                                [nowPending]="guide.pending"
+                                [subtitle]="categoryName(item)"
+                                [progress]="guide.progress"
+                                [timeRange]="guide.timeRange"
+                                [showProgress]="guide.pending || guide.onAir"
+                                [note]="channelNote(item)"
+                            />
+                        </a>
+                    </div>
+                }
+            </app-content-rail-shell>
+        }
+
+        @if (vod().items.length > 0) {
             <app-content-rail-shell
                 class="recently-added-page__rail"
+                data-test-id="recently-added-vod-rail"
                 [label]="'PORTALS.SIDEBAR.MOVIES' | translate"
-                [totalCount]="recentlyAddedVod().length"
+                [totalCount]="vod().recentCount"
                 [seeAllLink]="vodSeeAllLink()"
-                [seeAllLabel]="vodSeeAllLabel()"
+                [seeAllLabel]="'PORTALS.BROWSE_ALL_MOVIES' | translate"
+                (seeAllActivated)="browseNewest()"
             >
-                @for (item of recentlyAddedVod(); track item.xtream_id) {
+                @for (item of vod().items; track item.xtream_id) {
                     <app-content-card
                         [allowPostersOnly]="false"
+                        [showTypeBadge]="false"
                         [title]="item.title || item.name || ''"
                         [posterUrl]="item.poster_url || item.stream_icon"
                         [type]="'movie'"
-                        [date]="getDate(item)"
+                        [statusLabel]="cardLabel(item, 'vod')"
                         (cardClick)="openItem(item, 'vod')"
                     />
                 }
             </app-content-rail-shell>
         }
 
-        @if (recentlyAddedSeries().length > 0) {
+        @if (series().items.length > 0) {
             <app-content-rail-shell
                 class="recently-added-page__rail"
+                data-test-id="recently-added-series-rail"
                 [label]="'PORTALS.SIDEBAR.SERIES' | translate"
-                [totalCount]="recentlyAddedSeries().length"
+                [totalCount]="series().recentCount"
                 [seeAllLink]="seriesSeeAllLink()"
-                [seeAllLabel]="seriesSeeAllLabel()"
+                [seeAllLabel]="'PORTALS.BROWSE_ALL_SERIES' | translate"
+                (seeAllActivated)="browseNewest()"
             >
-                @for (item of recentlyAddedSeries(); track item.xtream_id) {
+                @for (item of series().items; track item.xtream_id) {
                     <app-content-card
                         [allowPostersOnly]="false"
+                        [showTypeBadge]="false"
                         [title]="item.title || item.name || ''"
                         [posterUrl]="item.poster_url || item.cover"
                         [type]="'series'"
-                        [date]="getDate(item, true)"
+                        [statusLabel]="cardLabel(item, 'series')"
                         (cardClick)="openItem(item, 'series')"
-                    />
-                }
-            </app-content-rail-shell>
-        }
-
-        @if (recentlyAddedLive().length > 0) {
-            <app-content-rail-shell
-                class="recently-added-page__rail"
-                [label]="'PORTALS.SIDEBAR.LIVE_TV' | translate"
-                [totalCount]="recentlyAddedLive().length"
-                [seeAllLink]="liveSeeAllLink()"
-                [seeAllLabel]="liveSeeAllLabel()"
-            >
-                @for (item of recentlyAddedLive(); track item.xtream_id) {
-                    <app-content-card
-                        [allowPostersOnly]="false"
-                        [title]="item.title || item.name || ''"
-                        [posterUrl]="item.poster_url || item.stream_icon"
-                        [type]="'live'"
-                        [date]="getDate(item)"
-                        (cardClick)="openItem(item, 'live')"
                     />
                 }
             </app-content-rail-shell>

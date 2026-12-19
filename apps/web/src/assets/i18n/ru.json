@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Все фильмы",
         "BROWSE_ALL_SERIES": "Все сериалы",
         "BROWSE_ALL_LIVE": "Всё Live TV",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Новые серии · {{when}}",
+            "NEW_SERIES": "Новый сериал · {{when}}",
+            "EMPTY_TITLE": "Пока ничего нового",
+            "EMPTY_DESCRIPTION": "Новые фильмы, сериалы и каналы этого источника появятся здесь, как только провайдер их добавит.",
+            "SUBTITLE": "За {{days}} дней",
+            "UPDATED_TODAY": "Каталог обновлён сегодня в {{time}}",
+            "UPDATED_YESTERDAY": "Каталог обновлён вчера в {{time}}",
+            "UPDATED": "Каталог обновлён {{when}}"
+        },
         "VIEW_IN_PORTAL": "Открыть в источнике",
         "VIEW_IN_PORTAL_TOOLTIP": "Открыть в {{name}}",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "Импорт {{type}}: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Остановить синхронизацию",
             "XTREAM_IMPORT_CANCELLING": "Остановка синхронизации...",
+            "CATALOG_SYNC_TITLE": "Синхронизация каталога",
+            "CATALOG_SYNC_STATUS": "Готовые разделы уже открыты. Остальное загружается в фоне.",
+            "CATALOG_SYNC_ARIA": "Синхронизация каталога: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "В очереди",
+            "CATALOG_SYNC_DONE": "Готово",
+            "CATALOG_SYNC_LOADING": "Загрузка…",
+            "CATALOG_SYNC_COUNT": "{{current}} из {{total}}",
+            "CATALOG_SYNC_BUTTON": "Синхронизация каталога",
+            "CATALOG_SYNC_UPDATED": "Синхронизировано: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Искать во всех источниках",
                 "GLOBAL_SEARCH_DESCRIPTION": "Открыть глобальный поиск",

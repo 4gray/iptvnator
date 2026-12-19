@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "تصفح جميع الأفلام",
         "BROWSE_ALL_SERIES": "تصفح جميع المسلسلات",
         "BROWSE_ALL_LIVE": "تصفح جميع قنوات البث المباشر",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "حلقات جديدة · {{when}}",
+            "NEW_SERIES": "مسلسل جديد · {{when}}",
+            "EMPTY_TITLE": "لا جديد بعد",
+            "EMPTY_DESCRIPTION": "تظهر هنا الأفلام والمسلسلات والقنوات الجديدة من هذا المصدر فور إضافتها من قبل المزوّد.",
+            "SUBTITLE": "آخر {{days}} يومًا",
+            "UPDATED_TODAY": "تم تحديث الكتالوج اليوم الساعة {{time}}",
+            "UPDATED_YESTERDAY": "تم تحديث الكتالوج أمس الساعة {{time}}",
+            "UPDATED": "تم تحديث الكتالوج {{when}}"
+        },
         "VIEW_IN_PORTAL": "عرض في المصدر",
         "VIEW_IN_PORTAL_TOOLTIP": "فتح في {{name}}",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} المستوردة: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "إيقاف المزامنة",
             "XTREAM_IMPORT_CANCELLING": "جارٍ إيقاف المزامنة...",
+            "CATALOG_SYNC_TITLE": "مزامنة الكتالوج",
+            "CATALOG_SYNC_STATUS": "الأقسام الجاهزة مفتوحة. يتم تحميل الباقي في الخلفية.",
+            "CATALOG_SYNC_ARIA": "مزامنة الكتالوج: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "في قائمة الانتظار",
+            "CATALOG_SYNC_DONE": "تم",
+            "CATALOG_SYNC_LOADING": "جارٍ التحميل…",
+            "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
+            "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
+            "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "البحث في كل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "فتح البحث العام",

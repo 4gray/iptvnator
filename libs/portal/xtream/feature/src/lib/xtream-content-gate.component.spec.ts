@@ -51,6 +51,7 @@ describe('XtreamContentGateComponent', () => {
     const isContentInitialized = signal(false);
     const activeImportSessionId = signal<string | null>(null);
     const isPendingRestoreBlocked = signal(false);
+    const isAwaitingRestoreImport = signal(false);
     const portalStatus = signal<
         'active' | 'inactive' | 'expired' | 'unavailable'
     >('active');
@@ -63,6 +64,7 @@ describe('XtreamContentGateComponent', () => {
         isContentInitialized.set(false);
         activeImportSessionId.set(null);
         isPendingRestoreBlocked.set(false);
+        isAwaitingRestoreImport.set(false);
         portalStatus.set('active');
         portalExpiresAtSeconds.set(null);
         playlistId.set('demo-a');
@@ -104,6 +106,7 @@ describe('XtreamContentGateComponent', () => {
                         isContentInitialized,
                         activeImportSessionId,
                         isPendingRestoreBlocked,
+                        isAwaitingRestoreImport,
                         portalStatus,
                         portalExpiresAtSeconds,
                         playlistId,
@@ -287,5 +290,22 @@ describe('XtreamContentGateComponent', () => {
         } finally {
             jest.useRealTimers();
         }
+    });
+
+    it('shows neither the error nor the content while a refresh awaits its restore', () => {
+        isPendingRestoreBlocked.set(true);
+        isAwaitingRestoreImport.set(true);
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.querySelector('.mock-error')).toBeNull();
+        expect(fixture.nativeElement.querySelector('router-outlet')).toBeNull();
+
+        // Restore still pending once the import ended: a real failure.
+        isAwaitingRestoreImport.set(false);
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement.querySelector('.mock-error')
+        ).not.toBeNull();
     });
 });

@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "すべての映画を表示",
         "BROWSE_ALL_SERIES": "すべてのシリーズを表示",
         "BROWSE_ALL_LIVE": "すべてのライブTVを表示",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新しいエピソード · {{when}}",
+            "NEW_SERIES": "新しいシリーズ · {{when}}",
+            "EMPTY_TITLE": "まだ新着はありません",
+            "EMPTY_DESCRIPTION": "このソースの新しい映画、シリーズ、チャンネルは、プロバイダーが追加するとここに表示されます。",
+            "SUBTITLE": "過去{{days}}日間",
+            "UPDATED_TODAY": "カタログ更新: 今日 {{time}}",
+            "UPDATED_YESTERDAY": "カタログ更新: 昨日 {{time}}",
+            "UPDATED": "カタログ更新: {{when}}"
+        },
         "VIEW_IN_PORTAL": "ソースで表示",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}}で開く",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}}インポート済み：{{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "同期を停止",
             "XTREAM_IMPORT_CANCELLING": "同期を停止中...",
+            "CATALOG_SYNC_TITLE": "カタログを同期中",
+            "CATALOG_SYNC_STATUS": "準備できたセクションは開いています。残りはバックグラウンドで読み込まれます。",
+            "CATALOG_SYNC_ARIA": "カタログの同期: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "待機中",
+            "CATALOG_SYNC_DONE": "完了",
+            "CATALOG_SYNC_LOADING": "読み込み中…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "カタログの同期",
+            "CATALOG_SYNC_UPDATED": "同期日時: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "すべてのソースを検索",
                 "GLOBAL_SEARCH_DESCRIPTION": "グローバル検索を開く",

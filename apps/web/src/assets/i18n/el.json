@@ -1722,6 +1722,16 @@
         "BROWSE_ALL_MOVIES": "Περιήγηση σε όλες τις ταινίες",
         "BROWSE_ALL_SERIES": "Περιήγηση σε όλες τις σειρές",
         "BROWSE_ALL_LIVE": "Περιήγηση σε όλη τη ζωντανή TV",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Νέα επεισόδια · {{when}}",
+            "NEW_SERIES": "Νέα σειρά · {{when}}",
+            "EMPTY_TITLE": "Τίποτα νέο ακόμα",
+            "EMPTY_DESCRIPTION": "Νέες ταινίες, σειρές και κανάλια αυτής της πηγής εμφανίζονται εδώ μόλις τα προσθέσει ο πάροχος.",
+            "SUBTITLE": "Τελευταίες {{days}} ημέρες",
+            "UPDATED_TODAY": "Ο κατάλογος ενημερώθηκε σήμερα στις {{time}}",
+            "UPDATED_YESTERDAY": "Ο κατάλογος ενημερώθηκε χθες στις {{time}}",
+            "UPDATED": "Ο κατάλογος ενημερώθηκε {{when}}"
+        },
         "VIEW_IN_PORTAL": "Προβολή στην πηγή",
         "VIEW_IN_PORTAL_TOOLTIP": "Άνοιγμα σε {{name}}",
         "STATUS_NOTICE": {
@@ -2403,6 +2413,15 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} εισήχθησαν: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Διακοπή συγχρονισμού",
             "XTREAM_IMPORT_CANCELLING": "Διακοπή συγχρονισμού...",
+            "CATALOG_SYNC_TITLE": "Συγχρονισμός καταλόγου",
+            "CATALOG_SYNC_STATUS": "Οι έτοιμες ενότητες έχουν ήδη ανοίξει. Τα υπόλοιπα φορτώνονται στο παρασκήνιο.",
+            "CATALOG_SYNC_ARIA": "Συγχρονισμός καταλόγου: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "Σε αναμονή",
+            "CATALOG_SYNC_DONE": "Ολοκληρώθηκε",
+            "CATALOG_SYNC_LOADING": "Φόρτωση…",
+            "CATALOG_SYNC_COUNT": "{{current}} από {{total}}",
+            "CATALOG_SYNC_BUTTON": "Συγχρονισμός καταλόγου",
+            "CATALOG_SYNC_UPDATED": "Συγχρονίστηκε: {{time}}",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Αναζήτηση σε όλες τις πηγές",
                 "GLOBAL_SEARCH_DESCRIPTION": "Άνοιγμα καθολικής αναζήτησης",

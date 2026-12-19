@@ -84,6 +84,23 @@ export class WorkspaceShellHeaderService {
             this.routeState.contextPanel() === 'category' &&
             (this.portalStores.xtream()?.isSourceSignalBlocked() ?? false)
     );
+    /**
+     * Refresh preparation deletes the saved catalog. Its categories are
+     * about to disappear and their ids will not survive the re-import, so
+     * the column goes away until the import publishes the new ones.
+     */
+    private readonly isCatalogBeingReplaced = computed(() => {
+        const context = this.routeState.currentContext();
+        return (
+            context?.provider === 'xtreams' &&
+            this.routeState.contextPanel() === 'category' &&
+            this.playlistRefreshAction.refreshPreparation()?.playlistId ===
+                context.playlistId
+        );
+    });
+    readonly isCategoryColumnHidden = computed(
+        () => this.isSourceSignalBlocked() || this.isCatalogBeingReplaced()
+    );
     private readonly liveSidebarSurface = computed(() =>
         resolveRouteLiveSidebarSurface(
             this.routeState.currentContext()?.provider,
@@ -95,7 +112,7 @@ export class WorkspaceShellHeaderService {
             this.languageTick();
 
             if (this.headerShortcut()?.hidesContextPanel?.()) return null;
-            if (this.isSourceSignalBlocked()) return null;
+            if (this.isCategoryColumnHidden()) return null;
 
             const surface = this.liveSidebarSurface();
             if (!surface) {
