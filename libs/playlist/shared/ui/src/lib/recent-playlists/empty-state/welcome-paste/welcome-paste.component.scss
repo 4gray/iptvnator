@@ -51,7 +51,7 @@
     flex-shrink: 0;
     width: 18px;
     height: 18px;
-    margin-top: 10px;
+    margin-top: var(--app-space-2-5);
     color: var(--mat-sys-on-surface-variant);
     font-size: 18px;
 }
@@ -65,7 +65,7 @@
     min-height: 38px;
     // Five lines; the component grows the height to the text up to here.
     max-height: 118px;
-    padding: 9px 0;
+    padding: var(--app-space-2) 0 var(--app-space-2-5);
     border: 0;
     outline: 0;
     background: transparent;
