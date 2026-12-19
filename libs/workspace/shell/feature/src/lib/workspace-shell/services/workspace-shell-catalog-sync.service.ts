@@ -98,18 +98,21 @@ export class WorkspaceShellCatalogSyncService {
         if (syncing && isRoutedSource) {
             return syncing;
         }
-        if (
+        const isRefreshing =
             this.isPreparingRefresh() ||
             (isRoutedSource &&
-                (this.awaitingResult() ||
-                    this.xtreamStore()?.isAwaitingRestoreImport()))
-        ) {
+                Boolean(this.xtreamStore()?.isAwaitingRestoreImport()));
+        if (isRefreshing || (isRoutedSource && this.awaitingResult())) {
             // Between the phases of a refresh, and until a finished sync
             // is published, there is nothing to count: keep a plain ring
             // so the button never blinks out or falls back to rest.
             return {
                 title: this.translateText('WORKSPACE.SHELL.CATALOG_SYNC_TITLE'),
-                status: '',
+                status: isRefreshing
+                    ? this.translateText(
+                          'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+                      )
+                    : '',
                 ariaLabel: this.translateText(
                     'WORKSPACE.SHELL.CATALOG_SYNC_BUTTON'
                 ),

@@ -209,6 +209,10 @@ describe('WorkspaceShellCatalogSyncService', () => {
         expect(view?.state).toBeUndefined();
         expect(view?.percent).toBeNull();
         expect(view?.actionLabel).toBeUndefined();
+        // The panel is not left with a bare title while it waits.
+        expect(view?.status).toBe(
+            'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+        );
 
         // Another source being refreshed does not concern this header.
         refreshPreparation.set({ playlistId: 'portal-2' });

@@ -95,7 +95,12 @@
                  is an always-visible complementary landmark, not a dialog. -->
             <app-workspace-shell-context-sidebar
                 [hidden]="!facade.showContextPanel()"
-                [attr.inert]="facade.showContextPanel() ? null : ''"
+                [attr.inert]="
+                    facade.showContextPanel() && !facade.isContextPanelFrozen()
+                        ? null
+                        : ''
+                "
+                [class.context-frozen]="facade.isContextPanelFrozen()"
                 [class.drawer-open]="drawerOpen"
                 [cdkTrapFocus]="drawerOpen"
                 [cdkTrapFocusAutoCapture]="drawerOpen"

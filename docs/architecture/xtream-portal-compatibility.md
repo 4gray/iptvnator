@@ -94,8 +94,10 @@ A Live TV, Movies or Series section is covered until its own entry in
 and stay covered until the session ends. The import overlay is rendered inside
 the content frame (`contained`), so the rail, header and context panel remain
 usable. Refresh preparation removes the saved catalog: it uses the same
-contained overlay, and the category column of that source is hidden until the
-import publishes the new categories. After a refresh the store reports `isAwaitingRestoreImport`
+contained overlay, and the category column of that source keeps its place but
+is frozen (dimmed and inert) until preparation ends, so the content pane does
+not shift. During a refresh the sync panel calls a stored type "Saved" and says
+that sections reopen when the sync finishes. After a refresh the store reports `isAwaitingRestoreImport`
 until the parked user data is replayed: the content gate renders nothing and
 the contained overlay stays, instead of the error view. The remaining types
 are reported by the header sync button (`app-catalog-sync-indicator` from

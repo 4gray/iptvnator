@@ -134,6 +134,7 @@ export class WorkspaceShellFacade {
             !this.header.headerShortcut()?.hidesContextPanel?.() &&
             !this.header.isCategoryColumnHidden()
     );
+    readonly isContextPanelFrozen = this.header.isCategoryColumnFrozen;
     readonly contextDrawerLabelKeys = this.routeState.contextDrawerLabelKeys;
     readonly showXtreamImportOverlay =
         this.xtreamImport.showXtreamImportOverlay;

@@ -87,9 +87,11 @@ export class WorkspaceShellHeaderService {
     /**
      * Refresh preparation deletes the saved catalog. Its categories are
      * about to disappear and their ids will not survive the re-import, so
-     * the column goes away until the import publishes the new ones.
+     * the column is frozen (dimmed, inert) until the import publishes the
+     * new ones. It keeps its place: hiding it for a preparation that often
+     * lasts under a second shifted the whole content pane twice.
      */
-    private readonly isCatalogBeingReplaced = computed(() => {
+    readonly isCategoryColumnFrozen = computed(() => {
         const context = this.routeState.currentContext();
         return (
             context?.provider === 'xtreams' &&
@@ -98,9 +100,7 @@ export class WorkspaceShellHeaderService {
                 context.playlistId
         );
     });
-    readonly isCategoryColumnHidden = computed(
-        () => this.isSourceSignalBlocked() || this.isCatalogBeingReplaced()
-    );
+    readonly isCategoryColumnHidden = this.isSourceSignalBlocked;
     private readonly liveSidebarSurface = computed(() =>
         resolveRouteLiveSidebarSurface(
             this.routeState.currentContext()?.provider,
