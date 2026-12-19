@@ -1,5 +1,6 @@
 <label
     class="app-field__label"
+    [class.app-field__label--hidden]="labelHidden()"
     [id]="labelId"
     [attr.for]="control()?.id ?? null"
     (click)="focusProjectedSelect()"
