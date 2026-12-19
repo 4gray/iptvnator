@@ -861,7 +861,7 @@
             "Async method 'updateSettings'": [23]
         },
         "max-lines-per-function": {
-            "Arrow function": [248]
+            "Arrow function": [225]
         }
     },
     "libs/services/src/lib/source-sync/legacy-playlist-activity.ts": {
@@ -1229,7 +1229,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [220]
+            "Constructor": [215]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts": {

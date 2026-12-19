@@ -18,9 +18,11 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
+import { isLabEnabled, LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
 import {
     injectTranslationTick,
     RuntimeCapabilitiesService,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     parseWorkspaceShellRoute,
@@ -43,6 +45,7 @@ export class WorkspaceShellRouteStateService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly favoriteFolders = inject(WorkspaceFavoriteFoldersPanel);
+    private readonly settingsStore = inject(SettingsStore);
 
     private readonly languageTick = injectTranslationTick();
 
@@ -103,6 +106,17 @@ export class WorkspaceShellRouteStateService {
             path: ['/workspace/global-recent'],
             exact: true,
         });
+
+        // Settings → Labs: a lab's link exists only while the lab is on.
+        const labs = this.settingsStore.labs?.();
+        for (const lab of LAB_DEFINITIONS) {
+            if (!lab.route || !isLabEnabled(labs, lab.id)) continue;
+            links.push({
+                icon: lab.icon,
+                tooltip: this.translateText(lab.railLabelKey ?? lab.titleKey),
+                path: [lab.route],
+            });
+        }
 
         return links;
     });

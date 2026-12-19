@@ -26,6 +26,8 @@ import {
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
 import {
+    exploreTargetFromMatch,
+    injectExploreMenuEntry,
     SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
@@ -271,6 +273,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         };
     });
 
+    /** Settings → Labs → Explore: "Explore connections" in the menu. */
+    readonly explore = injectExploreMenuEntry(() =>
+        exploreTargetFromMatch(this.tmdbMatch())
+    );
     private readonly tmdbSeasons = inject(StalkerSeriesTmdbSeasonsService);
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
 

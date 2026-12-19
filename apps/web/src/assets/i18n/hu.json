@@ -983,6 +983,48 @@
             "CLEAR_FAILED": "Nem sikerült lemezterületet felszabadítani. Próbálja újra.",
             "COMPACT_BUSY": "Az adatbázis foglalt. Próbálja újra, miután befejeződött minden importálás és műsorújság-frissítés.",
             "COMPACT_NO_SPACE": "Nincs elég szabad lemezterület az adatbázis tömörítéséhez."
+        },
+        "NAV_GROUP_LABS": "Labor",
+        "NAV_LABS": "Kísérletek",
+        "NAV_EXPLORE": "Felfedezés",
+        "LABS": {
+            "TITLE": "Labor",
+            "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
+            "EXPLORE": "Felfedezés",
+            "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
+            "EXPERIMENTAL": "Kísérleti",
+            "OPEN_EXPLORE": "Felfedezés megnyitása",
+            "OPTIONS": "Beállítások",
+            "NOTE": "A labor beállításai azonnal érvényesek, és ezen az eszközön maradnak.",
+            "REQUIREMENTS": {
+                "TITLE": "Hogy a legtöbbet hozd ki belőle",
+                "SUMMARY": "{{ready}} / {{total}} kész",
+                "OPEN": "Beállítás",
+                "REQUIRED": "Kötelező",
+                "STATUS_OK": "Kész",
+                "STATUS_PARTIAL": "Részben",
+                "STATUS_MISSING": "Nincs beállítva",
+                "STATUS_UNAVAILABLE": "Csak az asztali alkalmazásban",
+                "TMDB": "TMDB-metaadatok API-kulccsal",
+                "TMDB_HINT": "A térkép, a személyek és a keresés a TMDB-ből származik. Kapcsold be a TMDB-metaadatokat a beállításokban, és add meg az API-kulcsodat.",
+                "NETWORK": "Internetkapcsolat",
+                "NETWORK_HINT": "A TMDB az interneten keresztül érhető el. A már megnyitott térképek a gyorsítótárban maradnak.",
+                "LIBRARY": "Xtream- vagy Stalker-forrás",
+                "LIBRARY_HINT": "Az Xtream-katalógusokat az asztali alkalmazás teljes egészében egyezteti. A Stalker-címeket a megtekintési előzmények és a kedvencek alapján egyezteti. Az M3U-lejátszási listákat még nem egyezteti.",
+                "EPG": "Importált XMLTV-műsorújság",
+                "EPG_HINT": "Adj hozzá EPG-forrásokat a beállításokban, és frissítsd őket, hogy lásd, mi megy adásba a következő 48 órában.",
+                "HISTORY": "Megtekintési előzmények",
+                "HISTORY_HINT": "A megnézett filmek és sorozatok kiindulópontok lesznek a Felfedezés kezdőképernyőjén."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Felfedezés",
+            "DESCRIPTION": "A felfedezőtérkép beállításai. Azonnal érvényesek.",
+            "MAX_LINKS": "Kapcsolatok a térképen",
+            "MAX_LINKS_DESCRIPTION": "Hány ember és cím veszi körül a középen lévőt.",
+            "LINKS_COUNT": "{{count}} kapcsolat",
+            "AVAILABLE_ONLY": "Csak a meglévő címek",
+            "AVAILABLE_ONLY_DESCRIPTION": "Elrejti azokat a filmeket és sorozatokat, amelyek egyik forrásodban sincsenek meg. Az emberek mindig a térképen maradnak."
         }
     },
     "SERVER_STORAGE": {
@@ -2482,7 +2524,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "A kedvencek, a megtekintési előzmények, a rejtett kategóriák és a lejátszási előrehaladás megőrzése, hogy a szinkronizálás után visszaállíthatók legyenek.",
             "XTREAM_REFRESH_PROGRESS": "Feldolgozott helyi bejegyzések: {{current}} / {{total}}",
             "RAIL_RADIO": "Rádió",
-            "MORE_ACTIONS": "További műveletek"
+            "MORE_ACTIONS": "További műveletek",
+            "RAIL_EXPLORE": "Felfedezés"
         },
         "SOURCES": {
             "TITLE": "Források",
@@ -3126,6 +3169,78 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Profilváltás",
             "MANAGE": "Profilok kezelése"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Felfedezés",
+        "LAB": "Labor",
+        "TRAIL": "Az utad",
+        "MAP_LABEL": "{{title}} kapcsolatai",
+        "TMDB_OFF": "Kapcsold be a TMDB-t a felfedezéshez",
+        "TMDB_OFF_DESCRIPTION": "A Felfedezés a színészeket, rendezőket és hasonló címeket a TMDB-ből veszi.",
+        "OPEN_TMDB_SETTINGS": "TMDB-beállítások megnyitása",
+        "ERROR": "Nem sikerült betölteni a kapcsolatokat",
+        "ERROR_DESCRIPTION": "A TMDB nem válaszolt. Ellenőrizd a kapcsolatot, és próbáld újra.",
+        "NOT_FOUND": "Itt nincs mit felfedezni",
+        "NOT_FOUND_DESCRIPTION": "A TMDB-ben nincs bejegyzés erről a címről, így nincs megjeleníthető kapcsolat.",
+        "START_TITLE": "Hol kezdjük",
+        "START_DESCRIPTION": "Keress egy címet vagy személyt, folytasd valamivel, amit már néztél, vagy indulj a hét felkapott címeiből.",
+        "PERSON_AVAILABLE": "Ezek közül {{count}} cím megvan a forrásaidban",
+        "IN_SOURCE": "Itt: {{source}}",
+        "OPEN": "Megnyitás",
+        "NOT_IN_SOURCES": "Nincs meg a forrásaidban",
+        "OPEN_IN": "{{title}} megnyitása itt: {{source}}",
+        "TMDB_CREDIT": "Kapcsolatok a TMDB-ből.",
+        "MENU_ACTION": "Kapcsolatok felfedezése",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Sorozat",
+            "PERSON": "Személy"
+        },
+        "RELATION": {
+            "CAST": "Szereplők",
+            "DIRECTOR": "Rendező",
+            "CREATOR": "Alkotók",
+            "SIMILAR": "Hasonlók",
+            "ACTED_IN": "Ismert munkái",
+            "DIRECTED": "Rendezései"
+        },
+        "ON_AIR": {
+            "TITLE": "Adásban",
+            "RELATED": "Hamarosan a tévében erről a térképről",
+            "NOW_UNTIL": "Most · {{time}}-ig",
+            "TODAY_AT": "Ma {{time}}",
+            "TOMORROW_AT": "Holnap {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Megnézem",
+            "WATCH_ON": "{{title}} megnézése: {{channel}}",
+            "BADGE_LIVE": "Most adásban",
+            "BADGE_SOON": "Hamarosan a tévében"
+        },
+        "HOME": "Kezdőlap",
+        "SEARCH": {
+            "LABEL": "Filmek, sorozatok és személyek keresése",
+            "PLACEHOLDER": "Cím vagy személy keresése"
+        },
+        "START": {
+            "HISTORY": "Mert ezt nézted",
+            "HISTORY_EMPTY": "Az általad nézett filmek és sorozatok kiindulópontként jelennek meg itt.",
+            "SETUP": "A Felfedezés többre is képes.",
+            "SETUP_DESCRIPTION": "Még nincs beállítva: {{count}}.",
+            "SETUP_ACTION": "Mit érdemes bekapcsolni"
+        },
+        "FILTER": {
+            "LABEL": "Szűrők",
+            "LIBRARY": "A könyvtáramban",
+            "ON_AIR": "A tévében",
+            "PEOPLE": "Személyek",
+            "EMPTY": "Egyetlen elem sem felel meg a szűrőknek",
+            "RESET": "Összes megjelenítése"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmográfia",
+            "IN_LIBRARY": "A könyvtáradban",
+            "CHECKING": "A könyvtár ellenőrzése…"
         }
     }
 }

@@ -983,6 +983,48 @@
             "CLEAR_FAILED": "Der Speicherplatz konnte nicht freigegeben werden. Bitte versuche es erneut.",
             "COMPACT_BUSY": "Die Datenbank ist beschäftigt. Versuche es erneut, wenn Importe und Programmführer-Aktualisierungen abgeschlossen sind.",
             "COMPACT_NO_SPACE": "Nicht genug freier Speicherplatz, um die Datenbank zu komprimieren."
+        },
+        "NAV_GROUP_LABS": "Labor",
+        "NAV_LABS": "Experimente",
+        "NAV_EXPLORE": "Erkunden",
+        "LABS": {
+            "TITLE": "Labor",
+            "DESCRIPTION": "Funktionen, die wir noch ausprobieren. Sie bleiben aus, bis du sie einschaltest, und können sich ändern oder wieder verschwinden.",
+            "EXPLORE": "Erkunden",
+            "EXPLORE_DESCRIPTION": "Eine Karte, wie Filme, Serien und Personen zusammenhängen, mit Markierung dessen, was deine Quellen haben. Beginne bei einem beliebigen Titel und folge Darstellern, Regie und ähnlichen Titeln.",
+            "EXPERIMENTAL": "Experimentell",
+            "OPEN_EXPLORE": "Erkunden öffnen",
+            "OPTIONS": "Optionen",
+            "NOTE": "Labor-Einstellungen gelten sofort und bleiben auf diesem Gerät.",
+            "REQUIREMENTS": {
+                "TITLE": "Damit du alles herausholst",
+                "SUMMARY": "{{ready}} von {{total}} bereit",
+                "OPEN": "Einrichten",
+                "REQUIRED": "Erforderlich",
+                "STATUS_OK": "Bereit",
+                "STATUS_PARTIAL": "Teilweise",
+                "STATUS_MISSING": "Nicht eingerichtet",
+                "STATUS_UNAVAILABLE": "Nur in der Desktop-App",
+                "TMDB": "TMDB-Metadaten mit API-Schlüssel",
+                "TMDB_HINT": "Karte, Personen und Suche kommen von TMDB. Schalte TMDB-Metadaten in den Einstellungen ein und trage deinen API-Schlüssel ein.",
+                "NETWORK": "Internetverbindung",
+                "NETWORK_HINT": "TMDB wird über das Internet abgefragt. Bereits geöffnete Karten bleiben im Cache.",
+                "LIBRARY": "Eine Xtream- oder Stalker-Quelle",
+                "LIBRARY_HINT": "Xtream-Kataloge werden in der Desktop-App vollständig abgeglichen. Stalker-Titel werden über deinen Verlauf und deine Favoriten abgeglichen. M3U-Playlists werden noch nicht abgeglichen.",
+                "EPG": "XMLTV-Programm importiert",
+                "EPG_HINT": "Füge in den Einstellungen EPG-Quellen hinzu und aktualisiere sie, um zu sehen, was in den nächsten 48 Stunden läuft.",
+                "HISTORY": "Wiedergabeverlauf",
+                "HISTORY_HINT": "Gesehene Filme und Serien werden zu Startpunkten auf dem Startbildschirm von Erkunden."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Erkunden",
+            "DESCRIPTION": "Optionen für die Erkunden-Karte. Sie gelten sofort.",
+            "MAX_LINKS": "Verbindungen auf der Karte",
+            "MAX_LINKS_DESCRIPTION": "Wie viele Personen und Titel den Titel in der Mitte umgeben.",
+            "LINKS_COUNT": "{{count}} Verbindungen",
+            "AVAILABLE_ONLY": "Nur Titel, die ich habe",
+            "AVAILABLE_ONLY_DESCRIPTION": "Filme und Serien ausblenden, die keine deiner Quellen hat. Personen bleiben immer auf der Karte."
         }
     },
     "SERVER_STORAGE": {
@@ -2482,7 +2524,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favoriten, Wiedergabeverlauf, ausgeblendete Kategorien und Wiedergabefortschritt werden für die Wiederherstellung nach der Synchronisierung vorbereitet.",
             "XTREAM_REFRESH_PROGRESS": "Lokale Einträge verarbeitet: {{current}} / {{total}}",
             "RAIL_RADIO": "Live-Radio",
-            "MORE_ACTIONS": "Weitere Aktionen"
+            "MORE_ACTIONS": "Weitere Aktionen",
+            "RAIL_EXPLORE": "Erkunden"
         },
         "SOURCES": {
             "TITLE": "Quellen",
@@ -3126,6 +3169,78 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Profil wechseln",
             "MANAGE": "Profile verwalten"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Erkunden",
+        "LAB": "Labor",
+        "TRAIL": "Dein Weg",
+        "MAP_LABEL": "Verbindungen von {{title}}",
+        "TMDB_OFF": "TMDB einschalten, um zu erkunden",
+        "TMDB_OFF_DESCRIPTION": "Erkunden holt Darsteller, Regie und ähnliche Titel von TMDB.",
+        "OPEN_TMDB_SETTINGS": "TMDB-Einstellungen öffnen",
+        "ERROR": "Verbindungen konnten nicht geladen werden",
+        "ERROR_DESCRIPTION": "TMDB hat nicht geantwortet. Prüfe die Verbindung und versuche es erneut.",
+        "NOT_FOUND": "Hier gibt es nichts zu erkunden",
+        "NOT_FOUND_DESCRIPTION": "TMDB hat keinen Eintrag für diesen Titel, daher gibt es keine Verbindungen.",
+        "START_TITLE": "Wo anfangen",
+        "START_DESCRIPTION": "Suche einen Titel oder eine Person, mach bei etwas weiter, das du gesehen hast, oder beginne bei den Trends dieser Woche.",
+        "PERSON_AVAILABLE": "{{count}} dieser Titel sind in deinen Quellen",
+        "IN_SOURCE": "Vorhanden in {{source}}",
+        "OPEN": "Öffnen",
+        "NOT_IN_SOURCES": "Nicht in deinen Quellen",
+        "OPEN_IN": "{{title}} in {{source}} öffnen",
+        "TMDB_CREDIT": "Verbindungen von TMDB.",
+        "MENU_ACTION": "Verbindungen erkunden",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serie",
+            "PERSON": "Persönlichkeit"
+        },
+        "RELATION": {
+            "CAST": "Besetzung",
+            "DIRECTOR": "Regie",
+            "CREATOR": "Erschaffen von",
+            "SIMILAR": "Ähnlich",
+            "ACTED_IN": "Bekannt aus",
+            "DIRECTED": "Regie geführt"
+        },
+        "ON_AIR": {
+            "TITLE": "Im TV",
+            "RELATED": "Bald im TV aus dieser Karte",
+            "NOW_UNTIL": "Jetzt · bis {{time}}",
+            "TODAY_AT": "Heute {{time}}",
+            "TOMORROW_AT": "Morgen {{time}}",
+            "DAY_AT": "{{day}}, {{time}}",
+            "WATCH": "Ansehen",
+            "WATCH_ON": "{{title}} auf {{channel}} ansehen",
+            "BADGE_LIVE": "Jetzt im TV",
+            "BADGE_SOON": "Bald im TV"
+        },
+        "HOME": "Start",
+        "SEARCH": {
+            "LABEL": "Filme, Serien und Personen suchen",
+            "PLACEHOLDER": "Titel oder Person finden"
+        },
+        "START": {
+            "HISTORY": "Weil du das gesehen hast",
+            "HISTORY_EMPTY": "Filme und Serien, die du ansiehst, erscheinen hier als Startpunkte.",
+            "SETUP": "Erkunden kann mehr.",
+            "SETUP_DESCRIPTION": "Noch nicht eingerichtet: {{count}}.",
+            "SETUP_ACTION": "Ansehen, was fehlt"
+        },
+        "FILTER": {
+            "LABEL": "Filter",
+            "LIBRARY": "In meiner Bibliothek",
+            "ON_AIR": "Im TV",
+            "PEOPLE": "Personen",
+            "EMPTY": "Nichts passt zu diesen Filtern",
+            "RESET": "Alle anzeigen"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografie",
+            "IN_LIBRARY": "In deiner Bibliothek",
+            "CHECKING": "Bibliothek wird abgeglichen…"
         }
     }
 }

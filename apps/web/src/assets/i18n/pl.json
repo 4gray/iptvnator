@@ -983,6 +983,48 @@
             "CLEAR_FAILED": "Nie udało się zwolnić miejsca. Spróbuj ponownie.",
             "COMPACT_BUSY": "Baza danych jest zajęta. Spróbuj ponownie po zakończeniu importów i aktualizacji programu.",
             "COMPACT_NO_SPACE": "Za mało wolnego miejsca na dysku, aby skompaktować bazę danych."
+        },
+        "NAV_GROUP_LABS": "Laboratorium",
+        "NAV_LABS": "Eksperymenty",
+        "NAV_EXPLORE": "Odkrywaj",
+        "LABS": {
+            "TITLE": "Laboratorium",
+            "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
+            "EXPLORE": "Odkrywaj",
+            "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "EXPERIMENTAL": "Eksperymentalne",
+            "OPEN_EXPLORE": "Otwórz Odkrywaj",
+            "OPTIONS": "Opcje",
+            "NOTE": "Ustawienia laboratorium działają od razu i zostają na tym urządzeniu.",
+            "REQUIREMENTS": {
+                "TITLE": "Aby wykorzystać wszystkie możliwości",
+                "SUMMARY": "Gotowe: {{ready}} z {{total}}",
+                "OPEN": "Skonfiguruj",
+                "REQUIRED": "Wymagane",
+                "STATUS_OK": "Gotowe",
+                "STATUS_PARTIAL": "Częściowo",
+                "STATUS_MISSING": "Nieskonfigurowane",
+                "STATUS_UNAVAILABLE": "Tylko w aplikacji na komputer",
+                "TMDB": "Metadane TMDB z kluczem API",
+                "TMDB_HINT": "Mapa, osoby i wyszukiwanie pochodzą z TMDB. Włącz metadane TMDB w ustawieniach i dodaj swój klucz API.",
+                "NETWORK": "Połączenie z internetem",
+                "NETWORK_HINT": "Dane z TMDB są pobierane przez internet. Otwarte już mapy pozostają w pamięci podręcznej.",
+                "LIBRARY": "Źródło Xtream lub Stalker",
+                "LIBRARY_HINT": "Katalogi Xtream są porównywane w całości w aplikacji na komputer. Tytuły ze Stalkera są porównywane na podstawie historii oglądania i ulubionych. Playlisty M3U nie są jeszcze porównywane.",
+                "EPG": "Zaimportowany program XMLTV",
+                "EPG_HINT": "Dodaj źródła EPG w ustawieniach i odśwież je, aby zobaczyć, co będzie emitowane w ciągu najbliższych 48 godzin.",
+                "HISTORY": "Historia oglądania",
+                "HISTORY_HINT": "Obejrzane filmy i seriale stają się punktami startowymi na ekranie początkowym Eksploruj."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Odkrywaj",
+            "DESCRIPTION": "Opcje mapy Odkrywaj. Działają od razu.",
+            "MAX_LINKS": "Powiązania na mapie",
+            "MAX_LINKS_DESCRIPTION": "Ile osób i tytułów otacza ten w środku.",
+            "LINKS_COUNT": "Powiązania: {{count}}",
+            "AVAILABLE_ONLY": "Tylko tytuły, które mam",
+            "AVAILABLE_ONLY_DESCRIPTION": "Ukryj filmy i seriale, których nie ma żadne z twoich źródeł. Ludzie zawsze zostają na mapie."
         }
     },
     "SERVER_STORAGE": {
@@ -2482,7 +2524,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Ulubione, historia oglądania, ukryte kategorie i postęp odtwarzania są przygotowywane do przywrócenia po synchronizacji.",
             "XTREAM_REFRESH_PROGRESS": "Przetworzone rekordy lokalne: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio internetowe",
-            "MORE_ACTIONS": "Więcej działań"
+            "MORE_ACTIONS": "Więcej działań",
+            "RAIL_EXPLORE": "Odkrywaj"
         },
         "SOURCES": {
             "TITLE": "Źródła",
@@ -3126,6 +3169,78 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Zmień profil",
             "MANAGE": "Zarządzaj profilami"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Odkrywaj",
+        "LAB": "Laboratorium",
+        "TRAIL": "Twoja ścieżka",
+        "MAP_LABEL": "Powiązania: {{title}}",
+        "TMDB_OFF": "Włącz TMDB, aby odkrywać",
+        "TMDB_OFF_DESCRIPTION": "Odkrywaj pobiera aktorów, reżyserów i podobne tytuły z TMDB.",
+        "OPEN_TMDB_SETTINGS": "Otwórz ustawienia TMDB",
+        "ERROR": "Nie udało się wczytać powiązań",
+        "ERROR_DESCRIPTION": "TMDB nie odpowiedziało. Sprawdź połączenie i spróbuj ponownie.",
+        "NOT_FOUND": "Nie ma tu czego odkrywać",
+        "NOT_FOUND_DESCRIPTION": "TMDB nie ma wpisu dla tego tytułu, więc nie ma powiązań do pokazania.",
+        "START_TITLE": "Od czego zacząć",
+        "START_DESCRIPTION": "Wyszukaj tytuł lub osobę, zacznij od czegoś, co już oglądałeś, albo od popularnych w tym tygodniu.",
+        "PERSON_AVAILABLE": "W twoich źródłach: {{count}} z tych tytułów",
+        "IN_SOURCE": "W {{source}}",
+        "OPEN": "Otwórz",
+        "NOT_IN_SOURCES": "Brak w twoich źródłach",
+        "OPEN_IN": "Otwórz {{title}} w {{source}}",
+        "TMDB_CREDIT": "Powiązania z TMDB.",
+        "MENU_ACTION": "Odkrywaj powiązania",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serial",
+            "PERSON": "Osoba"
+        },
+        "RELATION": {
+            "CAST": "Obsada",
+            "DIRECTOR": "Reżyseria",
+            "CREATOR": "Twórcy",
+            "SIMILAR": "Podobne",
+            "ACTED_IN": "Znany z",
+            "DIRECTED": "Wyreżyserował"
+        },
+        "ON_AIR": {
+            "TITLE": "Na antenie",
+            "RELATED": "Wkrótce w TV z tej mapy",
+            "NOW_UNTIL": "Teraz · do {{time}}",
+            "TODAY_AT": "Dziś {{time}}",
+            "TOMORROW_AT": "Jutro {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Oglądaj",
+            "WATCH_ON": "Oglądaj {{title}} na {{channel}}",
+            "BADGE_LIVE": "Teraz na antenie",
+            "BADGE_SOON": "Wkrótce w TV"
+        },
+        "HOME": "Początek",
+        "SEARCH": {
+            "LABEL": "Szukaj filmów, seriali i osób",
+            "PLACEHOLDER": "Znajdź tytuł lub osobę"
+        },
+        "START": {
+            "HISTORY": "Ponieważ oglądałeś",
+            "HISTORY_EMPTY": "Filmy i seriale, które oglądasz, pojawią się tutaj jako punkty startowe.",
+            "SETUP": "Eksploruj potrafi więcej.",
+            "SETUP_DESCRIPTION": "Jeszcze nieskonfigurowane: {{count}}.",
+            "SETUP_ACTION": "Zobacz, co włączyć"
+        },
+        "FILTER": {
+            "LABEL": "Filtry",
+            "LIBRARY": "W mojej bibliotece",
+            "ON_AIR": "W TV",
+            "PEOPLE": "Osoby",
+            "EMPTY": "Nic nie pasuje do tych filtrów",
+            "RESET": "Pokaż wszystko"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografia",
+            "IN_LIBRARY": "W twojej bibliotece",
+            "CHECKING": "Sprawdzanie biblioteki…"
         }
     }
 }

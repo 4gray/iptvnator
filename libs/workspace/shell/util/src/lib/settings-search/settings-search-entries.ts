@@ -1,6 +1,7 @@
 import { ABOUT_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-about';
 import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
+import { LABS_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-labs';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
 import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
 import { SettingsSearchEntry } from './settings-search.types';
@@ -298,6 +299,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
     ...PROFILES_SETTINGS_SEARCH_ENTRIES,
+    ...LABS_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'source-server',
         section: 'server',

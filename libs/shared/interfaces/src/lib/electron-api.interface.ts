@@ -455,6 +455,42 @@ export interface ElectronBridgeEpgSearchProgram extends EpgProgram {
     channelName: string | null;
 }
 
+/** One graph node's title aliases for `findEpgAirings`. */
+export interface ElectronBridgeEpgAiringQuery {
+    /** Caller's id for the node; answers come back under it. */
+    key: string;
+    /** Title aliases, most trusted first (localized, then original). */
+    titles: string[];
+    /** Release year; a one-word title matches only listings that name it. */
+    year?: number;
+}
+
+export interface ElectronBridgeEpgAiringsRequest {
+    queries: ElectronBridgeEpgAiringQuery[];
+    /** Window in epoch ms: programmes overlapping it count. */
+    fromMs: number;
+    toMs: number;
+}
+
+/** An Xtream live stream that carries the airing's XMLTV channel. */
+export interface ElectronBridgeEpgAiringStream {
+    playlistId: string;
+    xtreamId: number;
+    title: string;
+    logo: string | null;
+}
+
+/** One scheduled programme that matches a graph node's title. */
+export interface ElectronBridgeEpgAiring {
+    title: string;
+    start: string;
+    stop: string;
+    channelId: string;
+    channelName: string | null;
+    channelIcon: string | null;
+    stream: ElectronBridgeEpgAiringStream | null;
+}
+
 export interface ElectronBridgeEpgSearchResult {
     id: string;
     displayName: string;
@@ -1062,6 +1098,10 @@ export interface ElectronBridgeApi {
         searchTerm: string,
         limit?: number
     ) => Promise<ElectronBridgeEpgSearchProgram[]>;
+    /** Explore "On air": programmes matching graph titles, by query key. */
+    findEpgAirings?: (
+        request: ElectronBridgeEpgAiringsRequest
+    ) => Promise<Record<string, ElectronBridgeEpgAiring[]>>;
 
     // EPG channel mapping (manual user overrides)
     getEpgMapping: (

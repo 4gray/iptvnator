@@ -1,0 +1,105 @@
+:host {
+    display: block;
+}
+
+.lab-reqs__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--app-space-1) var(--app-space-3);
+    margin-bottom: var(--app-space-1-5);
+
+    h5 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-sm);
+        font-weight: 600;
+    }
+}
+
+.lab-reqs__summary {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.lab-reqs__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// Icon, text and status share a row; the action wraps under the text when
+// the card is narrow.
+.lab-req {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--app-space-0-5) var(--app-space-2-5);
+    min-height: 44px;
+    padding: var(--app-space-1-5) 0;
+    border-top: 1px solid var(--app-separator);
+}
+
+.lab-req__icon {
+    width: 20px;
+    height: 20px;
+    color: var(--app-muted-color);
+    font-size: 20px;
+}
+
+.lab-req--ok .lab-req__icon {
+    color: var(--app-status-success);
+}
+
+.lab-req--partial .lab-req__icon {
+    color: var(--app-status-warning);
+}
+
+.lab-req__text {
+    display: grid;
+    min-width: 0;
+}
+
+.lab-req__label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-1) var(--app-space-2);
+    color: var(--app-body-color);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+}
+
+.lab-req__hint {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    line-height: 1.45;
+}
+
+.lab-req__status {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    white-space: nowrap;
+}
+
+.lab-req--ok .lab-req__status {
+    color: var(--app-body-color);
+}
+
+.lab-req__action {
+    flex-shrink: 0;
+}
+
+@media (max-width: 560px) {
+    .lab-req {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .lab-req__action {
+        grid-column: 2 / -1;
+        justify-self: start;
+    }
+}

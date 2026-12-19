@@ -33,6 +33,7 @@
 - Global search across Xtream catalogs, M3U channels, and movies and series from Stalker portals _(desktop)_
 - TMDB enrichment (opt-in, requires your own TMDB API key) — plots, cast & crew, trailers, ratings, artwork, a "Similar" rail, clickable actor pages, and a trending dashboard rail _(trending rail: desktop)_
 - Dashboard with recently watched & continue-watching
+- Labs: experimental features you switch on in **Settings → Labs**. The first is Explore, a map of how movies, series and people connect, with what is in your library and what airs on TV soon ([what to enable](architecture/labs.md#what-to-enable-for-full-functionality)) _(experimental)_
 
 **Organization**
 
