@@ -35,6 +35,15 @@ export function backspaceEdits(event: {
     return event.key === 'Backspace' && editingText(event.target as Element);
 }
 
+/**
+ * Pointer mode: set while a pointer (mouse, air mouse, Magic Remote) is in
+ * use, cleared by the next remote key. Styles show pointer-only affordances
+ * under `.tv-pointer`.
+ */
+export function setPointerMode(on: boolean) {
+    document.documentElement.classList.toggle('tv-pointer', on);
+}
+
 export function focusKey() {
     return (document.activeElement as HTMLElement)?.dataset.focus ?? '';
 }
@@ -105,6 +114,7 @@ export function installRemote(
             return;
         }
         if (!direction.startsWith('Arrow')) return;
+        setPointerMode(false);
         const from = document.activeElement as HTMLElement;
         const horizontal = /Left|Right/.test(direction);
         // Keep caret/slider movement native while a field is editable;

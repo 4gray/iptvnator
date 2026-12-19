@@ -21,7 +21,7 @@ import { Home, CatalogScreen } from './screens';
 import { Detail } from './detail';
 import { useDetailSeason } from './use-detail-season';
 import { Live } from './live';
-import { Backdrop, TvIcon } from '@iptvnator/tv/ui';
+import { Backdrop, setPointerMode, TvIcon } from '@iptvnator/tv/ui';
 import { useMetadata } from './use-metadata';
 import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
@@ -135,6 +135,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
             class={`tv-app ${tv.data.layout}`}
             onMouseMove={(event) => {
                 if (!event.movementX && !event.movementY) return;
+                setPointerMode(true);
                 const button = (event.target as HTMLElement).closest('button');
                 if (
                     button &&

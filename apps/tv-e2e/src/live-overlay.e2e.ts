@@ -144,7 +144,7 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
                     getComputedStyle(element, '::-webkit-scrollbar-thumb')
                         .backgroundColor
             )
-    ).toBe('rgb(82, 107, 92)');
+    ).toBe('rgb(238, 243, 241)');
     await page.keyboard.press('ArrowDown');
     expect(
         await guide
