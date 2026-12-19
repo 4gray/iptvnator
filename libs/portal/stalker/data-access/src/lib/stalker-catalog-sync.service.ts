@@ -80,7 +80,7 @@ export class StalkerCatalogSyncService {
         string,
         { cancelled: boolean; removed: boolean }
     >();
-    private writes: Promise<unknown> = Promise.resolve();
+    private writes: Promise<void> = Promise.resolve();
     /** Test seam: the pauses between pages. */
     pacing: Pick<
         StalkerCatalogCrawlOptions<StalkerCatalogWireRow>,
@@ -412,7 +412,11 @@ export class StalkerCatalogSyncService {
             playlistId,
             page
         );
-        this.writes = Promise.allSettled([this.writes, write]);
+        const settled = write.then(
+            () => undefined,
+            () => undefined
+        );
+        this.writes = this.writes.then(() => settled);
         const result = await write;
         if (result?.success !== true) {
             throw new Error('The Stalker catalog page was not stored.');
