@@ -148,7 +148,10 @@ describe('XtreamFullEpgService', () => {
             scheduleWindow: true,
             archiveDays: 5,
         });
-        expect(getProgramsForChannel).toHaveBeenCalledWith('xmltv.alias', 5);
+        expect(getProgramsForChannel).toHaveBeenCalledWith(
+            'xmltv.alias',
+            5
+        );
     });
 
     it('treats a provider EPG ID of NULL as missing and resolves the channel by name', async () => {
@@ -248,7 +251,10 @@ describe('XtreamFullEpgService', () => {
         );
 
         expect(result).toBe(schedule);
-        expect(getProgramsForChannel).toHaveBeenCalledWith('provider.id', 0);
+        expect(getProgramsForChannel).toHaveBeenCalledWith(
+            'provider.id',
+            0
+        );
         expect(findChannelIdsByName).not.toHaveBeenCalled();
     });
 
@@ -265,7 +271,10 @@ describe('XtreamFullEpgService', () => {
         );
 
         expect(result).toEqual([]);
-        expect(getProgramsForChannel).toHaveBeenCalledWith('manual.xmltv', 0);
+        expect(getProgramsForChannel).toHaveBeenCalledWith(
+            'manual.xmltv',
+            0
+        );
         expect(findChannelIdsByName).not.toHaveBeenCalled();
     });
 
@@ -287,7 +296,10 @@ describe('XtreamFullEpgService', () => {
 
         expect(result).toBe(schedule);
         expect(getProgramsForChannel).toHaveBeenCalledTimes(1);
-        expect(getProgramsForChannel).toHaveBeenCalledWith('xmltv.chosen', 0);
+        expect(getProgramsForChannel).toHaveBeenCalledWith(
+            'xmltv.chosen',
+            0
+        );
     });
 
     it('returns no XMLTV schedule when the channel name has no match', async () => {
@@ -297,9 +309,12 @@ describe('XtreamFullEpgService', () => {
         });
 
         await expect(
-            TestBed.inject(XtreamFullEpgService).load(credentials, 107, null, {
-                channelName: 'Unmapped Channel',
-            })
+            TestBed.inject(XtreamFullEpgService).load(
+                credentials,
+                107,
+                null,
+                { channelName: 'Unmapped Channel' }
+            )
         ).resolves.toEqual([]);
         expect(getProgramsForChannel).not.toHaveBeenCalled();
     });
