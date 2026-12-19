@@ -50,7 +50,11 @@ export interface CatalogSyncView {
     rows: readonly CatalogSyncRow[];
     actionLabel?: string;
     actionDisabled?: boolean;
+    /** A quieter second action, e.g. removing what the first one made. */
+    secondaryActionLabel?: string;
 }
+
+export type CatalogSyncAction = 'primary' | 'secondary';
 
 const RING_RADIUS = 9;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -77,7 +81,7 @@ const UNKNOWN_PROGRESS_PERCENT = 12;
 })
 export class CatalogSyncIndicatorComponent {
     readonly view = input.required<CatalogSyncView>();
-    readonly actionRequested = output<void>();
+    readonly actionRequested = output<CatalogSyncAction>();
 
     // `read`: the button also carries MatIconButton, the default match.
     private readonly triggerButton = viewChild.required('triggerButton', {

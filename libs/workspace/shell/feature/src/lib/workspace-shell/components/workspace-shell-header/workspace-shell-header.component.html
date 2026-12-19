@@ -275,7 +275,9 @@
                 @defer (on immediate) {
                     <app-catalog-sync-indicator
                         [view]="sync"
-                        (actionRequested)="catalogSyncActionRequested.emit()"
+                        (actionRequested)="
+                            catalogSyncActionRequested.emit($event)
+                        "
                     />
                 }
             }

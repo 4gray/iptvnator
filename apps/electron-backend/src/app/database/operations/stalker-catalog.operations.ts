@@ -1,0 +1,181 @@
+import { sql } from 'drizzle-orm';
+import {
+    STALKER_CATALOG_TYPES,
+    type StalkerCatalogPageWrite,
+    type StalkerCatalogStatus,
+    type StalkerCatalogType,
+    type StalkerCatalogTypeState,
+} from '@iptvnator/shared/interfaces';
+import type { AppDatabase } from '../database.types';
+
+/**
+ * Local copy of a Stalker catalog. Raw SQL on purpose: the tables are created
+ * in `stalker-catalog-table.ts` and have no Drizzle model, which keeps them
+ * out of the shared schema namespace until something reads them through it.
+ */
+
+const STATUSES: readonly StalkerCatalogStatus[] = [
+    'queued',
+    'running',
+    'stopped',
+    'complete',
+    'refused',
+    'failed',
+];
+
+/** A portal page is a few dozen rows; this only bounds a broken caller. */
+const MAX_ITEMS_PER_PAGE = 2000;
+
+interface StateRow {
+    type: StalkerCatalogType;
+    status: StalkerCatalogStatus;
+    run: number;
+    next_page: number;
+    total: number | null;
+    completed_at: string | null;
+    loaded: number;
+    stored: number;
+}
+
+const isPlaylistId = (value: unknown): value is string =>
+    typeof value === 'string' && value !== '';
+
+const positiveInt = (value: unknown, fallback: number): number =>
+    Number.isSafeInteger(value) && (value as number) > 0
+        ? (value as number)
+        : fallback;
+
+/** The crawl position per content type; empty when there is no local copy. */
+export async function getStalkerCatalogState(
+    db: AppDatabase,
+    playlistId: string
+): Promise<StalkerCatalogTypeState[]> {
+    if (!isPlaylistId(playlistId)) {
+        return [];
+    }
+    const rows = (await db.all(sql`
+        SELECT s.type, s.status, s.run, s.next_page, s.total, s.completed_at,
+            (SELECT COUNT(*) FROM stalker_catalog_items i
+              WHERE i.playlist_id = s.playlist_id AND i.type = s.type
+                AND i.run = s.run) AS loaded,
+            (SELECT COUNT(*) FROM stalker_catalog_items i
+              WHERE i.playlist_id = s.playlist_id AND i.type = s.type) AS stored
+        FROM stalker_catalog_state s
+        WHERE s.playlist_id = ${playlistId}
+    `)) as StateRow[];
+    return STALKER_CATALOG_TYPES.flatMap((type) => {
+        const row = rows.find((candidate) => candidate.type === type);
+        return row
+            ? [
+                  {
+                      type,
+                      status: row.status,
+                      run: row.run,
+                      nextPage: row.next_page,
+                      total: row.total,
+                      loaded: row.loaded,
+                      stored: row.stored,
+                      completedAt: row.completed_at,
+                  },
+              ]
+            : [];
+    });
+}
+
+/**
+ * Stores one page and the position reached after it, as ONE transaction: a
+ * position ahead of its rows would skip them on resume, and rows ahead of
+ * their position are only read again.
+ *
+ * A page that completes the pass also drops the rows the pass did not see:
+ * those are the titles the portal has removed since.
+ */
+export async function saveStalkerCatalogPage(
+    db: AppDatabase,
+    playlistId: string,
+    page: StalkerCatalogPageWrite
+): Promise<{ success: boolean }> {
+    if (
+        !isPlaylistId(playlistId) ||
+        !STALKER_CATALOG_TYPES.includes(page?.type) ||
+        !STATUSES.includes(page?.status)
+    ) {
+        return { success: false };
+    }
+    const run = positiveInt(page.run, 1);
+    const nextPage = positiveInt(page.nextPage, 1);
+    const total =
+        Number.isSafeInteger(page.total) && (page.total as number) >= 0
+            ? page.total
+            : null;
+    const items = (Array.isArray(page.items) ? page.items : [])
+        .filter(
+            (item) =>
+                typeof item?.providerId === 'string' && item.providerId !== ''
+        )
+        .slice(0, MAX_ITEMS_PER_PAGE);
+    const now = new Date().toISOString();
+    const isComplete = page.status === 'complete';
+
+    db.transaction((tx) => {
+        for (const item of items) {
+            // `.run()`: a deferred `.execute()` would be a silent no-op
+            // inside this synchronous better-sqlite3 transaction.
+            tx.run(sql`
+                INSERT INTO stalker_catalog_items
+                    (playlist_id, type, provider_id, title, category_id, added, run, payload)
+                VALUES (${playlistId}, ${page.type}, ${item.providerId},
+                    ${String(item.title ?? '')}, ${item.categoryId ?? null},
+                    ${item.added ?? null}, ${run},
+                    ${JSON.stringify(item.payload ?? null)})
+                ON CONFLICT (playlist_id, type, provider_id) DO UPDATE SET
+                    title = excluded.title,
+                    category_id = excluded.category_id,
+                    added = excluded.added,
+                    run = excluded.run,
+                    payload = excluded.payload
+            `);
+        }
+        if (isComplete) {
+            tx.run(sql`
+                DELETE FROM stalker_catalog_items
+                WHERE playlist_id = ${playlistId} AND type = ${page.type}
+                    AND run < ${run}
+            `);
+        }
+        tx.run(sql`
+            INSERT INTO stalker_catalog_state
+                (playlist_id, type, status, run, next_page, total, completed_at, updated_at)
+            VALUES (${playlistId}, ${page.type}, ${page.status}, ${run},
+                ${nextPage}, ${total}, ${isComplete ? now : null}, ${now})
+            ON CONFLICT (playlist_id, type) DO UPDATE SET
+                status = excluded.status,
+                run = excluded.run,
+                next_page = excluded.next_page,
+                total = COALESCE(excluded.total, stalker_catalog_state.total),
+                completed_at = COALESCE(excluded.completed_at, stalker_catalog_state.completed_at),
+                updated_at = excluded.updated_at
+        `);
+    });
+
+    return { success: true };
+}
+
+/** Removes the local copy; the source is read from the network again. */
+export async function clearStalkerCatalog(
+    db: AppDatabase,
+    playlistId: string
+): Promise<{ success: boolean }> {
+    if (!isPlaylistId(playlistId)) {
+        return { success: false };
+    }
+    db.transaction((tx) => {
+        tx.run(
+            sql`DELETE FROM stalker_catalog_items WHERE playlist_id = ${playlistId}`
+        );
+        tx.run(
+            sql`DELETE FROM stalker_catalog_state WHERE playlist_id = ${playlistId}`
+        );
+    });
+    return { success: true };
+}

@@ -346,6 +346,12 @@ export interface Settings {
      */
     webXtreamCatchUp?: boolean;
     /**
+     * Experimental, desktop only: Stalker sources get a sync button that can
+     * save the source's movie and series catalog on this device. Off by
+     * default; a source keeps no copy until the user asks for one.
+     */
+    stalkerLocalCatalog?: boolean;
+    /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF
      * protection globally.
