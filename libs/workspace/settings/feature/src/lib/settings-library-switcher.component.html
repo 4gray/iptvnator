@@ -7,7 +7,7 @@
         <div class="setting-item__title">
             {{ 'SOURCE_SYNC.STATE_local' | translate }}
             @if (!sync.connection) {
-                <span class="settings-chip settings-chip--accent">{{
+                <span class="settings-chip">{{
                     'SOURCE_SYNC.ACTIVE' | translate
                 }}</span>
             }
@@ -46,7 +46,7 @@
                     server.name || server.apiUrl
                 }}</bdi>
                 @if (selected) {
-                    <span class="settings-chip settings-chip--accent">{{
+                    <span class="settings-chip">{{
                         'SOURCE_SYNC.ACTIVE' | translate
                     }}</span>
                 }

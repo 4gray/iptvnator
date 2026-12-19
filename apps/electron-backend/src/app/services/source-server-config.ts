@@ -91,13 +91,14 @@ export function removeLibrary(connection: SourceServerConnection): void {
         (item) => !sameLibrary(item, connection)
     );
     if (!first) return clearSourceServerConfig();
-    if (!sameLibrary(readSourceServerConfig(), connection)) {
-        writeStoredConnection({ ...first, others });
-        return;
-    }
-    writeStoredConnection({ ...first, others, disconnected: true });
-    sessionToken = undefined;
-    delete process.env.IPTVNATOR_SOURCE_PROFILE;
+    const active = sameLibrary(readSourceServerConfig(), connection);
+    writeStoredConnection({
+        ...first,
+        others,
+        ...(active ? { disconnected: true } : {}),
+    });
+    sessionTokens.delete(tokenId(connection));
+    if (active) delete process.env.IPTVNATOR_SOURCE_PROFILE;
 }
 
 export function activateSourceServerProfile(): void {
@@ -119,9 +120,17 @@ export function activateSourceServerProfile(): void {
     }
 }
 
-let sessionToken: string | undefined;
+const sessionTokens = new Map<string, string>();
+const tokenId = ({ apiUrl, instanceId }: SourceServerConnection) =>
+    JSON.stringify([apiUrl, instanceId]);
+
+export function hasSessionToken(config: SourceServerConnection) {
+    return sessionTokens.has(tokenId(config));
+}
+
 export function sourceServerToken(config: StoredConnection): string {
-    if (!config.disconnected && sessionToken !== undefined) return sessionToken;
+    const sessionToken = sessionTokens.get(tokenId(config));
+    if (sessionToken !== undefined) return sessionToken;
     const hostedCode = getHostedServerAccessCode(config);
     if (hostedCode) return hostedCode;
     if (!config.encryptedToken) return '';
@@ -171,15 +180,16 @@ export function saveSourceServerConfig(
             ...updated,
             others: others.map((item) => ({ ...item, disconnected: true })),
         });
-        sessionToken = token;
     } else {
-        if (token && !protectedStorage) throw new Error('SOURCE_SYNC.LOCKED');
         const [first, ...rest] = others;
         const saved = { ...updated, disconnected: true as const };
         writeStoredConnection(
             first ? { ...first, others: [...rest, saved] } : saved
         );
     }
+    if (previous) sessionTokens.delete(tokenId(previous));
+    if (existing) sessionTokens.delete(tokenId(existing));
+    if (token && !protectedStorage) sessionTokens.set(tokenId(config), token);
     return !token || protectedStorage;
 }
 
@@ -212,7 +222,7 @@ export function disconnectSourceServerConfig(): void {
     }
     if (config && !config.disconnected)
         writeStoredConnection({ ...config, disconnected: true });
-    sessionToken = undefined;
+    if (config) sessionTokens.delete(tokenId(config));
     delete process.env.IPTVNATOR_SOURCE_PROFILE;
 }
 
@@ -223,6 +233,6 @@ export function clearSourceServerConfig(): void {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
             throw new Error('SOURCE_SYNC.REQUEST_FAILED', { cause: error });
     }
-    sessionToken = undefined;
+    sessionTokens.clear();
     delete process.env.IPTVNATOR_SOURCE_PROFILE;
 }

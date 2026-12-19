@@ -80,7 +80,12 @@ export async function verifyLibrary(
         !Array.isArray(entries) ||
         entries.some(
             (entry) =>
-                !entry?.source?.id ||
+                typeof entry?.revision !== 'string' ||
+                !entry.revision.trim() ||
+                typeof entry.source?.id !== 'string' ||
+                !entry.source.id.trim() ||
+                typeof entry.source.title !== 'string' ||
+                !entry.source.title.trim() ||
                 !['m3u-url', 'm3u-text', 'stalker', 'xtream'].includes(
                     entry.source.kind
                 )

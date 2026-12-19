@@ -3,7 +3,13 @@ import {
     LIBRARIES_KEY,
     sourceLibraries,
 } from './source-libraries';
-import { CONNECTION_KEY, DISABLED_KEY, tokenKey } from './source-connection';
+import {
+    CONNECTION_KEY,
+    DISABLED_KEY,
+    tokenKey,
+    prepareSourceConnection,
+    sourceVerificationEpoch,
+} from './source-connection';
 import { disconnectBrowserSourceConnection } from './source-browser-settings';
 
 describe('saved browser libraries', () => {
@@ -26,7 +32,8 @@ describe('saved browser libraries', () => {
         });
     const inventory = response({
         entries: ['m3u-url', 'm3u-text', 'xtream', 'stalker'].map((kind) => ({
-            source: { id: kind, kind },
+            source: { id: kind, kind, title: 'Example ' + kind },
+            revision: '"1"',
         })),
     });
     beforeEach(() => {
@@ -158,6 +165,17 @@ describe('saved browser libraries', () => {
         response({}, 503),
         response({}),
         response({ entries: [{}] }),
+        response({
+            entries: [
+                {
+                    source: {
+                        id: 'sample',
+                        title: 'Example',
+                        kind: 'm3u-text',
+                    },
+                },
+            ],
+        }),
     ])(
         'leaves the active library untouched after an invalid inventory %#',
         async (check) => {
@@ -218,6 +236,45 @@ describe('saved browser libraries', () => {
         expect(sessionStorage.getItem(tokenKey(a))).toBe('synthetic-a');
         expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(a));
         expect(localStorage.getItem(LIBRARIES_KEY)).toBeNull();
+    });
+
+    it('invalidates only the active transport after a failed identity check', async () => {
+        await prepareSourceConnection();
+        const epoch = sourceVerificationEpoch();
+        localStorage.setItem(LIBRARIES_KEY, JSON.stringify([a, b]));
+        fetchServer.mockResolvedValue(instance('replacement'));
+        for (const previous of [b, a]) {
+            await expect(
+                changeSourceLibrary({
+                    action: 'save',
+                    apiUrl: previous.apiUrl,
+                    previous,
+                })
+            ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+            expect(sourceVerificationEpoch()).toBe(
+                epoch + (previous === a ? 1 : 0)
+            );
+        }
+    });
+
+    it('does not remove a library after the confirmed selection changed in another tab', async () => {
+        localStorage.setItem(LIBRARIES_KEY, JSON.stringify([a, b]));
+        localStorage.setItem(CONNECTION_KEY, JSON.stringify(b));
+        for (const previous of [a, b]) {
+            await expect(
+                changeSourceLibrary(
+                    {
+                        action: 'remove',
+                        apiUrl: previous.apiUrl,
+                        previous,
+                    },
+                    a
+                )
+            ).rejects.toThrow('SAVED_INSTANCE_CHANGED');
+        }
+        expect(localStorage.getItem(CONNECTION_KEY)).toBe(JSON.stringify(b));
+        expect(sourceLibraries()).toHaveLength(2);
+        expect(sessionStorage.getItem(tokenKey(a))).toBe('synthetic-a');
     });
 
     it('refuses a late switch after another tab chose local', async () => {

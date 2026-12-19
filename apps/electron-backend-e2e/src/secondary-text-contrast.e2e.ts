@@ -320,7 +320,9 @@ test.describe('Secondary text contrast', () => {
         try {
             await openSettings(page);
             await openSettingsSection(page, 'server');
-            const pill = page.getByTestId('source-server-local');
+            const pill = page
+                .getByTestId('library-local')
+                .locator('.settings-chip');
             await expect(pill).toBeVisible();
             await settle(page);
             for (const preset of themePresets) {

@@ -156,7 +156,7 @@ export function registerSourceSyncEvents(
     prepareRestart: () => void | Promise<void>
 ): void {
     const transport = new SourceServerTransport(sourceServerRequest);
-    registerLibraryEvents(sourceServerRequest, prepareRestart);
+    registerLibraryEvents(sourceServerRequest, prepareRestart, transport);
     powerMonitor.on('resume', () => {
         for (const window of BrowserWindow.getAllWindows())
             window.webContents.send(SOURCE_SYNC_RESUME);

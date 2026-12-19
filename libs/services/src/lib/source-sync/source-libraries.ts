@@ -9,6 +9,8 @@ import {
 import {
     CONNECTION_KEY,
     DISABLED_KEY,
+    invalidateSourceVerification,
+    sourceConnection,
     pairedBrowserTokenKey,
     parseSourceConnection,
     readBrowserSourceToken,
@@ -73,7 +75,8 @@ function selectionSnapshot() {
 }
 
 export async function changeSourceLibrary(
-    change: SourceLibraryChange
+    change: SourceLibraryChange,
+    expectedSelection?: SourceServerConnection | null
 ): Promise<number | null> {
     if (window.electron?.sourceSyncLibrary)
         return window.electron.sourceSyncLibrary(change);
@@ -81,6 +84,12 @@ export async function changeSourceLibrary(
     const servers = browserServers();
     const previous = libraryTarget(servers, change);
     const active = activeServer();
+    if (
+        expectedSelection !== undefined &&
+        (expectedSelection || active) &&
+        !sameLibrary(expectedSelection, active)
+    )
+        throw new Error('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
     const editingActive = sameLibrary(previous, active);
     const replacesDisabled = sameLibrary(
         previous,
@@ -132,7 +141,11 @@ export async function changeSourceLibrary(
                     : undefined,
             };
         }
-    );
+    ).catch((error) => {
+        if (sourceConnection()?.apiUrl === change.apiUrl)
+            invalidateSourceVerification();
+        throw error;
+    });
     if (change.action === 'inspect') return result.count;
     ensureCurrent();
     persistVerifiedLibrary(

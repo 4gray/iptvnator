@@ -7,6 +7,7 @@ import {
 import { SOURCE_SYNC_LIBRARIES } from '@iptvnator/shared/interfaces/ipc-commands';
 import { normalizeSourceServerUrl } from '@iptvnator/shared/interfaces/source-definition';
 import {
+    hasSessionToken,
     readSourceServerConfig,
     removeLibrary,
     saveSourceServerConfig,
@@ -18,6 +19,7 @@ import {
     HOSTED_SERVER_LOCAL_URL,
 } from '../services/hosted-server-session';
 import { handleBridgeInvoke } from './bridge-invoke-handler';
+import type { SourceServerTransport } from './source-server-transport';
 import type { sourceServerRequest } from './source-sync.events';
 
 export function librarySummary(
@@ -27,13 +29,18 @@ export function librarySummary(
         apiUrl: item.apiUrl,
         instanceId: item.instanceId,
         name: item.name,
-        hasToken: !!(item.encryptedToken || getHostedServerAccessCode(item)),
+        hasToken: !!(
+            item.encryptedToken ||
+            hasSessionToken(item) ||
+            getHostedServerAccessCode(item)
+        ),
     };
 }
 
 export function registerLibraryEvents(
     request: typeof sourceServerRequest,
-    prepareRestart: () => void | Promise<void>
+    prepareRestart: () => void | Promise<void>,
+    transport: SourceServerTransport
 ): void {
     ipcMain.on(SOURCE_SYNC_LIBRARIES, (event) => {
         try {
@@ -88,7 +95,10 @@ export function registerLibraryEvents(
                         (hosted ? previous?.instanceId : undefined),
                     hosted
                 )
-        );
+        ).catch((error) => {
+            if (active?.apiUrl === apiUrl) transport.invalidate();
+            throw error;
+        });
         if (change.action !== 'inspect') {
             ensureCurrent();
             const activate = editingActive || change.action === 'select';

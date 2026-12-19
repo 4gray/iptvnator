@@ -6,6 +6,7 @@ import {
     SOURCE_SYNC_CONNECTION,
     SOURCE_SYNC_DISCONNECT,
     SOURCE_SYNC_FORGET,
+    SOURCE_SYNC_LIBRARY,
     SOURCE_SYNC_REQUEST,
     SOURCE_SYNC_SAVED_CONNECTION,
 } from '@iptvnator/shared/interfaces/ipc-commands';
@@ -33,6 +34,8 @@ jest.mock('electron', () => ({
 }));
 jest.mock('../services/source-server-config', () => ({
     readSourceServerConfig: jest.fn(),
+    storedLibraries: jest.fn(() => [connection]),
+    hasSessionToken: jest.fn(() => false),
     saveSourceServerConfig: jest.fn(),
     clearSourceServerConfig: jest.fn(),
     disconnectSourceServerConfig: jest.fn(),
@@ -479,6 +482,31 @@ describe('native source transport and connection IPC', () => {
             data: source,
             headers: { Authorization: 'Bearer synthetic-nas-token' },
         });
+    });
+
+    it('revokes an open import when editing the active library detects a replacement', async () => {
+        const send = handler(SOURCE_SYNC_REQUEST);
+        await send({}, { operation: 'instance' });
+        (requestWithValidatedRedirects as jest.Mock).mockResolvedValue({
+            status: 200,
+            headers: {},
+            data: { ...instance, instanceId: 'replacement' },
+        });
+        await expect(
+            handler(SOURCE_SYNC_LIBRARY)(
+                {},
+                {
+                    action: 'save',
+                    apiUrl: connection.apiUrl,
+                    previous: connection,
+                }
+            )
+        ).rejects.toThrow('SOURCE_SYNC.SAVED_INSTANCE_CHANGED');
+        await expect(send({}, { operation: 'list' })).rejects.toThrow(
+            'SOURCE_SYNC.INSTANCE_CHANGED'
+        );
+        expect(sourceServerToken).not.toHaveBeenCalled();
+        expect(saveSourceServerConfig).not.toHaveBeenCalled();
     });
 
     it('does not let a late successful probe restore authorization after a newer identity failure', async () => {

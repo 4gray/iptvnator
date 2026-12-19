@@ -114,6 +114,23 @@ describe('source-server connection persistence', () => {
             'session-only'
         );
     });
+    it('can reconnect a disconnected library without writing an unprotected token', () => {
+        (safeStorage.isEncryptionAvailable as jest.Mock).mockReturnValue(false);
+        saveSourceServerConfig(connection, '');
+        disconnectSourceServerConfig();
+        saveSourceServerConfig(connection, 'session-only', connection, false);
+        const saved = storedLibraries()[0];
+        expect(sourceServerToken(saved)).toBe('session-only');
+        expect(sourceServerToken({ ...saved, instanceId: 'replacement' })).toBe(
+            ''
+        );
+        expect(
+            readFileSync(join(directory, 'source-server.json'), 'utf8')
+        ).not.toContain('session-only');
+        removeLibrary(saved);
+        expect(sourceServerToken(saved)).toBe('');
+    });
+
     it('clears an inherited server profile when startup has no connection', () => {
         process.env.IPTVNATOR_SOURCE_PROFILE = 'inherited-server-profile';
         activateSourceServerProfile();

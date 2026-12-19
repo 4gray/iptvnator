@@ -61,6 +61,10 @@ type Check = { count?: number; error?: string };
             .library-row[aria-current='true'] {
                 background: var(--app-selection-surface);
             }
+            .library-row .settings-chip {
+                background: var(--app-widget-bg);
+                color: var(--app-heading-color);
+            }
             .library-name {
                 min-width: 0;
                 overflow-wrap: anywhere;
@@ -222,7 +226,7 @@ export class SettingsLibrarySwitcherComponent {
         const active = sameLibrary(previous, this.sync.connection);
         if (action !== 'remove') this.switching.set(apiUrl);
         try {
-            await changeSourceLibrary(change);
+            await changeSourceLibrary(change, this.sync.connection);
             this.token = '';
             if (
                 active &&
@@ -234,11 +238,7 @@ export class SettingsLibrarySwitcherComponent {
                 if (!window.electron?.sourceSyncLibrary) location.reload();
                 return;
             }
-            if (action === 'remove') {
-                this.servers.update((servers) =>
-                    servers.filter((server) => !sameLibrary(server, previous))
-                );
-            } else this.load();
+            this.load();
             this.edit(this.servers().length ? null : 'add');
         } catch (error) {
             const key = this.errorKey(error);
