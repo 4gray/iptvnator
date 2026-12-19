@@ -54,14 +54,9 @@ describe('WebVideoControlsAdapter', () => {
 
     afterEach(() => adapter.detach());
 
-    it('applies fit through the controller command and remembers the fullscreen owner', () => {
-        const owner = document.createElement('div');
+    it('applies fit through the controller command across video replacement', () => {
         const video = createVideo();
         video.style.objectFit = 'contain';
-        adapter.setContext({
-            seriesNavigation: signal(null),
-            fitOwner: signal(owner),
-        });
         adapter.attach(video);
         expect(adapter.capabilities().videoFit).toBe(true);
         adapter.commands.setVideoFit('crop');
