@@ -251,6 +251,42 @@ describe('GlobalFavoritesListComponent', () => {
         expect(emptyTitle()).toBe('H2');
     });
 
+    it('names an empty search and offers to clear it when the host owns the search', () => {
+        const state = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="live-search-no-matches"]'
+            ) as HTMLElement | null;
+        fixture.componentRef.setInput('channels', [buildChannel('a', 'Alpha')]);
+        fixture.componentRef.setInput('searchTermInput', 'xyzzy');
+        fixture.detectChanges();
+        // A list with a search of its own keeps the generic wording.
+        expect(state()).toBeNull();
+
+        let cleared = 0;
+        fixture.componentInstance.clearSearchRequested.subscribe(
+            () => cleared++
+        );
+        fixture.componentRef.setInput('searchClearable', true);
+        fixture.detectChanges();
+        expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+
+        // A folder with rows of its own that the search hid: same way out.
+        fixture.componentRef.setInput('searchTermInput', '');
+        const { view } = setupFolderList();
+        Object.assign(view, { hasFolderAssignments: () => true });
+        fixture.componentRef.setInput('searchTermInput', 'xyzzy');
+        fixture.detectChanges();
+        expect(state()).not.toBeNull();
+        // Emptied by the playlist scope, not the search: the folder hint.
+        fixture.componentRef.setInput('channels', []);
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+        fixture.componentRef.setInput('channels', [buildChannel('a', 'Alpha')]);
+        fixture.detectChanges();
+        state()?.querySelector('button')?.click();
+        expect(cleared).toBe(1);
+    });
+
     it('selects only fileable rows without changing playback, then returns to normal activation', () => {
         const { alpha, beta, view } = setupFolderList();
         const { channelSelected, playbackRequested } =

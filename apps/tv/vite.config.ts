@@ -4,12 +4,13 @@ import { resolve } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tvBuildInfo } from './build-info';
 const workspace = process.cwd();
+const buildInfo = tvBuildInfo(workspace);
 const paths = JSON.parse(readFileSync('tsconfig.base.json', 'utf8'))
     .compilerOptions.paths as Record<string, string[]>;
 export default defineConfig({
     root: resolve(workspace, 'apps/tv'),
     base: './',
-    define: { __TV_BUILD_INFO__: JSON.stringify(tvBuildInfo(workspace)) },
+    define: { __TV_BUILD_INFO__: JSON.stringify(buildInfo) },
     plugins: [
         preact({ devToolsEnabled: false }),
         {
@@ -33,7 +34,12 @@ export default defineConfig({
                 }
             },
             closeBundle() {
-                const file = resolve(workspace, 'dist/apps/tv/index.html');
+                const output = resolve(workspace, 'dist/apps/tv');
+                const manifest = resolve(output, 'appinfo.json');
+                const app = JSON.parse(readFileSync(manifest, 'utf8'));
+                app.version = buildInfo.version;
+                writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
+                const file = resolve(output, 'index.html');
                 // Packaged file:// pages need a classic script, not a CORS module fetch.
                 writeFileSync(
                     file,

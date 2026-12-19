@@ -57,7 +57,7 @@
             @if (item.block.when === 'now') {
                 <div
                     class="epg-timeline__fill epg-timeline__fill--live"
-                    [style.width.%]="item.nowFillPercent"
+                    [style.width.px]="nowFillPx(item)"
                 ></div>
             }
 
@@ -73,8 +73,10 @@
                      translated tag takes a line of its own, never the title's -->
                 <span class="epg-timeline__block-meta">
                     <span class="epg-timeline__block-time">
-                        {{ item.block.startMs | date: 'HH:mm' }} –
-                        {{ item.block.stopMs | date: 'HH:mm' }}
+                        {{ item.block.startMs | date: 'HH:mm'
+                        }}<span class="epg-timeline__block-time-end">
+                            – {{ item.block.stopMs | date: 'HH:mm' }}</span
+                        >
                     </span>
                     @if (item.block.when === 'now') {
                         <span class="epg-timeline__tag is-now">{{

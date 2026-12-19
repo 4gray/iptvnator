@@ -87,11 +87,29 @@ reverse proxies, playback troubleshooting and platform limits.
 LG webOS and Samsung Tizen share a dedicated, experimental TV client for M3U,
 Xtream Codes and Stalker / Ministra sources. It connects to your sources without
 a separate server; Stalker portals on Samsung TVs, phone setup and the shared
-source library use a compatible IPTVnator web backend. Build and install the
-package for your TV in Developer Mode.
+source library use a compatible IPTVnator web backend. Developer Mode works
+without root.
 
 - [LG webOS installation](apps/tv/README.md#installation)
 - [Samsung Tizen installation and signing](apps/tv/tizen/README.md)
+
+**LG webOS with Homebrew Channel (Stable)**
+
+On an already-rooted LG, open **Homebrew Channel → Settings → Add repository**
+and add this URL once:
+
+```text
+https://4gray.github.io/iptvnator/webos/repo.json
+```
+
+Return to the app list and select **IPTVnator TV → Install → Launch**.
+For each new stable release, reopen Homebrew Channel and select
+**IPTVnator TV → Update**. No computer or local server is needed.
+You are responsible for changes to your TV. Read the
+[installation precautions and version checks](apps/tv/README.md#install-with-homebrew-channel)
+before installing.
+
+**Connecting your sources**
 
 Add sources from your phone by scanning a QR code, or connect the TV to your
 self-hosted IPTVnator source library. Favorites, history and resume positions

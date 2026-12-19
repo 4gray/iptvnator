@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type TemplateRef } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
@@ -394,6 +394,70 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         itvSelectedCategoryFromCache.set(true);
         itvChannels.set(channels);
         expect(component.channelsForList(blank)).toEqual(channels);
+    });
+
+    it('offers to clear a search that matched nothing instead of asking for a channel', () => {
+        const state = () =>
+            fixture.nativeElement.querySelector(
+                '[data-test-id="live-search-no-matches"]'
+            ) as HTMLElement | null;
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+
+        searchPhrase.set('xyzzy');
+        // Rows still arriving (an uncached category): not an empty search yet.
+        store.isPaginatedContentLoading.set(true);
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+        expect(
+            fixture.nativeElement.querySelector('app-channel-list-skeleton')
+        ).not.toBeNull();
+
+        store.isPaginatedContentLoading.set(false);
+        fixture.detectChanges();
+        expect(component.visibleChannels()).toHaveLength(0);
+        expect(state()?.textContent).toContain('CHANNELS.NO_MATCHES_FOR');
+        // The only empty state on screen: the content area stays quiet.
+        expect(
+            fixture.nativeElement.querySelectorAll('app-portal-empty-state')
+        ).toHaveLength(1);
+
+        const navigate = jest.fn();
+        (component as unknown as { router: unknown }).router = { navigate };
+        state()?.querySelector('button')?.click();
+        expect(navigate).toHaveBeenCalledWith([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+
+        searchPhrase.set('');
+        fixture.detectChanges();
+        expect(state()).toBeNull();
+    });
+
+    it('keeps the fullscreen panel rows while the sidebar search waits for a page', () => {
+        // The panel's own field is blank: it shows the category, whatever the
+        // sidebar's search is doing with the same page request.
+        fixture.detectChanges();
+        const template = (
+            component as unknown as {
+                fullscreenChannelPanelTemplate: () => TemplateRef<unknown>;
+            }
+        ).fullscreenChannelPanelTemplate();
+        const panel = template.createEmbeddedView({ searchTerm: signal('') });
+        const root = panel.rootNodes[0] as HTMLElement;
+        searchPhrase.set('xyzzy');
+        store.isPaginatedContentLoading.set(true);
+        fixture.detectChanges();
+        panel.detectChanges();
+
+        expect(component.isSearchResultPending()).toBe(true);
+        expect(root.querySelector('app-channel-list-skeleton')).toBeNull();
+        expect(root.querySelectorAll('app-channel-list-item')).toHaveLength(
+            channels.length
+        );
+        panel.destroy();
+        store.isPaginatedContentLoading.set(false);
     });
 
     it('marks the sidebar copy as the live-channels keyboard pane', () => {

@@ -230,6 +230,9 @@
         }
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
+    } @else if (searchMatchedNothing()) {
+        <!-- Nothing to select: the list explains the empty search and holds
+             the way out, so this pane does not ask for a channel. -->
     } @else {
         <app-portal-empty-state
             icon="live_tv"
@@ -297,11 +300,30 @@
         [attr.id]="panelSearchTerm ? null : 'live-channels'"
         [attr.aria-label]="'HOME.PLAYLISTS.CHANNELS' | translate"
     >
-        @if (isInitialChannelsLoading()) {
+        @if (
+            isInitialChannelsLoading() ||
+            (!panelSearchTerm && isSearchResultPending())
+        ) {
             <app-channel-list-skeleton
                 [count]="9"
                 [showEpg]="supportsProviderEpg && !isRadioMode()"
                 [actionCount]="1"
+            />
+        } @else if (!panelSearchTerm && searchMatchedNothing()) {
+            <!-- The result is expected here, so the way out sits here too. -->
+            <app-portal-empty-state
+                size="panel"
+                variant="no-results"
+                icon="search_off"
+                data-test-id="live-search-no-matches"
+                [message]="
+                    'CHANNELS.NO_MATCHES_FOR'
+                        | translate
+                            : { term: stalkerStore.searchPhrase().trim() }
+                "
+                [hint]="'CHANNELS.NO_MATCHES_HINT' | translate"
+                [actionLabel]="'CLEAR_SEARCH' | translate"
+                (action)="clearSearch()"
             />
         } @else if (
             hasSearchTerm(panelSearchTerm) &&

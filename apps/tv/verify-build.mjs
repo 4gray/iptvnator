@@ -5,6 +5,9 @@ import { stageTizenPackage } from './tizen-package.mjs';
 const base = 'dist/apps/tv';
 const bytes = verifyTvBundle(base);
 const app = JSON.parse(readFileSync(base + '/appinfo.json', 'utf8'));
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+assert.match(version, /^\d+\.\d+\.\d+$/);
+assert.equal(app.version, version);
 assert.equal(app.disableBackHistoryAPI, true);
 assert.equal(app.main, 'index.html');
 assert.equal(
@@ -15,10 +18,11 @@ assert.equal(
 // The LG package carries the provider service; its ID must extend the app ID.
 const service = 'dist/apps/tv-webos-service';
 const serviceId = `${app.id}.service`;
-assert.equal(
-    JSON.parse(readFileSync(service + '/package.json', 'utf8')).name,
-    serviceId
+const servicePackage = JSON.parse(
+    readFileSync(service + '/package.json', 'utf8')
 );
+assert.equal(servicePackage.name, serviceId);
+assert.equal(servicePackage.version, version);
 assert.equal(
     JSON.parse(readFileSync(service + '/services.json', 'utf8')).id,
     serviceId
