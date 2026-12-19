@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "映射 EPG 频道",
         "SUBTITLE": "为“{{channelName}}”手动选择 EPG 频道",
-        "SEARCH_PLACEHOLDER": "搜索 EPG 频道...",
+        "SEARCH_LABEL": "搜索 EPG 频道",
         "CURRENT_MAPPING": "当前映射",
         "NO_MAPPING": "未设置 EPG 映射",
         "SAVE": "保存映射",

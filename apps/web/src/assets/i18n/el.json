@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Αντιστοίχιση καναλιού EPG",
         "SUBTITLE": "Επιλέξτε χειροκίνητα κανάλι EPG για το \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "Αναζήτηση καναλιών EPG...",
+        "SEARCH_LABEL": "Αναζήτηση καναλιών EPG",
         "CURRENT_MAPPING": "Τρέχουσα αντιστοίχιση",
         "NO_MAPPING": "Δεν έχει οριστεί αντιστοίχιση EPG",
         "SAVE": "Αποθήκευση αντιστοίχισης",

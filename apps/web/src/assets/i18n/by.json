@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Прывязка канала EPG",
         "SUBTITLE": "Выберыце канал EPG для \"{{channelName}}\" уручную",
-        "SEARCH_PLACEHOLDER": "Пошук каналаў EPG...",
+        "SEARCH_LABEL": "Пошук каналаў EPG",
         "CURRENT_MAPPING": "Бягучая прывязка",
         "NO_MAPPING": "Прывязка EPG не зададзена",
         "SAVE": "Захаваць прывязку",

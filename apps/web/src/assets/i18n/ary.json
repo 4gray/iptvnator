@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "ربط قناة ديال EPG",
         "SUBTITLE": "اختار يدويا قناة EPG لـ \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "قلب على قنوات EPG...",
+        "SEARCH_LABEL": "قلب على قنوات EPG",
         "CURRENT_MAPPING": "الربط الحالي",
         "NO_MAPPING": "ما كاين حتى ربط ديال EPG",
         "SAVE": "سجل الربط",

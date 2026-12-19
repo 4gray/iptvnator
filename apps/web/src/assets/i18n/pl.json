@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Przypisz kanał EPG",
         "SUBTITLE": "Ręcznie wybierz kanał EPG dla \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "Szukaj kanałów EPG...",
+        "SEARCH_LABEL": "Szukaj kanałów EPG",
         "CURRENT_MAPPING": "Bieżące przypisanie",
         "NO_MAPPING": "Brak przypisania EPG",
         "SAVE": "Zapisz przypisanie",

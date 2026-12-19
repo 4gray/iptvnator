@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG-csatorna hozzárendelése",
         "SUBTITLE": "Válassza ki a „{{channelName}}” csatornához tartozó EPG-csatornát.",
-        "SEARCH_PLACEHOLDER": "Keresés az EPG-csatornák között…",
+        "SEARCH_LABEL": "Keresés az EPG-csatornák között",
         "CURRENT_MAPPING": "Jelenlegi műsorújság-hozzárendelés",
         "NO_MAPPING": "Nincs beállított EPG-hozzárendelés",
         "SAVE": "Hozzárendelés mentése",

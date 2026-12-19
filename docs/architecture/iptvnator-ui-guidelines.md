@@ -1866,17 +1866,21 @@ vocabulary, so a field reads the same wherever it appears:
 ### Compact field
 
 The maintainer chose `app-field` over a denser `mat-form-field` (December
-2026). It is in use on the Xtream form of the Add source dialog and on
-Settings > Connectivity; new text inputs and textareas use it, and the other
-forms move to it one surface at a time. Until a form moves it keeps
-`mat-form-field`.
+2026). It is in use on the Xtream form of the Add source dialog, on
+Settings > Connectivity, in the favorites folder and list dialogs, EPG
+mapping, TMDB match, both PIN dialogs and the server sign-in page; new text
+inputs and textareas use it, and the other forms move to it one surface at a
+time. Until a form moves it keeps `mat-form-field`.
 
 - `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
   (`@iptvnator/ui/components/form-field`). `formControlName`,
   `[formControl]` and `ngModel` bind the native element directly; there is
-  no ControlValueAccessor. Inputs: `label`, `hint`, `error`. Slots:
-  `appFieldPrefix` and `appFieldSuffix` inside the box (the password toggle
-  as a `mat-icon-button`, a Browse `mat-button`).
+  no ControlValueAccessor. Inputs: `label`, `hint`, `error`, and
+  `errorTestId` (a `data-test-id` on the error message, for E2E specs that
+  read it). Slots: `appFieldPrefix` and `appFieldSuffix` inside the box (the
+  password toggle as a `mat-icon-button`, a Browse `mat-button`, a loading
+  spinner; a decorative `mat-icon` prefix such as a search magnifier is drawn
+  at 18px in the muted colour).
 - The label sits above a 36px box (44px with 16px text on a coarse
   pointer, so iOS does not zoom); a textarea starts at about four lines and
   resizes vertically. Hint or error sit 4px under the box.
@@ -1886,11 +1890,20 @@ forms move to it one surface at a time. Until a form moves it keeps
   region for the message. The error shows when the injected Material
   `ErrorStateMatcher` says so, as in `mat-form-field`: by default invalid
   and touched, or its form submitted; Settings provides a per-field policy.
+  As with `matInput`, `[errorStateMatcher]` on the control overrides it for
+  that control, where the error comes from a save or a refused PIN rather
+  than a validator (the favorites name dialogs, the parental-lock PIN).
+  A disabled control dims the label and box only; its hint or error keeps
+  full contrast (the PIN cooldown message is read while the input is off).
 - No fill; the boundary is `--app-muted-color` at 78%, which
   `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
   every preset. Focus rings the box with `--app-focus-ring`.
 - A `mat-select` keeps its behaviour: put its `mat-form-field` inside
   `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
+- A PIN or other short numeric code adds `class="app-field--pin"`: larger,
+  centred digits with wide letter spacing, so masked dots stay countable.
+  The input keeps its own `type="password"`, `inputmode="numeric"`,
+  `maxlength` and `autocomplete`.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
 

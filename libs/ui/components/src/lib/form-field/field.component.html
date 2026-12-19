@@ -20,6 +20,7 @@
             [id]="message.id"
             [class.app-field__error]="message.isError"
             [class.app-field__hint]="!message.isError"
+            [attr.data-test-id]="message.isError ? errorTestId() : null"
         >
             {{ message.text }}
         </p>

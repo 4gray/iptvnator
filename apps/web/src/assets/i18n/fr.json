@@ -1555,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Associer une chaîne EPG",
         "SUBTITLE": "Sélectionner manuellement une chaîne EPG pour « {{channelName}} »",
-        "SEARCH_PLACEHOLDER": "Rechercher des chaînes EPG...",
+        "SEARCH_LABEL": "Rechercher des chaînes EPG",
         "CURRENT_MAPPING": "Association actuelle",
         "NO_MAPPING": "Aucune association EPG définie",
         "SAVE": "Enregistrer l'association",
