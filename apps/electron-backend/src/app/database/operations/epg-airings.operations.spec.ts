@@ -42,4 +42,38 @@ describe('findEpgAirings', () => {
         ]);
         expect(airings['movie:900101'][0].start).toContain('2031-04-02T18:00');
     });
+
+    describe('streams from a protected category', () => {
+        const request = {
+            queries: [{ key: 'movie:900101', titles: ['Glass Harbour'] }],
+            fromMs: nowMs,
+            toMs: nowMs + 48 * 3_600_000,
+        };
+
+        beforeEach(() => {
+            sqlite.exec(`
+                INSERT INTO playlists (id, name, type) VALUES ('p1', 'Synthetic', 'xtream');
+                INSERT INTO categories (id, playlist_id, name, type, xtream_id, locked)
+                VALUES (1, 'p1', 'Late night', 'live', 10, 1);
+                INSERT INTO content (category_id, title, xtream_id, type, epg_channel_id)
+                VALUES (1, 'Harbour One HD', 501, 'live', 'harbour.one');
+            `);
+        });
+
+        const stream = (parentalLockActive?: boolean) =>
+            findEpgAirings(sqlite, { ...request, parentalLockActive }, nowMs)[
+                'movie:900101'
+            ][0].stream;
+
+        it('are withheld while the lock is active or unknown', () => {
+            expect(stream(true)).toBeNull();
+            expect(stream()).toBeNull();
+        });
+
+        it('are playable once the lock is off or the PIN was entered', () => {
+            expect(stream(false)).toEqual(
+                expect.objectContaining({ xtreamId: 501 })
+            );
+        });
+    });
 });

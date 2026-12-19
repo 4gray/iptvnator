@@ -8,6 +8,7 @@ import { createLogger } from '@iptvnator/shared/logging';
 import { getDatabase } from '../../database/connection';
 import { normalizeAiringsRequest } from '../../database/operations/epg-airings';
 import { epgSearchWorkerClient } from '../../services/database-worker-client';
+import { getParentalLockActive } from '../../services/parental-lock-state';
 
 const logger = createLogger('EPG DB');
 
@@ -19,9 +20,14 @@ ipcMain.handle('EPG_DB_FIND_AIRINGS', async (_event, request: unknown) => {
         const { $client } = await getDatabase();
         return await epgSearchWorkerClient.request<
             Record<string, ElectronBridgeEpgAiring[]>
-        >('DB_FIND_EPG_AIRINGS', normalized, {
-            epgDatabasePath: $client.name,
-        });
+        >(
+            'DB_FIND_EPG_AIRINGS',
+            // The EPG worker gets no lock updates: send the current state.
+            { ...normalized, parentalLockActive: getParentalLockActive() },
+            {
+                epgDatabasePath: $client.name,
+            }
+        );
     } catch (error) {
         logger.error('Error finding airings:', error);
         throw error;

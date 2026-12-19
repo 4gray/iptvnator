@@ -74,8 +74,14 @@ function scanIndex(
     return index;
 }
 
-function streamsFor(sqlite: BetterSqlite3.Database, channelIds: string[]) {
+function streamsFor(
+    sqlite: BetterSqlite3.Database,
+    channelIds: string[],
+    lockActive: boolean
+) {
     if (!channelIds.length) return new Map();
+    // The stored flag only withholds while the lock is on (no PIN entered).
+    const unlocked = lockActive ? 'AND COALESCE(cat.locked, 0) = 0' : '';
     const rows = sqlite
         .prepare(
             `SELECT ct.epg_channel_id, ct.xtream_id, ct.title,
@@ -84,7 +90,7 @@ function streamsFor(sqlite: BetterSqlite3.Database, channelIds: string[]) {
             JOIN categories cat ON cat.id = ct.category_id
             WHERE ct.type = 'live'
                 AND COALESCE(cat.hidden, 0) = 0
-                AND COALESCE(cat.locked, 0) = 0
+                ${unlocked}
                 AND lower(ct.epg_channel_id) IN (${channelIds.map(() => '?').join(', ')})
             ORDER BY cat.playlist_id, ct.id`
         )
@@ -94,10 +100,16 @@ function streamsFor(sqlite: BetterSqlite3.Database, channelIds: string[]) {
     return indexAiringStreams(rows);
 }
 
+/** The request plus the lock state the main process holds for this moment. */
+export type EpgAiringsWorkerRequest = ElectronBridgeEpgAiringsRequest & {
+    /** This worker gets no lock updates, so main sends the state each time. */
+    parentalLockActive?: boolean;
+};
+
 /** Airings by query key for a request the main process already sanitised. */
 export function findEpgAirings(
     sqlite: BetterSqlite3.Database,
-    request: ElectronBridgeEpgAiringsRequest,
+    request: EpgAiringsWorkerRequest,
     nowMs = Date.now()
 ): Record<string, ElectronBridgeEpgAiring[]> {
     const matched = matchAiringRows(
@@ -108,5 +120,7 @@ export function findEpgAirings(
     for (const rows of Object.values(matched)) {
         for (const row of rows) channelIds.add(row.channel_id);
     }
-    return toAirings(matched, streamsFor(sqlite, [...channelIds]));
+    // A missing state withholds, as a newly added surface must.
+    const lockActive = request.parentalLockActive !== false;
+    return toAirings(matched, streamsFor(sqlite, [...channelIds], lockActive));
 }
