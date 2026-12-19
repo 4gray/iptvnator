@@ -87,18 +87,32 @@ function fromRaw(entry: M3uExportEntry): string {
     return lines.join('\n');
 }
 
-/** `#EXTVLCOPT` lines for the entry's headers that `block` does not set. */
+const HEADERS = [
+    { option: 'http-user-agent', field: 'userAgent', names: 'user-agent' },
+    { option: 'http-referrer', field: 'referrer', names: 'referr?er' },
+    { option: 'http-origin', field: 'origin', names: 'origin' },
+] as const;
+
+/**
+ * `#EXTVLCOPT` lines for the entry's headers that `block` does not declare:
+ * as an option line, an `#EXTINF` attribute or a `|name=value` URL suffix.
+ */
 function headerOptions(entry: M3uExportEntry, block: string): string[] {
-    const text = block.toLowerCase();
-    return (
-        [
-            ['http-user-agent', entry.userAgent, /user-agent/],
-            ['http-referrer', entry.referrer, /referr?er/],
-            ['http-origin', entry.origin, /origin=|http-origin/],
-        ] as const
-    )
-        .filter(([, value, present]) => !!value?.trim() && !present.test(text))
-        .map(([key, value]) => `#EXTVLCOPT:${key}=${clean(value ?? '')}`);
+    return HEADERS.filter(({ field, names }) => {
+        if (!entry[field]?.trim()) return false;
+        const declared = new RegExp(
+            [
+                `^\\s*#EXTVLCOPT:http-(${names})=`,
+                `^\\s*#EXTINF:.*\\s(http-)?(${names})="`,
+                `^[^#][^|\\n]*\\|(.*&)?(http-)?(${names})=`,
+            ].join('|'),
+            'im'
+        );
+        return !declared.test(block);
+    }).map(
+        ({ option, field }) =>
+            `#EXTVLCOPT:${option}=${clean(entry[field] ?? '')}`
+    );
 }
 
 /** Sets `group-title` in an `#EXTINF` line, before its title comma. */

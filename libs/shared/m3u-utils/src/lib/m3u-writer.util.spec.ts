@@ -166,6 +166,38 @@ describe('buildM3uPlaylist', () => {
         );
     });
 
+    it('does not mistake header names in other values for declarations', () => {
+        expect(
+            buildM3uPlaylist([
+                {
+                    name: 'Alpha',
+                    url: 'https://stream.example.test/a.m3u8?x=1&origin=tv',
+                    raw: '#EXTINF:-1 tvg-logo="https://img.example.test/user-agent.png",Alpha\nhttps://stream.example.test/a.m3u8?x=1&origin=tv',
+                    userAgent: 'PlaylistAgent/2.0',
+                    origin: 'https://example.test',
+                },
+                {
+                    name: 'Beta',
+                    url: 'https://stream.example.test/b.m3u8',
+                    raw: '#EXTINF:-1 user-agent="ChannelAgent",Beta\nhttps://stream.example.test/b.m3u8|Origin=https://example.test',
+                    userAgent: 'ChannelAgent',
+                    origin: 'https://example.test',
+                },
+            ])
+        ).toBe(
+            [
+                '#EXTM3U',
+                '#EXTINF:-1 tvg-logo="https://img.example.test/user-agent.png",Alpha',
+                '#EXTVLCOPT:http-user-agent=PlaylistAgent/2.0',
+                '#EXTVLCOPT:http-origin=https://example.test',
+                'https://stream.example.test/a.m3u8?x=1&origin=tv',
+                '#EXTINF:-1 user-agent="ChannelAgent",Beta',
+                'https://stream.example.test/b.m3u8|Origin=https://example.test',
+                '',
+            ].join('\n')
+        );
+    });
+
     it('drops entries without a URL', () => {
         expect(buildM3uPlaylist([{ name: 'Empty', url: ' ' }])).toBe(
             '#EXTM3U\n'
