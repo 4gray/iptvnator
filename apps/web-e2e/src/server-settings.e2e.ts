@@ -526,7 +526,7 @@ test('@settings @pwa switches two libraries only after a successful check and ne
     await page.getByTestId('library-save').click();
     await expect(second).toContainText('Sources · 3');
     await expect(first).toHaveAttribute('aria-current', 'true');
-    await expect(second.getByRole('heading')).toHaveText(other + '/api');
+    await expect(second.locator('.library-name')).toHaveText(other + '/api');
     offline = true;
     await second.getByTestId('library-select').click();
     await expect(second).toContainText('Retry connection');

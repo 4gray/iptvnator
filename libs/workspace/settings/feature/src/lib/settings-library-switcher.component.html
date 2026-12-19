@@ -4,14 +4,14 @@
     data-test-id="library-local"
 >
     <div class="setting-item__meta">
-        <h4>
+        <div class="setting-item__title">
             {{ 'SOURCE_SYNC.STATE_local' | translate }}
             @if (!sync.connection) {
                 <span class="settings-chip settings-chip--accent">{{
                     'SOURCE_SYNC.ACTIVE' | translate
                 }}</span>
             }
-        </h4>
+        </div>
         <p>
             {{ 'SETTINGS.CARD_SOURCES' | translate }} ·
             {{ localCount() ?? '—' }}
@@ -41,7 +41,7 @@
         data-test-id="library-server"
     >
         <div class="setting-item__meta">
-            <h4>
+            <div class="setting-item__title">
                 <bdi class="library-name">{{
                     server.name || server.apiUrl
                 }}</bdi>
@@ -50,7 +50,7 @@
                         'SOURCE_SYNC.ACTIVE' | translate
                     }}</span>
                 }
-            </h4>
+            </div>
             @if (server.name) {
                 <p>
                     <bdi>{{ server.apiUrl }}</bdi>
