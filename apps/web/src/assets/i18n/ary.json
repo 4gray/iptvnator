@@ -2597,7 +2597,14 @@
             "PLAYLIST_EMPTY_TITLE": "ما كاين حتى مفضل فهاد المصدر",
             "PLAYLIST_EMPTY_BODY": "يمكن كاينين فالمصادر الأخرى. دوز لـ«جميع المصادر» باش تشوفهم.",
             "UNKNOWN_CHANNEL": "غير معروف",
-            "ITEM_ACTIONS": "إجراءات خرين لـ {{name}}"
+            "ITEM_ACTIONS": "إجراءات خرين لـ {{name}}",
+            "EXPORT_M3U": "صدّر كليستة M3U",
+            "EXPORT_FILE_TYPE": "ليستة M3U",
+            "EXPORT_FILE_NAME": "المفضلة",
+            "EXPORT_DONE": "القنوات اللي تصدّرو: {{count}}",
+            "EXPORT_DONE_SKIPPED": "القنوات اللي تصدّرو: {{count}}. اللي تخلّاو: {{skipped}} (روابط Stalker كيساليو وما يمكنش تتحفظ).",
+            "EXPORT_NOTHING": "ما كاين ما يتصدّر. روابط Stalker كيساليو وما يمكنش تتحفظ ف ملف.",
+            "EXPORT_FAILED": "ما قدرناش نصدّرو المفضلة."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "تفرّجتي فيه",

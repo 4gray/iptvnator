@@ -2597,7 +2597,14 @@
             "PLAYLIST_EMPTY_TITLE": "이 소스에 즐겨찾기가 없습니다",
             "PLAYLIST_EMPTY_BODY": "다른 소스에 있을 수 있습니다. 모든 소스로 전환해 확인하세요.",
             "UNKNOWN_CHANNEL": "알 수 없는 채널",
-            "ITEM_ACTIONS": "{{name}} 추가 작업"
+            "ITEM_ACTIONS": "{{name}} 추가 작업",
+            "EXPORT_M3U": "M3U 재생목록으로 내보내기",
+            "EXPORT_FILE_TYPE": "M3U 재생목록",
+            "EXPORT_FILE_NAME": "즐겨찾기",
+            "EXPORT_DONE": "내보낸 채널: {{count}}",
+            "EXPORT_DONE_SKIPPED": "내보낸 채널: {{count}}. 제외됨: {{skipped}} (Stalker 링크는 만료되어 저장할 수 없습니다).",
+            "EXPORT_NOTHING": "내보낼 항목이 없습니다. Stalker 링크는 만료되어 파일로 저장할 수 없습니다.",
+            "EXPORT_FAILED": "즐겨찾기를 내보내지 못했습니다."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "시청 완료",

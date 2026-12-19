@@ -2597,7 +2597,14 @@
             "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Quelle",
             "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen enthalten vielleicht welche. Wechsle zu „Alle Quellen“, um sie zu sehen.",
             "UNKNOWN_CHANNEL": "Unbekannt",
-            "ITEM_ACTIONS": "Weitere Aktionen für {{name}}"
+            "ITEM_ACTIONS": "Weitere Aktionen für {{name}}",
+            "EXPORT_M3U": "Als M3U-Playlist exportieren",
+            "EXPORT_FILE_TYPE": "M3U-Playlist",
+            "EXPORT_FILE_NAME": "Favoriten",
+            "EXPORT_DONE": "Exportierte Sender: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Exportierte Sender: {{count}}. Ausgelassen: {{skipped}} (Stalker-Links laufen ab und lassen sich nicht speichern).",
+            "EXPORT_NOTHING": "Nichts zu exportieren. Stalker-Links laufen ab und lassen sich nicht in einer Datei speichern.",
+            "EXPORT_FAILED": "Favoriten konnten nicht exportiert werden."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Angesehen",

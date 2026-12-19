@@ -2597,7 +2597,14 @@
             "PLAYLIST_EMPTY_TITLE": "Bu kaynakta favori yok",
             "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda olabilir. Görmek için Tüm kaynaklar seçeneğine geçin.",
             "UNKNOWN_CHANNEL": "Bilinmiyor",
-            "ITEM_ACTIONS": "{{name}} için diğer işlemler"
+            "ITEM_ACTIONS": "{{name}} için diğer işlemler",
+            "EXPORT_M3U": "M3U çalma listesi olarak dışa aktar",
+            "EXPORT_FILE_TYPE": "M3U çalma listesi",
+            "EXPORT_FILE_NAME": "Favoriler",
+            "EXPORT_DONE": "Dışa aktarılan kanallar: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Dışa aktarılan kanallar: {{count}}. Atlanan: {{skipped}} (Stalker bağlantılarının süresi dolar ve kaydedilemez).",
+            "EXPORT_NOTHING": "Dışa aktarılacak bir şey yok. Stalker bağlantılarının süresi dolar ve dosyaya kaydedilemez.",
+            "EXPORT_FAILED": "Favoriler dışa aktarılamadı."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "İzlenenler",

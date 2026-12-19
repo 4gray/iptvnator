@@ -2597,7 +2597,14 @@
             "PLAYLIST_EMPTY_TITLE": "このソースにお気に入りはありません",
             "PLAYLIST_EMPTY_BODY": "ほかのソースにあるかもしれません。「すべてのソース」に切り替えて確認してください。",
             "UNKNOWN_CHANNEL": "不明なチャンネル",
-            "ITEM_ACTIONS": "{{name}} のその他の操作"
+            "ITEM_ACTIONS": "{{name}} のその他の操作",
+            "EXPORT_M3U": "M3U プレイリストとしてエクスポート",
+            "EXPORT_FILE_TYPE": "M3U プレイリスト",
+            "EXPORT_FILE_NAME": "お気に入り",
+            "EXPORT_DONE": "エクスポートしたチャンネル: {{count}}",
+            "EXPORT_DONE_SKIPPED": "エクスポートしたチャンネル: {{count}}。除外: {{skipped}}（Stalker のリンクは期限切れになるため保存できません）。",
+            "EXPORT_NOTHING": "エクスポートするものがありません。Stalker のリンクは期限切れになるため、ファイルに保存できません。",
+            "EXPORT_FAILED": "お気に入りをエクスポートできませんでした。"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "視聴済み",

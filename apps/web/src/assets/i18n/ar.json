@@ -2597,7 +2597,14 @@
             "PLAYLIST_EMPTY_TITLE": "لا توجد مفضلات في هذا المصدر",
             "PLAYLIST_EMPTY_BODY": "قد تحتوي المصادر الأخرى على بعضها. انتقل إلى «جميع المصادر» لعرضها.",
             "UNKNOWN_CHANNEL": "قناة غير معروفة",
-            "ITEM_ACTIONS": "إجراءات أخرى لـ {{name}}"
+            "ITEM_ACTIONS": "إجراءات أخرى لـ {{name}}",
+            "EXPORT_M3U": "تصدير كقائمة تشغيل M3U",
+            "EXPORT_FILE_TYPE": "قائمة تشغيل M3U",
+            "EXPORT_FILE_NAME": "المفضلة",
+            "EXPORT_DONE": "القنوات المُصدَّرة: {{count}}",
+            "EXPORT_DONE_SKIPPED": "القنوات المُصدَّرة: {{count}}. المُستبعدة: {{skipped}} (روابط Stalker تنتهي صلاحيتها ولا يمكن حفظها).",
+            "EXPORT_NOTHING": "لا يوجد ما يُصدَّر. روابط Stalker تنتهي صلاحيتها ولا يمكن حفظها في ملف.",
+            "EXPORT_FAILED": "تعذّر تصدير المفضلة."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "تمت المشاهدة",
