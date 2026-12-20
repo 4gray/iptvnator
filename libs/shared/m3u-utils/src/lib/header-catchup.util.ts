@@ -10,22 +10,7 @@ export interface M3uHeaderCatchup {
 
 const SOURCE_COMPATIBLE_TYPES = new Set(['', 'append', 'default']);
 
-/**
- * The parser only reads double-quoted values, scans past the channel name
- * separator and omits catchup-type and catchup-enable. Read the archive
- * fields together so precedence is independent of quoting.
- */
-function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
-    if (
-        !/\b(?:catchup(?:-type|-enable|-days|-source)?|timeshift|tvg-rec)\s*=/i.test(
-            item.raw
-        )
-    ) {
-        return item;
-    }
-    const line = item.raw.match(/^[ \t]*#EXTINF:[^\r\n]*/im)?.[0];
-    if (!line) return item;
-
+function readExtinfAttributes(line: string): Map<string, string> {
     // Consume each value at its assignment, including unknown extensions.
     // Only whitespace after '=' can separate an empty value from the next
     // assignment. An unquoted suffix such as catchup-source=from={utc} is valid.
@@ -44,7 +29,26 @@ function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
             fields.set(name, value);
         }
     }
+    return fields;
+}
 
+/**
+ * The parser only reads double-quoted values, scans past the channel name
+ * separator and omits catchup-type and catchup-enable. Read the archive
+ * fields together so precedence is independent of quoting.
+ */
+function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
+    if (
+        !/\b(?:catchup(?:-type|-enable|-days|-source)?|timeshift|tvg-rec)\s*=/i.test(
+            item.raw
+        )
+    ) {
+        return item;
+    }
+    const line = item.raw.match(/^[ \t]*#EXTINF:[^\r\n]*/im)?.[0];
+    if (!line) return item;
+
+    const fields = readExtinfAttributes(line);
     const type =
         fields.get('catchup-enable') === '0'
             ? 'none'
