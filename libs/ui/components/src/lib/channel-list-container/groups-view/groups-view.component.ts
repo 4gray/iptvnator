@@ -81,11 +81,11 @@ const COMPACT_GROUPS_NAV_WIDTH = 148;
 const GROUPS_NAV_DEFAULT_WIDTH = 232;
 const GROUPS_NAV_STORAGE_KEY = 'm3u-groups-nav-width';
 /**
- * The width the sidebar gave up when the rail folded, so unfolding restores
- * the sidebar exactly: the rail can render narrower than its saved width
- * (its CSS cap keeps 160px for the channel pane).
+ * The width the last fold took from the sidebar, so unfolding restores it
+ * exactly: the rail and the sidebar can both render narrower than saved.
  */
-const GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY = 'm3u-groups-nav-folded-width';
+const GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY =
+    'm3u-groups-sidebar-unfold-delta';
 
 /** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
 function groupedChannelEntries(
@@ -228,6 +228,9 @@ export class GroupsViewComponent {
     ];
     private readonly groupDropdown =
         viewChild<CdkOverlayOrigin>('groupDropdown');
+    private readonly groupsPopover = viewChild('groupsPopover', {
+        read: ElementRef,
+    });
     private readonly showGroupsButton = viewChild('showGroupsButton', {
         read: ElementRef,
     });
@@ -418,6 +421,12 @@ export class GroupsViewComponent {
             host: this.hostEl.nativeElement,
             selectedGroupKey: this.selectedGroupKey,
             rowsChanged: () => this.filteredGroups(),
+            listRoot: () =>
+                this.isGroupsPopoverOpen()
+                    ? (this.groupsPopover()?.nativeElement ?? null)
+                    : this.groupsRailHidden()
+                      ? null
+                      : (this.hostEl.nativeElement as HTMLElement),
         });
 
         effect(() => {
@@ -654,18 +663,31 @@ export class GroupsViewComponent {
      * layouts do when their categories rail folds.
      */
     hideGroupsRail(): void {
+        const host = this.hostEl.nativeElement as HTMLElement;
         const navWidth = this.readWidth(
-            this.hostEl.nativeElement.querySelector('.groups-nav-panel')
+            host.querySelector('.groups-nav-panel')
         );
+        const preferred = this.sidebarWidth();
+        // The live layout caps the sidebar with the viewport (36vw), so the
+        // stored width can be wider than what is on screen: fold from what
+        // is rendered, or the freed width would stay in the channel pane.
+        const rendered = this.readWidth(host.closest('.sidebar'));
         this.liveSidebarState.hideCategories('m3u');
-        this.resizeSidebarBy(-navWidth);
-        try {
-            localStorage.setItem(
-                GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY,
-                String(Math.round(navWidth))
-            );
-        } catch {
-            // Storage unavailable: unfolding falls back to the saved width.
+        if (preferred !== null && navWidth > 0) {
+            const base =
+                rendered > 0 ? Math.min(preferred, rendered) : preferred;
+            const folded = Math.round(base - navWidth);
+            this.sidebarWidthRequestEnded.emit(folded);
+            try {
+                // What unfolding adds back: the rail plus any width the
+                // viewport cap hid, so a resize while folded is kept.
+                localStorage.setItem(
+                    GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY,
+                    String(Math.round(preferred) - folded)
+                );
+            } catch {
+                // Storage unavailable: unfolding adds the rail's width back.
+            }
         }
         afterNextFrame(() =>
             (
@@ -678,7 +700,7 @@ export class GroupsViewComponent {
     showGroupsRail(): void {
         this.closeGroupsPopover(false);
         this.liveSidebarState.showCategories('m3u');
-        this.resizeSidebarBy(this.unfoldNavWidth());
+        this.resizeSidebarBy(this.takeUnfoldDelta() ?? this.savedNavWidth());
         afterNextFrame(() =>
             (this.hostEl.nativeElement as HTMLElement)
                 .querySelector<HTMLElement>('.groups-nav-action--hide')
@@ -740,20 +762,24 @@ export class GroupsViewComponent {
         this.sidebarWidthRequestEnded.emit(Math.round(current + delta));
     }
 
-    /**
-     * The width to give back on unfold: what the fold took, else the rail's
-     * width as the resize directive will restore it.
-     */
-    private unfoldNavWidth(): number {
+    /** The width the last fold took from the sidebar, once. */
+    private takeUnfoldDelta(): number | null {
         try {
-            const folded = Number.parseInt(
-                localStorage.getItem(GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY) ?? '',
+            const width = Number.parseInt(
+                localStorage.getItem(GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY) ??
+                    '',
                 10
             );
-            localStorage.removeItem(GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY);
-            if (Number.isFinite(folded) && folded > 0) {
-                return folded;
-            }
+            localStorage.removeItem(GROUPS_SIDEBAR_UNFOLD_DELTA_STORAGE_KEY);
+            return Number.isFinite(width) && width > 0 ? width : null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** The rail's width as the resize directive will restore it. */
+    private savedNavWidth(): number {
+        try {
             const stored = Number.parseInt(
                 localStorage.getItem(GROUPS_NAV_STORAGE_KEY) ?? '',
                 10

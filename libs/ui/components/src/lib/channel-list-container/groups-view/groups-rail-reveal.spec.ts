@@ -17,12 +17,17 @@ import { createGroupsRailReveal } from './groups-rail-reveal';
 class GroupsRailRevealHarnessComponent {
     readonly rows = signal(['Alpha', 'Middle', 'Zulu', 'Omega']);
     readonly selectedGroupKey = signal<string | null>(null);
+    readonly listShown = signal(true);
 
     constructor() {
+        const host = inject(ElementRef<HTMLElement>).nativeElement;
         createGroupsRailReveal({
-            host: inject(ElementRef<HTMLElement>).nativeElement,
+            host,
             selectedGroupKey: this.selectedGroupKey,
             rowsChanged: () => this.rows(),
+            // null while the list is not on screen (rail folded, popover
+            // closed); showing it again is a new presentation.
+            listRoot: () => (this.listShown() ? host : null),
         });
     }
 }
@@ -114,6 +119,27 @@ describe('createGroupsRailReveal', () => {
         container.scrollTop = 0;
 
         component.selectedGroupKey.set('Omega');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        expect(scrollTo).toHaveBeenCalledWith({
+            behavior: 'smooth',
+            top: 1920,
+        });
+    });
+
+    it('reveals the selected group again when its list is shown anew', async () => {
+        const container = mockRailGeometry([150, 250, 350, 2200]);
+        component.selectedGroupKey.set('Omega');
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        scrollTo.mockClear();
+        component.listShown.set(false);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        container.scrollTop = 0;
+        component.listShown.set(true);
         fixture.detectChanges();
         await fixture.whenStable();
 

@@ -15,16 +15,28 @@ export function createGroupsRailReveal(params: {
     host: HTMLElement;
     selectedGroupKey: () => string | null;
     rowsChanged: () => unknown;
+    /**
+     * Where the list is rendered right now: the rail inside the host, or
+     * the folded rail's popover in an overlay. A new presentation is a new
+     * list at its top, so the selection is revealed in it afresh.
+     */
+    listRoot?: () => HTMLElement | null;
 }): void {
     const scrollPosition = createScrollPositionPreserver(inject(DestroyRef));
     let revealedGroupKey: string | null = null;
+    let revealedIn: HTMLElement | null = null;
 
     afterRenderEffect(() => {
         const selectedGroupKey = params.selectedGroupKey();
         // Track the rows too: while they are still rendering there is no
         // selected row to reveal, and their arrival must retry.
         params.rowsChanged();
-        if (selectedGroupKey == null) {
+        const root = params.listRoot ? params.listRoot() : params.host;
+        if (root !== revealedIn) {
+            revealedIn = root;
+            revealedGroupKey = null;
+        }
+        if (selectedGroupKey == null || !root) {
             scrollPosition.cancel();
             // A cleared selection must not leave its reveal behind: when
             // the same group is selected again (e.g. a search that matched
@@ -37,11 +49,11 @@ export function createGroupsRailReveal(params: {
         }
         scrollPosition.cancel();
 
-        const container = params.host.querySelector(
+        const container = root.querySelector(
             '.groups-nav-list'
         ) as HTMLElement | null;
         const candidates = Array.from(
-            params.host.querySelectorAll('[data-group-key]')
+            root.querySelectorAll('[data-group-key]')
         ) as HTMLElement[];
         const selected =
             candidates.find(
