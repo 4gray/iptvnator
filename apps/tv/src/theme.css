@@ -880,8 +880,8 @@ summary {
     align-items: center;
     padding: 0;
 }
-/* A real backdrop already shows the title's art behind the text. */
-.detail-poster.has-backdrop {
+/* A loaded backdrop of the title's own already shows its art behind the text. */
+.page-backdrop.has-art ~ .detail-hero .detail-poster {
     display: none;
 }
 .detail-poster img {

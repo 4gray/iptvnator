@@ -74,3 +74,21 @@ test('a detail page with its own backdrop does not repeat the poster', async ({
         /.+/
     );
 });
+
+test('a detail page keeps its poster when the backdrop fails to load', async ({
+    page,
+}) => {
+    await start(page);
+    await page.route('**/assets/marketing/backdrop/**', (route) =>
+        route.abort()
+    );
+    await addSource(page, 'xtream', {
+        username: 'marketing',
+        password: 'marketing',
+    });
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await expect(page.locator('.detail-hero h1')).toBeVisible();
+    await expect(page.locator('.page-backdrop img')).toBeHidden();
+    await expect(page.locator('.detail-poster img')).toBeVisible();
+});

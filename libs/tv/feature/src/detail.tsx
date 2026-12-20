@@ -6,6 +6,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import { EpisodeRail } from './episode-rail';
 import { MoreActions, WatchOptions, WatchStatus } from './watch-actions';
 import {
+    type Media,
     mediaTitle,
     watchLabel,
     watchState,
@@ -16,10 +17,9 @@ import {
 import { MetadataCredits } from './metadata-credits';
 import { MetadataChips } from './metadata-chips';
 import { useEpisodeMetadata } from './use-episode-metadata';
-/** A real backdrop already shows the art, so the poster only fills its absence. */
 function DetailPoster({ item }: { item: Media }) {
     return (
-        <div class={`detail-poster${item.backdrop ? ' has-backdrop' : ''}`}>
+        <div class="detail-poster">
             {item.poster ? (
                 <img src={item.poster} alt="" />
             ) : (
