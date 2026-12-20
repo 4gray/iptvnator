@@ -20,13 +20,16 @@
                         class="sports__day"
                         [attr.data-test-id]="'sports-day-' + offset"
                         [attr.aria-pressed]="day() === offset"
+                        [matTooltip]="date(offset)"
                         (click)="dayChanged.emit(offset)"
                     >
                         {{ 'SPORTS.DAY.' + dayKey(offset) | translate }}
                     </button>
                 }
             </div>
-            <span class="sports__date">{{ dayLabel() }}</span>
+            <span class="sports__date" data-test-id="sports-date">{{
+                dayLabel()
+            }}</span>
             @if (sports().length > 1 || sport()) {
                 <button
                     type="button"
@@ -167,20 +170,6 @@
             >
                 {{ 'SPORTS.LIVE_ONLY' | translate }}
             </button>
-            <label class="sports__field sports__field--search">
-                <mat-icon aria-hidden="true">search</mat-icon>
-                <input
-                    #field
-                    type="search"
-                    autocomplete="off"
-                    spellcheck="false"
-                    data-test-id="sports-search"
-                    [attr.aria-label]="'SPORTS.SEARCH' | translate"
-                    [placeholder]="'SPORTS.SEARCH' | translate"
-                    [value]="query()"
-                    (input)="query.set(field.value)"
-                />
-            </label>
             <button
                 mat-icon-button
                 type="button"
@@ -190,11 +179,7 @@
                 [attr.aria-label]="'SPORTS.MORE' | translate"
                 [matMenuTriggerFor]="moreMenu"
             >
-                @if (refreshing()) {
-                    <mat-spinner diameter="16" />
-                } @else {
-                    <mat-icon>more_vert</mat-icon>
-                }
+                <mat-icon>more_vert</mat-icon>
             </button>
             <mat-menu #moreMenu="matMenu" xPosition="before">
                 @if (playlists().length > 1) {
@@ -250,10 +235,43 @@
         }
     </header>
 
-    @switch (state()) {
+    @switch (shown()) {
         @case ('loading') {
-            <div class="sports__loading" data-test-id="sports-loading">
-                <mat-spinner diameter="40" />
+            <!-- The shape of what is coming: a list of matches and the
+                 pane of the first one. -->
+            <div
+                class="sports__body"
+                data-test-id="sports-loading"
+                aria-busy="true"
+            >
+                <div class="sports__list" aria-hidden="true">
+                    <span class="sports__ghost sports__ghost--section"></span>
+                    @for (line of ghosts; track $index) {
+                        <div class="sports__ghost-row">
+                            <span
+                                class="sports__ghost sports__ghost--when"
+                            ></span>
+                            <span class="sports__ghost-text">
+                                <span
+                                    class="sports__ghost sports__ghost--name"
+                                    [style.width.%]="line.name"
+                                ></span>
+                                <span
+                                    class="sports__ghost sports__ghost--meta"
+                                    [style.width.%]="line.meta"
+                                ></span>
+                            </span>
+                        </div>
+                    }
+                </div>
+                <div class="sports__detail sports__pane" aria-hidden="true">
+                    <span class="sports__ghost sports__ghost--meta"></span>
+                    <span class="sports__ghost sports__ghost--title"></span>
+                    <span class="sports__ghost sports__ghost--label"></span>
+                    @for (line of ghosts.slice(0, 3); track $index) {
+                        <span class="sports__ghost sports__ghost--show"></span>
+                    }
+                </div>
             </div>
         }
         @case ('unavailable') {

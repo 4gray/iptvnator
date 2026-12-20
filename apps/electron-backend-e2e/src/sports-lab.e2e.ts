@@ -235,9 +235,13 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         await detail.getByTestId('sports-pin').click();
         await expect(row.getByTestId('sports-mine-mark')).toBeVisible();
 
-        await page.getByTestId('sports-search').fill('harbour');
+        // Team or channel is typed in the workspace header's search box.
+        const search = page.locator('#workspace-shell-search-input');
+        await expect(search).toHaveAttribute('placeholder', 'Team or channel');
+        await search.fill('harbour');
         await expect(matches).toHaveCount(1);
-        await page.getByTestId('sports-search').fill('');
+        await search.fill('');
+        await expect(matches).not.toHaveCount(1);
         await matches.filter({ hasText: SHOWN }).click();
 
         await detail.getByTestId('sports-watch-show').click();

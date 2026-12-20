@@ -9,7 +9,7 @@ import {
     untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
@@ -39,6 +39,8 @@ import {
 } from '@iptvnator/ui/shared-portals';
 
 const CLOCK_TICK_MS = 30_000;
+/** A reload faster than this never shows its placeholders. */
+const BUSY_DELAY_MS = 150;
 
 /**
  * `/workspace/sports` (Settings → Labs → Sports). Owns the request: the
@@ -60,6 +62,8 @@ const CLOCK_TICK_MS = 30_000;
             [selection]="selection()"
             [nowMs]="nowMs()"
             [follows]="sports.follows()"
+            [query]="query()"
+            (queryCleared)="clearQuery()"
             (followsChanged)="sports.setFollows($event)"
             (dayChanged)="day.set($event)"
             (playlistChanged)="playlistId.set($event)"
@@ -82,6 +86,13 @@ export class SportsRouteComponent {
         selectAllPlaylistsMeta
     );
 
+    /** The workspace header's search box writes its term to `q`. */
+    readonly query = toSignal(
+        inject(ActivatedRoute).queryParamMap.pipe(
+            map((params) => params.get('q') ?? '')
+        ),
+        { initialValue: '' }
+    );
     readonly day = signal(0);
     readonly playlistId = signal('');
     readonly selection = signal<SportsSelection>('confirmed');
@@ -143,6 +154,7 @@ export class SportsRouteComponent {
         );
         inject(DestroyRef).onDestroy(() => {
             clearInterval(timer);
+            clearTimeout(this.busyTimer);
             // Drop whatever is still on its way.
             this.request++;
         });
@@ -215,11 +227,21 @@ export class SportsRouteComponent {
             });
     }
 
+    /** Dropping `q` empties the header's search box as well. */
+    clearQuery(): void {
+        void this.router.navigate([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+            replaceUrl: true,
+        });
+    }
+
     openEpgSettings(): void {
         void this.router.navigate(['/workspace/settings', 'epg']);
     }
 
     private pendingRefresh = false;
+    private busyTimer?: ReturnType<typeof setTimeout>;
 
     private takeRefresh(): boolean {
         const refresh = this.pendingRefresh;
@@ -232,11 +254,18 @@ export class SportsRouteComponent {
         refresh: boolean
     ): Promise<void> {
         const request = ++this.request;
-        // Keep the previous answer on screen while a filter change loads.
-        if (this.guide()) this.refreshing.set(true);
+        // An answer the worker still has cached comes back at once: only a
+        // reload that takes longer swaps the screen for placeholders.
+        clearTimeout(this.busyTimer);
+        if (this.guide())
+            this.busyTimer = setTimeout(
+                () => this.refreshing.set(true),
+                BUSY_DELAY_MS
+            );
         else this.state.set('loading');
         const result = await this.sports.load({ ...query, refresh });
         if (request !== this.request) return;
+        clearTimeout(this.busyTimer);
         this.refreshing.set(false);
         this.apply(result);
     }

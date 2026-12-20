@@ -177,9 +177,13 @@ by spelling rules.
 
 - **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
   and a league menu built from what the day contains; "Mine" once the
-  user follows something; "Live only"; a search by team, league or
-  channel; a menu with the playlist (when there is more than one) and
-  "Read the guide again". The list is split into the user's own games,
+  user follows something; "Live only"; a menu with the playlist (when
+  there is more than one) and "Read the guide again". The search by
+  team, league or channel is the workspace header's search box: the
+  route kind `sports` is a `local-filter` page, the term travels in `q`
+  and the route passes it to the view. While another day, playlist or
+  selection loads for longer than 150 ms, the list and the pane turn into
+  shimmer placeholders (`_skeleton-shimmer.scss`). The list is split into the user's own games,
   on now, later, earlier and not on the user's channels. The last two
   are folded to one line unless they are all there is, the user opened
   them or is searching. A row names the league (else the sport) and the

@@ -551,7 +551,7 @@ describe('SportsViewComponent', () => {
         expect(all('sports-match')).toHaveLength(3);
         expect(find('sports-fold-past')).toBeNull();
         // A search looks everywhere.
-        fixture.componentInstance.query.set('far');
+        fixture.componentRef.setInput('query', 'far');
         fixture.detectChanges();
         expect(all('sports-match')).toHaveLength(1);
         expect(find('sports-detail-title')?.textContent).toContain(
@@ -567,16 +567,16 @@ describe('SportsViewComponent', () => {
     it('filters by search, sport and live and recovers from no results', () => {
         const { fixture, find, all } = setup(guide(games()));
         const view = fixture.componentInstance;
-        const search = find('sports-search') as HTMLInputElement;
-        search.value = 'harbour';
-        search.dispatchEvent(new Event('input'));
+        // The term comes from the workspace header's search box.
+        expect(find('sports-search')).toBeNull();
+        fixture.componentRef.setInput('query', 'harbour');
         fixture.detectChanges();
         expect(all('sports-match')).toHaveLength(1);
         expect(find('sports-detail-title')?.textContent).toContain(
             'Harbour - Ridge'
         );
 
-        view.query.set('');
+        fixture.componentRef.setInput('query', '');
         fixture.detectChanges();
         find('sports-sport')?.click();
         fixture.detectChanges();
@@ -591,10 +591,29 @@ describe('SportsViewComponent', () => {
         expect(view.sport()).toBe('');
         expect(all('sports-match')).toHaveLength(1);
 
-        view.query.set('nobody');
+        fixture.componentRef.setInput('query', 'nobody');
         fixture.detectChanges();
         expect(find('sports-no-results')).not.toBeNull();
+        // The owner holds the term: resetting asks it to drop it.
+        let cleared = 0;
+        view.queryCleared.subscribe(() => cleared++);
         view.resetFilters();
+        expect(cleared).toBe(1);
+        fixture.componentRef.setInput('query', '');
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(2);
+    });
+
+    it('turns into placeholders while another day loads', () => {
+        const { fixture, find, all } = setup(guide(games()));
+        expect(find('sports-loading')).toBeNull();
+        fixture.componentRef.setInput('refreshing', true);
+        fixture.detectChanges();
+        expect(find('sports-loading')?.getAttribute('aria-busy')).toBe('true');
+        expect(all('sports-match')).toHaveLength(0);
+        // The day can still be changed while it loads.
+        expect(find('sports-day-1')).not.toBeNull();
+        fixture.componentRef.setInput('refreshing', false);
         fixture.detectChanges();
         expect(all('sports-match')).toHaveLength(2);
     });

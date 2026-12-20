@@ -1,3 +1,7 @@
+@use '../../../../styles/skeleton-shimmer' as shimmer;
+
+@include shimmer.keyframes;
+
 // Sports uses the app's own tokens in both themes, like Explore.
 :host {
     display: block;
@@ -150,6 +154,7 @@
 
 .sports__more {
     flex-shrink: 0;
+    margin-inline-start: auto;
     color: var(--app-muted-color);
 }
 
@@ -160,65 +165,71 @@
     font-variant-numeric: tabular-nums;
 }
 
-.sports__field {
+// Placeholders in the shape of the list and the pane while a day loads.
+.sports__ghost {
+    @include shimmer.block(6px, 12%);
+}
+
+.sports__ghost--section {
+    width: 72px;
+    height: 10px;
+    margin: var(--app-space-4) var(--app-space-3) var(--app-space-3);
+}
+
+.sports__ghost-row {
     display: flex;
     align-items: center;
-    gap: var(--app-space-2);
-    height: 34px;
-    padding: 0 var(--app-space-3);
-    border: 1px solid var(--app-line-strong);
-    border-radius: var(--app-radius-full, 999px);
-    background: var(--app-widget-bg);
-
-    &:focus-within {
-        border-color: var(--app-focus-ring, var(--app-selection-color));
-        outline: var(--app-focus-ring-width, 2px) solid
-            var(--app-focus-ring, var(--app-selection-color));
-        outline-offset: -1px;
-    }
-
-    mat-icon {
-        flex-shrink: 0;
-        width: 18px;
-        height: 18px;
-        color: var(--app-muted-color);
-        font-size: 18px;
-    }
-
-    input {
-        min-width: 0;
-        border: 0;
-        outline: 0;
-        background: transparent;
-        color: var(--app-body-color);
-        font: inherit;
-        font-size: var(--app-text-sm);
-    }
-
-    input::placeholder {
-        color: var(--app-muted-color);
-        opacity: 1;
-    }
-
-    input::-webkit-search-cancel-button {
-        display: none;
-    }
+    gap: var(--app-space-3);
+    padding: var(--app-space-2) var(--app-space-3);
 }
 
-.sports__field--search {
-    flex: 1 1 180px;
-    max-width: 300px;
-    margin-inline-start: auto;
-
-    input {
-        flex: 1;
-    }
+.sports__ghost--when {
+    flex-shrink: 0;
+    width: 40px;
+    height: 14px;
 }
 
-.sports__loading {
+.sports__ghost-text {
     display: grid;
     flex: 1;
-    place-items: center;
+    gap: var(--app-space-2);
+    min-width: 0;
+}
+
+.sports__ghost--name {
+    height: 16px;
+}
+
+.sports__ghost--meta {
+    width: 180px;
+    max-width: 100%;
+    height: 12px;
+}
+
+.sports__pane {
+    display: grid;
+    align-content: start;
+    gap: var(--app-space-3);
+    max-width: 720px;
+    padding: var(--app-space-5) var(--app-space-6);
+}
+
+.sports__ghost--title {
+    width: 60%;
+    height: 26px;
+}
+
+.sports__ghost--label {
+    width: 96px;
+    height: 12px;
+    margin-top: var(--app-space-4);
+}
+
+// A channel row is a large block: the lighter fill keeps it quiet.
+.sports__ghost--show {
+    @include shimmer.block(12px);
+
+    height: 60px;
 }
 
 .sports__body {
@@ -431,6 +442,13 @@
 
 .sports__detail {
     min-height: 0;
+}
+
+// The day buttons say the date in a tooltip when the bar gets tight.
+@media (max-width: 1199px) {
+    .sports__date {
+        display: none;
+    }
 }
 
 // One pane at a time on a narrow window.

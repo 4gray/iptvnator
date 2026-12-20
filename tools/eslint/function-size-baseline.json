@@ -1422,7 +1422,7 @@
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
-            "Function 'parseWorkspaceShellRoute'": [31],
+            "Function 'parseWorkspaceShellRoute'": [25],
             "Function 'resolvePortalSearchMode'": [22]
         }
     }

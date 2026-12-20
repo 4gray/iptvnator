@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
@@ -53,6 +54,7 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
         .fn<Promise<SportsGuideResult>, [SportsGuideQuery]>()
         .mockResolvedValue(first);
     const openProgramme = jest.fn().mockReturnValue(of(undefined));
+    const params = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
         imports: [SportsRouteComponent, TranslateModule.forRoot()],
         providers: [
@@ -90,6 +92,10 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
                 useValue: { navigate: jest.fn().mockResolvedValue(true) },
             },
             {
+                provide: ActivatedRoute,
+                useValue: { queryParamMap: params },
+            },
+            {
                 provide: EpgProgrammeDialogService,
                 useValue: { open: openProgramme },
             },
@@ -112,6 +118,7 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
         follows,
         openProgramme,
         navigate: TestBed.inject(Router).navigate as jest.Mock,
+        params,
     };
 }
 
@@ -307,5 +314,41 @@ describe('SportsRouteComponent', () => {
             'x1',
             'live',
         ]);
+    });
+
+    it('filters by the header search term and clears it on request', async () => {
+        const { fixture, route, navigate, params, settle } = setup();
+        await settle();
+        params.next(convertToParamMap({ q: 'harbour' }));
+        fixture.detectChanges();
+        expect(route.query()).toBe('harbour');
+        route.clearQuery();
+        expect(navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({ queryParams: { q: null } })
+        );
+    });
+
+    it('shows placeholders only for a reload that takes a while', async () => {
+        jest.useFakeTimers();
+        try {
+            const { route, load, settle } = setup();
+            await settle();
+            let answer: (value: unknown) => void = () => undefined;
+            const first = await load.mock.results[0].value;
+            load.mockReturnValueOnce(
+                new Promise((resolve) => (answer = resolve))
+            );
+            route.day.set(1);
+            await settle();
+            expect(route.refreshing()).toBe(false);
+            jest.advanceTimersByTime(200);
+            expect(route.refreshing()).toBe(true);
+            answer(first);
+            await settle();
+            expect(route.refreshing()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });

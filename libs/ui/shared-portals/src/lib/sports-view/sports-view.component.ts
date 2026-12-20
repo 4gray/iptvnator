@@ -12,7 +12,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
@@ -80,6 +79,17 @@ export interface SportsListSection extends SportsSection {
 /** Sections that step aside until asked for: they are not what is on. */
 const FOLDABLE: readonly SportsSectionKind[] = ['past', 'none'];
 const DAYS = [-1, 0, 1] as const;
+/** Placeholder rows while a day loads: line widths, in percent. */
+const GHOSTS = [
+    { name: 62, meta: 44 },
+    { name: 78, meta: 52 },
+    { name: 55, meta: 38 },
+    { name: 70, meta: 58 },
+    { name: 48, meta: 40 },
+    { name: 66, meta: 34 },
+    { name: 74, meta: 50 },
+    { name: 58, meta: 46 },
+] as const;
 
 /**
  * The Sports lab screen: pick a day, find a match and start it on a channel
@@ -94,7 +104,6 @@ const DAYS = [-1, 0, 1] as const;
         MatDividerModule,
         MatIconModule,
         MatMenuModule,
-        MatProgressSpinnerModule,
         MatTooltipModule,
         SportsMatchDetailComponent,
         StateViewComponent,
@@ -109,7 +118,10 @@ export class SportsViewComponent {
 
     readonly state = input.required<SportsViewState>();
     readonly guide = input<SportsGuideResponse | null>(null);
-    /** A reload is running while the previous answer stays on screen. */
+    /**
+     * Another day, playlist or selection is loading. The list and the pane
+     * turn into placeholders: the previous answer is not what was asked for.
+     */
     readonly refreshing = input(false);
     readonly playlists = input<readonly SportsPlaylistChoice[]>([]);
     readonly playlistId = input('');
@@ -121,7 +133,12 @@ export class SportsViewComponent {
     /** Followed teams and leagues and pinned matches; the route stores them. */
     readonly follows = input<SportsFollows>(NO_SPORTS_FOLLOWS);
 
+    /** Team or channel, typed in the workspace header's search box. */
+    readonly query = input('');
+
     readonly followsChanged = output<SportsFollows>();
+    /** "Reset filters" also empties the search box, which the owner holds. */
+    readonly queryCleared = output<void>();
     readonly dayChanged = output<number>();
     readonly playlistChanged = output<string>();
     readonly selectionChanged = output<SportsSelection>();
@@ -131,12 +148,12 @@ export class SportsViewComponent {
     readonly settingsRequested = output<void>();
 
     readonly days = DAYS;
+    readonly ghosts = GHOSTS;
     readonly sportKey = sportsSportKey;
     readonly key = sportsKey;
     readonly dayKey = sportsDayKey;
 
     readonly sport = signal('');
-    readonly query = signal('');
     readonly liveOnly = signal(false);
     readonly league = signal('');
     readonly mineOnly = signal(false);
@@ -148,6 +165,10 @@ export class SportsViewComponent {
     /** Narrow screens show the list or the detail, not both. */
     readonly reading = signal(false);
 
+    /** What the body shows: placeholders also while a reload runs. */
+    readonly shown = computed<SportsViewState>(() =>
+        this.refreshing() && this.state() === 'ready' ? 'loading' : this.state()
+    );
     private readonly matches = computed(() => this.guide()?.matches ?? []);
     /** Matches that pass everything but the sport. */
     readonly scoped = computed(() =>
@@ -240,13 +261,7 @@ export class SportsViewComponent {
             ? Math.max(0, data.allCount - data.confirmedCount)
             : 0;
     });
-    readonly dayLabel = computed(() =>
-        new Intl.DateTimeFormat(this.locale(), {
-            weekday: 'short',
-            day: 'numeric',
-            month: 'long',
-        }).format(this.dayMs())
-    );
+    readonly dayLabel = computed(() => this.date(this.day()));
     private readonly clock = computed(
         () => new Intl.DateTimeFormat(this.locale(), SPORTS_CLOCK)
     );
@@ -319,6 +334,18 @@ export class SportsViewComponent {
               );
     }
 
+    /** `Sun, 20 December` for a day button; empty before the first answer. */
+    date(offset: number): string {
+        if (!this.dayMs()) return '';
+        const day = new Date(this.dayMs());
+        day.setDate(day.getDate() + offset - this.day());
+        return new Intl.DateTimeFormat(this.locale(), {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'long',
+        }).format(day);
+    }
+
     open(timing: SportsSectionKind): void {
         this.opened.update((list) => [...list, timing]);
     }
@@ -343,9 +370,9 @@ export class SportsViewComponent {
     resetFilters(): void {
         this.sport.set('');
         this.league.set('');
-        this.query.set('');
         this.liveOnly.set(false);
         this.mineOnly.set(false);
+        if (this.query()) this.queryCleared.emit();
     }
 
     private locale(): string {
