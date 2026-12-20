@@ -18,7 +18,6 @@ import {
 import {
     StalkerAuthApi,
     type StalkerAuthenticateOptions,
-    type StalkerAuthenticationResult,
     type StalkerHandshakeResponse,
     type StalkerPortalCredentials,
     type StalkerProfileResponse,
@@ -52,7 +51,6 @@ export type { StalkerEditFence };
 export type { StalkerPortalRepairDiscoveryFence };
 export type {
     StalkerAuthenticateOptions,
-    StalkerAuthenticationResult,
     StalkerHandshakeResponse,
     StalkerPortalCredentials,
     StalkerProfileResponse,
