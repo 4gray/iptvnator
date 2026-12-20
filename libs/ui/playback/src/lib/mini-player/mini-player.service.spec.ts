@@ -223,8 +223,13 @@ describe('MiniPlayerService', () => {
             undefined
         );
 
+        router.url = moviePage;
+        // A search on that page changes only its query: the second stays.
+        events.next(new NavigationStart(8, `${moviePage}?q=film`));
+        expect(service.returnPosition(url)).toBe(410);
+
         // Leaving that page ends it.
-        events.next(new NavigationStart(8, '/workspace/settings'));
+        events.next(new NavigationStart(9, '/workspace/settings'));
         expect(service.returnPosition(url)).toBeUndefined();
     });
 

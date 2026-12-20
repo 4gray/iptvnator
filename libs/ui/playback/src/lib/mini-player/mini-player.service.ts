@@ -119,7 +119,13 @@ export class MiniPlayerService {
                     state: currentHistoryState(),
                 };
                 this.offered = null;
-                if (!this.expanding) this.returned = null;
+                // Kept across the page's own query changes (a list search):
+                // losing it would rebuild the playback without its start.
+                if (
+                    !this.expanding &&
+                    pagePath(event.url) !== pagePath(this.router.url)
+                )
+                    this.returned = null;
                 // A resume request is only for the page it was made for.
                 if (
                     this.resumeAt() !== null &&
