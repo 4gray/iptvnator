@@ -53,6 +53,41 @@ describe('ArtPlayerVideoSession', () => {
         expect(ended).toHaveBeenCalledTimes(1);
     });
 
+    it('reports and resumes on a catch-up archive clock when one is given', () => {
+        const player = createPlayer();
+        const times: Array<{ currentTime: number }> = [];
+        const resumeAt = jest.fn();
+        const session = new ArtPlayerVideoSession({
+            player,
+            sourceUrl: 'https://example.test/archive.ts',
+            getStartTime: () => 120,
+            getDuration: () => 600,
+            timeline: () => ({
+                position: () => 300,
+                duration: () => 600,
+                seekTo: () => undefined,
+            }),
+            resumeAt,
+            persistSharedVolume: true,
+            emitPlaybackIssue: () => undefined,
+            emitTimeUpdate: (value) => times.push(value),
+            emitPlaybackEnded: () => undefined,
+        });
+        session.attach();
+
+        player.emit('ready');
+        const [seconds, seekElement] = resumeAt.mock.calls[0];
+        expect(seconds).toBe(120);
+        seekElement(7);
+        expect(player.seek).toBe(7);
+        player.currentTime = 5;
+        player.emit('video:timeupdate');
+        expect(times.at(-1)).toEqual(
+            expect.objectContaining({ currentTime: 300 })
+        );
+        session.destroy();
+    });
+
     it('persists shared-control volume without changing legacy storage behavior', () => {
         const sharedPlayer = createPlayer();
         const sharedSession = createSession(sharedPlayer, true);

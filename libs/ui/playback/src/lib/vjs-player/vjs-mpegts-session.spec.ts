@@ -299,6 +299,7 @@ describe('VjsMpegTsSession', () => {
         expect(engines[0].destroy).toHaveBeenCalled();
         // jsdom's element is paused, so the reopened stream stays paused.
         expect(engines[1].play).not.toHaveBeenCalled();
+        expect(video.autoplay).toBe(false);
         expect(session.timeline()?.position()).toBe(300);
 
         session.destroy();
