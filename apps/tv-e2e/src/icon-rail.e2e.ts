@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addSource, nav, start } from './helpers';
+import { addSource, backend, fillTvField, nav, start } from './helpers';
 
 const label = (name: string) => `nav [data-focus="nav:${name}"] .nav-label`;
 
@@ -47,4 +47,33 @@ test('the icon rail shows its labels only while the menu is in use', async ({
     await page.mouse.move(900, 900);
     await page.mouse.move(905, 905);
     await expect(page.locator(label('home'))).toHaveCSS('opacity', '0');
+    // The gap above Sources holds no button, so focus stays on the page; the
+    // labels still open under the cursor.
+    await poster.focus();
+    await page.mouse.move(60, 780);
+    await page.mouse.move(61, 784);
+    await expect(poster).toBeFocused();
+    await expect(page.locator(label('home'))).toHaveCSS('opacity', '1');
+});
+
+test('the icon rail stays under the phone setup dialog', async ({ page }) => {
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    await expect(page.locator('.connection-status')).toHaveText('Connected');
+    await nav(page, 'Settings');
+    await page
+        .getByRole('button', { name: 'Set up from phone', exact: true })
+        .click();
+    await expect(page.locator('.phone-modal-backdrop')).toBeVisible();
+    const home = await page
+        .locator('nav [data-focus="nav:home"]')
+        .boundingBox();
+    if (!home) throw new Error('No Home button');
+    expect(
+        await page.evaluate(
+            ([x, y]) => !!document.elementFromPoint(x, y)?.closest('aside'),
+            [home.x + home.width / 2, home.y + home.height / 2]
+        )
+    ).toBe(false);
 });

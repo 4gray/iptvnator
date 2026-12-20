@@ -137,7 +137,8 @@ small {
  */
 aside {
     position: absolute;
-    z-index: 30;
+    /* Above the page, below its modals (20 and up). */
+    z-index: 10;
     left: 0;
     top: 0;
     bottom: 0;
@@ -162,7 +163,8 @@ aside::before {
         rgba(11, 16, 24, 0) 100%
     );
 }
-aside:focus-within::before {
+aside:focus-within::before,
+.tv-pointer aside:hover::before {
     opacity: 1;
 }
 .wordmark {
@@ -192,7 +194,9 @@ aside:focus-within::before {
     transition: opacity 0.18s;
 }
 aside:focus-within .wordmark::after,
-aside:focus-within .nav-label {
+aside:focus-within .nav-label,
+.tv-pointer aside:hover .wordmark::after,
+.tv-pointer aside:hover .nav-label {
     opacity: 1;
 }
 nav {
@@ -230,7 +234,8 @@ nav button::before {
     background: inherit;
     pointer-events: none;
 }
-aside:focus-within nav button::before {
+aside:focus-within nav button::before,
+.tv-pointer aside:hover nav button::before {
     width: calc(var(--tv-rail-open) - 44px);
 }
 /* Sources and Settings sit apart, at the bottom of the rail. */
@@ -1216,7 +1221,8 @@ main.live-page {
         padding: 0 16px;
         border-radius: 26px;
     }
-    aside:focus-within nav button::before {
+    aside:focus-within nav button::before,
+    .tv-pointer aside:hover nav button::before {
         width: calc(var(--tv-rail-open) - 28px);
     }
     .nav-icon,
