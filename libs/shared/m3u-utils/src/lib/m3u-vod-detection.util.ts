@@ -53,6 +53,16 @@ const MOVIE_PATH_SEGMENTS = new Set(['movie', 'movies', 'vod']);
 const SERIES_PATH_SEGMENT = 'series';
 
 /**
+ * Xtream and Xtream-style proxies (e.g. Dispatcharr) address LIVE channels as
+ * `/live/<user>/<pass>/<id>[.ext]`. A `live` path segment is a decisive live
+ * signal that must win over a VOD container extension: a provider that serves
+ * a live channel as `…/live/<user>/<pass>/<id>.mp4` — or declares a container
+ * through a query such as `?format=mp4` — is still a live channel and must
+ * keep the EPG zone rather than being recognized as a movie (#2429).
+ */
+const LIVE_PATH_SEGMENT = 'live';
+
+/**
  * Episode markers in the entry name: "S01E01", "s1.e2", "1x02",
  * "Episode 5", "2 серия", "Season 3" (word list shared with the season
  * stripper in title-normalization). A marked entry is a series episode, not
@@ -113,9 +123,17 @@ export function isLikelyM3uVod(
         return false;
     }
 
+    const segments = pathSegmentsOf(url);
+    // A live path wins over any VOD container extension, so an Xtream-style
+    // live channel served as `…/live/<user>/<pass>/<id>.mp4` keeps the EPG
+    // zone instead of being enriched as a movie (#2429).
+    if (segments.includes(LIVE_PATH_SEGMENT)) {
+        return false;
+    }
+
     return (
         VOD_CONTAINER_EXTENSIONS.has(getPlaybackMediaExtensionFromUrl(url)) ||
-        pathSegmentsOf(url).some(
+        segments.some(
             (segment) =>
                 MOVIE_PATH_SEGMENTS.has(segment) ||
                 segment === SERIES_PATH_SEGMENT

@@ -48,6 +48,22 @@ describe('isLikelyM3uVod', () => {
         expect(isLikelyM3uVod(movie(url, 'Show S01E02'))).toBe(false);
     });
 
+    it.each([
+        'http://host/live/user/pass/1234.mp4',
+        'http://host/live/user/pass/1234?format=mp4',
+        'http://host/live/user/pass/1234?ext=mkv',
+        'http://host/live/user/pass/1234.mkv',
+        'http://host/live/1234.webm',
+    ])('treats an Xtream-style live path %s as live, not VOD (#2429)', (url) => {
+        expect(isLikelyM3uVod(movie(url))).toBe(false);
+    });
+
+    it('still recognizes a genuine /movie/ path with a VOD extension (#2429)', () => {
+        expect(isLikelyM3uVod(movie('http://host/movie/user/pass/1234.mp4'))).toBe(
+            true
+        );
+    });
+
     it('excludes radio and missing channels', () => {
         expect(
             isLikelyM3uVod(movie('http://host/file.mp4', 'Radio', 'true'))
