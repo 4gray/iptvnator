@@ -53,6 +53,8 @@ export class FieldComponent {
     readonly hint = input<string | null | undefined>();
     /** Shown instead of the hint while the control shows its error. */
     readonly error = input<string | null | undefined>();
+    /** `data-test-id` of the error message, for E2E specs that read it. */
+    readonly errorTestId = input<string | null>(null);
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly control = contentChild(FieldControlDirective);

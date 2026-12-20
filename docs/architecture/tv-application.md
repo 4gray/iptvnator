@@ -1280,21 +1280,28 @@ channel titles. Styles use these tokens instead of literal sizes. Windows
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
-`apps/tv/src/focus.css` loads last and owns the three state signals:
+`apps/tv/src/focus.css` loads last and owns the three state signals. None of
+them is a line: no focus ring and no side or bottom bar.
 
-- Focus is the only use of the mint ring (5px outline, 5px offset). Action
-  buttons also take a mint fill; cards scale to 1.06; list rows and grid cells
-  use an inset ring on their own fill.
-- Selected (current nav item, settings category, tab, category, day) is a mint
-  bar, never a ring.
+- Focus is one light plate (`--tv-focus-bg` with `--tv-on-focus` text) on
+  buttons, fields, list rows and guide cells. Artwork cards scale to 1.08 and
+  the other cards of the same rail or grid dim to 50%. A checkbox lights its
+  whole row; scrollable text lifts one tone and lights its scrollbar thumb; the
+  seek bar grows.
+- Selected (current nav item, settings category, tab, category, day) is the
+  tonal `--tv-selected` fill.
 - On toggles (`.tv-toggle`, such as Saved) show a filled glyph and no border.
-  Primary buttons are light at rest, so mint never suggests a second focus.
+  Primary buttons are the heavier tonal fill at rest, so nothing but focus is
+  light.
+
+A pointer (mouse, air mouse, Magic Remote) moves the same focus to the button
+under it. Moving it sets `.tv-pointer` on the root element, which reveals the
+pointer-only rail arrows; the next arrow key removes it.
 
 Empty Favorites tabs are disabled: dimmed to 40% and skipped by spatial
 navigation. Chromium 68 constraints apply: no flex `gap`, no
-`backdrop-filter`, transitions only on `transform` and `opacity`, and outlines
-rather than large shadows. Chromium 68 draws outlines as rectangles around
-rounded controls.
+`backdrop-filter`, transitions only on `transform` and `opacity`, and no
+blurred shadows for focus.
 
 ## Media feasibility is a separate gate
 

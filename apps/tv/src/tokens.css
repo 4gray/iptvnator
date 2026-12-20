@@ -2,7 +2,7 @@
  * TV design tokens for a 1920×1080 canvas viewed from about three metres.
  * Type: nothing below 22px; serif only for content and channel titles.
  * Spacing: 8px base, 64×48 safe area, one left content edge.
- * Colour: mint marks focus and progress only (see focus.css).
+ * Colour: focus is a light plate; mint marks the brand and progress (see focus.css).
  */
 :root {
     /* Colour */
@@ -17,7 +17,10 @@
     --tv-live: #e5484d;
     --tv-line: #2a3832;
     --tv-scroll-thumb: #526b5c;
-    --app-focus-ring-color: var(--tv-accent);
+    --tv-selected: #34463f;
+    --tv-focus-bg: #eef3f1;
+    --tv-on-focus: #0b0f0e;
+    --tv-on-focus-muted: #3b4944;
 
     /* Type families */
     --tv-font-sans: 'Trebuchet MS', sans-serif;
@@ -52,11 +55,9 @@
     --tv-list-row: 96px;
 
     /* Focus */
-    --tv-focus-width: 5px;
-    --tv-focus-offset: 5px;
     --tv-focus-reach: 10px;
-    --tv-focus-scale: 1.06;
-    --tv-selected-bar: 5px;
+    --tv-focus-scale: 1.08;
+    --tv-unfocused-opacity: 0.5;
 }
 
 /*
@@ -78,7 +79,5 @@
         --tv-list-row: 72px;
         --tv-row-gap: 40px;
         --tv-card-gap: 24px;
-        --tv-focus-width: 3px;
-        --tv-focus-offset: 4px;
     }
 }

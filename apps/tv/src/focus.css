@@ -1,11 +1,12 @@
 /*
  * One focus language. Loaded last so it wins over component styles.
+ * No rings and no side bars anywhere: a line is never the signal.
  *
- * - Focus: the mint ring, used for nothing else. Action buttons also take a
- *   mint fill; cards scale to 1.06 (transform only); list rows and dense grid
- *   cells keep their fill and show the ring.
- * - Selected (active nav item, tab, season, category, day): a mint bar.
- * - On (Saved, favourite): a filled icon, never a border.
+ * - Focus: one light plate on the screen. Buttons, list rows and dense grid
+ *   cells take the plate fill with dark text; artwork cards scale (transform
+ *   only) while their neighbours dim. No shadows: Chromium 68 paints them slowly.
+ * - Selected (active nav item, tab, season, category, day): a quiet tonal fill.
+ * - On (Saved, favourite): a filled icon.
  * - Empty, unavailable choices: 40% and not focusable (disabled).
  */
 button:focus,
@@ -13,13 +14,24 @@ input:focus,
 select:focus,
 summary:focus,
 [data-tv-scroll]:focus {
-    outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
-    outline-offset: var(--tv-focus-offset);
+    outline: none;
 }
 button:focus,
-button.primary:focus {
-    background: var(--tv-accent);
-    color: var(--tv-on-accent);
+button.primary:focus,
+.live-overlay .channel-pane-header button:focus,
+summary:focus,
+select:focus,
+input:focus {
+    background: var(--tv-focus-bg);
+    border-color: transparent;
+    color: var(--tv-on-focus);
+    box-shadow: none;
+}
+input:focus {
+    caret-color: var(--tv-on-focus);
+}
+input:focus::placeholder {
+    color: var(--tv-on-focus-muted);
 }
 button:focus .muted,
 button:focus small,
@@ -27,34 +39,97 @@ button:focus span {
     color: inherit;
 }
 
-/* Selected: a mint bar, never a ring. */
+/* A checkbox is too small to carry the plate: its row does. */
+.check:focus-within {
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
+    border-radius: var(--tv-control-radius);
+    box-shadow: 0 0 0 12px var(--tv-focus-bg);
+}
+input[type='checkbox']:focus {
+    box-shadow: none;
+}
+
+/* The seek bar grows instead of filling. */
+input[type='range'] {
+    -webkit-appearance: none;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+input[type='range']::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 7px;
+    background: rgba(238, 243, 241, 0.28);
+}
+input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--tv-focus-bg);
+}
+input[type='range']:focus {
+    background: transparent;
+    box-shadow: none;
+}
+input[type='range']:focus::-webkit-slider-runnable-track {
+    height: 14px;
+    background: rgba(238, 243, 241, 0.42);
+}
+input[type='range']:focus::-webkit-slider-thumb {
+    width: 36px;
+    height: 36px;
+    margin-top: -11px;
+}
+
+/* Scrollable text is not a control: it lifts one tone and its thumb lights up. */
+[data-tv-scroll]:focus,
+.settings-workspace > [role='tabpanel']:focus {
+    outline: none;
+    background: var(--tv-selected);
+    color: var(--tv-text);
+    box-shadow: none;
+}
+[data-tv-scroll]:focus::-webkit-scrollbar-thumb,
+.settings-workspace > [role='tabpanel']:focus::-webkit-scrollbar-thumb {
+    background: var(--tv-focus-bg);
+}
+
+/* Selected: a tonal fill, never a line. */
 button[aria-pressed='true'],
 nav button[aria-current='page'],
 .settings-categories [aria-selected='true'],
 .tv-picker-options [aria-selected='true'] {
     border-color: transparent;
+    background: var(--tv-selected);
     color: var(--tv-text);
-    box-shadow: inset var(--tv-selected-bar) 0 0 var(--tv-accent);
 }
-.favorite-types button[aria-pressed='true'],
-.filters button[aria-pressed='true'],
-.programme-guide-days button[aria-pressed='true'] {
-    box-shadow: inset 0 -5px 0 var(--tv-accent);
+.favorite-types button,
+.filters button,
+.programme-guide-days button {
+    color: var(--tv-muted);
 }
 
-/* A focused choice is a focused button first: mint fill, dark text. */
-nav button:focus,
+/* A focused choice is a focused button first. */
 .favorite-types button:focus,
 .filters button:focus,
 .programme-guide-days button:focus,
-button.tv-toggle:focus {
-    background: var(--tv-accent);
-    color: var(--tv-on-accent);
+button[aria-pressed='true']:focus,
+nav button[aria-current='page']:focus,
+.settings-categories [aria-selected='true']:focus,
+.tv-picker-options [aria-selected='true']:focus {
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
 }
 
 /* On: the filled glyph carries the state. */
 button.tv-toggle[aria-pressed='true'] {
-    box-shadow: none;
+    background: var(--tv-control);
+}
+button.tv-toggle[aria-pressed='true']:focus {
+    background: var(--tv-focus-bg);
 }
 
 /* Empty choices are dimmed and skipped by spatial navigation. */
@@ -62,48 +137,45 @@ button:disabled {
     opacity: 0.4;
 }
 
-/* List rows: ring on the row's own fill, inset so neighbours are not covered. */
+/* List rows and guide cells own a state fill (playing, on air): focus wins. */
 .channel:focus,
+.live-overlay .channel.is-playing:focus,
 .live-category:focus,
-.settings-categories button:focus,
-.tv-picker-options button:focus,
 .programme-guide-row:focus,
 .grid-channel:focus,
 .grid-program:focus,
 .grid-empty:focus {
-    background: var(--tv-control);
-    color: var(--tv-text);
-    outline-offset: -5px;
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
 }
 .channel:focus small,
+.channel:focus .channel-number,
 .live-category:focus > span,
+.settings-categories button:focus small,
+.grid-channel.is-playing:focus small,
 .grid-channel:focus small,
 .grid-program:focus time,
 .programme-guide-row:focus time {
-    color: var(--tv-muted);
+    color: var(--tv-on-focus-muted);
 }
 
-/* Cards: ring and scale on the artwork, no fill. */
+/* Cards: the artwork lifts and the rest of its row or grid dims. */
 .poster-card,
 .resume-card,
 .person-chip,
 .episode,
 .channel-card {
-    transition: transform 0.15s ease-out;
+    transition:
+        transform 0.15s ease-out,
+        opacity 0.15s ease-out;
 }
 .poster-card:focus,
 .resume-card:focus,
 .person-chip:focus,
 .episode:focus {
-    outline: none;
     background: transparent;
     color: var(--tv-text);
-}
-.poster-card:focus .poster-art,
-.resume-card:focus .poster-art,
-.episode:focus .episode-frame {
-    outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
-    outline-offset: var(--tv-focus-offset);
+    box-shadow: none;
 }
 .poster-card:focus,
 .resume-card:focus,
@@ -113,11 +185,22 @@ button:disabled {
     transform: scale(var(--tv-focus-scale));
 }
 .person-chip:focus .person-avatar {
-    outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
-    outline-offset: var(--tv-focus-offset);
+    background: var(--tv-focus-bg);
+    color: var(--tv-on-focus);
 }
-.channel-card:focus {
-    background: var(--tv-control);
+.rail:focus-within > .poster-card:not(:focus),
+.rail:focus-within > .channel-card:not(:focus),
+.rail:focus-within > .person-chip:not(:focus),
+.people-list:focus-within .person-chip:not(:focus),
+.station-grid:focus-within .channel-card:not(:focus),
+.rail:focus-within > .resume-entry:not(:focus-within),
+.episode-rail:focus-within > .episode:not(:focus),
+.poster-grid:focus-within .poster-card:not(:focus) {
+    opacity: var(--tv-unfocused-opacity);
+}
+.poster-card:focus strong,
+.resume-card:focus strong,
+.person-chip:focus strong {
     color: var(--tv-text);
 }
 .episode:focus .episode-meta {
@@ -129,4 +212,19 @@ button:disabled {
 .resume-card:focus .resume-date,
 .person-chip:focus small {
     color: var(--tv-muted);
+}
+
+/*
+ * Pointer-only rail arrows show once the pointer has moved and hide again on
+ * the next remote key. Opacity keeps them hit-testable for the first move.
+ */
+.rail-arrow,
+.rail-arrow:disabled {
+    opacity: 0;
+}
+.tv-pointer .rail-arrow {
+    opacity: 1;
+}
+.tv-pointer .rail-arrow:disabled {
+    opacity: 0.4;
 }

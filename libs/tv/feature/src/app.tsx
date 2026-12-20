@@ -21,7 +21,7 @@ import { Home, CatalogScreen } from './screens';
 import { Detail } from './detail';
 import { useDetailSeason } from './use-detail-season';
 import { Live } from './live';
-import { Backdrop, TvIcon } from '@iptvnator/tv/ui';
+import { Backdrop, pointerMoved, TvIcon } from '@iptvnator/tv/ui';
 import { useMetadata } from './use-metadata';
 import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
@@ -131,19 +131,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
         tv.navigate('sources');
     };
     return (
-        <div
-            class={`tv-app ${tv.data.layout}`}
-            onMouseMove={(event) => {
-                if (!event.movementX && !event.movementY) return;
-                const button = (event.target as HTMLElement).closest('button');
-                if (
-                    button &&
-                    !button.hasAttribute('data-tv-pointer-only') &&
-                    button !== document.activeElement
-                )
-                    button.focus({ preventScroll: true });
-            }}
-        >
+        <div class={`tv-app ${tv.data.layout}`} onMouseMove={pointerMoved}>
             {!tv.storageReady ? (
                 <section
                     class="source-form storage-recovery"

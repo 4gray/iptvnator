@@ -95,6 +95,22 @@
         margin-inline-start: var(--app-space-1);
     }
 
+    // A decorative icon before the control (a search field's magnifier),
+    // where the control's own start padding would leave a wide gap.
+    > .mat-icon[appFieldPrefix] {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        margin-inline-start: var(--app-space-2-5);
+        color: var(--app-muted-color);
+        font-size: 18px;
+        line-height: 18px;
+    }
+
+    > .mat-icon[appFieldPrefix] + .app-field__control {
+        padding-inline-start: var(--app-space-1);
+    }
+
     // A suffix action: icon (password reveal, clear) or a short text
     // button (Browse), both square-cornered ghosts inside the box. The
     // `.app-field` prefix outranks page-wide button sizes such as the
@@ -170,8 +186,8 @@
     border-color: var(--app-danger-text);
 }
 
-// A disabled control dims its label and box; the hint keeps full contrast,
-// since it often explains why the field is disabled.
+// A disabled field dims its label and box only: a message under it (the
+// PIN cooldown) still has to be read, at its full contrast.
 .app-field:has(.app-field__control:disabled) {
     > .app-field__label,
     > .app-field__box {
@@ -215,6 +231,15 @@
         -webkit-text-fill-color: var(--app-heading-color);
         transition: background-color 600000s 0s;
     }
+}
+
+// A PIN or other short code: larger centred digits, spaced so masked dots
+// stay countable.
+.app-field--pin .app-field__control {
+    font-size: var(--app-text-xl);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.3em;
+    text-align: center;
 }
 
 // About four lines before it grows; the user drags it taller.

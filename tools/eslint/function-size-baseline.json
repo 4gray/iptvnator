@@ -1039,7 +1039,7 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [277]
+            "Function 'TvApp'": [265]
         }
     },
     "libs/tv/feature/src/detail.tsx": {

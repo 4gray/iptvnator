@@ -48,10 +48,9 @@ button:hover {
 button:disabled {
     cursor: default;
 }
-/* Primary stays prominent without mint: mint is reserved for focus. */
+/* Primary is the heavier tonal button; only focus takes the light plate. */
 button.primary {
-    background: var(--tv-text);
-    color: var(--tv-bg);
+    background: var(--tv-control-hover);
     font-weight: 700;
 }
 input,

@@ -20,22 +20,31 @@ describe('AutoImportComponent', () => {
         component = fixture.componentInstance;
     });
 
+    it('labels the paste textarea from above, without a Material form field', () => {
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const textarea = root.querySelector<HTMLTextAreaElement>(
+            'textarea.app-field__control'
+        );
+
+        expect(root.querySelector('mat-form-field')).toBeNull();
+        expect(
+            root.querySelector(`label[for="${textarea?.id}"]`)?.textContent
+        ).toContain('HOME.AUTO_DETECT.LABEL');
+        expect(textarea?.rows).toBe(6);
+    });
+
     it('computes candidates from the pasted text', () => {
         fixture.detectChanges();
 
-        component.textControl.setValue(
-            'https://lists.example.com/main.m3u'
-        );
+        component.textControl.setValue('https://lists.example.com/main.m3u');
 
         expect(component.candidates()).toHaveLength(1);
         expect(component.candidates()[0].kind).toBe('m3u-url');
     });
 
     it('restores the dialog-held text so a method switch does not lose the paste', () => {
-        fixture.componentRef.setInput(
-            'initialText',
-            'MAC: 00:1A:79:12:34:56'
-        );
+        fixture.componentRef.setInput('initialText', 'MAC: 00:1A:79:12:34:56');
 
         fixture.detectChanges();
 

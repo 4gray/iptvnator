@@ -18,7 +18,6 @@ import {
     MatDialogState,
 } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import {
     FavoriteChannelFoldersService,
@@ -28,6 +27,10 @@ import {
     DialogFooterDirective,
     DialogShellComponent,
 } from '@iptvnator/ui/dialog';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { FavoriteFolderDialogData } from './favorite-folder-dialogs.service';
@@ -47,9 +50,10 @@ type Destination = string | typeof NEW_FOLDER | typeof WITHOUT_FOLDER;
     imports: [
         DialogFooterDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
         MatFormFieldModule,
-        MatInputModule,
         MatSelectModule,
         ReactiveFormsModule,
         TranslatePipe,
@@ -58,11 +62,10 @@ type Destination = string | typeof NEW_FOLDER | typeof WITHOUT_FOLDER;
     host: { '(window:iptvnator-profile-switched)': 'closeForProfileSwitch()' },
     templateUrl: './favorite-folder-dialog.component.html',
     styles: `
-        :host,
-        mat-form-field {
+        :host {
             display: block;
         }
-        mat-form-field + mat-form-field {
+        app-field + app-field {
             margin-block-start: var(--app-space-3);
         }
         p {

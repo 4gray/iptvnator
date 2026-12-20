@@ -10,17 +10,23 @@ import {
     ReactiveFormsModule,
     Validators,
 } from '@angular/forms';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 @Component({
     selector: 'app-text-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './text-import.component.html',
     styleUrls: ['./text-import.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatInputModule, ReactiveFormsModule, TranslatePipe],
+    imports: [
+        FieldComponent,
+        FieldControlDirective,
+        ReactiveFormsModule,
+        TranslatePipe,
+    ],
 })
 export class TextImportComponent {
     @Output() textAdded = new EventEmitter<string>();

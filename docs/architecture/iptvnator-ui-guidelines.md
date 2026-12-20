@@ -1855,8 +1855,9 @@ vocabulary, so a field reads the same wherever it appears:
   `[type]="toggle.inputType()"`; the button keeps one translated label
   ("Show password", `HOME.SHOW_PASSWORD`) and exposes its state through
   `aria-pressed`, as an ARIA toggle button does.
-- **URLs.** A URL field has a neutral `mat-hint` where the format is not
-  obvious, and its own `mat-error`. Never borrow another field's message.
+- **URLs.** A URL field has a neutral hint where the format is not
+  obvious, and its own error (`app-field`'s `hint` and `error`). Never
+  borrow another field's message.
 - **Feedback.** While the dialog stays open, a check or refusal is shown
   inline under the URL field in a `role="status"` paragraph. The message is
   translated in the template and cleared by any edit. Use a snackbar only for
@@ -1866,17 +1867,20 @@ vocabulary, so a field reads the same wherever it appears:
 ### Compact field
 
 The maintainer chose `app-field` over a denser `mat-form-field` (December
-2026). It is in use on the Xtream form of the Add source dialog and on
-every Settings section and Settings dialog; new text inputs and textareas
-use it, and the other forms move to it one surface at a time. Until a form
-moves it keeps `mat-form-field`.
+2026). Every text input and textarea in the app uses it: the source
+dialogs, every Settings section and Settings dialog, the favorites dialogs,
+EPG mapping, TMDB match, both PIN dialogs and the server sign-in page. A
+`mat-form-field` remains only around a `mat-select`.
 
 - `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
   (`@iptvnator/ui/components/form-field`). `formControlName`,
   `[formControl]` and `ngModel` bind the native element directly; there is
-  no ControlValueAccessor. Inputs: `label`, `hint`, `error`. Slots:
-  `appFieldPrefix` and `appFieldSuffix` inside the box (the password toggle
-  as a `mat-icon-button`, a Browse `mat-button`).
+  no ControlValueAccessor. Inputs: `label`, `hint`, `error`, and
+  `errorTestId` (a `data-test-id` on the error message, for E2E specs that
+  read it). Slots: `appFieldPrefix` and `appFieldSuffix` inside the box (the
+  password toggle as a `mat-icon-button`, a Browse `mat-button`, a loading
+  spinner; a decorative `mat-icon` prefix such as a search magnifier is drawn
+  at 18px in the muted colour).
 - The label sits above a 36px box (44px with 16px text on a coarse
   pointer, so iOS does not zoom); a textarea starts at about four lines and
   resizes vertically. Hint or error sit 4px under the box.
@@ -1886,6 +1890,12 @@ moves it keeps `mat-form-field`.
   region for the message. The error shows when the injected Material
   `ErrorStateMatcher` says so, as in `mat-form-field`: by default invalid
   and touched, or its form submitted; Settings provides a per-field policy.
+  As with `matInput`, `[errorStateMatcher]` on the control overrides it for
+  that control, where the error comes from a save or a refused PIN rather
+  than a validator (the favorites name dialogs, the parental-lock PIN, the
+  Settings profile dialog).
+  A disabled control dims the label and box only; its hint or error keeps
+  full contrast (the PIN cooldown message is read while the input is off).
 - No fill; the boundary is `--app-muted-color` at 78%, which
   `m3-theme.spec.ts` holds at 3:1 on dialog, card and content surfaces in
   every preset. Focus rings the box with `--app-focus-ring`.
@@ -1896,14 +1906,30 @@ moves it keeps `mat-form-field`.
   to its select, text field or full-width textarea, or a repeated list row
   such as an EPG source URL. The hidden label repeats the row title's text,
   so voice control finds the field by what the screen shows; extra
-  guidance, such as the port range, goes in the hint. Settings row
-  controls set `class="settings-select"` (220px) or `settings-text-field`
-  (280px) on the `app-field`; Settings dialogs keep visible labels.
-- `[errorStateMatcher]` on the control sets a policy for that field alone,
-  as on `matInput`: the profile dialog shows a field's error only once Save
-  refused it.
+  guidance, such as the port range, goes in the hint. A second control in a
+  row keeps its label visible. Settings row controls set
+  `class="settings-select"` (220px) or `settings-text-field` (280px) on the
+  `app-field`; Settings dialogs keep visible labels.
+- A placeholder is never the label. Use one for a format example (EPG URL,
+  player arguments) or to say what an empty value does (an mpv path reads
+  "Detected automatically"); leave it out where it would only repeat the
+  label.
+- A PIN or other short numeric code adds `class="app-field--pin"`: larger,
+  centred digits with wide letter spacing, so masked dots stay countable.
+  The input keeps its own `type="password"`, `inputmode="numeric"`,
+  `maxlength` and `autocomplete`.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
+
+`pnpm run ui:text-fields:validate` (CI) is a ratchet on the
+`mat-form-field`s left in runtime templates that wrap no `mat-select`. Each
+file may keep at most its count in `tools/nx/text-form-fields-baseline.json`;
+a new file or a higher count fails. Counts only go down: a migration that
+leaves an entry above the file's count fails too, until
+`pnpm run ui:text-fields:update` lowers (or drops) it in the same change.
+CI also compares the baseline with the pull request's base, so an entry
+cannot be raised or added. The baseline has been empty since the Settings
+migration, so any new Material text field fails.
 
 ## Translated Text
 
@@ -2004,9 +2030,8 @@ button. There is no illustration, glow or gradient, and the entrance is a
   reasons).
 
 The first-run welcome (`app-empty-state`, `welcome-dashboard` and
-`welcome-sources`, UI-70) is built on the same view: the IPTVnator glyph,
-one "Add source" action, a secondary action per source type and, on the
-dashboard, the feature list; flat token surfaces in every theme.
+`welcome-sources`, UI-70) is the one empty state that is not this view: it
+is a Standby Screen (below).
 
 `pnpm run ui:states:validate` (CI) counts the bespoke empty blocks left in
 templates, outermost elements whose static class names an `empty` or
@@ -2015,13 +2040,48 @@ each remaining file records why it stays bespoke. Counts only go down
 (`pnpm run ui:states:update` lowers them). Classes on `app-state-view` are
 hooks and do not count.
 
+### Standby Screen
+
+An app with no source yet is not an empty list either: nothing is on air.
+The first-run welcome renders `app-standby-view` (`@iptvnator/ui/state`),
+the second exception to the no-illustration rule: the mascot stands in the
+lower right corner, signal waves leave its antennas, and a block on the
+left carries a plate, the heading, one description and the host's content.
+It is the calm sibling of the Source Signal Screen: no static, nothing
+broken.
+
+- The screen lives in the app theme. The glow, the test-card grid, the
+  waves and the lamp take `--app-selection-color`; the copy takes the
+  heading and body ink; surfaces are fills, never outlines. The mascot is a
+  picture and keeps its own teal in every theme.
+- One drawing per screen (`StandbyMascot`): `welcome` waves an open palm on
+  the dashboard, `sources` holds an antenna plug on Sources. Each is a
+  square WebP under `assets/images/mascot/`, standing on its bottom edge;
+  the points the waves and wires use are recorded beside it in
+  `standby-art.ts`.
+- Dashboard: the block sits on the bottom edge with the accent "Add source"
+  action, one secondary action per source type and the feature list.
+  Sources: the block is centred, with one filled card per source type; the
+  page has no other heading, so the screen's is the `<h1>`.
+- A projected card marked `data-standby-wire` gets a dotted signal wire to
+  the plug of the drawing; the wire of the hovered or focused card lights
+  up. Wires are measured from the layout and redrawn on resize, and are not
+  drawn when a card reaches within 72px of the plug.
+- Motion is the waves (one ring crosses in 14 s), the wires and the lamp.
+  All three move in steps, about 24 repaints a second, pause while the
+  document is hidden and stop under reduced motion, where the rings rest as
+  still circles.
+- The mascot, waves and wires show only where the pane is wider than 900px
+  and the window taller than the `compact` height step; below that the
+  screen is the block alone, and it scrolls.
+
 ### Source Signal Screen
 
 A source whose server fails is not an empty list: the whole catalog is gone.
 `app-playlist-error-view` with a `signal` renders `app-source-signal-view`
 (`@iptvnator/portal/shared/ui`), the one exception to the no-illustration
-rule above: the content area becomes a broken TV picture, the mascot points
-back at the picture, and a lower-third block carries the
+rule above: the content area becomes a broken TV picture, the mascot stands
+by with a spanner, and a lower-third block carries the
 copy. One look per cause, so the reason reads before the text:
 
 | Cause (Xtream block reason)      | `signal`       | Picture                | Plate        |
@@ -2511,9 +2571,9 @@ the source with Enter, and deletes and undoes a source keyboard-only.
 
 ### Sources page and playlist switcher
 
-The empty Sources page centers its welcome content when the cards fit. On
-shorter screens the welcome content grows, and the Sources pane owns scrolling
-from the heading to the last source action.
+The empty Sources page is a Standby Screen that fills the pane and centers
+its block when the cards fit. On shorter screens the block grows, and the
+heading through the last source action stay reachable by scrolling.
 
 One `app-source-row` serves both lists: `size="regular"` on the Sources page
 (56px, 36px tile, hover actions Refresh, Edit and ⋯; a failing row keeps
