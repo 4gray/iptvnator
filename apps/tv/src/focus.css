@@ -60,7 +60,7 @@ input[type='range'] {
 input[type='range']::-webkit-slider-runnable-track {
     height: 8px;
     border-radius: 7px;
-    background: rgba(242, 245, 250, 0.28);
+    background: rgba(var(--tv-focus-rgb), 0.28);
 }
 input[type='range']::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -76,7 +76,7 @@ input[type='range']:focus {
 }
 input[type='range']:focus::-webkit-slider-runnable-track {
     height: 14px;
-    background: rgba(242, 245, 250, 0.42);
+    background: rgba(var(--tv-focus-rgb), 0.42);
 }
 input[type='range']:focus::-webkit-slider-thumb {
     width: 36px;

@@ -426,6 +426,11 @@ for (const [width, height] of [
         await chooseTv(page, 'Home composition', 'shelf');
         await expect(layout).toHaveAttribute('data-value', 'shelf');
         await expect(layout).toBeFocused();
+        // Theme sits between the composition and Save.
+        await page.keyboard.press('ArrowDown');
+        await expect(
+            page.getByRole('combobox', { name: 'Theme', exact: true })
+        ).toBeFocused();
         await page.keyboard.press('ArrowRight');
         await expect(
             page.getByRole('button', { name: 'Save settings', exact: true })
@@ -582,8 +587,8 @@ test('the header carries phone setup and a panel starts without a divider', asyn
         'border-top-left-radius',
         '24px'
     );
-    await expect(form.locator('.tv-select')).toContainText('Cinema');
-    await expect(form.locator('.tv-select')).not.toContainText('·');
+    await expect(form.locator('.tv-select').first()).toContainText('Cinema');
+    await expect(form.locator('.tv-select').first()).not.toContainText('·');
 
     const first = page.getByRole('tab', { name: 'Connection', exact: false });
     await first.focus();
