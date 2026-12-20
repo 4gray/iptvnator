@@ -1,5 +1,6 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { isPortalAccountPlaylist } from '@iptvnator/shared/interfaces';
+import { favoriteIcon } from '@iptvnator/ui/components/app-icons';
 import {
     buildCollectionViewState,
     COLLECTION_VIEW_STATE_KEY,
@@ -142,17 +143,13 @@ export function buildDashboardRecentLiveActions(options: {
     }
 
     actions.push(
-        options.isFavorite
-            ? {
-                  id: 'toggle-favorite',
-                  icon: 'favorite',
-                  labelKey: 'CHANNELS.REMOVE_FAVORITE',
-              }
-            : {
-                  id: 'toggle-favorite',
-                  icon: 'favorite_border',
-                  labelKey: 'CHANNELS.ADD_FAVORITE',
-              },
+        {
+            id: 'toggle-favorite',
+            icon: favoriteIcon(options.isFavorite),
+            labelKey: options.isFavorite
+                ? 'CHANNELS.REMOVE_FAVORITE'
+                : 'CHANNELS.ADD_FAVORITE',
+        },
         {
             id: 'remove-from-history',
             icon: 'delete',
