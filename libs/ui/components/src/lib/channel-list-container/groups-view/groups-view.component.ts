@@ -80,6 +80,12 @@ const COMPACT_GROUPS_NAV_WIDTH = 148;
 /** The groups rail's default width; see `navDefaultWidth`. */
 const GROUPS_NAV_DEFAULT_WIDTH = 232;
 const GROUPS_NAV_STORAGE_KEY = 'm3u-groups-nav-width';
+/**
+ * The width the sidebar gave up when the rail folded, so unfolding restores
+ * the sidebar exactly: the rail can render narrower than its saved width
+ * (its CSS cap keeps 160px for the channel pane).
+ */
+const GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY = 'm3u-groups-nav-folded-width';
 
 /** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
 function groupedChannelEntries(
@@ -653,6 +659,14 @@ export class GroupsViewComponent {
         );
         this.liveSidebarState.hideCategories('m3u');
         this.resizeSidebarBy(-navWidth);
+        try {
+            localStorage.setItem(
+                GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY,
+                String(Math.round(navWidth))
+            );
+        } catch {
+            // Storage unavailable: unfolding falls back to the saved width.
+        }
         afterNextFrame(() =>
             (
                 this.showGroupsButton()?.nativeElement as
@@ -664,7 +678,7 @@ export class GroupsViewComponent {
     showGroupsRail(): void {
         this.closeGroupsPopover(false);
         this.liveSidebarState.showCategories('m3u');
-        this.resizeSidebarBy(this.storedNavWidth());
+        this.resizeSidebarBy(this.unfoldNavWidth());
         afterNextFrame(() =>
             (this.hostEl.nativeElement as HTMLElement)
                 .querySelector<HTMLElement>('.groups-nav-action--hide')
@@ -726,9 +740,20 @@ export class GroupsViewComponent {
         this.sidebarWidthRequestEnded.emit(Math.round(current + delta));
     }
 
-    /** The rail's width as the resize directive will restore it. */
-    private storedNavWidth(): number {
+    /**
+     * The width to give back on unfold: what the fold took, else the rail's
+     * width as the resize directive will restore it.
+     */
+    private unfoldNavWidth(): number {
         try {
+            const folded = Number.parseInt(
+                localStorage.getItem(GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY) ?? '',
+                10
+            );
+            localStorage.removeItem(GROUPS_NAV_FOLDED_WIDTH_STORAGE_KEY);
+            if (Number.isFinite(folded) && folded > 0) {
+                return folded;
+            }
             const stored = Number.parseInt(
                 localStorage.getItem(GROUPS_NAV_STORAGE_KEY) ?? '',
                 10

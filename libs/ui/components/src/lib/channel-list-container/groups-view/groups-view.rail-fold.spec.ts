@@ -77,6 +77,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
         fixture.destroy();
         localStorage.removeItem(M3U_SIDEBAR_STATE_STORAGE_KEY);
         localStorage.removeItem(GROUPS_NAV_WIDTH_STORAGE_KEY);
+        localStorage.removeItem('m3u-groups-nav-folded-width');
     });
 
     const query = (selector: string) =>
@@ -146,7 +147,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
         expect(document.querySelector('.groups-popover')).toBeNull();
     });
 
-    it('brings the rail back at its saved width from the popover footer', () => {
+    it('gives back exactly the width the fold took, from the popover footer', () => {
         const committed = jest.fn();
         stubRailWidth(232);
         query('[data-test-id="m3u-hide-groups"]')?.click();
@@ -167,7 +168,9 @@ describe('GroupsViewComponent folding the groups rail', () => {
         expect(query('.groups-nav-panel')).not.toBeNull();
         expect(query('[data-test-id="m3u-group-dropdown"]')).toBeNull();
         expect(component.isGroupsPopoverOpen()).toBe(false);
-        expect(committed).toHaveBeenCalledWith(228 + 250);
+        // The rail rendered at 232px under its CSS cap although 250px is
+        // saved: the sidebar gets back what it gave up, not the saved width.
+        expect(committed).toHaveBeenCalledWith(228 + 232);
         expect(localStorage.getItem(M3U_SIDEBAR_STATE_STORAGE_KEY)).toBe(
             'expanded'
         );
