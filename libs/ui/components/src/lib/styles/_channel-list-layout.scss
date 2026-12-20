@@ -55,7 +55,7 @@ $groups-nav-action-size: 28px;
 /// The categories panel header's box (`workspace-context-panel`), so the
 /// M3U groups rail and the Xtream/Stalker categories rail line up.
 @mixin groups-nav-header-box {
-    padding: 4px 6px 10px;
+    padding: var(--app-space-1) var(--app-space-1-5) var(--app-space-2-5);
     flex-shrink: 0;
     display: flex;
     gap: 10px;

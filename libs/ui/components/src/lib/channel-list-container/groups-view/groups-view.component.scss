@@ -83,7 +83,7 @@
     display: flex;
     align-items: center;
     // The categories panel header's spacing (workspace-context-panel).
-    gap: 2px;
+    gap: var(--app-space-0-5);
     flex-shrink: 0;
 }
 
@@ -201,7 +201,7 @@
     min-height: 0;
     max-height: min(480px, calc(100vh - 16px));
     width: 300px;
-    padding: var(--app-space-2) 6px 6px;
+    padding: var(--app-space-2) var(--app-space-1-5) var(--app-space-1-5);
     box-sizing: border-box;
     border-radius: 14px;
     background: var(--app-widget-bg, var(--mat-sys-surface-container));
@@ -220,17 +220,17 @@
 
 .groups-popover-footer {
     flex: none;
-    margin-top: 6px;
-    padding-top: 6px;
+    margin-top: var(--app-space-1-5);
+    padding-top: var(--app-space-1-5);
     border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .groups-popover-footer__action {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--app-space-1-5);
     width: 100%;
-    padding: 6px var(--app-space-2);
+    padding: var(--app-space-1-5) var(--app-space-2);
     border: 0;
     border-radius: var(--app-radius-md, 8px);
     background: transparent;
