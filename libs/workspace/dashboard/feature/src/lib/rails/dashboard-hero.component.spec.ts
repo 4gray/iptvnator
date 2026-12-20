@@ -41,6 +41,7 @@ describe('DashboardHeroComponent', () => {
     let fixture: ComponentFixture<DashboardHeroComponent>;
     let slides: ReturnType<typeof signal<DashboardHeroSlide[]>>;
     let reducedMotion: boolean;
+    let requestMissingArtwork: jest.Mock;
 
     const host = () => fixture.nativeElement as HTMLElement;
     const activeTitle = () =>
@@ -79,6 +80,7 @@ describe('DashboardHeroComponent', () => {
                             slides,
                             loading: signal(false),
                             markImageFailed: jest.fn(),
+                            requestMissingArtwork,
                         },
                     },
                 ],
@@ -89,12 +91,25 @@ describe('DashboardHeroComponent', () => {
     }
 
     beforeEach(() => {
+        requestMissingArtwork = jest.fn();
         reducedMotion = false;
         slides = signal([
             slide('a', 'First'),
             slide('b', 'Second'),
             slide('c', 'Third'),
         ]);
+    });
+
+    it('requests missing artwork only once the Recently added slide is active', () => {
+        const added = {
+            ...slide('added', 'Synthetic Movie'),
+            kind: 'added' as const,
+        };
+        slides.set([slide('first', 'First'), added]);
+        render();
+        expect(requestMissingArtwork).not.toHaveBeenCalled();
+        finishActiveDot();
+        expect(requestMissingArtwork).toHaveBeenCalledWith(1);
     });
 
     it('shows a sharp poster for Recently added until a wide backdrop arrives', () => {

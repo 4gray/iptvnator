@@ -437,6 +437,22 @@ describe('DashboardHeroSlidesPresenter', () => {
         });
     });
 
+    it('only requests the added slide when TMDB is off', async () => {
+        addedItems.set([
+            { ...import1, type: 'series', backdrop_url: undefined },
+        ]);
+        getSeriesInfo.mockResolvedValue({
+            info: { cover: 'https://images.example.test/cover.jpg' },
+        });
+        const presenter = create();
+        presenter.requestMissingArtwork(2);
+        expect(getSeriesInfo).not.toHaveBeenCalled();
+        presenter.requestMissingArtwork(3);
+        await Promise.resolve();
+        expect(presenter.slides()[3].backdropSource).toBe('poster');
+        expect(getExtras).not.toHaveBeenCalled();
+    });
+
     it('tries TMDB before requesting missing Recently added artwork once from Xtream', async () => {
         tmdbEnabled.set(true);
         const wide = 'https://images.example.test/tmdb-wide.jpg';
@@ -462,8 +478,10 @@ describe('DashboardHeroSlidesPresenter', () => {
         presenter.markImageFailed(wide);
         presenter.requestMissingArtwork(3);
         addedItems.set([{ ...item }]);
+        TestBed.tick();
         presenter.requestMissingArtwork(3);
         await Promise.resolve();
+        expect(getExtras).toHaveBeenCalledTimes(3);
         expect(getSeriesInfo).toHaveBeenCalledTimes(1);
         expect(getSeriesInfo.mock.calls[0][1]).toBe(item.xtream_id);
         expect(presenter.slides()[3]).toMatchObject({
