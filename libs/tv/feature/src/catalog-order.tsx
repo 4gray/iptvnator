@@ -13,7 +13,7 @@ export function CatalogOrder({
     const sort = tv.data.catalogSort[kind];
     return (
         <label>
-            Sort by
+            <span class="filter-label">Sort by</span>
             <TvSelect
                 label="Sort by"
                 focusKey="catalog-sort"

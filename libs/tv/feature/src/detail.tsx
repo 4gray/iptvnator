@@ -16,6 +16,18 @@ import {
 import { MetadataCredits } from './metadata-credits';
 import { MetadataChips } from './metadata-chips';
 import { useEpisodeMetadata } from './use-episode-metadata';
+/** A real backdrop already shows the art, so the poster only fills its absence. */
+function DetailPoster({ item }: { item: Media }) {
+    return (
+        <div class={`detail-poster${item.backdrop ? ' has-backdrop' : ''}`}>
+            {item.poster ? (
+                <img src={item.poster} alt="" />
+            ) : (
+                <span>{item.title}</span>
+            )}
+        </div>
+    );
+}
 export function Detail({
     tv,
     metadataClient,
@@ -72,13 +84,7 @@ export function Detail({
     return (
         <>
             <section class="detail-hero">
-                <div class="detail-poster">
-                    {item.poster ? (
-                        <img src={item.poster} alt="" />
-                    ) : (
-                        <span>{item.title}</span>
-                    )}
-                </div>
+                <DetailPoster item={item} />
                 <div>
                     <span class="eyebrow">{item.kind.toUpperCase()}</span>
                     <h1>{mediaTitle(item)}</h1>
