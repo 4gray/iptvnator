@@ -1,22 +1,20 @@
 @use '../floating-window/floating-window';
 
-// Over the page and its sticky headers, under dialogs, menus and tooltips
-// (the CDK overlay container sits at 1000).
-$layer: 900;
-
 :host {
     display: contents;
 }
 
 .mini-player {
     position: fixed;
-    z-index: $layer;
+    // Over the page and its sticky headers, under drawers, dialogs, menus
+    // and tooltips.
+    z-index: var(--app-z-floating);
     overflow: hidden;
-    border-radius: 10px;
+    border-radius: var(--app-radius-lg);
     background: #000;
-    box-shadow:
-        0 10px 34px rgb(0 0 0 / 45%),
-        0 0 0 1px rgb(255 255 255 / 8%);
+    outline: 1px solid var(--app-line-strong);
+    outline-offset: -1px;
+    box-shadow: var(--app-elev-3);
     app-region: no-drag;
     @include floating-window.handle;
 }
