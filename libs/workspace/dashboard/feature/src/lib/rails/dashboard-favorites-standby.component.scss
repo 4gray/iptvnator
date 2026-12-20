@@ -3,7 +3,8 @@
 // Compact Standby Screen (UI guidelines) in the dashboard's Favorites slot.
 // The glow and the lit hearts take the selection colour. One heart lights
 // every second and stays on for three; all motion is opacity and transform
-// in steps, and reduced motion leaves every third heart lit.
+// in steps, it pauses while the document is hidden, and reduced motion
+// leaves every third heart lit.
 :host {
     display: block;
     @include geometry.host-tokens;
@@ -158,6 +159,14 @@
     9%,
     100% {
         transform: scale(1);
+    }
+}
+
+:host(.favorites-standby--paused) {
+    .favorites-standby__fill,
+    .favorites-standby__heart,
+    .favorites-standby__heart-fill {
+        animation-play-state: paused;
     }
 }
 

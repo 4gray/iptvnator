@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    inject,
+    signal,
+} from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 
 /** The heart of the placeholder cards, in a 24-unit box. */
@@ -55,11 +62,26 @@ const CARD_COUNT = 8;
     styleUrl: './dashboard-favorites-standby.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [TranslatePipe],
+    host: {
+        '[class.favorites-standby--paused]': 'paused()',
+    },
 })
 export class DashboardFavoritesStandbyComponent {
+    private readonly document = inject(DOCUMENT);
+    /** Nobody sees a hidden document, so its hearts hold still. */
+    protected readonly paused = signal(this.document.hidden);
+
     protected readonly cards = Array.from(
         { length: CARD_COUNT },
         (_, index) => index
     );
     protected readonly heartPath = HEART_PATH;
+
+    constructor() {
+        const visibility = (): void => this.paused.set(this.document.hidden);
+        this.document.addEventListener('visibilitychange', visibility);
+        inject(DestroyRef).onDestroy(() =>
+            this.document.removeEventListener('visibilitychange', visibility)
+        );
+    }
 }

@@ -45,6 +45,21 @@ describe('DashboardFavoritesStandbyComponent', () => {
             )
         ).toEqual(Array.from(cards, (_, index) => String(index)));
     });
+
+    it('holds the hearts still while the document is hidden', () => {
+        const hidden = jest
+            .spyOn(document, 'hidden', 'get')
+            .mockReturnValue(true);
+        document.dispatchEvent(new Event('visibilitychange'));
+        fixture.detectChanges();
+        expect(host.classList).toContain('favorites-standby--paused');
+
+        hidden.mockReturnValue(false);
+        document.dispatchEvent(new Event('visibilitychange'));
+        fixture.detectChanges();
+        expect(host.classList).not.toContain('favorites-standby--paused');
+        hidden.mockRestore();
+    });
 });
 
 describe('shouldShowFavoritesStandby', () => {
