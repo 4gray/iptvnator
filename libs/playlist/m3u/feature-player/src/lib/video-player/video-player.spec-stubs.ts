@@ -97,13 +97,13 @@ export class StubSidebarComponent {
 }
 
 @Component({
-    selector: 'app-portal-empty-state',
+    selector: 'app-standby-panel',
     standalone: true,
-    template: '<div class="stub-empty-state">{{ message() }}</div>',
+    template: '<div class="stub-standby-panel">{{ heading() }}</div>',
 })
-export class StubPortalEmptyStateComponent {
-    readonly icon = input('');
-    readonly message = input('');
+export class StubStandbyPanelComponent {
+    readonly heading = input('');
+    readonly description = input<string | null>(null);
 }
 
 @Component({

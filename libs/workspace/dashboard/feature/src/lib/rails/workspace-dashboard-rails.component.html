@@ -65,6 +65,10 @@
                     liveEpg.setVisibleCards('favorites', $event)
                 "
             />
+        } @else if (showFavoritesStandby()) {
+            <!-- Nothing saved yet: one standby strip stands in for both
+                 favorites rails. -->
+            <lib-dashboard-favorites-standby />
         } @else if (railSkeletons.liveFavorites()) {
             <lib-dashboard-rail-skeleton
                 layout="channel"

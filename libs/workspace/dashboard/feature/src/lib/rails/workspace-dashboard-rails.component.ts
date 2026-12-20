@@ -64,6 +64,7 @@ import type {
 } from './dashboard-rail.component';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
+import { DashboardFavoritesStandbyComponent } from './dashboard-favorites-standby.component';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
@@ -85,6 +86,7 @@ import {
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
     recentContentSkeletonLayout,
+    shouldShowFavoritesStandby,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
     SKELETON_RAILS,
@@ -98,6 +100,7 @@ import type {
 @Component({
     selector: 'lib-workspace-dashboard-rails',
     imports: [
+        DashboardFavoritesStandbyComponent,
         DashboardHeroComponent,
         DashboardRailComponent,
         DashboardRailSkeletonComponent,
@@ -233,6 +236,14 @@ export class WorkspaceDashboardRailsComponent {
 
     private readonly playbackPositionReloadKey = computed(() =>
         buildPlaybackPositionReloadKey(this.data.globalRecentVodItems())
+    );
+
+    /** Neither favorites rail has anything yet: show the standby strip. */
+    readonly showFavoritesStandby = computed(() =>
+        shouldShowFavoritesStandby(this.dashboardRails(), {
+            globalFavoritesLoaded: this.data.globalFavoritesLoaded(),
+            favoriteCount: this.data.globalFavoriteItems().length,
+        })
     );
 
     readonly liveFavoriteCardsEnriched = computed<DashboardRailCard[]>(() =>

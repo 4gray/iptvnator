@@ -390,7 +390,7 @@ for (const mode of ['favorites', 'recent'] as const) {
                     page.getByRole('heading', { name: 'No favorites to show' })
                 ).toBeVisible();
                 await expect(
-                    page.locator('app-state-view').getByRole('button', {
+                    page.locator('app-standby-view').getByRole('button', {
                         name: 'Add source',
                     })
                 ).toBeVisible();

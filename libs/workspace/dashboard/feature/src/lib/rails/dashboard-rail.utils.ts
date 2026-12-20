@@ -24,10 +24,7 @@ export const SKELETON_CARDS_PER_RAIL = [1, 2, 3, 4, 5, 6] as const;
 export const SKELETON_RAILS = [1, 2, 3] as const;
 
 export type DashboardSourceActionId =
-    | 'refresh'
-    | 'playlist-info'
-    | 'account-info'
-    | 'remove';
+    'refresh' | 'playlist-info' | 'account-info' | 'remove';
 
 export function buildDashboardSourceActions(
     playlist: PlaylistMeta,
@@ -71,9 +68,7 @@ export function buildDashboardSourceActions(
 }
 
 export type DashboardContinueWatchingActionId =
-    | 'resume'
-    | 'mark-watched'
-    | 'remove-from-history';
+    'resume' | 'mark-watched' | 'remove-from-history';
 
 /**
  * ⋮ menu for Continue Watching cards (issue #1441). The default card click is
@@ -115,9 +110,7 @@ export function buildDashboardContinueWatchingActions(options: {
 }
 
 export type DashboardRecentLiveActionId =
-    | 'open-in-source'
-    | 'toggle-favorite'
-    | 'remove-from-history';
+    'open-in-source' | 'toggle-favorite' | 'remove-from-history';
 
 /**
  * ⋮ / right-click menu for "Recently watched live TV" cards. The card itself
@@ -258,4 +251,28 @@ export function shouldShowLiveFavoritesSkeleton(
     input: DashboardLiveFavoritesSkeletonInput
 ): boolean {
     return rails.liveFavorites && input.globalFavoritesLoading;
+}
+
+export interface DashboardFavoritesStandbyInput {
+    readonly globalFavoritesLoaded: boolean;
+    readonly favoriteCount: number;
+}
+
+/**
+ * Nothing saved yet while a favorites rail is on: one standby strip stands
+ * in for both favorites rails. It waits for the first load, so a saved
+ * favorite never flashes the empty strip.
+ */
+export function shouldShowFavoritesStandby(
+    rails: Pick<
+        DashboardRailsSettings,
+        'liveFavorites' | 'favoriteMoviesAndSeries'
+    >,
+    input: DashboardFavoritesStandbyInput
+): boolean {
+    return (
+        (rails.liveFavorites || rails.favoriteMoviesAndSeries) &&
+        input.globalFavoritesLoaded &&
+        input.favoriteCount === 0
+    );
 }

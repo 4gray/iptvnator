@@ -1,14 +1,16 @@
 import {
     STANDBY_ART,
     STANDBY_ART_UNITS,
+    STANDBY_PEEK_ART,
     standbyRings,
     standbyWirePaths,
 } from './standby-art';
 
 describe('standby art', () => {
     it('keeps every wave and plug inside the drawing', () => {
-        for (const art of Object.values(STANDBY_ART)) {
-            const points = [...art.waves, ...(art.plug ? [art.plug] : [])];
+        for (const art of [...Object.values(STANDBY_ART), STANDBY_PEEK_ART]) {
+            const plug = 'plug' in art ? art.plug : null;
+            const points = [...art.waves, ...(plug ? [plug] : [])];
             for (const point of points) {
                 expect(point.x).toBeGreaterThanOrEqual(0);
                 expect(point.x).toBeLessThanOrEqual(STANDBY_ART_UNITS);

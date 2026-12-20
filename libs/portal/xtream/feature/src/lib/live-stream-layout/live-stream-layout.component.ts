@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { createXtreamPanelTimeline, lazyInject } from './xtream-panel-timeline';
 import {
     activateXtreamArchiveAction,
@@ -40,7 +41,6 @@ import {
     GridListComponent,
     InfiniteScrollDirective,
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
     createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
@@ -183,7 +183,7 @@ interface LiveTune {
         InfiniteScrollDirective,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         TranslatePipe,
         WebPlayerViewComponent,

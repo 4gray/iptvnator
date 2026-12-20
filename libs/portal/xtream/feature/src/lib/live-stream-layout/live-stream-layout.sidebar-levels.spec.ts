@@ -398,7 +398,7 @@ describe('LiveStreamLayoutComponent sidebar levels', () => {
         const component = fixture.componentInstance;
         const count = () => query('.category-count')?.textContent?.trim();
 
-        const prompt = () => query('app-portal-empty-state');
+        const prompt = () => query('app-standby-panel');
         // The list has not reported yet: the plain total, the usual prompt.
         expect(count()).toBe('7');
         expect(prompt()).not.toBeNull();

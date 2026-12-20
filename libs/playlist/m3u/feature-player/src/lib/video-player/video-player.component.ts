@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import {
     Component,
@@ -95,7 +96,6 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
     createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
@@ -220,7 +220,7 @@ function isInsideScrollableRegion(
         MatIconModule,
         MatTooltipModule,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         SidebarComponent,
         TranslatePipe,
