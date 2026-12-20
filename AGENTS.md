@@ -143,6 +143,7 @@ Many contracts exceed 100 KB: list a document's headings first
 | Embedded MPV, native runtime and packaging | [Embedded MPV](docs/architecture/embedded-mpv-native.md) |
 | UI, keyboard, detail navigation, remote control | [Product](apps/web/PRODUCT.md) and [design system](apps/web/DESIGN.md), [UI guidelines](docs/architecture/iptvnator-ui-guidelines.md), then matching topic in context map |
 | PWA, backend networking, connectivity guard | [PWA contract](docs/architecture/pwa-self-hosted.md), [host connectivity](docs/architecture/host-connectivity-guard.md) |
+| Labs (experimental features), Explore | [Labs](docs/architecture/labs.md) |
 | Downloads, TMDB, multi-source, workspace, backup, website | [Context map](docs/maintenance/agent-context-map.md) |
 | Startup time, bundle size, journeys, ratchet baselines | [Performance journeys](docs/architecture/performance-journeys.md), [working a thread](docs/architecture/performance-journeys.md#working-a-performance-thread) |
 | Release or packaging metadata | [Release pipeline](docs/architecture/release-pipeline.md), release-cut skill |

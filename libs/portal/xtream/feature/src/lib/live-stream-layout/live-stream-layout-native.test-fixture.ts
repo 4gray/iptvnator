@@ -52,7 +52,7 @@ function createXtreamUrlServiceStub() {
         resolveCatchupUrl: jest.fn(
             async () => 'https://example.com/timeshift.ts'
         ),
-        getCatchupTsFallbackUrl: jest.fn(() => undefined),
+        getCatchupPlaybackExtras: jest.fn(() => ({})),
     };
 }
 

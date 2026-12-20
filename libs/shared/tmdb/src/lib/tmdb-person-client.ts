@@ -1,4 +1,4 @@
-import { TmdbApiClient } from './tmdb-api-client';
+import { TmdbApiClient, isTmdbNotFound } from './tmdb-api-client';
 import { TmdbClientCache, TmdbClientRuntime } from './tmdb-client-contracts';
 import { TMDB_DETAILS_CACHE_TTL_MS } from './tmdb-config';
 import { TmdbPersonDetails } from './tmdb.types';
@@ -13,11 +13,13 @@ export class TmdbPersonClient {
     ) {}
     /**
      * Person with combined credits, in the app language unless `language`
-     * names another TMDB language ("ru-RU"); cached per language.
+     * names another TMDB language ("ru-RU"); cached per language. `rethrow`
+     * lets a failed request (anything but a 404) reach the caller.
      */
     async getPersonDetails(
         personId: number,
-        language?: string
+        language?: string,
+        rethrow = false
     ): Promise<TmdbPersonDetails | null> {
         if (
             !this.runtime.isEnabled() ||
@@ -56,8 +58,9 @@ export class TmdbPersonClient {
                 payload: JSON.stringify(person),
             });
             return person;
-        } catch {
+        } catch (error) {
             this.report('TMDB person enrichment failed.');
+            if (rethrow && !isTmdbNotFound(error)) throw error;
             return null;
         }
     }

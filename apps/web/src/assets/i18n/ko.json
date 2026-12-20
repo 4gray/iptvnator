@@ -398,6 +398,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "사용할 수 없는 소스에 대한 요청 일시 중지",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "연결 오류가 반복되면 새 Xtream 및 Stalker 요청을 30초 동안 중지합니다. 소스를 간헐적으로 사용할 수 없다면 이 옵션을 꺼 보세요. 저장 후 재시작 없이 적용됩니다.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "각 요청이 독립적으로 실행됩니다. 서버를 사용할 수 없으면 오류가 표시되기까지 더 오래 걸릴 수 있습니다.",
+        "STALKER_LOCAL_CATALOG": "Stalker 카탈로그 로컬 사본",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Stalker 소스에 동기화 버튼을 추가합니다. 포털에 부담을 주지 않도록 소스의 영화와 시리즈를 한 번에 한 페이지씩 천천히 이 기기에 저장할 수 있습니다. 섹션은 당분간 계속 네트워크에서 불러옵니다.",
         "TITLE": "설정",
         "SEARCH_RESULTS_TITLE": "검색 결과",
         "SEARCH_RESULTS_COUNT": "“{{query}}”와 일치하는 설정: {{count}}",
@@ -983,6 +985,48 @@
             "CLEAR_FAILED": "공간을 확보하지 못했습니다. 다시 시도해 주세요.",
             "COMPACT_BUSY": "데이터베이스가 사용 중입니다. 가져오기와 편성표 업데이트가 끝난 뒤 다시 시도해 주세요.",
             "COMPACT_NO_SPACE": "데이터베이스를 압축할 디스크 여유 공간이 부족합니다."
+        },
+        "NAV_GROUP_LABS": "실험실",
+        "NAV_LABS": "실험 기능",
+        "NAV_EXPLORE": "탐색",
+        "LABS": {
+            "TITLE": "실험실",
+            "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
+            "EXPLORE": "탐색",
+            "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
+            "EXPERIMENTAL": "실험적",
+            "OPEN_EXPLORE": "탐색 열기",
+            "OPTIONS": "옵션",
+            "NOTE": "실험실 설정은 바로 적용되며 이 기기에 저장됩니다.",
+            "REQUIREMENTS": {
+                "TITLE": "최대한 활용하려면",
+                "SUMMARY": "{{total}}개 중 {{ready}}개 준비됨",
+                "OPEN": "설정",
+                "REQUIRED": "필수",
+                "STATUS_OK": "준비됨",
+                "STATUS_PARTIAL": "일부만",
+                "STATUS_MISSING": "설정되지 않음",
+                "STATUS_UNAVAILABLE": "데스크톱 앱 전용",
+                "TMDB": "API 키가 있는 TMDB 메타데이터",
+                "TMDB_HINT": "지도, 인물, 검색은 TMDB에서 가져옵니다. 설정에서 TMDB 메타데이터를 켜고 API 키를 추가하세요.",
+                "NETWORK": "인터넷 연결",
+                "NETWORK_HINT": "TMDB는 인터넷으로 접속합니다. 이미 연 지도는 캐시에 보관됩니다.",
+                "LIBRARY": "Xtream 또는 Stalker 소스",
+                "LIBRARY_HINT": "Xtream 카탈로그는 데스크톱 앱에서 전체를 대조합니다. Stalker 작품은 시청 기록과 즐겨찾기를 기준으로 대조합니다. M3U 재생목록은 아직 대조하지 않습니다.",
+                "EPG": "XMLTV 편성표 가져옴",
+                "EPG_HINT": "설정에서 EPG 소스를 추가하고 새로 고치면 앞으로 48시간 동안의 방송을 볼 수 있습니다.",
+                "HISTORY": "시청 기록",
+                "HISTORY_HINT": "시청한 영화와 시리즈가 탐색 시작 화면의 출발점이 됩니다."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "탐색",
+            "DESCRIPTION": "탐색 지도 옵션입니다. 바로 적용됩니다.",
+            "MAX_LINKS": "지도에 표시할 연결",
+            "MAX_LINKS_DESCRIPTION": "가운데 작품을 둘러싼 인물과 작품의 수입니다.",
+            "LINKS_COUNT": "연결 {{count}}개",
+            "AVAILABLE_ONLY": "내가 가진 작품만",
+            "AVAILABLE_ONLY_DESCRIPTION": "어느 소스에도 없는 영화와 시리즈를 숨깁니다. 인물은 항상 지도에 남습니다."
         }
     },
     "SERVER_STORAGE": {
@@ -1511,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG 채널 매핑",
         "SUBTITLE": "\"{{channelName}}\"의 EPG 채널을 직접 선택하세요",
-        "SEARCH_PLACEHOLDER": "EPG 채널 검색...",
+        "SEARCH_LABEL": "EPG 채널 검색",
         "CURRENT_MAPPING": "현재 매핑",
         "NO_MAPPING": "설정된 EPG 매핑 없음",
         "SAVE": "매핑 저장",
@@ -2431,6 +2475,15 @@
             "CATALOG_SYNC_UPDATED": "동기화: {{time}}",
             "CATALOG_SYNC_SAVED": "저장됨",
             "CATALOG_SYNC_STATUS_REFRESH": "동기화가 끝나면 섹션이 다시 열립니다. 즐겨찾기와 기록은 마지막에 복원됩니다.",
+            "CATALOG_SYNC_LOCAL_OFF": "영화와 시리즈는 네트워크에서 불러옵니다. 로컬 사본은 보관하지 않습니다.",
+            "CATALOG_SYNC_LOCAL_START": "로컬 사본 저장",
+            "CATALOG_SYNC_LOCAL_STATUS": "포털에 부담을 주지 않도록 한 페이지씩 천천히 저장하는 중입니다. 계속 둘러볼 수 있습니다.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "중지되었습니다. '계속'을 누르면 멈춘 곳부터 이어집니다.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "포털이 추가 요청을 거부하여 복사를 일시 중지했습니다. 나중에 다시 시도하세요.",
+            "CATALOG_SYNC_LOCAL_FAILED": "페이지를 불러오지 못했습니다. 나중에 다시 시도하세요.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "계속",
+            "CATALOG_SYNC_LOCAL_REMOVE": "로컬 사본 삭제",
+            "CATALOG_SYNC_LOCAL_WAITING": "다른 소스가 끝나기를 기다리는 중입니다.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "모든 소스 검색",
                 "GLOBAL_SEARCH_DESCRIPTION": "전역 검색 열기",
@@ -2485,7 +2538,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "즐겨찾기, 시청 기록, 숨긴 카테고리, 재생 진행률을 동기화 후 복원할 수 있도록 준비합니다.",
             "XTREAM_REFRESH_PROGRESS": "처리된 로컬 레코드: {{current}} / {{total}}",
             "RAIL_RADIO": "라디오",
-            "MORE_ACTIONS": "추가 작업"
+            "MORE_ACTIONS": "추가 작업",
+            "RAIL_EXPLORE": "탐색"
         },
         "SOURCES": {
             "TITLE": "소스",
@@ -3129,6 +3183,78 @@
         "SWITCHER": {
             "BUTTON": "프로필: {{name}}. 프로필 전환",
             "MANAGE": "프로필 관리"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "탐색",
+        "LAB": "실험실",
+        "TRAIL": "지나온 길",
+        "MAP_LABEL": "{{title}}의 연결",
+        "TMDB_OFF": "탐색하려면 TMDB를 켜세요",
+        "TMDB_OFF_DESCRIPTION": "탐색은 배우, 감독, 비슷한 작품을 TMDB에서 가져옵니다.",
+        "OPEN_TMDB_SETTINGS": "TMDB 설정 열기",
+        "ERROR": "연결을 불러오지 못했습니다",
+        "ERROR_DESCRIPTION": "TMDB가 응답하지 않았습니다. 연결을 확인하고 다시 시도하세요.",
+        "NOT_FOUND": "탐색할 것이 없습니다",
+        "NOT_FOUND_DESCRIPTION": "TMDB에 이 작품 정보가 없어 연결을 표시할 수 없습니다.",
+        "START_TITLE": "어디서 시작할까요",
+        "START_DESCRIPTION": "작품이나 인물을 검색하거나, 시청한 작품에서 이어가거나, 이번 주 인기 작품에서 시작하세요.",
+        "PERSON_AVAILABLE": "이 중 {{count}}편이 내 소스에 있습니다",
+        "IN_SOURCE": "{{source}}에 있음",
+        "OPEN": "열기",
+        "NOT_IN_SOURCES": "내 소스에 없음",
+        "OPEN_IN": "{{source}}에서 {{title}} 열기",
+        "TMDB_CREDIT": "연결 정보 제공: TMDB.",
+        "MENU_ACTION": "연결 탐색",
+        "KIND": {
+            "MOVIE": "영화",
+            "TV": "시리즈",
+            "PERSON": "인물"
+        },
+        "RELATION": {
+            "CAST": "출연",
+            "DIRECTOR": "감독",
+            "CREATOR": "제작",
+            "SIMILAR": "비슷한 작품",
+            "ACTED_IN": "대표작",
+            "DIRECTED": "연출작"
+        },
+        "ON_AIR": {
+            "TITLE": "방송 중",
+            "RELATED": "이 지도에서 곧 방송",
+            "NOW_UNTIL": "지금 · {{time}}까지",
+            "TODAY_AT": "오늘 {{time}}",
+            "TOMORROW_AT": "내일 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "시청",
+            "WATCH_ON": "{{channel}}에서 {{title}} 시청",
+            "BADGE_LIVE": "지금 방송 중",
+            "BADGE_SOON": "곧 방송"
+        },
+        "HOME": "시작",
+        "SEARCH": {
+            "LABEL": "영화, 시리즈, 인물 검색",
+            "PLACEHOLDER": "작품 또는 인물 찾기"
+        },
+        "START": {
+            "HISTORY": "시청한 작품 기반",
+            "HISTORY_EMPTY": "시청한 영화와 시리즈가 출발점으로 여기에 표시됩니다.",
+            "SETUP": "탐색을 더 활용할 수 있습니다.",
+            "SETUP_DESCRIPTION": "아직 설정되지 않음: {{count}}개.",
+            "SETUP_ACTION": "켜야 할 항목 보기"
+        },
+        "FILTER": {
+            "LABEL": "필터",
+            "LIBRARY": "내 라이브러리에 있음",
+            "ON_AIR": "TV 방송",
+            "PEOPLE": "인물",
+            "EMPTY": "이 필터와 일치하는 항목이 없습니다",
+            "RESET": "모두 표시"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "필모그래피",
+            "IN_LIBRARY": "내 라이브러리에 있음",
+            "CHECKING": "라이브러리 확인 중…"
         }
     }
 }

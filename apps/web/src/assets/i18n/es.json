@@ -398,6 +398,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "Pausar solicitudes a fuentes no disponibles",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Tras varios fallos de conexión, pausar las nuevas solicitudes de Xtream y Stalker durante 30 segundos. Prueba a desactivarlo si una fuente deja de estar disponible de forma intermitente. Se aplica al guardar, sin reiniciar.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Cada solicitud se ejecutará de forma independiente. Los servidores no disponibles pueden tardar más en mostrar un error.",
+        "STALKER_LOCAL_CATALOG": "Copia local de catálogos Stalker",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Añade un botón de sincronización a las fuentes Stalker. Permite guardar las películas y series de una fuente en este dispositivo, despacio y página a página, para no sobrecargar el portal. Por ahora las secciones se siguen leyendo de la red.",
         "TITLE": "Ajustes",
         "SEARCH_RESULTS_TITLE": "Resultados de búsqueda",
         "SEARCH_RESULTS_COUNT": "Ajustes que coinciden con «{{query}}»: {{count}}",
@@ -983,6 +985,48 @@
             "CLEAR_FAILED": "No se pudo liberar el espacio. Inténtalo de nuevo.",
             "COMPACT_BUSY": "La base de datos está ocupada. Inténtalo cuando terminen las importaciones y las actualizaciones de la guía.",
             "COMPACT_NO_SPACE": "No hay suficiente espacio libre en disco para compactar la base de datos."
+        },
+        "NAV_GROUP_LABS": "Laboratorio",
+        "NAV_LABS": "Experimentos",
+        "NAV_EXPLORE": "Explorar",
+        "LABS": {
+            "TITLE": "Laboratorio",
+            "DESCRIPTION": "Funciones que aún estamos probando. Están desactivadas hasta que las actives y pueden cambiar o desaparecer.",
+            "EXPLORE": "Explorar",
+            "EXPLORE_DESCRIPTION": "Un mapa de cómo se conectan películas, series y personas, marcando lo que tienen tus fuentes. Empieza por cualquier título y sigue a actores, directores y títulos similares.",
+            "EXPERIMENTAL": "En pruebas",
+            "OPEN_EXPLORE": "Abrir Explorar",
+            "OPTIONS": "Opciones",
+            "NOTE": "Los ajustes del laboratorio se aplican al instante y se guardan en este dispositivo.",
+            "REQUIREMENTS": {
+                "TITLE": "Para sacarle el máximo partido",
+                "SUMMARY": "{{ready}} de {{total}} listos",
+                "OPEN": "Configurar",
+                "REQUIRED": "Obligatorio",
+                "STATUS_OK": "Listo",
+                "STATUS_PARTIAL": "Parcial",
+                "STATUS_MISSING": "Sin configurar",
+                "STATUS_UNAVAILABLE": "Solo en la app de escritorio",
+                "TMDB": "Metadatos de TMDB con una clave API",
+                "TMDB_HINT": "El mapa, las personas y la búsqueda vienen de TMDB. Activa los metadatos de TMDB en Ajustes y añade tu clave API.",
+                "NETWORK": "Conexión a Internet",
+                "NETWORK_HINT": "TMDB se consulta por Internet. Los mapas que ya abriste se guardan en caché.",
+                "LIBRARY": "Una fuente Xtream o Stalker",
+                "LIBRARY_HINT": "Los catálogos Xtream se comparan completos en la app de escritorio. Los títulos de Stalker se comparan a partir de tu historial y tus favoritos. Las listas M3U aún no se comparan.",
+                "EPG": "Guía XMLTV importada",
+                "EPG_HINT": "Añade fuentes EPG en Ajustes y actualízalas para ver qué se emite en las próximas 48 horas.",
+                "HISTORY": "Historial de reproducción",
+                "HISTORY_HINT": "Las películas y series que has visto se convierten en puntos de partida en la pantalla inicial de Explorar."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Explorar",
+            "DESCRIPTION": "Opciones del mapa Explorar. Se aplican al instante.",
+            "MAX_LINKS": "Conexiones en el mapa",
+            "MAX_LINKS_DESCRIPTION": "Cuántas personas y títulos rodean al del centro.",
+            "LINKS_COUNT": "{{count}} conexiones",
+            "AVAILABLE_ONLY": "Solo títulos que tengo",
+            "AVAILABLE_ONLY_DESCRIPTION": "Oculta películas y series que no tiene ninguna de tus fuentes. Las personas siempre se quedan en el mapa."
         }
     },
     "SERVER_STORAGE": {
@@ -1511,7 +1555,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Asignar canal EPG",
         "SUBTITLE": "Selecciona manualmente un canal EPG para \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "Buscar canales EPG...",
+        "SEARCH_LABEL": "Buscar canales EPG",
         "CURRENT_MAPPING": "Asignación actual",
         "NO_MAPPING": "No hay asignación EPG",
         "SAVE": "Guardar asignación",
@@ -2431,6 +2475,15 @@
             "CATALOG_SYNC_UPDATED": "Sincronizado: {{time}}",
             "CATALOG_SYNC_SAVED": "Guardado",
             "CATALOG_SYNC_STATUS_REFRESH": "Las secciones se abrirán de nuevo cuando termine la sincronización. Los favoritos y el historial se restauran al final.",
+            "CATALOG_SYNC_LOCAL_OFF": "Las películas y series se leen de la red. No se guarda ninguna copia local.",
+            "CATALOG_SYNC_LOCAL_START": "Guardar una copia local",
+            "CATALOG_SYNC_LOCAL_STATUS": "Guardando despacio, página a página, para no sobrecargar el portal. Puedes seguir navegando.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "Detenido. «Continuar» retoma donde se quedó.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "El portal rechazó más solicitudes, así que la copia se pausó. Inténtalo más tarde.",
+            "CATALOG_SYNC_LOCAL_FAILED": "No se pudo cargar una página. Inténtalo más tarde.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "Continuar",
+            "CATALOG_SYNC_LOCAL_REMOVE": "Eliminar la copia local",
+            "CATALOG_SYNC_LOCAL_WAITING": "Esperando a que termine otra fuente.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Buscar en todas las fuentes",
                 "GLOBAL_SEARCH_DESCRIPTION": "Abrir búsqueda global",
@@ -2485,7 +2538,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Guardamos favoritos, historial de reproducción, categorías ocultas y progreso para restaurarlos después de la sincronización.",
             "XTREAM_REFRESH_PROGRESS": "Registros locales procesados: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio en directo",
-            "MORE_ACTIONS": "Más acciones"
+            "MORE_ACTIONS": "Más acciones",
+            "RAIL_EXPLORE": "Explorar"
         },
         "SOURCES": {
             "TITLE": "Fuentes",
@@ -3129,6 +3183,78 @@
         "SWITCHER": {
             "BUTTON": "Perfil: {{name}}. Cambiar de perfil",
             "MANAGE": "Administrar perfiles"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Explorar",
+        "LAB": "Laboratorio",
+        "TRAIL": "Tu recorrido",
+        "MAP_LABEL": "Conexiones de {{title}}",
+        "TMDB_OFF": "Activa TMDB para explorar",
+        "TMDB_OFF_DESCRIPTION": "Explorar obtiene actores, directores y títulos similares de TMDB.",
+        "OPEN_TMDB_SETTINGS": "Abrir ajustes de TMDB",
+        "ERROR": "No se pudieron cargar las conexiones",
+        "ERROR_DESCRIPTION": "TMDB no respondió. Comprueba la conexión e inténtalo de nuevo.",
+        "NOT_FOUND": "Nada que explorar aquí",
+        "NOT_FOUND_DESCRIPTION": "TMDB no tiene una ficha de este título, así que no hay conexiones que mostrar.",
+        "START_TITLE": "Por dónde empezar",
+        "START_DESCRIPTION": "Busca un título o una persona, continúa desde algo que hayas visto o empieza por las tendencias de esta semana.",
+        "PERSON_AVAILABLE": "{{count}} de estos títulos están en tus fuentes",
+        "IN_SOURCE": "En {{source}}",
+        "OPEN": "Abrir",
+        "NOT_IN_SOURCES": "No está en tus fuentes",
+        "OPEN_IN": "Abrir {{title}} en {{source}}",
+        "TMDB_CREDIT": "Conexiones de TMDB.",
+        "MENU_ACTION": "Explorar conexiones",
+        "KIND": {
+            "MOVIE": "Película",
+            "TV": "Serie",
+            "PERSON": "Persona"
+        },
+        "RELATION": {
+            "CAST": "Reparto",
+            "DIRECTOR": "Dirección",
+            "CREATOR": "Creada por",
+            "SIMILAR": "Similares",
+            "ACTED_IN": "Conocido por",
+            "DIRECTED": "Dirigió"
+        },
+        "ON_AIR": {
+            "TITLE": "En emisión",
+            "RELATED": "Pronto en TV desde este mapa",
+            "NOW_UNTIL": "Ahora · hasta las {{time}}",
+            "TODAY_AT": "Hoy {{time}}",
+            "TOMORROW_AT": "Mañana {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Ver",
+            "WATCH_ON": "Ver {{title}} en {{channel}}",
+            "BADGE_LIVE": "En emisión ahora",
+            "BADGE_SOON": "Pronto en TV"
+        },
+        "HOME": "Inicio",
+        "SEARCH": {
+            "LABEL": "Buscar películas, series y personas",
+            "PLACEHOLDER": "Buscar un título o una persona"
+        },
+        "START": {
+            "HISTORY": "Porque has visto",
+            "HISTORY_EMPTY": "Las películas y series que veas aparecerán aquí como puntos de partida.",
+            "SETUP": "Explorar puede hacer más.",
+            "SETUP_DESCRIPTION": "Sin configurar todavía: {{count}}.",
+            "SETUP_ACTION": "Ver qué activar"
+        },
+        "FILTER": {
+            "LABEL": "Filtros",
+            "LIBRARY": "En mi biblioteca",
+            "ON_AIR": "En TV",
+            "PEOPLE": "Personas",
+            "EMPTY": "Nada coincide con estos filtros",
+            "RESET": "Mostrar todo"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografía",
+            "IN_LIBRARY": "En tu biblioteca",
+            "CHECKING": "Comprobando tu biblioteca…"
         }
     }
 }

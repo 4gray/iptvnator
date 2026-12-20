@@ -261,8 +261,8 @@ export class WorkspaceShellFacade {
         this.header.navigateToGlobalFavorites();
     }
 
-    runCatalogSyncAction(): void {
-        this.catalogSync.runAction();
+    runCatalogSyncAction(action?: 'primary' | 'secondary'): void {
+        this.catalogSync.runAction(action);
     }
 
     openDownloadsShortcut(): void {

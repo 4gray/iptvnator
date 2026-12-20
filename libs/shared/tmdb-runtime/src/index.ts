@@ -16,3 +16,4 @@ export type { SearchTitleVariant, ProviderIdVerdict } from './lib/tmdb-matcher';
 export * from './lib/tmdb-person';
 export * from './lib/tmdb.types';
 export * from './lib/tmdb-lazy-merge';
+export * from './lib/explore';

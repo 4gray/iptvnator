@@ -73,6 +73,22 @@ const vodSourceRequest = {
     year: 1999,
     excludePlaylistId: playlistId,
 };
+const stalkerCatalogPage = {
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 40,
+    items: [
+        {
+            providerId: '7',
+            title: 'Sample',
+            categoryId: '3',
+            added: null,
+            payload: { id: '7' },
+        },
+    ],
+};
 const vodSourceMatchKeys = ['tmdb:603', 'title:the matrix:1999'];
 const vodSourcePin = {
     matchKey: 'tmdb:603',
@@ -727,6 +743,24 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         args: [vodSourceMatchKeys],
         channel: 'DB_CLEAR_VOD_SOURCE_PIN',
         forwardedArgs: [vodSourceMatchKeys],
+    },
+    {
+        method: 'dbGetStalkerCatalogState',
+        args: ['playlist-1'],
+        channel: 'DB_GET_STALKER_CATALOG_STATE',
+        forwardedArgs: ['playlist-1'],
+    },
+    {
+        method: 'dbSaveStalkerCatalogPage',
+        args: ['playlist-1', stalkerCatalogPage],
+        channel: 'DB_SAVE_STALKER_CATALOG_PAGE',
+        forwardedArgs: ['playlist-1', stalkerCatalogPage],
+    },
+    {
+        method: 'dbClearStalkerCatalog',
+        args: ['playlist-1'],
+        channel: 'DB_CLEAR_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1'],
     },
 ];
 

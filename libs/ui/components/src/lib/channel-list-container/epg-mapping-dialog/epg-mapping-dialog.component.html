@@ -18,29 +18,28 @@
         </span>
     </div>
 
-    <mat-form-field class="epg-mapping-search" appearance="outline">
-        <mat-label>{{
-            'EPG_MAPPING_DIALOG.SEARCH_PLACEHOLDER' | translate
-        }}</mat-label>
+    <app-field
+        class="epg-mapping-search"
+        [label]="'EPG_MAPPING_DIALOG.SEARCH_LABEL' | translate"
+        [hint]="
+            hasSearchTerm()
+                ? null
+                : ('EPG_MAPPING_DIALOG.SEARCH_HINT'
+                  | translate: { min: searchMinChars })
+        "
+    >
+        <mat-icon appFieldPrefix aria-hidden="true">search</mat-icon>
         <input
-            matInput
+            appFieldControl
+            type="text"
+            autocomplete="off"
             [ngModel]="searchTerm()"
             (ngModelChange)="onSearchInput($event)"
-            [placeholder]="'EPG_MAPPING_DIALOG.SEARCH_PLACEHOLDER' | translate"
         />
-        <mat-icon matPrefix>search</mat-icon>
         @if (loading()) {
-            <mat-spinner matSuffix diameter="16" />
+            <mat-spinner appFieldSuffix diameter="16" />
         }
-        @if (!hasSearchTerm()) {
-            <mat-hint>
-                {{
-                    'EPG_MAPPING_DIALOG.SEARCH_HINT'
-                        | translate: { min: searchMinChars }
-                }}
-            </mat-hint>
-        }
-    </mat-form-field>
+    </app-field>
 
     @if (searchFailed()) {
         <app-state-view

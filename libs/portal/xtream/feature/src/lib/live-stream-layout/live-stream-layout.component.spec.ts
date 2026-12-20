@@ -113,7 +113,7 @@ describe('LiveStreamLayoutComponent', () => {
         resolveCatchupUrl: jest
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
-        getCatchupTsFallbackUrl: jest.fn(() => 'a.ts'),
+        getCatchupPlaybackExtras: jest.fn(() => ({ archiveTsUrl: 'a.ts' })),
     };
     const portalPlayer = {
         isEmbeddedPlayer: jest.fn().mockReturnValue(true),
