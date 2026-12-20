@@ -7,6 +7,7 @@ import {
 import type { PlaylistsService } from '@iptvnator/services';
 import { acquireCrossContextEditReservation } from './stalker-edit-cross-context-reservation';
 import { stalkerSessionFingerprint } from './stalker-session-store';
+import { StalkerPortalAuthReservations } from './stalker-portal-authentication-reservations';
 import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
     runtimeSessionFingerprint,
@@ -26,6 +27,7 @@ interface PendingEdit {
     readonly configurationFingerprint: string;
     readonly sourceConfigurationFingerprint: string;
     readonly releaseCrossContextReservation: () => void;
+    readonly releasePortalAuthentication: () => void;
 }
 
 /** Serializes authoritative Edit results against pre-edit authentication. */
@@ -33,12 +35,18 @@ export class StalkerEditedSessionCoordinator {
     private readonly authoritativeConfigurations = new Map<string, string>();
     private readonly pendingEdits = new Map<string, PendingEdit>();
     private readonly replacements = new Map<string, Promise<Playlist>>();
+    private readonly portalAuthEdits = new StalkerPortalAuthReservations();
 
     constructor(
         private readonly tokens: StalkerTokenCache,
         private readonly watchdog: StalkerWatchdogController,
         private readonly resolvePlaylistsService: () => PlaylistsService
     ) {}
+
+    /** Returns the Edit authentication reservation covering this portal. */
+    waitIfPortalEditPending(playlist: Playlist): Promise<void> | undefined {
+        return this.portalAuthEdits.waitIfPending(playlist);
+    }
 
     markAuthoritative(playlist: Playlist): string {
         const sessionFingerprint = stalkerSessionFingerprint(playlist);
@@ -109,6 +117,10 @@ export class StalkerEditedSessionCoordinator {
         }
         const configurationFingerprint =
             stalkerConfigurationFingerprint(playlist);
+        const releasePortalAuthentication = this.portalAuthEdits.reserve(
+            playlist,
+            sourcePlaylist
+        );
         const fence = { playlistId, owner: Symbol('stalker-edit') };
         this.pendingEdits.set(playlistId, {
             owner: fence.owner,
@@ -116,6 +128,7 @@ export class StalkerEditedSessionCoordinator {
             sourceConfigurationFingerprint:
                 stalkerConfigurationFingerprint(sourcePlaylist),
             releaseCrossContextReservation: () => undefined,
+            releasePortalAuthentication,
         });
 
         try {
@@ -140,6 +153,7 @@ export class StalkerEditedSessionCoordinator {
                 sourceConfigurationFingerprint:
                     stalkerConfigurationFingerprint(sourcePlaylist),
                 releaseCrossContextReservation,
+                releasePortalAuthentication,
             });
             await this.assertPersistedSourceCurrent(sourcePlaylist);
             this.assertFenceCurrent(fence, configurationFingerprint);
@@ -164,6 +178,7 @@ export class StalkerEditedSessionCoordinator {
         const pending = this.pendingEdits.get(fence.playlistId);
         if (pending?.owner === fence.owner) {
             this.pendingEdits.delete(fence.playlistId);
+            pending.releasePortalAuthentication();
             pending.releaseCrossContextReservation();
         }
     }
@@ -191,11 +206,8 @@ export class StalkerEditedSessionCoordinator {
         // Keep the same owner while discovery replaces its input-shaped
         // fingerprint with the resolved endpoint/mode fingerprint.
         this.pendingEdits.set(playlistId, {
-            owner,
+            ...pending,
             configurationFingerprint,
-            sourceConfigurationFingerprint,
-            releaseCrossContextReservation:
-                pending.releaseCrossContextReservation,
         });
         const previous = this.replacements.get(playlistId) ?? Promise.resolve();
         const replacement = previous
@@ -219,6 +231,7 @@ export class StalkerEditedSessionCoordinator {
                 const currentPending = this.pendingEdits.get(playlistId);
                 if (currentPending?.owner === owner) {
                     this.pendingEdits.delete(playlistId);
+                    currentPending.releasePortalAuthentication();
                     currentPending.releaseCrossContextReservation();
                 }
             })

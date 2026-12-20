@@ -293,8 +293,12 @@ Electron relies on its single-instance local owner. Lazy repair tries the same
 barrier and row reservation before its persisted-source preflight; contention
 or unavailable PWA locking declines repair without discovery, while an acquired
 reservation stays held through its conditional row transform. The reservation
-blocks every new authentication (including a URL edit with the same normalized
-fingerprint) and repair, and drains any work already in flight. Delete All
+blocks every new authentication for the edited row and for duplicate rows on
+the same normalized endpoint and MAC (including a URL edit with the same
+normalized fingerprint) and repair, and drains any work already in flight.
+That portal-wide authentication hold stays installed through token adoption,
+so a sibling refresh cannot invalidate the discovery token before Edit caches
+it. Delete All
 drains the playlist writes queued before it, then takes the exclusive reset;
 later writes wait for the delete before they join their playlist's queue, so
 no queue holds work blocked on the reset, except a write under a reservation

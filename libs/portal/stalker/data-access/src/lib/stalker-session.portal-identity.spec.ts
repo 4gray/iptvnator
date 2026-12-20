@@ -150,6 +150,12 @@ describe('StalkerSessionService portal identity', () => {
                     await repair.drained;
                     service.completePortalRepairDiscovery(repair);
                 }
+                if (edit) {
+                    const fence = await edit;
+                    await new Promise((resolve) => setTimeout(resolve));
+                    expect(handshakes).toBe(1);
+                    service.cancelEditDiscovery(fence);
+                }
                 await expect(sibling).resolves.toMatchObject({
                     token: 'sibling-token',
                 });

@@ -1,4 +1,5 @@
 import type { StalkerRequestOptions } from './stalker-request-options';
+import { StalkerAccountProfileRefresher } from './stalker-account-profile-refresher';
 import { Injectable, Injector, inject } from '@angular/core';
 import {
     isFullStalkerPortalPlaylist,
@@ -121,6 +122,16 @@ export class StalkerSessionService {
             this.editedSessions.assertCurrent(playlist, sessionFingerprint);
         }
     );
+    private readonly accountProfileRefresher =
+        new StalkerAccountProfileRefresher({
+            authenticate: (...args) => this.authenticate(...args),
+            editedSessions: this.editedSessions,
+            portalRepairDiscoveries: this.portalRepairDiscoveries,
+            tokens: this.tokens,
+            sessionStore: this.sessionStore,
+            watchdog: this.watchdog,
+            logger: this.logger,
+        });
 
     /**
      * Checks if a URL looks like a full stalker portal URL (requires
@@ -387,6 +398,12 @@ export class StalkerSessionService {
         }
         const portalUrl = playlist.portalUrl;
         const macAddress = playlist.macAddress;
+        const pendingEdit =
+            this.editedSessions.waitIfPortalEditPending(playlist);
+        if (pendingEdit) {
+            await pendingEdit;
+            return this.ensureToken(playlist, options);
+        }
 
         const { token } = await this.tokens.authenticate(
             portalKey,
@@ -458,86 +475,7 @@ export class StalkerSessionService {
     async refreshAccountProfile(
         playlist: Playlist
     ): Promise<StalkerProfileResponse['js']['account_info']> {
-        if (!playlist.portalUrl || !playlist.macAddress) {
-            throw new Error('Portal URL and MAC address are required');
-        }
-
-        const portalUrl = playlist.portalUrl;
-        const macAddress = playlist.macAddress;
-        const identity = getStalkerPortalIdentityFromPlaylist(playlist);
-        const portalKey = stalkerPortalKey(playlist);
-        const fingerprint = await this.editedSessions.guard(playlist);
-
-        // Claim the portal slot. Re-check after every await: one
-        // settled promise releases every waiter at once, so a single
-        // pre-check would let them all start competing handshakes.
-        for (
-            let inFlight = this.portalRepairDiscoveries.authenticationBlocker(
-                playlist,
-                portalKey
-            );
-            inFlight;
-            inFlight = this.portalRepairDiscoveries.authenticationBlocker(
-                playlist,
-                portalKey
-            )
-        ) {
-            this.logger.debug('Waiting for pending authentication...');
-            // A failed pending auth must not abort the refresh; this call
-            // performs its own handshake either way.
-            await inFlight.catch(() => undefined);
-        }
-        this.portalRepairDiscoveries.assertAvailable(playlist._id);
-        this.editedSessions.assertCurrent(playlist, fingerprint);
-
-        const runtimeFingerprint = runtimeSessionFingerprint(playlist);
-        this.tokens.bind(playlist._id, portalKey, runtimeFingerprint);
-        const session = await this.tokens.authenticate(
-            portalKey,
-            playlist._id,
-            runtimeFingerprint,
-            async () => {
-                const result = await this.authenticate(
-                    portalUrl,
-                    macAddress,
-                    identity,
-                    {
-                        credentials: {
-                            username: playlist.username,
-                            password: playlist.password,
-                        },
-                    }
-                );
-                this.portalRepairDiscoveries.assertAvailable(playlist._id);
-                this.editedSessions.assertCurrent(playlist, fingerprint);
-                // This path always ran a real get_profile, so the decoded cadence
-                // is authoritative; the previous values are only the write-back
-                // comparison baseline.
-                const timing = this.sessionStore.applyAuthenticationOutcome(
-                    playlist._id,
-                    result,
-                    {
-                        token: playlist.stalkerToken,
-                        identityFingerprint: playlist.stalkerSessionIdentity,
-                        watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
-                        timeslotSeconds: playlist.stalkerTimeslot,
-                    },
-                    fingerprint,
-                    this.watchdog
-                );
-                this.tokens.set(
-                    portalKey,
-                    { token: result.token, timing },
-                    runtimeFingerprint
-                );
-                return {
-                    token: result.token,
-                    timing,
-                    accountInfo: result.accountInfo,
-                };
-            }
-        );
-        return session.accountInfo;
+        return this.accountProfileRefresher.refresh(playlist);
     }
 
     /**
