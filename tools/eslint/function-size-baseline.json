@@ -1074,10 +1074,10 @@
     },
     "libs/tv/feature/src/native-player-view.tsx": {
         "complexity": {
-            "Function 'NativePlayerView'": [70]
+            "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [293]
+            "Function 'NativePlayerView'": [263]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {

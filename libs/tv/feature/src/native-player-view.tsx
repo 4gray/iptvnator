@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'preact/hooks';
 import { restoreFocus } from '@iptvnator/tv/ui';
 import type { RefObject } from 'preact';
 import type { VodSequence } from './use-vod-sequence';
-import { episodeCode, mediaTitle } from '@iptvnator/tv/util';
+import { episodeCode, type Media, mediaTitle } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
 import type { useLiveOverlay } from './live-overlay';
 import type { useSeriesDetails } from './use-series-details';
@@ -13,6 +13,49 @@ import {
     ProgressSaveNotice,
 } from './progress-save-notice';
 
+const time = (seconds: number) =>
+    Number.isFinite(seconds)
+        ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+        : 'LIVE';
+/** Says what the title alone does not: the episode, or that this is live. */
+function PlayerEyebrow({ item }: { item?: Media }) {
+    if (item?.season)
+        return (
+            <span class="eyebrow">
+                SEASON {item.season} · EPISODE {item.episode}
+            </span>
+        );
+    return item?.kind === 'live' ? (
+        <span class="eyebrow player-live">LIVE</span>
+    ) : null;
+}
+/** Elapsed and total time flank the bar, so the row needs no caption. */
+function PlayerSeek({
+    element,
+    seekTo,
+}: {
+    element?: HTMLVideoElement | null;
+    seekTo: (seconds: number) => void;
+}) {
+    const duration = Number.isFinite(element?.duration)
+        ? (element?.duration ?? 0)
+        : 0;
+    return (
+        <label class="seek">
+            <span class="filter-label">Playback position</span>
+            <span class="seek-time">{time(element?.currentTime ?? 0)}</span>
+            <input
+                aria-label="Playback position"
+                type="range"
+                min="0"
+                max={duration}
+                value={element?.currentTime ?? 0}
+                onInput={(e) => seekTo(Number(e.currentTarget.value))}
+            />
+            <span class="seek-time">{time(element?.duration ?? 0)}</span>
+        </label>
+    );
+}
 export function NativePlayerView({
     tv,
     video,
@@ -67,10 +110,6 @@ export function NativePlayerView({
     const sourceName =
         tv.data.sources.find((source) => source.id === current?.sourceId)
             ?.name ?? 'Source unavailable';
-    const time = (seconds: number) =>
-        Number.isFinite(seconds)
-            ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
-            : 'LIVE';
     // Same action as the Play/Pause button: an ended title starts over.
     const togglePlayback = () =>
         element?.ended && current && current.kind !== 'live'
@@ -147,18 +186,9 @@ export function NativePlayerView({
                                 </button>
                             </div>
                         ) : null}
-                        <span>
-                            {current?.kind === 'live'
-                                ? 'LIVE TELEVISION'
-                                : 'NOW WATCHING'}
-                        </span>
                     </div>
                     <div class="player-bottom">
-                        <span class="eyebrow">
-                            {current?.season
-                                ? `SEASON ${current.season} · EPISODE ${current.episode}`
-                                : 'IPTVNATOR TV'}
-                        </span>
+                        <PlayerEyebrow item={current} />
                         <h1>{current && mediaTitle(current)}</h1>
                         <p class="player-source-name">{sourceName}</p>
                         {current?.kind === 'episode' ? (
@@ -235,10 +265,6 @@ export function NativePlayerView({
                                     >
                                         +10 sec
                                     </button>
-                                    <span>
-                                        {time(element?.currentTime ?? 0)} /{' '}
-                                        {time(element?.duration ?? 0)}
-                                    </span>
                                 </>
                             ) : null}
                             {current?.kind === 'live' ? (
@@ -262,25 +288,12 @@ export function NativePlayerView({
                             </button>
                         </div>
                         {current?.kind !== 'live' ? (
-                            <label class="seek">
-                                Playback position
-                                <input
-                                    aria-label="Playback position"
-                                    type="range"
-                                    min="0"
-                                    max={
-                                        Number.isFinite(element?.duration)
-                                            ? (element?.duration ?? 0)
-                                            : 0
-                                    }
-                                    value={element?.currentTime ?? 0}
-                                    onInput={(e) => {
-                                        tv.player.current?.seekTo(
-                                            Number(e.currentTarget.value)
-                                        );
-                                    }}
-                                />
-                            </label>
+                            <PlayerSeek
+                                element={element}
+                                seekTo={(seconds) =>
+                                    tv.player.current?.seekTo(seconds)
+                                }
+                            />
                         ) : null}
                         {tv.player.current?.restoringPosition ? (
                             <p role="status">Restoring saved position…</p>
