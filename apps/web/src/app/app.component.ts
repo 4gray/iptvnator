@@ -78,13 +78,10 @@ const logger = createLogger('App');
 })
 export class AppComponent implements OnInit {
     readonly routeReady = signal(false);
-    get usesCustomWindowControls() {
-        return this.runtime.usesCustomWindowControls;
-    }
     get showCustomWindowControls() {
         return (
             this.runtime.usesCustomWindowControls &&
-            !(this.settingsStore.hideWindowControls?.() ?? false)
+            !this.settingsStore.hideWindowControls?.()
         );
     }
     private actions$ = inject(Actions);
@@ -118,10 +115,6 @@ export class AppComponent implements OnInit {
             this.runtime.isElectron
         );
 
-        // Body-level class (like 'dark-theme') so layout adjustments also
-        // reach content rendered outside app-root, e.g. cdk-overlay content.
-        // Kept in sync reactively via the effect below.
-
         // Playlist files the OS asked us to open (command line argument, file
         // association, macOS `open-file`) are resolved in the main process and
         // queued there until the renderer subscribes. Start listening as early
@@ -142,6 +135,8 @@ export class AppComponent implements OnInit {
             document.documentElement.dataset.coverSize = size;
         });
 
+        // Reserve space only while the controls are mounted, including in
+        // overlays rendered outside app-root.
         effect(() => {
             document.body.classList.toggle(
                 'frameless-platform',

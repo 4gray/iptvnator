@@ -207,6 +207,7 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('epg-view-mode');
         expect(entries).not.toContain('recording-folder');
         expect(entries).not.toContain('mpv-player-path');
+        expect(entries).not.toContain('hide-window-controls');
         expect(entries).toContain('theme');
         expect(service.search('guide')).toEqual([]);
     });
@@ -243,6 +244,7 @@ describe('SettingsSearchService', () => {
         expect(entries).toContain('epg-view-mode');
         expect(entries).toContain('remote-control-port');
         expect(entries).toContain('mpv-player-path');
+        expect(entries).toContain('hide-window-controls');
         expect(entries).not.toContain('vod-auto-failover');
         // Embedded MPV rows wait for the support probe.
         expect(entries).not.toContain('embedded-mpv-extra-options');
