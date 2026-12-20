@@ -1059,8 +1059,13 @@ repair also updates retained positions without changing seconds or timestamps.
 Parent snapshots retain provider fields needed to reopen regular, embedded and
 lazy series, but exclude cached Xtream episode lists and nested parent snapshots.
 
-Home features up to three recently watched, unfinished titles across all TV
-sources. Its saved-title and favorite-channel rails also combine sources, and
+Home features the title of the card in focus: any card on its rails, across
+all TV sources. The hero stays in place and the rails scroll under it in their
+own scroller (`.home-rows`), a focused card bringing its rail to the top. The
+hero switches 200ms after focus rests on a card, but moving to another title
+retires a pending opening or retry at once (`use-home-focus.ts`); Up from a
+rail reaches the hero's own actions for that title. Without a focused card the
+newest unfinished title is featured. Its saved-title and favorite-channel rails also combine sources, and
 cards and the featured title show the source name. Each saved-title rail previews
 the twelve most recently saved entries; favorite channels remain capped at eight.
 Home focus keys include the rail identity, so copies of a title in different rails

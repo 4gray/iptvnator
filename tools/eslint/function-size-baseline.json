@@ -1039,7 +1039,7 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [261]
+            "Function 'TvApp'": [256]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1097,11 +1097,6 @@
     "libs/tv/feature/src/programme-guide.tsx": {
         "max-lines-per-function": {
             "Function 'ProgrammeSchedule'": [217]
-        }
-    },
-    "libs/tv/feature/src/screens.tsx": {
-        "max-lines-per-function": {
-            "Function 'Home'": [166]
         }
     },
     "libs/tv/feature/src/settings-navigation.ts": {
@@ -1186,7 +1181,7 @@
     },
     "libs/tv/ui/src/hero.tsx": {
         "complexity": {
-            "Function 'Hero'": [29]
+            "Function 'Hero'": [28]
         }
     },
     "libs/tv/ui/src/select.tsx": {

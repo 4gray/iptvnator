@@ -13,40 +13,26 @@ import {
 import { mediaTitle, Media } from '@iptvnator/tv/util';
 import { TvModel } from './use-tv';
 import { ViewingCard } from './viewing-card';
-export function Home({
-    tv,
-    feature,
-    actions,
-    detailsBusy,
-}: {
-    tv: TvModel;
-    feature: HomeFeature;
-    actions: {
-        open: (item: Media) => void;
-        play: (item: Media) => void;
-        leave: () => void;
-    };
-    detailsBusy: boolean;
-}) {
-    const sourceName = (item: Media) =>
-        tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
-        'Source unavailable';
-    const history = feature.history;
+import { useHomeFocus } from './use-home-focus';
+/** Home rails after Continue watching and Recent channels, in order. */
+function homeRails(tv: TvModel): [string, string, Media[]][] {
     const catalogSource =
         tv.data.sources.find((s) => s.id === tv.data.activeId)?.name ??
         'Selected source';
-    const rails: [string, string, Media[]][] = [
+    return [
         [
             'favorite-channels',
             'Favorite channels',
-            tv.favoriteItems()
+            tv
+                .favoriteItems()
                 .filter((m) => m.kind === 'live')
                 .slice(0, 8),
         ],
         [
             'saved-movies',
             'Saved films',
-            tv.favoriteItems()
+            tv
+                .favoriteItems()
                 .filter((m) => m.kind === 'movie')
                 .slice(-12)
                 .reverse(),
@@ -54,7 +40,8 @@ export function Home({
         [
             'saved-series',
             'Saved series',
-            tv.favoriteItems()
+            tv
+                .favoriteItems()
                 .filter((m) => m.kind === 'series' || m.kind === 'episode')
                 .slice(-12)
                 .reverse(),
@@ -75,107 +62,133 @@ export function Home({
             tv.home.filter((m) => m.kind === 'live'),
         ],
     ];
+}
+export function Home({
+    tv,
+    feature,
+    actions,
+    detailsBusy,
+}: {
+    tv: TvModel;
+    feature: HomeFeature;
+    actions: {
+        open: (item: Media) => void;
+        play: (item: Media) => void;
+        leave: () => void;
+    };
+    detailsBusy: boolean;
+}) {
+    const sourceName = (item: Media) =>
+        tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
+        'Source unavailable';
+    const history = feature.history;
+    const rows = useHomeFocus({
+        id: feature.id,
+        select: feature.select,
+        leave: actions.leave,
+    });
+    const rails = homeRails(tv);
     return (
         <>
             <Hero
                 item={feature.item}
                 progress={feature.progress}
                 play={actions.play}
-                index={feature.index}
-                count={feature.count}
-                select={feature.select}
                 open={actions.open}
                 sourceName={feature.item ? sourceName(feature.item) : undefined}
                 detailsBusy={detailsBusy}
                 compact={tv.data.layout === 'shelf'}
             />
-            {history.length ? (
-                <section>
-                    <h2>Continue watching</h2>
-                    <HorizontalRail label="Continue watching">
-                        <div class="rail" data-tv-horizontal>
-                            {history.map((p) => (
-                                <ViewingCard
-                                    key={p.item.id}
-                                    tv={tv}
-                                    progress={p}
-                                    actions={actions}
-                                />
-                            ))}
-                        </div>
-                    </HorizontalRail>
-                </section>
-            ) : null}
-            <RecentChannels data={tv.data} play={actions.play} />
-            {rails
-                .filter(([, , list]) => list.length)
-                .map(([railId, title, list]) => (
-                    <section key={railId}>
-                        <h2>{title}</h2>
-                        <HorizontalRail label={title}>
+            <div class="home-rows" ref={rows}>
+                {history.length ? (
+                    <section>
+                        <h2>Continue watching</h2>
+                        <HorizontalRail label="Continue watching">
                             <div class="rail" data-tv-horizontal>
-                                {list.map((item) => (
-                                    <Poster
-                                        key={item.id}
-                                        focusKey={JSON.stringify([
-                                            'home',
-                                            railId,
-                                            item.id,
-                                        ])}
-                                        item={{
-                                            ...item,
-                                            title: mediaTitle(item),
-                                            poster: storedMediaPoster(
-                                                item,
-                                                tv.data.sources.find(
-                                                    (s) =>
-                                                        s.id === item.sourceId
-                                                ),
-                                                [
-                                                    ...tv.home,
-                                                    ...tv.favoriteItems(),
-                                                ]
-                                            ),
-                                        }}
-                                        open={() => actions.open(item)}
-                                        sourceName={sourceName(item)}
+                                {history.map((p) => (
+                                    <ViewingCard
+                                        key={p.item.id}
+                                        tv={tv}
+                                        progress={p}
+                                        actions={actions}
                                     />
                                 ))}
                             </div>
                         </HorizontalRail>
                     </section>
-                ))}
-            {!history.length &&
-            !tv.favoriteItems().length &&
-            !tv.home.length &&
-            !tv.busy ? (
-                <Empty>
-                    {tv.data.sources.length ? (
-                        <>
-                            <p>
-                                Watch a title or save a favorite to see it here,
-                                across all your sources.
-                            </p>
-                            <button
-                                class="primary"
-                                onClick={() => tv.navigate('movies')}
-                            >
-                                Browse movies
-                            </button>
-                        </>
-                    ) : (
-                        <>
-                            <h2>Your screen, your sources.</h2>
-                            <button
-                                class="primary"
-                                onClick={() => tv.navigate('sources')}
-                            >
-                                Add your first source
-                            </button>
-                        </>
-                    )}
-                </Empty>
-            ) : null}
+                ) : null}
+                <RecentChannels data={tv.data} play={actions.play} />
+                {rails
+                    .filter(([, , list]) => list.length)
+                    .map(([railId, title, list]) => (
+                        <section key={railId}>
+                            <h2>{title}</h2>
+                            <HorizontalRail label={title}>
+                                <div class="rail" data-tv-horizontal>
+                                    {list.map((item) => (
+                                        <Poster
+                                            key={item.id}
+                                            focusKey={JSON.stringify([
+                                                'home',
+                                                railId,
+                                                item.id,
+                                            ])}
+                                            item={{
+                                                ...item,
+                                                title: mediaTitle(item),
+                                                poster: storedMediaPoster(
+                                                    item,
+                                                    tv.data.sources.find(
+                                                        (s) =>
+                                                            s.id ===
+                                                            item.sourceId
+                                                    ),
+                                                    [
+                                                        ...tv.home,
+                                                        ...tv.favoriteItems(),
+                                                    ]
+                                                ),
+                                            }}
+                                            open={() => actions.open(item)}
+                                            sourceName={sourceName(item)}
+                                        />
+                                    ))}
+                                </div>
+                            </HorizontalRail>
+                        </section>
+                    ))}
+                {!history.length &&
+                !tv.favoriteItems().length &&
+                !tv.home.length &&
+                !tv.busy ? (
+                    <Empty>
+                        {tv.data.sources.length ? (
+                            <>
+                                <p>
+                                    Watch a title or save a favorite to see it
+                                    here, across all your sources.
+                                </p>
+                                <button
+                                    class="primary"
+                                    onClick={() => tv.navigate('movies')}
+                                >
+                                    Browse movies
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <h2>Your screen, your sources.</h2>
+                                <button
+                                    class="primary"
+                                    onClick={() => tv.navigate('sources')}
+                                >
+                                    Add your first source
+                                </button>
+                            </>
+                        )}
+                    </Empty>
+                ) : null}
+            </div>
         </>
     );
 }

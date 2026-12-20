@@ -5,15 +5,18 @@ import {
     type Media,
     type Progress,
 } from '@iptvnator/tv/util';
+const kindLabel: Partial<Record<Media['kind'], string>> = {
+    live: 'Live TV',
+    movie: 'Film',
+    series: 'Series',
+    episode: 'Series',
+};
 export function Hero({
     item,
     sourceName,
     open,
     play,
     progress,
-    index = 0,
-    count = 0,
-    select,
     compact = false,
     detailsBusy = false,
 }: {
@@ -22,9 +25,6 @@ export function Hero({
     open: (item: Media) => void;
     play: (item: Media) => void;
     progress?: Progress;
-    index?: number;
-    count?: number;
-    select: (index: number) => void;
     compact?: boolean;
     detailsBusy?: boolean;
 }) {
@@ -36,8 +36,8 @@ export function Hero({
             <div class="hero-copy">
                 <span class="eyebrow">
                     {progress
-                        ? 'PICK UP WHERE YOU LEFT OFF'
-                        : 'YOUR OWN CINEMA'}
+                        ? 'Continue watching'
+                        : (item && kindLabel[item.kind]) || 'IPTVnator'}
                 </span>
                 <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
                 {sourceName ? (
@@ -104,42 +104,13 @@ export function Hero({
                                 ? 'Finding series…'
                                 : progress
                                   ? 'Details →'
-                                  : 'Explore title →'}
-                        </button>
-                    </div>
-                ) : null}
-                {count > 1 ? (
-                    <div
-                        class="hero-switcher"
-                        role="group"
-                        aria-label="Unfinished titles"
-                    >
-                        <button
-                            data-focus="hero-previous"
-                            aria-label="Previous unfinished title"
-                            onClick={() => select(index - 1)}
-                        >
-                            ←
-                        </button>
-                        <span aria-live="polite" aria-atomic="true">
-                            {index + 1} / {count}
-                        </span>
-                        <button
-                            data-focus="hero-next"
-                            aria-label="Next unfinished title"
-                            onClick={() => select(index + 1)}
-                        >
-                            →
+                                  : item.kind === 'live'
+                                    ? 'Watch live ▷'
+                                    : 'Explore title →'}
                         </button>
                     </div>
                 ) : null}
             </div>
-            {!progress ? (
-                <span class="hero-number">
-                    IPTV<span>NATOR</span>
-                    <small>TV EDITION</small>
-                </span>
-            ) : null}
         </section>
     );
 }
