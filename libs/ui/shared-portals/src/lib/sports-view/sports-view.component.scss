@@ -163,16 +163,6 @@
     margin-inline-start: auto;
 }
 
-// The viewer's own games stand on a surface of their own.
-.sports__group--mine {
-    // Keeps the heading's margin inside the surface.
-    display: flow-root;
-    margin: var(--app-space-2) 0 var(--app-space-3);
-    padding-bottom: var(--app-space-1);
-    border-radius: 12px;
-    background: var(--app-widget-bg);
-}
-
 // Placeholders in the shape of the list and the pane while a day loads.
 .sports__ghost {
     @include shimmer.block(6px, 12%);
