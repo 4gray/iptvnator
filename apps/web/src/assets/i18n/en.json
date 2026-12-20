@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Last window size",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximized",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Fullscreen",
+        "HIDE_WINDOW_CONTROLS": "Hide window controls",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Hide the custom title bar menu, minimize, maximize, and close buttons on Windows and Linux. Useful with tiling window managers such as Hyprland, Sway, or i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Show or hide subtitles by default",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Show now playing footer",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Keep the external-player status bar visible at the bottom of the workspace on desktop.",

@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Legutóbbi ablakméret",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximalizált",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Teljes képernyő",
+        "HIDE_WINDOW_CONTROLS": "Ablakvezérlők elrejtése",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Elrejti az egyéni címsor menü, kis méret, teljes méret és bezárás gombjait Windows és Linux rendszereken. Hasznos csempéző ablakkezelőkhöz, például Hyprland, Sway vagy i3 esetén.",
         "SHOW_CAPTIONS_DESCRIPTION": "Feliratok alapértelmezett megjelenítése vagy elrejtése",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Aktuális lejátszás sávjának megjelenítése",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Az asztali alkalmazásban maradjon látható a munkaterület alján a külső lejátszó állapotsávja.",

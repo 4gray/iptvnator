@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Ultima dimensione della finestra",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Ingrandita",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Schermo intero",
+        "HIDE_WINDOW_CONTROLS": "Nascondi controlli finestra",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Nasconde i pulsanti personalizzati di menu, riduci a icona, ingrandisci e chiudi nella barra del titolo su Windows e Linux. Utile con gestori di finestre tiling come Hyprland, Sway o i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Visualizza/nascondi i sottotitoli per impostazione predefinita",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Mostra footer In riproduzione",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Mantieni visibile la barra di stato del lettore esterno in fondo all'area di lavoro su desktop.",

@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Laatste venstergrootte",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Gemaximaliseerd",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Volledig scherm",
+        "HIDE_WINDOW_CONTROLS": "Vensterknoppen verbergen",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Verbergt de aangepaste knoppen voor menu, minimaliseren, maximaliseren en sluiten in de titelbalk op Windows en Linux. Handig bij tiling window managers zoals Hyprland, Sway of i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Standaard ondertiteling weergeven of verbergen",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Voettekst 'nu spelend' tonen",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Houd de statusbalk van de externe speler zichtbaar onderaan de werkruimte op desktop.",

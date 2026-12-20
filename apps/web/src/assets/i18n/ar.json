@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم للنافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",
+        "HIDE_WINDOW_CONTROLS": "إخفاء أزرار التحكم بالنافذة",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "إخفاء أزرار القائمة والتصغير والتكبير والإغلاق في شريط العنوان المخصص على Windows وLinux. مفيد مع مديري النوافذ المتجانبة مثل Hyprland أو Sway أو i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "عرض أو إخفاء الترجمات افتراضيًا",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "عرض شريط التشغيل الحالي",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "إبقاء شريط حالة المشغل الخارجي مرئيًا في أسفل مساحة العمل على سطح المكتب.",

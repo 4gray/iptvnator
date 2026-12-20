@@ -838,7 +838,18 @@ The Electron window hides the native title bar on all desktop platforms
    `frame` is intentionally left untouched so native resize borders and
    window snapping keep working.
 
-The controls are mounted once in `app-root` (not inside the workspace
+On Windows and Linux, **Settings → General → Hide window controls** hides
+the whole strip, including Open menu. It defaults to off. Saving the setting
+mounts or removes the controls and toggles the `frameless-platform` spacing
+without a restart. The rail's Settings link stays available to restore them.
+The setting and its search entry both require `usesCustomWindowControls`.
+At startup the strip mounts with the first render. CSS hides it until
+the first settings read completes. A synchronous settings watcher applies
+the body class without scheduling another Angular render for the default.
+A failed read leaves the buttons visible. Neither source loading nor EPG
+reconciliation delays them.
+
+The controls are mounted in `app-root` (not inside the workspace
 header) as a `position: fixed` top-right overlay so they stay clickable
 above full-window content such as Material dialog backdrops — the same behavior as the macOS traffic lights. Because
 CDK overlays render as popovers in the browser top layer (above any
@@ -1163,7 +1174,7 @@ Reloading the renderer on an in-app route:
 
 Layout integration:
 
-1. `document.body` gets a `frameless-platform` class (set in
+1. When the controls are enabled, `document.body` gets a `frameless-platform` class (set in
    `AppComponent`, same mechanism as `dark-theme`) — body-level so rules
    also reach cdk-overlay content rendered outside `app-root`.
 2. `apps/web/src/styles.scss` reserves `padding-right: 196px` in

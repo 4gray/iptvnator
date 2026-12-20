@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Последний размер окна",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Развёрнутое",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "На весь экран",
+        "HIDE_WINDOW_CONTROLS": "Скрыть кнопки управления окном",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Скрывает пользовательские кнопки меню, сворачивания, разворачивания и закрытия в заголовке окна на Windows и Linux. Полезно для тайлинговых оконных менеджеров, таких как Hyprland, Sway или i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Показать или скрыть субтитры по умолчанию.",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Показывать панель «Сейчас воспроизводится»",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Оставлять панель состояния внешнего проигрывателя видимой внизу рабочей области в настольном приложении.",

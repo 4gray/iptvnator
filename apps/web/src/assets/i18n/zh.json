@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "上次窗口大小",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全屏",
+        "HIDE_WINDOW_CONTROLS": "隐藏窗口控制按钮",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "在 Windows 和 Linux 上隐藏自定义标题栏的菜单、最小化、最大化和关闭按钮。适用于 Hyprland、Sway 或 i3 等平铺式窗口管理器。",
         "SHOW_CAPTIONS_DESCRIPTION": "默认显示或隐藏字幕",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "显示「正在播放」底栏",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "在桌面端工作区底部保持外部播放器状态栏可见。",

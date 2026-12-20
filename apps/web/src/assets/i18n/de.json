@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Letzte Fenstergröße",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximiert",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Vollbild",
+        "HIDE_WINDOW_CONTROLS": "Fenstersteuerelemente ausblenden",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Blendet die eigenen Titelleisten-Schaltflächen für Menü, Minimieren, Maximieren und Schließen unter Windows und Linux aus. Nützlich bei Tiling-Window-Managern wie Hyprland, Sway oder i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Untertitel standardmäßig ein- oder ausblenden",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Now-Playing-Fußleiste anzeigen",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Zeigt die Statusleiste für externe Player unten im Arbeitsbereich auf dem Desktop an.",
