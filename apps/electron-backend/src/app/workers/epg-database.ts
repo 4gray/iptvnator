@@ -58,14 +58,16 @@ export class EpgDatabase {
         this.db.pragma('journal_mode = WAL');
         this.db.pragma('busy_timeout = 5000');
         registerEpgTimestampFunction(this.db);
-        // Match the DB worker's WAL tuning so large multi-hundred-thousand-row
-        // EPG commits don't thrash a 2 MiB default page cache or fsync every
-        // checkpoint while holding the single SQLite writer lock. Kill switch:
-        // set IPTVNATOR_DISABLE_EPG_WAL_TUNING=1 to revert to SQLite defaults.
         if (process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] !== '1') {
             this.db.pragma('synchronous = NORMAL');
-            this.db.pragma('cache_size = -64000');
-            this.db.pragma('mmap_size = 268435456');
+            // Large scans otherwise retain both the page cache and mapped
+            // archive pages for each import. Readers use their own connection.
+            const legacy =
+                process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1';
+            this.db.pragma(
+                legacy ? 'cache_size = -64000' : 'cache_size = -8192'
+            );
+            this.db.pragma(legacy ? 'mmap_size = 268435456' : 'mmap_size = 0');
         }
 
         this.insertChannelStmt = this.db.prepare(`

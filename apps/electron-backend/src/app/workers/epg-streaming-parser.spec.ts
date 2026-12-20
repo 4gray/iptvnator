@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import {
     parseXmltvDate,
     StreamingEpgParser,
@@ -78,6 +80,46 @@ describe('parseXmltvDate', () => {
 });
 
 describe('StreamingEpgParser', () => {
+    it('releases large XML chunks while their timestamp keys are still cached', () => {
+        // Measure live objects in a fresh isolate, independent of Jest's heap.
+        const script = `
+            const { StreamingEpgParser } = require(${JSON.stringify(resolve(__dirname, 'epg-streaming-parser.ts'))});
+            const assert = require('node:assert/strict');
+            let seen = 0;
+            const parser = new StreamingEpgParser(
+                () => {}, rows => { seen += rows.length; }, () => {}, 100, 100
+            );
+            parser.write('<tv>');
+            global.gc();
+            const start = process.memoryUsage().heapUsed;
+            for (let i = 0; i < 1000; i++) {
+                const stamp = new Date(Date.UTC(2099, 0, 1, 0, i)).toISOString();
+                parser.write('<programme channel="t" start="' + stamp + '"><title>' +
+                    'x'.repeat(32768) + '</title></programme>');
+            }
+            global.gc();
+            const retained = process.memoryUsage().heapUsed - start;
+            parser.write('</tv>');
+            parser.finish();
+            assert.equal(seen, 1000);
+            process.stdout.write(String(retained));
+        `;
+        const retained = execFileSync(
+            process.execPath,
+            ['--expose-gc', '--import', 'tsx', '--eval', script],
+            {
+                encoding: 'utf8',
+                env: {
+                    ...process.env,
+                    IPTVNATOR_DISABLE_EPG_FAST_IMPORT: '0',
+                    TSX_TSCONFIG_PATH: resolve('tsconfig.base.json'),
+                },
+            }
+        );
+        // The input exceeds 31 MiB. Allow ample room for keys and parser state.
+        expect(Number(retained)).toBeLessThan(8 * 1024 * 1024);
+    });
+
     it('flushes pending channels before the first programme batch', () => {
         const callbackOrder: string[] = [];
         const channelIdsByBatch: string[][] = [];

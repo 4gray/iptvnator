@@ -32,7 +32,8 @@ function copyGuide(
     // only appends pages, so no second copy of the archive goes into a WAL.
     // Leave a completed file's existing journal mode alone on retries.
     cache.pragma('synchronous = FULL');
-    cache.pragma('cache_size = -64000');
+    // SQLite also sizes index sort buffers from this page cache budget.
+    cache.pragma('cache_size = -8192');
     cache.pragma('foreign_keys = ON');
     cache.prepare('ATTACH DATABASE ? AS catalog').run(catalog.name);
     // DEFERRED writes only to the cache. Acquiring its writer before
@@ -168,11 +169,9 @@ export function ensureEpgCache(
         // per-row FK checks lets SQLite truncate large b-trees in bulk.
         if (!current) {
             catalog.pragma('foreign_keys = OFF');
-            // The one-time truncate visits every b-tree. Map existing pages
-            // on 64-bit builds to reduce time in the catalogue transaction.
-            if (process.arch === 'arm64' || process.arch === 'x64')
-                catalog.pragma('mmap_size = 2147483648');
-            catalog.pragma('cache_size = -64000');
+            // Truncation visits the whole archive. Mapping it brings almost
+            // every old page into the process at handoff.
+            catalog.pragma('mmap_size = 0');
             catalog
                 .transaction(() => {
                     if (activeEpgPath(catalog)) return;

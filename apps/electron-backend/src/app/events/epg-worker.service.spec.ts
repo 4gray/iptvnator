@@ -171,7 +171,7 @@ describe('EpgWorkerService worker lifecycle', () => {
             expect(Worker).toHaveBeenCalledWith(expect.any(URL), {
                 resourceLimits: {
                     maxOldGenerationSizeMb: 4096,
-                    maxYoungGenerationSizeMb: 512,
+                    maxYoungGenerationSizeMb: 16,
                 },
                 workerData: {
                     nativeModuleSearchPaths: [

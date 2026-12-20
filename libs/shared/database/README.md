@@ -118,6 +118,9 @@ version marker commits with the data. The worker verifies WAL mode on the
 guide file before switching the key to `epg-cache:v1` and clearing all four
 old tables in one catalogue transaction. The original remains authoritative
 until commit. Other catalogue writers may briefly wait during this handoff.
+The bulk copy uses an 8 MiB page cache to limit index sorting memory.
+The private catalogue connection keeps memory mapping off during cleanup
+because truncation visits the old archive's pages in a single pass.
 
 A failed copy rolls back. A failed switch can reuse the completed copy on
 retry. Clearing the entire guide waits for the workers and discards an

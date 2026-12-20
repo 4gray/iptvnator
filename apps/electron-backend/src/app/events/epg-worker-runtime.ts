@@ -178,7 +178,11 @@ export class EpgWorkerRuntime {
         return new Worker(workerURL, {
             resourceLimits: {
                 maxOldGenerationSizeMb: 4096,
-                maxYoungGenerationSizeMb: 512,
+                // Most XML objects live only until the next batch flush.
+                maxYoungGenerationSizeMb:
+                    process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+                        ? 512
+                        : 16,
             },
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,

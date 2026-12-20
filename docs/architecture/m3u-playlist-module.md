@@ -2406,6 +2406,9 @@ tables until the complete stream passes validation and supplies at least one
 channel. It stores programme fields directly in columns and copies batches
 of up to 1,000 rows with `INSERT … SELECT`. It memoizes at most 16,384 short
 timestamps per import and uses the shared date parser for every cache miss.
+Each new cache key is copied so a short attribute cannot retain its input
+chunk. The worker limits the V8 young generation to 16 MiB for the transient
+XML objects. This is independent of SQLite's file-backed staging tables.
 For an empty dedicated guide and at least 10,000 staged programmes the
 worker builds the existing secondary programme indexes after insertion,
 inside the same transaction. The unique programme key stays in force.

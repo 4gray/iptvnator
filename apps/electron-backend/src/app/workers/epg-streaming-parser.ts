@@ -92,7 +92,10 @@ export class StreamingEpgParser {
         if (cached !== undefined) return cached;
         const value = parseXmltvDate(raw);
         if (this.timestamps.size >= 16384) this.timestamps.clear();
-        this.timestamps.set(raw, value);
+        // A SAX attribute can be a slice that retains its whole XML chunk.
+        // Copy only on a cache miss, preserving the original UTF-16 code units.
+        const key = Buffer.from(raw, 'utf16le').toString('utf16le');
+        this.timestamps.set(key, value);
         return value;
     }
 
