@@ -90,11 +90,34 @@ export function useLiveBrowse(tv: TvModel) {
     /** Where focus waits for channels: the drawer's header, or the category. */
     const anchor = () =>
         drawer() ? 'live-categories' : categoryKey(chosen.current);
+    /** The page's channel column stays mounted: only a rendered row can take focus. */
+    function rememberedChannel() {
+        const rows = drawer()
+            ? []
+            : Array.from(
+                  document.querySelectorAll<HTMLElement>(
+                      'main .channels .channel'
+                  )
+              );
+        if (!rows.length) return channel.current.key;
+        const keys = rows.map((row) => row.dataset.focus ?? '');
+        const top = rows[0].parentElement
+            ?.closest('.channels')
+            ?.getBoundingClientRect().top;
+        return (
+            [channel.current.key, tv.selected?.id ?? ''].find(
+                (key) => key && keys.includes(key)
+            ) ??
+            rows.find((row) => row.getBoundingClientRect().top >= (top ?? 0))
+                ?.dataset.focus ??
+            keys[0]
+        );
+    }
     function choose(id: string) {
         chosen.current = id;
         categoryScroll.current = visibleCategories()?.scrollTop ?? 0;
         const same = id === tv.route.category;
-        pending.current = same ? channel.current.key : '';
+        pending.current = same ? rememberedChannel() : '';
         setChannelScroll(same ? channel.current.scroll : 0);
         // Both columns stay on the page, so the same category may be asked twice.
         if (same && !categoriesOpen)

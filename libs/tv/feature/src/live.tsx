@@ -1,7 +1,7 @@
 import { isBackKey } from '@iptvnator/tv/util';
 import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { TvModel } from './use-tv';
 const clock = (time: number) =>
     new Date(time).toLocaleTimeString([], {
@@ -44,6 +44,12 @@ export function Live({
     openGrid: () => void;
 }) {
     const guide = useRef<HTMLDivElement>(null);
+    // The on-air row and its progress follow the clock without other renders.
+    const [, tick] = useState(0);
+    useEffect(() => {
+        const timer = setInterval(() => tick((n) => n + 1), 30000);
+        return () => clearInterval(timer);
+    }, []);
     useEffect(() => {
         if (guide.current) guide.current.scrollTop = 0;
     }, [tv.selected?.id]);

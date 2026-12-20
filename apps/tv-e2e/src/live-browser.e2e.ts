@@ -245,6 +245,9 @@ test('Live category round trip restores a scrolled channel window without starti
     const last = page.locator('[data-focus=' + JSON.stringify(id) + ']');
     await last.focus();
     await expect(last).toBeFocused();
+    // Asking for the open category again returns to the row left behind.
+    await page.locator('[data-focus="live-category:"]').click();
+    await expect(last).toBeFocused();
     const scroll = await page.locator('.channels').evaluate((e) => e.scrollTop);
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-focus="live-category:"]')).toBeFocused();
