@@ -98,27 +98,27 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     await expect(series).toHaveAttribute('aria-current', 'page');
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
     expect((await aside.boundingBox())?.width).toBe(120);
-    // The next movement over the rail opens it again.
+    // The page under the labels is free: movement there keeps the rail
+    // closed, and the first poster takes the pointer.
     await page.mouse.move(row.x + row.width - 20, y + 3);
+    await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
+    expect((await aside.boundingBox())?.width).toBe(120);
+    expect(
+        await page.evaluate(
+            ([x, y]) => !document.elementFromPoint(x, y)?.closest('aside'),
+            [row.x + row.width - 20, y + 3]
+        )
+    ).toBe(true);
+    // Back over the icons it opens again, and the gap between two rows
+    // belongs to the open rail too.
+    await page.mouse.move(60, y);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
     expect((await aside.boundingBox())?.width).toBe(380);
-    // The gap between two rows belongs to the rail too.
     await page.mouse.move(text.x + 10, row.y + row.height + 4);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
     await page.mouse.move(900, 900);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
     expect((await aside.boundingBox())?.width).toBe(120);
-
-    // One movement into the rail and a click at once: the rail still knows
-    // its open width, so the cursor moving over the label area reopens it.
-    await page.mouse.move(60, y);
-    await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
-    await page.mouse.down();
-    await page.mouse.up();
-    await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
-    await page.mouse.move(text.x + 10, y + 2);
-    await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
-    expect((await aside.boundingBox())?.width).toBe(380);
 });
 
 test('the icon rail stays under the phone setup dialog', async ({ page }) => {

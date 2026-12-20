@@ -1316,8 +1316,9 @@ drawn by the button's `::before` and never cover a control underneath. Under a
 pointer `MainRail` sets `.rail-open` and the box takes `--tv-rail-open`, so a
 whole row takes the click and the cursor can travel along a label. It opens
 when the cursor enters the 120px rail, lasts while the cursor is within the
-open width, and closes when a section is chosen; the next movement within the
-open width opens it again. Nothing but opacity animates.
+open rail, and closes when a section is chosen, which frees the page under
+the labels at once; it opens again from the icons. Nothing but opacity
+animates.
 
 `apps/tv/src/focus.css` loads last and owns the three state signals. None of
 them is a line: no focus ring and no side or bottom bar.

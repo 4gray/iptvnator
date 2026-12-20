@@ -3,31 +3,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { mainNavigation } from './navigation';
 import type { View } from './navigation';
 
-type RailState = 'closed' | 'open' | 'chosen';
-
-/**
- * Where a moving pointer leaves the rail. Closed, only the rail itself opens
- * it. Open, it lasts while the cursor is within its open width, labels
- * included. After a choice the cursor may still rest over the labels, so the
- * next movement there opens it again.
- */
-function railAfterMove(
-    state: RailState,
-    event: MouseEvent,
-    aside: HTMLElement,
-    openWidth: number
-): RailState {
-    if (state === 'closed')
-        return (event.target as Element).closest?.('aside') === aside
-            ? 'open'
-            : 'closed';
-    return event.clientX < openWidth ? 'open' : 'closed';
-}
-
 /**
  * The icon rail. Under a pointer it opens to its full width, so a whole row
- * takes the click and the cursor can travel along a label. Choosing a section
- * closes it, which gives the page back at once.
+ * takes the click and the cursor can travel along a label. It opens when the
+ * cursor enters the rail at rest and lasts while the cursor stays within the
+ * open rail. Choosing a section closes it: the page under the labels is free
+ * at once, and the rail opens again from its icons.
  */
 export function MainRail({
     current,
@@ -38,24 +19,18 @@ export function MainRail({
     hidden: boolean;
     open: (view: View) => void;
 }) {
-    const [state, setState] = useState<RailState>('closed');
+    const [opened, setOpened] = useState(false);
     const aside = useRef<HTMLElement>(null);
-    const openWidth = useRef(0);
     useEffect(() => {
         const moved = (event: MouseEvent) => {
-            const rail = aside.current;
             // Layout changes replay the last position with no movement.
-            if (!rail || (!event.movementX && !event.movementY)) return;
-            setState((state) =>
-                railAfterMove(
-                    state,
-                    event,
-                    rail,
-                    state === 'open' ? rail.offsetWidth : openWidth.current
-                )
+            if (!event.movementX && !event.movementY) return;
+            // The rail's own box: 120px at rest, its open width while open.
+            setOpened(
+                (event.target as Element).closest?.('aside') === aside.current
             );
         };
-        const left = () => setState('closed');
+        const left = () => setOpened(false);
         document.addEventListener('mousemove', moved);
         document.documentElement.addEventListener('mouseleave', left);
         return () => {
@@ -67,7 +42,7 @@ export function MainRail({
         <aside
             ref={aside}
             hidden={hidden}
-            class={state === 'open' ? 'rail-open' : undefined}
+            class={opened ? 'rail-open' : undefined}
         >
             <div class="wordmark">
                 ip<span>tv</span>
@@ -78,12 +53,7 @@ export function MainRail({
                         data-focus={`nav:${view}`}
                         aria-current={current === view ? 'page' : undefined}
                         onClick={() => {
-                            // Measured while the rail is still open on screen.
-                            if (state === 'open' && aside.current)
-                                openWidth.current = aside.current.offsetWidth;
-                            setState((state) =>
-                                state === 'open' ? 'chosen' : state
-                            );
+                            setOpened(false);
                             open(view);
                         }}
                     >
