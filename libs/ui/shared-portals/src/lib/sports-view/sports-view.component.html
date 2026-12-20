@@ -347,153 +347,181 @@
                                         'SPORTS.SECTION.' + key(section.timing)
                                             | translate
                                     }}
-                                    <span class="sports__count">{{
-                                        section.rows.length
-                                    }}</span>
+                                    <span
+                                        class="app-count-badge sports__count"
+                                        >{{ section.rows.length }}</span
+                                    >
                                     <mat-icon aria-hidden="true"
                                         >expand_more</mat-icon
                                     >
                                 </button>
                             } @else {
-                                <h2 class="sports__section">
-                                    {{
-                                        'SPORTS.SECTION.' + key(section.timing)
-                                            | translate
-                                    }}
-                                    <span class="sports__count">{{
-                                        section.rows.length
-                                    }}</span>
-                                </h2>
-                                <ul class="sports__rows">
-                                    @for (
-                                        row of section.rows;
-                                        track row.match.id
-                                    ) {
-                                        <li
-                                            class="sports__row"
-                                            [class.sports__row--selected]="
-                                                selected()?.match?.id ===
-                                                row.match.id
-                                            "
+                                <section
+                                    class="sports__group"
+                                    [class.sports__group--mine]="
+                                        section.timing === 'mine'
+                                    "
+                                    [attr.data-test-id]="
+                                        'sports-group-' + section.timing
+                                    "
+                                >
+                                    <h2 class="sports__section">
+                                        {{
+                                            'SPORTS.SECTION.' +
+                                                key(section.timing) | translate
+                                        }}
+                                        <span
+                                            class="app-count-badge sports__count"
+                                            >{{ section.rows.length }}</span
                                         >
-                                            <button
-                                                type="button"
-                                                class="sports__match"
-                                                data-test-id="sports-match"
-                                                [attr.aria-current]="
+                                    </h2>
+                                    <ul class="sports__rows">
+                                        @for (
+                                            row of section.rows;
+                                            track row.match.id
+                                        ) {
+                                            <li
+                                                class="sports__row"
+                                                [class.sports__row--selected]="
                                                     selected()?.match?.id ===
                                                     row.match.id
                                                 "
-                                                (click)="select(row.match)"
                                             >
-                                                <span class="sports__when">{{
-                                                    time(row.startMs)
-                                                }}</span>
-                                                <span class="sports__text">
-                                                    <span class="sports__name">
-                                                        @if (row.mine) {
-                                                            <mat-icon
-                                                                class="sports__star"
-                                                                data-test-id="sports-mine-mark"
-                                                                [attr.aria-label]="
-                                                                    'SPORTS.MINE'
-                                                                        | translate
-                                                                "
-                                                                >star</mat-icon
-                                                            >
-                                                        }
-                                                        <bdi>{{
-                                                            row.match.title
-                                                        }}</bdi>
-                                                    </span>
-                                                    <span class="sports__meta">
-                                                        @if (isLiveNow(row)) {
-                                                            <span
-                                                                class="sports__dot"
-                                                                aria-hidden="true"
-                                                                [class.sports__dot--hollow]="
-                                                                    !isSure(row)
-                                                                "
-                                                            ></span>
-                                                        }
+                                                <button
+                                                    type="button"
+                                                    class="sports__match"
+                                                    data-test-id="sports-match"
+                                                    [attr.aria-current]="
+                                                        selected()?.match
+                                                            ?.id ===
+                                                        row.match.id
+                                                    "
+                                                    (click)="select(row.match)"
+                                                >
+                                                    <span
+                                                        class="sports__when"
+                                                        >{{
+                                                            time(row.startMs)
+                                                        }}</span
+                                                    >
+                                                    <span class="sports__text">
                                                         <span
-                                                            class="sports__state"
-                                                            data-test-id="sports-state"
-                                                            [class.sports__state--live]="
-                                                                isLiveNow(row)
-                                                            "
-                                                            [class.sports__state--unsure]="
-                                                                !isSure(row)
-                                                            "
-                                                            [matTooltip]="
-                                                                why(row)
-                                                            "
-                                                            >{{
-                                                                'SPORTS.STATE.' +
-                                                                    word(row)
-                                                                    | translate
-                                                            }}</span
+                                                            class="sports__name"
                                                         >
-                                                        <span
-                                                            class="sports__where"
-                                                        >
-                                                            @if (
-                                                                kind(row);
-                                                                as kind
-                                                            ) {
-                                                                <bdi>{{
-                                                                    kind
-                                                                }}</bdi>
-                                                                ·
+                                                            @if (row.mine) {
+                                                                <mat-icon
+                                                                    class="sports__star"
+                                                                    data-test-id="sports-mine-mark"
+                                                                    [attr.aria-label]="
+                                                                        'SPORTS.MINE'
+                                                                            | translate
+                                                                    "
+                                                                    >star</mat-icon
+                                                                >
                                                             }
                                                             <bdi>{{
-                                                                where(row)
+                                                                row.match.title
                                                             }}</bdi>
                                                         </span>
+                                                        <span
+                                                            class="sports__meta"
+                                                        >
+                                                            @if (
+                                                                isLiveNow(row)
+                                                            ) {
+                                                                <span
+                                                                    class="sports__dot"
+                                                                    aria-hidden="true"
+                                                                    [class.sports__dot--hollow]="
+                                                                        !isSure(
+                                                                            row
+                                                                        )
+                                                                    "
+                                                                ></span>
+                                                            }
+                                                            <span
+                                                                class="sports__state"
+                                                                data-test-id="sports-state"
+                                                                [class.sports__state--live]="
+                                                                    isLiveNow(
+                                                                        row
+                                                                    )
+                                                                "
+                                                                [class.sports__state--unsure]="
+                                                                    !isSure(row)
+                                                                "
+                                                                [matTooltip]="
+                                                                    why(row)
+                                                                "
+                                                                >{{
+                                                                    'SPORTS.STATE.' +
+                                                                        word(
+                                                                            row
+                                                                        )
+                                                                        | translate
+                                                                }}</span
+                                                            >
+                                                            <span
+                                                                class="sports__where"
+                                                            >
+                                                                @if (
+                                                                    kind(row);
+                                                                    as kind
+                                                                ) {
+                                                                    <bdi>{{
+                                                                        kind
+                                                                    }}</bdi>
+                                                                    ·
+                                                                }
+                                                                <bdi>{{
+                                                                    where(row)
+                                                                }}</bdi>
+                                                            </span>
+                                                        </span>
                                                     </span>
-                                                </span>
-                                            </button>
-                                            @if (row.playable) {
-                                                <button
-                                                    mat-icon-button
-                                                    type="button"
-                                                    class="sports__play"
-                                                    data-test-id="sports-watch-row"
-                                                    [matTooltip]="
-                                                        'SPORTS.WATCH_CHANNEL'
-                                                            | translate
-                                                                : {
-                                                                      channel:
-                                                                          row
-                                                                              .playable
-                                                                              .option
-                                                                              .name,
-                                                                  }
-                                                    "
-                                                    [attr.aria-label]="
-                                                        'SPORTS.WATCH_ON'
-                                                            | translate
-                                                                : {
-                                                                      title: row
-                                                                          .match
-                                                                          .title,
-                                                                      channel:
-                                                                          row
-                                                                              .playable
-                                                                              .option
-                                                                              .name,
-                                                                  }
-                                                    "
-                                                    (click)="play(row)"
-                                                >
-                                                    <mat-icon
-                                                        >play_circle</mat-icon
-                                                    >
                                                 </button>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
+                                                @if (row.playable) {
+                                                    <button
+                                                        mat-icon-button
+                                                        type="button"
+                                                        class="sports__play"
+                                                        data-test-id="sports-watch-row"
+                                                        [matTooltip]="
+                                                            'SPORTS.WATCH_CHANNEL'
+                                                                | translate
+                                                                    : {
+                                                                          channel:
+                                                                              row
+                                                                                  .playable
+                                                                                  .option
+                                                                                  .name,
+                                                                      }
+                                                        "
+                                                        [attr.aria-label]="
+                                                            'SPORTS.WATCH_ON'
+                                                                | translate
+                                                                    : {
+                                                                          title: row
+                                                                              .match
+                                                                              .title,
+                                                                          channel:
+                                                                              row
+                                                                                  .playable
+                                                                                  .option
+                                                                                  .name,
+                                                                      }
+                                                        "
+                                                        (click)="play(row)"
+                                                    >
+                                                        <mat-icon
+                                                            >play_circle</mat-icon
+                                                        >
+                                                    </button>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </section>
                             }
                         }
                         @if (unchecked() > 0) {
@@ -512,7 +540,7 @@
                                 "
                             >
                                 {{ 'SPORTS.ONE_SCHEDULE' | translate }}
-                                <span class="sports__count">{{
+                                <span class="app-count-badge sports__count">{{
                                     unchecked()
                                 }}</span>
                                 <mat-icon aria-hidden="true">{{

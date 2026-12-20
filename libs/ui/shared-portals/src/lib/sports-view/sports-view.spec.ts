@@ -762,6 +762,28 @@ describe('SportsViewComponent', () => {
         expect(find('sports-league')?.textContent).toContain('Harbour League');
     });
 
+    it('opens the channel of a show that has not started yet', () => {
+        const { fixture, find, all } = setup(
+            guide([match('later', [show(200, 300)])])
+        );
+        const requests: SportsWatchRequest[] = [];
+        fixture.componentInstance.watch.subscribe((request) =>
+            requests.push(request)
+        );
+        // Not a "watch the match" start: neither the row nor the pane says so.
+        expect(find('sports-watch-row')).toBeNull();
+        expect(find('sports-watch-show')).toBeNull();
+        find('sports-open-channel')?.click();
+        expect(requests).toEqual([
+            { option: option(), title: 'North City - South Town' },
+        ]);
+        // Every section count is the shared badge.
+        expect(all('sports-match')).toHaveLength(1);
+        expect(
+            fixture.nativeElement.querySelector('.app-count-badge')?.textContent
+        ).toContain('1');
+    });
+
     it('follows teams and leagues and pins a match through its owner', () => {
         const { fixture, find, all } = setup(guide(known()));
         const changes: SportsFollows[] = [];

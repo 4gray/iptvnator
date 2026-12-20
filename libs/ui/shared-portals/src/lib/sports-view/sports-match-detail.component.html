@@ -184,11 +184,22 @@
                     [class.channel--best]="$first && line.playable"
                     [class.channel--quiet]="line.kind !== 'own'"
                 >
-                    @if (line.playable) {
+                    @if (line.openable) {
                         <button
                             type="button"
                             class="channel__main"
-                            data-test-id="sports-watch-show"
+                            [class.channel__main--early]="!line.playable"
+                            [attr.data-test-id]="
+                                line.playable
+                                    ? 'sports-watch-show'
+                                    : 'sports-open-channel'
+                            "
+                            [matTooltip]="
+                                line.playable
+                                    ? ''
+                                    : ('SPORTS.WATCH_CHANNEL'
+                                      | translate: { channel: line.name })
+                            "
                             [attr.aria-label]="
                                 'SPORTS.WATCH_CHANNEL'
                                     | translate: { channel: line.name }
@@ -300,7 +311,12 @@
 
 <ng-template #body let-line>
     <span class="channel__icon" aria-hidden="true">
-        <mat-icon>{{ icon(line) }}</mat-icon>
+        <mat-icon class="channel__glyph">{{ icon(line) }}</mat-icon>
+        @if (line.openable && !line.playable) {
+            <!-- Not on yet: pointing at the row offers the channel as it
+                 is right now. -->
+            <mat-icon class="channel__go">play_arrow</mat-icon>
+        }
     </span>
     <span class="channel__text">
         <span class="channel__top">

@@ -62,6 +62,11 @@ export interface SportsChannelLine {
     name: string;
     /** On now on an exact channel that can be opened. */
     playable: boolean;
+    /**
+     * An exact channel of the user's, whatever is on it right now: before
+     * the match starts it can still be opened to see what it shows.
+     */
+    openable: boolean;
 }
 
 const STATE_RANK: Record<SportsBroadcastState, number> = {
@@ -153,6 +158,7 @@ export class SportsMatchDetailComponent {
                     option,
                     name: option.name,
                     playable: exact && onNow && !!option.itemId,
+                    openable: exact && !!option.itemId,
                 });
             }
             if (!options.length)
@@ -162,6 +168,7 @@ export class SportsMatchDetailComponent {
                     option: null,
                     name: show.channel,
                     playable: false,
+                    openable: false,
                 });
         }
         own.sort(

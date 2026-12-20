@@ -158,11 +158,19 @@
     color: var(--app-muted-color);
 }
 
+// The count is the app's shared badge (`.app-count-badge`).
 .sports__count {
-    color: var(--app-muted-color);
-    font-size: var(--app-text-xs);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+    margin-inline-start: auto;
+}
+
+// The viewer's own games stand on a surface of their own.
+.sports__group--mine {
+    // Keeps the heading's margin inside the surface.
+    display: flow-root;
+    margin: var(--app-space-2) 0 var(--app-space-3);
+    padding-bottom: var(--app-space-1);
+    border-radius: 12px;
+    background: var(--app-widget-bg);
 }
 
 // Placeholders in the shape of the list and the pane while a day loads.
@@ -248,7 +256,7 @@
 
 .sports__section {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--app-space-2);
     margin: var(--app-space-3) var(--app-space-3) var(--app-space-1);
     color: var(--app-muted-color);
@@ -312,8 +320,12 @@
     font-variant-numeric: tabular-nums;
 }
 
+// One shrinking column: a long title ends in an ellipsis before the play
+// button instead of running under it.
 .sports__text {
     display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     min-width: 0;
 }
@@ -325,9 +337,11 @@
     color: var(--app-heading-color);
     font-size: var(--app-text-md);
     font-weight: 500;
+    min-width: 0;
     white-space: nowrap;
 
     bdi {
+        min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
     }
@@ -421,7 +435,6 @@
     mat-icon {
         width: 18px;
         height: 18px;
-        margin-inline-start: auto;
         font-size: 18px;
     }
 }

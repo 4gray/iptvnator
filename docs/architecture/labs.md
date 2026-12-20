@@ -187,7 +187,11 @@ by spelling rules.
   on now, later, earlier and not on the user's channels. The last two
   are folded to one line unless they are all there is, the user opened
   them or is searching. A row names the league (else the sport) and the
-  channels that carry the match. Times are 24-hour in every language,
+  channels that carry the match. "My games" stands on a surface of
+  its own and every section count is the shared `.app-count-badge`. In
+  the pane, an exact channel whose showing has not started is still a
+  button: its clock turns into play under the pointer and it opens the
+  channel as it is now (`sports-open-channel`). Times are 24-hour in every language,
   like the rest of the guide.
 - **Mine.** In the match pane the user can follow either side or the
   league and pin the match. A followed or pinned match that is on or
