@@ -29,6 +29,12 @@ function setup(submit: SettingsProfileDialogData['submit']) {
 }
 
 describe('SettingsProfileDialogComponent', () => {
+    it('draws the PIN as a countable code, like the other PIN dialogs', () => {
+        const { el } = setup(async () => null);
+        const pin = el.querySelector('[data-test-id="profile-pin"]')!;
+        expect(pin.closest('app-field')!.classList).toContain('app-field--pin');
+    });
+
     it('closes with true once the save went through', async () => {
         const { fixture, close } = setup(async () => null);
         await fixture.componentInstance.save();
