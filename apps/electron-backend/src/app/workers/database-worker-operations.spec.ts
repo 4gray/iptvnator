@@ -62,6 +62,7 @@ jest.mock('../database/operations/playlist.operations', () => mockModule());
 jest.mock('../database/operations/recently-viewed.operations', () =>
     mockModule()
 );
+jest.mock('../database/operations/sports-guide.operations', () => mockModule());
 jest.mock('../database/operations/stalker-catalog.operations', () =>
     mockModule()
 );

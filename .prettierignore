@@ -6,3 +6,6 @@ release
 .angular
 
 .nx/self-healing
+
+# Generated team dictionary snapshot (tools/sports/build-team-dictionary.mjs)
+apps/electron-backend/src/app/database/operations/sports/team-dictionary.data.ts
