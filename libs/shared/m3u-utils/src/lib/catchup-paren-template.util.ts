@@ -20,7 +20,7 @@ const PAREN_TIME_KINDS: Record<string, 'start' | 'end' | 'now'> = {
     current: 'now',
 };
 
-const JAVA_DATE_TOKEN_PATTERN = /'([^']*)'|yyyy|yy|MM|dd|HH|mm|ss/g;
+const JAVA_DATE_TOKEN_PATTERN = /''|'((?:[^']|'')+)'|yyyy|yy|MM|dd|HH|mm|ss/g;
 const JAVA_DATE_HAS_TOKEN = /yyyy|yy|MM|dd|HH|mm|ss/;
 const TZ_SUFFIX_PATTERN = /^(.*)\|(UTC|GMT|Z|[+-]\d{2}:?\d{2})$/i;
 
@@ -103,7 +103,12 @@ function formatJavaDateTime(
     };
     return format.replace(
         JAVA_DATE_TOKEN_PATTERN,
-        (token, quoted: string | undefined) => quoted ?? parts[token]
+        (token, quoted: string | undefined) => {
+            if (quoted !== undefined) {
+                return quoted.replace(/''/g, "'");
+            }
+            return token === "''" ? "'" : parts[token];
+        }
     );
 }
 
@@ -144,19 +149,21 @@ export function fillParenCatchupPlaceholders(
             if (!Object.prototype.hasOwnProperty.call(PAREN_TIME_KINDS, key)) {
                 return match;
             }
+            const epoch = isEpochSpec(spec);
+            const { format, offsetMinutes } = epoch
+                ? { format: '', offsetMinutes: null }
+                : splitTimezoneSuffix(spec);
+            if (!epoch && !JAVA_DATE_HAS_TOKEN.test(format)) {
+                return match;
+            }
             const value = times[PAREN_TIME_KINDS[key]];
             if (value === null) {
                 missingEnd = true;
                 return match;
             }
-            if (isEpochSpec(spec)) {
-                return String(value);
-            }
-            const { format, offsetMinutes } = splitTimezoneSuffix(spec);
-            if (!JAVA_DATE_HAS_TOKEN.test(format)) {
-                return match;
-            }
-            return formatJavaDateTime(value, format, offsetMinutes);
+            return epoch
+                ? String(value)
+                : formatJavaDateTime(value, format, offsetMinutes);
         }
     );
     return missingEnd ? null : filled;

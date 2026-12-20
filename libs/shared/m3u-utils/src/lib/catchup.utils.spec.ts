@@ -690,18 +690,32 @@ describe('catchup.utils', () => {
             ).toBeNull();
         });
 
-        it('leaves unknown parenthesized placeholders untouched', () => {
+        it('preserves escaped apostrophes in parenthesized Java date formats', () => {
+            const program = {
+                start: '2026-04-10T08:00:00.000Z',
+                stop: '2026-04-10T09:00:00.000Z',
+            };
+            const channel = withCatchup({
+                type: 'append',
+                source: "?a=${(b)yyyy''MMdd|UTC}&b=${(b)yyyy'o''clock'HH|UTC}",
+            });
+            expect(resolveM3uCatchupUrl(channel, program, 1_775_815_200)).toBe(
+                "https://streams.example.com/live/channel-1.m3u8?a=2026'0410&b=2026o'clock08"
+            );
+        });
+
+        it('leaves unknown parenthesized placeholders untouched even without a programme stop', () => {
             expect(
                 resolveM3uCatchupUrl(
                     withCatchup({
                         type: 'append',
-                        source: '?x=${(x)yyyy}&b=${(b)timestamp}&bad=${(d):0}',
+                        source: '?x=${(x)yyyy}&b=${(b)timestamp}&bad=${(d):0}&opaque=${(e)custom}',
                     }),
-                    archivedProgram,
+                    { start: archivedProgram.start, startTimestamp: start },
                     now
                 )
             ).toBe(
-                `https://streams.example.com/live/channel-1.m3u8?x=\${(x)yyyy}&b=${start}&bad=\${(d):0}`
+                `https://streams.example.com/live/channel-1.m3u8?x=\${(x)yyyy}&b=${start}&bad=\${(d):0}&opaque=\${(e)custom}`
             );
         });
 
