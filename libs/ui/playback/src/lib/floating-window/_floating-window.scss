@@ -1,0 +1,155 @@
+// Native top-layer surfaces escape player/container clipping without moving DOM.
+@mixin surface {
+    position: fixed;
+    inset: auto;
+    left: var(--pip-left);
+    top: var(--pip-top);
+    width: var(--pip-width);
+    height: var(--pip-height);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    color: inherit;
+
+    &::backdrop {
+        background: transparent;
+        pointer-events: none;
+    }
+
+    &:not(:popover-open) {
+        display: none;
+    }
+}
+
+@mixin frame {
+    --embedded-mpv-frame-radius: 8px;
+    --embedded-mpv-background: transparent;
+    border-radius: var(--embedded-mpv-frame-radius);
+    outline: 1px solid var(--app-line-strong);
+    outline-offset: -1px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+}
+
+// The draggable layer of a floating window: it carries the controls and
+// takes the pointer for moving.
+@mixin handle {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+
+    &.floating-window--dragging {
+        cursor: grabbing;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--app-focus-ring);
+        outline-offset: 2px;
+    }
+}
+
+// A row of controls over moving video: a fixed contrast pair in both themes,
+// shown while the window is hovered, focused, moved or resized.
+@mixin chrome($window) {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 0 var(--app-space-2);
+    gap: var(--app-space-1);
+    background: transparent;
+    color: #fff;
+    opacity: 0;
+    pointer-events: none;
+
+    button {
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        flex: 0 0 32px;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        cursor: pointer;
+        color: #fff;
+        background: rgb(0 0 0 / 76%);
+
+        mat-icon {
+            width: 18px;
+            height: 18px;
+            font-size: 18px;
+        }
+        &:hover:not(:disabled) {
+            background: #15171b;
+        }
+        &:disabled {
+            cursor: default;
+            color: rgb(255 255 255 / 50%);
+        }
+        &:focus-visible {
+            outline: 2px solid var(--app-focus-ring);
+            outline-offset: -3px;
+        }
+    }
+
+    > span {
+        flex: 0 1 auto;
+        padding: var(--app-space-1) 7px;
+        border-radius: 4px;
+        background: rgb(0 0 0 / 76%);
+        color: #fff;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--app-text-xs);
+    }
+
+    #{$window}:hover &,
+    #{$window}:focus-within &,
+    #{$window}.floating-window--dragging &,
+    #{$window}.floating-window--resizing & {
+        opacity: 1;
+        pointer-events: auto;
+        button {
+            pointer-events: auto;
+        }
+    }
+
+    @media (hover: none) {
+        opacity: 1;
+        pointer-events: auto;
+        button {
+            pointer-events: auto;
+        }
+    }
+}
+
+// Bottom corners that resize the window; the left one mirrors the right.
+@mixin resize-corner {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 24px;
+    height: 24px;
+    pointer-events: auto;
+    cursor: nwse-resize;
+    touch-action: none;
+    app-region: no-drag;
+
+    &:focus-visible {
+        outline: 2px solid var(--app-focus-ring);
+        outline-offset: -3px;
+    }
+
+    &[data-floating-window-resize='left'] {
+        right: auto;
+        left: 0;
+        cursor: nesw-resize;
+    }
+}
