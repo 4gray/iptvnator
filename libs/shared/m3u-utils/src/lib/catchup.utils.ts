@@ -1,4 +1,8 @@
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    fillParenCatchupPlaceholders,
+    hasParenCatchupPlaceholders,
+} from './catchup-paren-template.util';
 
 const XMLTV_TIMESTAMP_PATTERN =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{2})(\d{2})$/;
@@ -21,13 +25,16 @@ const FLUSSONIC_CATCHUP_TYPES = new Set([
 ]);
 
 /**
- * Placeholders in a `catchup-source` template, following Kodi's
- * pvr.iptvsimple (the de-facto reference for M3U catch-up):
- * `{utc}` `${start}` `{utcend}` `${end}` `{lutc}` `${now}` `${timestamp}`
- * `{duration}` `${duration}` `{offset}` `${offset}` (seconds), `{duration:X}`
- * `{offset:X}` (divided by X seconds), `{Y}` `{m}` `{d}` `{H}` `{M}` `{S}`
- * (local start time) and `{utc:Y-m-d H:M:S}`-style formatted variants of the
- * timestamp ones. Anything else (e.g. `{catchup-id}`) is left as is.
+ * Placeholders in a `catchup-source` template:
+ * 1. Kodi pvr.iptvsimple / Flussonic style: `{utc}`, `${start}`, `{utcend}`,
+ *    `${end}`, `{lutc}`, `${now}`, `${timestamp}`, `{duration}`, `{duration:X}`,
+ *    `{offset}`, `{offset:X}`, `{Y}` `{m}` `{d}` `{H}` `{M}` `{S}`, and
+ *    `{utc:Y-m-d H:M:S}`-style formatted timestamps.
+ * 2. Parenthesized TiviMate / OTT Navigator style: `${(b)yyyyMMddHHmmss}`,
+ *    `${(e)yyyyMMddHHmmss}`, `${(n)yyyyMMddHHmmss}` (with optional `|UTC`,
+ *    `|GMT`, or `|±HHmm` timezone suffix, or `timestamp`/`utc` for epoch
+ *    seconds), and `${(d)}` / `${(duration)}` (optional `:X` divider).
+ * Anything else (e.g. `{catchup-id}`) is left as is.
  */
 const CATCHUP_PLACEHOLDER_PATTERN = /(\$?)\{([A-Za-z]+)(?::([^}]*))?\}/g;
 
@@ -43,15 +50,23 @@ const TIME_PLACEHOLDERS: Record<string, 'start' | 'end' | 'now'> = {
 
 const DATE_PART_PLACEHOLDERS = new Set(['Y', 'm', 'd', 'H', 'M', 'S']);
 
-export function getM3uArchiveDays(
-    channel: Pick<Channel, 'tvg' | 'timeshift' | 'catchup'> | null | undefined
-): number {
+type ArchiveMetadata = Pick<Channel, 'tvg' | 'timeshift' | 'catchup'>;
+
+/** Only an omitted window allows a source to enable replay without a day count. */
+function declaredArchiveDays(channel: ArchiveMetadata | null | undefined) {
+    if (channel?.catchup?.type?.trim().toLowerCase() === 'none') return 0;
     const value = getFirstNonBlankValue(
         channel?.catchup?.days,
         channel?.timeshift,
         channel?.tvg?.rec
     );
-    return Math.max(0, Number(value ?? 0) || 0);
+    return value === undefined ? undefined : Math.max(0, Number(value) || 0);
+}
+
+export function getM3uArchiveDays(
+    channel: ArchiveMetadata | null | undefined
+): number {
+    return declaredArchiveDays(channel) ?? 0;
 }
 
 export function isM3uCatchupPlaybackSupported(
@@ -109,7 +124,7 @@ export function resolveM3uCatchupUrl(
     });
 }
 
-/** True when a `catchup-source` value carries Kodi / Flussonic placeholders. */
+/** True when a `catchup-source` value carries Kodi / Flussonic / parenthesized placeholders. */
 function hasM3uCatchupPlaceholders(
     template: string | null | undefined
 ): boolean {
@@ -124,7 +139,10 @@ function hasM3uCatchupPlaceholders(
             return match;
         }
     );
-    return found;
+    if (found) {
+        return true;
+    }
+    return hasParenCatchupPlaceholders(template);
 }
 
 /**
@@ -148,13 +166,14 @@ export function getM3uCatchupWindowEndSeconds(
 function getM3uCatchupTarget(
     channel: Channel | null | undefined
 ): CatchupTarget | null {
-    if (getM3uArchiveDays(channel) <= 0) {
-        return null;
-    }
-
     const catchupSource = channel?.catchup?.source?.trim() ?? '';
     const streamUrl = channel?.url?.trim() ?? '';
     const catchupType = channel?.catchup?.type?.trim().toLowerCase() ?? '';
+
+    const days = declaredArchiveDays(channel);
+    if (days === 0) {
+        return null;
+    }
 
     // `append`: catchup-source is a suffix (usually a query with
     // placeholders) for the live stream URL. A full URL there is still taken
@@ -166,9 +185,13 @@ function getM3uCatchupTarget(
         return toCatchupTarget(appendToStreamUrl(streamUrl, catchupSource));
     }
 
-    // A full catchup-source URL wins for every other mode (`default`, none…).
+    // A full catchup-source URL wins for every other mode (`default`, blank…).
     if (isHttpUrl(catchupSource)) {
         return toCatchupTarget(catchupSource);
+    }
+
+    if (days === undefined) {
+        return null;
     }
 
     return isHttpUrl(streamUrl)
@@ -326,7 +349,10 @@ function fillCatchupTemplate(
         }
     );
 
-    return missingEnd ? null : filled;
+    if (missingEnd) {
+        return null;
+    }
+    return fillParenCatchupPlaceholders(filled, times);
 }
 
 /**
