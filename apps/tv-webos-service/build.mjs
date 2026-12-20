@@ -3,11 +3,10 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 import { createRequire } from 'node:module';
 import { resolve, sep } from 'node:path';
-import { tvPackageInfo } from '../tv/build-info.ts';
 
 const require = createRequire(import.meta.url);
 const parser = createRequire(require.resolve('eslint'))('espree');
-const { app } = tvPackageInfo();
+const app = JSON.parse(readFileSync('dist/apps/tv/appinfo.json', 'utf8'));
 const { version } = app;
 // webOS requires a service ID that extends the owning app ID.
 const id = `${app.id}.service`;

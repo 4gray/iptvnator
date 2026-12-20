@@ -756,7 +756,8 @@ version uses the major, minor and workflow run number. For example,
 Settings > About also shows the full nightly version and Git revision.
 
 The existing nightly publisher requires the separate IPK. After publication
-`refresh-nightly-pages` dispatches `deploy-website.yml` on `master`.
+`refresh-nightly-pages` dispatches `deploy-website.yml` on `master`, even if
+cleanup of old releases subsequently fails.
 Every Pages deploy regenerates [Nightly](https://4gray.github.io/iptvnator/webos/nightly/repo.json)
 and Stable together. The generator selects the highest numeric published
 nightly tag in `4gray/iptvnator-nightly` and checks the IPK digest, ID and
