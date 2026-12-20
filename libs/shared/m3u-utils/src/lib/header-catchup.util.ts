@@ -10,27 +10,58 @@ export interface M3uHeaderCatchup {
 
 const SOURCE_COMPATIBLE_TYPES = new Set(['', 'append', 'default']);
 
-/** The parser exposes catchup but drops catchup-type and catchup-enable. */
-function channelCatchupType(item: ParsedPlaylistItem): string | undefined {
-    let type = item.catchup?.type;
-    if (!/\bcatchup(?:-type|-enable)?\s*=/i.test(item.raw)) return type;
+/**
+ * The parser only reads double-quoted values, scans past the channel name
+ * separator and omits catchup-type and catchup-enable. Read the archive
+ * fields together so precedence is independent of quoting.
+ */
+function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
+    if (
+        !/\b(?:catchup(?:-type|-enable|-days|-source)?|timeshift|tvg-rec)\s*=/i.test(
+            item.raw
+        )
+    ) {
+        return item;
+    }
     const line = item.raw.match(/^[ \t]*#EXTINF:[^\r\n]*/im)?.[0];
-    if (!line) return type;
+    if (!line) return item;
 
     // Consume whole quoted values so a comma inside one never ends the attributes.
     const attribute =
         /,|[ \t]([\w-]+)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
-    let alias: string | undefined;
+    const fields = new Map<string, string>();
     let match: RegExpExecArray | null;
     while ((match = attribute.exec(line))) {
         if (match[0] === ',') break;
         const name = match[1].toLowerCase();
-        const value = (match[2] ?? match[3] ?? match[4]).trim();
-        if (name === 'catchup-enable' && value === '0') return 'none';
-        if (name === 'catchup-type') alias ||= value;
-        if (name === 'catchup') type ||= value;
+        if (!fields.has(name)) {
+            fields.set(name, (match[2] ?? match[3] ?? match[4]).trim());
+        }
     }
-    return firstText(type, alias) ?? type;
+
+    const type =
+        fields.get('catchup-enable') === '0'
+            ? 'none'
+            : fields.get('catchup') || fields.get('catchup-type') || '';
+    const days = fields.get('catchup-days') ?? '';
+    const source = fields.get('catchup-source') ?? '';
+    const timeshift = fields.get('timeshift') ?? '';
+    const rec = fields.get('tvg-rec') ?? '';
+    if (
+        type === item.catchup?.type &&
+        days === item.catchup.days &&
+        source === item.catchup.source &&
+        timeshift === item.timeshift &&
+        rec === item.tvg.rec
+    ) {
+        return item;
+    }
+    return {
+        ...item,
+        catchup: { type, days, source },
+        timeshift,
+        tvg: { ...item.tvg, rec },
+    };
 }
 
 function extractHeaderAttr(raw: string, attr: string): string | undefined {
@@ -108,19 +139,15 @@ function resolveInheritedDays(
  * stream-only mode (e.g. `shift`) do not inherit an unrelated header template.
  */
 export function applyM3uHeaderCatchup<T extends ParsedPlaylistItem>(
-    item: T,
+    parsed: T,
     header: M3uHeaderCatchup | undefined
 ): T {
+    const item = normalizeChannelCatchup(parsed);
     const own = item.catchup ?? {};
-    const type = channelCatchupType(item);
-    const ownType = (type ?? '').trim().toLowerCase();
-    if (!header || ownType === 'none') {
-        return type === own.type
-            ? item
-            : { ...item, catchup: { ...own, type } };
-    }
+    const ownType = (own.type ?? '').trim().toLowerCase();
+    if (!header || ownType === 'none') return item;
 
-    const nextType = firstText(type, header.type) ?? type;
+    const nextType = firstText(own.type, header.type) ?? own.type;
     const nextSource = resolveInheritedSource(own.source, ownType, header);
     const nextDays = resolveInheritedDays(item, header);
 

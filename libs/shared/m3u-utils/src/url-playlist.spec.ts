@@ -124,11 +124,15 @@ describe('channel catch-up overrides', () => {
 
     it.each([
         'catchup-days="0"',
+        'catchup-days=0',
+        "timeshift='0'",
+        'tvg-rec = "0"',
         'timeshift="0"',
         'tvg-rec="0"',
         'catchup-enable="0"',
         'catchup-enable="0" catchup="shift" catchup-days="3"',
         'catchup-type="none"',
+        'catchup-type="none",Demo catchup="append"',
         'catchup=none',
     ])(
         'respects %s even with a playlist-wide replay template',
@@ -166,10 +170,13 @@ describe('channel catch-up overrides', () => {
         );
     });
 
-    it('keeps explicit channel days ahead of legacy zeros and a mode alias', () => {
-        const channel = importChannel(
-            'catchup="append" catchup-type="shift" catchup-days="2" tvg-rec="0"'
-        );
+    it.each([
+        'catchup="append" catchup-type="shift" catchup-days="2" tvg-rec="0"',
+        'catchup-days=2 tvg-rec="0"',
+        'timeshift=\'2\' tvg-rec="0"',
+        'tvg-rec = "2"',
+    ])('keeps channel precedence for %s', (attributes) => {
+        const channel = importChannel(attributes);
         expect(getM3uArchiveDays(channel)).toBe(2);
         expect(resolveM3uCatchupUrl(channel, program, now)).toBe(
             `${url}?begin=1775808000`
@@ -178,8 +185,9 @@ describe('channel catch-up overrides', () => {
 
     it('ignores override text in quoted values and the display name', () => {
         const channel = importChannel(
-            'group-title="One, catchup-enable=0" catchup-enable="1",Demo catchup-type=none'
+            'group-title="One, catchup-enable=0" catchup-enable="1",Demo catchup-type=none catchup-days="0"'
         );
+        expect(getM3uArchiveDays(channel)).toBe(7);
         expect(resolveM3uCatchupUrl(channel, program, now)).toBe(
             `${url}?begin=1775808000`
         );
