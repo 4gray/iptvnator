@@ -74,9 +74,11 @@ this toolchain migration.
 
 ## Angular 22 Toolchain Compatibility
 
-Angular 22 and CLI/build 22.2.5 use Nx 24.0.4 and TypeScript
-6.0. Framework and CLI patch numbers may differ; keep framework packages aligned
+The workspace uses Angular 22.3.4, CLI/build 22.3.2, Nx 24.1.1 and TypeScript
+6.0. Framework and CLI patch numbers may differ. Keep framework packages aligned
 in both dependency sections and all official Nx packages on one exact version.
+When updating the [patched service worker](pwa-self-hosted.md#application-updates-and-offline-recovery),
+also update the patch path in the `web-e2e:test-service-worker` inputs.
 Use `.nvmrc` for development/CI (Node 24.22.1); supported LTS Node ranges are
 `^22.23.4 || ^24.22.1`. These security floors include the October 2026
 Brotli, TLS, DNS and HTTP fixes. All Docker build/native/runtime stages use
@@ -142,7 +144,7 @@ runtimes.
 
 ## Vite Dev-Server Patch
 
-Angular's development builder (`@angular/build` 22.3.1) resolves Vite `8.3.8`.
+Angular's development builder (`@angular/build` 22.3.2) resolves Vite `8.3.8`.
 It contains upstream precise asset/worker URL matchers, but also uses them as
 raw-code prefilters. Those prefilters reject valid expressions containing
 comments before the handlers can strip the comments and apply the precise matchers.
