@@ -63,6 +63,19 @@ export type ValidatedAxiosResponse<T> = AxiosResponse<T> & {
     finalUrl: string;
 };
 
+function withConditionalTag(
+    config: AxiosRequestConfig,
+    url: URL,
+    ifNoneMatch: ValidatedAxiosRequestConfig['ifNoneMatch']
+): AxiosRequestConfig {
+    const tag = ifNoneMatch?.(url.href);
+    if (!tag) return config;
+    return {
+        ...config,
+        headers: { ...config.headers, 'If-None-Match': tag },
+    };
+}
+
 function copyHeadersWithoutSensitiveValues(
     headers: AxiosRequestConfig['headers']
 ): AxiosRequestConfig['headers'] {
@@ -298,12 +311,8 @@ export async function requestWithValidatedRedirects<T = unknown>(
             validatedUrl,
             onConnect
         );
-        const tag = ifNoneMatch?.(validatedUrl.href);
         const response = await axios<T>({
-            ...pinnedConfig,
-            ...(tag && {
-                headers: { ...pinnedConfig.headers, 'If-None-Match': tag },
-            }),
+            ...withConditionalTag(pinnedConfig, validatedUrl, ifNoneMatch),
             maxRedirects: 0,
             url: validatedUrl.toString(),
             validateStatus: (status) =>

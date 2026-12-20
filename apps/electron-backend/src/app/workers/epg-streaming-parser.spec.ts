@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { SaxesParser } from 'saxes';
 import {
     parseXmltvDate,
     StreamingEpgParser,
@@ -94,14 +95,16 @@ describe('StreamingEpgParser', () => {
             const start = process.memoryUsage().heapUsed;
             for (let i = 0; i < 1000; i++) {
                 const stamp = new Date(Date.UTC(2099, 0, 1, 0, i)).toISOString();
-                parser.write('<programme channel="t" start="' + stamp + '"><title>' +
+                const compact = stamp.slice(0, 19).replace(/[-T:]/g, '') + ' +0000';
+                parser.write('<programme channel="t" start="' + stamp + '"><title>A</title></programme>' +
+                    '<programme start="' + compact + '" stop="20990102000000 +0000" channel="t"><title>' +
                     'x'.repeat(32768) + '</title></programme>');
             }
             global.gc();
             const retained = process.memoryUsage().heapUsed - start;
             parser.write('</tv>');
             parser.finish();
-            assert.equal(seen, 1000);
+            assert.equal(seen, 2000);
             process.stdout.write(String(retained));
         `;
         const retained = execFileSync(
@@ -159,5 +162,143 @@ describe('StreamingEpgParser', () => {
             ['channel-101'],
         ]);
         expect(programmeChannelsByBatch).toEqual([['channel-101']]);
+    });
+});
+
+describe('streamed XMLTV programme batches', () => {
+    const header =
+        '<tv><channel id="test"><display-name>Example</display-name></channel>';
+    const programme = (body: string) =>
+        `<programme start="20280428120000 +0530" stop="20280428130000 +0530" channel="test">${body}</programme>`;
+    const plain = programme('<title>First</title>');
+    const detailed = programme(
+        '<title lang="fr"> Été </title>\n<desc>One\ntwo</desc>' +
+            '<category lang="en"> News </category><rating system="age"><value> 12 </value></rating>'
+    );
+
+    function parse(parts: string[], fast: boolean) {
+        const env = jest.replaceProperty(process, 'env', {
+            ...process.env,
+            IPTVNATOR_DISABLE_EPG_FAST_IMPORT: fast ? '0' : '1',
+        });
+        const events: unknown[] = [];
+        try {
+            const parser = new StreamingEpgParser(
+                (rows) => events.push(rows),
+                (rows) => events.push(rows),
+                (channels, programmes) => events.push([channels, programmes]),
+                100,
+                2
+            );
+            for (const part of parts) parser.write(part);
+            return { stats: parser.finish(), events };
+        } finally {
+            env.restore();
+        }
+    }
+
+    it('sends only the first record and the unsupported tail to SAX', () => {
+        const tail = programme('<title>Tea &amp; coffee</title>') + '</tv>';
+        const xml = header + plain + detailed + plain + tail;
+        const writes = jest.spyOn(SaxesParser.prototype, 'write');
+        try {
+            expect(parse([xml], true).stats.totalPrograms).toBe(4);
+            expect(writes.mock.calls.map(([chunk]) => chunk).join('')).toBe(
+                header + plain + tail
+            );
+            writes.mockClear();
+            parse([xml], false);
+            expect(writes.mock.calls.map(([chunk]) => chunk).join('')).toBe(
+                xml
+            );
+        } finally {
+            writes.mockRestore();
+        }
+    });
+
+    it('matches SAX fields, batch order and progress across mixed records and chunk boundaries', () => {
+        const mixed = [
+            header,
+            plain,
+            detailed,
+            programme(
+                '<title>Tea &amp; coffee</title><title lang="es">Té</title><icon src="icon"/>'
+            ),
+            plain.replace('20280428130000', '20280230130000'),
+            plain.replace('20280428120000', '20280428126000'),
+            plain.replace(' stop="20280428130000 +0530"', ''),
+            detailed,
+            programme('<title>☀️ 🌍\r\n A &#x26; B</title>'),
+            plain,
+            detailed,
+            '</tv>',
+        ].join('\r\n');
+        const reference = parse([mixed], false);
+        expect(reference.stats).toEqual({
+            totalChannels: 1,
+            totalPrograms: 10,
+        });
+        for (const size of [1, 7, 131, 511, mixed.length]) {
+            const parts = [];
+            for (let i = 0; i < mixed.length; i += size) {
+                parts.push(mixed.slice(i, i + size));
+            }
+            expect(parse(parts, true)).toEqual(reference);
+        }
+    });
+
+    it('requires an actual SAX close directly inside tv before consuming a record', () => {
+        const decoy = '</programme>' + detailed;
+        const xml =
+            header +
+            plain +
+            `<!--${decoy}--><![CDATA[${decoy}]]><?test ${decoy}?>` +
+            plain +
+            detailed +
+            '</tv>';
+        const result = parse([xml], true);
+        expect(result.stats.totalPrograms).toBe(3);
+        expect(result).toEqual(parse([xml], false));
+    });
+
+    it.each(['', '\n', '\r', '\r\n'])(
+        'preserves the SAX error location after accelerated records (case %#)',
+        (gap) => {
+            const xml =
+                header + plain + gap + detailed + gap + plain + '<bad></tv>';
+            const message = (fast: boolean) => {
+                try {
+                    parse([xml], fast);
+                } catch (error) {
+                    return (error as Error).message;
+                }
+                throw new Error('Malformed document was accepted');
+            };
+            expect(message(true)).toEqual(message(false));
+        }
+    );
+
+    it('leaves XML 1.1 newline handling to SAX', () => {
+        const xml =
+            '<?xml version="1.1"?>' +
+            header +
+            plain +
+            programme('<title>a\u0085b\u2028c</title>') +
+            '</tv>';
+        expect(parse([xml], true)).toEqual(parse([xml], false));
+    });
+
+    it.each([
+        '<title>unescaped & text</title>',
+        '<title>bad ]]></title>',
+        '<title>bad\u0000</title>',
+        '<title>bad\uffff</title>',
+        '<title>bad</desc>',
+        '<title lang="en" lang="fr">duplicate</title>',
+    ])('rejects malformed markup after a complete batch (case %#)', (body) => {
+        const xml =
+            header + plain + detailed + programme(body) + plain + '</tv>';
+        expect(() => parse([xml], true)).toThrow();
+        expect(() => parse([xml], false)).toThrow();
     });
 });

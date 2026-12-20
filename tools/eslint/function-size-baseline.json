@@ -245,10 +245,10 @@
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
         "complexity": {
-            "Arrow function": [29, 22]
+            "Arrow function": [29]
         },
         "max-lines-per-function": {
-            "Method 'setupParser'": [179]
+            "Method 'setupParser'": [165]
         }
     },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {

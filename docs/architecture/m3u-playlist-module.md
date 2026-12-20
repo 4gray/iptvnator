@@ -2404,11 +2404,20 @@ On desktop the first XMLTV import moves the guide into a
 The parser worker keeps channels and programmes in file-backed temporary
 tables until the complete stream passes validation and supplies at least one
 channel. It stores programme fields directly in columns and copies batches
-of up to 1,000 rows with `INSERT … SELECT`. It memoizes at most 16,384 short
+of up to 1,000 rows with `INSERT … SELECT`. It memoizes at most 4,096 short
 timestamps per import and uses the shared date parser for every cache miss.
 Each new cache key is copied so a short attribute cannot retain its input
 chunk. The worker limits the V8 young generation to 16 MiB for the transient
 XML objects. This is independent of SQLite's file-backed staging tables.
+
+After SAX confirms a complete `</programme>` directly inside `<tv>`, the
+worker can read consecutive simple XML 1.0 listings from the same chunk.
+The match must start at the current cursor and cover the entire listing.
+Entities, other field layouts, split records and XML 1.1 stay with SAX.
+Both paths use the same validation, batch and progress rules. Compact dates
+with numeric offsets can use native ISO parsing through day 28. The strict
+parser checks month ends to prevent rollover of invalid dates.
+
 For an empty dedicated guide and at least 10,000 staged programmes the
 worker builds the existing secondary programme indexes after insertion,
 inside the same transaction. The unique programme key stays in force.
