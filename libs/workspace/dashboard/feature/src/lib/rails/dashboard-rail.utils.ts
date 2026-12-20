@@ -113,20 +113,56 @@ export function buildDashboardContinueWatchingActions(options: {
     return actions;
 }
 
+export type DashboardRecentLiveActionId =
+    | 'open-in-source'
+    | 'toggle-favorite'
+    | 'remove-from-history';
+
 /**
- * ⋮ / right-click menu for "Recently watched live TV" cards. A channel has
- * nothing to resume or mark watched, so its one action is the same
- * "Remove from history" Continue Watching cards end with.
+ * ⋮ / right-click menu for "Recently watched live TV" cards. The card itself
+ * plays the channel inside its source's history; the menu adds the way to
+ * its place in the source, the favorite toggle, and, set apart, the same
+ * destructive "Remove from history" Continue Watching cards end with.
+ * `openInSourceName` is null when the channel cannot be located in its
+ * source (Stalker radio, rows without an id); the entry is left out then.
  */
-export function buildDashboardRecentLiveActions(): DashboardRailAction[] {
-    return [
+export function buildDashboardRecentLiveActions(options: {
+    openInSourceName: string | null;
+    isFavorite: boolean;
+}): DashboardRailAction[] {
+    const actions: DashboardRailAction[] = [];
+
+    if (options.openInSourceName !== null) {
+        actions.push({
+            id: 'open-in-source',
+            icon: 'open_in_new',
+            labelKey: 'PORTALS.VIEW_IN_PORTAL_TOOLTIP',
+            labelParams: { name: options.openInSourceName },
+        });
+    }
+
+    actions.push(
+        options.isFavorite
+            ? {
+                  id: 'toggle-favorite',
+                  icon: 'favorite',
+                  labelKey: 'CHANNELS.REMOVE_FAVORITE',
+              }
+            : {
+                  id: 'toggle-favorite',
+                  icon: 'favorite_border',
+                  labelKey: 'CHANNELS.ADD_FAVORITE',
+              },
         {
             id: 'remove-from-history',
             icon: 'delete',
             labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
             destructive: true,
-        },
-    ];
+            separatorBefore: true,
+        }
+    );
+
+    return actions;
 }
 
 export function liveRailTitleKeyForSource(

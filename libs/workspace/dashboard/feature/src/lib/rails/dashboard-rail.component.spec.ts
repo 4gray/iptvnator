@@ -917,6 +917,14 @@ describe('DashboardRailComponent', () => {
             expect(items[0].classList).toContain('app-menu-item--danger');
             items[0].click();
             expect(selected).toEqual(['cnn:remove-from-history']);
+
+            // Choosing an item closes the menu (the click reaches the panel).
+            const trigger = element.querySelector(
+                '.rail__action-trigger--channel'
+            ) as HTMLButtonElement;
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(trigger.getAttribute('aria-expanded')).toBe('false');
         });
 
         it('opens the same menu on right-click and keeps the browser menu for cards without actions', async () => {

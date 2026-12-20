@@ -31,6 +31,8 @@ import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 export interface DashboardRailAction {
     id: string;
     labelKey: string;
+    /** Interpolation params for `labelKey`, e.g. a source name. */
+    labelParams?: Record<string, string>;
     icon: string;
     destructive?: boolean;
     disabled?: boolean;
@@ -492,12 +494,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         );
     }
 
-    selectAction(
-        card: DashboardRailCard,
-        action: DashboardRailAction,
-        event: Event
-    ): void {
-        event.stopPropagation();
+    /**
+     * The click must reach the menu panel: that is how `mat-menu` closes
+     * after an item is chosen. The panel lives in the overlay, outside the
+     * card, so letting it bubble cannot trigger the card's link.
+     */
+    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
         this.actionSelected.emit({ card, action });
     }
 

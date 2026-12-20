@@ -287,10 +287,12 @@
                         type="button"
                         [disabled]="action.disabled"
                         [class.app-menu-item--danger]="action.destructive"
-                        (click)="selectAction(card, action, $event)"
+                        (click)="selectAction(card, action)"
                     >
                         <mat-icon>{{ action.icon }}</mat-icon>
-                        <span>{{ action.labelKey | translate }}</span>
+                        <span>{{
+                            action.labelKey | translate: action.labelParams
+                        }}</span>
                     </button>
                 }
             </ng-template>

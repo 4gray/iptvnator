@@ -50,6 +50,7 @@ import {
     DashboardTrendingItem,
     DashboardTrendingService,
     GlobalRecentItem,
+    getRecentLivePlaylistNavigation,
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
@@ -90,6 +91,7 @@ import {
 } from './dashboard-rail.utils';
 import type {
     DashboardContinueWatchingActionId,
+    DashboardRecentLiveActionId,
     DashboardSourceActionId,
 } from './dashboard-rail.utils';
 
@@ -456,9 +458,6 @@ export class WorkspaceDashboardRailsComponent {
     }
 
     onRecentLiveActionSelected(selection: DashboardRailActionSelection): void {
-        if (selection.action.id !== 'remove-from-history') {
-            return;
-        }
         const item = this.data
             .globalRecentLiveItems()
             .find(
@@ -468,9 +467,41 @@ export class WorkspaceDashboardRailsComponent {
         if (!item) {
             return;
         }
-        this.runContinueWatchingMutation(() =>
-            this.data.removeGlobalRecentItem(item)
-        );
+
+        switch (selection.action.id as DashboardRecentLiveActionId) {
+            case 'open-in-source': {
+                const target = getRecentLivePlaylistNavigation(item);
+                if (target) {
+                    void this.router.navigate(target.link, {
+                        state: target.state,
+                    });
+                }
+                break;
+            }
+            case 'toggle-favorite':
+                this.runContinueWatchingMutation(() =>
+                    this.data.toggleRecentLiveFavorite(item)
+                );
+                break;
+            case 'remove-from-history':
+                this.runContinueWatchingMutation(() =>
+                    this.data.removeGlobalRecentItem(item)
+                );
+                break;
+        }
+    }
+
+    private recentLiveActions(item: GlobalRecentItem) {
+        return buildDashboardRecentLiveActions({
+            openInSourceName:
+                getRecentLivePlaylistNavigation(item) === null
+                    ? null
+                    : playlistDisplayLabel(
+                          item.playlist_name,
+                          this.translate.instant('WORKSPACE.DASHBOARD.M3U')
+                      ),
+            isFavorite: this.data.isRecentLiveItemFavorite(item),
+        });
     }
 
     private resumeRecentItem(item: GlobalRecentItem): void {
@@ -546,7 +577,7 @@ export class WorkspaceDashboardRailsComponent {
                       }),
                   }
                 : item.type === 'live'
-                  ? { actions: buildDashboardRecentLiveActions() }
+                  ? { actions: this.recentLiveActions(item) }
                   : {}),
         };
     }

@@ -149,16 +149,51 @@ describe('buildDashboardContinueWatchingActions', () => {
 });
 
 describe('buildDashboardRecentLiveActions', () => {
-    it('offers only a destructive remove-from-history entry for a channel', () => {
-        const actions = buildDashboardRecentLiveActions();
+    it('opens in the source, toggles the favorite, then removes', () => {
+        const actions = buildDashboardRecentLiveActions({
+            openInSourceName: 'Demo TV',
+            isFavorite: false,
+        });
 
-        expect(actions).toHaveLength(1);
+        expect(actions.map((action) => action.id)).toEqual([
+            'open-in-source',
+            'toggle-favorite',
+            'remove-from-history',
+        ]);
         expect(actions[0]).toMatchObject({
-            id: 'remove-from-history',
+            labelKey: 'PORTALS.VIEW_IN_PORTAL_TOOLTIP',
+            labelParams: { name: 'Demo TV' },
+        });
+        expect(actions[1]).toMatchObject({
+            labelKey: 'CHANNELS.ADD_FAVORITE',
+            icon: 'favorite_border',
+        });
+        expect(actions[2]).toMatchObject({
             labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
             destructive: true,
+            separatorBefore: true,
         });
-        expect(actions[0].separatorBefore).toBeFalsy();
+    });
+
+    it('offers removal from favorites for a favorite channel', () => {
+        const [, favorite] = buildDashboardRecentLiveActions({
+            openInSourceName: 'Demo TV',
+            isFavorite: true,
+        });
+
+        expect(favorite).toMatchObject({
+            labelKey: 'CHANNELS.REMOVE_FAVORITE',
+            icon: 'favorite',
+        });
+    });
+
+    it('leaves out "Open in" when the channel cannot be located', () => {
+        expect(
+            buildDashboardRecentLiveActions({
+                openInSourceName: null,
+                isFavorite: false,
+            }).map((action) => action.id)
+        ).toEqual(['toggle-favorite', 'remove-from-history']);
     });
 });
 
@@ -927,6 +962,7 @@ describe('Recent rail availability projection', () => {
                 getPlaybackPositionForItem: () => null,
                 getRecentItemLink: () => null,
                 getRecentItemDetailNavigationState: () => undefined,
+                isRecentLiveItemFavorite: () => false,
             };
             const projected = component.toRecentCard({
                 id: 1,
@@ -973,13 +1009,16 @@ describe('Recently watched live TV removal', () => {
 
     const createComponent = (
         items: GlobalRecentItem[],
-        remove: jest.Mock = jest.fn().mockResolvedValue(undefined)
+        remove: jest.Mock = jest.fn().mockResolvedValue(undefined),
+        toggle: jest.Mock = jest.fn().mockResolvedValue(undefined)
     ) => {
         const component = Object.create(
             WorkspaceDashboardRailsComponent.prototype
         ) as {
             data: object;
             notifications: { error: jest.Mock };
+            router: { navigate: jest.Mock };
+            translate: { instant: (key: string) => string };
             toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
             onRecentLiveActionSelected: (selection: {
                 card: DashboardRailCard;
@@ -989,12 +1028,16 @@ describe('Recently watched live TV removal', () => {
         component.data = {
             globalRecentLiveItems: () => items,
             removeGlobalRecentItem: remove,
+            toggleRecentLiveFavorite: toggle,
+            isRecentLiveItemFavorite: () => false,
             getPlaybackPositionForItem: () => null,
             getRecentItemLink: () => ['/workspace'],
             getRecentItemDetailNavigationState: () => undefined,
         };
         component.notifications = { error: jest.fn() };
-        return { component, remove };
+        component.router = { navigate: jest.fn().mockResolvedValue(true) };
+        component.translate = { instant: (key: string) => key };
+        return { component, remove, toggle };
     };
 
     const removeAction = {
@@ -1003,13 +1046,53 @@ describe('Recently watched live TV removal', () => {
         icon: 'delete',
     };
 
-    it('gives live recent cards the remove-from-history menu', () => {
+    it('gives live recent cards the open, favorite and remove menu', () => {
         const { component } = createComponent([]);
-        const card = component.toRecentCard(liveItem(1, 'Channel A'));
+        const card = component.toRecentCard({
+            ...liveItem(1, 'Channel A'),
+            xtream_id: 101,
+            playlist_name: 'Demo TV',
+        });
 
         expect(card.actions?.map((action) => action.id)).toEqual([
+            'open-in-source',
+            'toggle-favorite',
             'remove-from-history',
         ]);
+        expect(card.actions?.[0].labelParams).toEqual({ name: 'Demo TV' });
+    });
+
+    it('opens the channel in its own source', () => {
+        const item = {
+            ...liveItem(1, 'Channel A'),
+            xtream_id: 101,
+            playlist_name: 'Demo TV',
+        };
+        const { component } = createComponent([item]);
+        const card = component.toRecentCard(item);
+
+        component.onRecentLiveActionSelected({
+            card,
+            action: card.actions![0],
+        });
+
+        expect(component.router.navigate).toHaveBeenCalledWith(
+            ['/workspace', 'xtreams', 'p', 'live'],
+            expect.objectContaining({ state: expect.any(Object) })
+        );
+    });
+
+    it('toggles the favorite of the picked channel', () => {
+        const items = [liveItem(1, 'Channel A')];
+        const { component, toggle } = createComponent(items);
+        const card = component.toRecentCard(items[0]);
+
+        component.onRecentLiveActionSelected({
+            card,
+            action: { id: 'toggle-favorite', labelKey: 'X', icon: 'favorite' },
+        });
+
+        expect(toggle).toHaveBeenCalledWith(items[0]);
     });
 
     it('removes the channel whose card was picked', async () => {

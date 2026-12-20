@@ -3,6 +3,7 @@ export * from './lib/dashboard-portal-live-epg.service';
 export * from './lib/dashboard-portal-live-epg.util';
 export * from './lib/dashboard-recommendations.service';
 export * from './lib/dashboard-recommendations.util';
+export { getRecentLivePlaylistNavigation } from './lib/dashboard-recent-live.util';
 export {
     classifyDashboardSeries,
     type DashboardSeriesClassification,
