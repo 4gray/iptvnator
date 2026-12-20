@@ -57,6 +57,13 @@ export function pointerMoved(event: MouseEvent) {
         button.focus({ preventScroll: true });
 }
 
+/** The element that scrolls the page: Home scrolls its rows, not `main`. */
+export function pageScroller(): HTMLElement | null {
+    return (
+        document.querySelector<HTMLElement>('main > .home-rows') ??
+        document.querySelector<HTMLElement>('main')
+    );
+}
 export function focusKey() {
     return (document.activeElement as HTMLElement)?.dataset.focus ?? '';
 }
@@ -79,7 +86,7 @@ export function restoreFocus(
             elements[0];
         target?.focus();
         if (scroll !== undefined) {
-            const main = document.querySelector('main');
+            const main = pageScroller();
             if (main) main.scrollTop = scroll;
             // Virtual spacers are measured after this frame; retain their saved offset.
             if (!target?.hasAttribute('data-virtual-index'))

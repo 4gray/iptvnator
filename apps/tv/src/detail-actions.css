@@ -217,16 +217,3 @@ button.more-actions {
         width: 300px;
     }
 }
-
-/* Resume hero: the title switcher shares the action row. */
-.hero.resume .hero-copy {
-    max-width: 960px;
-}
-.hero.resume .actions,
-.hero.resume .hero-switcher {
-    display: inline-flex;
-    vertical-align: middle;
-}
-.hero.resume .hero-switcher {
-    margin: 0 0 0 var(--tv-space-2);
-}

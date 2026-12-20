@@ -96,12 +96,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     });
     const r = tv.route;
     const vod = useVodSequence(tv);
-    const feature = useHomeFeature(
-        tv,
-        homeActions.leave,
-        vod.lists,
-        vod.revision
-    );
+    const feature = useHomeFeature(tv, vod.lists, vod.revision);
     const cinematic = r.view === 'home' || r.view === 'detail';
     const metadata = useMetadata(
         r.view === 'detail'
