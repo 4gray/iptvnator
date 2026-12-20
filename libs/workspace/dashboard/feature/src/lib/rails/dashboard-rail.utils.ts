@@ -254,14 +254,16 @@ export function shouldShowLiveFavoritesSkeleton(
 }
 
 export interface DashboardFavoritesStandbyInput {
-    readonly globalFavoritesLoaded: boolean;
+    /** Every rail's data has loaded (favorites, history, Xtream arrivals). */
+    readonly dashboardReady: boolean;
     readonly favoriteCount: number;
 }
 
 /**
  * Nothing saved yet while a favorites rail is on: one standby strip stands
- * in for both favorites rails. It waits for the first load, so a saved
- * favorite never flashes the empty strip.
+ * in for both favorites rails. It waits until every rail has its data: a
+ * saved favorite never flashes the empty strip, and no rail appears above
+ * it afterwards and moves it (launch journey layout shift).
  */
 export function shouldShowFavoritesStandby(
     rails: Pick<
@@ -272,7 +274,7 @@ export function shouldShowFavoritesStandby(
 ): boolean {
     return (
         (rails.liveFavorites || rails.favoriteMoviesAndSeries) &&
-        input.globalFavoritesLoaded &&
+        input.dashboardReady &&
         input.favoriteCount === 0
     );
 }

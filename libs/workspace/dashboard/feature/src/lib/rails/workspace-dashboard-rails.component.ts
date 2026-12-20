@@ -241,7 +241,7 @@ export class WorkspaceDashboardRailsComponent {
     /** Neither favorites rail has anything yet: show the standby strip. */
     readonly showFavoritesStandby = computed(() =>
         shouldShowFavoritesStandby(this.dashboardRails(), {
-            globalFavoritesLoaded: this.data.globalFavoritesLoaded(),
+            dashboardReady: this.ready(),
             favoriteCount: this.data.globalFavoriteItems().length,
         })
     );

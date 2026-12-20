@@ -65,32 +65,32 @@ describe('DashboardFavoritesStandbyComponent', () => {
 describe('shouldShowFavoritesStandby', () => {
     const rails = DEFAULT_DASHBOARD_RAILS_SETTINGS;
 
-    it('shows once the first load found nothing saved', () => {
+    it('shows once every rail has loaded and nothing is saved', () => {
         expect(
             shouldShowFavoritesStandby(rails, {
-                globalFavoritesLoaded: true,
+                dashboardReady: true,
                 favoriteCount: 0,
             })
         ).toBe(true);
     });
 
-    it('waits for the first load and hides with any favorite', () => {
+    it('waits for the dashboard data and hides with any favorite', () => {
         expect(
             shouldShowFavoritesStandby(rails, {
-                globalFavoritesLoaded: false,
+                dashboardReady: false,
                 favoriteCount: 0,
             })
         ).toBe(false);
         expect(
             shouldShowFavoritesStandby(rails, {
-                globalFavoritesLoaded: true,
+                dashboardReady: true,
                 favoriteCount: 1,
             })
         ).toBe(false);
     });
 
     it('follows either favorites rail and stays away when both are off', () => {
-        const loadedEmpty = { globalFavoritesLoaded: true, favoriteCount: 0 };
+        const loadedEmpty = { dashboardReady: true, favoriteCount: 0 };
         expect(
             shouldShowFavoritesStandby(
                 { liveFavorites: false, favoriteMoviesAndSeries: true },
