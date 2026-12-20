@@ -26,16 +26,22 @@ function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
     const line = item.raw.match(/^[ \t]*#EXTINF:[^\r\n]*/im)?.[0];
     if (!line) return item;
 
-    // Consume whole quoted values so a comma inside one never ends the attributes.
+    // Skip quoted strings even on unknown extensions. An empty assignment
+    // must leave the next key=value pair for the next match.
     const attribute =
-        /,|[ \t]([\w-]+)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
+        /,|"[^"]*"|'[^']*'|[ \t](catchup(?:-type|-enable|-days|-source)?|timeshift|tvg-rec)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|((?![\w.-]+[ \t]*=)[^\s,]+))/gi;
     const fields = new Map<string, string>();
     let match: RegExpExecArray | null;
     while ((match = attribute.exec(line))) {
         if (match[0] === ',') break;
+        if (!match[1]) continue;
         const name = match[1].toLowerCase();
-        if (!fields.has(name)) {
-            fields.set(name, (match[2] ?? match[3] ?? match[4]).trim());
+        const value = (match[2] ?? match[3] ?? match[4]).trim();
+        if (
+            value &&
+            (!fields.has(name) || (name === 'catchup-enable' && value === '0'))
+        ) {
+            fields.set(name, value);
         }
     }
 
