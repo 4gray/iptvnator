@@ -87,3 +87,28 @@ test('rail arrows, disabled ones included, show only in pointer mode', async ({
     await page.keyboard.press('ArrowDown');
     expect(new Set(await opacities())).toEqual(new Set(['0']));
 });
+
+test('text and titles render in the bundled fonts', async ({ page }) => {
+    await start(page);
+    const loaded = await page.evaluate(async () => {
+        const faces = [
+            'Atkinson Hyperlegible Next Variable',
+            'Archivo Variable',
+        ];
+        await Promise.all(
+            faces.map((face) => document.fonts.load(`600 28px "${face}"`))
+        );
+        return faces.map((face) =>
+            Array.from(document.fonts).some(
+                (font) =>
+                    font.family.replace(/["']/g, '') === face &&
+                    font.status === 'loaded'
+            )
+        );
+    });
+    expect(loaded).toEqual([true, true]);
+    await expect(page.locator('body')).toHaveCSS(
+        'font-family',
+        /Atkinson Hyperlegible Next Variable/
+    );
+});
