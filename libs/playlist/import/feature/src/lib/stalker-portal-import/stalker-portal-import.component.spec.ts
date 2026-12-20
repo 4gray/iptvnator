@@ -1286,11 +1286,58 @@ describe('StalkerPortalImportComponent form', () => {
         return { fixture, root, component: fixture.componentInstance };
     }
 
+    it('labels every native field from above, without Material form fields', () => {
+        const { root } = render();
+        const inputs = Array.from(
+            root.querySelectorAll<HTMLInputElement>('input.app-field__control')
+        );
+
+        expect(root.querySelector('mat-form-field')).toBeNull();
+        expect(inputs.map((input) => input.id)).toEqual([
+            'title',
+            'portalUrl',
+            'macAddress',
+            'serialNumber',
+            'deviceId1',
+            'deviceId2',
+            'signature1',
+            'signature2',
+            'username',
+            'password',
+        ]);
+        for (const input of inputs) {
+            const label = root.querySelector(`label[for="${input.id}"]`);
+            expect(label?.closest('app-field')).toBe(
+                input.closest('app-field')
+            );
+        }
+    });
+
+    it('swaps the MAC hint for its error once the field was touched', () => {
+        const { fixture, root, component } = render();
+        const mac = root.querySelector('#macAddress') as HTMLInputElement;
+        const message = () =>
+            mac
+                .closest('app-field')
+                ?.querySelector('.app-field__subscript p')
+                ?.textContent?.trim();
+
+        expect(message()).toBe('HOME.STALKER_PORTAL.MAC_ADDRESS_HINT');
+        component.form.controls.macAddress.setValue('00:1A:79');
+        component.form.controls.macAddress.markAsTouched();
+        fixture.detectChanges();
+        expect(message()).toBe('HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR');
+        expect(mac.getAttribute('aria-invalid')).toBe('true');
+        expect(mac.getAttribute('aria-describedby')).toBe(
+            mac.closest('app-field')?.querySelector('.app-field__error')?.id
+        );
+    });
+
     it('labels the name field like the other add-source forms', () => {
         const { root } = render();
 
         expect(
-            root.querySelector('#title')?.closest('mat-form-field')?.textContent
+            root.querySelector('#title')?.closest('app-field')?.textContent
         ).toContain('HOME.XTREAM_PLAYLIST.TITLE');
     });
 
@@ -1298,7 +1345,7 @@ describe('StalkerPortalImportComponent form', () => {
         const { fixture, root } = render();
         const password = root.querySelector('#password') as HTMLInputElement;
         const toggle = password
-            .closest('mat-form-field')
+            .closest('app-field')
             ?.querySelector('button') as HTMLButtonElement;
 
         expect(password.type).toBe('password');
@@ -1315,7 +1362,7 @@ describe('StalkerPortalImportComponent form', () => {
         const { fixture, root, component } = render();
         const password = root.querySelector('#password') as HTMLInputElement;
         const toggle = password
-            .closest('mat-form-field')
+            .closest('app-field')
             ?.querySelector('button') as HTMLButtonElement;
 
         toggle.click();

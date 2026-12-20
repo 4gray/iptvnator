@@ -31,9 +31,15 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
             .locator('.channel.is-playing')
             .getAttribute('data-focus');
         const switchedLoads = await video.getAttribute('data-loads');
-        await drawer
-            .getByRole('button', { name: 'Back to categories' })
-            .click();
+        const categories = drawer.getByRole('button', {
+            name: 'Back to categories',
+        });
+        await categories.focus();
+        await expect(categories).toHaveCSS(
+            'background-color',
+            'rgb(242, 245, 250)'
+        );
+        await categories.click();
         await expect(drawer.locator('.live-category').first()).toBeVisible();
         await expect(video).toHaveAttribute('data-loads', switchedLoads!);
         await page.keyboard.press('Escape');
@@ -144,7 +150,7 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
                     getComputedStyle(element, '::-webkit-scrollbar-thumb')
                         .backgroundColor
             )
-    ).toBe('rgb(82, 107, 92)');
+    ).toBe('rgb(242, 245, 250)');
     await page.keyboard.press('ArrowDown');
     expect(
         await guide

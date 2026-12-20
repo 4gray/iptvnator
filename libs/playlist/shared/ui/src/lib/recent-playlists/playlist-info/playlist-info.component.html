@@ -30,45 +30,67 @@
                 @if (
                     playlist.portalUrl ||
                     playlist.serverUrl ||
-                    playlist.username
-                ) {
-                    <mat-form-field class="w-full">
-                        <mat-label>{{
-                            'HOME.PLAYLISTS.INFO_DIALOG.USERNAME' | translate
-                        }}</mat-label>
-                        <input matInput formControlName="username" />
-                        <mat-error>{{
-                            'HOME.XTREAM_PLAYLIST.USERNAME_REQUIRED' | translate
-                        }}</mat-error>
-                    </mat-form-field>
-                }
-                @if (
-                    playlist.portalUrl ||
-                    playlist.serverUrl ||
+                    playlist.username ||
                     playlist.password
                 ) {
-                    <mat-form-field class="w-full">
-                        <mat-label>{{
-                            'HOME.PLAYLISTS.INFO_DIALOG.PASSWORD' | translate
-                        }}</mat-label>
-                        <input
-                            matInput
-                            [type]="passwordToggle.inputType()"
-                            formControlName="password"
-                        />
-                        <button
-                            mat-icon-button
-                            matSuffix
-                            appPasswordVisibilityToggle
-                            #passwordToggle="appPasswordVisibilityToggle"
-                            [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
-                        >
-                            <mat-icon>{{ passwordToggle.icon() }}</mat-icon>
-                        </button>
-                        <mat-error>{{
-                            'HOME.XTREAM_PLAYLIST.PASSWORD_REQUIRED' | translate
-                        }}</mat-error>
-                    </mat-form-field>
+                    <div class="app-field-row">
+                        @if (
+                            playlist.portalUrl ||
+                            playlist.serverUrl ||
+                            playlist.username
+                        ) {
+                            <app-field
+                                [label]="
+                                    'HOME.PLAYLISTS.INFO_DIALOG.USERNAME'
+                                        | translate
+                                "
+                                [error]="
+                                    'HOME.XTREAM_PLAYLIST.USERNAME_REQUIRED'
+                                        | translate
+                                "
+                            >
+                                <input
+                                    appFieldControl
+                                    formControlName="username"
+                                />
+                            </app-field>
+                        }
+                        @if (
+                            playlist.portalUrl ||
+                            playlist.serverUrl ||
+                            playlist.password
+                        ) {
+                            <app-field
+                                [label]="
+                                    'HOME.PLAYLISTS.INFO_DIALOG.PASSWORD'
+                                        | translate
+                                "
+                                [error]="
+                                    'HOME.XTREAM_PLAYLIST.PASSWORD_REQUIRED'
+                                        | translate
+                                "
+                            >
+                                <input
+                                    appFieldControl
+                                    [type]="passwordToggle.inputType()"
+                                    formControlName="password"
+                                />
+                                <button
+                                    mat-icon-button
+                                    appFieldSuffix
+                                    appPasswordVisibilityToggle
+                                    #passwordToggle="appPasswordVisibilityToggle"
+                                    [attr.aria-label]="
+                                        'HOME.SHOW_PASSWORD' | translate
+                                    "
+                                >
+                                    <mat-icon>{{
+                                        passwordToggle.icon()
+                                    }}</mat-icon>
+                                </button>
+                            </app-field>
+                        }
+                    </div>
                 }
             </ng-template>
             <app-dialog-shell
@@ -79,47 +101,46 @@
                 [subtitle]="sourceSubtitle()"
             >
                 <div class="playlist-info-body">
-                    <mat-form-field class="w-full">
-                        <mat-label>{{
-                            'HOME.PLAYLISTS.INFO_DIALOG.TITLE' | translate
-                        }}</mat-label>
-                        <input formControlName="title" matInput />
-                    </mat-form-field>
+                    <app-field
+                        [label]="'HOME.PLAYLISTS.INFO_DIALOG.TITLE' | translate"
+                    >
+                        <input appFieldControl formControlName="title" />
+                    </app-field>
                     @if (playlist.portalUrl) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.SERVER_URL'
                                     | translate
-                            }}</mat-label>
-                            <input matInput formControlName="portalUrl" />
-                            <mat-hint>{{
-                                'HOME.STALKER_PORTAL.URL_HINT' | translate
-                            }}</mat-hint>
-                            <mat-error>{{
+                            "
+                            [hint]="'HOME.STALKER_PORTAL.URL_HINT' | translate"
+                            [error]="
                                 'HOME.STALKER_PORTAL.URL_VALIDATION_ERROR'
                                     | translate
-                            }}</mat-error>
-                        </mat-form-field>
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                formControlName="portalUrl"
+                            />
+                        </app-field>
                     }
                     @if (playlist.macAddress) {
-                        <mat-form-field
-                            class="w-full"
-                            subscriptSizing="dynamic"
-                        >
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.MAC_ADDRESS'
                                     | translate
-                            }}</mat-label>
+                            "
+                            [error]="
+                                'HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR'
+                                    | translate
+                            "
+                        >
                             <input
-                                matInput
+                                appFieldControl
                                 formControlName="macAddress"
                                 (blur)="onMacAddressBlur()"
                             />
-                            <mat-error>{{
-                                'HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR'
-                                    | translate
-                            }}</mat-error>
-                        </mat-form-field>
+                        </app-field>
                     }
                     @if (playlist.portalUrl) {
                         <details
@@ -141,56 +162,61 @@
                                         }}
                                     </p>
                                 }
-                                <mat-form-field class="w-full">
-                                    <mat-label>{{
+                                <app-field
+                                    [label]="
                                         'HOME.STALKER_PORTAL.SERIAL_NUMBER'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         formControlName="stalkerSerialNumber"
                                     />
-                                </mat-form-field>
-                                <mat-form-field class="w-full">
-                                    <mat-label>{{
+                                </app-field>
+                                <app-field
+                                    [label]="
                                         'HOME.STALKER_PORTAL.DEVICE_ID_1'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         formControlName="stalkerDeviceId1"
                                     />
-                                </mat-form-field>
-                                <mat-form-field class="w-full">
-                                    <mat-label>{{
+                                </app-field>
+                                <app-field
+                                    [label]="
                                         'HOME.STALKER_PORTAL.DEVICE_ID_2'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         formControlName="stalkerDeviceId2"
                                     />
-                                </mat-form-field>
-                                <mat-form-field class="w-full">
-                                    <mat-label>{{
+                                </app-field>
+                                <app-field
+                                    [label]="
                                         'HOME.STALKER_PORTAL.SIGNATURE_1'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         formControlName="stalkerSignature1"
                                     />
-                                </mat-form-field>
-                                <mat-form-field class="w-full">
-                                    <mat-label>{{
+                                </app-field>
+                                <app-field
+                                    [label]="
                                         'HOME.STALKER_PORTAL.SIGNATURE_2'
                                             | translate
-                                    }}</mat-label>
+                                    "
+                                >
                                     <input
-                                        matInput
+                                        appFieldControl
                                         formControlName="stalkerSignature2"
                                     />
-                                </mat-form-field>
+                                </app-field>
                                 <ng-container
                                     [ngTemplateOutlet]="providerCredentials"
                                 />
@@ -227,20 +253,22 @@
                         }
                     }
                     @if (playlist.serverUrl) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.SERVER_URL'
                                     | translate
-                            }}</mat-label>
-                            <input matInput formControlName="serverUrl" />
-                            <mat-hint>{{
-                                'HOME.XTREAM_PLAYLIST.URL_HINT' | translate
-                            }}</mat-hint>
-                            <mat-error>{{
+                            "
+                            [hint]="'HOME.XTREAM_PLAYLIST.URL_HINT' | translate"
+                            [error]="
                                 'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR'
                                     | translate
-                            }}</mat-error>
-                        </mat-form-field>
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                formControlName="serverUrl"
+                            />
+                        </app-field>
                     }
                     @if (!playlist.portalUrl) {
                         <ng-container
@@ -281,19 +309,20 @@
                         }
                     }
                     @if (playlist.url) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.FROM_URL'
                                     | translate
-                            }}</mat-label>
-                            <input matInput formControlName="url" />
-                            <mat-error>{{
+                            "
+                            [error]="
                                 'HOME.URL_UPLOAD.URL_VALIDATION_ERROR'
                                     | translate
-                            }}</mat-error>
+                            "
+                        >
+                            <input appFieldControl formControlName="url" />
                             <button
                                 mat-icon-button
-                                matSuffix
+                                appFieldSuffix
                                 type="button"
                                 (click)="copyUrl()"
                                 [matTooltip]="
@@ -307,65 +336,72 @@
                             >
                                 <mat-icon>content_copy</mat-icon>
                             </button>
-                        </mat-form-field>
+                        </app-field>
                         <ng-container [ngTemplateOutlet]="sourceLoadNotice" />
                     }
                     @if (playlist.filename) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.ORIGINAL_FILENAME'
                                     | translate
-                            }}</mat-label>
-                            <input matInput formControlName="filename" />
-                        </mat-form-field>
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
+                            "
+                        >
+                            <input appFieldControl formControlName="filename" />
+                        </app-field>
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.IMPORT_DATE'
                                     | translate
-                            }}</mat-label>
-                            <input matInput formControlName="importDate" />
-                        </mat-form-field>
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                formControlName="importDate"
+                            />
+                        </app-field>
                     }
                     @if (playlist.count) {
-                        <mat-form-field class="w-full">
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.CHANNELS'
                                     | translate
-                            }}</mat-label>
-                            <input matInput formControlName="count" />
-                        </mat-form-field>
+                            "
+                        >
+                            <input appFieldControl formControlName="count" />
+                        </app-field>
                     }
                     @if (isDesktop || playlist.url) {
-                        <mat-form-field class="w-full mb-10">
-                            <mat-label>{{
+                        <app-field
+                            [label]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.USER_AGENT'
                                     | translate
-                            }}</mat-label>
-                            <input formControlName="userAgent" matInput />
-                            <mat-hint>{{
+                            "
+                            [hint]="
                                 'HOME.PLAYLISTS.INFO_DIALOG.CUSTOM_USER_AGENT'
                                     | translate
-                            }}</mat-hint>
-                        </mat-form-field>
+                            "
+                        >
+                            <input
+                                appFieldControl
+                                formControlName="userAgent"
+                            />
+                        </app-field>
                     }
                     @if (playlist.filePath) {
-                        <mat-form-field class="w-full">
-                            <mat-label>
-                                {{
-                                    'HOME.PLAYLISTS.INFO_DIALOG.FILE_PATH'
-                                        | translate
-                                }}
-                            </mat-label>
-                            <input formControlName="filePath" matInput />
-                            @if (playlist.updateState === 2) {
-                                <mat-hint>
-                                    {{
-                                        'HOME.PLAYLISTS.INFO_DIALOG.UPDATE_FAILED'
-                                            | translate
-                                    }}
-                                </mat-hint>
-                            }
-                        </mat-form-field>
+                        <app-field
+                            [label]="
+                                'HOME.PLAYLISTS.INFO_DIALOG.FILE_PATH'
+                                    | translate
+                            "
+                            [hint]="
+                                playlist.updateState === 2
+                                    ? ('HOME.PLAYLISTS.INFO_DIALOG.UPDATE_FAILED'
+                                      | translate)
+                                    : null
+                            "
+                        >
+                            <input appFieldControl formControlName="filePath" />
+                        </app-field>
                         <ng-container [ngTemplateOutlet]="sourceLoadNotice" />
                     }
                     @if (epg.canManage) {
@@ -421,38 +457,31 @@
                                         enabled ? 'enabled' : 'available'
                                     "
                                 >
-                                    <mat-form-field
-                                        class="w-full"
-                                        subscriptSizing="dynamic"
-                                    >
-                                        <mat-label>{{
+                                    <!-- The field's polite subscript announces
+                                         the "in global settings" note. -->
+                                    <app-field
+                                        [label]="
                                             'SETTINGS.EPG_SOURCE_LABEL'
                                                 | translate
-                                        }}</mat-label>
+                                        "
+                                        [hint]="
+                                            ((enabled
+                                                ? epg.originKey(epgUrl)
+                                                : 'SETTINGS.PLAYLIST_EPG_FROM_PLAYLIST'
+                                            ) | translate) +
+                                            (epg.isGlobal(epgUrl)
+                                                ? ' · ' +
+                                                  ('SETTINGS.PLAYLIST_EPG_IN_GLOBAL'
+                                                      | translate)
+                                                : '')
+                                        "
+                                    >
                                         <input
-                                            matInput
+                                            appFieldControl
                                             [value]="epgUrl"
                                             readonly
                                         />
-                                        <mat-hint
-                                            class="playlist-epg-source-meta"
-                                        >
-                                            <span>{{
-                                                (enabled
-                                                    ? epg.originKey(epgUrl)
-                                                    : 'SETTINGS.PLAYLIST_EPG_FROM_PLAYLIST'
-                                                ) | translate
-                                            }}</span>
-                                            <span role="status">
-                                                @if (epg.isGlobal(epgUrl)) {
-                                                    {{
-                                                        'SETTINGS.PLAYLIST_EPG_IN_GLOBAL'
-                                                            | translate
-                                                    }}
-                                                }
-                                            </span>
-                                        </mat-hint>
-                                    </mat-form-field>
+                                    </app-field>
                                     <div
                                         class="playlist-epg-source-row__actions"
                                     >
@@ -620,32 +649,25 @@
                                     track control
                                 ) {
                                     <div class="playlist-epg-source-row">
-                                        <mat-form-field
-                                            class="w-full"
-                                            subscriptSizing="dynamic"
-                                        >
-                                            <mat-label>{{
+                                        <app-field
+                                            [label]="
                                                 'SETTINGS.EPG_SOURCE_LABEL'
                                                     | translate
-                                            }}</mat-label>
-                                            <input
-                                                matInput
-                                                [formControlName]="$index"
-                                            />
-                                            <mat-hint>{{
+                                            "
+                                            [hint]="
                                                 'SETTINGS.EPG_URL_LABEL'
                                                     | translate
-                                            }}</mat-hint>
-                                            @if (
-                                                control.invalid &&
-                                                control.touched
-                                            ) {
-                                                <mat-error>{{
-                                                    'SETTINGS.EPG_URL_ERROR'
-                                                        | translate
-                                                }}</mat-error>
-                                            }
-                                        </mat-form-field>
+                                            "
+                                            [error]="
+                                                'SETTINGS.EPG_URL_ERROR'
+                                                    | translate
+                                            "
+                                        >
+                                            <input
+                                                appFieldControl
+                                                [formControlName]="$index"
+                                            />
+                                        </app-field>
                                         <div
                                             class="playlist-epg-source-row__actions"
                                         >

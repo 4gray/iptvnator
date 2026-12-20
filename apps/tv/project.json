@@ -13,6 +13,7 @@
             "inputs": [
                 "production",
                 "^production",
+                { "env": "TV_NIGHTLY_VERSION" },
                 "{workspaceRoot}/package.json",
                 { "runtime": "node apps/tv/build-info.ts --cache-key" }
             ],

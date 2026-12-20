@@ -550,3 +550,45 @@ test('Down at the last panel control scrolls the remaining help without changing
         page.getByRole('tab', { name: 'Connection', exact: false })
     ).toHaveAttribute('aria-selected', 'true');
 });
+
+test('the header carries phone setup and a panel starts without a divider', async ({
+    page,
+}) => {
+    await start(page);
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    await expect(page.locator('.connection-status')).toHaveText('Connected');
+    await nav(page, 'Settings');
+    const header = page.locator('main > .settings-screen > .page-header');
+    await expect(
+        header.getByRole('heading', { name: 'Settings' })
+    ).toBeVisible();
+    const phone = header.getByRole('button', {
+        name: 'Set up from phone',
+        exact: true,
+    });
+    await expect(phone).toBeVisible();
+    await expect(page.locator('main .page-header')).toHaveCount(1);
+    await expect(
+        page.getByText('Choose a category to adjust settings.')
+    ).toHaveCount(0);
+    await expect(page.locator('.side-caption')).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'Appearance', exact: false }).click();
+    const form = page.getByRole('tabpanel').locator('.source-form');
+    await expect(form).toHaveCSS('border-top-width', '0px');
+    await expect(form).toHaveCSS('padding-top', '0px');
+    await expect(page.getByRole('tabpanel')).toHaveCSS(
+        'border-top-left-radius',
+        '24px'
+    );
+    await expect(form.locator('.tv-select')).toContainText('Cinema');
+    await expect(form.locator('.tv-select')).not.toContainText('·');
+
+    const first = page.getByRole('tab', { name: 'Connection', exact: false });
+    await first.focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(phone).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.settings-screen :focus')).toHaveCount(1);
+});

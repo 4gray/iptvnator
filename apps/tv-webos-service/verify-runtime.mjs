@@ -11,7 +11,7 @@ import { gzipSync } from 'node:zlib';
 import { strict as assert } from 'node:assert';
 
 const node = process.env.WEBOS_NODE || process.execPath;
-const app = JSON.parse(readFileSync('apps/tv/public/appinfo.json', 'utf8'));
+const app = JSON.parse(readFileSync('dist/apps/tv/appinfo.json', 'utf8'));
 const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MiB`;
 // The service runs with a small heap, as on a TV with little memory: a list
 // or playlist held whole cannot fit, whatever the runtime's collector does.

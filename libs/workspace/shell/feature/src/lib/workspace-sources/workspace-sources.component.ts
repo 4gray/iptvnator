@@ -197,6 +197,10 @@ export class WorkspaceSourcesComponent {
         this.workspaceActions.openAddPlaylistDialog(type);
     }
 
+    onPaste(text: string): void {
+        this.workspaceActions.openAddPlaylistDialog('auto', text);
+    }
+
     openCleanup(): void {
         const dialogs = this.injector.get(MatDialog);
         const refresh = this.injector.get(PlaylistRefreshActionService);

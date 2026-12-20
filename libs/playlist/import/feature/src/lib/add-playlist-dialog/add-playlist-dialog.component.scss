@@ -99,29 +99,11 @@
         margin-block-end: var(--app-space-3);
     }
 
+    // The compact fields (`app-field`) are 12px apart in every form.
     form {
         display: flex;
         flex-direction: column;
-        gap: var(--app-space-1);
-    }
-
-    .w-full,
-    .mat-mdc-form-field {
-        width: 100%;
-    }
-
-    // Textarea overrides the compact density so multi-line input has room.
-    textarea.mat-mdc-input-element {
-        min-height: 140px;
-        padding-top: var(--app-space-2);
-    }
-
-    app-text-import .mat-mdc-form-field-infix {
-        min-height: auto;
-    }
-
-    app-text-import .mat-mdc-form-field {
-        min-height: 180px;
+        gap: var(--app-space-3);
     }
 }
 

@@ -112,6 +112,18 @@ if (materialFocus) {
     await key('Enter');
     check(await materialInput.isChecked() === checked, 'another OK restores its original state');
 }
+// The footer sits right under the scrolling body: Down visits the controls scrolled past its
+// edge before Cancel, which is nearer the middle of a full-width field. Each field is focused
+// from the top of the body, so it scrolls in at the bottom edge with the next control clipped.
+const dialogBody = materialDialog.locator('mat-dialog-content');
+const focusFromTop = async (selector) => {
+    await dialogBody.evaluate((body) => { body.scrollTop = 0; });
+    await materialDialog.locator(selector).focus();
+};
+await focusFromTop('#serialNumber');
+check(/mdc-checkbox__native-control/.test(await key('ArrowDown')), 'Down from the serial number reaches the checkbox below it, not the footer');
+await focusFromTop('#signature2');
+check(/#username\b/.test(await key('ArrowDown')), 'Down from the last device field enters the credentials row before the footer');
 await key('Escape');
 await expect(materialDialog).toBeHidden();
 

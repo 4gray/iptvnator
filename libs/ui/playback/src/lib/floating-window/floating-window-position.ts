@@ -1,7 +1,11 @@
 import { computed, signal } from '@angular/core';
 
-/** Relative viewport placement survives resize, with separate fullscreen placement. */
-export class SecondStreamPosition {
+/**
+ * Placement of a small draggable, resizable 16:9 window over the app.
+ * Relative viewport placement survives resize, with separate fullscreen
+ * placement. Shared by the multiview small window and the mini player.
+ */
+export class FloatingWindowPosition {
     readonly area = signal<{
         width: number;
         height: number;
@@ -103,7 +107,7 @@ export class SecondStreamPosition {
         if (
             mode === 'move' &&
             (event.target as Element | null)?.closest(
-                'button, .second-stream__resize'
+                'button, [data-floating-window-resize]'
             )
         )
             return;

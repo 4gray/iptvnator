@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { MockModule } from 'ng-mocks';
@@ -14,7 +13,6 @@ describe('TextImportComponent', () => {
         TestBed.configureTestingModule({
             imports: [
                 TextImportComponent,
-                MockModule(MatInputModule),
                 MockModule(FormsModule),
                 MockModule(ReactiveFormsModule),
                 TranslateModule.forRoot(),
@@ -30,6 +28,18 @@ describe('TextImportComponent', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('labels the textarea from above, without a Material form field', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const textarea = root.querySelector<HTMLTextAreaElement>(
+            'textarea.app-field__control'
+        );
+
+        expect(root.querySelector('mat-form-field')).toBeNull();
+        expect(
+            root.querySelector(`label[for="${textarea?.id}"]`)?.textContent
+        ).toContain('HOME.TEXT_IMPORT.LABEL');
     });
 
     it('clears the text import form', () => {

@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { LibrarySettings } from './library-settings';
+import { PageHeader } from './page-header';
 import { PhoneSetup } from './phone-setup';
 import { BackendConnection } from './backend-connection';
 import { DirectAccessProbe } from './direct-probe';
@@ -18,10 +19,12 @@ export function Settings({
     tv,
     memory,
     buildInfo,
+    cancelOpening,
 }: {
     tv: TvModel;
     memory: SettingsMemory;
     buildInfo: TvBuildInfo;
+    cancelOpening: () => void;
 }) {
     const navigation = useSettingsNavigation(memory);
     const [phoneRevision, setPhoneRevision] = useState(0);
@@ -32,8 +35,7 @@ export function Settings({
             onFocusCapture={navigation.onFocus}
             onKeyDown={navigation.onKeyDown}
         >
-            <div class="settings-toolbar">
-                <p class="muted">Choose a category to adjust settings.</p>
+            <PageHeader tv={tv} cancelOpening={cancelOpening}>
                 <PhoneSetup
                     tv={tv}
                     purpose="settings"
@@ -42,7 +44,7 @@ export function Settings({
                         setPhoneRevision((value) => value + 1)
                     }
                 />
-            </div>
+            </PageHeader>
             <div class="settings-workspace">
                 <div
                     class="settings-categories"

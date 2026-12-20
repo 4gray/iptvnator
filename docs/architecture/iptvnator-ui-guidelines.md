@@ -1855,8 +1855,9 @@ vocabulary, so a field reads the same wherever it appears:
   `[type]="toggle.inputType()"`; the button keeps one translated label
   ("Show password", `HOME.SHOW_PASSWORD`) and exposes its state through
   `aria-pressed`, as an ARIA toggle button does.
-- **URLs.** A URL field has a neutral `mat-hint` where the format is not
-  obvious, and its own `mat-error`. Never borrow another field's message.
+- **URLs.** A URL field has a neutral hint where the format is not
+  obvious, and its own error (`app-field`'s `hint` and `error`). Never
+  borrow another field's message.
 - **Feedback.** While the dialog stays open, a check or refusal is shown
   inline under the URL field in a `role="status"` paragraph. The message is
   translated in the template and cleared by any edit. Use a snackbar only for
@@ -1866,9 +1867,9 @@ vocabulary, so a field reads the same wherever it appears:
 ### Compact field
 
 The maintainer chose `app-field` over a denser `mat-form-field` (December
-2026). It is in use on the Xtream form of the Add source dialog, on
-Settings > Connectivity, in the favorites folder and list dialogs, EPG
-mapping, TMDB match, both PIN dialogs and the server sign-in page; new text
+2026). Every form of the Add source dialog, the Edit source dialog,
+Settings > Connectivity, the favorites folder and list dialogs, EPG mapping,
+TMDB match, both PIN dialogs and the server sign-in page use it; new text
 inputs and textareas use it, and the other forms move to it one surface at a
 time. Until a form moves it keeps `mat-form-field`.
 
@@ -1906,6 +1907,15 @@ time. Until a form moves it keeps `mat-form-field`.
   `maxlength` and `autocomplete`.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
+
+`pnpm run ui:text-fields:validate` (CI) is a ratchet on the
+`mat-form-field`s left in runtime templates that wrap no `mat-select`. Each
+file may keep at most its count in `tools/nx/text-form-fields-baseline.json`;
+a new file or a higher count fails. Counts only go down: a migration that
+leaves an entry above the file's count fails too, until
+`pnpm run ui:text-fields:update` lowers (or drops) it in the same change.
+CI also compares the baseline with the pull request's base, so an entry
+cannot be raised or added.
 
 ## Translated Text
 
@@ -2035,10 +2045,17 @@ broken.
   square WebP under `assets/images/mascot/`, standing on its bottom edge;
   the points the waves and wires use are recorded beside it in
   `standby-art.ts`.
-- Dashboard: the block sits on the bottom edge with the accent "Add source"
-  action, one secondary action per source type and the feature list.
-  Sources: the block is centred, with one filled card per source type; the
-  page has no other heading, so the screen's is the `<h1>`.
+- Dashboard: the block sits on the bottom edge with the paste field, one
+  secondary action per source type and the feature list. Sources: the
+  block is centred, with the paste field and one filled card per source
+  type; the page has no other heading, so the screen's is the `<h1>`.
+- The paste field (`app-welcome-paste`) takes a playlist link or the whole
+  message a provider sent. It names the source it recognizes as the user
+  types (the add-source dialog's auto-detect, run locally), and its accent
+  action reads "Continue": the add-source dialog opens on that source's
+  form, prefilled, for the user to check and add. Several sources, or
+  none, open auto-detect with the paste in place. Empty, the action is the
+  old "Add source" and opens the dialog on its first method.
 - A projected card marked `data-standby-wire` gets a dotted signal wire to
   the plug of the drawing; the wire of the hovered or focused card lights
   up. Wires are measured from the layout and redrawn on resize, and are not

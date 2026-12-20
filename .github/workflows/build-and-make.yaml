@@ -1659,13 +1659,14 @@ jobs:
 
             - name: Build and package the TV app
               env:
+                  TV_NIGHTLY_VERSION: ${{ needs.nightly-version.outputs.version }}
                   CI: true
                   NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
               run: pnpm nx run tv:package --skip-nx-cache --output-style=static
 
-            # Stable IPKs carry the workspace version inside and out. For
-            # nightlies only the asset name includes the prerelease suffix.
-            - name: Name the IPK after the release
+            # Nightly keeps its native webOS filename so older master builds
+            # with the Stable app ID cannot enter the separate catalog.
+            - name: Stage the webOS release asset
               shell: bash
               env:
                   NIGHTLY_VERSION: ${{ needs.nightly-version.outputs.version }}
@@ -1673,7 +1674,6 @@ jobs:
                   set -euo pipefail
                   shopt -s nullglob
 
-                  VERSION="${NIGHTLY_VERSION:-$(node -p "require('./package.json').version")}"
                   packages=(dist/tv-package/*.ipk)
                   if [ "${#packages[@]}" -ne 1 ]; then
                       echo "::error::Expected exactly one IPK in dist/tv-package, found ${#packages[@]}."
@@ -1681,7 +1681,13 @@ jobs:
                   fi
 
                   mkdir -p dist/tv-webos-release
-                  cp "${packages[0]}" "dist/tv-webos-release/iptvnator-tv-webos-${VERSION}.ipk"
+                  if [ -n "${NIGHTLY_VERSION}" ]; then
+                      [[ "${packages[0]}" == dist/tv-package/com.iptvnator.tv.nightly_*_all.ipk ]]
+                      cp "${packages[0]}" dist/tv-webos-release/
+                  else
+                      VERSION="$(node -p "require('./package.json').version")"
+                      cp "${packages[0]}" "dist/tv-webos-release/iptvnator-tv-webos-${VERSION}.ipk"
+                  fi
                   ls -l dist/tv-webos-release
 
             - name: Upload webOS package
@@ -1694,6 +1700,8 @@ jobs:
 
     create-release:
         name: Create Draft Release
+        outputs:
+            nightly: ${{ steps.publish-nightly.outputs.published }}
         needs:
             - nightly-version
             - build-cross-platform
@@ -2162,6 +2170,7 @@ jobs:
             # order, so a nightly that is older than the newest published one
             # is dropped instead of becoming the feed's newest entry.
             - name: Publish nightly release
+              id: publish-nightly
               if: steps.nightly-meta.outputs.publish == 'true'
               shell: bash
               env:
@@ -2183,6 +2192,11 @@ jobs:
                       exit 0
                   fi
 
+                  ipks=(artifacts/tv-webos-artifacts/com.iptvnator.tv.nightly_*_all.ipk)
+                  if [ "${#ipks[@]}" -ne 1 ]; then
+                      echo "::error::Expected exactly one Nightly webOS package."
+                      exit 1
+                  fi
                   for required in \
                       artifacts/nightly-mac.yml \
                       artifacts/windows-artifacts/nightly.yml \
@@ -2224,6 +2238,7 @@ jobs:
                   if [ -n "${EXISTING}" ]; then
                       if [ "$(jq -r '.draft' <<< "${EXISTING}")" != "true" ]; then
                           echo "::notice::${TAG} is already published in ${NIGHTLY_REPOSITORY}; nothing to do for this re-run."
+                          echo "published=true" >> "${GITHUB_OUTPUT}"
                           exit 0
                       fi
                       DRAFT_ID="$(jq -r '.id' <<< "${EXISTING}")"
@@ -2239,6 +2254,7 @@ jobs:
                       --notes-file "${NOTES_FILE}"
                   gh release edit "${TAG}" --repo "${NIGHTLY_REPOSITORY}" --draft=false --prerelease
 
+                  echo "published=true" >> "${GITHUB_OUTPUT}"
                   echo "Published ${TAG} to ${NIGHTLY_REPOSITORY} with ${#assets[@]} assets."
 
             - name: Prune old nightly releases
@@ -2257,3 +2273,20 @@ jobs:
                           echo "Deleting nightly ${tag} (keeping the newest ${NIGHTLY_KEEP_RELEASES})."
                           gh release delete "${tag}" --repo "${NIGHTLY_REPOSITORY}" --cleanup-tag --yes
                       done
+
+    refresh-nightly-pages:
+        name: Refresh the Nightly Homebrew repository
+        needs: create-release
+        # An old release can fail to prune after the new IPK is public.
+        if: >-
+            ${{ !cancelled() && needs.create-release.outputs.nightly == 'true' &&
+                github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+                github.repository == '4gray/iptvnator' }}
+        runs-on: ubuntu-latest
+        permissions:
+            actions: write
+        steps:
+            - name: Refresh both catalogs from published releases
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh workflow run deploy-website.yml --repo "$GITHUB_REPOSITORY" --ref master

@@ -14,7 +14,10 @@
         box-shadow 0.2s ease;
 }
 
-:host(:hover) {
+// A host that lays its own controls over the card (the dashboard rail's ⋮)
+// marks its wrapper so pointing at those controls keeps the card lifted.
+:host(:hover),
+:host-context(.live-channel-card-hover-scope:hover) {
     transform: translateY(-1px);
     border-color: var(--app-selection-border, rgba(47, 123, 255, 0.4));
     box-shadow:
@@ -27,13 +30,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :host(:hover) {
+    :host(:hover),
+    :host-context(.live-channel-card-hover-scope:hover) {
         transform: none;
     }
 }
 
 .live-channel-card__row {
     @include geometry.channel-row;
+    padding-inline-end: var(--live-channel-card-row-end-inset, 0px);
 }
 
 .live-channel-card__logo {

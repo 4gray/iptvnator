@@ -13,6 +13,7 @@
             [type]="'welcome-dashboard'"
             [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
+            (pasteSubmitted)="onPaste($event)"
         />
     } @else {
         <!-- Hero: rotating cinematic banner. Renders its own skeleton while
@@ -86,6 +87,7 @@
                 (visibleCardsChanged)="
                     liveEpg.setVisibleCards('recent', $event)
                 "
+                (actionSelected)="onRecentLiveActionSelected($event)"
             />
         }
 

@@ -13,11 +13,6 @@
     gap: 14px;
 }
 
-// Room for the first field's floating label under the header.
-.playlist-info-body > mat-form-field:first-child {
-    margin-top: var(--app-space-1-5);
-}
-
 .playlist-info-body mat-checkbox {
     margin-top: var(--app-space-1);
 }
@@ -71,10 +66,6 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--app-space-1-5);
     align-items: center;
-
-    > mat-form-field {
-        min-width: 0;
-    }
 }
 
 .playlist-epg-source-row__actions {
@@ -84,16 +75,11 @@
     gap: var(--app-space-2);
     // Material's 48px touch targets extend 4px past the 40px icon buttons.
     padding: var(--app-space-1);
-}
-
-.playlist-epg-source-meta {
-    display: flex;
-    flex-direction: column;
-    gap: var(--app-space-0-5);
-
-    span:empty {
-        display: none;
-    }
+    // Level the 40px buttons with the field's 36px box under its label
+    // (a 16px label line and 6px, less half the 4px difference).
+    padding-block-start: calc(
+        1rem + var(--app-space-1-5) - var(--app-space-0-5)
+    );
 }
 
 .playlist-epg-available {
@@ -123,5 +109,9 @@
 @include bp.width-below(phone) {
     .playlist-epg-source-row {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .playlist-epg-source-row__actions {
+        padding-block-start: var(--app-space-1);
     }
 }

@@ -9,6 +9,7 @@ import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
 import { StandbyViewComponent } from '@iptvnator/ui/state';
+import { WelcomePasteComponent } from './welcome-paste/welcome-paste.component';
 import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
 
 /**
@@ -108,19 +109,31 @@ const SOURCE_CARDS: readonly SourceCard[] = [
     templateUrl: './empty-state.component.html',
     styleUrl: './empty-state.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButton, MatIcon, StandbyViewComponent, TranslatePipe],
+    imports: [
+        MatButton,
+        MatIcon,
+        StandbyViewComponent,
+        TranslatePipe,
+        WelcomePasteComponent,
+    ],
 })
 export class EmptyStateComponent {
     readonly type = input.required<EmptyStateType>();
     readonly showElectronOnlyValueProps = input<boolean>(false);
 
     readonly addPlaylistClicked = output<PlaylistType | undefined>();
+    /** Text pasted into the welcome field, for the add-source dialog. */
+    readonly pasteSubmitted = output<string>();
 
     readonly featureCards = FEATURE_CARDS;
     readonly sourceCards = SOURCE_CARDS;
 
     onAddPlaylist(type?: PlaylistType): void {
         this.addPlaylistClicked.emit(type);
+    }
+
+    onPaste(text: string): void {
+        this.pasteSubmitted.emit(text);
     }
 
     isFeatureCardVisible(card: FeatureCard): boolean {

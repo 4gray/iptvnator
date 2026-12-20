@@ -94,6 +94,8 @@ export class RecentPlaylistsComponent {
     readonly searchQueryInput = input<string>('');
     readonly playlistClicked = output<string>();
     readonly addPlaylistClicked = output<PlaylistType | undefined>();
+    /** Text pasted into the first-run welcome field. */
+    readonly pasteSubmitted = output<string>();
 
     get isElectron(): boolean {
         return this.runtime.isElectron;

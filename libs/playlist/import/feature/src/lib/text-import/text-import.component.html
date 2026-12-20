@@ -1,6 +1,5 @@
 <form [formGroup]="textForm">
-    <mat-form-field class="w-full">
-        <mat-label>{{ 'HOME.TEXT_IMPORT.LABEL' | translate }}</mat-label>
-        <textarea formControlName="text" matInput></textarea>
-    </mat-form-field>
+    <app-field [label]="'HOME.TEXT_IMPORT.LABEL' | translate">
+        <textarea appFieldControl formControlName="text"></textarea>
+    </app-field>
 </form>
