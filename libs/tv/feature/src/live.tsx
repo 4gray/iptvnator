@@ -3,6 +3,33 @@ import { LiveChannels } from './live-channels';
 import { useLiveBrowse } from './use-live-browse';
 import { useEffect, useRef } from 'preact/hooks';
 import { TvModel } from './use-tv';
+const clock = (time: number) =>
+    new Date(time).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+function Programme({ program }: { program: TvModel['epg'][number] }) {
+    const now = Date.now();
+    const onAir = program.start <= now && program.end > now;
+    return (
+        <div class={`programme${onAir ? ' is-now' : ''}`}>
+            <time>{clock(program.start)}</time>
+            <div>
+                <strong>{program.title}</strong>
+                <small>{onAir ? 'Now playing' : clock(program.end)}</small>
+                {onAir ? (
+                    <span class="programme-progress" aria-hidden="true">
+                        <i
+                            style={{
+                                width: `${Math.round(((now - program.start) / (program.end - program.start)) * 100)}%`,
+                            }}
+                        />
+                    </span>
+                ) : null}
+            </div>
+        </div>
+    );
+}
 export function Live({
     tv,
     browse,
@@ -27,8 +54,8 @@ export function Live({
             onKeyDown={(event) => {
                 if (
                     !tv.fullscreen &&
-                    !browse.categoriesOpen &&
-                    isBackKey(event)
+                    isBackKey(event) &&
+                    !(event.target as HTMLElement).closest('.category-pane')
                 ) {
                     event.preventDefault();
                     event.stopPropagation();
@@ -110,31 +137,7 @@ export function Live({
                     {tv.data.epg ? (
                         <>
                             {tv.epg.slice(0, 12).map((p) => (
-                                <div class="programme">
-                                    <time>
-                                        {new Date(p.start).toLocaleTimeString(
-                                            [],
-                                            {
-                                                hour: '2-digit',
-                                                minute: '2-digit',
-                                            }
-                                        )}
-                                    </time>
-                                    <div>
-                                        <strong>{p.title}</strong>
-                                        <small>
-                                            {p.start <= Date.now() &&
-                                            p.end > Date.now()
-                                                ? 'Now playing'
-                                                : new Date(
-                                                      p.end
-                                                  ).toLocaleTimeString([], {
-                                                      hour: '2-digit',
-                                                      minute: '2-digit',
-                                                  })}
-                                        </small>
-                                    </div>
-                                </div>
+                                <Programme program={p} />
                             ))}
                             {!tv.epg.length ? (
                                 <p class="muted">
