@@ -91,9 +91,10 @@ export class StalkerPortalRepairDiscoveryCoordinator {
             throw new Error('Stale Stalker portal repair fence');
         }
         const portalKey = stalkerPortalKey(playlist);
-        const authentication = this.tokens
-            .getPending(portalKey)
-            ?.promise.catch(() => undefined);
+        const authentication = this.tokens.getPending(portalKey)?.promise.then(
+            () => undefined,
+            () => undefined
+        );
         if (!pending.portalTails.has(portalKey)) {
             const previous = this.portalTails.get(portalKey);
             const tail = previous
