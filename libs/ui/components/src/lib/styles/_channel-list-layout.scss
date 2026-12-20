@@ -52,8 +52,10 @@ $groups-nav-action-size: 28px;
 }
 
 // ── Groups view ────────────────────────────────────────────────────────────
+/// The categories panel header's box (`workspace-context-panel`), so the
+/// M3U groups rail and the Xtream/Stalker categories rail line up.
 @mixin groups-nav-header-box {
-    padding: 4px 6px 12px;
+    padding: 4px 6px 10px;
     flex-shrink: 0;
     display: flex;
     gap: 10px;
@@ -78,21 +80,15 @@ $groups-nav-action-size: 28px;
 /// The channel header beside the groups rail. Padding, gap and separator are
 /// the values `.sidebar .sidebar-header` (portal-sidebar) has always given
 /// it; the rule that includes this must outrank that selector, so the box
-/// comes from here for the view and its skeleton alike. The panel header's
-/// 52px minimum applies to the content box: the header is 69px tall.
+/// comes from here for the view and its skeleton alike. The 40px minimum is
+/// the portal channels header's, so both headers are 57px tall.
 @mixin groups-content-header-box {
     @include panel.standard-panel-header(
         $padding: 8px 12px,
         $gap: 8px,
+        $min-height: 40px,
         $border-color: var(--app-separator)
     );
-}
-
-/// Group title above its channel count.
-@mixin groups-content-meta-stacked {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
 }
 
 // ── Placeholders ───────────────────────────────────────────────────────────

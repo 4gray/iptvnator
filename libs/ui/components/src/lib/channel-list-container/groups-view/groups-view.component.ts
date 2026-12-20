@@ -1,5 +1,11 @@
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
-import { TitleCasePipe } from '@angular/common';
+import { NgTemplateOutlet, TitleCasePipe } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
+import {
+    CdkOverlayOrigin,
+    ConnectedPosition,
+    OverlayModule,
+} from '@angular/cdk/overlay';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -65,11 +71,15 @@ import {
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { createGroupsRailReveal } from './groups-rail-reveal';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 
 const GROUP_SORT_STORAGE_KEY = 'm3u-groups-sort-mode';
 const GROUP_CHANNEL_SORT_STORAGE_KEY = 'm3u-groups-channel-sort-mode';
 /** Rail width inside the fullscreen channel panel; see the `compact` input. */
 const COMPACT_GROUPS_NAV_WIDTH = 148;
+/** The groups rail's default width; see `navDefaultWidth`. */
+const GROUPS_NAV_DEFAULT_WIDTH = 232;
+const GROUPS_NAV_STORAGE_KEY = 'm3u-groups-nav-width';
 
 /** Map keeps insertion order for numeric group names ("10", "2") where plain objects hoist integer keys. */
 function groupedChannelEntries(
@@ -97,6 +107,7 @@ interface FilteredGroupView {
     styleUrls: ['./groups-view.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        A11yModule,
         StateViewComponent,
         ChannelContextMenuComponent,
         CategoryLockMenuComponent,
@@ -108,6 +119,8 @@ interface FilteredGroupView {
         MatTooltipModule,
         MenuItemRadioCheckDirective,
         MenuItemRadioDirective,
+        NgTemplateOutlet,
+        OverlayModule,
         ResizableDirective,
         ScrollingModule,
         TitleCasePipe,
@@ -166,14 +179,52 @@ export class GroupsViewComponent {
         this.compact() ? COMPACT_GROUPS_NAV_WIDTH : 320
     );
     readonly navDefaultWidth = computed(() =>
-        this.compact() ? COMPACT_GROUPS_NAV_WIDTH : 208
+        this.compact() ? COMPACT_GROUPS_NAV_WIDTH : GROUPS_NAV_DEFAULT_WIDTH
     );
     /** A key of its own, so the pinned width never overwrites the sidebar's. */
     readonly navStorageKey = computed(() =>
         this.compact()
             ? 'm3u-groups-nav-width-fullscreen'
-            : 'm3u-groups-nav-width'
+            : GROUPS_NAV_STORAGE_KEY
     );
+
+    private readonly liveSidebarState = inject(LiveLayoutSidebarStateService);
+    private readonly groupsFolded =
+        this.liveSidebarState.areCategoriesHiddenFor('m3u');
+    /**
+     * The groups rail can fold away like the Xtream/Stalker categories rail
+     * (`LiveSidebarState` `categories-hidden` of the `m3u` surface): the
+     * channel header's title then becomes a dropdown of the same list. Only
+     * where that header exists; the fullscreen panel keeps its pinned rail.
+     */
+    readonly canHideGroupsRail = computed(
+        () => !this.compact() && this.showHeader()
+    );
+    readonly groupsRailHidden = computed(
+        () => this.canHideGroupsRail() && this.groupsFolded()
+    );
+    readonly isGroupsPopoverOpen = signal(false);
+    readonly groupsPopoverPositions: ConnectedPosition[] = [
+        {
+            originX: 'start',
+            originY: 'bottom',
+            overlayX: 'start',
+            overlayY: 'top',
+            offsetY: 6,
+        },
+        {
+            originX: 'start',
+            originY: 'top',
+            overlayX: 'start',
+            overlayY: 'bottom',
+            offsetY: -6,
+        },
+    ];
+    private readonly groupDropdown =
+        viewChild<CdkOverlayOrigin>('groupDropdown');
+    private readonly showGroupsButton = viewChild('showGroupsButton', {
+        read: ElementRef,
+    });
 
     /** EPG map for channel enrichment */
     readonly channelEpgMap = input.required<Map<string, EpgProgram | null>>();
@@ -345,6 +396,14 @@ export class GroupsViewComponent {
         // writes the same signal.
         effect(() => {
             this.selectedGroupChange.emit(this.selectedGroupKey());
+        });
+
+        // The popover belongs to the folded rail's dropdown: unfolding the
+        // rail, by any route, drops it.
+        effect(() => {
+            if (!this.groupsRailHidden()) {
+                this.isGroupsPopoverOpen.set(false);
+            }
         });
 
         // Reveal lifecycle lives in its own controller: this component
@@ -573,6 +632,114 @@ export class GroupsViewComponent {
 
     selectGroup(groupKey: string): void {
         this.selectedGroupKey.set(groupKey);
+    }
+
+    /** A group row: picking one in the popover also closes it. */
+    onGroupPicked(groupKey: string): void {
+        this.selectGroup(groupKey);
+        if (this.isGroupsPopoverOpen()) {
+            this.closeGroupsPopover();
+        }
+    }
+
+    /**
+     * Folds the groups rail. The sidebar gives the rail's width back to the
+     * player instead of handing it to the channel list, as the portal
+     * layouts do when their categories rail folds.
+     */
+    hideGroupsRail(): void {
+        const navWidth = this.readWidth(
+            this.hostEl.nativeElement.querySelector('.groups-nav-panel')
+        );
+        this.liveSidebarState.hideCategories('m3u');
+        this.resizeSidebarBy(-navWidth);
+        afterNextFrame(() =>
+            (
+                this.showGroupsButton()?.nativeElement as
+                    HTMLElement | undefined
+            )?.focus()
+        );
+    }
+
+    showGroupsRail(): void {
+        this.closeGroupsPopover(false);
+        this.liveSidebarState.showCategories('m3u');
+        this.resizeSidebarBy(this.storedNavWidth());
+        afterNextFrame(() =>
+            (this.hostEl.nativeElement as HTMLElement)
+                .querySelector<HTMLElement>('.groups-nav-action--hide')
+                ?.focus()
+        );
+    }
+
+    toggleGroupsPopover(): void {
+        if (this.isGroupsPopoverOpen()) {
+            this.closeGroupsPopover();
+            return;
+        }
+        this.isGroupsPopoverOpen.set(true);
+    }
+
+    closeGroupsPopover(restoreFocus = true): void {
+        if (!this.isGroupsPopoverOpen()) {
+            return;
+        }
+        this.isGroupsPopoverOpen.set(false);
+        if (restoreFocus) {
+            (
+                this.groupDropdown()?.elementRef.nativeElement as
+                    HTMLElement | undefined
+            )?.focus();
+        }
+    }
+
+    /**
+     * Escape from anywhere in the popover. Bound on the panel as well as the
+     * overlay: a header action's tooltip is an overlay of its own, stacked
+     * above this one, and would take the overlay keydown stream.
+     */
+    onGroupsPopoverKeydown(event: KeyboardEvent): void {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+            event.preventDefault();
+            // The search field's own Escape has just closed the search.
+            if (
+                (event.target as Element | null)?.closest?.(
+                    '.groups-nav-search'
+                )
+            ) {
+                return;
+            }
+            // The group search closes first, as it does in the rail.
+            if (this.isGroupSearchOpen()) {
+                this.closeGroupSearch();
+                return;
+            }
+            this.closeGroupsPopover();
+        }
+    }
+
+    private resizeSidebarBy(delta: number): void {
+        const current = this.sidebarWidth();
+        if (current === null || !delta) {
+            return;
+        }
+        this.sidebarWidthRequestEnded.emit(Math.round(current + delta));
+    }
+
+    /** The rail's width as the resize directive will restore it. */
+    private storedNavWidth(): number {
+        try {
+            const stored = Number.parseInt(
+                localStorage.getItem(GROUPS_NAV_STORAGE_KEY) ?? '',
+                10
+            );
+            if (Number.isFinite(stored) && stored > 0) {
+                return Math.min(320, Math.max(164, stored));
+            }
+        } catch {
+            // Storage unavailable: the directive falls back to the default.
+        }
+        return GROUPS_NAV_DEFAULT_WIDTH;
     }
 
     revealPlayingChannel(): void {
@@ -897,4 +1064,8 @@ export class GroupsViewComponent {
 
         return 0;
     }
+}
+
+function afterNextFrame(run: () => void): void {
+    requestAnimationFrame(() => run());
 }

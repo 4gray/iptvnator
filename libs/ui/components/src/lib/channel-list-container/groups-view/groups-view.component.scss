@@ -23,7 +23,7 @@
 }
 
 .groups-nav-panel {
-    width: 208px;
+    width: 232px;
     min-width: 164px;
     // The channel pane beside the rail keeps at least 160px: the sidebar
     // around this view narrows with the window (UI-67), and a saved 320px
@@ -82,7 +82,8 @@
 .groups-nav-actions {
     display: flex;
     align-items: center;
-    gap: var(--app-space-1);
+    // The categories panel header's spacing (workspace-context-panel).
+    gap: 2px;
     flex-shrink: 0;
 }
 
@@ -164,28 +165,95 @@
 
 .category-meta {
     @include panel.standard-panel-meta();
-
-    &--stacked {
-        @include layout.groups-content-meta-stacked;
-    }
 }
 
 .category-title {
     @include panel.standard-panel-title(var(--app-text-lg));
 }
 
-.category-subtitle {
-    @include panel.standard-panel-subtitle();
+// The categories panel's divider under its header.
+.groups-nav-divider {
+    @include layout.list-divider;
 }
 
 .groups-nav-list {
     height: 100%;
     min-height: 0;
-    padding-inline: 0 var(--app-space-0-5);
 }
 
 .group-nav-item {
     background: transparent;
+}
+
+// The count pill of the portal categories rail. Outranks `.nav-item span`,
+// which stretches every span of a row.
+.group-nav-item > .group-nav-count {
+    flex: 0 0 auto;
+    line-height: 1;
+}
+
+// ─── Folded rail: the groups popover ──────────────────────────────────────
+// The rail itself, stamped under the channel header's dropdown, dressed like
+// the Xtream/Stalker categories popover (`WorkspaceLiveCategoriesPopover`).
+.groups-popover {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: min(480px, calc(100vh - 16px));
+    width: 300px;
+    padding: var(--app-space-2) 6px 6px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--app-widget-bg, var(--mat-sys-surface-container));
+    outline: 1px solid var(--mat-sys-outline-variant);
+    box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.5);
+    color: var(--mat-sys-on-surface);
+
+    .groups-nav-shell {
+        flex: 1 1 auto;
+    }
+
+    .groups-nav-list {
+        overflow-y: auto;
+    }
+}
+
+.groups-popover-footer {
+    flex: none;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.groups-popover-footer__action {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px var(--app-space-2);
+    border: 0;
+    border-radius: var(--app-radius-md, 8px);
+    background: transparent;
+    color: var(--mat-sys-primary);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+
+    mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+    }
+
+    &:hover {
+        background: var(--app-hover-overlay, rgba(255, 255, 255, 0.08));
+    }
+
+    &:focus-visible {
+        @include focus-ring.focus-ring-declarations($offset: -2px);
+    }
 }
 
 .groups-content-panel {
@@ -220,12 +288,6 @@
     ::ng-deep .cdk-virtual-scroll-content-wrapper {
         width: 100% !important;
         max-width: 100% !important;
-    }
-}
-
-@container (max-width: 220px) {
-    .groups-nav-list {
-        padding-inline-end: 0;
     }
 }
 
