@@ -8,6 +8,30 @@ const visibleChannels = () =>
 const visibleCategories = () =>
     drawer() ?? document.querySelector('main .category-list');
 export const categoryKey = (id: string) => `live-category:${id}`;
+/** The page's category column stays mounted, so its window may be elsewhere. */
+function focusCategory(id: string, index: number, count: number) {
+    const key = categoryKey(id);
+    const list = drawer()
+        ? null
+        : document.querySelector('main .category-list');
+    const rendered = () =>
+        !list ||
+        Array.from(list.querySelectorAll<HTMLElement>('[data-focus]')).some(
+            (row) => row.dataset.focus === key
+        );
+    if (!list || rendered()) return restoreFocus(key, categoryKey(''));
+    list.scrollTop = Math.max(
+        0,
+        (index / count) * list.scrollHeight - list.clientHeight / 2
+    );
+    // The window follows the scroll event; focus once its rows are rendered.
+    let frames = 12;
+    const wait = () =>
+        rendered() || !--frames
+            ? restoreFocus(key, categoryKey(''))
+            : requestAnimationFrame(wait);
+    requestAnimationFrame(wait);
+}
 export function useLiveBrowse(tv: TvModel) {
     const [categoriesOpen, setCategoriesOpen] = useState(true);
     const source = useRef(tv.data.activeId);
@@ -81,6 +105,12 @@ export function useLiveBrowse(tv: TvModel) {
         setCategoriesOpen(false);
         tv.setRoute({ ...tv.route, category: id, page: 0 });
     }
+    const focusOpenCategory = () =>
+        focusCategory(
+            tv.route.category,
+            categories.current.findIndex((c) => c.id === tv.route.category) + 1,
+            categories.current.length + 1
+        );
     function back() {
         returning.current = true;
         channel.current = {
@@ -92,7 +122,7 @@ export function useLiveBrowse(tv: TvModel) {
         // The page keeps both columns, so the state may already be open.
         if (categoriesOpen) {
             returning.current = false;
-            restoreFocus(categoryKey(tv.route.category), categoryKey(''));
+            focusOpenCategory();
         }
         setCategoriesOpen(true);
     }
@@ -117,7 +147,7 @@ export function useLiveBrowse(tv: TvModel) {
             restoreFocus(pending.current || anchor(), anchor());
         if (categoriesOpen && returning.current) {
             returning.current = false;
-            restoreFocus(categoryKey(tv.route.category), categoryKey(''));
+            focusOpenCategory();
         }
     }, [categoriesOpen]);
     return {

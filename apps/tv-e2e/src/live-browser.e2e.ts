@@ -176,10 +176,21 @@ test('many Live categories are windowed and keep a distant category; empty group
     expect(await page.locator('.live-category').count()).toBeLessThanOrEqual(
         20
     );
+    const all = page.locator('[data-focus="live-category:"]');
+    await all.click();
+    await expect(page.locator('.channel').first()).toBeFocused();
     await page.locator('.category-list').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
     const last = page.locator('[data-focus="live-category:10179"]');
+    await expect(last).toBeVisible();
+    // The open category left the rendered window; Left still returns to it.
+    await expect(all).toHaveCount(0);
+    await page.keyboard.press('ArrowLeft');
+    await expect(all).toBeFocused();
+    await page.locator('.category-list').evaluate((e) => {
+        e.scrollTop = e.scrollHeight;
+    });
     await expect(last).toBeVisible();
     await last.click();
     await expect(page.locator('.empty')).toContainText('No channels');
