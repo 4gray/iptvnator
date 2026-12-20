@@ -1275,8 +1275,12 @@ implementation does not require ResizeObserver or smooth scrolling.
 `apps/tv/src/tokens.css` holds the 1920×1080 type scale (display 88, title
 56, heading 32, body 28, meta 24, eyebrow 22 with +14% tracking), the 8px
 spacing scale, the 64×48 safe area, 72px controls with a 14px radius and 96px
-list rows. No text is below 22px; the serif face is only for content and
-channel titles. Styles use these tokens instead of literal sizes. Windows
+list rows. No text is below 22px. Text is set in Atkinson Hyperlegible Next and
+content and channel titles in Archivo; both are bundled variable fonts
+(`@fontsource-variable/*`, Latin subsets), so webOS and Tizen render the same
+faces and other scripts fall back to the system sans. Colours follow the main
+app: graphite surfaces with its selection blue (`--tv-accent`) for brand and
+progress, red only for live. Styles use these tokens instead of literal sizes. Windows
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 

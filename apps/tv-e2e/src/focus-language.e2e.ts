@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addSource, nav, start } from './helpers';
 
-const plate = 'rgb(238, 243, 241)';
+const plate = 'rgb(242, 245, 250)';
 
 test('focus is a light plate and selection a fill, never a ring or a bar', async ({
     page,
@@ -63,7 +63,7 @@ test('a focused unselected filter keeps dark text on the plate', async ({
         .first();
     await tab.focus();
     await expect(tab).toHaveCSS('background-color', plate);
-    await expect(tab).toHaveCSS('color', 'rgb(11, 15, 14)');
+    await expect(tab).toHaveCSS('color', 'rgb(11, 16, 24)');
 });
 
 test('rail arrows, disabled ones included, show only in pointer mode', async ({

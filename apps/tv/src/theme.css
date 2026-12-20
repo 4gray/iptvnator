@@ -57,7 +57,7 @@ input,
 select {
     background: var(--tv-surface);
     color: var(--tv-text);
-    border: 2px solid #40554a;
+    border: 2px solid #3e4657;
     border-radius: var(--tv-control-radius);
     min-height: var(--tv-control-height);
     padding: 12px 24px;
@@ -136,7 +136,7 @@ aside {
     bottom: 0;
     width: 230px;
     padding: var(--tv-safe-y) 16px;
-    background: #0d1411;
+    background: #0c0f15;
     display: flex;
     flex-direction: column;
 }
@@ -190,7 +190,7 @@ nav button[aria-current='page'] {
     padding: 20px 0 0 16px;
     white-space: nowrap;
     font-size: var(--tv-type-eyebrow);
-    color: #8a9d95;
+    color: #898f9e;
     line-height: 1.4;
 }
 main {
@@ -267,7 +267,7 @@ header .tv-select {
     max-width: 400px;
     flex-shrink: 0;
     font-size: var(--tv-type-meta);
-    background: rgba(11, 16, 15, 0.8);
+    background: rgba(11, 16, 24, 0.8);
 }
 .cinematic-page > * {
     position: relative;
@@ -281,7 +281,7 @@ header .tv-select {
     right: 0;
     height: 880px;
     pointer-events: none;
-    background: linear-gradient(135deg, #1c382d, var(--tv-bg) 80%);
+    background: linear-gradient(135deg, #1a243a, var(--tv-bg) 80%);
 }
 .page-backdrop img,
 .backdrop-scrim {
@@ -300,14 +300,14 @@ header .tv-select {
         linear-gradient(
             0deg,
             var(--tv-bg) 0%,
-            rgba(11, 16, 15, 0.88) 12%,
-            rgba(11, 16, 15, 0) 64%
+            rgba(11, 16, 24, 0.88) 12%,
+            rgba(11, 16, 24, 0) 64%
         ),
         linear-gradient(
             90deg,
-            rgba(11, 16, 15, 0.96) 0%,
-            rgba(11, 16, 15, 0.78) 33%,
-            rgba(11, 16, 15, 0.18) 75%
+            rgba(11, 16, 24, 0.96) 0%,
+            rgba(11, 16, 24, 0.78) 33%,
+            rgba(11, 16, 24, 0.18) 75%
         );
 }
 .shelf .home-page > .page-backdrop {
@@ -335,7 +335,7 @@ header .tv-select {
     z-index: 1;
 }
 .hero h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-display);
     font-weight: 600;
     letter-spacing: -2px;
@@ -447,7 +447,7 @@ header .tv-select {
     height: 0;
     padding-top: 150%;
     display: block;
-    background: linear-gradient(145deg, #263e31, #141e1a);
+    background: linear-gradient(145deg, #242c40, #13171f);
     position: relative;
     overflow: hidden;
     border-radius: 6px;
@@ -467,17 +467,15 @@ header .tv-select {
     bottom: 44px;
     left: 20px;
     right: 15px;
-    font:
-        26px Georgia,
-        serif;
-    color: #b9cbbf;
+    font: 600 26px var(--tv-font-display);
+    color: #b4bcd0;
 }
 .poster-art small {
     position: absolute;
     z-index: 2;
     bottom: 12px;
     left: 12px;
-    background: #0b100fe6;
+    background: #0b1018e6;
     padding: 2px 8px;
     font-size: var(--tv-type-eyebrow);
     letter-spacing: 0.08em;
@@ -642,7 +640,7 @@ header .tv-select {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-body);
     font-weight: 600;
 }
@@ -766,7 +764,7 @@ summary {
     min-width: 240px;
     width: 240px;
     height: 360px;
-    background: #1d3025;
+    background: #1c2231;
     margin-right: 55px;
     display: flex;
     align-items: center;
@@ -782,7 +780,7 @@ summary {
     min-width: 0;
 }
 .detail-hero h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-display);
     line-height: 1.05;
     letter-spacing: -2px;
@@ -941,7 +939,7 @@ main.live-page {
     background: var(--tv-surface);
 }
 .channel.is-playing {
-    background: #234334;
+    background: #212c45;
 }
 .channel-logo {
     width: 48px;
@@ -955,7 +953,7 @@ main.live-page {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #283e31;
+    background: #262e40;
     color: var(--tv-accent);
 }
 .channel-logo img {
@@ -965,7 +963,7 @@ main.live-page {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: #283e31;
+    background: #262e40;
 }
 .channel-number {
     font-size: var(--tv-type-eyebrow);
@@ -981,7 +979,7 @@ main.live-page {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-weight: 600;
     font-size: var(--tv-type-body);
 }
@@ -997,7 +995,7 @@ main.live-page {
     width: 100%;
     height: 0;
     padding-bottom: 56.25%;
-    background: #050806;
+    background: #050608;
     position: relative;
     border: 1px solid var(--tv-line);
     display: flex;
@@ -1016,10 +1014,10 @@ main.live-page {
     right: 18px;
     z-index: 5;
     font-size: var(--tv-type-meta);
-    background: #17251ee6;
+    background: #161b26e6;
 }
 .live-information .section-title h2 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-weight: 600;
     font-size: var(--tv-type-heading);
     min-width: 0;
@@ -1100,7 +1098,7 @@ main.live-page {
     right: var(--tv-safe-x);
 }
 .player-bottom h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-title);
 }
 .player-bottom .seek {
@@ -1452,7 +1450,7 @@ main.live-page {
     min-width: 0;
 }
 .person-profile h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-title);
     line-height: 1.15;
     margin: 10px 0 20px;
