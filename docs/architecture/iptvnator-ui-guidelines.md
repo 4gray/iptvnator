@@ -2094,10 +2094,12 @@ broken.
 - Compact places use the same vocabulary without the block. A player pane
   waiting for a channel renders `app-standby-panel`: heading and hint in
   the top corner, the `player` mascot peeking over the bottom edge with
-  slow waves, and text only in a pane under 420 × 280px. The dashboard's
-  Favorites slot, before anything is saved, is a strip with the rail
-  heading, one hint and blank cards whose hearts light in turn; no mascot,
-  since it sits among other rails.
+  slow waves, and text only in a pane under 420 × 280px. Before anything is
+  saved, the dashboard ends with a Favorites strip: the rail heading, one
+  hint and blank cards whose hearts light in turn; no mascot, since it sits
+  among other rails. It comes last because it appears only after favorites
+  load, and there it moves no rail already on screen (the launch journey
+  guards layout shift).
 
 ### Source Signal Screen
 
