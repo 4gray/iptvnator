@@ -38,6 +38,7 @@ interface RuntimeStub {
     supportsProviderEpg: boolean;
     supportsRemoteControl: boolean;
     supportsStartupWindowMode: boolean;
+    usesCustomWindowControls: boolean;
     supportsPortalConnectivityGuard: boolean;
     supportsManagedExternalPlayers: boolean;
     supportsExternalPlayerPathSettings: boolean;
@@ -69,6 +70,7 @@ function setup(
                     supportsProviderEpg: false,
                     supportsRemoteControl: false,
                     supportsStartupWindowMode: false,
+                    usesCustomWindowControls: false,
                     supportsPortalConnectivityGuard: false,
                     supportsManagedExternalPlayers: false,
                     supportsExternalPlayerPathSettings: false,
@@ -112,6 +114,7 @@ const DESKTOP: Partial<RuntimeStub> = {
     supportsEpgDataManagement: true,
     supportsRemoteControl: true,
     supportsStartupWindowMode: true,
+    usesCustomWindowControls: true,
     supportsPortalConnectivityGuard: true,
     supportsManagedExternalPlayers: true,
     supportsExternalPlayerPathSettings: true,

@@ -180,6 +180,32 @@
                     </div>
                 </div>
             }
+            @if (usesCustomWindowControls()) {
+                <div class="setting-item" data-setting-id="hide-window-controls">
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="hide-window-controls-label"
+                        >
+                            {{ 'SETTINGS.HIDE_WINDOW_CONTROLS' | translate }}
+                        </div>
+                        <p id="hide-window-controls-description">
+                            {{
+                                'SETTINGS.HIDE_WINDOW_CONTROLS_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="hideWindowControls"
+                            aria-labelledby="hide-window-controls-label"
+                            aria-describedby="hide-window-controls-description"
+                            data-test-id="hide-window-controls-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
         </div>
     </section>
 

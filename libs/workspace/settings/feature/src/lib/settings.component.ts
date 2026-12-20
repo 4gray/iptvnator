@@ -205,6 +205,7 @@ export class SettingsComponent
         ServerStorageStatusService
     ).isActive();
     readonly supportsStartupWindowMode = this.runtime.supportsStartupWindowMode;
+    readonly usesCustomWindowControls = this.runtime.usesCustomWindowControls;
     readonly supportsPortalConnectivityGuard =
         this.runtime.supportsPortalConnectivityGuard;
 

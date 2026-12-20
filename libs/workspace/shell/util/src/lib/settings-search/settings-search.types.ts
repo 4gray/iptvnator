@@ -14,6 +14,7 @@ export type SettingsSearchRequirement =
     | 'remote-control'
     | 'android-settings'
     | 'startup-window-mode'
+    | 'custom-window-controls'
     | 'portal-connectivity-guard'
     | 'managed-external-players'
     | 'external-player-paths'

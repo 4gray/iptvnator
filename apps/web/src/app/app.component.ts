@@ -81,6 +81,12 @@ export class AppComponent implements OnInit {
     get usesCustomWindowControls() {
         return this.runtime.usesCustomWindowControls;
     }
+    get showCustomWindowControls() {
+        return (
+            this.runtime.usesCustomWindowControls &&
+            !(this.settingsStore.hideWindowControls?.() ?? false)
+        );
+    }
     private actions$ = inject(Actions);
     private readonly dateLocales = inject(AppDateLocaleService);
     private router = inject(Router);
@@ -114,9 +120,7 @@ export class AppComponent implements OnInit {
 
         // Body-level class (like 'dark-theme') so layout adjustments also
         // reach content rendered outside app-root, e.g. cdk-overlay content.
-        if (this.runtime.usesCustomWindowControls) {
-            document.body.classList.add('frameless-platform');
-        }
+        // Kept in sync reactively via the effect below.
 
         // Playlist files the OS asked us to open (command line argument, file
         // association, macOS `open-file`) are resolved in the main process and
@@ -136,6 +140,13 @@ export class AppComponent implements OnInit {
         effect(() => {
             const size = this.settingsStore.coverSize?.() ?? 'medium';
             document.documentElement.dataset.coverSize = size;
+        });
+
+        effect(() => {
+            document.body.classList.toggle(
+                'frameless-platform',
+                this.showCustomWindowControls
+            );
         });
 
         if (this.runtime.isElectron) {
