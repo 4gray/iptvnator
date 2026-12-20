@@ -127,6 +127,7 @@ describe('channel catch-up overrides', () => {
         'catchup-days=0',
         'tvg-logo= catchup-days="0"',
         'x.custom="One, Two" catchup-days="0"',
+        'group-title=Kid\'s catchup-days="0",Kid\'s TV',
         "timeshift='0'",
         'tvg-rec = "0"',
         'timeshift="0"',
@@ -172,6 +173,15 @@ describe('channel catch-up overrides', () => {
         expect(resolveM3uCatchupUrl(channel, program, now)).toBe(
             `${url}?utc=1775808000&lutc=${now}`
         );
+    });
+
+    it('preserves the equals sign in an unquoted channel template', () => {
+        const channel = importChannel(
+            'catchup=append catchup-source=from={utc}'
+        );
+        expect(
+            resolveM3uCatchupUrl({ ...channel, url: url + '?' }, program, now)
+        ).toBe(`${url}?from=1775808000`);
     });
 
     it.each([

@@ -26,15 +26,15 @@ function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
     const line = item.raw.match(/^[ \t]*#EXTINF:[^\r\n]*/im)?.[0];
     if (!line) return item;
 
-    // Skip quoted strings even on unknown extensions. An empty assignment
-    // must leave the next key=value pair for the next match.
+    // Consume each value at its assignment, including unknown extensions.
+    // Only whitespace after '=' can separate an empty value from the next
+    // assignment. An unquoted suffix such as catchup-source=from={utc} is valid.
     const attribute =
-        /,|"[^"]*"|'[^']*'|[ \t](catchup(?:-type|-enable|-days|-source)?|timeshift|tvg-rec)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|((?![\w.-]+[ \t]*=)[^\s,]+))/gi;
+        /,|[ \t]([^\s,=]+)[ \t]*=(?![ \t]+[\w.-]+[ \t]*=)[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
     const fields = new Map<string, string>();
     let match: RegExpExecArray | null;
     while ((match = attribute.exec(line))) {
         if (match[0] === ',') break;
-        if (!match[1]) continue;
         const name = match[1].toLowerCase();
         const value = (match[2] ?? match[3] ?? match[4]).trim();
         if (
