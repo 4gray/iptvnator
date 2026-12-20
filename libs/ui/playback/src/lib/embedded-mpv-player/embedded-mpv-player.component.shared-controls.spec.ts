@@ -247,6 +247,91 @@ describe('EmbeddedMpvPlayerComponent shared controls host', () => {
         }
     });
 
+    it('starts VOD with subtitles off when Show captions is off, on when it is on (#2576)', () => {
+        const { fixture, controller } = render();
+        const startSession = jest
+            .spyOn(controller, 'startSession')
+            .mockReturnValue(jest.fn());
+        const electronDescriptor = Object.getOwnPropertyDescriptor(
+            window,
+            'electron'
+        );
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { createEmbeddedMpvSession: jest.fn() },
+        });
+        try {
+            const vod = {
+                streamUrl: 'https://example.test/movie.mp4',
+                title: 'A movie',
+                isLive: false,
+            };
+
+            // Show captions off: VOD starts with subtitles disabled. Before
+            // the fix the off state reached live only, so this stayed false.
+            fixture.componentRef.setInput('showCaptions', false);
+            fixture.componentRef.setInput('playback', vod);
+            fixture.detectChanges();
+            expect(startSession).toHaveBeenLastCalledWith(
+                expect.any(HTMLElement),
+                vod,
+                expect.any(Number),
+                true
+            );
+
+            // Show captions on: subtitles stay on for VOD (the default). A new
+            // stream URL re-runs the session effect so the change is observed.
+            const vod2 = {
+                ...vod,
+                streamUrl: 'https://example.test/movie2.mp4',
+            };
+            fixture.componentRef.setInput('showCaptions', true);
+            fixture.componentRef.setInput('playback', vod2);
+            fixture.detectChanges();
+            expect(startSession).toHaveBeenLastCalledWith(
+                expect.any(HTMLElement),
+                vod2,
+                expect.any(Number),
+                false
+            );
+        } finally {
+            restoreProperty(window, 'electron', electronDescriptor);
+        }
+    });
+
+    it('starts live with subtitles off when Show captions is off (#2576)', () => {
+        const { fixture, controller } = render();
+        const startSession = jest
+            .spyOn(controller, 'startSession')
+            .mockReturnValue(jest.fn());
+        const electronDescriptor = Object.getOwnPropertyDescriptor(
+            window,
+            'electron'
+        );
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { createEmbeddedMpvSession: jest.fn() },
+        });
+        try {
+            const live = {
+                streamUrl: 'https://example.test/live.ts',
+                title: 'Live channel',
+                isLive: true,
+            };
+            fixture.componentRef.setInput('showCaptions', false);
+            fixture.componentRef.setInput('playback', live);
+            fixture.detectChanges();
+            expect(startSession).toHaveBeenLastCalledWith(
+                expect.any(HTMLElement),
+                live,
+                expect.any(Number),
+                true
+            );
+        } finally {
+            restoreProperty(window, 'electron', electronDescriptor);
+        }
+    });
+
     it('preserves the host previous and next episode guards', () => {
         const { fixture, component } = render();
         const controls = sharedControls(fixture);

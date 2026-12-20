@@ -19,9 +19,7 @@ import {
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
 import {
-    EpgListViewComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
     getTodayEpgDateKey,
     shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
@@ -41,6 +39,7 @@ import { createPlaybackSessionKey as sessionKey } from '@iptvnator/playback/util
 import {
     StubAudioPlayerComponent,
     StubEpgTimelineComponent,
+    EPG_PANEL_STUB,
     StubGlobalFavoritesListComponent,
     StubResizableDirective,
     StubWebPlayerViewComponent,
@@ -141,8 +140,6 @@ describe('UnifiedLiveTabComponent', () => {
                 remove: {
                     imports: [
                         AudioPlayerComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GlobalFavoritesListComponent,
                         ResizableDirective,
                         WebPlayerViewComponent,
@@ -158,6 +155,7 @@ describe('UnifiedLiveTabComponent', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(UnifiedLiveTabComponent);
@@ -471,7 +469,7 @@ describe('UnifiedLiveTabComponent', () => {
         timeline.selectedDateChange.emit(nextDate);
         fixture.detectChanges();
 
-        expect(component.selectedLiveEpgDate()).toBe(nextDate);
+        expect(component.epgPanel.selectedDate()).toBe(nextDate);
         expect(timeline.selectedDate()).toBe(nextDate);
     });
 
@@ -553,7 +551,7 @@ describe('UnifiedLiveTabComponent', () => {
         timeline.collapsedChange.emit(true);
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(localStorage.getItem('live-epg-panel-state')).toBe('collapsed');
         expect(timeline.collapsed()).toBe(true);
     });

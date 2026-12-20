@@ -161,6 +161,16 @@ connection (the worker runs the service with `onFailure: throw`), and
 `IPTVNATOR_DISABLE_EPG_READ_WORKER=1` forces that path (kill switch, remove
 after 0.27).
 
+EPG source settings read the oldest retained programme through
+`DB_GET_OLDEST_EPG_PROGRAM_STARTS` on the search worker instead: unlike the
+short "now playing" lookup, that scan can walk a large source, so it must not
+queue ahead of guide lookups or run on the main thread. The detail badge is
+advisory, so a failed worker read returns no date rather than falling back to a
+main-thread scan.
+
+Explore's "On air" (`DB_FIND_EPG_AIRINGS`) runs there for the same reason: it
+scans up to 300,000 programmes of the next days and indexes their titles.
+
 `EpgQueryService` therefore takes its connection as a constructor argument and
 must not import `database/connection`: the worker bundle would load the
 main-process connection module. `epg-query.main.ts` owns the main instance.
@@ -1387,7 +1397,6 @@ When adding another heavy SQLite operation:
 6. Reuse existing preload/service APIs where possible instead of creating a new
    renderer-facing contract.
 7. Re-run the worker unit test and at least one Electron runtime smoke.
-
 
 ### Optional favorites projection
 

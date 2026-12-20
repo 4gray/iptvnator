@@ -1,6 +1,7 @@
 import { ABOUT_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-about';
 import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
+import { LABS_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-labs';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
 import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
 import { SettingsSearchEntry } from './settings-search.types';
@@ -59,6 +60,25 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['startup-window-mode'],
     },
     {
+        id: 'hide-window-controls',
+        section: 'general',
+        labelKey: 'SETTINGS.HIDE_WINDOW_CONTROLS',
+        descriptionKey: 'SETTINGS.HIDE_WINDOW_CONTROLS_DESCRIPTION',
+        keywords: [
+            'titlebar',
+            'title bar',
+            'window controls',
+            'window buttons',
+            'minimize',
+            'maximize',
+            'close',
+            'menu',
+            'tiling',
+            'hyprland',
+        ],
+        requires: ['custom-window-controls'],
+    },
+    {
         id: 'strip-country-prefix',
         section: 'general',
         labelKey: 'SETTINGS.STRIP_COUNTRY_PREFIX',
@@ -78,6 +98,14 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         labelKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD',
         descriptionKey: 'SETTINGS.PORTAL_CONNECTIVITY_GUARD_DESCRIPTION',
         keywords: ['network', 'offline', 'connection', 'internet', 'vpn'],
+        requires: ['portal-connectivity-guard'],
+    },
+    {
+        id: 'stalker-local-catalog',
+        section: 'general',
+        labelKey: 'SETTINGS.STALKER_LOCAL_CATALOG',
+        descriptionKey: 'SETTINGS.STALKER_LOCAL_CATALOG_DESCRIPTION',
+        keywords: ['stalker', 'portal', 'local', 'copy', 'sync', 'catalog'],
         requires: ['portal-connectivity-guard'],
     },
     {
@@ -298,6 +326,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
     ...PROFILES_SETTINGS_SEARCH_ENTRIES,
+    ...LABS_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'source-server',
         section: 'server',

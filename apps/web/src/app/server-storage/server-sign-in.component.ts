@@ -5,9 +5,7 @@ import {
     signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     clearServerAccessToken,
@@ -18,9 +16,12 @@ import {
     SERVER_STORAGE_CONFIG,
     ServerApiError,
     ServerStorageSession,
-} from '@iptvnator/services/server-storage';
+} from '@iptvnator/shared/server-storage';
 import { rememberServer } from './server-storage-start';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 
 export type ServerSignInFeedback = 'rejected' | 'unreachable' | 'storage';
@@ -28,14 +29,13 @@ export type ServerSignInFeedback = 'rejected' | 'unreachable' | 'storage';
 @Component({
     selector: 'app-server-sign-in',
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
-        MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         TranslatePipe,
     ],
-    providers: [provideFormFieldDefaults()],
     templateUrl: './server-sign-in.component.html',
     styleUrl: './server-sign-in.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

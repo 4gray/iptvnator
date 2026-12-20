@@ -113,8 +113,8 @@ test.describe('TV design review capture', () => {
         await nav(page, 'Home');
         const live = await prepareLiveMedia(page);
         await shot(page, '13-live-channel-list');
-        await page.locator('.channel-pane-header button').click();
-        await expect(page.locator('.live-category').first()).toBeVisible();
+        await page.keyboard.press('ArrowLeft');
+        await expect(page.locator('.live-category').first()).toBeFocused();
         await shot(page, '12-live-categories');
         await page.locator('[data-focus="live-category:"]').click();
         await page.locator('.channel').first().click();

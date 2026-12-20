@@ -4,10 +4,7 @@
  * switcher, search and downloads never move.
  */
 export type HeaderOverflowItemId =
-    | 'layout'
-    | 'sidebar'
-    | 'parental-lock'
-    | 'add-source';
+    'layout' | 'sidebar' | 'parental-lock' | 'add-source';
 
 /** Hide order, first to last. */
 export const HEADER_OVERFLOW_ORDER: readonly HeaderOverflowItemId[] = [
@@ -152,7 +149,9 @@ export function measureHeaderActionSlot(actions: HTMLElement): number {
  * group is not rendered, since there is nothing to measure.
  */
 export function measureHeaderGroupSlack(actions: HTMLElement): number | null {
-    const global = actions.querySelector<HTMLElement>('.header-actions--divided');
+    const global = actions.querySelector<HTMLElement>(
+        '.header-actions--divided'
+    );
     if (!global || !actions.querySelector('.header-actions--contextual')) {
         return null;
     }

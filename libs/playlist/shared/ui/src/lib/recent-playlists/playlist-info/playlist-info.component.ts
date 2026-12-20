@@ -24,7 +24,6 @@ import {
     MatDialogRef,
 } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -46,7 +45,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { PasswordVisibilityToggleDirective } from '@iptvnator/ui/components/password-visibility-toggle';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import {
     DialogFooterDirective,
     DialogFooterStartDirective,
@@ -67,7 +69,7 @@ const logger = createLogger('Playlist info');
     selector: 'app-playlist-info',
     templateUrl: './playlist-info.component.html',
     styleUrl: './playlist-info.component.scss',
-    providers: [provideFormFieldDefaults(), DatePipe],
+    providers: [DatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         RevealDetailsDirective,
@@ -75,6 +77,8 @@ const logger = createLogger('Playlist info');
         DialogFooterDirective,
         DialogFooterStartDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         XtreamContentSelectionComponent,
         XtreamSelectionProgressComponent,
         MatButton,
@@ -82,7 +86,6 @@ const logger = createLogger('Playlist info');
         MatDialogModule,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         MatTooltip,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,

@@ -131,6 +131,7 @@
             "UNTITLED_PLAYLIST": "مصدر بلا عنوان",
             "PLAYLIST_ACTIONS": "إجراءات المصدر",
             "WELCOME_TITLE": "مرحبا بيك في IPTVnator",
+            "WELCOME_PLATE": "واجد للبث",
             "FEATURE_M3U": "ملفات M3U/M3U8",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "زيد ملف M3U ولا رابط",
@@ -151,6 +152,14 @@
             "FEATURE_OFFLINE_TITLE": "تحميلات بلا إنترنت",
             "FEATURE_OFFLINE_DESC": "حفظ الأفلام والحلقات لوقت آخر.",
             "SOURCES_WELCOME_TITLE": "زيد المصدر الأول ديالك",
+            "SOURCES_WELCOME_PLATE": "مازال ما كاين حتى مصدر",
+            "PASTE_LABEL": "لصق شي رابط ولا الميساج ديال الفورنيسور",
+            "PASTE_PLACEHOLDER": "رابط M3U، الدخول ديال Xtream، العنوان ديال البوابة مع MAC…",
+            "PASTE_CONTINUE": "كمّل",
+            "PASTE_FOUND": "تعرّفنا على: {{type}}",
+            "PASTE_FOUND_SEVERAL": "تعرّفنا على: {{type}} وحوايج خرين؛ غادي تختار فالخطوة الجاية",
+            "PASTE_NOT_FOUND": "مازال ما تعرّفنا على والو. «كمّل» كتحل الفورمولير باش تعمرو بيدك.",
+            "PASTE_OR_TYPE": "ولا ختار نوع المصدر",
             "SOURCES_WELCOME_BODY": "اختار نوع المصدر من لتحت باش تبدا.",
             "SOURCE_M3U_NEEDS": "ملف محلي ولا رابط كيشير لقائمة تشغيل M3U/M3U8.",
             "SOURCE_M3U_ADD": "زيد M3U",
@@ -398,6 +407,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "وقّف مؤقتاً الطلبات للمصادر اللي ما متاحاش",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "من بعد ما يفشل الاتصال عدة مرات، كيوقف طلبات Xtream وStalker الجديدة لمدة 30 ثانية. جرّب تطفي هاد الخيار إلا كان المصدر كيتقطع مرة مرة. كيتطبق من بعد الحفظ بلا إعادة التشغيل.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "كل طلب غادي يتنفذ بوحدو. إلا كان السيرفر ما متاحش، رسالة الخطأ تقدر تتأخر.",
+        "STALKER_LOCAL_CATALOG": "نسخة محلية ديال كتالوجات Stalker",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "كيزيد زر المزامنة لمصادر Stalker. كيقدر يحفظ الأفلام والمسلسلات ديال المصدر فهاد الجهاز، بشوية وصفحة بصفحة، باش ما يتقالش البورطاي. الأقسام مازال كيتقراو من الشبكة دابا.",
         "TITLE": "الإعدادات",
         "SEARCH_RESULTS_TITLE": "نتائج البحث",
         "SEARCH_RESULTS_COUNT": "الإعدادات اللي كتطابق «{{query}}»: {{count}}",
@@ -494,6 +505,8 @@
         "EPG_OFFSET_STEP_UP": "من بعد بـ {{minutes}} دقيقة",
         "CHIP_RESTART": "إعادة تشغيل",
         "CHIP_EXPERIMENTAL": "تجريبي",
+        "WEB_XTREAM_CATCHUP_TITLE": "الإعادة فنسخة الويب",
+        "WEB_XTREAM_CATCHUP_HINT": "شغّل البرامج اللي فاتو من أرشيف Xtream فنسخة المتصفح هادي. ممكن التشغيل ما يبداش مع كاع المزودين. تطبيق الحاسوب ديما كيدعم الإعادة.",
         "UPDATE_UP_TO_DATE": "محدّث",
         "UPDATE_AVAILABLE_CHIP": "كاين تحديث",
         "UNSAVED_CHANGES_ONE": "تغيير واحد ماتسجلش",
@@ -569,6 +582,7 @@
         "EPG_STATUS_FRESH": "محدث",
         "EPG_STATUS_STALE": "خاصو يتحدث",
         "EPG_STATUS_ERROR": "فشل",
+        "EPG_OLDEST_KEPT": "أقدم محفوظ: {{date}}",
         "VIDEO_PLAYER_LABEL": "مشغل الفيديو",
         "PLAYER_HTML5": "مشغل فيديو HTML5",
         "PLAYER_VIDEOJS": "مشغل Video.js",
@@ -664,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم ديال النافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",
+        "HIDE_WINDOW_CONTROLS": "خبي أزرار التحكم فالنافذة",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "خبي أزرار القائمة والتصغير والتكبير والسد فشريط العنوان المخصص ف Windows و Linux. مزيان مع مديري النوافذ بحال Hyprland أو Sway أو i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "وري ولا خفي الترجمة افتراضياً",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "وري شريط التشغيل الحالي",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "خلي شريط حالة المشغل الخارجي ظاهر في الأسفل ديال مساحة العمل على سطح المكتب.",
@@ -718,6 +734,7 @@
         "BACKUP_IMPORT_SUMMARY": "سالا استيراد النسخة الاحتياطية: تستوردو {{imported}}، تدمجو {{merged}}، تخطّاو {{skipped}}، فشلو {{failed}}.",
         "PLAYLISTS_REMOVED": "تحيدو جميع المصادر والمعطيات ديالهم.",
         "MPV_PLAYER_PATH_LABEL": "مسار mpv",
+        "PLAYER_PATH_PLACEHOLDER": "كيتلقى أوتوماتيكيا",
         "MPV_PLAYER_PATH_DESCRIPTION": "حدد مسار MPV. فـ macOS تقدر تستعمل باقة تطبيق MPV بحال /Applications/mpv.app أو مسار الملف التنفيذي.",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA يقدر يتفتح كمشغل متوافق مع MPV فـ macOS، ولكن استعمل مسار الملف التنفيذي بحال /Applications/IINA.app/Contents/MacOS/iina-cli أو /Applications/IINA.app/Contents/MacOS/IINA. تحكم IPTVnator وتتبع الموضع وإعادة استعمال النافذة مضمونين غير مع MPV IPC.",
         "MPV_PLAYER_PATH": "مسار مشغل mpv",
@@ -727,6 +744,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "إعادة استخدام نسخة MPV",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "إلى كانت مفعلة، نفس نافذة MPV غادي تستعمل لتشغيل بثوث مختلفة. إلى كانت معطلة، كل بث كيتحل في نافذة MPV جديدة.",
         "RECORDING_FOLDER_LABEL": "مجلد التسجيلات",
+        "RECORDING_FOLDER_PLACEHOLDER": "دوسي التيليشارجمون ديال السيستيم",
         "RECORDING_FOLDER_DESCRIPTION": "المجلد ديال تسجيلات البث المباشر من MPV المدمج. خليه خاوي باش تستعمل مجلد التنزيلات ديال النظام.",
         "RECORDING_FOLDER": "مجلد التسجيلات",
         "RECORDING_FOLDER_SELECT": "اختار مجلد التسجيلات",
@@ -932,7 +950,7 @@
             "PART_ACTIVITY": "تقدم المشاهدة",
             "PART_SEPARATE": "منفصل",
             "PART_SHARED": "مشترك (المزامنة طافية)",
-            "HOUSEHOLD_NOTE": "قوائم التشغيل والمصادر والإعدادات مشتركين بين الجميع.",
+            "HOUSEHOLD_NOTE": "المصادر والإعدادات مشتركين بين الجميع.",
             "KIDS_PARENTAL_NOTE": "كيتحط PIN ديال الرقابة الأبوية ملي تسجل أول بروفيل ديال الصغار، إلا ما كانش عند هاد الجهاز واحد."
         },
         "STORAGE": {
@@ -980,6 +998,48 @@
             "CLEAR_FAILED": "ما قدرناش نخويو المساحة. عاود جرب.",
             "COMPACT_BUSY": "قاعدة البيانات مشغولة. عاود جرب منين يساليو الاستيراد وتحديثات الدليل.",
             "COMPACT_NO_SPACE": "ما كايناش مساحة كافية فالقرص باش نضغطو قاعدة البيانات."
+        },
+        "NAV_GROUP_LABS": "المختبر",
+        "NAV_LABS": "التجارب",
+        "NAV_EXPLORE": "ستكشف",
+        "LABS": {
+            "TITLE": "المختبر",
+            "DESCRIPTION": "ميزات باقي كنجربوها. كيبقاو طافيين حتى تشعلهم، ويقدرو يتبدلو ولا يتحيدو.",
+            "EXPLORE": "ستكشف",
+            "EXPLORE_DESCRIPTION": "خريطة كتبيّن كيفاش كيترابطو الأفلام والمسلسلات والناس، مع علامة على داكشي اللي عندك فالمصادر ديالك. بدا من أي عنوان وتبّع الممثلين والمخرجين والعناوين اللي كتشبه ليه.",
+            "EXPERIMENTAL": "تجريبي",
+            "OPEN_EXPLORE": "حل ستكشف",
+            "OPTIONS": "الخيارات",
+            "NOTE": "الإعدادات ديال المختبر كتطبّق دغيا وكتبقى فهاد الجهاز.",
+            "REQUIREMENTS": {
+                "TITLE": "باش تستافد منو مزيان",
+                "SUMMARY": "{{ready}} من {{total}} واجدين",
+                "OPEN": "ضبط",
+                "REQUIRED": "ضروري",
+                "STATUS_OK": "واجد",
+                "STATUS_PARTIAL": "جزئيا",
+                "STATUS_MISSING": "ما مضبوطش",
+                "STATUS_UNAVAILABLE": "غير ف تطبيق الحاسوب",
+                "TMDB": "بيانات TMDB مع مفتاح API",
+                "TMDB_HINT": "الخريطة والأشخاص والبحث كيجيو من TMDB. فعّل بيانات TMDB ف الإعدادات وزيد مفتاح API ديالك.",
+                "NETWORK": "الاتصال بالأنترنيت",
+                "NETWORK_HINT": "TMDB كيتوصل ليه عبر الأنترنيت. الخرائط اللي حليتي من قبل كيبقاو ف الكاش.",
+                "LIBRARY": "مصدر Xtream ولا Stalker",
+                "LIBRARY_HINT": "كتالوجات Xtream كيتقارنو كاملين ف تطبيق الحاسوب. عناوين Stalker كيتقارنو من سجل المشاهدة والمفضلة. قوائم M3U مازال ما كيتقارنوش.",
+                "EPG": "دليل XMLTV مستورد",
+                "EPG_HINT": "زيد مصادر EPG ف الإعدادات وحدّثهم باش تشوف شنو غادي يدوز ف 48 ساعة الجاية.",
+                "HISTORY": "سجل المشاهدة",
+                "HISTORY_HINT": "الأفلام والمسلسلات اللي تفرجتي فيهم كيوليو نقط البداية ف شاشة البداية ديال الاستكشاف."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "ستكشف",
+            "DESCRIPTION": "الخيارات ديال خريطة ستكشف. كتطبّق دغيا.",
+            "MAX_LINKS": "الروابط فالخريطة",
+            "MAX_LINKS_DESCRIPTION": "شحال من واحد وعنوان دايرين بالعنوان اللي فالوسط.",
+            "LINKS_COUNT": "{{count}} روابط",
+            "AVAILABLE_ONLY": "غير العناوين اللي عندي",
+            "AVAILABLE_ONLY_DESCRIPTION": "خبّي الأفلام والمسلسلات اللي ماكايناش فحتى مصدر. الناس ديما كيبقاو فالخريطة."
         }
     },
     "SERVER_STORAGE": {
@@ -1304,6 +1364,9 @@
         "MAP_EPG": "ربط قناة ديال EPG",
         "FAVORITES_UPDATED": "المفضلة تحدثات!",
         "SELECT_CHANNEL_PLAYBACK": "عفاك اختار قناة باش يبدا التشغيل",
+        "COUNT_OF_TOTAL": "{{shown}} من {{total}}",
+        "NO_MATCHES_FOR": "ما كاينة حتى قناة كتطابق «{{term}}»",
+        "NO_MATCHES_HINT": "شوف الكتابة ولا مسح البحث باش تبان القنوات كاملين.",
         "SORT_BY": "رتب بـ",
         "SORT_CHANNELS": "رتب القنوات",
         "SORT_SERVER_ORDER": "ترتيب السيرفر",
@@ -1477,6 +1540,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "التشغيل ما متوفرش — هاد المزود ما كيوفرش أرشيف.",
             "CATCHUP_FAILED": "ما أمكنش تشغيل الأرشيف لهاد البرنامج",
             "SCHEDULE_ONLY_NOTICE": "جدول البرامج فقط. هاد المزود كيوفر تاريخ البرامج ولكن ما كيوفرش catch-up — البرامج اللي فاتت ما يمكنش تشغيلها.",
+            "WEB_CATCHUP_OFF_NOTICE": "الإعادة مطفية فنسخة الويب. هاد القناة عندها أرشيف: تقدر تشعلها بشكل تجريبي من الإعدادات ← EPG.",
             "EMPTY_DAY_TITLE": "ما كاين حتى برنامج لهاد النهار",
             "EMPTY_DAY_DESCRIPTION": "جدول البرامج ديال النهار اللي اختاريتي مازال ما وصلش. أيام أخرى عندهم بيانات.",
             "JUMP_TODAY": "سير لليوم",
@@ -1504,7 +1568,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "ربط قناة ديال EPG",
         "SUBTITLE": "اختار يدويا قناة EPG لـ \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "قلب على قنوات EPG...",
+        "SEARCH_LABEL": "قلب على قنوات EPG",
         "CURRENT_MAPPING": "الربط الحالي",
         "NO_MAPPING": "ما كاين حتى ربط ديال EPG",
         "SAVE": "سجل الربط",
@@ -1582,6 +1646,7 @@
         "ACTOR_NO_RESULTS": "ما لقينا والو بهاد الفيلتر",
         "ACTOR_IN_LIBRARY": "كاين فالمكتبة ديالك",
         "ACTOR_SEARCH_IN_PORTAL": "قلب فهاد المصدر",
+        "ACTOR_SEARCH_EVERYWHERE": "قلب فكاع المصادر",
         "ACTOR_BORN": "مزداد",
         "ACTOR_DIED": "توفا",
         "DISCOVER_TITLE": "اكتشف",
@@ -1718,6 +1783,16 @@
         "BROWSE_ALL_MOVIES": "تصفح جميع الأفلام",
         "BROWSE_ALL_SERIES": "تصفح جميع السلاسل",
         "BROWSE_ALL_LIVE": "تصفح جميع البث المباشر",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "حلقات جداد · {{when}}",
+            "NEW_SERIES": "مسلسل جديد · {{when}}",
+            "EMPTY_TITLE": "حتى حاجة جديدة باقي",
+            "EMPTY_DESCRIPTION": "الأفلام والمسلسلات والقنوات الجداد ديال هاد المصدر غادي يبانو هنا غير يزيدهم المزوّد.",
+            "SUBTITLE": "آخر {{days}} يوم",
+            "UPDATED_TODAY": "الكتالوج تحدّث اليوم مع {{time}}",
+            "UPDATED_YESTERDAY": "الكتالوج تحدّث البارح مع {{time}}",
+            "UPDATED": "الكتالوج تحدّث {{when}}"
+        },
         "VIEW_IN_PORTAL": "شوف فالمصدر",
         "VIEW_IN_PORTAL_TOOLTIP": "افتح ف {{name}}",
         "STATUS_NOTICE": {
@@ -1782,6 +1857,34 @@
             "HOME": "الرئيسية",
             "DELETE": "حذف"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "ما كايناش الإشارة",
+                "TITLE": "{{name}} ما كيجاوبش",
+                "DESCRIPTION": "المصدر ما جاوبش. يمكن طايح شوية ولا تبدّل العنوان ديال السيرفر. IPTVnator باقي كيحاول من اللور."
+            },
+            "OFF_AIR": {
+                "PLATE": "خارج البث",
+                "TITLE": "الاشتراك ديالك ف {{name}} سالا",
+                "DESCRIPTION": "المزوّد كيقول بلي هاد الحساب سالا. جدّدو عندو ومن بعد عاود تحقق. إلا عطاوك معلومات دخول جداد، بدّل الدخول."
+            },
+            "SCRAMBLED": {
+                "PLATE": "مشفّر",
+                "TITLE": "{{name}} ما قبلش الدخول",
+                "DESCRIPTION": "المزوّد وقّف هاد الحساب، ولا السمية ولا كلمة السر ما بقاوش مطابقين. تحقق من الدخول ولا سول المزوّد واش الحساب خدام."
+            },
+            "INTERFERENCE": {
+                "PLATE": "تشويش",
+                "TITLE": "{{name}} رجّع غلطة",
+                "DESCRIPTION": "المصدر جاوب، ولكن ماشي بكتالوج يقدر IPTVnator يقراه. عاود جرّب. إلا بقات كتعاود، تحقق من الإعدادات ديال المصدر."
+            },
+            "UPDATE_LOGIN": "بدّل الدخول",
+            "CHECK_AGAIN": "عاود تحقق",
+            "SWITCH_SOURCE": "بدّل المصدر",
+            "MORE": "إجراءات خرين",
+            "NEXT_TRY": "المحاولة الجاية من بعد {{time}}",
+            "EXPIRED_ON": "سالا نهار {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "ما تلقاتش نتائج",
             "NO_SEARCH_RESULTS": "ما تلقى والو، حاول تبدل طلب البحث ديالك."
@@ -1792,6 +1895,9 @@
             "INITIAL_TITLE": "قلب على محتوى",
             "INITIAL_DESCRIPTION": "دخل على الأقل 3 حروف باش تقلب في البث المباشر، الأفلام والسلاسل.",
             "RESULTS_FOUND": "تلقاو {{count}} ديال النتايج",
+            "RESULTS_FOUND_ONE": "تلقات نتيجة وحدة",
+            "WIDEN_ALL_TYPES": "قلّب فالبث المباشر والأفلام والمسلسلات",
+            "WIDEN_HIDDEN": "زيد الفئات المخبية",
             "NO_RESULTS_FOR": "ما تلقاو حتى نتيجة لـ \"{{term}}\"",
             "GROUP_BY_PLAYLIST": "جمع النتائج حسب المصدر",
             "VISIBLE_CATEGORIES_ONLY": "غير الفئات الظاهرة",
@@ -1913,7 +2019,6 @@
             "TRAILER_UNMUTE": "خدّم صوت الإعلان",
             "PROGRESS_RESET": "ترجّع التقدم",
             "HIDDEN_FROM_CONTINUE_WATCHING": "تخبّى من «كمّل المشاهدة»",
-            "AGE_RATING_UNKNOWN": "العمر: ما كايناش بيانات",
             "AGE_RATING_PROVIDER": "المزوّد",
             "AGE_RATING_DESCRIPTION": "التصنيف العمري: {{rating}}. المصدر: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "ما كاينش تصنيف لبلد {{country}}؛ كنعرضو بيانات {{fallback}}.",
@@ -2277,6 +2382,10 @@
             "HERO_PLAY": "شغّل العرض"
         },
         "SHELL": {
+            "RAIL_LABEL": "الشريط الجانبي ديال التطبيق",
+            "RAIL_MAIN_NAVIGATION": "التنقل الرئيسي",
+            "RAIL_SOURCE_SECTIONS": "أقسام المصدر",
+            "RAIL_SOURCE_TOOLS": "أدوات المصدر",
             "RAIL_DASHBOARD": "لوحة التحكم",
             "RAIL_SOURCES": "المصادر",
             "RAIL_GLOBAL_FAVORITES": "المفضلة",
@@ -2368,6 +2477,26 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} مستوردة: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "وقف المزامنة",
             "XTREAM_IMPORT_CANCELLING": "جاري وقف المزامنة...",
+            "CATALOG_SYNC_TITLE": "مزامنة الكتالوج",
+            "CATALOG_SYNC_STATUS": "الأقسام الواجدة محلولة. الباقي كيتشارجا فالخلفية.",
+            "CATALOG_SYNC_ARIA": "مزامنة الكتالوج: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "فالانتظار",
+            "CATALOG_SYNC_DONE": "تم",
+            "CATALOG_SYNC_LOADING": "كيتشارجا…",
+            "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
+            "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
+            "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
+            "CATALOG_SYNC_SAVED": "تسجّل",
+            "CATALOG_SYNC_STATUS_REFRESH": "الأقسام غادي يتحلّو من جديد ملي تسالي المزامنة. المفضلة والسجل كيترجعو فالآخر.",
+            "CATALOG_SYNC_LOCAL_OFF": "الأفلام والمسلسلات كيتقراو من الشبكة. ما كاينش نسخة محلية.",
+            "CATALOG_SYNC_LOCAL_START": "حفظ نسخة محلية",
+            "CATALOG_SYNC_LOCAL_STATUS": "كيتحفظ بشوية، صفحة بصفحة، باش ما يتقالش البورطاي. تقدر تكمل التصفح.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "توقف. «كمّل» كيكمل من فين وقف.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "البورطاي رفض طلبات أخرى، داكشي علاش النسخ توقف مؤقتا. عاود جرب من بعد.",
+            "CATALOG_SYNC_LOCAL_FAILED": "ما قدرناش نحملو صفحة. عاود جرب من بعد.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "كمّل",
+            "CATALOG_SYNC_LOCAL_REMOVE": "حيّد النسخة المحلية",
+            "CATALOG_SYNC_LOCAL_WAITING": "كنتسناو مصدر آخر يسالي.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "قلب فكل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "حل البحث العام",
@@ -2422,7 +2551,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "كنخليو المفضلات، تاريخ المشاهدة، التصنيفات المخفية، وتقدم التشغيل واجدين باش يرجعو من بعد المزامنة.",
             "XTREAM_REFRESH_PROGRESS": "السجلات المحلية اللي تجهزات: {{current}} / {{total}}",
             "RAIL_RADIO": "راديو مباشر",
-            "MORE_ACTIONS": "إجراءات أخرى"
+            "MORE_ACTIONS": "إجراءات أخرى",
+            "RAIL_EXPLORE": "ستكشف"
         },
         "SOURCES": {
             "TITLE": "المصادر",
@@ -2538,10 +2668,17 @@
             "NO_PLAYLISTS_BODY": "زيد مصدر باش تبدا تجمع المفضلة من القنوات المباشرة والأفلام والسلاسل.",
             "NO_ITEMS_TITLE": "ما كايناش مفضلة دابا",
             "NO_ITEMS_BODY": "ضغط على القلب ديال أي قناة ولا فيلم ولا سلسلة باش تحفظها هنا.",
-            "PLAYLIST_EMPTY_TITLE": "ما كاين حتى مفضل فهاد قائمة التشغيل",
-            "PLAYLIST_EMPTY_BODY": "يمكن كاينين فقوائم التشغيل الأخرى. دوز لـ«جميع قوائم التشغيل» باش تشوفهم.",
+            "PLAYLIST_EMPTY_TITLE": "ما كاين حتى مفضل فهاد المصدر",
+            "PLAYLIST_EMPTY_BODY": "يمكن كاينين فالمصادر الأخرى. دوز لـ«جميع المصادر» باش تشوفهم.",
             "UNKNOWN_CHANNEL": "غير معروف",
-            "ITEM_ACTIONS": "إجراءات خرين لـ {{name}}"
+            "ITEM_ACTIONS": "إجراءات خرين لـ {{name}}",
+            "EXPORT_M3U": "صدّر كليستة M3U",
+            "EXPORT_FILE_TYPE": "ليستة M3U",
+            "EXPORT_FILE_NAME": "المفضلة",
+            "EXPORT_DONE": "القنوات اللي تصدّرو: {{count}}",
+            "EXPORT_DONE_SKIPPED": "القنوات اللي تصدّرو: {{count}}. اللي تخلّاو: {{skipped}} (روابط Stalker كيساليو وما يمكنش تتحفظ).",
+            "EXPORT_NOTHING": "ما كاين ما يتصدّر. روابط Stalker كيساليو وما يمكنش تتحفظ ف ملف.",
+            "EXPORT_FAILED": "ما قدرناش نصدّرو المفضلة."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "تفرّجتي فيه",
@@ -2552,8 +2689,8 @@
             "NO_PLAYLISTS_BODY": "زيد مصدر وسجل التفرج ديالك غادي يبان هنا.",
             "NO_ITEMS_TITLE": "ما تشاف حتى شي حاجة دابا",
             "NO_ITEMS_BODY": "بدا تفرج فشي حاجة من المكتبة ديالك وغادي تبان هنا.",
-            "PLAYLIST_EMPTY_TITLE": "ما شفتي والو فهاد قائمة التشغيل",
-            "PLAYLIST_EMPTY_BODY": "يمكن كاين سجل فقوائم التشغيل الأخرى. دوز لـ«جميع قوائم التشغيل» باش تشوفو."
+            "PLAYLIST_EMPTY_TITLE": "ما شفتي والو فهاد المصدر",
+            "PLAYLIST_EMPTY_BODY": "يمكن كاين سجل فالمصادر الأخرى. دوز لـ«جميع المصادر» باش تشوفو."
         },
         "SWITCHER": {
             "SEARCH": "قلّب على مصدر…",
@@ -3059,6 +3196,78 @@
         "SWITCHER": {
             "BUTTON": "البروفيل: {{name}}. بدّل البروفيل",
             "MANAGE": "تسيير البروفيلات"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "ستكشف",
+        "LAB": "المختبر",
+        "TRAIL": "الطريق ديالك",
+        "MAP_LABEL": "الروابط ديال {{title}}",
+        "TMDB_OFF": "شعل TMDB باش تستكشف",
+        "TMDB_OFF_DESCRIPTION": "ستكشف كياخد الممثلين والمخرجين والعناوين المشابهة من TMDB.",
+        "OPEN_TMDB_SETTINGS": "حل الإعدادات ديال TMDB",
+        "ERROR": "ماقدرناش نجيبو الروابط",
+        "ERROR_DESCRIPTION": "TMDB ماجاوبش. شوف الاتصال وعاود جرب.",
+        "NOT_FOUND": "ماكاين والو باش تستكشف هنا",
+        "NOT_FOUND_DESCRIPTION": "TMDB ماعندوش هاد العنوان، داكشي علاش ماكايناش روابط.",
+        "START_TITLE": "منين تبدا",
+        "START_DESCRIPTION": "قلّب على عنوان ولا شخص، ولا كمّل من شي حاجة تفرجتي فيها، ولا بدا من الرائج هاد السيمانة.",
+        "PERSON_AVAILABLE": "{{count}} من هاد العناوين كاينين فالمصادر ديالك",
+        "IN_SOURCE": "كاين ف {{source}}",
+        "OPEN": "حل",
+        "NOT_IN_SOURCES": "ماكاينش فالمصادر ديالك",
+        "OPEN_IN": "حل {{title}} ف {{source}}",
+        "TMDB_CREDIT": "الروابط من TMDB.",
+        "MENU_ACTION": "ستكشف الروابط",
+        "KIND": {
+            "MOVIE": "فيلم",
+            "TV": "مسلسل",
+            "PERSON": "شخص"
+        },
+        "RELATION": {
+            "CAST": "الممثلين",
+            "DIRECTOR": "الإخراج",
+            "CREATOR": "صاوبوه",
+            "SIMILAR": "كيشبه ليه",
+            "ACTED_IN": "معروف ب",
+            "DIRECTED": "خرجهم"
+        },
+        "ON_AIR": {
+            "TITLE": "فالبث",
+            "RELATED": "قريب فالتلفزة من هاد الخريطة",
+            "NOW_UNTIL": "دابا · حتى {{time}}",
+            "TODAY_AT": "اليوم {{time}}",
+            "TOMORROW_AT": "غدا {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "تفرج",
+            "WATCH_ON": "تفرج ف {{title}} على {{channel}}",
+            "BADGE_LIVE": "دابا فالبث",
+            "BADGE_SOON": "قريب فالتلفزة"
+        },
+        "HOME": "البداية",
+        "SEARCH": {
+            "LABEL": "قلّب على أفلام ومسلسلات وأشخاص",
+            "PLACEHOLDER": "لقا عنوان ولا شخص"
+        },
+        "START": {
+            "HISTORY": "حيت تفرجتي ف",
+            "HISTORY_EMPTY": "الأفلام والمسلسلات اللي كتفرج فيهم غادي يبانو هنا كنقط البداية.",
+            "SETUP": "الاستكشاف يقدر يدير كثر.",
+            "SETUP_DESCRIPTION": "مازال ما تضبطش: {{count}}.",
+            "SETUP_ACTION": "شوف شنو خاصك تفعّل"
+        },
+        "FILTER": {
+            "LABEL": "الفلاتر",
+            "LIBRARY": "ف المكتبة ديالي",
+            "ON_AIR": "ف التلفزة",
+            "PEOPLE": "أشخاص",
+            "EMPTY": "حتى حاجة ما كتوافق هاد الفلاتر",
+            "RESET": "بيّن كلشي"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "الأعمال",
+            "IN_LIBRARY": "ف المكتبة ديالك",
+            "CHECKING": "كنتحققو من المكتبة ديالك…"
         }
     }
 }

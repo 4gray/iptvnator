@@ -4,10 +4,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
+import { CatalogTitleMatchService } from '@iptvnator/services';
 import {
-    CatalogTitleMatchService,
     TmdbEnrichmentService,
-} from '@iptvnator/services';
+    TmdbRuntimeService,
+} from '@iptvnator/shared/tmdb-runtime';
 import { XtreamActorRouteComponent } from './xtream-actor-route.component';
 
 /**
@@ -18,6 +19,7 @@ describe('XtreamActorRouteComponent — portal matches', () => {
     const navigate = jest.fn();
     const vodStreams = signal<unknown[]>([]);
     const serialStreams = signal<unknown[]>([]);
+    let getPersonDetails: jest.Mock;
 
     const person = {
         id: 1,
@@ -63,6 +65,7 @@ describe('XtreamActorRouteComponent — portal matches', () => {
 
     beforeEach(() => {
         navigate.mockReset();
+        getPersonDetails = jest.fn().mockResolvedValue(person);
         vodStreams.set([
             { name: 'Harbor Lights', stream_id: 5, category_id: 3 },
             // A series with a movie's name must not match a movie credit
@@ -99,8 +102,13 @@ describe('XtreamActorRouteComponent — portal matches', () => {
                 {
                     provide: TmdbEnrichmentService,
                     useValue: {
-                        getPersonDetails: jest.fn().mockResolvedValue(person),
+                        getPersonDetails: (...args: unknown[]) =>
+                            getPersonDetails(...args),
                     },
+                },
+                {
+                    provide: TmdbRuntimeService,
+                    useValue: { language: () => 'en-US' },
                 },
                 {
                     provide: CatalogTitleMatchService,
@@ -126,6 +134,54 @@ describe('XtreamActorRouteComponent — portal matches', () => {
             'Not In Catalog': false,
         });
         expect(component.showAvailabilityFilter()).toBe(true);
+    });
+
+    it('matches a catalog named in another language than the app', async () => {
+        // A Cyrillic catalog: one file under its translated title, one
+        // under the original title of a foreign film
+        vodStreams.set([
+            { name: 'Огни гавани (2001)', stream_id: 5, category_id: 3 },
+            { name: 'Le Train de nuit', stream_id: 7, category_id: 3 },
+            { name: 'Другой фильм', stream_id: 8, category_id: 3 },
+        ]);
+        serialStreams.set([]);
+        getPersonDetails.mockImplementation(
+            async (_id: number, language?: string) => ({
+                ...person,
+                combined_credits: {
+                    cast: [
+                        {
+                            id: 10,
+                            media_type: 'movie',
+                            title:
+                                language === 'ru-RU'
+                                    ? 'Огни гавани'
+                                    : 'Harbor Lights',
+                            release_date: '2001-01-01',
+                        },
+                        {
+                            id: 13,
+                            media_type: 'movie',
+                            title: 'Night Train',
+                            original_title: 'Le Train de nuit',
+                            release_date: '2003-01-01',
+                        },
+                    ],
+                    crew: [],
+                },
+            })
+        );
+
+        const component = await createComponent();
+
+        expect(getPersonDetails).toHaveBeenCalledWith(1, 'ru-RU');
+        const availability = Object.fromEntries(
+            component.items().map((item) => [item.title, item.available])
+        );
+        expect(availability).toEqual({
+            'Harbor Lights': true,
+            'Night Train': true,
+        });
     });
 
     it('opens a matched series in the series section of this portal', async () => {

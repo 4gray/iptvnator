@@ -9,7 +9,6 @@
     max-width: var(--content-max-width, 1400px);
     margin: 0 auto;
     padding: 24px 40px 40px;
-    border-top: 1px solid var(--tag-border, rgba(255, 255, 255, 0.12));
 
     &__heading {
         font-size: var(--app-text-xl);
@@ -51,6 +50,11 @@
         flex-wrap: wrap;
         gap: 8px;
         margin-bottom: 12px;
+
+        // Same rule as the hero's tag row: no visible chip, no row.
+        &:has(app-age-rating-chip[hidden]):not(:has(app-meta-chip)) {
+            display: none;
+        }
     }
 
     &__description {

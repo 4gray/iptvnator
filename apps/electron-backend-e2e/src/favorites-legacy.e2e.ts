@@ -112,7 +112,7 @@ test('@critical @persistence @xtream @electron recovers legacy pending favorites
         await sourceRowByTitle(app.mainWindow, sourceTitle).first().click();
         await expect(
             app.mainWindow.getByRole('heading', {
-                name: 'Source unavailable',
+                name: `${sourceTitle} isn't answering`,
                 exact: true,
             })
         ).toBeVisible();
@@ -185,7 +185,7 @@ test('@critical @persistence @xtream @electron recovers legacy pending favorites
         await sourceRowByTitle(app.mainWindow, sourceTitle).first().click();
         await expect(
             app.mainWindow.getByRole('heading', {
-                name: 'Source unavailable',
+                name: `${sourceTitle} isn't answering`,
                 exact: true,
             })
         ).toBeVisible();

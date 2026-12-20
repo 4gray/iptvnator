@@ -1173,11 +1173,14 @@ views**, chosen by the **`epgViewMode`** setting (`'timeline'` default, or
 Both are shared by all four live surfaces: the M3U video player, the unified live
 tab, and the Xtream and Stalker live-stream layouts (replacing the former
 vertical `app-epg-list` / `app-epg-view`). `EpgListViewComponent` mirrors
-`EpgTimelineComponent`'s input/output contract **1:1**, so each host swaps them
-with a plain `@if (epgViewMode() === 'list') { <app-epg-list-view … /> } @else {
-<app-epg-timeline … /> }` — identical bindings in both branches. Hosts read
-`epgViewMode` from `SettingsStore` (a signal), so flipping the setting swaps the
-panel live. The setting flows end-to-end (`Settings.epgViewMode` →
+`EpgTimelineComponent`'s input/output contract **1:1**, so hosts bind one
+`<app-live-epg-panel [viewMode]="epgPanel.viewMode()" … />`
+(`libs/ui/epg/src/lib/live-epg-panel/`) that renders whichever view is chosen
+with the same bindings and passes an `[epgToolbarAction]` child through. The
+panel's collapsed state, selected day and view mode come from
+`createLiveEpgPanelState()` (`libs/portal/shared/ui/src/lib/live-epg-panel/`),
+which reads `epgViewMode` from `SettingsStore` (a signal), so flipping the
+setting swaps the panel live. The setting flows end-to-end (`Settings.epgViewMode` →
 `DEFAULT_SETTINGS` → `SettingsStore`/`StorageMap` → the segmented control in
 `settings-epg-section`) and needs no backend change. The control and the
 offset below are the EPG page's display rows: they render wherever a guide
@@ -1347,10 +1350,26 @@ action is reachable whichever view the setting selects.
   midnight still keeps the ribbon on "today" while it airs, matching the sidebar
   (which matches by "airing now"); a start-date-only check used to drop to
   `empty-day` after midnight even though the programme was on air.
+- **One lane per channel.** `buildTimelineBlocks` reduces the listing to a
+  single lane before anything is positioned (`resolveTimelineLane`,
+  `epg-timeline-lane.util.ts`), for the ribbon, the multi-channel guide and the
+  fullscreen panel alike. Providers sometimes merge a second schedule into one
+  channel (a regional variant, or the same feed shifted by minutes); drawn by
+  time, those cards sat on top of each other at every zoom. The lane keeps the
+  non-overlapping set that covers the most air time (weighted interval
+  scheduling; ties go to programmes that follow each other without a gap and
+  carry more metadata). An overrun of up to five minutes (and never more than half
+  of the programme) is not a conflict: the earlier programme is shortened to
+  the next start. A schedule without overlaps
+  passes through untouched.
 - **Short-programme strategy.** In a proportional ribbon a 5-minute programme
   would be an unreadable sliver, so `buildTimelineRenderItems`
   (`epg-timeline.utils.ts`) applies a layered fix: (A) a **minimum block width**
-  (`TIMELINE_MIN_BLOCK_WIDTH_PX`); (B) width-adaptive **content tiers** —
+  (`TIMELINE_MIN_BLOCK_WIDTH_PX`), taken from free air or from at most a fifth
+  of the next block's width (that block's left edge moves, its end stays on the
+  axis), never drawn over a neighbour; a short block with no room shrinks to a
+  12px marker, and to a 2px sliver once it is itself a minimum width behind its
+  time, so a long run of shorts cannot keep delaying what follows; (B) width-adaptive **content tiers** —
   `wide` (title + time, 3-line clamp) → `med` (one-line ellipsis) → `narrow`
   (**vertical title**, no time) → `micro` (just a marker); (C) a **hover/focus
   popover** revealing the full title + time + description for any non-`wide`
@@ -1902,21 +1921,21 @@ chronological order regardless of the offset in the stored time.
   alone are not enough.
 - M3U catch-up support is resolved in `@iptvnator/shared/m3u-utils` from channel metadata and
   the archived program start time.
-- Supported replay precedence:
-    1. `catchup.source` if it is an HTTP(S) URL. IPTVNator rewrites or appends
-       standard `utc` and `lutc` query params on that URL.
-    2. Legacy same-stream shift playback when `catchup.type === 'shift'`. In
-       that case IPTVNator rewrites or appends `utc` and `lutc` on `channel.url`.
-    3. Legacy same-stream shift fallback when no explicit catch-up mode is
-       declared, archive-day metadata exists (`tvg.rec`, `timeshift`, or
-       `catchup.days`), and `channel.url` itself is an HTTP(S) stream URL. This
-       covers providers that only advertise archive retention such as
-       `tvg-rec="7"` but still expect standard `utc` and `lutc` query params on
-       the live URL.
-- `tvg.rec`, `timeshift`, and `catchup.days` still define the archive window
-  shown in the EPG, but replay remains unavailable when the provider declares a
-  different explicit catch-up scheme that IPTVNator does not understand or when
-  the stream URL itself is not an HTTP(S) replay target.
+- Both full and streaming imports apply `#EXTM3U` defaults to each channel.
+  Channel settings take precedence. The parser omits `catchup-type` (an alias
+  of `catchup`) and `catchup-enable`, so import reads them from the retained
+  `#EXTINF` line. A channel switching to `shift` skips an inherited `append`
+  template. `catchup="none"` or `catchup-enable="0"` disables replay.
+- The first nonblank `catchup-days`, `timeshift` or `tvg-rec` sets the archive
+  window. An explicit zero disables replay even with a source. An omitted
+  window allows a full HTTP(S) `catchup-source` or an `append` suffix on an
+  HTTP(S) stream. The EPG treats zero days as unbounded only when the channel
+  separately reports replay support.
+- Sources support Kodi placeholders and TiviMate-style start and end times
+  such as `${(b)yyyyMMddHHmmss|UTC}` and `${(e)yyyyMMddHHmmss|UTC}`. An end
+  or duration requires a programme stop. Sources without recognised templates
+  use `utc` and `lutc`. Without a source, shift (including the implicit
+  same-stream fallback) and Flussonic require positive archive days.
 - Active replay is stored separately from the selected channel in
   `playlistState.activePlaybackUrl`. Inline and external players use
   `activePlaybackUrl ?? activeChannel.url`, and returning to live playback
@@ -2030,13 +2049,13 @@ keyboard — and the `G` key additionally ignores a press raised inside a
 `.cdk-overlay-pane`, `[role="menu"]` or `[role="dialog"]`, the same surfaces
 the PageUp/PageDown zapping yields to. Inside the guide: single click on a row or an
 "on now" card switches the channel and keeps the guide open, double-click or
-Enter switches and closes, other cards open the programme dialog; ↑/↓ ←/→
+Enter (or Space on a card) switches and closes, other cards open the programme dialog; ↑/↓ ←/→
 navigate, I details, N now, PgUp/PgDn day, Esc close — the keyboard controller
 ignores keys on any element matching its interactive-target selector
 (inputs, buttons, menu/option items, links, editable content) unless that
 element carries `data-epg-guide-grid`, which the guide's own channel cells and
-programme cards set so their `role="button"` does not shadow the grid's own
-keys; a real control nested inside one (the catch-up button) still wins.
+programme card buttons set so that being a button does not shadow the grid's own
+keys; the catch-up button beside a card does not carry it and keeps its keys.
 Density (`epg-guide:density`, comfortable 60 px / compact 44 px), zoom
 (`epg-guide:zoom`, 120–480 px per hour, default 240) and the "Only with EPG"
 toggle (`epg-guide:only-with-epg`) persist in localStorage; coverage is loaded
@@ -2136,7 +2155,7 @@ does not change the saved player preference. Clear DASH needs this routing too.
   engine: lazy `import('shaka-player')` on first use (the module is a separate
   lazy chunk, ~223 kB estimated transfer), `drm.clearKeys` configuration, and
   an operation queue + generation guard against channel-switch races. The DOM-free Shaka
-  `5.2.19` public-error boundary lives in `libs/playback/util`; it version-locks
+  `5.3.8` public-error boundary lives in `libs/playback/util`; it version-locks
   its allowlisted
   severity/category/code values, emits only structured sanitized
   `PlaybackDiagnosticSource.Shaka` evidence, ignores recoverable error events,

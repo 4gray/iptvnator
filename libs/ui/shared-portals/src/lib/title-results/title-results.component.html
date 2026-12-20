@@ -110,7 +110,12 @@
                             class="title-results__badge title-results__badge--search"
                         >
                             <mat-icon>search</mat-icon>
-                            {{ 'XTREAM.ACTOR_SEARCH_IN_PORTAL' | translate }}
+                            {{
+                                (scope() === 'global'
+                                    ? 'XTREAM.ACTOR_SEARCH_EVERYWHERE'
+                                    : 'XTREAM.ACTOR_SEARCH_IN_PORTAL'
+                                ) | translate
+                            }}
                         </span>
                     }
                     <span class="title-results__card-title">

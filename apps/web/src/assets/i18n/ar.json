@@ -131,6 +131,7 @@
             "UNTITLED_PLAYLIST": "مصدر بدون عنوان",
             "PLAYLIST_ACTIONS": "إجراءات المصدر",
             "WELCOME_TITLE": "مرحبًا بك في IPTVnator",
+            "WELCOME_PLATE": "جاهز للبث",
             "FEATURE_M3U": "ملفات M3U/M3U8",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "إضافة ملف M3U أو رابط",
@@ -151,6 +152,14 @@
             "FEATURE_OFFLINE_TITLE": "تنزيلات دون اتصال",
             "FEATURE_OFFLINE_DESC": "احفظ الأفلام والحلقات لمشاهدتها لاحقًا.",
             "SOURCES_WELCOME_TITLE": "أضف المصدر الأول",
+            "SOURCES_WELCOME_PLATE": "لا توجد مصادر بعد",
+            "PASTE_LABEL": "الصق رابطًا أو رسالة مزوّد الخدمة",
+            "PASTE_PLACEHOLDER": "رابط M3U، بيانات دخول Xtream، عنوان البوابة مع MAC…",
+            "PASTE_CONTINUE": "متابعة",
+            "PASTE_FOUND": "تم التعرّف على: {{type}}",
+            "PASTE_FOUND_SEVERAL": "تم التعرّف على: {{type}} وغيره؛ تختار في الخطوة التالية",
+            "PASTE_NOT_FOUND": "لم يتم التعرّف على شيء بعد. «متابعة» تفتح النموذج لملئه يدويًا.",
+            "PASTE_OR_TYPE": "أو اختر نوع المصدر",
             "SOURCES_WELCOME_BODY": "اختر نوع المصدر أدناه للبدء.",
             "SOURCE_M3U_NEEDS": "ملف محلي أو رابط يشير إلى قائمة تشغيل M3U/M3U8.",
             "SOURCE_M3U_ADD": "إضافة M3U",
@@ -398,6 +407,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "إيقاف الطلبات إلى المصادر غير المتاحة مؤقتًا",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "بعد تكرار فشل الاتصال، تُوقف طلبات Xtream وStalker الجديدة لمدة 30 ثانية. جرّب تعطيل هذا الخيار إذا كان المصدر يصبح غير متاح بشكل متقطع. يُطبّق بعد الحفظ دون إعادة التشغيل.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "سيُنفّذ كل طلب بشكل مستقل. قد يستغرق ظهور الخطأ وقتًا أطول عند عدم توفر الخادم.",
+        "STALKER_LOCAL_CATALOG": "نسخة محلية من كتالوجات Stalker",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "يضيف زر مزامنة إلى مصادر Stalker. يمكنه حفظ أفلام ومسلسلات المصدر على هذا الجهاز ببطء وصفحة تلو الأخرى حتى لا يُحمَّل البوابة فوق طاقتها. تُقرأ الأقسام حاليًا من الشبكة كما كانت.",
         "TITLE": "الإعدادات",
         "SEARCH_RESULTS_TITLE": "نتائج البحث",
         "SEARCH_RESULTS_COUNT": "الإعدادات المطابقة لـ «{{query}}»: {{count}}",
@@ -494,6 +505,8 @@
         "EPG_OFFSET_STEP_UP": "أبعد بـ {{minutes}} دقيقة",
         "CHIP_RESTART": "إعادة تشغيل",
         "CHIP_EXPERIMENTAL": "تجريبي",
+        "WEB_XTREAM_CATCHUP_TITLE": "الإعادة في نسخة الويب",
+        "WEB_XTREAM_CATCHUP_HINT": "تشغيل البرامج السابقة من أرشيف Xtream في نسخة المتصفح هذه. قد لا يبدأ التشغيل مع كل المزوّدين. يدعم تطبيق سطح المكتب الإعادة دائمًا.",
         "UPDATE_UP_TO_DATE": "محدّث",
         "UPDATE_AVAILABLE_CHIP": "يتوفر تحديث",
         "UNSAVED_CHANGES_ONE": "تغيير واحد غير محفوظ",
@@ -569,6 +582,7 @@
         "EPG_STATUS_FRESH": "محدث",
         "EPG_STATUS_STALE": "يحتاج تحديث",
         "EPG_STATUS_ERROR": "فشل",
+        "EPG_OLDEST_KEPT": "أقدم محفوظ: {{date}}",
         "VIDEO_PLAYER_LABEL": "مشغل الفيديو",
         "PLAYER_HTML5": "مشغل فيديو HTML5",
         "PLAYER_VIDEOJS": "مشغل Video.js",
@@ -664,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم للنافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",
+        "HIDE_WINDOW_CONTROLS": "إخفاء أزرار التحكم بالنافذة",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "إخفاء أزرار القائمة والتصغير والتكبير والإغلاق في شريط العنوان المخصص على Windows وLinux. مفيد مع مديري النوافذ المتجانبة مثل Hyprland أو Sway أو i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "عرض أو إخفاء الترجمات افتراضيًا",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "عرض شريط التشغيل الحالي",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "إبقاء شريط حالة المشغل الخارجي مرئيًا في أسفل مساحة العمل على سطح المكتب.",
@@ -718,6 +734,7 @@
         "BACKUP_IMPORT_SUMMARY": "اكتمل استيراد النسخة الاحتياطية: تم استيراد {{imported}}، ودمج {{merged}}، وتخطي {{skipped}}، وفشل {{failed}}.",
         "PLAYLISTS_REMOVED": "تمت إزالة كل المصادر وبياناتها.",
         "MPV_PLAYER_PATH_LABEL": "مسار mpv",
+        "PLAYER_PATH_PLACEHOLDER": "يُكتشف تلقائيًا",
         "MPV_PLAYER_PATH_DESCRIPTION": "حدد مسار MPV. على macOS يمكنك استخدام حزمة تطبيق MPV مثل /Applications/mpv.app أو مسار الملف التنفيذي.",
         "MPV_COMPATIBLE_PLAYER_TIP": "يمكن تشغيل IINA كمشغل متوافق مع MPV على macOS، لكن استخدم مسار الملف التنفيذي مثل /Applications/IINA.app/Contents/MacOS/iina-cli أو /Applications/IINA.app/Contents/MacOS/IINA. عناصر تحكم IPTVnator وتتبع الموضع وإعادة استخدام النافذة مضمونة فقط مع MPV IPC.",
         "MPV_PLAYER_PATH": "مسار مشغل MPV",
@@ -727,6 +744,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "إعادة استخدام نسخة MPV",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "عند التفعيل، سيتم إعادة استخدام نفس نافذة MPV لتشغيل البثوث المختلفة. عند التعطيل، يفتح كل بث في نافذة MPV جديدة.",
         "RECORDING_FOLDER_LABEL": "مجلد التسجيلات",
+        "RECORDING_FOLDER_PLACEHOLDER": "مجلد التنزيلات في النظام",
         "RECORDING_FOLDER_DESCRIPTION": "مجلد تسجيلات البث المباشر من MPV المضمن. اتركه فارغًا لاستخدام مجلد التنزيلات في النظام.",
         "RECORDING_FOLDER": "مجلد التسجيلات",
         "RECORDING_FOLDER_SELECT": "اختر مجلد التسجيلات",
@@ -932,7 +950,7 @@
             "PART_ACTIVITY": "تقدم التشغيل",
             "PART_SEPARATE": "منفصل",
             "PART_SHARED": "مشترك (المزامنة متوقفة)",
-            "HOUSEHOLD_NOTE": "قوائم التشغيل والمصادر والإعدادات مشتركة بين الجميع.",
+            "HOUSEHOLD_NOTE": "المصادر والإعدادات مشتركة بين الجميع.",
             "KIDS_PARENTAL_NOTE": "يتم تعيين رمز PIN للرقابة الأبوية عند حفظ أول ملف شخصي للأطفال إذا لم يكن لدى هذا الجهاز رمز."
         },
         "STORAGE": {
@@ -980,6 +998,48 @@
             "CLEAR_FAILED": "تعذّر تحرير المساحة. حاول مرة أخرى.",
             "COMPACT_BUSY": "قاعدة البيانات مشغولة. حاول مرة أخرى بعد انتهاء عمليات الاستيراد وتحديثات الدليل.",
             "COMPACT_NO_SPACE": "لا توجد مساحة كافية على القرص لضغط قاعدة البيانات."
+        },
+        "NAV_GROUP_LABS": "المختبر",
+        "NAV_LABS": "التجارب",
+        "NAV_EXPLORE": "استكشاف",
+        "LABS": {
+            "TITLE": "المختبر",
+            "DESCRIPTION": "ميزات ما زلنا نجربها. تبقى متوقفة حتى تشغّلها، وقد تتغير أو تُزال.",
+            "EXPLORE": "استكشاف",
+            "EXPLORE_DESCRIPTION": "خريطة توضح كيف ترتبط الأفلام والمسلسلات والأشخاص، مع تمييز ما تملكه مصادرك. ابدأ من أي عنوان وتتبّع الممثلين والمخرجين والعناوين المشابهة.",
+            "EXPERIMENTAL": "تجريبي",
+            "OPEN_EXPLORE": "فتح الاستكشاف",
+            "OPTIONS": "الخيارات",
+            "NOTE": "تُطبَّق إعدادات المختبر فورًا وتبقى على هذا الجهاز.",
+            "REQUIREMENTS": {
+                "TITLE": "للحصول على أقصى استفادة",
+                "SUMMARY": "{{ready}} من {{total}} جاهزة",
+                "OPEN": "إعداد",
+                "REQUIRED": "مطلوب",
+                "STATUS_OK": "جاهز",
+                "STATUS_PARTIAL": "جزئيًا",
+                "STATUS_MISSING": "غير مضبوط",
+                "STATUS_UNAVAILABLE": "في تطبيق سطح المكتب فقط",
+                "TMDB": "بيانات TMDB الوصفية مع مفتاح API",
+                "TMDB_HINT": "الخريطة والأشخاص والبحث تأتي من TMDB. فعّل بيانات TMDB الوصفية في الإعدادات وأضف مفتاح API الخاص بك.",
+                "NETWORK": "اتصال بالإنترنت",
+                "NETWORK_HINT": "يتم الوصول إلى TMDB عبر الإنترنت. الخرائط التي فتحتها من قبل تبقى في الذاكرة المؤقتة.",
+                "LIBRARY": "مصدر Xtream أو Stalker",
+                "LIBRARY_HINT": "تُطابَق كتالوجات Xtream كاملةً في تطبيق سطح المكتب. تُطابَق عناوين Stalker من سجل المشاهدة والمفضلة. قوائم M3U لا تُطابَق بعد.",
+                "EPG": "دليل XMLTV مستورد",
+                "EPG_HINT": "أضف مصادر EPG في الإعدادات وحدّثها لترى ما سيُعرض خلال الـ48 ساعة القادمة.",
+                "HISTORY": "سجل المشاهدة",
+                "HISTORY_HINT": "الأفلام والمسلسلات التي شاهدتها تصبح نقاط انطلاق في شاشة بداية الاستكشاف."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "استكشاف",
+            "DESCRIPTION": "خيارات خريطة الاستكشاف. تُطبَّق فورًا.",
+            "MAX_LINKS": "الروابط على الخريطة",
+            "MAX_LINKS_DESCRIPTION": "عدد الأشخاص والعناوين المحيطة بالعنوان في المنتصف.",
+            "LINKS_COUNT": "{{count}} رابطًا",
+            "AVAILABLE_ONLY": "العناوين التي أملكها فقط",
+            "AVAILABLE_ONLY_DESCRIPTION": "إخفاء الأفلام والمسلسلات غير الموجودة في أي من مصادرك. يبقى الأشخاص دائمًا على الخريطة."
         }
     },
     "SERVER_STORAGE": {
@@ -1304,6 +1364,9 @@
         "MAP_EPG": "ربط قناة دليل البرامج",
         "FAVORITES_UPDATED": "تم تحديث المفضلة!",
         "SELECT_CHANNEL_PLAYBACK": "يرجى اختيار قناة لبدء التشغيل",
+        "COUNT_OF_TOTAL": "{{shown}} من {{total}}",
+        "NO_MATCHES_FOR": "لا توجد قنوات تطابق «{{term}}»",
+        "NO_MATCHES_HINT": "تحقق من الإملاء أو امسح البحث لعرض كل القنوات هنا.",
         "SORT_BY": "ترتيب حسب",
         "SORT_CHANNELS": "ترتيب القنوات",
         "SORT_SERVER_ORDER": "ترتيب الخادم",
@@ -1477,6 +1540,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "التشغيل غير متاح — هذا المزود لا يوفر أرشيفًا.",
             "CATCHUP_FAILED": "تعذّر بدء تشغيل الأرشيف لهذا البرنامج",
             "SCHEDULE_ONLY_NOTICE": "الجدول فقط. يوفر هذا المزود سجل البرامج لكن دون catch-up — لا يمكن تشغيل البرامج السابقة.",
+            "WEB_CATCHUP_OFF_NOTICE": "الإعادة متوقفة في نسخة الويب. لهذه القناة أرشيف: يمكنك تفعيل الإعادة تجريبيًا من الإعدادات ← EPG.",
             "EMPTY_DAY_TITLE": "لا يوجد برنامج لهذا اليوم",
             "EMPTY_DAY_DESCRIPTION": "لم يصل جدول اليوم المحدد بعد. أيام أخرى تحتوي على بيانات.",
             "JUMP_TODAY": "الانتقال إلى اليوم",
@@ -1504,7 +1568,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "ربط قناة دليل البرامج (EPG)",
         "SUBTITLE": "اختر يدويًا قناة دليل البرامج لـ \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "البحث في قنوات دليل البرامج...",
+        "SEARCH_LABEL": "البحث في قنوات دليل البرامج",
         "CURRENT_MAPPING": "الربط الحالي",
         "NO_MAPPING": "لم يتم تعيين ربط لدليل البرامج",
         "SAVE": "حفظ الربط",
@@ -1582,6 +1646,7 @@
         "ACTOR_NO_RESULTS": "لا توجد نتائج لهذا الفلتر",
         "ACTOR_IN_LIBRARY": "متوفر في مكتبتك",
         "ACTOR_SEARCH_IN_PORTAL": "البحث في هذا المصدر",
+        "ACTOR_SEARCH_EVERYWHERE": "البحث في كل المصادر",
         "ACTOR_BORN": "تاريخ الميلاد",
         "ACTOR_DIED": "توفي",
         "DISCOVER_TITLE": "استكشاف",
@@ -1718,6 +1783,16 @@
         "BROWSE_ALL_MOVIES": "تصفح جميع الأفلام",
         "BROWSE_ALL_SERIES": "تصفح جميع المسلسلات",
         "BROWSE_ALL_LIVE": "تصفح جميع قنوات البث المباشر",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "حلقات جديدة · {{when}}",
+            "NEW_SERIES": "مسلسل جديد · {{when}}",
+            "EMPTY_TITLE": "لا جديد بعد",
+            "EMPTY_DESCRIPTION": "تظهر هنا الأفلام والمسلسلات والقنوات الجديدة من هذا المصدر فور إضافتها من قبل المزوّد.",
+            "SUBTITLE": "آخر {{days}} يومًا",
+            "UPDATED_TODAY": "تم تحديث الكتالوج اليوم الساعة {{time}}",
+            "UPDATED_YESTERDAY": "تم تحديث الكتالوج أمس الساعة {{time}}",
+            "UPDATED": "تم تحديث الكتالوج {{when}}"
+        },
         "VIEW_IN_PORTAL": "عرض في المصدر",
         "VIEW_IN_PORTAL_TOOLTIP": "فتح في {{name}}",
         "STATUS_NOTICE": {
@@ -1782,6 +1857,34 @@
             "HOME": "الرئيسية",
             "DELETE": "حذف"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "لا توجد إشارة",
+                "TITLE": "{{name}} لا يستجيب",
+                "DESCRIPTION": "لم يستجب المصدر. ربما هو متوقف مؤقتًا أو تغيّر عنوان الخادم. يواصل IPTVnator المحاولة في الخلفية."
+            },
+            "OFF_AIR": {
+                "PLATE": "خارج البث",
+                "TITLE": "انتهى اشتراكك في {{name}}",
+                "DESCRIPTION": "يفيد المزوّد بأن هذا الحساب منتهي الصلاحية. جدّده لدى المزوّد ثم تحقق مجددًا. إذا حصلت على بيانات دخول جديدة، فحدّث تسجيل الدخول."
+            },
+            "SCRAMBLED": {
+                "PLATE": "مشفّر",
+                "TITLE": "{{name}} لم يقبل تسجيل الدخول",
+                "DESCRIPTION": "أوقف المزوّد هذا الحساب، أو لم يعد اسم المستخدم أو كلمة المرور متطابقين. تحقق من بيانات الدخول أو اسأل المزوّد إن كان الحساب نشطًا."
+            },
+            "INTERFERENCE": {
+                "PLATE": "تشويش",
+                "TITLE": "{{name}} أعاد خطأ",
+                "DESCRIPTION": "استجاب المصدر، لكن ليس بكتالوج يستطيع IPTVnator قراءته. حاول مرة أخرى. إذا تكرر ذلك، فتحقق من إعدادات المصدر."
+            },
+            "UPDATE_LOGIN": "تحديث تسجيل الدخول",
+            "CHECK_AGAIN": "تحقق مجددًا",
+            "SWITCH_SOURCE": "تبديل المصدر",
+            "MORE": "إجراءات أخرى",
+            "NEXT_TRY": "المحاولة التالية بعد {{time}}",
+            "EXPIRED_ON": "انتهى في {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "لم يتم العثور على نتائج",
             "NO_SEARCH_RESULTS": "لم يتم العثور على نتائج، حاول تغيير طلب البحث"
@@ -1792,6 +1895,9 @@
             "INITIAL_TITLE": "البحث عن محتوى",
             "INITIAL_DESCRIPTION": "أدخل ٣ أحرف على الأقل للبحث في البث المباشر والأفلام والمسلسلات.",
             "RESULTS_FOUND": "تم العثور على {{count}} نتيجة",
+            "RESULTS_FOUND_ONE": "تم العثور على نتيجة واحدة",
+            "WIDEN_ALL_TYPES": "البحث في البث المباشر والأفلام والمسلسلات",
+            "WIDEN_HIDDEN": "تضمين الفئات المخفية",
             "NO_RESULTS_FOR": "لم يتم العثور على نتائج لـ \"{{term}}\"",
             "GROUP_BY_PLAYLIST": "تجميع النتائج حسب المصدر",
             "VISIBLE_CATEGORIES_ONLY": "الفئات المرئية فقط",
@@ -1913,7 +2019,6 @@
             "TRAILER_UNMUTE": "تشغيل صوت الإعلان",
             "PROGRESS_RESET": "تمت إعادة ضبط التقدم",
             "HIDDEN_FROM_CONTINUE_WATCHING": "تم الإخفاء من «متابعة المشاهدة»",
-            "AGE_RATING_UNKNOWN": "العمر: لا توجد بيانات",
             "AGE_RATING_PROVIDER": "المزوّد",
             "AGE_RATING_DESCRIPTION": "التصنيف العمري: {{rating}}. المصدر: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "لا يوجد تصنيف لبلد {{country}}؛ تُعرض بيانات {{fallback}}.",
@@ -2277,6 +2382,10 @@
             "HERO_PLAY": "تشغيل العرض"
         },
         "SHELL": {
+            "RAIL_LABEL": "الشريط الجانبي للتطبيق",
+            "RAIL_MAIN_NAVIGATION": "التنقل الرئيسي",
+            "RAIL_SOURCE_SECTIONS": "أقسام المصدر",
+            "RAIL_SOURCE_TOOLS": "أدوات المصدر",
             "RAIL_DASHBOARD": "لوحة التحكم",
             "RAIL_SOURCES": "المصادر",
             "RAIL_GLOBAL_FAVORITES": "المفضلة",
@@ -2368,6 +2477,26 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} المستوردة: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "إيقاف المزامنة",
             "XTREAM_IMPORT_CANCELLING": "جارٍ إيقاف المزامنة...",
+            "CATALOG_SYNC_TITLE": "مزامنة الكتالوج",
+            "CATALOG_SYNC_STATUS": "الأقسام الجاهزة مفتوحة. يتم تحميل الباقي في الخلفية.",
+            "CATALOG_SYNC_ARIA": "مزامنة الكتالوج: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "في قائمة الانتظار",
+            "CATALOG_SYNC_DONE": "تم",
+            "CATALOG_SYNC_LOADING": "جارٍ التحميل…",
+            "CATALOG_SYNC_COUNT": "{{current}} من {{total}}",
+            "CATALOG_SYNC_BUTTON": "مزامنة الكتالوج",
+            "CATALOG_SYNC_UPDATED": "تمت المزامنة: {{time}}",
+            "CATALOG_SYNC_SAVED": "تم الحفظ",
+            "CATALOG_SYNC_STATUS_REFRESH": "ستُفتح الأقسام مجددًا عند انتهاء المزامنة. تُستعاد المفضلة والسجل في النهاية.",
+            "CATALOG_SYNC_LOCAL_OFF": "تُقرأ الأفلام والمسلسلات من الشبكة. لا تُحفظ نسخة محلية.",
+            "CATALOG_SYNC_LOCAL_START": "حفظ نسخة محلية",
+            "CATALOG_SYNC_LOCAL_STATUS": "يجري الحفظ ببطء، صفحة تلو الأخرى، حتى لا تُحمَّل البوابة فوق طاقتها. يمكنك متابعة التصفح.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "تم الإيقاف. «متابعة» تستأنف من حيث انتهت.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "رفضت البوابة طلبات إضافية، لذلك أُوقف النسخ مؤقتًا. حاول مرة أخرى لاحقًا.",
+            "CATALOG_SYNC_LOCAL_FAILED": "تعذّر تحميل صفحة. حاول مرة أخرى لاحقًا.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "متابعة",
+            "CATALOG_SYNC_LOCAL_REMOVE": "إزالة النسخة المحلية",
+            "CATALOG_SYNC_LOCAL_WAITING": "في انتظار انتهاء مصدر آخر.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "البحث في كل المصادر",
                 "GLOBAL_SEARCH_DESCRIPTION": "فتح البحث العام",
@@ -2422,7 +2551,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "نحتفظ بالمفضلة وسجل المشاهدة والفئات المخفية وتقدم التشغيل لاستعادتها بعد المزامنة.",
             "XTREAM_REFRESH_PROGRESS": "السجلات المحلية المعالجة: {{current}} / {{total}}",
             "RAIL_RADIO": "راديو",
-            "MORE_ACTIONS": "إجراءات إضافية"
+            "MORE_ACTIONS": "إجراءات إضافية",
+            "RAIL_EXPLORE": "استكشاف"
         },
         "SOURCES": {
             "TITLE": "المصادر",
@@ -2538,10 +2668,17 @@
             "NO_PLAYLISTS_BODY": "أضف مصدرًا لبدء جمع المفضلات من القنوات المباشرة والأفلام والمسلسلات.",
             "NO_ITEMS_TITLE": "لا توجد مفضلات بعد",
             "NO_ITEMS_BODY": "اضغط على أيقونة القلب في أي قناة أو فيلم أو مسلسل لحفظه هنا.",
-            "PLAYLIST_EMPTY_TITLE": "لا توجد مفضلات في قائمة التشغيل هذه",
-            "PLAYLIST_EMPTY_BODY": "قد تحتوي قوائم التشغيل الأخرى على بعضها. انتقل إلى «جميع قوائم التشغيل» لعرضها.",
+            "PLAYLIST_EMPTY_TITLE": "لا توجد مفضلات في هذا المصدر",
+            "PLAYLIST_EMPTY_BODY": "قد تحتوي المصادر الأخرى على بعضها. انتقل إلى «جميع المصادر» لعرضها.",
             "UNKNOWN_CHANNEL": "قناة غير معروفة",
-            "ITEM_ACTIONS": "إجراءات أخرى لـ {{name}}"
+            "ITEM_ACTIONS": "إجراءات أخرى لـ {{name}}",
+            "EXPORT_M3U": "تصدير كقائمة تشغيل M3U",
+            "EXPORT_FILE_TYPE": "قائمة تشغيل M3U",
+            "EXPORT_FILE_NAME": "المفضلة",
+            "EXPORT_DONE": "القنوات المُصدَّرة: {{count}}",
+            "EXPORT_DONE_SKIPPED": "القنوات المُصدَّرة: {{count}}. المُستبعدة: {{skipped}} (روابط Stalker تنتهي صلاحيتها ولا يمكن حفظها).",
+            "EXPORT_NOTHING": "لا يوجد ما يُصدَّر. روابط Stalker تنتهي صلاحيتها ولا يمكن حفظها في ملف.",
+            "EXPORT_FAILED": "تعذّر تصدير المفضلة."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "تمت المشاهدة",
@@ -2552,8 +2689,8 @@
             "NO_PLAYLISTS_BODY": "أضف مصدرًا وسيظهر سجل المشاهدة هنا.",
             "NO_ITEMS_TITLE": "لا توجد مشاهدات بعد",
             "NO_ITEMS_BODY": "ابدأ بمشاهدة أي محتوى من مكتبتك وسيظهر هنا.",
-            "PLAYLIST_EMPTY_TITLE": "لم تشاهد شيئًا في قائمة التشغيل هذه",
-            "PLAYLIST_EMPTY_BODY": "قد يكون لقوائم التشغيل الأخرى سجل. انتقل إلى «جميع قوائم التشغيل» لعرضه."
+            "PLAYLIST_EMPTY_TITLE": "لم تشاهد شيئًا في هذا المصدر",
+            "PLAYLIST_EMPTY_BODY": "قد يكون للمصادر الأخرى سجل. انتقل إلى «جميع المصادر» لعرضه."
         },
         "SWITCHER": {
             "SEARCH": "ابحث عن مصدر…",
@@ -3059,6 +3196,78 @@
         "SWITCHER": {
             "BUTTON": "الملف الشخصي: {{name}}. تبديل الملف الشخصي",
             "MANAGE": "إدارة الملفات الشخصية"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "استكشاف",
+        "LAB": "المختبر",
+        "TRAIL": "مسارك",
+        "MAP_LABEL": "روابط {{title}}",
+        "TMDB_OFF": "شغّل TMDB للاستكشاف",
+        "TMDB_OFF_DESCRIPTION": "يحصل الاستكشاف على الممثلين والمخرجين والعناوين المشابهة من TMDB.",
+        "OPEN_TMDB_SETTINGS": "فتح إعدادات TMDB",
+        "ERROR": "تعذّر تحميل الروابط",
+        "ERROR_DESCRIPTION": "لم يستجب TMDB. تحقّق من الاتصال وحاول مرة أخرى.",
+        "NOT_FOUND": "لا شيء لاستكشافه هنا",
+        "NOT_FOUND_DESCRIPTION": "لا يحتوي TMDB على إدخال لهذا العنوان، لذا لا توجد روابط لعرضها.",
+        "START_TITLE": "من أين تبدأ",
+        "START_DESCRIPTION": "ابحث عن عنوان أو شخص، أو تابع من شيء شاهدته، أو ابدأ من الأكثر رواجًا هذا الأسبوع.",
+        "PERSON_AVAILABLE": "{{count}} من هذه العناوين في مصادرك",
+        "IN_SOURCE": "في {{source}}",
+        "OPEN": "فتح",
+        "NOT_IN_SOURCES": "غير موجود في مصادرك",
+        "OPEN_IN": "فتح {{title}} في {{source}}",
+        "TMDB_CREDIT": "الروابط من TMDB.",
+        "MENU_ACTION": "استكشاف الروابط",
+        "KIND": {
+            "MOVIE": "فيلم",
+            "TV": "مسلسل",
+            "PERSON": "شخص"
+        },
+        "RELATION": {
+            "CAST": "طاقم التمثيل",
+            "DIRECTOR": "الإخراج",
+            "CREATOR": "من إنشاء",
+            "SIMILAR": "مشابه",
+            "ACTED_IN": "اشتهر بـ",
+            "DIRECTED": "من إخراجه"
+        },
+        "ON_AIR": {
+            "TITLE": "على الهواء",
+            "RELATED": "قريبًا على التلفاز من هذه الخريطة",
+            "NOW_UNTIL": "الآن · حتى {{time}}",
+            "TODAY_AT": "اليوم {{time}}",
+            "TOMORROW_AT": "غدًا {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "مشاهدة",
+            "WATCH_ON": "مشاهدة {{title}} على {{channel}}",
+            "BADGE_LIVE": "على الهواء الآن",
+            "BADGE_SOON": "قريبًا على التلفاز"
+        },
+        "HOME": "البداية",
+        "SEARCH": {
+            "LABEL": "البحث عن أفلام ومسلسلات وأشخاص",
+            "PLACEHOLDER": "ابحث عن عنوان أو شخص"
+        },
+        "START": {
+            "HISTORY": "لأنك شاهدت",
+            "HISTORY_EMPTY": "ستظهر هنا الأفلام والمسلسلات التي تشاهدها كنقاط انطلاق.",
+            "SETUP": "يمكن للاستكشاف أن يقدّم أكثر.",
+            "SETUP_DESCRIPTION": "لم يُضبط بعد: {{count}}.",
+            "SETUP_ACTION": "اعرف ما يجب تفعيله"
+        },
+        "FILTER": {
+            "LABEL": "عوامل التصفية",
+            "LIBRARY": "في مكتبتي",
+            "ON_AIR": "على التلفاز",
+            "PEOPLE": "أشخاص",
+            "EMPTY": "لا شيء يطابق عوامل التصفية هذه",
+            "RESET": "عرض الكل"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "الأعمال",
+            "IN_LIBRARY": "في مكتبتك",
+            "CHECKING": "جارٍ التحقق من مكتبتك…"
         }
     }
 }

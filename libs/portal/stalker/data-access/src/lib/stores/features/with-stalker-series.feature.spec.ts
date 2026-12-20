@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
-import { DataService, TmdbEnrichmentService } from '@iptvnator/services';
+import { DataService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     PlaylistMeta,
     StalkerPortalActions,

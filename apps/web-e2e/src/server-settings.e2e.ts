@@ -55,7 +55,7 @@ test('@settings @pwa validates the address inline without losing the token', asy
     await address.fill('nas');
     await page.getByTestId('source-server-connect').click();
     await expect(address).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.locator('#server mat-error')).toContainText('http://');
+    await expect(page.locator('#server .app-field__error')).toContainText('http://');
     await expect(page.getByTestId('source-server-token')).toHaveValue(token);
     await expect(page.getByTestId('source-server-message')).toBeEmpty();
     await expect(page.getByTestId('source-server-help')).toHaveAttribute(

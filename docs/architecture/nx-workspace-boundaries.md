@@ -142,12 +142,12 @@ runtimes.
 
 ## Vite Dev-Server Patch
 
-Angular's development builder (`@angular/build` 22.2.5) resolves Vite `8.3.5`.
+Angular's development builder (`@angular/build` 22.3.1) resolves Vite `8.3.8`.
 It contains upstream precise asset/worker URL matchers, but also uses them as
 raw-code prefilters. Those prefilters reject valid expressions containing
 comments before the handlers can strip the comments and apply the precise matchers.
 
-`patches/vite@8.3.5.patch` adds bounded asset/worker prefilters and uses the asset
+`patches/vite@8.3.8.patch` adds bounded asset/worker prefilters and uses the asset
 prefilter for bundled URL rewriting too. The precise handler matchers remain
 unchanged. This preserves the earlier protection against expensive scanning of
 large false-positive chunks and retains comment-bearing expressions. Remove the
@@ -310,6 +310,20 @@ see [TV architecture](tv-application.md). `shared-tmdb` exposes
 `@iptvnator/shared/tmdb` with `scope:shared`, `domain:tmdb`, `type:data-access`.
 Its domain constraint permits only TMDB and shared contracts; the core has no
 Angular dependencies. Angular services retain injectable compatibility wrappers.
+`shared-tmdb-runtime` (`@iptvnator/shared/tmdb-runtime`, `scope:shared`,
+`domain:shared-runtime`, `type:data-access`) holds those Angular TMDB services
+(API, cache, enrichment, matching, discover, person, trending). It depends on
+`@iptvnator/services` for the settings store, never the other way round, so a
+TMDB change does not mark every `services` consumer as affected.
+`shared-server-storage` (`@iptvnator/shared/server-storage`, same tags) is the
+self-hosted server storage client (API client, user-data sync, playlist
+documents, migration). Only the web app imports it; it reaches `services`
+internals through `@iptvnator/services/server-storage-support`, and `services`
+never imports it back.
+`shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, same tags)
+holds the activity and history sync clients and stores; only
+`workspace-runtime-data-access` imports them. It builds on
+`@iptvnator/services/sync-support`, and `services` never imports it back.
 
 `workspace-shell-util` is a deliberate path/tag exception:
 `libs/workspace/shell/util` is tagged `type:data-access` because it exports
@@ -429,7 +443,7 @@ selection, and `@iptvnator/shared/tmdb/certifications` exposes TMDB extraction.
 Their runtime exports stay out of the eager barrels; classification types remain
 type-only exports of shared interfaces. Provider parsing stays with the existing
 provider metadata readers so ordinary normalization does not import ISO countries
-or UI selection helpers. `@iptvnator/services/tmdb-merge` is the public pure merge
+or UI selection helpers. `@iptvnator/shared/tmdb-runtime/merge` is the public pure merge
 entry for lazy consumers. Eager provider data access calls `loadTmdbMergers`, whose
 local dynamic import defers that implementation until metadata enrichment, then
 checks the current selection again before applying it. This keeps age metadata

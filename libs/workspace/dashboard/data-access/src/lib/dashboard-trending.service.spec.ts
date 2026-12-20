@@ -1,10 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-    CatalogTitleMatchService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
-import type { TmdbTrendingEntry } from '@iptvnator/services';
+import { CatalogTitleMatchService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
+import type { TmdbTrendingEntry } from '@iptvnator/shared/tmdb-runtime';
 import { CatalogTitleMatch } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
 import { DashboardTrendingService } from './dashboard-trending.service';

@@ -1,6 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { TmdbEnrichmentService, TmdbRuntimeService } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    TmdbRuntimeService,
+} from '@iptvnator/shared/tmdb-runtime';
 import {
     DashboardHeroTmdbItem,
     DashboardHeroTmdbService,

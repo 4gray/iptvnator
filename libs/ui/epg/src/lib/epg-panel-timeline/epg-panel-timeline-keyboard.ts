@@ -74,7 +74,7 @@ function focusCell(
     const target =
         focus.block === null
             ? row?.querySelector<HTMLElement>('.epg-guide-row__channel')
-            : row?.querySelectorAll<HTMLElement>('.epg-guide-row__block')[
+            : row?.querySelectorAll<HTMLElement>('.epg-guide-row__card')[
                   focus.block
               ];
     target?.focus({ preventScroll: true });

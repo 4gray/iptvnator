@@ -5,12 +5,13 @@
     --rail-gap: var(--cover-gap, 16px);
 }
 
+// Like the dashboard rails: header on the top edge, last card on the bottom
+// edge, so the page's gap alone spaces the rails.
 .rail {
     display: flex;
     flex-direction: column;
     gap: var(--app-space-3);
-    padding: var(--app-space-3) 0 0;
-    border: 1px solid transparent;
+    padding: 0;
     border-radius: 16px;
     transition:
         background 0.2s ease,
@@ -22,7 +23,7 @@
 // currently-scoped content type. Mirrors the prior `.section--active` look.
 .rail--active {
     padding: var(--app-space-3) 14px 0;
-    border-color: var(--app-selection-border);
+    border: 1px solid var(--app-selection-border);
     background: linear-gradient(
         145deg,
         var(--app-selection-surface),
@@ -84,7 +85,7 @@
     }
 
     &:hover {
-        color: var(--app-selection-color, #2f7bff);
+        color: var(--app-selection-text-color);
         background: color-mix(
             in srgb,
             var(--app-selection-color, #2f7bff) 12%,
@@ -161,8 +162,10 @@
     scroll-snap-type: x mandatory;
     scroll-padding-inline-start: 4px;
     scrollbar-width: none;
+    // Room for the hover lift and shadow, taken back by the margin so the
+    // track adds no height of its own.
     padding: var(--app-space-1) 0 var(--app-space-4);
-    margin: -4px 0 0;
+    margin: calc(-1 * var(--app-space-1)) 0 calc(-1 * var(--app-space-4));
 
     &::-webkit-scrollbar {
         display: none;

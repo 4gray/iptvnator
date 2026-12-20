@@ -2,8 +2,7 @@
 /**
  * "Flip through the app": the screenshot showcase as a channel switcher.
  *
- * The list on the left is the channel list of a TV player — number, name,
- * one line about what the screen is for — and the screen on the right shows
+ * The list on the left is the channel list of a TV player, number and name, and the screen on the right shows
  * the selected shot. Channels advance on their own (a progress hairline runs
  * under the active row) until the visitor hovers, focuses or scrolls the block
  * out of view; `prefers-reduced-motion` turns autoplay off entirely. Arrow keys
@@ -15,9 +14,8 @@
  * preloads the one after it, so at most two frames are in flight.
  *
  * The list precedes the screen in the DOM at every breakpoint (tabs before
- * their panels, focus order equals reading order); on phones the list simply
- * hides the per-channel descriptions and the keyboard hint so the screen
- * stays close.
+ * their panels, focus order equals reading order); on phones it is a strip
+ * that scrolls sideways so the screen stays close.
  *
  * Hover and focus only pause while they last, which is no use to a touch or
  * screen-reader visitor, so the list footer carries a "Pause auto-advance"
@@ -40,21 +38,21 @@ const channels = [
   {
     id: 'live-tv',
     label: 'Live TV',
-    description: 'Channel list with the current program, the player and the EPG timeline side by side.',
-    image: '/iptvnator/screenshots/screenshot-player.webp',
-    alt: 'Live channels with the inline player and the program timeline',
-    width: 2442,
-    height: 1806,
+    description: 'Switch channels from a list over the picture, without leaving fullscreen.',
+    image: '/iptvnator/screenshots/live-channels.webp',
+    alt: 'A demo stream in fullscreen with the channel list open beside it',
+    width: 1600,
+    height: 900,
     link: { href: '/iptvnator/features/m3u-player/', label: 'M3U playlist player' },
   },
   {
     id: 'epg',
     label: 'Program guide',
     description: 'A multi-channel grid with a now-line you can scrub through the day.',
-    image: '/iptvnator/screenshots/multi-epg-view.webp',
-    alt: 'Multi-channel electronic program guide',
-    width: 2180,
-    height: 1448,
+    image: '/iptvnator/screenshots/programme-guide.webp',
+    alt: 'Program guide timeline for eight demo channels over a fullscreen stream',
+    width: 1600,
+    height: 1004,
     link: { href: '/iptvnator/features/epg/', label: 'TV guide (EPG)' },
   },
   {
@@ -81,48 +79,39 @@ const channels = [
     id: 'downloads',
     label: 'Downloads',
     description: 'Offline library, download queue and live-TV recordings in one place.',
-    image: '/iptvnator/screenshots/download-manager.webp',
-    alt: 'Download manager with an offline library and a queue',
-    width: 2500,
-    height: 1602,
+    image: '/iptvnator/screenshots/downloads-queue.webp',
+    alt: 'Download manager with two fictional films in the queue',
+    width: 1600,
+    height: 900,
     link: { href: '/iptvnator/blog/v0-23-release-notes/', label: 'Download manager notes' },
   },
   {
     id: 'settings',
     label: 'Settings',
     description: 'Player engine, EPG, TMDB metadata, remote control and backup.',
-    image: '/iptvnator/screenshots/settings.webp',
-    alt: 'Application settings in the dark theme',
-    width: 2500,
-    height: 1602,
+    image: '/iptvnator/screenshots/settings-appearance.webp',
+    alt: 'Appearance settings with theme and accent colour',
+    width: 1600,
+    height: 974,
     link: { href: '/iptvnator/features/remote-control/', label: 'Phone remote control' },
   },
 ] as const;
 
-const pad = (n: number) => String(n).padStart(2, '0');
 ---
 
-<section id="screenshots" class="relative py-24 sm:py-28">
-  <div class="mx-auto max-w-6xl px-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div class="max-w-xl">
-        <h2 class="font-display text-3xl font-bold tracking-tight text-surface-50 sm:text-4xl lg:text-5xl">
-          Flip through the app
-        </h2>
-      </div>
-      <p class="max-w-sm text-base text-surface-400 sm:text-right">
-        Seven screens, one player. Pick a channel or let it run.
-      </p>
-    </div>
+<section id="screenshots" class="wrap py-14 sm:py-20" aria-labelledby="screenshots-title">
+  <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+    <h2 id="screenshots-title" class="font-display text-4xl font-extrabold text-surface-50 sm:text-5xl">Flip through the app</h2>
+    <p class="max-w-sm text-lg text-surface-200">Seven screens, one player. Pick a channel or let it run.</p>
+  </div>
 
-    <div class="mt-12 grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]" data-channel-switcher>
-      <!-- Channel list -->
-      <div class="flex flex-col overflow-hidden rounded-xl border border-surface-800 bg-surface-900/40">
-        <div class="flex items-center justify-between border-b border-surface-800 px-4 py-3 font-mono text-[11px] uppercase tracking-[0.15em] text-surface-500">
-          <span>Channels</span>
-          <span>{pad(channels.length)}</span>
-        </div>
-        <div role="tablist" aria-label="App screens" aria-orientation="vertical" class="flex flex-col">
+  <div
+    class="mt-10 grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8"
+    data-channel-switcher
+    data-channels={JSON.stringify(channels.map(({ label, description, link }) => ({ label, description, link })))}
+  >
+    <div class="-mx-5 min-w-0 sm:mx-0">
+      <div role="tablist" aria-label="App screens" aria-orientation="vertical" class="tabs flex gap-1 overflow-x-auto px-5 sm:px-0 lg:flex-col lg:overflow-visible">
         {
           channels.map((channel, i) => (
             <button
@@ -133,54 +122,35 @@ const pad = (n: number) => String(n).padStart(2, '0');
               aria-controls={`screen-panel-${channel.id}`}
               tabindex={i === 0 ? 0 : -1}
               data-channel={channel.id}
-              class="channel-tab group relative grid grid-cols-[38px_minmax(0,1fr)] gap-3 border-t border-surface-800 px-4 py-3 text-left sm:py-3.5 transition-colors duration-200 first-of-type:border-t-0 hover:bg-white/[0.025] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-400"
+              class="channel-tab relative flex min-h-12 shrink-0 items-center gap-3 overflow-hidden rounded-lg px-3 text-left text-base font-semibold text-surface-100 transition-colors duration-200 hover:bg-surface-850"
             >
-              <span class="channel-number pt-0.5 font-mono text-xs tabular-nums text-surface-500 transition-colors duration-200">
-                {pad(i + 1)}
-              </span>
-              <span>
-                <span class="block font-display text-[15px] font-semibold tracking-tight text-surface-100">
-                  {channel.label}
-                </span>
-                <span class="mt-0.5 hidden text-[12.5px] leading-snug text-surface-500 sm:block lg:hidden xl:block">
-                  {channel.description}
-                </span>
-              </span>
-              <span class="pointer-events-none absolute inset-x-0 -bottom-px h-0.5" aria-hidden="true">
+              <span class="channel-number w-5 text-center font-display text-2xl font-extrabold leading-none text-surface-300" aria-hidden="true">{i + 1}</span>
+              {channel.label}
+              <span class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5" aria-hidden="true">
                 <span class="channel-progress block h-full w-0 bg-accent-500" />
               </span>
             </button>
           ))
         }
-        </div>
-        <div class="mt-auto flex items-center justify-between gap-3 border-t border-surface-800 px-4 py-2.5 font-mono text-[11px] text-surface-500">
-          <span class="hidden lg:inline">
-            <kbd class="rounded border border-surface-700 px-1.5 py-px text-surface-400">↑</kbd>
-            <kbd class="rounded border border-surface-700 px-1.5 py-px text-surface-400">↓</kbd>
-            <span class="ml-1.5">channel</span>
-          </span>
-          <button
-            type="button"
-            class="channel-autoplay ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-surface-700 px-2.5 py-1 text-surface-300 transition-colors hover:border-surface-500 hover:text-surface-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent-400"
-            aria-label="Pause auto-advance"
-            data-autoplay-toggle
-          >
-            <svg class="h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" data-icon-pause>
-              <rect x="2" y="1.5" width="3" height="9" rx="0.5" /><rect x="7" y="1.5" width="3" height="9" rx="0.5" />
-            </svg>
-            <svg class="hidden h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" data-icon-play>
-              <path d="M2.5 1.5v9l7.5-4.5z" />
-            </svg>
-            <span data-autoplay-label>Pause</span>
-          </button>
-        </div>
       </div>
-
-      <!-- Screen -->
-      <div
-        class="relative aspect-[4/3] overflow-hidden rounded-xl border border-surface-700/60 bg-surface-950 shadow-2xl shadow-black/40 lg:aspect-auto lg:min-h-[460px]"
-        data-channel-screen
+      <button
+        type="button"
+        class="channel-autoplay mx-5 mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-surface-300 transition-colors hover:bg-surface-850 hover:text-surface-50 sm:mx-0"
+        aria-label="Pause auto-advance"
+        data-autoplay-toggle
       >
+        <svg class="h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" data-icon-pause>
+          <rect x="2" y="1.5" width="3" height="9" rx="0.5" /><rect x="7" y="1.5" width="3" height="9" rx="0.5" />
+        </svg>
+        <svg class="hidden h-3 w-3" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" data-icon-play>
+          <path d="M2.5 1.5v9l7.5-4.5z" />
+        </svg>
+        <span data-autoplay-label>Pause</span>
+      </button>
+    </div>
+
+    <div class="min-w-0" data-channel-screen>
+      <div class="relative aspect-[16/10] overflow-hidden rounded-xl bg-surface-900">
         {
           channels.map((channel, i) => (
             <div
@@ -190,7 +160,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
               aria-hidden={i === 0 ? 'false' : 'true'}
               data-channel-panel={channel.id}
               class:list={[
-                'channel-panel absolute inset-0 transition-opacity duration-300 motion-reduce:transition-none',
+                'channel-panel absolute inset-0 transition-opacity duration-100 motion-reduce:transition-none',
                 i !== 0 && 'pointer-events-none opacity-0',
               ]}
             >
@@ -200,53 +170,56 @@ const pad = (n: number) => String(n).padStart(2, '0');
                 alt={channel.alt}
                 width={channel.width}
                 height={channel.height}
-                class="h-full w-full object-contain"
+                class="h-full w-full object-cover object-top"
                 loading="lazy"
                 decoding="async"
               />
             </div>
           ))
         }
+        <canvas class="tv-static" width="160" height="100" aria-hidden="true" data-channel-static></canvas>
 
         <!-- On-screen display: shows the channel number for a moment after a switch -->
         <div
-          class="channel-osd pointer-events-none absolute left-4 top-4 flex -translate-y-1 items-center gap-2.5 rounded-lg border border-white/10 bg-surface-950/75 px-3 py-2 font-mono text-xs text-surface-100 opacity-0 backdrop-blur transition-all duration-200 motion-reduce:transition-none"
+          class="channel-osd pointer-events-none absolute right-4 top-4 flex items-center gap-3 rounded-lg bg-surface-950 px-4 py-2 text-surface-50 opacity-0 transition-opacity duration-200 motion-reduce:transition-none"
           aria-hidden="true"
         >
-          <span class="font-medium text-accent-400" data-osd-number>CH 01</span>
-          <span data-osd-label>{channels[0].label}</span>
+          <span class="channel-digit text-4xl" data-osd-number>CH 01</span>
+          <span class="font-semibold" data-osd-label>{channels[0].label}</span>
         </div>
+      </div>
 
-        <!-- Caption -->
-        <div class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-5 bg-gradient-to-t from-surface-950/90 via-surface-950/60 to-transparent px-5 pb-4 pt-14">
-          <div class="min-w-0">
-            <span class="block font-display text-[15px] font-semibold text-surface-50" data-caption-label>{channels[0].label}</span>
-            <span class="mt-0.5 hidden text-[13px] text-surface-300 sm:block" data-caption-description>{channels[0].description}</span>
-          </div>
-          <a
-            href={channels[0].link.href}
-            class="pointer-events-auto shrink-0 whitespace-nowrap font-mono text-[11px] uppercase tracking-[0.1em] text-accent-400 transition-colors hover:text-accent-300"
-            data-caption-link
-          >
-            {channels[0].link.label} →
-          </a>
-        </div>
+      <div class="mt-4 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
+        <p class="text-base text-surface-200">
+          <span class="font-semibold text-surface-50" data-caption-label>{channels[0].label}</span>
+          <span class="ml-2" data-caption-description>{channels[0].description}</span>
+        </p>
+        <a href={channels[0].link.href} class="text-link" data-caption-link>{channels[0].link.label}</a>
       </div>
     </div>
   </div>
 </section>
 
-<script define:vars={{ channels: channels.map((c) => ({ id: c.id, label: c.label, description: c.description, link: c.link })) }}>
-  const root = document.querySelector('[data-channel-switcher]');
+<script>
+  import { burstStatic } from '../lib/static-noise';
+
+  interface ScreenChannel {
+    label: string;
+    description: string;
+    link: { href: string; label: string };
+  }
+
+  const root = document.querySelector<HTMLElement>('[data-channel-switcher]');
   if (root) {
-    const tabs = Array.from(root.querySelectorAll('.channel-tab'));
-    const panels = Array.from(root.querySelectorAll('.channel-panel'));
-    const osd = root.querySelector('.channel-osd');
-    const osdNumber = root.querySelector('[data-osd-number]');
-    const osdLabel = root.querySelector('[data-osd-label]');
-    const captionLabel = root.querySelector('[data-caption-label]');
-    const captionDescription = root.querySelector('[data-caption-description]');
-    const captionLink = root.querySelector('[data-caption-link]');
+    const channels: ScreenChannel[] = JSON.parse(root.dataset.channels ?? '[]');
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('.channel-tab'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('.channel-panel'));
+    const osd = root.querySelector('.channel-osd')!;
+    const osdNumber = root.querySelector('[data-osd-number]')!;
+    const osdLabel = root.querySelector('[data-osd-label]')!;
+    const captionLabel = root.querySelector('[data-caption-label]')!;
+    const captionDescription = root.querySelector('[data-caption-description]')!;
+    const captionLink = root.querySelector('[data-caption-link]')!;
 
     const DWELL_MS = 7000;
     // Live, not a snapshot: a visitor may switch the OS preference while the
@@ -265,16 +238,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
     let frame = 0;
     let osdTimer = 0;
 
-    const progressOf = (i) => tabs[i].querySelector('.channel-progress');
+    const progressOf = (i: number) => tabs[i].querySelector<HTMLElement>('.channel-progress')!;
 
     // Inactive frames carry their URL in data-src; give a frame its src the
     // first time it is needed (the shown channel and the one after it).
-    function loadFrame(i) {
+    function loadFrame(i: number) {
       const img = panels[(i + panels.length) % panels.length].querySelector('img');
       if (img && !img.getAttribute('src')) img.setAttribute('src', img.dataset.src ?? '');
     }
 
-    function show(index, { focus = false, announce = true } = {}) {
+    function show(index: number, { focus = false, announce = true } = {}) {
       current = (index + tabs.length) % tabs.length;
       tabs.forEach((tab, i) => {
         const active = i === current;
@@ -293,21 +266,25 @@ const pad = (n: number) => String(n).padStart(2, '0');
       const channel = channels[current];
       captionLabel.textContent = channel.label;
       captionDescription.textContent = channel.description;
-      captionLink.textContent = `${channel.link.label} →`;
+      captionLink.textContent = channel.link.label;
       captionLink.setAttribute('href', channel.link.href);
       if (announce) {
+        burstStatic(root!.querySelector('[data-channel-static]'));
         osdNumber.textContent = `CH ${String(current + 1).padStart(2, '0')}`;
         osdLabel.textContent = channel.label;
-        osd.classList.remove('opacity-0', '-translate-y-1');
+        osd.classList.remove('opacity-0');
         window.clearTimeout(osdTimer);
-        osdTimer = window.setTimeout(() => osd.classList.add('opacity-0', '-translate-y-1'), 1400);
+        osdTimer = window.setTimeout(() => osd.classList.add('opacity-0'), 1400);
       }
       // A fresh dwell for the new channel. When the loop is not running the
       // channel starts out paused right now, so time spent paused before
       // Resume is not counted against it.
       startedAt = performance.now();
       pausedAt = frame ? 0 : startedAt;
-      if (focus) tabs[current].focus({ preventScroll: true });
+      if (focus) {
+        tabs[current].focus({ preventScroll: true });
+        tabs[current].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     }
 
     // One scheduler. The frame loop runs only while the block is on screen
@@ -318,7 +295,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
     // schedules no frames at all.
     let visible = false;
 
-    function loop(now) {
+    function loop(now: number) {
       const progress = (now - startedAt) / DWELL_MS;
       if (progress >= 1) show(current + 1);
       else progressOf(current).style.width = `${progress * 100}%`;
@@ -349,7 +326,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
     root.addEventListener('keydown', (event) => {
       if (!(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'tab') return;
-      const keys = { ArrowDown: current + 1, ArrowUp: current - 1, Home: 0, End: tabs.length - 1 };
+      const keys: Record<string, number> = { ArrowDown: current + 1, ArrowRight: current + 1, ArrowUp: current - 1, ArrowLeft: current - 1, Home: 0, End: tabs.length - 1 };
       if (!(event.key in keys)) return;
       event.preventDefault();
       show(keys[event.key], { focus: true });
@@ -359,14 +336,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
     // channel. The footer with the Pause/Resume control is deliberately not
     // one of these regions: after pressing Resume the pointer and the focus
     // are still on that button, and autoplay must visibly restart right away.
-    const regions = [root.querySelector('[role="tablist"]'), root.querySelector('[data-channel-screen]')].filter(Boolean);
-    const insideRegion = (node) => node instanceof Node && regions.some((region) => region.contains(node));
+    const regions = [root.querySelector('[role="tablist"]'), root.querySelector('[data-channel-screen]')].filter((region) => region !== null);
+    const insideRegion = (node: EventTarget | null) => node instanceof Node && regions.some((region) => region.contains(node));
     for (const region of regions) {
       region.addEventListener('mouseenter', () => { hovered = true; sync(); });
       region.addEventListener('mouseleave', () => { hovered = false; sync(); });
       region.addEventListener('focusin', () => { focused = true; sync(); });
       region.addEventListener('focusout', (event) => {
-        if (insideRegion(event.relatedTarget)) return;
+        if (insideRegion((event as FocusEvent).relatedTarget)) return;
         focused = false;
         sync();
       });
@@ -374,7 +351,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
     // Nothing to pause under reduced motion: the loop never starts, so the
     // control is hidden (not removed — the preference can change at runtime).
-    const toggle = root.querySelector('[data-autoplay-toggle]');
+    const toggle = root.querySelector<HTMLButtonElement>('[data-autoplay-toggle]');
     const reflectMotionPreference = () => {
       toggle?.classList.toggle('hidden', reduceMotion);
       sync();
@@ -382,10 +359,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
     toggle?.addEventListener('click', () => {
       stopped = !stopped;
       // An action button, not a toggle: the name says what pressing it does next.
-      toggle.querySelector('[data-autoplay-label]').textContent = stopped ? 'Resume' : 'Pause';
+      toggle.querySelector('[data-autoplay-label]')!.textContent = stopped ? 'Resume' : 'Pause';
       toggle.setAttribute('aria-label', stopped ? 'Resume auto-advance' : 'Pause auto-advance');
-      toggle.querySelector('[data-icon-pause]').classList.toggle('hidden', stopped);
-      toggle.querySelector('[data-icon-play]').classList.toggle('hidden', !stopped);
+      toggle.querySelector('[data-icon-pause]')!.classList.toggle('hidden', stopped);
+      toggle.querySelector('[data-icon-play]')!.classList.toggle('hidden', !stopped);
       sync();
     });
     motionQuery.addEventListener('change', (event) => {
@@ -410,8 +387,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
 </script>
 
 <style>
+  .tabs {
+    scrollbar-width: none;
+  }
+  .channel-number {
+    font-stretch: 66%;
+  }
   .channel-tab[aria-selected='true'] {
-    @apply bg-surface-850;
+    @apply bg-surface-700;
   }
   .channel-tab[aria-selected='true'] .channel-number {
     @apply text-accent-400;

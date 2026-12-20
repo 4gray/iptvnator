@@ -1,0 +1,274 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// Standby Screen (UI guidelines): a page with nothing added yet, drawn as a
+// station before its broadcast. It lives in the app theme: the glow, the
+// grid and the waves take the selection colour, the copy the heading and
+// body ink. The mascot is a picture and keeps its own teal in every theme.
+// Motion is the waves, the wires and the lamp; all three move in steps, so
+// the page repaints about 24 times a second. They pause while the document
+// is hidden, and reduced motion stops them.
+:host {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    container-type: inline-size;
+
+    --standby-accent: var(--app-selection-color);
+    --standby-padding: var(--app-space-8);
+    --standby-mascot-size: 0px;
+
+    background: radial-gradient(
+        ellipse 60% 76% at 80% 74%,
+        color-mix(in srgb, var(--standby-accent) 16%, transparent),
+        transparent 70%
+    );
+}
+
+// The test card's grid, fading out toward the copy.
+:host::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(
+            color-mix(in srgb, var(--standby-accent) 10%, transparent) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--standby-accent) 10%, transparent) 1px,
+            transparent 1px
+        );
+    background-position: -1px -1px;
+    background-size: 56px 56px;
+    mask-image: radial-gradient(
+        ellipse 62% 78% at 80% 62%,
+        #000 0,
+        transparent 100%
+    );
+    pointer-events: none;
+}
+
+.standby__mascot {
+    position: absolute;
+    right: var(--app-space-5);
+    bottom: 0;
+    display: none;
+    width: var(--standby-mascot-size);
+    aspect-ratio: 1;
+    pointer-events: none;
+}
+
+.standby__mascot-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.standby__waves,
+.standby__wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.standby__ring {
+    fill: none;
+    stroke: var(--standby-accent);
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: standby-ring 14s linear infinite;
+}
+
+@keyframes standby-ring {
+    0% {
+        transform: scale(0.02);
+        opacity: 0;
+        animation-timing-function: steps(24);
+    }
+
+    7% {
+        opacity: 0.5;
+        animation-timing-function: steps(312);
+    }
+
+    100% {
+        transform: scale(1);
+        opacity: 0;
+    }
+}
+
+.standby__wires {
+    display: none;
+}
+
+.standby__wire {
+    fill: none;
+    stroke: var(--standby-accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-dasharray: 3 11;
+    opacity: 0.55;
+    animation: standby-wire 1.6s steps(28) infinite;
+
+    &--live {
+        stroke-width: 2.5;
+        opacity: 1;
+    }
+}
+
+@keyframes standby-wire {
+    to {
+        stroke-dashoffset: -28;
+    }
+}
+
+// The copy scrolls over the picture, so a short pane still reaches every
+// action. It stays in flow: a host whose parent has no height of its own
+// (the Sources pane) is then as tall as the copy.
+.standby__scroller {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--standby-padding);
+}
+
+.standby__copy {
+    // Bottom-aligned while it fits; margin (not justify-content) keeps the
+    // top reachable once it overflows.
+    margin-top: auto;
+    width: min(
+        640px,
+        100cqw - var(--standby-mascot-size) - 2 * var(--standby-padding)
+    );
+}
+
+:host(.app-standby-view--center) .standby__copy {
+    margin-block: auto;
+}
+
+.standby__plate {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2-5);
+    margin: 0;
+    padding: var(--app-space-1-5) var(--app-space-3);
+    border-radius: var(--app-radius-sm);
+    background: color-mix(in srgb, var(--app-heading-color) 8%, transparent);
+    color: var(--app-heading-color);
+    font-family: var(--app-font-mono, ui-monospace, monospace);
+    font-size: var(--app-text-sm);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.standby__lamp {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--standby-accent);
+    animation: standby-lamp 2.4s steps(2) infinite;
+}
+
+@keyframes standby-lamp {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+.standby__title {
+    margin: var(--app-space-5) 0 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-display-md);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.standby__description {
+    max-width: 560px;
+    margin: var(--app-space-4) 0 0;
+    color: var(--app-body-color);
+    font-size: var(--app-text-lg);
+    line-height: 1.55;
+    text-wrap: pretty;
+}
+
+// A pane with room beside the copy shows the mascot, never taller than a
+// short window lets it stand. A container cannot style itself, so the size
+// is set on the two children that read it.
+@container (min-width: 900px) {
+    .standby__mascot,
+    .standby__scroller {
+        --standby-mascot-size: min(520px, 40cqw, 62vh);
+    }
+
+    .standby__mascot,
+    .standby__wires {
+        display: block;
+    }
+}
+
+@include bp.height-below(compact) {
+    .standby__mascot,
+    .standby__scroller {
+        --standby-mascot-size: 0px;
+    }
+
+    .standby__mascot,
+    .standby__wires {
+        display: none;
+    }
+}
+
+@include bp.width-below(phone) {
+    :host {
+        --standby-padding: var(--app-space-5);
+    }
+
+    .standby__title {
+        font-size: var(--app-text-display-sm);
+    }
+}
+
+:host(.app-standby-view--paused) {
+    .standby__ring,
+    .standby__wire,
+    .standby__lamp {
+        animation-play-state: paused;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .standby__ring {
+        transform: scale(var(--standby-ring-rest, 0.5));
+        opacity: 0.3;
+        animation: none;
+    }
+
+    .standby__wire,
+    .standby__lamp {
+        animation: none;
+    }
+}

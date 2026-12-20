@@ -1,0 +1,156 @@
+<div class="explore" data-test-id="explore-view">
+    <header class="explore__bar">
+        <h1 class="explore__title">
+            {{ 'EXPLORE.TITLE' | translate }}
+            <span class="explore__lab">{{ 'EXPLORE.LAB' | translate }}</span>
+        </h1>
+        @if (trail().length) {
+            <nav
+                class="explore__trail"
+                [attr.aria-label]="'EXPLORE.TRAIL' | translate"
+            >
+                <ol>
+                    <li>
+                        <button
+                            type="button"
+                            class="explore__step explore__step--home"
+                            data-test-id="explore-home"
+                            [attr.aria-label]="'EXPLORE.HOME' | translate"
+                            (click)="homeSelected.emit()"
+                        >
+                            <mat-icon aria-hidden="true">home</mat-icon>
+                        </button>
+                        <mat-icon class="explore__sep" aria-hidden="true"
+                            >chevron_right</mat-icon
+                        >
+                    </li>
+                    @for (step of trail(); track step.key; let last = $last) {
+                        <li>
+                            @if (last) {
+                                <span
+                                    class="explore__step explore__step--current"
+                                    aria-current="page"
+                                    >{{ step.title }}</span
+                                >
+                            } @else {
+                                <button
+                                    type="button"
+                                    class="explore__step"
+                                    (click)="trailSelected.emit(step.key)"
+                                >
+                                    {{ step.title }}
+                                </button>
+                                <mat-icon
+                                    class="explore__sep"
+                                    aria-hidden="true"
+                                    >chevron_right</mat-icon
+                                >
+                            }
+                        </li>
+                    }
+                </ol>
+            </nav>
+        }
+        @if (state() !== 'tmdb-off') {
+            <app-explore-search
+                class="explore__search"
+                [results]="searchResults()"
+                [searching]="searching()"
+                (queryChanged)="searchChanged.emit($event)"
+                (picked)="nodeSelected.emit($event)"
+            />
+        }
+    </header>
+
+    @switch (state()) {
+        @case ('loading') {
+            <div class="explore__loading" role="status">
+                <mat-spinner diameter="40" />
+            </div>
+        }
+        @case ('tmdb-off') {
+            <app-state-view
+                icon="hub"
+                [heading]="'EXPLORE.TMDB_OFF' | translate"
+                [description]="'EXPLORE.TMDB_OFF_DESCRIPTION' | translate"
+                [actionLabel]="'EXPLORE.OPEN_TMDB_SETTINGS' | translate"
+                (action)="settingsRequested.emit('tmdb')"
+            />
+        }
+        @case ('error') {
+            <app-state-view
+                variant="error"
+                [retryable]="true"
+                [heading]="'EXPLORE.ERROR' | translate"
+                [description]="'EXPLORE.ERROR_DESCRIPTION' | translate"
+                (retry)="retry.emit()"
+            />
+        }
+        @case ('not-found') {
+            <app-state-view
+                variant="no-results"
+                [heading]="'EXPLORE.NOT_FOUND' | translate"
+                [description]="'EXPLORE.NOT_FOUND_DESCRIPTION' | translate"
+                [actionLabel]="'EXPLORE.HOME' | translate"
+                (action)="homeSelected.emit()"
+            />
+        }
+        @case ('start') {
+            <app-explore-start
+                [seeds]="seeds()"
+                [startPoints]="startPoints()"
+                [airings]="airings()"
+                [nowMs]="nowMs()"
+                [setupMissing]="setupMissing()"
+                (nodeSelected)="nodeSelected.emit($event)"
+                (startPointSelected)="startPointSelected.emit($event)"
+                (setupRequested)="settingsRequested.emit('explore')"
+            />
+        }
+        @default {
+            @if (visibleGraph(); as g) {
+                <div class="explore__body">
+                    <div class="explore__stage">
+                        <app-explore-map
+                            class="explore__map"
+                            [graph]="g"
+                            [availability]="availability()"
+                            [airings]="airings()"
+                            [nowMs]="nowMs()"
+                            [dimUnavailable]="canMatchLibrary()"
+                            (nodeSelected)="nodeSelected.emit($event)"
+                        />
+                        @if (hiddenCount() > 0) {
+                            <button
+                                mat-flat-button
+                                type="button"
+                                class="explore__unfilter"
+                                data-test-id="explore-filter-reset"
+                                (click)="
+                                    filter.set({ scope: 'all', kind: 'all' })
+                                "
+                            >
+                                <mat-icon>filter_alt_off</mat-icon>
+                                {{ 'EXPLORE.FILTER.RESET' | translate }}
+                            </button>
+                        }
+                    </div>
+                    <app-explore-panel
+                        class="explore__panel"
+                        [graph]="g"
+                        [availability]="availability()"
+                        [airings]="airings()"
+                        [nowMs]="nowMs()"
+                        [canMatchLibrary]="canMatchLibrary()"
+                        [isMatching]="isMatching()"
+                        [filter]="filter()"
+                        (filterChanged)="filter.set($event)"
+                        (nodeSelected)="nodeSelected.emit($event)"
+                        (matchOpened)="matchOpened.emit($event)"
+                        (watch)="watch.emit($event)"
+                    />
+                </div>
+            }
+        }
+    }
+</div>

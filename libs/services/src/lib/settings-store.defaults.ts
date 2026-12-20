@@ -1,5 +1,6 @@
 import {
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_LABS_SETTINGS,
     DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
     DEFAULT_TMDB_SETTINGS,
     Language,
@@ -7,6 +8,7 @@ import {
     normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
+    normalizeLabsSettings,
     normalizeParentalLockRelockMinutes,
     normalizeTheme,
     normalizeStartupWindowMode,
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS = {
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
+    hideWindowControls: false,
     updateChannel: 'stable',
     checkForUpdatesOnStartup: true,
     showExternalPlaybackBar: true,
@@ -73,12 +76,15 @@ export const DEFAULT_SETTINGS = {
     dashboardRails: DEFAULT_DASHBOARD_RAILS_SETTINGS,
     preferUploadedEpgOverXtream: false,
     preferEpgChannelLogos: false,
+    webXtreamCatchUp: false,
+    stalkerLocalCatalog: false,
     trustedPrivateNetworkEpgUrls: [],
     trustedInsecureTlsHosts: [],
     tmdb: DEFAULT_TMDB_SETTINGS,
     ageRatingCountry: 'auto',
     parentalLockEnabled: false,
     parentalLockRelockMinutes: DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
+    labs: DEFAULT_LABS_SETTINGS,
 } satisfies Settings;
 
 /**
@@ -95,6 +101,7 @@ export const DEFAULT_SETTINGS = {
 export type SettingsStorageFailure = 'load' | 'save';
 
 export interface SettingsStorageState {
+    initialReadComplete: boolean;
     storageFailure: SettingsStorageFailure | null;
     savedTmdbApiKey: string | undefined;
 }
@@ -135,6 +142,9 @@ export function normalizeSettingsPatch(
                       settings.epgOffsetMinutes
                   ),
               }
+            : {}),
+        ...(settings.labs !== undefined
+            ? { labs: normalizeLabsSettings(settings.labs) }
             : {}),
         ...(settings.parentalLockEnabled !== undefined
             ? {
@@ -177,10 +187,13 @@ const nullishDefaults = [
     'epgViewMode',
     'preferUploadedEpgOverXtream',
     'preferEpgChannelLogos',
+    'webXtreamCatchUp',
+    'stalkerLocalCatalog',
     'trustedPrivateNetworkEpgUrls',
     'trustedInsecureTlsHosts',
     'tmdb',
     'ageRatingCountry',
+    'labs',
 ] as const;
 
 type DefaultedSettings = {

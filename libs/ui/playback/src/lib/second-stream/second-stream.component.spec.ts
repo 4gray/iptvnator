@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import {
     SecondStreamCatalogService,
@@ -200,9 +201,6 @@ describe('SecondStreamComponent', () => {
                 EmbeddedMpvPlayerComponent,
             ],
         });
-        TestBed.overrideComponent(SecondStreamComponent, {
-            set: { template: '' },
-        });
         TestBed.overrideComponent(EmbeddedMpvPlayerComponent, {
             set: { template: '' },
         });
@@ -268,6 +266,17 @@ describe('SecondStreamComponent', () => {
             playing: status === 'playing',
         });
     }
+
+    it('forwards the primary caption preference to a new companion', async () => {
+        jest.spyOn(first, 'showCaptions').mockReturnValue(false);
+        await choose(2);
+        fixture.detectChanges();
+
+        const companion = fixture.debugElement.query(
+            By.directive(EmbeddedMpvPlayerComponent)
+        ).componentInstance as EmbeddedMpvPlayerComponent;
+        expect(companion.showCaptions()).toBe(false);
+    });
 
     it('keeps number shortcuts on the grid stage after a pointer selects a control', () => {
         component.setLayout('grid');

@@ -16,6 +16,8 @@ const socialLinks = [
   {
     label: 'Bluesky',
     href: 'https://bsky.app/profile/4gray.bsky.social',
+    /** This glyph is drawn around (20, 20) instead of the 24px grid. */
+    viewBox: '8 9 24 22',
     icon: 'M13.202 10.857c2.752 2.066 5.711 6.254 6.798 8.502 1.087-2.248 4.046-6.436 6.798-8.502 1.985-1.49 5.202-2.644 5.202 1.026 0 .733-.42 6.157-.667 7.038-.857 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.197-7.279-1.304-7.847-2.97-.104-.305-.153-.448-.153-.327 0-.121-.049.021-.153.327-.567 1.666-2.782 8.166-7.847 2.97-2.667-2.736-1.432-5.473 3.422-6.299-2.777.473-5.899-.308-6.755-3.37-.246-.881-.667-6.305-.667-7.038 0-3.67 3.217-2.517 5.202-1.026Z',
   },
   {
@@ -35,20 +37,19 @@ const footerLinks = [
 ];
 ---
 
-<footer class="relative overflow-hidden border-t border-surface-800">
-  <!-- The mascot lives here now: a sign-off, not a hero competitor -->
+<footer class="relative overflow-hidden bg-surface-900">
   <div class="pointer-events-none absolute -bottom-6 right-0 hidden w-64 opacity-70 md:block lg:w-72" aria-hidden="true">
     <Image src={mascotImg} alt="" width={520} class="h-auto w-full object-contain" loading="lazy" />
   </div>
 
-  <div class="relative z-10 mx-auto max-w-6xl px-6 py-16">
+  <div class="relative z-10 wrap py-16">
     <div class="grid gap-10 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] md:pr-72">
       <div>
         <div class="flex items-center gap-2.5">
           <img src="/iptvnator/favicon-256x256.png" alt="IPTVnator logo" class="h-6 w-6" />
           <span class="font-display text-lg font-semibold text-surface-100">IPTVnator</span>
         </div>
-        <p class="mt-4 max-w-md text-sm leading-relaxed text-surface-400">
+        <p class="mt-4 max-w-md text-base leading-relaxed text-surface-300">
           IPTVnator is a media player. It does not provide, host or sell any media, playlists, channels or EPG
           data; channel names, logos and titles in screenshots are demo content. You are responsible for the
           sources you use and for complying with local laws and rights.
@@ -60,10 +61,10 @@ const footerLinks = [
                 href={link.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="rounded-lg p-2.5 text-surface-500 transition-colors duration-200 hover:bg-surface-900 hover:text-surface-100"
+                class="rounded-lg p-3 text-surface-300 transition-colors duration-200 hover:bg-surface-800 hover:text-surface-50"
                 aria-label={link.label}
               >
-                <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <svg class="h-5 w-5" fill="currentColor" viewBox={link.viewBox ?? '0 0 24 24'} aria-hidden="true">
                   <path d={link.icon} />
                 </svg>
               </a>
@@ -73,11 +74,11 @@ const footerLinks = [
       </div>
 
       <nav aria-label="Footer">
-        <ul class="grid gap-2 text-sm">
+        <ul class="grid grid-cols-2 gap-x-6 text-base md:grid-cols-1">
           {
             footerLinks.map((link) => (
               <li>
-                <a href={link.href} class="text-surface-400 transition-colors duration-200 hover:text-surface-100">
+                <a href={link.href} class="inline-flex min-h-11 items-center text-surface-200 transition-colors duration-200 hover:text-surface-50 md:min-h-8">
                   {link.label}
                 </a>
               </li>
@@ -87,9 +88,9 @@ const footerLinks = [
       </nav>
     </div>
 
-    <div class="mt-12 flex flex-col gap-2 border-t border-surface-800 pt-6 font-mono text-[11px] text-surface-500 sm:flex-row sm:justify-between md:pr-72">
+    <div class="mt-10 flex flex-col gap-2 text-sm text-surface-400 sm:flex-row sm:justify-between md:pr-72">
       <p>
-        MIT License · Built with <a href="https://astro.build" class="transition-colors hover:text-surface-200">Astro</a>.
+        MIT License · Built with <a href="https://astro.build" class="transition-colors hover:text-surface-50">Astro</a>.
       </p>
       <p>Hosted on GitHub Pages.</p>
     </div>

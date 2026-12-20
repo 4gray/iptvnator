@@ -21,6 +21,7 @@ import {
     WINDOW_CONFIRM_CLOSE,
     WINDOW_SET_CLOSE_GUARD,
 } from '@iptvnator/shared/interfaces';
+import { handleBridgeInvoke } from '../events/bridge-invoke-handler';
 
 type CloseIntent = 'close' | 'quit';
 
@@ -235,17 +236,25 @@ export function bootstrapWindowCloseGuard(
         guard.attachToWindow(win as unknown as CloseGuardWindow)
     );
 
-    ipcMain.handle(WINDOW_SET_CLOSE_GUARD, (_event, active: boolean) => {
-        guard.setGuardActive(active === true);
-    });
-    ipcMain.handle(WINDOW_CONFIRM_CLOSE, () => {
+    handleBridgeInvoke(
+        ipcMain,
+        'setWindowCloseGuard',
+        (_event, active: boolean) => {
+            guard.setGuardActive(active === true);
+        }
+    );
+    handleBridgeInvoke(ipcMain, 'confirmWindowClose', () => {
         guard.confirmClose();
     });
-    ipcMain.handle(WINDOW_CANCEL_CLOSE, (_event, requestId?: number) => {
-        guard.cancelClose(
-            typeof requestId === 'number' ? requestId : undefined
-        );
-    });
+    handleBridgeInvoke(
+        ipcMain,
+        'cancelWindowClose',
+        (_event, requestId?: number) => {
+            guard.cancelClose(
+                typeof requestId === 'number' ? requestId : undefined
+            );
+        }
+    );
 
     return guard;
 }

@@ -106,6 +106,26 @@ describe('ContentRailShellComponent', () => {
         });
     });
 
+    it('jumps instead of gliding under reduced motion', () => {
+        const original = window.matchMedia;
+        window.matchMedia = jest.fn((query: string) => ({
+            matches: query === '(prefers-reduced-motion: reduce)',
+        })) as unknown as typeof window.matchMedia;
+        try {
+            const fixture = render();
+            const el = track(fixture);
+            el.scrollBy = jest.fn();
+
+            chevrons(fixture)[1].click();
+
+            expect(el.scrollBy).toHaveBeenCalledWith(
+                expect.objectContaining({ behavior: 'auto' })
+            );
+        } finally {
+            window.matchMedia = original;
+        }
+    });
+
     it('stops observing the track when destroyed', () => {
         const fixture = render();
         expect(observers[0].observe).toHaveBeenCalledWith(track(fixture));

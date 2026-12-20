@@ -9,7 +9,7 @@ or TV configuration operation is performed.
 ## Delivered behavior
 
 Home and detail artwork starts at the top of the content viewport, behind the
-header, and fades into the page. Both Кинозал and Витрина retain their layout
+header, and fades into the page. Both Cinema and Showcase retain their layout
 widths. Screenshots of the production app using fictional provider artwork
 are saved as `cinema-home.png`, `cinema-detail.png` and `showcase-home.png` under
 `dist/tv-verification`; all three were visually inspected. The change uses

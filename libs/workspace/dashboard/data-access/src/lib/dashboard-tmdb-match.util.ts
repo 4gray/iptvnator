@@ -5,7 +5,7 @@ import type {
     TmdbMatchService,
     TmdbMovieDetails,
     TmdbTvDetails,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
 import type { TmdbPosterRetry } from '@iptvnator/shared/tmdb';
 import {
     type PlaybackPositionData,

@@ -131,6 +131,7 @@
             "UNTITLED_PLAYLIST": "Unbenannte Quelle",
             "PLAYLIST_ACTIONS": "Quellen-Aktionen",
             "WELCOME_TITLE": "Willkommen bei IPTVnator",
+            "WELCOME_PLATE": "Sendebereit",
             "FEATURE_M3U": "M3U/M3U8-Dateien",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "M3U-Datei oder URL hinzufügen",
@@ -151,6 +152,14 @@
             "FEATURE_OFFLINE_TITLE": "Offline-Downloads",
             "FEATURE_OFFLINE_DESC": "Speichere Filme und Episoden für später.",
             "SOURCES_WELCOME_TITLE": "Ihre erste Quelle hinzufügen",
+            "SOURCES_WELCOME_PLATE": "Noch keine Quellen",
+            "PASTE_LABEL": "Link oder Nachricht des Anbieters einfügen",
+            "PASTE_PLACEHOLDER": "M3U-Link, Xtream-Login, Portaladresse mit MAC…",
+            "PASTE_CONTINUE": "Weiter",
+            "PASTE_FOUND": "Erkannt: {{type}}",
+            "PASTE_FOUND_SEVERAL": "Erkannt: {{type}} und mehr; Auswahl im nächsten Schritt",
+            "PASTE_NOT_FOUND": "Noch nichts erkannt. „Weiter“ öffnet das Formular zum manuellen Ausfüllen.",
+            "PASTE_OR_TYPE": "Oder Quellentyp wählen",
             "SOURCES_WELCOME_BODY": "Wähle unten einen Quellentyp aus, um zu beginnen.",
             "SOURCE_M3U_NEEDS": "Lokale Datei oder URL, die auf eine M3U/M3U8-Wiedergabeliste verweist.",
             "SOURCE_M3U_ADD": "M3U hinzufügen",
@@ -398,6 +407,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "Anfragen an nicht erreichbare Quellen pausieren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Nach wiederholten Verbindungsfehlern neue Xtream- und Stalker-Anfragen 30 Sekunden pausieren. Bei zeitweise nicht erreichbaren Quellen versuchsweise deaktivieren. Gilt nach dem Speichern ohne Neustart.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Jede Anfrage wird unabhängig ausgeführt. Bei nicht erreichbaren Servern kann die Fehlermeldung länger dauern.",
+        "STALKER_LOCAL_CATALOG": "Lokale Kopie von Stalker-Katalogen",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Die Bereiche werden vorerst weiterhin aus dem Netzwerk geladen.",
         "TITLE": "Einstellungen",
         "SEARCH_RESULTS_TITLE": "Suchergebnisse",
         "SEARCH_RESULTS_COUNT": "Einstellungen zu „{{query}}“: {{count}}",
@@ -494,6 +505,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} Minuten später",
         "CHIP_RESTART": "Neustart",
         "CHIP_EXPERIMENTAL": "Experimentell",
+        "WEB_XTREAM_CATCHUP_TITLE": "Catch-up in der Web-Version",
+        "WEB_XTREAM_CATCHUP_HINT": "Vergangene Sendungen aus dem Xtream-Archiv in dieser Browser-Version abspielen. Die Wiedergabe startet nicht bei jedem Anbieter. Die Desktop-App unterstützt Catch-up immer.",
         "UPDATE_UP_TO_DATE": "Aktuell",
         "UPDATE_AVAILABLE_CHIP": "Update verfügbar",
         "UNSAVED_CHANGES_ONE": "1 ungespeicherte Änderung",
@@ -569,6 +582,7 @@
         "EPG_STATUS_FRESH": "Aktuell",
         "EPG_STATUS_STALE": "Aktualisierung nötig",
         "EPG_STATUS_ERROR": "Fehlgeschlagen",
+        "EPG_OLDEST_KEPT": "Ältester behaltener Eintrag: {{date}}",
         "VIDEO_PLAYER_LABEL": "Videoplayer",
         "PLAYER_HTML5": "HTML5-Videoplayer",
         "PLAYER_VIDEOJS": "Video.js-Player",
@@ -664,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Letzte Fenstergröße",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximiert",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Vollbild",
+        "HIDE_WINDOW_CONTROLS": "Fenstersteuerelemente ausblenden",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Blendet die eigenen Titelleisten-Schaltflächen für Menü, Minimieren, Maximieren und Schließen unter Windows und Linux aus. Nützlich bei Tiling-Window-Managern wie Hyprland, Sway oder i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Untertitel standardmäßig ein- oder ausblenden",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Now-Playing-Fußleiste anzeigen",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Zeigt die Statusleiste für externe Player unten im Arbeitsbereich auf dem Desktop an.",
@@ -718,6 +734,7 @@
         "BACKUP_IMPORT_SUMMARY": "Backup-Import abgeschlossen: {{imported}} importiert, {{merged}} zusammengeführt, {{skipped}} übersprungen, {{failed}} fehlgeschlagen.",
         "PLAYLISTS_REMOVED": "Alle Quellen und Quellendaten wurden entfernt.",
         "MPV_PLAYER_PATH_LABEL": "mpv-Pfad",
+        "PLAYER_PATH_PLACEHOLDER": "Automatisch erkannt",
         "MPV_PLAYER_PATH_DESCRIPTION": "Lege den Pfad zu MPV fest. Unter macOS kannst du das MPV-App-Bundle wie /Applications/mpv.app oder den ausführbaren Pfad verwenden.",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA kann unter macOS als MPV-kompatibler Player gestartet werden, verwende dafür aber den ausführbaren Pfad wie /Applications/IINA.app/Contents/MacOS/iina-cli oder /Applications/IINA.app/Contents/MacOS/IINA. IPTVnator-Steuerung, Positionsabfrage und Wiederverwendung der Instanz sind nur für MPV IPC garantiert.",
         "MPV_PLAYER_PATH": "MPV-Player-Pfad",
@@ -727,6 +744,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "MPV-Instanz wiederverwenden",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "Wenn aktiviert, wird dasselbe MPV-Fenster zum Abspielen verschiedener Streams wiederverwendet. Wenn deaktiviert, wird jeder Stream in einem neuen MPV-Fenster geöffnet.",
         "RECORDING_FOLDER_LABEL": "Aufnahmeordner",
+        "RECORDING_FOLDER_PLACEHOLDER": "System-Downloadordner",
         "RECORDING_FOLDER_DESCRIPTION": "Ordner für Live-Stream-Aufnahmen aus Embedded MPV. Leer lassen, um den systemweiten Downloads-Ordner zu verwenden.",
         "RECORDING_FOLDER": "Aufnahmeordner",
         "RECORDING_FOLDER_SELECT": "Aufnahmeordner auswählen",
@@ -932,7 +950,7 @@
             "PART_ACTIVITY": "Wiedergabefortschritt",
             "PART_SEPARATE": "Getrennt",
             "PART_SHARED": "Gemeinsam (Synchronisierung aus)",
-            "HOUSEHOLD_NOTE": "Playlists, Quellen und Einstellungen teilen sich alle.",
+            "HOUSEHOLD_NOTE": "Quellen und Einstellungen teilen sich alle.",
             "KIDS_PARENTAL_NOTE": "Eine PIN für die Kindersicherung wird beim Speichern des ersten Kinderprofils festgelegt, falls dieses Gerät noch keine hat."
         },
         "STORAGE": {
@@ -980,6 +998,48 @@
             "CLEAR_FAILED": "Der Speicherplatz konnte nicht freigegeben werden. Bitte versuche es erneut.",
             "COMPACT_BUSY": "Die Datenbank ist beschäftigt. Versuche es erneut, wenn Importe und Programmführer-Aktualisierungen abgeschlossen sind.",
             "COMPACT_NO_SPACE": "Nicht genug freier Speicherplatz, um die Datenbank zu komprimieren."
+        },
+        "NAV_GROUP_LABS": "Labor",
+        "NAV_LABS": "Experimente",
+        "NAV_EXPLORE": "Erkunden",
+        "LABS": {
+            "TITLE": "Labor",
+            "DESCRIPTION": "Funktionen, die wir noch ausprobieren. Sie bleiben aus, bis du sie einschaltest, und können sich ändern oder wieder verschwinden.",
+            "EXPLORE": "Erkunden",
+            "EXPLORE_DESCRIPTION": "Eine Karte, wie Filme, Serien und Personen zusammenhängen, mit Markierung dessen, was deine Quellen haben. Beginne bei einem beliebigen Titel und folge Darstellern, Regie und ähnlichen Titeln.",
+            "EXPERIMENTAL": "Experimentell",
+            "OPEN_EXPLORE": "Erkunden öffnen",
+            "OPTIONS": "Optionen",
+            "NOTE": "Labor-Einstellungen gelten sofort und bleiben auf diesem Gerät.",
+            "REQUIREMENTS": {
+                "TITLE": "Damit du alles herausholst",
+                "SUMMARY": "{{ready}} von {{total}} bereit",
+                "OPEN": "Einrichten",
+                "REQUIRED": "Erforderlich",
+                "STATUS_OK": "Bereit",
+                "STATUS_PARTIAL": "Teilweise",
+                "STATUS_MISSING": "Nicht eingerichtet",
+                "STATUS_UNAVAILABLE": "Nur in der Desktop-App",
+                "TMDB": "TMDB-Metadaten mit API-Schlüssel",
+                "TMDB_HINT": "Karte, Personen und Suche kommen von TMDB. Schalte TMDB-Metadaten in den Einstellungen ein und trage deinen API-Schlüssel ein.",
+                "NETWORK": "Internetverbindung",
+                "NETWORK_HINT": "TMDB wird über das Internet abgefragt. Bereits geöffnete Karten bleiben im Cache.",
+                "LIBRARY": "Eine Xtream- oder Stalker-Quelle",
+                "LIBRARY_HINT": "Xtream-Kataloge werden in der Desktop-App vollständig abgeglichen. Stalker-Titel werden über deinen Verlauf und deine Favoriten abgeglichen. M3U-Playlists werden noch nicht abgeglichen.",
+                "EPG": "XMLTV-Programm importiert",
+                "EPG_HINT": "Füge in den Einstellungen EPG-Quellen hinzu und aktualisiere sie, um zu sehen, was in den nächsten 48 Stunden läuft.",
+                "HISTORY": "Wiedergabeverlauf",
+                "HISTORY_HINT": "Gesehene Filme und Serien werden zu Startpunkten auf dem Startbildschirm von Erkunden."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Erkunden",
+            "DESCRIPTION": "Optionen für die Erkunden-Karte. Sie gelten sofort.",
+            "MAX_LINKS": "Verbindungen auf der Karte",
+            "MAX_LINKS_DESCRIPTION": "Wie viele Personen und Titel den Titel in der Mitte umgeben.",
+            "LINKS_COUNT": "{{count}} Verbindungen",
+            "AVAILABLE_ONLY": "Nur Titel, die ich habe",
+            "AVAILABLE_ONLY_DESCRIPTION": "Filme und Serien ausblenden, die keine deiner Quellen hat. Personen bleiben immer auf der Karte."
         }
     },
     "SERVER_STORAGE": {
@@ -1304,6 +1364,9 @@
         "MAP_EPG": "EPG-Kanal zuordnen",
         "FAVORITES_UPDATED": "Favoriten wurden aktualisiert!",
         "SELECT_CHANNEL_PLAYBACK": "Bitte wählen Sie einen Sender aus, um die Wiedergabe zu starten",
+        "COUNT_OF_TOTAL": "{{shown}} von {{total}}",
+        "NO_MATCHES_FOR": "Keine Sender für „{{term}}“",
+        "NO_MATCHES_HINT": "Prüfe die Schreibweise oder lösche die Suche, um alle Sender hier zu sehen.",
         "SORT_BY": "Sortieren nach",
         "SORT_CHANNELS": "Sender sortieren",
         "SORT_SERVER_ORDER": "Serverreihenfolge",
@@ -1477,6 +1540,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Wiedergabe nicht verfügbar – dieser Anbieter stellt kein Archiv bereit.",
             "CATCHUP_FAILED": "Archivwiedergabe für diese Sendung konnte nicht gestartet werden",
             "SCHEDULE_ONLY_NOTICE": "Nur Programm. Dieser Anbieter stellt den Programmverlauf bereit, aber kein Catchup – vergangene Sendungen können nicht abgespielt werden.",
+            "WEB_CATCHUP_OFF_NOTICE": "Catch-up ist in der Web-Version aus. Dieser Sender hat ein Archiv: Du kannst Catch-up experimentell unter Einstellungen → EPG einschalten.",
             "EMPTY_DAY_TITLE": "Kein Programm für diesen Tag",
             "EMPTY_DAY_DESCRIPTION": "Das Programm für den ausgewählten Tag ist noch nicht eingetroffen. Für andere Tage sind Daten vorhanden.",
             "JUMP_TODAY": "Zu heute springen",
@@ -1504,7 +1568,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG-Kanal zuordnen",
         "SUBTITLE": "EPG-Kanal für \"{{channelName}}\" manuell auswählen",
-        "SEARCH_PLACEHOLDER": "EPG-Kanäle durchsuchen...",
+        "SEARCH_LABEL": "EPG-Kanäle durchsuchen",
         "CURRENT_MAPPING": "Aktuelle Zuordnung",
         "NO_MAPPING": "Keine EPG-Zuordnung festgelegt",
         "SAVE": "Zuordnung speichern",
@@ -1582,6 +1646,7 @@
         "ACTOR_NO_RESULTS": "Für diesen Filter wurde nichts gefunden",
         "ACTOR_IN_LIBRARY": "In Ihrer Bibliothek",
         "ACTOR_SEARCH_IN_PORTAL": "In dieser Quelle suchen",
+        "ACTOR_SEARCH_EVERYWHERE": "In allen Quellen suchen",
         "ACTOR_BORN": "Geboren",
         "ACTOR_DIED": "Gestorben",
         "DISCOVER_TITLE": "Entdecken",
@@ -1718,6 +1783,16 @@
         "BROWSE_ALL_MOVIES": "Alle Filme durchsuchen",
         "BROWSE_ALL_SERIES": "Alle Serien durchsuchen",
         "BROWSE_ALL_LIVE": "Gesamtes Live-TV durchsuchen",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Neue Folgen · {{when}}",
+            "NEW_SERIES": "Neue Serie · {{when}}",
+            "EMPTY_TITLE": "Noch nichts Neues",
+            "EMPTY_DESCRIPTION": "Neue Filme, Serien und Sender dieser Quelle erscheinen hier, sobald der Anbieter sie hinzufügt.",
+            "SUBTITLE": "Letzte {{days}} Tage",
+            "UPDATED_TODAY": "Katalog heute um {{time}} aktualisiert",
+            "UPDATED_YESTERDAY": "Katalog gestern um {{time}} aktualisiert",
+            "UPDATED": "Katalog aktualisiert: {{when}}"
+        },
         "VIEW_IN_PORTAL": "In der Quelle anzeigen",
         "VIEW_IN_PORTAL_TOOLTIP": "In {{name}} öffnen",
         "STATUS_NOTICE": {
@@ -1782,6 +1857,34 @@
             "HOME": "Startseite",
             "DELETE": "Löschen"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Kein Signal",
+                "TITLE": "{{name}} antwortet nicht",
+                "DESCRIPTION": "Die Quelle hat nicht geantwortet. Sie ist vielleicht kurz offline oder die Serveradresse hat sich geändert. IPTVnator versucht es im Hintergrund weiter."
+            },
+            "OFF_AIR": {
+                "PLATE": "Sendepause",
+                "TITLE": "Dein Abo bei {{name}} ist abgelaufen",
+                "DESCRIPTION": "Laut Anbieter ist dieses Konto abgelaufen. Verlängere es dort und prüfe dann erneut. Wenn du neue Zugangsdaten bekommen hast, aktualisiere die Anmeldung."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Verschlüsselt",
+                "TITLE": "{{name}} hat die Anmeldung abgelehnt",
+                "DESCRIPTION": "Der Anbieter hat dieses Konto deaktiviert oder Benutzername bzw. Passwort stimmen nicht mehr. Prüfe die Anmeldung oder frag den Anbieter, ob das Konto aktiv ist."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Störung",
+                "TITLE": "{{name}} hat einen Fehler gemeldet",
+                "DESCRIPTION": "Die Quelle hat geantwortet, aber nicht mit einem Katalog, den IPTVnator lesen kann. Versuch es erneut. Wenn das wieder passiert, prüfe die Quelleneinstellungen."
+            },
+            "UPDATE_LOGIN": "Anmeldung aktualisieren",
+            "CHECK_AGAIN": "Erneut prüfen",
+            "SWITCH_SOURCE": "Quelle wechseln",
+            "MORE": "Weitere Aktionen",
+            "NEXT_TRY": "Nächster Versuch in {{time}}",
+            "EXPIRED_ON": "Abgelaufen am {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Keine Ergebnisse gefunden",
             "NO_SEARCH_RESULTS": "Nichts gefunden. Versuche, deine Suche zu ändern."
@@ -1792,6 +1895,9 @@
             "INITIAL_TITLE": "Inhalte durchsuchen",
             "INITIAL_DESCRIPTION": "Geben Sie mindestens 3 Zeichen ein, um in Live-TV, Filmen und Serien zu suchen.",
             "RESULTS_FOUND": "{{count}} Ergebnisse gefunden",
+            "RESULTS_FOUND_ONE": "1 Ergebnis gefunden",
+            "WIDEN_ALL_TYPES": "In Live-TV, Filmen und Serien suchen",
+            "WIDEN_HIDDEN": "Ausgeblendete Kategorien einbeziehen",
             "NO_RESULTS_FOR": "Keine Ergebnisse für \"{{term}}\" gefunden",
             "GROUP_BY_PLAYLIST": "Ergebnisse nach Quelle gruppieren",
             "VISIBLE_CATEGORIES_ONLY": "Nur sichtbare Kategorien",
@@ -1913,7 +2019,6 @@
             "TRAILER_UNMUTE": "Trailer-Ton einschalten",
             "PROGRESS_RESET": "Fortschritt zurückgesetzt",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Aus „Weiterschauen“ ausgeblendet",
-            "AGE_RATING_UNKNOWN": "Alter: keine Angaben",
             "AGE_RATING_PROVIDER": "Anbieter",
             "AGE_RATING_DESCRIPTION": "Altersfreigabe: {{rating}}. Quelle: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Keine Freigabe für {{country}}; angezeigt wird {{fallback}}.",
@@ -2277,6 +2382,10 @@
             "HERO_PLAY": "Diashow abspielen"
         },
         "SHELL": {
+            "RAIL_LABEL": "App-Seitenleiste",
+            "RAIL_MAIN_NAVIGATION": "Hauptnavigation",
+            "RAIL_SOURCE_SECTIONS": "Bereiche der Quelle",
+            "RAIL_SOURCE_TOOLS": "Werkzeuge der Quelle",
             "RAIL_DASHBOARD": "Dashboard",
             "RAIL_SOURCES": "Quellen",
             "RAIL_GLOBAL_FAVORITES": "Favoriten",
@@ -2368,6 +2477,26 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}} importiert: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Synchronisierung stoppen",
             "XTREAM_IMPORT_CANCELLING": "Synchronisierung wird gestoppt...",
+            "CATALOG_SYNC_TITLE": "Katalog wird synchronisiert",
+            "CATALOG_SYNC_STATUS": "Fertige Bereiche sind schon geöffnet. Der Rest lädt im Hintergrund.",
+            "CATALOG_SYNC_ARIA": "Katalogsynchronisierung: {{percent}} %",
+            "CATALOG_SYNC_QUEUED": "In Warteschlange",
+            "CATALOG_SYNC_DONE": "Fertig",
+            "CATALOG_SYNC_LOADING": "Wird geladen…",
+            "CATALOG_SYNC_COUNT": "{{current}} von {{total}}",
+            "CATALOG_SYNC_BUTTON": "Katalog-Synchronisierung",
+            "CATALOG_SYNC_UPDATED": "Synchronisiert: {{time}}",
+            "CATALOG_SYNC_SAVED": "Gespeichert",
+            "CATALOG_SYNC_STATUS_REFRESH": "Die Bereiche öffnen sich wieder, sobald die Synchronisierung fertig ist. Favoriten und Verlauf werden zuletzt wiederhergestellt.",
+            "CATALOG_SYNC_LOCAL_OFF": "Filme und Serien werden aus dem Netzwerk geladen. Es wird keine lokale Kopie gespeichert.",
+            "CATALOG_SYNC_LOCAL_START": "Lokale Kopie speichern",
+            "CATALOG_SYNC_LOCAL_STATUS": "Wird langsam und Seite für Seite gespeichert, damit das Portal nicht überlastet wird. Sie können weiter stöbern.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "Angehalten. „Fortsetzen“ macht dort weiter, wo es aufgehört hat.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "Das Portal hat weitere Anfragen abgelehnt, daher wurde die Kopie angehalten. Versuchen Sie es später erneut.",
+            "CATALOG_SYNC_LOCAL_FAILED": "Eine Seite konnte nicht geladen werden. Versuchen Sie es später erneut.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "Fortsetzen",
+            "CATALOG_SYNC_LOCAL_REMOVE": "Lokale Kopie entfernen",
+            "CATALOG_SYNC_LOCAL_WAITING": "Wartet, bis eine andere Quelle fertig ist.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Alle Quellen durchsuchen",
                 "GLOBAL_SEARCH_DESCRIPTION": "Globale Suche öffnen",
@@ -2422,7 +2551,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favoriten, Wiedergabeverlauf, ausgeblendete Kategorien und Wiedergabefortschritt werden für die Wiederherstellung nach der Synchronisierung vorbereitet.",
             "XTREAM_REFRESH_PROGRESS": "Lokale Einträge verarbeitet: {{current}} / {{total}}",
             "RAIL_RADIO": "Live-Radio",
-            "MORE_ACTIONS": "Weitere Aktionen"
+            "MORE_ACTIONS": "Weitere Aktionen",
+            "RAIL_EXPLORE": "Erkunden"
         },
         "SOURCES": {
             "TITLE": "Quellen",
@@ -2538,10 +2668,17 @@
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, um Favoriten aus Live-Kanälen, Filmen und Serien zu sammeln.",
             "NO_ITEMS_TITLE": "Noch keine Favoriten",
             "NO_ITEMS_BODY": "Tippe bei einem Kanal, Film oder einer Serie auf das Herzsymbol, um ihn bzw. sie hier zu speichern.",
-            "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Playlist",
-            "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists enthalten vielleicht welche. Wechsle zu „Alle Playlists“, um sie zu sehen.",
+            "PLAYLIST_EMPTY_TITLE": "Keine Favoriten in dieser Quelle",
+            "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen enthalten vielleicht welche. Wechsle zu „Alle Quellen“, um sie zu sehen.",
             "UNKNOWN_CHANNEL": "Unbekannt",
-            "ITEM_ACTIONS": "Weitere Aktionen für {{name}}"
+            "ITEM_ACTIONS": "Weitere Aktionen für {{name}}",
+            "EXPORT_M3U": "Als M3U-Playlist exportieren",
+            "EXPORT_FILE_TYPE": "M3U-Playlist",
+            "EXPORT_FILE_NAME": "Favoriten",
+            "EXPORT_DONE": "Exportierte Sender: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Exportierte Sender: {{count}}. Ausgelassen: {{skipped}} (Stalker-Links laufen ab und lassen sich nicht speichern).",
+            "EXPORT_NOTHING": "Nichts zu exportieren. Stalker-Links laufen ab und lassen sich nicht in einer Datei speichern.",
+            "EXPORT_FAILED": "Favoriten konnten nicht exportiert werden."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Angesehen",
@@ -2552,8 +2689,8 @@
             "NO_PLAYLISTS_BODY": "Füge eine Quelle hinzu, und dein Wiedergabeverlauf erscheint hier.",
             "NO_ITEMS_TITLE": "Noch nichts angesehen",
             "NO_ITEMS_BODY": "Beginne, etwas aus deiner Bibliothek anzusehen, dann erscheint es hier.",
-            "PLAYLIST_EMPTY_TITLE": "In dieser Playlist wurde noch nichts angesehen",
-            "PLAYLIST_EMPTY_BODY": "Deine anderen Playlists haben vielleicht einen Verlauf. Wechsle zu „Alle Playlists“, um ihn zu sehen."
+            "PLAYLIST_EMPTY_TITLE": "In dieser Quelle wurde noch nichts angesehen",
+            "PLAYLIST_EMPTY_BODY": "Deine anderen Quellen haben vielleicht einen Verlauf. Wechsle zu „Alle Quellen“, um ihn zu sehen."
         },
         "SWITCHER": {
             "SEARCH": "Quelle suchen…",
@@ -3059,6 +3196,78 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Profil wechseln",
             "MANAGE": "Profile verwalten"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Erkunden",
+        "LAB": "Labor",
+        "TRAIL": "Dein Weg",
+        "MAP_LABEL": "Verbindungen von {{title}}",
+        "TMDB_OFF": "TMDB einschalten, um zu erkunden",
+        "TMDB_OFF_DESCRIPTION": "Erkunden holt Darsteller, Regie und ähnliche Titel von TMDB.",
+        "OPEN_TMDB_SETTINGS": "TMDB-Einstellungen öffnen",
+        "ERROR": "Verbindungen konnten nicht geladen werden",
+        "ERROR_DESCRIPTION": "TMDB hat nicht geantwortet. Prüfe die Verbindung und versuche es erneut.",
+        "NOT_FOUND": "Hier gibt es nichts zu erkunden",
+        "NOT_FOUND_DESCRIPTION": "TMDB hat keinen Eintrag für diesen Titel, daher gibt es keine Verbindungen.",
+        "START_TITLE": "Wo anfangen",
+        "START_DESCRIPTION": "Suche einen Titel oder eine Person, mach bei etwas weiter, das du gesehen hast, oder beginne bei den Trends dieser Woche.",
+        "PERSON_AVAILABLE": "{{count}} dieser Titel sind in deinen Quellen",
+        "IN_SOURCE": "Vorhanden in {{source}}",
+        "OPEN": "Öffnen",
+        "NOT_IN_SOURCES": "Nicht in deinen Quellen",
+        "OPEN_IN": "{{title}} in {{source}} öffnen",
+        "TMDB_CREDIT": "Verbindungen von TMDB.",
+        "MENU_ACTION": "Verbindungen erkunden",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serie",
+            "PERSON": "Persönlichkeit"
+        },
+        "RELATION": {
+            "CAST": "Besetzung",
+            "DIRECTOR": "Regie",
+            "CREATOR": "Erschaffen von",
+            "SIMILAR": "Ähnlich",
+            "ACTED_IN": "Bekannt aus",
+            "DIRECTED": "Regie geführt"
+        },
+        "ON_AIR": {
+            "TITLE": "Im TV",
+            "RELATED": "Bald im TV aus dieser Karte",
+            "NOW_UNTIL": "Jetzt · bis {{time}}",
+            "TODAY_AT": "Heute {{time}}",
+            "TOMORROW_AT": "Morgen {{time}}",
+            "DAY_AT": "{{day}}, {{time}}",
+            "WATCH": "Ansehen",
+            "WATCH_ON": "{{title}} auf {{channel}} ansehen",
+            "BADGE_LIVE": "Jetzt im TV",
+            "BADGE_SOON": "Bald im TV"
+        },
+        "HOME": "Start",
+        "SEARCH": {
+            "LABEL": "Filme, Serien und Personen suchen",
+            "PLACEHOLDER": "Titel oder Person finden"
+        },
+        "START": {
+            "HISTORY": "Weil du das gesehen hast",
+            "HISTORY_EMPTY": "Filme und Serien, die du ansiehst, erscheinen hier als Startpunkte.",
+            "SETUP": "Erkunden kann mehr.",
+            "SETUP_DESCRIPTION": "Noch nicht eingerichtet: {{count}}.",
+            "SETUP_ACTION": "Ansehen, was fehlt"
+        },
+        "FILTER": {
+            "LABEL": "Filter",
+            "LIBRARY": "In meiner Bibliothek",
+            "ON_AIR": "Im TV",
+            "PEOPLE": "Personen",
+            "EMPTY": "Nichts passt zu diesen Filtern",
+            "RESET": "Alle anzeigen"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografie",
+            "IN_LIBRARY": "In deiner Bibliothek",
+            "CHECKING": "Bibliothek wird abgeglichen…"
         }
     }
 }

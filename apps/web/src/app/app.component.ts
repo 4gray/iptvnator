@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
+import { watchState } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -35,8 +36,8 @@ import {
     Theme,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
-import { AppDateLocaleService } from './app-date-locales';
-import { SettingsService } from './services/settings.service';
+import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
 import { PlaybackKeepAwakeService } from './services/playback-keep-awake.service';
 import { PlaylistOpenRequestService } from './services/playlist-open-request.service';
@@ -78,8 +79,11 @@ const logger = createLogger('App');
 })
 export class AppComponent implements OnInit {
     readonly routeReady = signal(false);
-    get usesCustomWindowControls() {
-        return this.runtime.usesCustomWindowControls;
+    get mountWindowControls() {
+        return (
+            this.runtime.usesCustomWindowControls &&
+            !this.settingsStore.hideWindowControls?.()
+        );
     }
     private actions$ = inject(Actions);
     private readonly dateLocales = inject(AppDateLocaleService);
@@ -112,12 +116,6 @@ export class AppComponent implements OnInit {
             this.runtime.isElectron
         );
 
-        // Body-level class (like 'dark-theme') so layout adjustments also
-        // reach content rendered outside app-root, e.g. cdk-overlay content.
-        if (this.runtime.usesCustomWindowControls) {
-            document.body.classList.add('frameless-platform');
-        }
-
         // Playlist files the OS asked us to open (command line argument, file
         // association, macOS `open-file`) are resolved in the main process and
         // queued there until the renderer subscribes. Start listening as early
@@ -137,6 +135,18 @@ export class AppComponent implements OnInit {
             const size = this.settingsStore.coverSize?.() ?? 'medium';
             document.documentElement.dataset.coverSize = size;
         });
+
+        // Mount with the first render, but keep the strip and its space hidden
+        // until the read settles. Updating the body synchronously avoids a
+        // second Angular render for the default (visible) preference.
+        if (this.runtime.usesCustomWindowControls) {
+            watchState(this.settingsStore, () => {
+                document.body.classList.toggle(
+                    'frameless-platform',
+                    this.settingsStore.showWindowControls()
+                );
+            });
+        }
 
         if (this.runtime.isElectron) {
             document.addEventListener('keydown', (event) => {

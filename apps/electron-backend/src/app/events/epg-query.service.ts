@@ -17,6 +17,7 @@ import {
     EpgChannelMetadata,
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
+import type { ElectronBridgeEpgChannelListResult } from '@iptvnator/shared/interfaces';
 import type { AppDatabase } from '../database/database.types';
 import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
@@ -364,10 +365,7 @@ export class EpgQueryService {
         }
     }
 
-    async getAllChannels(): Promise<{
-        channels: Array<{ id: string; displayName: string }>;
-        programs: never[];
-    }> {
+    async getAllChannels(): Promise<ElectronBridgeEpgChannelListResult> {
         try {
             const db = await this.getDb();
             const channels = await db

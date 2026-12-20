@@ -1,5 +1,6 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { isPortalAccountPlaylist } from '@iptvnator/shared/interfaces';
+import { favoriteIcon } from '@iptvnator/ui/components/app-icons';
 import {
     buildCollectionViewState,
     COLLECTION_VIEW_STATE_KEY,
@@ -109,6 +110,54 @@ export function buildDashboardContinueWatchingActions(options: {
         destructive: true,
         separatorBefore: actions.length > 0,
     });
+
+    return actions;
+}
+
+export type DashboardRecentLiveActionId =
+    | 'open-in-source'
+    | 'toggle-favorite'
+    | 'remove-from-history';
+
+/**
+ * ⋮ / right-click menu for "Recently watched live TV" cards. The card itself
+ * plays the channel inside its source's history; the menu adds the way to
+ * its place in the source, the favorite toggle, and, set apart, the same
+ * destructive "Remove from history" Continue Watching cards end with.
+ * `openInSourceName` is null when the channel cannot be located in its
+ * source (Stalker radio, rows without an id); the entry is left out then.
+ */
+export function buildDashboardRecentLiveActions(options: {
+    openInSourceName: string | null;
+    isFavorite: boolean;
+}): DashboardRailAction[] {
+    const actions: DashboardRailAction[] = [];
+
+    if (options.openInSourceName !== null) {
+        actions.push({
+            id: 'open-in-source',
+            icon: 'open_in_new',
+            labelKey: 'PORTALS.VIEW_IN_PORTAL_TOOLTIP',
+            labelParams: { name: options.openInSourceName },
+        });
+    }
+
+    actions.push(
+        {
+            id: 'toggle-favorite',
+            icon: favoriteIcon(options.isFavorite),
+            labelKey: options.isFavorite
+                ? 'CHANNELS.REMOVE_FAVORITE'
+                : 'CHANNELS.ADD_FAVORITE',
+        },
+        {
+            id: 'remove-from-history',
+            icon: 'delete',
+            labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
+            destructive: true,
+            separatorBefore: true,
+        }
+    );
 
     return actions;
 }

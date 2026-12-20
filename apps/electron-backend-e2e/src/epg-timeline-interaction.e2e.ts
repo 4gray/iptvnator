@@ -578,7 +578,7 @@ test('@epg @xtream @electron reaches programmes beyond the rendered range with T
                     )
                 )
                 .toBe(true);
-            await nowBlock.focus();
+            await nowBlock.locator('.epg-timeline__block-main').focus();
             const reached = new Set<string>();
             for (let press = 0; press < 400 && reached.size < 10; press++) {
                 await app.mainWindow.keyboard.press(key);

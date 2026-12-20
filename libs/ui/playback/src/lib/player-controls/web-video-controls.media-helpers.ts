@@ -13,6 +13,19 @@ export interface WebVideoMetadataOptions {
      * `video.duration`.
      */
     getDuration?: () => number;
+    /**
+     * Optional engine-owned timeline that replaces the element's clock and
+     * seeking, e.g. an MPEG-TS archive that reopens its stream to seek
+     * (`ArchiveSeekSource`). `null` while the engine has none.
+     */
+    getTimeline?: () => WebVideoTimeline | null;
+}
+
+/** Position, length and seeking on a timeline the engine owns. */
+export interface WebVideoTimeline {
+    position(): number;
+    duration(): number;
+    seekTo(seconds: number): void;
 }
 
 export const WEB_VIDEO_EVENTS = [
@@ -65,6 +78,46 @@ export function applyVideoCurrentTime(
     } catch {
         // Some media implementations reject writes while changing source.
     }
+}
+
+/** The playback position, on the engine's timeline when it owns one. */
+export function readVideoPosition(
+    video: HTMLVideoElement,
+    options: WebVideoMetadataOptions
+): number {
+    const position =
+        options.getTimeline?.()?.position() ?? video.currentTime ?? 0;
+    return Math.max(0, position);
+}
+
+/** Whether seeking is possible now; an engine timeline seeks anywhere. */
+export function canSeekVideo(
+    video: HTMLVideoElement,
+    options: WebVideoMetadataOptions,
+    isLive: boolean,
+    duration: number | null
+): boolean {
+    if (isLive || (duration ?? 0) <= 0) return false;
+    return !!options.getTimeline?.() || hasSeekableRange(video);
+}
+
+/** Seeks on the engine's timeline when it owns one, else on the element. */
+export function seekVideoTo(
+    video: HTMLVideoElement | null,
+    options: WebVideoMetadataOptions,
+    seconds: number
+): void {
+    const timeline = options.getTimeline?.();
+    if (!timeline) {
+        applyVideoCurrentTime(video, seconds, () =>
+            readVideoDuration(video, options)
+        );
+        return;
+    }
+    if (!Number.isFinite(seconds)) return;
+    const duration = timeline.duration();
+    const upperBound = Number.isFinite(duration) ? duration : seconds;
+    timeline.seekTo(Math.max(0, Math.min(seconds, upperBound)));
 }
 
 export function applyVideoVolume(
@@ -133,7 +186,7 @@ export function normalizeVideoDuration(
     return duration;
 }
 
-export function hasSeekableRange(video: HTMLVideoElement | null): boolean {
+function hasSeekableRange(video: HTMLVideoElement | null): boolean {
     try {
         return (video?.seekable?.length ?? 0) > 0;
     } catch {
@@ -152,6 +205,10 @@ export function readVideoDuration(
     video: HTMLVideoElement | null,
     options: WebVideoMetadataOptions
 ): number {
+    const timeline = options.getTimeline?.();
+    if (timeline) {
+        return timeline.duration();
+    }
     if (options.getDuration) {
         const duration = options.getDuration();
         if (!Number.isNaN(duration)) {

@@ -1601,7 +1601,7 @@ list:
   (colliding `track item.id` → NG0955). The `isCurrentRequest` guard is scoped
   the same way.
 - Integration: the `getContentResource` loader in
-  `with-stalker-content.feature.ts` serves ITV categories from the cache when
+  `with-stalker-content.page.ts` serves ITV categories from the cache when
   ready (local `tv_genre_id` filtering via `filterItvChannelsByGenre`,
   `hasMoreChannels=false`), and otherwise runs the legacy paged fetch while
   `ensureLoaded()` fills the cache in the background; the resource re-fires
@@ -1682,6 +1682,42 @@ list:
 - The stalker-mock-server implements `get_all_channels` and provides the
   `legacy-pagination` scenario MAC (`00:1A:79:00:00:06`) to exercise the
   crawl fallback.
+
+## Local Catalog Copy (experimental)
+
+Opt-in and Electron only, behind the `stalkerLocalCatalog` setting (General,
+"Local copy of Stalker catalogs", off by default). Browsing and playback stay
+on the network; the copy exists so later work can search, sort and build
+library features over a whole catalog instead of one server page.
+
+- **Storage.** `stalker_catalog_items` (one row per movie or series with the
+  portal's own row as JSON) and `stalker_catalog_state` (crawl position per
+  content type), created in `libs/shared/database/src/lib/stalker-catalog-table.ts`.
+  Both follow the playlist through `ON DELETE CASCADE`. A source with no
+  state rows has no local copy; that is the per-source opt-in. Worker
+  operations: `DB_GET_STALKER_CATALOG_STATE`, `DB_SAVE_STALKER_CATALOG_PAGE`,
+  `DB_CLEAR_STALKER_CATALOG`. A page and the position after it are written in
+  one transaction.
+- **Crawl.** `crawlStalkerCatalog` (`stalker-catalog-crawl.ts`) reads ONE page
+  at a time with a pause and jitter between requests, retries a page once, and
+  stops at once on an authorization failure or HTTP 429. Parallel paging is a
+  known way to get a MAC rate-limited or banned, so do not raise the
+  concurrency. `StalkerCatalogSyncService` runs it for one source at a time
+  (movies, then series) through `executeStalkerRequest`, and resumes a crawl
+  the app's exit interrupted when the source is opened again. A refused,
+  failed or stopped crawl parks every content type and waits for the user to
+  continue it. The crawl honours a completed portal repair but never starts
+  one (a repair probes the portal); the session's single re-handshake for an
+  expired token stays. Switching the setting off stops every crawl and keeps
+  the stored copies.
+- **Passes.** `run` numbers a full pass. Refreshing a finished copy starts the
+  next pass from page 1; titles that pass does not meet are deleted only when
+  it completes, so an interrupted refresh never shrinks the copy.
+- **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
+  state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
+  crawl code lazily and only for a routed Stalker source with the setting on.
+- **Not yet.** Nothing reads the copy, playback does not pause the crawl, and
+  there is no scheduled refresh.
 
 ## VOD/Series Modes
 
@@ -2151,7 +2187,7 @@ See full backend and web-remote flow in [Remote Control Architecture](./remote-c
 Stalker ITV now splits EPG usage:
 
 - active channel panel: bulk `get_epg_info` cached once per playlist and rendered
-  through the shared EPG panel (`app-epg-timeline`, or `app-epg-list-view` in list mode)
+  through the shared EPG panel (`app-live-epg-panel`: the timeline, or the list view in list mode)
 - channel row preview: once ITV channels render, a post-reset effect eagerly
   starts the de-duplicated bulk `get_epg_info` load; rows issue no per-row
   request and derive previews from that cache

@@ -112,6 +112,18 @@ if (materialFocus) {
     await key('Enter');
     check(await materialInput.isChecked() === checked, 'another OK restores its original state');
 }
+// The footer sits right under the scrolling body: Down visits the controls scrolled past its
+// edge before Cancel, which is nearer the middle of a full-width field. Each field is focused
+// from the top of the body, so it scrolls in at the bottom edge with the next control clipped.
+const dialogBody = materialDialog.locator('mat-dialog-content');
+const focusFromTop = async (selector) => {
+    await dialogBody.evaluate((body) => { body.scrollTop = 0; });
+    await materialDialog.locator(selector).focus();
+};
+await focusFromTop('#serialNumber');
+check(/mdc-checkbox__native-control/.test(await key('ArrowDown')), 'Down from the serial number reaches the checkbox below it, not the footer');
+await focusFromTop('#signature2');
+check(/#username\b/.test(await key('ArrowDown')), 'Down from the last device field enters the credentials row before the footer');
 await key('Escape');
 await expect(materialDialog).toBeHidden();
 
@@ -143,14 +155,18 @@ check(await page.evaluate(() => /Xtream/i.test((document.querySelector('.apd-met
 const fields = [
     [/title|titre/i, 'Mock portal'],
     [/server|serveur|url/i, PROVIDER],
-    [/username|utilisateur/i, 'user'],
-    [/password|mot de passe/i, 'pass'],
 ];
 for (const [re, value] of fields) {
     const field = await reach(new RegExp('^input.*' + re.source, 'i'), ['ArrowDown'], 12);
     expect(field, `D-pad reaches the ${re.source} field`).toBeTruthy();
     await page.keyboard.type(value, { delay: 5 });
 }
+// Username and Password share a row under the full-width Server URL: one Down enters
+// the row at Username (not at the narrower Password), one Right moves on to Password.
+check(/^input#username/i.test(await key('ArrowDown')), 'one Down from Server URL lands on Username');
+await page.keyboard.type('user', { delay: 5 });
+check(/^input#password/i.test(await key('ArrowRight')), 'one Right from Username lands on Password');
+await page.keyboard.type('pass', { delay: 5 });
 await snap('form-filled');
 // Arrows reach the page only while the caret can still move: Left at the end of the
 // typed value is the browser's, Left at the start is the D-pad's (the layer stops it).

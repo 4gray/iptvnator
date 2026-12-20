@@ -343,6 +343,15 @@ export class SearchResultsComponent implements AfterViewInit {
         }
     }
 
+    /** The empty state's way out: search the types switched off as well. */
+    searchAllTypes(): void {
+        const off = this.filterConfig.filter(({ key }) => !this.filters()[key]);
+        for (const { key } of off.slice(1)) {
+            this.xtreamStore.updateSearchFilter(key, true);
+        }
+        if (off[0]) this.updateFilter(off[0].key, true);
+    }
+
     /**
      * Clear only the results, not the search term/filters
      */

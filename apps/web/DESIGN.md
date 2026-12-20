@@ -159,6 +159,12 @@ components:
     backgroundColor: "{colors.widget-graphite}"
     textColor: "{colors.heading-mist}"
     rounded: "{rounded.lg}"
+  # app-field: the chosen text field; other forms are migrating from input-outlined.
+  input-compact:
+    textColor: "{colors.heading-mist}"
+    rounded: "{rounded.lg}"
+    padding: "0 10px"
+    height: "36px"
   menu-panel:
     backgroundColor: "{colors.widget-graphite}"
     rounded: "{rounded.lg}"
@@ -247,6 +253,8 @@ Don't:
 - Don't use outlined buttons, circular icon buttons, Material ripples or a
 - Don't reuse a dark translucent fill unchanged in a light theme, or write
 - Don't add illustrations, glows or gradients to empty and error states,
+  except the source signal screen (a source that fails) and the standby
+  screen (the first-run welcome; both in the UI guidelines).
 - Don't shrink fonts to fit cramped rails; shorten the label.
 - Don't round a scroller or clip an ancestor of composited effects; don't
 - Don't theme video or its overlays with app tokens, or apply

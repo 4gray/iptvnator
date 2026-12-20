@@ -1,5 +1,6 @@
 export * from './lib/xtream-content-selection/xtream-content-selection.component';
 export * from './lib/import-progress/import-progress.component';
+export * from './lib/catalog-sync-indicator/catalog-sync-indicator.component';
 export * from './lib/channel-list-container/channel-list-container.component';
 export * from './lib/channel-list-container/channel-context-menu/channel-context-menu.component';
 export * from './lib/channel-list-container/channel-context-menu/m3u-favorite-folder-menu';
@@ -50,6 +51,7 @@ export * from './lib/menu-item-radio/menu-item-radio.directive';
 export * from './lib/detail-ui/cast-crew.util';
 export * from './lib/detail-ui/cast-crew-row.component';
 export * from './lib/detail-ui/detail-credits.component';
+export * from './lib/detail-ui/explore-menu-entry';
 export * from './lib/detail-ui/detail-icon-button.component';
 export * from './lib/detail-ui/detail-action-button.component';
 export * from './lib/detail-ui/detail-rail.component';

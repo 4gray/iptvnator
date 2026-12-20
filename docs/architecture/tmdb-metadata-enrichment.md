@@ -89,7 +89,7 @@ Angular retains its default 80-credit limit while TV requests the complete list.
 accepts runtime/cache interfaces and a sanitized failure callback. A bounded
 `TmdbMemoryCache` serves the TV runtime. Pure helper tests live with this core.
 
-The Angular service layer remains in `libs/services/src/lib/tmdb/`:
+The Angular service layer remains in `libs/shared/tmdb-runtime/src/lib/`:
 `TmdbApiService`, `TmdbIdResolverService` and `TmdbEnrichmentService` wrap the
 shared classes with dependency injection; old helper paths explicitly re-export
 the shared public API. Desktop SQLite/PWA cache, runtime settings, provider
@@ -155,7 +155,7 @@ rows, since a bump makes them unreachable rather than deleting them.
 Age classification runtime helpers use the public secondary entries
 `@iptvnator/shared/interfaces/age-rating`, `@iptvnator/shared/tmdb/certifications`
 and `@iptvnator/services/age-rating`, rather than adding their code to eager
-barrels. Pure provider merges are exposed by `@iptvnator/services/tmdb-merge`.
+barrels. Pure provider merges are exposed by `@iptvnator/shared/tmdb-runtime/merge`.
 The eager Xtream/Stalker data layer loads those merges through
 `loadTmdbMergers` only after a details lookup, and repeats its selection guard
 after the asynchronous module load. A module-load failure leaves provider
@@ -289,7 +289,7 @@ are local to this installation/browser origin, outside the TMDB
 cache and playlist backup format. Clearing the metadata cache leaves them intact.
 Storage failures leave the dialog open and do not change the visible selection.
 
-The choice service is a lazy public entry point, `@iptvnator/services/tmdb-match`;
+The choice service is a lazy public entry point, `@iptvnator/shared/tmdb-runtime/match`;
 the main services barrel exports its types only. `TmdbEnrichmentService.getMatches()`
 loads it for an item-scoped detail request, keeping saved-choice storage off the
 initial renderer graph. Generic automatic queries do not load it. Selection
@@ -367,8 +367,8 @@ The initial provider adapter recognizes Xtream movie `mpaa_rating` values G,
 PG, PG-13, R and NC-17 as US classifications, and numeric `age` labels in the
 range 0–21 without inventing a country. Bare provider zero is ambiguous and
 omitted; explicit `0+` is retained. Official TMDB `0` remains valid. Blank,
-N/A, NR and Unrated do not mean unrestricted. Missing or failed metadata shows
-“Age: no data”; Play remains available. Tooltip and accessible text explain
+N/A, NR and Unrated do not mean unrestricted. Missing or failed metadata hides
+the chip; Play remains available. Tooltip and accessible text explain
 the source and foreign-country fallback. This is descriptive metadata, not
 an age gate or a promise that content is suitable for children.
 

@@ -30,6 +30,8 @@ import { WorkspaceShellServerBannerComponent } from './components/workspace-shel
 import { LayoutSlideDirective } from './layout-slide.directive';
 import { TrafficLightsClearanceDirective } from './traffic-lights-clearance.directive';
 import { WorkspaceShellFacade } from './services/workspace-shell.facade';
+import { WorkspaceShellCatalogSyncService } from './services/workspace-shell-catalog-sync.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './services/workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './services/workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './services/workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './services/workspace-shell-header.service';
@@ -70,6 +72,8 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
         WorkspaceShellSearchService,
         WorkspaceShellHeaderService,
         WorkspaceShellXtreamImportService,
+        WorkspaceShellCatalogSyncService,
+        WorkspaceShellStalkerCatalogSyncService,
         WorkspaceShellCommandPaletteService,
         WorkspaceKeyboardShortcutsService,
         // Mouse Back, the Back chord and the Electron window gestures; the

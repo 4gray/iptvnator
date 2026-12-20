@@ -26,6 +26,8 @@ import {
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
 import {
+    exploreTargetFromMatch,
+    injectExploreMenuEntry,
     SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
@@ -100,10 +102,12 @@ import {
     CrossPortalSimilarService,
     PlaybackPositionRuntimeBridgeService,
     SettingsStore,
-    TmdbEnrichmentService,
-    type TmdbMatchContext,
     injectTranslationTick,
 } from '@iptvnator/services';
+import {
+    TmdbEnrichmentService,
+    type TmdbMatchContext,
+} from '@iptvnator/shared/tmdb-runtime';
 import { StalkerSeriesTmdbSeasonsService } from './stalker-series-tmdb-seasons.service';
 import { StalkerSeriesHeroPresenter } from './stalker-series-hero.presenter';
 import { StalkerSeriesLaunchQueue } from './stalker-series-launch-queue';
@@ -269,6 +273,10 @@ export class StalkerSeriesViewComponent implements OnDestroy {
         };
     });
 
+    /** Settings → Labs → Explore: "Explore connections" in the menu. */
+    readonly explore = injectExploreMenuEntry(() =>
+        exploreTargetFromMatch(this.tmdbMatch())
+    );
     private readonly tmdbSeasons = inject(StalkerSeriesTmdbSeasonsService);
     private readonly crossPortalSimilar = inject(CrossPortalSimilarService);
 

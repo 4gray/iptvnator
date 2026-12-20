@@ -1,11 +1,11 @@
 import {
     TmdbEnrichmentService,
-    extractYear,
     loadTmdbMergers,
     mergeEpisodesWithTmdb,
     tmdbSeasonPosterUrl,
     type TmdbMatchIdentity,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
     XtreamSerieDetails,
     XtreamVodDetails,

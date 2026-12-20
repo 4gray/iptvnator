@@ -88,6 +88,7 @@ import {
 } from './epg-refresh-coordinator.service';
 import { XtreamFavoriteMarksService } from './xtream-favorite-marks.service';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 
 export interface XtreamChannelListItem {
     readonly category_id?: string | number;
@@ -131,6 +132,17 @@ export class PortalChannelsListComponent implements OnDestroy {
     readonly sortMode = input<PortalChannelSortMode>('server');
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
+    /**
+     * How many rows the list shows now. The layout words its header count
+     * ("0 of 40") and its content-area prompt from it.
+     */
+    readonly visibleCountChange = output<number>();
+    /**
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
+     */
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     /**
      * The fullscreen channel panel stamps a second instance of this list
      * beside the sidebar's. Only the sidebar's pane may carry the
@@ -238,6 +250,9 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
+        effect(() =>
+            this.visibleCountChange.emit(this.filteredChannels().length)
+        );
         void this.folderStore.load().catch(() => undefined);
         this.watchVisibleRowsForEpg();
         this.subscriptions.add(
@@ -326,7 +341,7 @@ export class PortalChannelsListComponent implements OnDestroy {
                 // user's first keyboard scroll after a pointer selection.
                 return;
             }
-            viewport.scrollToIndex(selectedIndex, 'smooth');
+            viewport.scrollToIndex(selectedIndex, smoothScrollBehavior());
         });
 
         effect(() => {

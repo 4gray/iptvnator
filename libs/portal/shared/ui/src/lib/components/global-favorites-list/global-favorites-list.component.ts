@@ -124,6 +124,12 @@ export class GlobalFavoritesListComponent {
     readonly progressTick = input<number>(0);
     readonly activeUid = input<string | null>(null);
     readonly searchTermInput = input('');
+    /**
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
+     */
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly draggable = input(true);
     readonly sortMode = input<FavoritesChannelSortMode>(
         DEFAULT_FAVORITES_CHANNEL_SORT_MODE

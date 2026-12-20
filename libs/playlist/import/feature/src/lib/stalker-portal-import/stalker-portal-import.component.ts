@@ -19,9 +19,7 @@ import {
 } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -53,7 +51,10 @@ import {
 } from './stalker-import-identity';
 import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('StalkerImport');
@@ -74,16 +75,15 @@ interface StalkerSettledIdentity {
         RevealDetailsDirective,
         FormsModule,
         MatCheckboxModule,
-        MatFormFieldModule,
+        FieldComponent,
+        FieldControlDirective,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
         TranslatePipe,
     ],
     selector: 'app-stalker-portal-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './stalker-portal-import.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './stalker-portal-import.component.scss',

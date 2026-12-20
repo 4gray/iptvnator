@@ -216,7 +216,7 @@
 @mixin card-info {
     padding: var(--app-space-2) var(--app-space-2-5);
 
-    h3 {
+    .card-title {
         margin: 0;
         font-size: var(--app-text-sm);
         font-weight: 500;

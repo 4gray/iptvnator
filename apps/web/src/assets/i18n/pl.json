@@ -131,6 +131,7 @@
             "UNTITLED_PLAYLIST": "Źródło bez tytułu",
             "PLAYLIST_ACTIONS": "Akcje źródła",
             "WELCOME_TITLE": "Witaj w IPTVnator",
+            "WELCOME_PLATE": "Gotowy do emisji",
             "FEATURE_M3U": "Pliki M3U/M3U8",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "Dodaj plik lub URL M3U",
@@ -151,6 +152,14 @@
             "FEATURE_OFFLINE_TITLE": "Pobieranie offline",
             "FEATURE_OFFLINE_DESC": "Zapisuj filmy i odcinki na później.",
             "SOURCES_WELCOME_TITLE": "Dodaj pierwsze źródło",
+            "SOURCES_WELCOME_PLATE": "Brak źródeł",
+            "PASTE_LABEL": "Wklej link lub wiadomość od dostawcy",
+            "PASTE_PLACEHOLDER": "Link M3U, login Xtream, adres portalu z MAC…",
+            "PASTE_CONTINUE": "Dalej",
+            "PASTE_FOUND": "Rozpoznano: {{type}}",
+            "PASTE_FOUND_SEVERAL": "Rozpoznano: {{type}} i więcej; wybierzesz w następnym kroku",
+            "PASTE_NOT_FOUND": "Na razie nic nie rozpoznano. Dalej otworzy formularz do ręcznego wypełnienia.",
+            "PASTE_OR_TYPE": "Lub wybierz typ źródła",
             "SOURCES_WELCOME_BODY": "Wybierz poniżej typ źródła, aby rozpocząć.",
             "SOURCE_M3U_NEEDS": "Plik lokalny lub URL wskazujący listę odtwarzania M3U/M3U8.",
             "SOURCE_M3U_ADD": "Dodaj M3U",
@@ -398,6 +407,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "Wstrzymuj żądania do niedostępnych źródeł",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Po powtarzających się błędach połączenia wstrzymuj nowe żądania Xtream i Stalker na 30 sekund. Spróbuj wyłączyć, jeśli źródło bywa niedostępne. Zmiana działa po zapisaniu, bez ponownego uruchomienia.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Każde żądanie będzie wykonywane niezależnie. Niedostępne serwery mogą zgłaszać błąd z większym opóźnieniem.",
+        "STALKER_LOCAL_CATALOG": "Lokalna kopia katalogów Stalker",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Sekcje są na razie nadal wczytywane z sieci.",
         "TITLE": "Ustawienia",
         "SEARCH_RESULTS_TITLE": "Wyniki wyszukiwania",
         "SEARCH_RESULTS_COUNT": "Ustawienia pasujące do „{{query}}”: {{count}}",
@@ -494,6 +505,8 @@
         "EPG_OFFSET_STEP_UP": "O {{minutes}} minut później",
         "CHIP_RESTART": "Restart",
         "CHIP_EXPERIMENTAL": "Eksperymentalne",
+        "WEB_XTREAM_CATCHUP_TITLE": "Archiwum w wersji webowej",
+        "WEB_XTREAM_CATCHUP_HINT": "Odtwarzaj minione programy z archiwum Xtream w tej wersji przeglądarkowej. Odtwarzanie może nie ruszyć u każdego dostawcy. Aplikacja desktopowa zawsze obsługuje archiwum.",
         "UPDATE_UP_TO_DATE": "Aktualna",
         "UPDATE_AVAILABLE_CHIP": "Dostępna aktualizacja",
         "UNSAVED_CHANGES_ONE": "1 niezapisana zmiana",
@@ -569,6 +582,7 @@
         "EPG_STATUS_FRESH": "Aktualne",
         "EPG_STATUS_STALE": "Wymaga odświeżenia",
         "EPG_STATUS_ERROR": "Błąd",
+        "EPG_OLDEST_KEPT": "Najstarszy zachowany: {{date}}",
         "VIDEO_PLAYER_LABEL": "Odtwarzacz wideo",
         "PLAYER_HTML5": "Odtwarzacz wideo HTML5",
         "PLAYER_VIDEOJS": "Odtwarzacz Video.js",
@@ -664,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Ostatni rozmiar okna",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Zmaksymalizowane",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Pełny ekran",
+        "HIDE_WINDOW_CONTROLS": "Ukryj przyciski sterowania oknem",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Ukrywa niestandardowe przyciski menu, minimalizacji, maksymalizacji i zamykania na pasku tytułu w systemach Windows i Linux. Przydatne w kafelkowych menedżerach okien, takich jak Hyprland, Sway lub i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Domyślnie pokaż lub ukryj napisy",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Pokaż stopkę „teraz odtwarzane”",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Pozostaw pasek statusu zewnętrznego odtwarzacza widoczny u dołu obszaru roboczego na komputerze.",
@@ -718,6 +734,7 @@
         "BACKUP_IMPORT_SUMMARY": "Import kopii zapasowej zakończony: zaimportowano {{imported}}, scalono {{merged}}, pominięto {{skipped}}, nie powiodło się {{failed}}.",
         "PLAYLISTS_REMOVED": "Wszystkie źródła i ich dane zostały usunięte.",
         "MPV_PLAYER_PATH_LABEL": "Ścieżka mpv",
+        "PLAYER_PATH_PLACEHOLDER": "Wykrywana automatycznie",
         "MPV_PLAYER_PATH_DESCRIPTION": "Ustaw ścieżkę do MPV. W macOS możesz użyć pakietu aplikacji MPV, np. /Applications/mpv.app, albo ścieżki do pliku wykonywalnego.",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA można uruchomić jako odtwarzacz zgodny z MPV w macOS, ale użyj ścieżki do pliku wykonywalnego, np. /Applications/IINA.app/Contents/MacOS/iina-cli lub /Applications/IINA.app/Contents/MacOS/IINA. Sterowanie IPTVnator, odpytywanie pozycji i ponowne użycie instancji są gwarantowane tylko dla MPV IPC.",
         "MPV_PLAYER_PATH": "Ścieżka odtwarzacza mpv",
@@ -727,6 +744,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "Użyj ponownie instancji MPV",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "Po włączeniu to samo okno MPV będzie używane do odtwarzania różnych strumieni. Po wyłączeniu każdy strumień otwiera się w nowym oknie MPV.",
         "RECORDING_FOLDER_LABEL": "Folder nagrań",
+        "RECORDING_FOLDER_PLACEHOLDER": "Systemowy folder Pobrane",
         "RECORDING_FOLDER_DESCRIPTION": "Folder na nagrania strumieni na żywo z wbudowanego MPV. Pozostaw puste, aby użyć systemowego folderu Pobrane.",
         "RECORDING_FOLDER": "Folder nagrań",
         "RECORDING_FOLDER_SELECT": "Wybierz folder nagrań",
@@ -932,7 +950,7 @@
             "PART_ACTIVITY": "Postęp odtwarzania",
             "PART_SEPARATE": "Osobno",
             "PART_SHARED": "Wspólne (synchronizacja wyłączona)",
-            "HOUSEHOLD_NOTE": "Playlisty, źródła i ustawienia są wspólne dla wszystkich.",
+            "HOUSEHOLD_NOTE": "Źródła i ustawienia są wspólne dla wszystkich.",
             "KIDS_PARENTAL_NOTE": "Kod PIN kontroli rodzicielskiej jest ustawiany przy zapisie pierwszego profilu dziecka, jeśli urządzenie jeszcze go nie ma."
         },
         "STORAGE": {
@@ -980,6 +998,48 @@
             "CLEAR_FAILED": "Nie udało się zwolnić miejsca. Spróbuj ponownie.",
             "COMPACT_BUSY": "Baza danych jest zajęta. Spróbuj ponownie po zakończeniu importów i aktualizacji programu.",
             "COMPACT_NO_SPACE": "Za mało wolnego miejsca na dysku, aby skompaktować bazę danych."
+        },
+        "NAV_GROUP_LABS": "Laboratorium",
+        "NAV_LABS": "Eksperymenty",
+        "NAV_EXPLORE": "Odkrywaj",
+        "LABS": {
+            "TITLE": "Laboratorium",
+            "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
+            "EXPLORE": "Odkrywaj",
+            "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "EXPERIMENTAL": "Eksperymentalne",
+            "OPEN_EXPLORE": "Otwórz Odkrywaj",
+            "OPTIONS": "Opcje",
+            "NOTE": "Ustawienia laboratorium działają od razu i zostają na tym urządzeniu.",
+            "REQUIREMENTS": {
+                "TITLE": "Aby wykorzystać wszystkie możliwości",
+                "SUMMARY": "Gotowe: {{ready}} z {{total}}",
+                "OPEN": "Skonfiguruj",
+                "REQUIRED": "Wymagane",
+                "STATUS_OK": "Gotowe",
+                "STATUS_PARTIAL": "Częściowo",
+                "STATUS_MISSING": "Nieskonfigurowane",
+                "STATUS_UNAVAILABLE": "Tylko w aplikacji na komputer",
+                "TMDB": "Metadane TMDB z kluczem API",
+                "TMDB_HINT": "Mapa, osoby i wyszukiwanie pochodzą z TMDB. Włącz metadane TMDB w ustawieniach i dodaj swój klucz API.",
+                "NETWORK": "Połączenie z internetem",
+                "NETWORK_HINT": "Dane z TMDB są pobierane przez internet. Otwarte już mapy pozostają w pamięci podręcznej.",
+                "LIBRARY": "Źródło Xtream lub Stalker",
+                "LIBRARY_HINT": "Katalogi Xtream są porównywane w całości w aplikacji na komputer. Tytuły ze Stalkera są porównywane na podstawie historii oglądania i ulubionych. Playlisty M3U nie są jeszcze porównywane.",
+                "EPG": "Zaimportowany program XMLTV",
+                "EPG_HINT": "Dodaj źródła EPG w ustawieniach i odśwież je, aby zobaczyć, co będzie emitowane w ciągu najbliższych 48 godzin.",
+                "HISTORY": "Historia oglądania",
+                "HISTORY_HINT": "Obejrzane filmy i seriale stają się punktami startowymi na ekranie początkowym Eksploruj."
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "Odkrywaj",
+            "DESCRIPTION": "Opcje mapy Odkrywaj. Działają od razu.",
+            "MAX_LINKS": "Powiązania na mapie",
+            "MAX_LINKS_DESCRIPTION": "Ile osób i tytułów otacza ten w środku.",
+            "LINKS_COUNT": "Powiązania: {{count}}",
+            "AVAILABLE_ONLY": "Tylko tytuły, które mam",
+            "AVAILABLE_ONLY_DESCRIPTION": "Ukryj filmy i seriale, których nie ma żadne z twoich źródeł. Ludzie zawsze zostają na mapie."
         }
     },
     "SERVER_STORAGE": {
@@ -1304,6 +1364,9 @@
         "MAP_EPG": "Przypisz kanał EPG",
         "FAVORITES_UPDATED": "Ulubione zostały zaktualizowane!",
         "SELECT_CHANNEL_PLAYBACK": "Wybierz kanał, aby rozpocząć odtwarzanie",
+        "COUNT_OF_TOTAL": "{{shown}} z {{total}}",
+        "NO_MATCHES_FOR": "Brak kanałów pasujących do „{{term}}”",
+        "NO_MATCHES_HINT": "Sprawdź pisownię lub wyczyść wyszukiwanie, aby zobaczyć wszystkie kanały.",
         "SORT_BY": "Sortuj według",
         "SORT_CHANNELS": "Sortuj kanały",
         "SORT_SERVER_ORDER": "Kolejność serwera",
@@ -1477,6 +1540,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "Odtwarzanie niedostępne — ten dostawca nie udostępnia archiwum.",
             "CATCHUP_FAILED": "Nie udało się uruchomić odtwarzania z archiwum dla tego programu",
             "SCHEDULE_ONLY_NOTICE": "Tylko program. Ten dostawca udostępnia historię programów, ale nie catch-up — minionych programów nie można odtworzyć.",
+            "WEB_CATCHUP_OFF_NOTICE": "Archiwum jest wyłączone w wersji webowej. Ten kanał ma archiwum: możesz je włączyć eksperymentalnie w Ustawienia → EPG.",
             "EMPTY_DAY_TITLE": "Brak programu na ten dzień",
             "EMPTY_DAY_DESCRIPTION": "Program na wybrany dzień jeszcze nie dotarł. Inne dni mają dane.",
             "JUMP_TODAY": "Przejdź do dzisiaj",
@@ -1504,7 +1568,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Przypisz kanał EPG",
         "SUBTITLE": "Ręcznie wybierz kanał EPG dla \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "Szukaj kanałów EPG...",
+        "SEARCH_LABEL": "Szukaj kanałów EPG",
         "CURRENT_MAPPING": "Bieżące przypisanie",
         "NO_MAPPING": "Brak przypisania EPG",
         "SAVE": "Zapisz przypisanie",
@@ -1582,6 +1646,7 @@
         "ACTOR_NO_RESULTS": "Nic nie znaleziono dla tego filtra",
         "ACTOR_IN_LIBRARY": "W twojej bibliotece",
         "ACTOR_SEARCH_IN_PORTAL": "Szukaj w tym źródle",
+        "ACTOR_SEARCH_EVERYWHERE": "Szukaj we wszystkich źródłach",
         "ACTOR_BORN": "Urodzony",
         "ACTOR_DIED": "Zmarł",
         "DISCOVER_TITLE": "Odkrywaj",
@@ -1718,6 +1783,16 @@
         "BROWSE_ALL_MOVIES": "Przeglądaj wszystkie filmy",
         "BROWSE_ALL_SERIES": "Przeglądaj wszystkie seriale",
         "BROWSE_ALL_LIVE": "Przeglądaj całą telewizję na żywo",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "Nowe odcinki · {{when}}",
+            "NEW_SERIES": "Nowy serial · {{when}}",
+            "EMPTY_TITLE": "Na razie nic nowego",
+            "EMPTY_DESCRIPTION": "Nowe filmy, seriale i kanały z tego źródła pojawią się tutaj, gdy tylko dostawca je doda.",
+            "SUBTITLE": "Ostatnie {{days}} dni",
+            "UPDATED_TODAY": "Katalog zaktualizowano dziś o {{time}}",
+            "UPDATED_YESTERDAY": "Katalog zaktualizowano wczoraj o {{time}}",
+            "UPDATED": "Katalog zaktualizowano {{when}}"
+        },
         "VIEW_IN_PORTAL": "Pokaż w źródle",
         "VIEW_IN_PORTAL_TOOLTIP": "Otwórz w {{name}}",
         "STATUS_NOTICE": {
@@ -1782,6 +1857,34 @@
             "HOME": "Strona główna",
             "DELETE": "Usuń"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "Brak sygnału",
+                "TITLE": "{{name}} nie odpowiada",
+                "DESCRIPTION": "Źródło nie odpowiedziało. Może jest chwilowo niedostępne albo zmienił się adres serwera. IPTVnator próbuje dalej w tle."
+            },
+            "OFF_AIR": {
+                "PLATE": "Poza anteną",
+                "TITLE": "Twoja subskrypcja {{name}} wygasła",
+                "DESCRIPTION": "Dostawca informuje, że to konto wygasło. Odnów je u dostawcy, a potem sprawdź ponownie. Jeśli dostałeś nowe dane logowania, zaktualizuj login."
+            },
+            "SCRAMBLED": {
+                "PLATE": "Zakodowany",
+                "TITLE": "{{name}} nie przyjął logowania",
+                "DESCRIPTION": "Dostawca wyłączył to konto albo nazwa użytkownika lub hasło już nie pasują. Sprawdź dane logowania lub zapytaj dostawcę, czy konto jest aktywne."
+            },
+            "INTERFERENCE": {
+                "PLATE": "Zakłócenia",
+                "TITLE": "{{name}} zwrócił błąd",
+                "DESCRIPTION": "Źródło odpowiedziało, ale nie katalogiem, który IPTVnator potrafi odczytać. Spróbuj ponownie. Jeśli to się powtarza, sprawdź ustawienia źródła."
+            },
+            "UPDATE_LOGIN": "Zaktualizuj login",
+            "CHECK_AGAIN": "Sprawdź ponownie",
+            "SWITCH_SOURCE": "Zmień źródło",
+            "MORE": "Więcej działań",
+            "NEXT_TRY": "Następna próba za {{time}}",
+            "EXPIRED_ON": "Wygasło {{date}}"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "Nie znaleziono wyników",
             "NO_SEARCH_RESULTS": "Nic nie znaleziono. Spróbuj zmienić zapytanie wyszukiwania."
@@ -1792,6 +1895,9 @@
             "INITIAL_TITLE": "Wyszukaj treści",
             "INITIAL_DESCRIPTION": "Wpisz co najmniej 3 znaki, aby wyszukać w telewizji na żywo, filmach i serialach.",
             "RESULTS_FOUND": "Znaleziono {{count}} wyników",
+            "RESULTS_FOUND_ONE": "Znaleziono 1 wynik",
+            "WIDEN_ALL_TYPES": "Szukaj w TV na żywo, filmach i serialach",
+            "WIDEN_HIDDEN": "Uwzględnij ukryte kategorie",
             "NO_RESULTS_FOR": "Brak wyników dla „{{term}}”",
             "GROUP_BY_PLAYLIST": "Grupuj wyniki według źródła",
             "VISIBLE_CATEGORIES_ONLY": "Tylko widoczne kategorie",
@@ -1913,7 +2019,6 @@
             "TRAILER_UNMUTE": "Włącz dźwięk zwiastuna",
             "PROGRESS_RESET": "Postęp zresetowany",
             "HIDDEN_FROM_CONTINUE_WATCHING": "Ukryto z „Kontynuuj oglądanie”",
-            "AGE_RATING_UNKNOWN": "Wiek: brak danych",
             "AGE_RATING_PROVIDER": "Dostawca",
             "AGE_RATING_DESCRIPTION": "Klasyfikacja wiekowa: {{rating}}. Źródło: {{source}}.",
             "AGE_RATING_COUNTRY_FALLBACK": "Brak klasyfikacji dla {{country}}; wyświetlono {{fallback}}.",
@@ -2277,6 +2382,10 @@
             "HERO_PLAY": "Odtwórz pokaz"
         },
         "SHELL": {
+            "RAIL_LABEL": "Pasek boczny aplikacji",
+            "RAIL_MAIN_NAVIGATION": "Nawigacja główna",
+            "RAIL_SOURCE_SECTIONS": "Sekcje źródła",
+            "RAIL_SOURCE_TOOLS": "Narzędzia źródła",
             "RAIL_DASHBOARD": "Pulpit",
             "RAIL_SOURCES": "Źródła",
             "RAIL_GLOBAL_FAVORITES": "Ulubione",
@@ -2368,6 +2477,26 @@
             "XTREAM_IMPORT_PROGRESS": "Zaimportowano {{type}}: {{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "Zatrzymaj synchronizację",
             "XTREAM_IMPORT_CANCELLING": "Zatrzymywanie synchronizacji...",
+            "CATALOG_SYNC_TITLE": "Synchronizacja katalogu",
+            "CATALOG_SYNC_STATUS": "Gotowe sekcje są już otwarte. Reszta ładuje się w tle.",
+            "CATALOG_SYNC_ARIA": "Synchronizacja katalogu: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "W kolejce",
+            "CATALOG_SYNC_DONE": "Gotowe",
+            "CATALOG_SYNC_LOADING": "Ładowanie…",
+            "CATALOG_SYNC_COUNT": "{{current}} z {{total}}",
+            "CATALOG_SYNC_BUTTON": "Synchronizacja katalogu",
+            "CATALOG_SYNC_UPDATED": "Zsynchronizowano: {{time}}",
+            "CATALOG_SYNC_SAVED": "Zapisano",
+            "CATALOG_SYNC_STATUS_REFRESH": "Sekcje otworzą się ponownie po zakończeniu synchronizacji. Ulubione i historia są przywracane na końcu.",
+            "CATALOG_SYNC_LOCAL_OFF": "Filmy i seriale są wczytywane z sieci. Lokalna kopia nie jest przechowywana.",
+            "CATALOG_SYNC_LOCAL_START": "Zapisz lokalną kopię",
+            "CATALOG_SYNC_LOCAL_STATUS": "Zapisywanie powoli, strona po stronie, aby nie przeciążać portalu. Możesz dalej przeglądać.",
+            "CATALOG_SYNC_LOCAL_STOPPED": "Zatrzymano. „Kontynuuj” wznowi od miejsca zakończenia.",
+            "CATALOG_SYNC_LOCAL_REFUSED": "Portal odrzucił kolejne żądania, więc kopiowanie wstrzymano. Spróbuj ponownie później.",
+            "CATALOG_SYNC_LOCAL_FAILED": "Nie udało się wczytać strony. Spróbuj ponownie później.",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "Kontynuuj",
+            "CATALOG_SYNC_LOCAL_REMOVE": "Usuń lokalną kopię",
+            "CATALOG_SYNC_LOCAL_WAITING": "Oczekiwanie na zakończenie innego źródła.",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "Przeszukaj wszystkie źródła",
                 "GLOBAL_SEARCH_DESCRIPTION": "Otwórz wyszukiwanie globalne",
@@ -2422,7 +2551,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Ulubione, historia oglądania, ukryte kategorie i postęp odtwarzania są przygotowywane do przywrócenia po synchronizacji.",
             "XTREAM_REFRESH_PROGRESS": "Przetworzone rekordy lokalne: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio internetowe",
-            "MORE_ACTIONS": "Więcej działań"
+            "MORE_ACTIONS": "Więcej działań",
+            "RAIL_EXPLORE": "Odkrywaj"
         },
         "SOURCES": {
             "TITLE": "Źródła",
@@ -2538,10 +2668,17 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, aby zacząć zbierać ulubione z kanałów na żywo, filmów i seriali.",
             "NO_ITEMS_TITLE": "Brak ulubionych",
             "NO_ITEMS_BODY": "Dotknij ikony serca przy dowolnym kanale, filmie lub serialu, aby zapisać go tutaj.",
-            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych na tej liście odtwarzania",
-            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą je mieć. Przełącz na Wszystkie listy odtwarzania, aby je zobaczyć.",
+            "PLAYLIST_EMPTY_TITLE": "Brak ulubionych w tym źródle",
+            "PLAYLIST_EMPTY_BODY": "Inne źródła mogą je mieć. Przełącz na Wszystkie źródła, aby je zobaczyć.",
             "UNKNOWN_CHANNEL": "Nieznany kanał",
-            "ITEM_ACTIONS": "Więcej działań dla {{name}}"
+            "ITEM_ACTIONS": "Więcej działań dla {{name}}",
+            "EXPORT_M3U": "Eksportuj jako playlistę M3U",
+            "EXPORT_FILE_TYPE": "Playlista M3U",
+            "EXPORT_FILE_NAME": "Ulubione",
+            "EXPORT_DONE": "Wyeksportowane kanały: {{count}}",
+            "EXPORT_DONE_SKIPPED": "Wyeksportowane kanały: {{count}}. Pominięte: {{skipped}} (linki Stalker wygasają i nie można ich zapisać).",
+            "EXPORT_NOTHING": "Nie ma czego eksportować. Linki Stalker wygasają i nie można ich zapisać w pliku.",
+            "EXPORT_FAILED": "Nie udało się wyeksportować ulubionych."
         },
         "GLOBAL_RECENT": {
             "WATCHED": "Obejrzane",
@@ -2552,8 +2689,8 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, a historia oglądania pojawi się tutaj.",
             "NO_ITEMS_TITLE": "Jeszcze nic nie oglądano",
             "NO_ITEMS_BODY": "Zacznij oglądać cokolwiek ze swojej biblioteki, a pojawi się tutaj.",
-            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano na tej liście odtwarzania",
-            "PLAYLIST_EMPTY_BODY": "Inne listy odtwarzania mogą mieć historię. Przełącz na Wszystkie listy odtwarzania, aby ją zobaczyć."
+            "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano w tym źródle",
+            "PLAYLIST_EMPTY_BODY": "Inne źródła mogą mieć historię. Przełącz na Wszystkie źródła, aby ją zobaczyć."
         },
         "SWITCHER": {
             "SEARCH": "Znajdź źródło…",
@@ -3059,6 +3196,78 @@
         "SWITCHER": {
             "BUTTON": "Profil: {{name}}. Zmień profil",
             "MANAGE": "Zarządzaj profilami"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "Odkrywaj",
+        "LAB": "Laboratorium",
+        "TRAIL": "Twoja ścieżka",
+        "MAP_LABEL": "Powiązania: {{title}}",
+        "TMDB_OFF": "Włącz TMDB, aby odkrywać",
+        "TMDB_OFF_DESCRIPTION": "Odkrywaj pobiera aktorów, reżyserów i podobne tytuły z TMDB.",
+        "OPEN_TMDB_SETTINGS": "Otwórz ustawienia TMDB",
+        "ERROR": "Nie udało się wczytać powiązań",
+        "ERROR_DESCRIPTION": "TMDB nie odpowiedziało. Sprawdź połączenie i spróbuj ponownie.",
+        "NOT_FOUND": "Nie ma tu czego odkrywać",
+        "NOT_FOUND_DESCRIPTION": "TMDB nie ma wpisu dla tego tytułu, więc nie ma powiązań do pokazania.",
+        "START_TITLE": "Od czego zacząć",
+        "START_DESCRIPTION": "Wyszukaj tytuł lub osobę, zacznij od czegoś, co już oglądałeś, albo od popularnych w tym tygodniu.",
+        "PERSON_AVAILABLE": "W twoich źródłach: {{count}} z tych tytułów",
+        "IN_SOURCE": "W {{source}}",
+        "OPEN": "Otwórz",
+        "NOT_IN_SOURCES": "Brak w twoich źródłach",
+        "OPEN_IN": "Otwórz {{title}} w {{source}}",
+        "TMDB_CREDIT": "Powiązania z TMDB.",
+        "MENU_ACTION": "Odkrywaj powiązania",
+        "KIND": {
+            "MOVIE": "Film",
+            "TV": "Serial",
+            "PERSON": "Osoba"
+        },
+        "RELATION": {
+            "CAST": "Obsada",
+            "DIRECTOR": "Reżyseria",
+            "CREATOR": "Twórcy",
+            "SIMILAR": "Podobne",
+            "ACTED_IN": "Znany z",
+            "DIRECTED": "Wyreżyserował"
+        },
+        "ON_AIR": {
+            "TITLE": "Na antenie",
+            "RELATED": "Wkrótce w TV z tej mapy",
+            "NOW_UNTIL": "Teraz · do {{time}}",
+            "TODAY_AT": "Dziś {{time}}",
+            "TOMORROW_AT": "Jutro {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "Oglądaj",
+            "WATCH_ON": "Oglądaj {{title}} na {{channel}}",
+            "BADGE_LIVE": "Teraz na antenie",
+            "BADGE_SOON": "Wkrótce w TV"
+        },
+        "HOME": "Początek",
+        "SEARCH": {
+            "LABEL": "Szukaj filmów, seriali i osób",
+            "PLACEHOLDER": "Znajdź tytuł lub osobę"
+        },
+        "START": {
+            "HISTORY": "Ponieważ oglądałeś",
+            "HISTORY_EMPTY": "Filmy i seriale, które oglądasz, pojawią się tutaj jako punkty startowe.",
+            "SETUP": "Eksploruj potrafi więcej.",
+            "SETUP_DESCRIPTION": "Jeszcze nieskonfigurowane: {{count}}.",
+            "SETUP_ACTION": "Zobacz, co włączyć"
+        },
+        "FILTER": {
+            "LABEL": "Filtry",
+            "LIBRARY": "W mojej bibliotece",
+            "ON_AIR": "W TV",
+            "PEOPLE": "Osoby",
+            "EMPTY": "Nic nie pasuje do tych filtrów",
+            "RESET": "Pokaż wszystko"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "Filmografia",
+            "IN_LIBRARY": "W twojej bibliotece",
+            "CHECKING": "Sprawdzanie biblioteki…"
         }
     }
 }

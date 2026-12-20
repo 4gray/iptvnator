@@ -4,6 +4,7 @@ import { and, eq, isNotNull } from 'drizzle-orm';
 import { ElectronBridgeTrustOptions } from '@iptvnator/shared/interfaces';
 import { getDatabase } from '../database/connection';
 import * as schema from '../database/schema';
+import { epgSearchWorkerClient } from '../services/database-worker-client';
 import { epgWorkerService } from './epg-worker.service';
 
 /**
@@ -20,6 +21,30 @@ export const EPG_FRESHNESS_MAX_AGE_HOURS = 12;
 export interface EpgFreshnessResult {
     staleUrls: string[];
     freshUrls: string[];
+    oldestProgrammeStartByUrl: Record<string, string | null>;
+}
+
+async function readOldestProgrammeStarts(
+    databasePath: string,
+    sourceUrls: string[]
+): Promise<Record<string, string | null>> {
+    const urls = sourceUrls.filter((url) => url?.trim());
+    const empty = Object.fromEntries(urls.map((url) => [url, null]));
+    if (urls.length === 0) return empty;
+    try {
+        return await epgSearchWorkerClient.request<Record<string, string | null>>(
+            'DB_GET_OLDEST_EPG_PROGRAM_STARTS',
+            { sourceUrls: urls },
+            { epgDatabasePath: databasePath }
+        );
+    } catch (error) {
+        epgLogger.error(
+            loggerLabel,
+            'Oldest EPG programme read worker failed:',
+            error
+        );
+        return empty;
+    }
 }
 
 export interface EpgFetchResult {
@@ -33,19 +58,25 @@ export interface EpgFetchResult {
  * Check which EPG URLs have fresh data vs stale/missing data
  * @param urls - EPG source URLs to check
  * @param maxAgeHours - Maximum age in hours before data is considered stale
+ * @param includeOldestProgrammeStart - Scan retained programmes for settings details
  */
 export async function checkEpgFreshness(
     urls: string[],
-    maxAgeHours: number
+    maxAgeHours: number,
+    includeOldestProgrammeStart = false
 ): Promise<EpgFreshnessResult> {
     const staleUrls: string[] = [];
     const freshUrls: string[] = [];
+    const oldestProgrammeStartByUrl: Record<string, string | null> = {};
     const cutoffTime = new Date(
         Date.now() - maxAgeHours * 60 * 60 * 1000
     ).toISOString();
 
     try {
         const db = await getDatabase();
+        const oldestProgrammeStartsPromise = includeOldestProgrammeStart
+            ? readOldestProgrammeStarts(db.$client.name, urls)
+            : null;
 
         for (const url of urls) {
             const generation = epgSourceGeneration(url);
@@ -75,9 +106,20 @@ export async function checkEpgFreshness(
                 staleUrls.push(url);
             }
         }
+
+        if (oldestProgrammeStartsPromise) {
+            Object.assign(
+                oldestProgrammeStartByUrl,
+                await oldestProgrammeStartsPromise
+            );
+        }
     } catch (error) {
         epgLogger.error(loggerLabel, 'Error checking EPG freshness:', error);
-        return { staleUrls: urls, freshUrls: [] };
+        return {
+            staleUrls: urls,
+            freshUrls: [],
+            oldestProgrammeStartByUrl: {},
+        };
     }
 
     if (freshUrls.length > 0) {
@@ -93,7 +135,7 @@ export async function checkEpgFreshness(
         );
     }
 
-    return { staleUrls, freshUrls };
+    return { staleUrls, freshUrls, oldestProgrammeStartByUrl };
 }
 
 /**

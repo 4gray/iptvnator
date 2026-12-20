@@ -46,7 +46,10 @@ import {
     EpgTimelineEmptyReason,
     EpgTimelineEmptyStateComponent,
 } from './epg-timeline-empty-state.component';
-import { EPG_TIMELINE_TOOLBAR_IMPORTS } from './epg-schedule-notice.component';
+import {
+    EPG_SCHEDULE_ONLY_NOTICE_KEY,
+    EPG_TIMELINE_TOOLBAR_IMPORTS,
+} from './epg-schedule-notice.component';
 import { TimelineScrollController } from './epg-timeline-scroll.controller';
 import { TimelineWindowController } from './epg-timeline-window.controller';
 import {
@@ -100,6 +103,8 @@ export class EpgTimelineComponent {
     /** Defaults to the translated "Programme guide". */
     readonly sourceLabel = input('');
     readonly archivePlaybackAvailable = input(false);
+    /** Text of the notice shown when archive playback is unavailable. */
+    readonly archiveNoticeKey = input(EPG_SCHEDULE_ONLY_NOTICE_KEY);
     /** Source/channel identity captured by programme details, independent of playback. */
     readonly archiveDownloadAvailable = input(false);
     readonly archiveContextKey = input<string | null>(null);
@@ -418,11 +423,7 @@ export class EpgTimelineComponent {
                         type: result,
                     });
                 } else if (result === 'timeshift') {
-                    this.selectedKey.set(block.key);
-                    this.programActivated.emit({
-                        program: block.program,
-                        type: 'timeshift',
-                    });
+                    this.onWatch(block);
                 }
             });
     }

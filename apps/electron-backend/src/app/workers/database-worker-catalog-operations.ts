@@ -40,6 +40,14 @@ import {
     getCurrentEpgPrograms,
     type EpgCurrentProgramsRequest,
 } from '../database/operations/epg-current-programs.operations';
+import {
+    getOldestEpgProgramStarts,
+    type EpgOldestProgramStartsRequest,
+} from '../database/operations/epg-oldest-programs.operations';
+import {
+    findEpgAirings,
+    type EpgAiringsWorkerRequest,
+} from '../database/operations/epg-airings.operations';
 import { setContentMetadataIfMissing } from '../database/operations/content-metadata.operations';
 import { createWorkerPerformancePhaseAdapter } from './worker-performance-phase';
 
@@ -278,6 +286,16 @@ export const CATALOG_OPERATIONS: WorkerOperationTable = {
         ),
     DB_GET_CURRENT_EPG_PROGRAMS: ({ db, message }) =>
         getCurrentEpgPrograms(db, message.payload as EpgCurrentProgramsRequest),
+    DB_GET_OLDEST_EPG_PROGRAM_STARTS: ({ message }) =>
+        getOldestEpgProgramStarts(
+            getWorkerSqlite(),
+            message.payload as EpgOldestProgramStartsRequest
+        ),
+    DB_FIND_EPG_AIRINGS: ({ message }) =>
+        findEpgAirings(
+            getWorkerSqlite(),
+            message.payload as EpgAiringsWorkerRequest
+        ),
     DB_SEARCH_CONTENT: ({ db, message, performanceCapture }) => {
         const payload = message.payload as {
             playlistId: string;

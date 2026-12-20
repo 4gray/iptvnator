@@ -6,12 +6,10 @@ import {
     readActiveProfileId,
     readKidsLast,
     readProfilesStart,
-} from '../services/profiles-preferences';
-import {
     loadProfileSwitch,
     loadProfilesRuntime,
-} from '../services/profiles-runtime.providers';
-import { needsPicker } from '../services/profiles-start';
+    needsPicker,
+} from '@iptvnator/workspace/runtime/data-access';
 import {
     PROFILE_PICKER_PATH,
     profilePickedThisSession,

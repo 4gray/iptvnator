@@ -88,6 +88,29 @@ state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
 
+While a session imports, the workspace shell blocks only what waits for it.
+A Live TV, Movies or Series section is covered until its own entry in
+`contentLoadStateByType` is `ready`; Search and Recently added read every type
+and stay covered until the session ends. The import overlay is rendered inside
+the content frame (`contained`), so the rail, header and context panel remain
+usable. Refresh preparation removes the saved catalog: it uses the same
+contained overlay, and the category column of that source keeps its place but
+is frozen (dimmed and inert) until the refresh's re-import reopens the sections,
+so the content pane does not shift. During a refresh the sync panel calls a stored type "Saved" and says
+that sections reopen when the sync finishes. After a refresh the store reports `isAwaitingRestoreImport`
+until the parked user data is replayed: the content gate renders nothing and
+the contained overlay stays, instead of the error view. The remaining types
+are reported by the header sync button (`app-catalog-sync-indicator` from
+`@iptvnator/ui/components`), which `WorkspaceShellCatalogSyncService.view`
+feeds. During a remote import it is a progress ring with one row per enabled
+type (`WorkspaceShellXtreamImportService.catalogSyncView`) and a stop action.
+Where the SQLite catalog exists (Electron) the button stays afterwards as a
+sync icon: its panel lists the saved counts and the last sync time and offers
+Refresh source, and a check mark replaces the icon for a few seconds after a
+sync has finished. The browser build shows the button only during an import.
+`CatalogSyncView` carries localized strings only, so other providers can
+publish the same model.
+
 Persisted Xtream identity is playlist-scoped and content-type-aware:
 `playlist_id + content.type + xtream_id`. Mixed collection keys likewise
 include type plus provider ID because live, movie, and series IDs can collide.

@@ -46,68 +46,52 @@ const jsonLd = [
 ---
 
 <BaseLayout title="Guides | IPTVnator" description={description} jsonLd={jsonLd}>
-  <div class="mx-auto max-w-6xl px-6 pt-36 pb-24 sm:pt-40">
-    <header class="max-w-3xl">
-      <span class="font-mono text-xs uppercase tracking-[0.2em] text-accent-500">Guides</span>
-      <h1 class="mt-4 font-display text-4xl font-bold tracking-tight text-surface-50 sm:text-5xl lg:text-6xl">
-        Get more from<br /><span class="text-accent-400">IPTVnator.</span>
-      </h1>
-      <p class="mt-6 max-w-2xl text-lg leading-relaxed text-surface-400">
+  <div class="wrap pb-24 pt-32 lg:pt-40">
+    <header>
+      <h1 class="max-w-4xl font-display text-5xl font-extrabold text-surface-50 sm:text-7xl">Get more from IPTVnator</h1>
+      <p class="mt-6 max-w-[62ch] text-lg leading-relaxed text-surface-200">
         Set up your first source, find something to watch, or get playback working
         the way you want. Pick a task and start there.
       </p>
-      <p class="mt-5 text-sm text-surface-400">
-        New to the app? <a href={siteHref('/download/')} class="guide-link">Download IPTVnator</a>
-        or <a href={siteHref('/compare/m3u-vs-xtream-vs-stalker/')} class="guide-link">compare source types</a>.
+      <p class="mt-4 text-base text-surface-300">
+        New to the app? <a href={siteHref('/download/')} class="text-link">Download IPTVnator</a>
+        {' '}or <a href={siteHref('/compare/m3u-vs-xtream-vs-stalker/')} class="text-link">compare source types</a>.
       </p>
     </header>
 
-    <div class="mt-14 grid gap-12 border-t border-surface-800 pt-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-16 lg:pt-12">
+    <div class="mt-12 grid gap-12 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
       <aside>
-        <nav aria-label="Guide topics" class="lg:sticky lg:top-28">
-          <p class="mb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-surface-500">Find your task</p>
-          <ol class="grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
-            {groups.map((group, index) => (
+        <nav aria-label="Guide topics" class="lg:sticky lg:top-24">
+          <ul class="-mx-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-1">
+            {groups.map((group) => (
               <li>
-                <a href={`#${group.id}`} class="topic-link flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-surface-300 transition-colors hover:bg-surface-900 hover:text-accent-400">
-                  <span aria-hidden="true" class="font-mono text-[11px] text-accent-500">{String(index + 1).padStart(2, '0')}</span>
-                  <span class="flex-1">{group.title}</span>
-                  <span class="font-mono text-[11px] text-surface-500" aria-label={`${group.posts.length} articles`}>{group.posts.length}</span>
+                <a href={`#${group.id}`} class="flex min-h-11 items-center justify-between gap-3 rounded-lg px-3 text-base text-surface-200 transition-colors hover:bg-surface-800 hover:text-surface-50">
+                  {group.title}
+                  <span class="font-display font-semibold tabular-nums text-surface-300" aria-label={`${group.posts.length} articles`}>{group.posts.length}</span>
                 </a>
               </li>
             ))}
-          </ol>
-          <p class="mt-6 border-t border-surface-800 pt-5 text-sm leading-relaxed text-surface-500">
-            Looking for an overview?
-            <a href={siteHref('/features/')} class="guide-link mt-1 block">Explore the features →</a>
+          </ul>
+          <p class="mt-5 text-base text-surface-300">
+            Looking for an overview? <a href={siteHref('/features/')} class="text-link">Explore the features</a>
           </p>
         </nav>
       </aside>
 
       <div class="min-w-0 space-y-16">
-        {groups.map((group, index) => (
+        {groups.map((group) => (
           <section id={group.id} aria-labelledby={`${group.id}-title`} class="guide-group scroll-mt-28">
-            <div class="flex items-baseline gap-4">
-              <span aria-hidden="true" class="font-mono text-xs text-accent-500">{String(index + 1).padStart(2, '0')}</span>
-              <h2 id={`${group.id}-title`} class="font-display text-2xl font-semibold tracking-tight text-surface-50 sm:text-3xl">{group.title}</h2>
-            </div>
-            <p class="mt-3 text-sm leading-relaxed text-surface-400">{group.description}</p>
-            <ul class="mt-6 divide-y divide-surface-800 border-y border-surface-800">
+            <h2 id={`${group.id}-title`} class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">{group.title}</h2>
+            <p class="mt-3 max-w-[62ch] text-base leading-relaxed text-surface-300">{group.description}</p>
+            <ul class="mt-4">
               {group.posts.map((post) => (
                 <li>
-                  <a href={siteHref(`/blog/${post.id}/`)} data-guide-article={post.id} class="guide-article group -mx-3 flex gap-5 rounded-lg px-3 py-6 transition-colors hover:bg-surface-900/60">
-                    <div class="min-w-0 flex-1">
-                      {(post.data.draft || post.data.tags.includes('release')) && (
-                        <span class="mb-2 block font-mono text-[10px] uppercase tracking-[0.12em] text-accent-500">
-                          {post.data.draft ? 'Draft preview' : 'Release notes'}
-                        </span>
-                      )}
-                      <h3 class="font-display text-lg font-semibold leading-snug text-surface-100 transition-colors group-hover:text-accent-400">{post.data.title}</h3>
-                      <p class="mt-2 text-sm leading-relaxed text-surface-400">{post.data.description}</p>
-                    </div>
-                    <svg class="mt-1 h-5 w-5 shrink-0 text-surface-600 transition-colors group-hover:text-accent-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M7 17 17 7M7 7h10v10" />
-                    </svg>
+                  <a href={siteHref(`/blog/${post.id}/`)} data-guide-article={post.id} class="row-link">
+                    <h3 class="font-display text-xl font-semibold leading-snug text-surface-50">{post.data.title}</h3>
+                    <p class="mt-1.5 max-w-[68ch] text-base leading-relaxed text-surface-300">{post.data.description}</p>
+                    {(post.data.draft || post.data.tags.includes('release')) && (
+                      <p class="mt-2 text-sm font-semibold text-accent-400">{post.data.draft ? 'Draft preview' : 'Release notes'}</p>
+                    )}
                   </a>
                 </li>
               ))}
@@ -118,24 +102,3 @@ const jsonLd = [
     </div>
   </div>
 </BaseLayout>
-
-<style>
-  /* Clip horizontal decoration without creating a scroll container for the topic nav. */
-  :global(main:has(.guide-group)) {
-    overflow-x: clip;
-  }
-  .guide-link {
-    @apply text-accent-400 underline decoration-accent-500/30 underline-offset-4 hover:text-accent-300;
-  }
-  .guide-link:focus-visible,
-  .topic-link:focus-visible,
-  .guide-article:focus-visible {
-    outline: 2px solid theme('colors.accent.400');
-    outline-offset: 4px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :global(html:has(.guide-group)) {
-      scroll-behavior: auto;
-    }
-  }
-</style>

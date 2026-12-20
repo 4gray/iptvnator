@@ -131,6 +131,7 @@
             "UNTITLED_PLAYLIST": "無題のソース",
             "PLAYLIST_ACTIONS": "ソースの操作",
             "WELCOME_TITLE": "IPTVnatorへようこそ",
+            "WELCOME_PLATE": "放送準備完了",
             "FEATURE_M3U": "M3U/M3U8ファイル",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "M3U ファイルまたは URL を追加",
@@ -151,6 +152,14 @@
             "FEATURE_OFFLINE_TITLE": "オフラインダウンロード",
             "FEATURE_OFFLINE_DESC": "映画やエピソードを保存して後で視聴できます。",
             "SOURCES_WELCOME_TITLE": "最初のソースを追加",
+            "SOURCES_WELCOME_PLATE": "ソースはまだありません",
+            "PASTE_LABEL": "リンクまたはプロバイダーからのメッセージを貼り付け",
+            "PASTE_PLACEHOLDER": "M3U リンク、Xtream のログイン、MAC 付きポータルアドレス…",
+            "PASTE_CONTINUE": "続ける",
+            "PASTE_FOUND": "認識しました: {{type}}",
+            "PASTE_FOUND_SEVERAL": "認識しました: {{type}} ほか。次の画面で選択します",
+            "PASTE_NOT_FOUND": "まだ何も認識されていません。「続ける」で手入力のフォームを開きます。",
+            "PASTE_OR_TYPE": "またはソースの種類を選択",
             "SOURCES_WELCOME_BODY": "下のソースタイプを選んで開始してください。",
             "SOURCE_M3U_NEEDS": "M3U/M3U8 プレイリストを指すローカルファイルまたは URL。",
             "SOURCE_M3U_ADD": "M3U を追加",
@@ -398,6 +407,8 @@
         "PORTAL_CONNECTIVITY_GUARD": "利用できないソースへのリクエストを一時停止",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "接続エラーが繰り返された場合、新しい Xtream と Stalker のリクエストを30秒間停止します。ソースが断続的に利用できなくなる場合は、無効にしてみてください。保存後、再起動せずに適用されます。",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "各リクエストは個別に実行されます。サーバーが利用できない場合、エラーの表示に時間がかかることがあります。",
+        "STALKER_LOCAL_CATALOG": "Stalker カタログのローカルコピー",
+        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Stalker ソースに同期ボタンを追加します。ポータルに負荷をかけないよう、ソースの映画とシリーズを 1 ページずつゆっくりこのデバイスに保存できます。セクションは当面これまでどおりネットワークから読み込まれます。",
         "TITLE": "設定",
         "SEARCH_RESULTS_TITLE": "検索結果",
         "SEARCH_RESULTS_COUNT": "「{{query}}」に一致する設定: {{count}}",
@@ -494,6 +505,8 @@
         "EPG_OFFSET_STEP_UP": "{{minutes}} 分遅らせる",
         "CHIP_RESTART": "再起動",
         "CHIP_EXPERIMENTAL": "試験的",
+        "WEB_XTREAM_CATCHUP_TITLE": "Web 版でのキャッチアップ",
+        "WEB_XTREAM_CATCHUP_HINT": "このブラウザー版で Xtream アーカイブの過去番組を再生します。プロバイダーによっては再生が始まらない場合があります。デスクトップアプリでは常にキャッチアップを利用できます。",
         "UPDATE_UP_TO_DATE": "最新",
         "UPDATE_AVAILABLE_CHIP": "アップデートあり",
         "UNSAVED_CHANGES_ONE": "未保存の変更: 1件",
@@ -569,6 +582,7 @@
         "EPG_STATUS_FRESH": "最新",
         "EPG_STATUS_STALE": "更新が必要",
         "EPG_STATUS_ERROR": "失敗",
+        "EPG_OLDEST_KEPT": "最古の保持項目: {{date}}",
         "VIDEO_PLAYER_LABEL": "ビデオプレーヤー",
         "PLAYER_HTML5": "HTML5ビデオプレーヤー",
         "PLAYER_VIDEOJS": "Video.jsプレーヤー",
@@ -664,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "前回のウィンドウサイズ",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全画面",
+        "HIDE_WINDOW_CONTROLS": "ウィンドウ操作ボタンを非表示",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Windows と Linux で、カスタムタイトルバーのメニュー・最小化・最大化・閉じるボタンを非表示にします。Hyprland、Sway、i3 などのタイル型ウィンドウマネージャで便利です。",
         "SHOW_CAPTIONS_DESCRIPTION": "デフォルトで字幕を表示/非表示",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "再生中フッターを表示",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "デスクトップでワークスペース下部に外部プレーヤーのステータスバーを表示し続けます。",
@@ -718,6 +734,7 @@
         "BACKUP_IMPORT_SUMMARY": "バックアップのインポートが完了しました：インポート {{imported}} 件、統合 {{merged}} 件、スキップ {{skipped}} 件、失敗 {{failed}} 件。",
         "PLAYLISTS_REMOVED": "すべてのソースとソースデータを削除しました。",
         "MPV_PLAYER_PATH_LABEL": "mpv のパス",
+        "PLAYER_PATH_PLACEHOLDER": "自動検出",
         "MPV_PLAYER_PATH_DESCRIPTION": "MPV へのパスを設定します。macOS では /Applications/mpv.app のような MPV アプリバンドル、または実行ファイルのパスを使用できます。",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA は macOS で MPV 互換プレーヤーとして起動できますが、/Applications/IINA.app/Contents/MacOS/iina-cli または /Applications/IINA.app/Contents/MacOS/IINA のような実行ファイルのパスを指定してください。IPTVnator の操作、位置ポーリング、インスタンス再利用は MPV IPC でのみ保証されます。",
         "MPV_PLAYER_PATH": "mpvプレーヤーのパス",
@@ -727,6 +744,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "MPVインスタンスを再利用",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "有効にすると、異なるストリームの再生に同じMPVウィンドウが再利用されます。無効にすると、各ストリームが新しいMPVウィンドウで開きます。",
         "RECORDING_FOLDER_LABEL": "録画フォルダー",
+        "RECORDING_FOLDER_PLACEHOLDER": "システムのダウンロードフォルダー",
         "RECORDING_FOLDER_DESCRIPTION": "Embedded MPV のライブストリーム録画を保存するフォルダーです。空のままにするとシステムのダウンロードフォルダーを使用します。",
         "RECORDING_FOLDER": "録画フォルダー",
         "RECORDING_FOLDER_SELECT": "録画フォルダーを選択",
@@ -932,7 +950,7 @@
             "PART_ACTIVITY": "再生の進行状況",
             "PART_SEPARATE": "分離",
             "PART_SHARED": "共有(同期オフ)",
-            "HOUSEHOLD_NOTE": "プレイリスト、ソース、設定は全員で共有されます。",
+            "HOUSEHOLD_NOTE": "ソースと設定は全員で共有されます。",
             "KIDS_PARENTAL_NOTE": "この端末にPINがない場合、最初のキッズプロフィールを保存するときにペアレンタルロックのPINを設定します。"
         },
         "STORAGE": {
@@ -980,6 +998,48 @@
             "CLEAR_FAILED": "容量を解放できませんでした。もう一度お試しください。",
             "COMPACT_BUSY": "データベースが使用中です。インポートと番組表の更新が終わってから、もう一度お試しください。",
             "COMPACT_NO_SPACE": "データベースを圧縮するための空き容量が足りません。"
+        },
+        "NAV_GROUP_LABS": "ラボ",
+        "NAV_LABS": "実験的機能",
+        "NAV_EXPLORE": "探索",
+        "LABS": {
+            "TITLE": "ラボ",
+            "DESCRIPTION": "試験中の機能です。オンにするまでオフのままで、変更や廃止の可能性があります。",
+            "EXPLORE": "探索",
+            "EXPLORE_DESCRIPTION": "映画・シリーズ・人物のつながりを、あなたのソースにあるものと合わせて示すマップです。好きな作品から始めて、出演者・監督・似た作品をたどれます。",
+            "EXPERIMENTAL": "試験運用",
+            "OPEN_EXPLORE": "探索を開く",
+            "OPTIONS": "オプション",
+            "NOTE": "ラボの設定はすぐに反映され、このデバイスに保存されます。",
+            "REQUIREMENTS": {
+                "TITLE": "最大限に活用するには",
+                "SUMMARY": "{{total}} 件中 {{ready}} 件が準備完了",
+                "OPEN": "設定する",
+                "REQUIRED": "必須",
+                "STATUS_OK": "準備完了",
+                "STATUS_PARTIAL": "一部のみ",
+                "STATUS_MISSING": "未設定",
+                "STATUS_UNAVAILABLE": "デスクトップアプリのみ",
+                "TMDB": "API キー付きの TMDB メタデータ",
+                "TMDB_HINT": "マップ・人物・検索は TMDB から取得します。設定で TMDB メタデータをオンにして、API キーを追加してください。",
+                "NETWORK": "インターネット接続",
+                "NETWORK_HINT": "TMDB にはインターネット経由でアクセスします。すでに開いたマップはキャッシュに残ります。",
+                "LIBRARY": "Xtream または Stalker のソース",
+                "LIBRARY_HINT": "Xtream カタログはデスクトップアプリで全体を照合します。Stalker の作品は視聴履歴とお気に入りから照合します。M3U プレイリストはまだ照合されません。",
+                "EPG": "XMLTV 番組表をインポート済み",
+                "EPG_HINT": "設定で EPG ソースを追加して更新すると、今後 48 時間の放送がわかります。",
+                "HISTORY": "視聴履歴",
+                "HISTORY_HINT": "視聴した映画やシリーズが、探索のスタート画面で出発点になります。"
+            }
+        },
+        "EXPLORE": {
+            "TITLE": "探索",
+            "DESCRIPTION": "探索マップのオプションです。すぐに反映されます。",
+            "MAX_LINKS": "マップ上のつながり",
+            "MAX_LINKS_DESCRIPTION": "中央の作品を囲む人物と作品の数です。",
+            "LINKS_COUNT": "{{count}} 件",
+            "AVAILABLE_ONLY": "持っている作品のみ",
+            "AVAILABLE_ONLY_DESCRIPTION": "どのソースにもない映画とシリーズを隠します。人物は常にマップに残ります。"
         }
     },
     "SERVER_STORAGE": {
@@ -1304,6 +1364,9 @@
         "MAP_EPG": "EPGチャンネルを割り当て",
         "FAVORITES_UPDATED": "お気に入りが更新されました！",
         "SELECT_CHANNEL_PLAYBACK": "再生を開始するチャンネルを選択してください",
+        "COUNT_OF_TOTAL": "{{total}}件中{{shown}}件",
+        "NO_MATCHES_FOR": "「{{term}}」に一致するチャンネルはありません",
+        "NO_MATCHES_HINT": "入力を確認するか、検索をクリアしてすべてのチャンネルを表示してください。",
         "SORT_BY": "並び替え",
         "SORT_CHANNELS": "チャンネルを並び替え",
         "SORT_SERVER_ORDER": "サーバー順",
@@ -1477,6 +1540,7 @@
             "ARCHIVE_UNAVAILABLE_NOTE": "再生できません — このプロバイダーはアーカイブを提供していません。",
             "CATCHUP_FAILED": "この番組のアーカイブ再生を開始できませんでした",
             "SCHEDULE_ONLY_NOTICE": "番組表のみです。このプロバイダーは番組履歴を提供しますが catch-up には対応していないため、過去の番組は再生できません。",
+            "WEB_CATCHUP_OFF_NOTICE": "Web 版ではキャッチアップがオフです。このチャンネルにはアーカイブがあります。設定 → EPG で試験的にオンにできます。",
             "EMPTY_DAY_TITLE": "この日の番組はありません",
             "EMPTY_DAY_DESCRIPTION": "選択した日の番組表はまだ届いていません。他の日にはデータがあります。",
             "JUMP_TODAY": "今日へ移動",
@@ -1504,7 +1568,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPGチャンネルの割り当て",
         "SUBTITLE": "「{{channelName}}」のEPGチャンネルを手動で選択します",
-        "SEARCH_PLACEHOLDER": "EPGチャンネルを検索...",
+        "SEARCH_LABEL": "EPGチャンネルを検索",
         "CURRENT_MAPPING": "現在の割り当て",
         "NO_MAPPING": "EPGの割り当てはありません",
         "SAVE": "割り当てを保存",
@@ -1582,6 +1646,7 @@
         "ACTOR_NO_RESULTS": "このフィルターに一致するものはありません",
         "ACTOR_IN_LIBRARY": "ライブラリにあり",
         "ACTOR_SEARCH_IN_PORTAL": "このソース内を検索",
+        "ACTOR_SEARCH_EVERYWHERE": "すべてのソースで検索",
         "ACTOR_BORN": "生年月日",
         "ACTOR_DIED": "死去",
         "DISCOVER_TITLE": "発見",
@@ -1718,6 +1783,16 @@
         "BROWSE_ALL_MOVIES": "すべての映画を表示",
         "BROWSE_ALL_SERIES": "すべてのシリーズを表示",
         "BROWSE_ALL_LIVE": "すべてのライブTVを表示",
+        "RECENTLY_ADDED_PAGE": {
+            "NEW_EPISODES": "新しいエピソード · {{when}}",
+            "NEW_SERIES": "新しいシリーズ · {{when}}",
+            "EMPTY_TITLE": "まだ新着はありません",
+            "EMPTY_DESCRIPTION": "このソースの新しい映画、シリーズ、チャンネルは、プロバイダーが追加するとここに表示されます。",
+            "SUBTITLE": "過去{{days}}日間",
+            "UPDATED_TODAY": "カタログ更新: 今日 {{time}}",
+            "UPDATED_YESTERDAY": "カタログ更新: 昨日 {{time}}",
+            "UPDATED": "カタログ更新: {{when}}"
+        },
         "VIEW_IN_PORTAL": "ソースで表示",
         "VIEW_IN_PORTAL_TOOLTIP": "{{name}}で開く",
         "STATUS_NOTICE": {
@@ -1782,6 +1857,34 @@
             "HOME": "ホーム",
             "DELETE": "削除"
         },
+        "SIGNAL_VIEW": {
+            "NO_SIGNAL": {
+                "PLATE": "信号なし",
+                "TITLE": "{{name}} から応答がありません",
+                "DESCRIPTION": "ソースから応答がありません。一時的に停止しているか、サーバーのアドレスが変わった可能性があります。IPTVnator はバックグラウンドで再試行を続けます。"
+            },
+            "OFF_AIR": {
+                "PLATE": "放送休止",
+                "TITLE": "{{name}} のサブスクリプションが終了しました",
+                "DESCRIPTION": "プロバイダーによると、このアカウントは期限切れです。プロバイダーで更新してから、もう一度確認してください。新しいログイン情報を受け取った場合は、ログインを更新してください。"
+            },
+            "SCRAMBLED": {
+                "PLATE": "スクランブル",
+                "TITLE": "{{name}} がログインを受け付けませんでした",
+                "DESCRIPTION": "プロバイダーがこのアカウントを無効にしたか、ユーザー名またはパスワードが一致しなくなりました。ログインを確認するか、アカウントが有効かプロバイダーに問い合わせてください。"
+            },
+            "INTERFERENCE": {
+                "PLATE": "受信障害",
+                "TITLE": "{{name}} がエラーを返しました",
+                "DESCRIPTION": "ソースは応答しましたが、IPTVnator が読み取れるカタログではありませんでした。もう一度お試しください。繰り返し発生する場合は、ソースの設定を確認してください。"
+            },
+            "UPDATE_LOGIN": "ログインを更新",
+            "CHECK_AGAIN": "再確認",
+            "SWITCH_SOURCE": "ソースを切り替え",
+            "MORE": "その他の操作",
+            "NEXT_TRY": "{{time}} 後に再試行",
+            "EXPIRED_ON": "{{date}} に期限切れ"
+        },
         "EMPTY_LIST_VIEW": {
             "TITLE": "結果が見つかりません",
             "NO_SEARCH_RESULTS": "何も見つかりませんでした。検索リクエストを変更してみてください"
@@ -1792,6 +1895,9 @@
             "INITIAL_TITLE": "コンテンツを検索",
             "INITIAL_DESCRIPTION": "ライブTV、映画、シリーズを横断して検索するには3文字以上を入力してください。",
             "RESULTS_FOUND": "{{count}}件の結果が見つかりました",
+            "RESULTS_FOUND_ONE": "1件の結果が見つかりました",
+            "WIDEN_ALL_TYPES": "ライブTV・映画・シリーズをすべて検索",
+            "WIDEN_HIDDEN": "非表示のカテゴリも含める",
             "NO_RESULTS_FOR": "「{{term}}」に一致する結果は見つかりませんでした",
             "GROUP_BY_PLAYLIST": "ソースごとに結果をグループ化",
             "VISIBLE_CATEGORIES_ONLY": "表示中のカテゴリーのみ",
@@ -1913,7 +2019,6 @@
             "TRAILER_UNMUTE": "予告編の音を出す",
             "PROGRESS_RESET": "再生位置をリセットしました",
             "HIDDEN_FROM_CONTINUE_WATCHING": "「続きを見る」から隠しました",
-            "AGE_RATING_UNKNOWN": "年齢区分：データなし",
             "AGE_RATING_PROVIDER": "プロバイダー",
             "AGE_RATING_DESCRIPTION": "年齢区分：{{rating}}。情報源：{{source}}。",
             "AGE_RATING_COUNTRY_FALLBACK": "{{country}}の区分がないため、{{fallback}}の情報を表示しています。",
@@ -2277,6 +2382,10 @@
             "HERO_PLAY": "スライドショーを再生"
         },
         "SHELL": {
+            "RAIL_LABEL": "アプリのサイドバー",
+            "RAIL_MAIN_NAVIGATION": "メインナビゲーション",
+            "RAIL_SOURCE_SECTIONS": "ソースのセクション",
+            "RAIL_SOURCE_TOOLS": "ソースのツール",
             "RAIL_DASHBOARD": "ダッシュボード",
             "RAIL_SOURCES": "ソース",
             "RAIL_GLOBAL_FAVORITES": "お気に入り",
@@ -2368,6 +2477,26 @@
             "XTREAM_IMPORT_PROGRESS": "{{type}}インポート済み：{{current}} / {{total}}",
             "XTREAM_IMPORT_CANCEL": "同期を停止",
             "XTREAM_IMPORT_CANCELLING": "同期を停止中...",
+            "CATALOG_SYNC_TITLE": "カタログを同期中",
+            "CATALOG_SYNC_STATUS": "準備できたセクションは開いています。残りはバックグラウンドで読み込まれます。",
+            "CATALOG_SYNC_ARIA": "カタログの同期: {{percent}}%",
+            "CATALOG_SYNC_QUEUED": "待機中",
+            "CATALOG_SYNC_DONE": "完了",
+            "CATALOG_SYNC_LOADING": "読み込み中…",
+            "CATALOG_SYNC_COUNT": "{{current}} / {{total}}",
+            "CATALOG_SYNC_BUTTON": "カタログの同期",
+            "CATALOG_SYNC_UPDATED": "同期日時: {{time}}",
+            "CATALOG_SYNC_SAVED": "保存済み",
+            "CATALOG_SYNC_STATUS_REFRESH": "同期が完了するとセクションが再び開きます。お気に入りと履歴は最後に復元されます。",
+            "CATALOG_SYNC_LOCAL_OFF": "映画とシリーズはネットワークから読み込まれます。ローカルコピーは保存されていません。",
+            "CATALOG_SYNC_LOCAL_START": "ローカルコピーを保存",
+            "CATALOG_SYNC_LOCAL_STATUS": "ポータルに負荷をかけないよう、1 ページずつゆっくり保存しています。閲覧を続けられます。",
+            "CATALOG_SYNC_LOCAL_STOPPED": "停止しました。「続行」で中断した位置から再開します。",
+            "CATALOG_SYNC_LOCAL_REFUSED": "ポータルがこれ以上のリクエストを拒否したため、コピーを一時停止しました。後でもう一度お試しください。",
+            "CATALOG_SYNC_LOCAL_FAILED": "ページを読み込めませんでした。後でもう一度お試しください。",
+            "CATALOG_SYNC_LOCAL_CONTINUE": "続行",
+            "CATALOG_SYNC_LOCAL_REMOVE": "ローカルコピーを削除",
+            "CATALOG_SYNC_LOCAL_WAITING": "別のソースの完了を待っています。",
             "COMMANDS": {
                 "GLOBAL_SEARCH_LABEL": "すべてのソースを検索",
                 "GLOBAL_SEARCH_DESCRIPTION": "グローバル検索を開く",
@@ -2422,7 +2551,8 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "お気に入り、視聴履歴、非表示カテゴリ、再生進捗を同期後に復元できるよう準備しています。",
             "XTREAM_REFRESH_PROGRESS": "処理済みローカルレコード: {{current}} / {{total}}",
             "RAIL_RADIO": "ラジオ",
-            "MORE_ACTIONS": "その他の操作"
+            "MORE_ACTIONS": "その他の操作",
+            "RAIL_EXPLORE": "探索"
         },
         "SOURCES": {
             "TITLE": "ソース",
@@ -2538,10 +2668,17 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、ライブチャンネル、映画、シリーズのお気に入りを集め始められます。",
             "NO_ITEMS_TITLE": "お気に入りはまだありません",
             "NO_ITEMS_BODY": "チャンネル、映画、シリーズのハートアイコンをタップすると、ここに保存できます。",
-            "PLAYLIST_EMPTY_TITLE": "このプレイリストにお気に入りはありません",
-            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストにあるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。",
+            "PLAYLIST_EMPTY_TITLE": "このソースにお気に入りはありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのソースにあるかもしれません。「すべてのソース」に切り替えて確認してください。",
             "UNKNOWN_CHANNEL": "不明なチャンネル",
-            "ITEM_ACTIONS": "{{name}} のその他の操作"
+            "ITEM_ACTIONS": "{{name}} のその他の操作",
+            "EXPORT_M3U": "M3U プレイリストとしてエクスポート",
+            "EXPORT_FILE_TYPE": "M3U プレイリスト",
+            "EXPORT_FILE_NAME": "お気に入り",
+            "EXPORT_DONE": "エクスポートしたチャンネル: {{count}}",
+            "EXPORT_DONE_SKIPPED": "エクスポートしたチャンネル: {{count}}。除外: {{skipped}}（Stalker のリンクは期限切れになるため保存できません）。",
+            "EXPORT_NOTHING": "エクスポートするものがありません。Stalker のリンクは期限切れになるため、ファイルに保存できません。",
+            "EXPORT_FAILED": "お気に入りをエクスポートできませんでした。"
         },
         "GLOBAL_RECENT": {
             "WATCHED": "視聴済み",
@@ -2552,8 +2689,8 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、視聴履歴がここに表示されます。",
             "NO_ITEMS_TITLE": "視聴履歴はまだありません",
             "NO_ITEMS_BODY": "ライブラリ内のコンテンツを視聴し始めると、ここに表示されます。",
-            "PLAYLIST_EMPTY_TITLE": "このプレイリストの視聴履歴はありません",
-            "PLAYLIST_EMPTY_BODY": "ほかのプレイリストに履歴があるかもしれません。「すべてのプレイリスト」に切り替えて確認してください。"
+            "PLAYLIST_EMPTY_TITLE": "このソースの視聴履歴はありません",
+            "PLAYLIST_EMPTY_BODY": "ほかのソースに履歴があるかもしれません。「すべてのソース」に切り替えて確認してください。"
         },
         "SWITCHER": {
             "SEARCH": "ソースを検索…",
@@ -3059,6 +3196,78 @@
         "SWITCHER": {
             "BUTTON": "プロフィール: {{name}}。プロフィールを切り替える",
             "MANAGE": "プロフィールを管理"
+        }
+    },
+    "EXPLORE": {
+        "TITLE": "探索",
+        "LAB": "ラボ",
+        "TRAIL": "たどった道",
+        "MAP_LABEL": "{{title}} のつながり",
+        "TMDB_OFF": "探索するには TMDB をオンに",
+        "TMDB_OFF_DESCRIPTION": "探索は出演者・監督・似た作品を TMDB から取得します。",
+        "OPEN_TMDB_SETTINGS": "TMDB 設定を開く",
+        "ERROR": "つながりを読み込めませんでした",
+        "ERROR_DESCRIPTION": "TMDB から応答がありません。接続を確認して、もう一度お試しください。",
+        "NOT_FOUND": "ここには探索するものがありません",
+        "NOT_FOUND_DESCRIPTION": "TMDB にこの作品の情報がないため、つながりを表示できません。",
+        "START_TITLE": "どこから始める？",
+        "START_DESCRIPTION": "作品や人物を検索するか、視聴した作品から続けるか、今週のトレンドから始めましょう。",
+        "PERSON_AVAILABLE": "このうち {{count}} 作品があなたのソースにあります",
+        "IN_SOURCE": "{{source}} にあり",
+        "OPEN": "開く",
+        "NOT_IN_SOURCES": "ソースにありません",
+        "OPEN_IN": "{{title}} を {{source}} で開く",
+        "TMDB_CREDIT": "つながりは TMDB より。",
+        "MENU_ACTION": "つながりを探索",
+        "KIND": {
+            "MOVIE": "映画",
+            "TV": "シリーズ",
+            "PERSON": "人物"
+        },
+        "RELATION": {
+            "CAST": "出演",
+            "DIRECTOR": "監督",
+            "CREATOR": "制作",
+            "SIMILAR": "似た作品",
+            "ACTED_IN": "代表作",
+            "DIRECTED": "監督作品"
+        },
+        "ON_AIR": {
+            "TITLE": "放送中",
+            "RELATED": "このマップから近日放送",
+            "NOW_UNTIL": "放送中 · {{time}}まで",
+            "TODAY_AT": "今日 {{time}}",
+            "TOMORROW_AT": "明日 {{time}}",
+            "DAY_AT": "{{day}} {{time}}",
+            "WATCH": "視聴",
+            "WATCH_ON": "{{channel}}で{{title}}を視聴",
+            "BADGE_LIVE": "放送中",
+            "BADGE_SOON": "近日放送"
+        },
+        "HOME": "スタート",
+        "SEARCH": {
+            "LABEL": "映画・シリーズ・人物を検索",
+            "PLACEHOLDER": "作品や人物を探す"
+        },
+        "START": {
+            "HISTORY": "視聴した作品から",
+            "HISTORY_EMPTY": "視聴した映画やシリーズが、出発点としてここに表示されます。",
+            "SETUP": "探索はもっと活用できます。",
+            "SETUP_DESCRIPTION": "未設定: {{count}} 件。",
+            "SETUP_ACTION": "有効にする項目を見る"
+        },
+        "FILTER": {
+            "LABEL": "フィルター",
+            "LIBRARY": "ライブラリにあり",
+            "ON_AIR": "テレビ放送",
+            "PEOPLE": "人物",
+            "EMPTY": "このフィルターに一致するものはありません",
+            "RESET": "すべて表示"
+        },
+        "FILMOGRAPHY": {
+            "TITLE": "フィルモグラフィー",
+            "IN_LIBRARY": "ライブラリにあり",
+            "CHECKING": "ライブラリを確認中…"
         }
     }
 }

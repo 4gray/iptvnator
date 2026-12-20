@@ -48,17 +48,16 @@ button:hover {
 button:disabled {
     cursor: default;
 }
-/* Primary stays prominent without mint: mint is reserved for focus. */
+/* Primary is the heavier tonal button; only focus takes the light plate. */
 button.primary {
-    background: var(--tv-text);
-    color: var(--tv-bg);
+    background: var(--tv-control-hover);
     font-weight: 700;
 }
 input,
 select {
     background: var(--tv-surface);
     color: var(--tv-text);
-    border: 2px solid #40554a;
+    border: 2px solid #3e4657;
     border-radius: var(--tv-control-radius);
     min-height: var(--tv-control-height);
     padding: 12px 24px;
@@ -130,73 +129,149 @@ small {
     height: 100vh;
     overflow: hidden;
 }
+/*
+ * Icon rail: 120px, so the page keeps the width. While focus is in it (or the
+ * pointer is over it) the labels fly out over the page. Only the icons take
+ * the pointer; the labels and their plate never cover a control underneath.
+ * The page never moves; only opacity animates (Chromium 68).
+ */
 aside {
+    position: absolute;
+    /* Above the page, below its modals (20 and up). */
+    z-index: 10;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--tv-rail);
+    padding: var(--tv-safe-y) 22px;
+    display: flex;
+    flex-direction: column;
+}
+aside::before {
+    content: '';
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-    width: 230px;
-    padding: var(--tv-safe-y) 16px;
-    background: #0d1411;
-    display: flex;
-    flex-direction: column;
+    width: 560px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s;
+    background: linear-gradient(
+        90deg,
+        var(--tv-bg) 68%,
+        rgba(11, 16, 24, 0) 100%
+    );
+}
+aside:focus-within::before,
+.tv-pointer aside:hover::before {
+    opacity: 1;
 }
 .wordmark {
-    font-size: 40px;
+    position: relative;
+    height: 76px;
+    line-height: 76px;
+    padding-left: 12px;
+    margin-bottom: var(--tv-space-2);
+    font-family: var(--tv-font-display);
+    font-size: 32px;
     font-weight: 700;
-    letter-spacing: -1.7px;
-    padding: 0 16px;
-    margin-bottom: var(--tv-space-5);
+    letter-spacing: -1.2px;
+    white-space: nowrap;
+    pointer-events: none;
     color: var(--tv-accent);
 }
 .wordmark span {
     color: var(--tv-text);
 }
-.wordmark small {
-    font-size: var(--tv-type-eyebrow);
-    font-weight: 400;
-    letter-spacing: var(--tv-tracking-eyebrow);
-    margin-top: 4px;
+/* The rest of the name appears with the labels. */
+.wordmark::after {
+    content: 'nator';
+}
+.wordmark::after,
+.nav-label {
+    opacity: 0;
+    transition: opacity 0.18s;
+}
+aside:focus-within .wordmark::after,
+aside:focus-within .nav-label,
+.tv-pointer aside:hover .wordmark::after,
+.tv-pointer aside:hover .nav-label {
+    opacity: 1;
 }
 nav {
+    position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 0;
-    overflow-y: auto;
-    flex-shrink: 1;
-    padding: var(--tv-focus-reach);
-    margin: calc(-1 * var(--tv-focus-reach));
+    flex: 1 1 auto;
 }
 nav button {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
     background: transparent;
     margin-bottom: var(--tv-space-1);
     color: var(--tv-muted);
     font-size: var(--tv-type-meta);
-    padding: 0 16px;
-    min-height: 64px;
+    border: 0;
+    padding: 0 22px;
+    min-height: 76px;
+    border-radius: 38px;
     white-space: nowrap;
+}
+/* The button's own fill, stretched under its label while the rail is open. */
+nav button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    border-radius: inherit;
+    background: inherit;
+    pointer-events: none;
+}
+aside:focus-within nav button::before,
+.tv-pointer aside:hover nav button::before {
+    width: calc(var(--tv-rail-open) - 44px);
+}
+/* Sources and Settings sit apart, at the bottom of the rail. */
+nav button[data-focus='nav:sources'] {
+    margin-top: auto;
 }
 nav button[aria-current='page'] {
     color: var(--tv-text);
     background: var(--tv-surface);
 }
 .nav-icon {
-    width: 40px;
-    display: inline-block;
-    font-size: 28px;
-    vertical-align: middle;
+    flex: 0 0 32px;
+    height: 32px;
 }
-.side-caption {
-    margin-top: auto;
-    padding: 20px 0 0 16px;
-    white-space: nowrap;
-    font-size: var(--tv-type-eyebrow);
-    color: #8a9d95;
-    line-height: 1.4;
+.nav-icon svg {
+    display: block;
+    width: 32px;
+    height: 32px;
+}
+.nav-label {
+    flex-shrink: 0;
+    margin-left: 22px;
+    pointer-events: none;
+}
+/* With a pointer the rail opens under the cursor, not while focus rests in it. */
+.tv-pointer aside:not(:hover) nav button::before {
+    width: 100%;
+}
+.tv-pointer aside:not(:hover)::before,
+.tv-pointer aside:not(:hover) .wordmark::after,
+.tv-pointer aside:not(:hover) .nav-label {
+    opacity: 0;
 }
 main {
     position: relative;
-    margin-left: 230px;
+    margin-left: var(--tv-rail);
     height: 100vh;
     overflow: auto;
     padding: var(--tv-safe-y) var(--tv-safe-x);
@@ -268,7 +343,7 @@ header .tv-select {
     max-width: 400px;
     flex-shrink: 0;
     font-size: var(--tv-type-meta);
-    background: rgba(11, 16, 15, 0.8);
+    background: rgba(11, 16, 24, 0.8);
 }
 .cinematic-page > * {
     position: relative;
@@ -282,7 +357,7 @@ header .tv-select {
     right: 0;
     height: 880px;
     pointer-events: none;
-    background: linear-gradient(135deg, #1c382d, var(--tv-bg) 80%);
+    background: linear-gradient(135deg, #1a243a, var(--tv-bg) 80%);
 }
 .page-backdrop img,
 .backdrop-scrim {
@@ -301,18 +376,60 @@ header .tv-select {
         linear-gradient(
             0deg,
             var(--tv-bg) 0%,
-            rgba(11, 16, 15, 0.88) 12%,
-            rgba(11, 16, 15, 0) 64%
+            rgba(11, 16, 24, 0.88) 12%,
+            rgba(11, 16, 24, 0) 64%
         ),
         linear-gradient(
             90deg,
-            rgba(11, 16, 15, 0.96) 0%,
-            rgba(11, 16, 15, 0.78) 33%,
-            rgba(11, 16, 15, 0.18) 75%
+            rgba(11, 16, 24, 0.96) 0%,
+            rgba(11, 16, 24, 0.78) 33%,
+            rgba(11, 16, 24, 0.18) 75%
         );
 }
 .shelf .home-page > .page-backdrop {
-    height: 690px;
+    height: 560px;
+}
+/*
+ * Home: the hero stays put and shows the card in focus; the rows scroll under
+ * it in their own scroller, one row at a time.
+ */
+main.home-page {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+}
+.home-page > * {
+    flex-shrink: 0;
+}
+.home-page > .page-backdrop {
+    height: 760px;
+}
+.home-page > .page-backdrop img {
+    animation: backdrop-in 0.4s ease-out;
+}
+@keyframes backdrop-in {
+    from {
+        opacity: 0;
+    }
+}
+.home-page > .page-header {
+    position: absolute;
+    z-index: 2;
+    top: var(--tv-safe-y);
+    right: var(--tv-safe-x);
+    margin: 0;
+}
+.home-page > .home-rows {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 calc(-1 * var(--tv-safe-x));
+    padding: 0 var(--tv-safe-x) var(--tv-safe-y);
+}
+.home-rows::-webkit-scrollbar {
+    display: none;
 }
 .metadata-notice {
     color: var(--tv-muted);
@@ -323,10 +440,9 @@ header .tv-select {
     margin-left: 18px;
 }
 .hero {
-    min-height: 490px;
-    padding: 52px 0 72px;
+    height: 448px;
     position: relative;
-    margin-bottom: 44px;
+    margin-bottom: var(--tv-space-3);
     display: flex;
     align-items: center;
 }
@@ -336,19 +452,20 @@ header .tv-select {
     z-index: 1;
 }
 .hero h1 {
-    font-family: var(--tv-font-serif);
-    font-size: var(--tv-type-display);
+    font-family: var(--tv-font-display);
+    font-size: 72px;
     font-weight: 600;
-    letter-spacing: -2px;
+    letter-spacing: -1.5px;
     max-width: 900px;
     line-height: 1.05;
+    margin-bottom: var(--tv-space-2);
 }
 .hero p {
     max-width: 720px;
     font-size: var(--tv-type-body);
     color: var(--tv-muted);
     display: -webkit-box;
-    -webkit-line-clamp: 3;
+    -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -370,45 +487,14 @@ header .tv-select {
 .hero-position progress::-webkit-progress-value {
     background: var(--tv-accent);
 }
-.hero-switcher {
-    display: flex;
-    align-items: center;
-    margin-top: 24px;
-}
-.hero-switcher button {
-    min-width: 72px;
-    padding: 12px 20px;
-}
-.hero-switcher span {
-    padding: 0 24px;
-    font-size: var(--tv-type-meta);
-    color: var(--tv-muted);
-}
 .hero h1 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
-.hero-number {
-    position: absolute;
-    right: 0;
-    bottom: 48px;
-    color: var(--tv-muted);
-    font-size: var(--tv-type-heading);
-    letter-spacing: 2px;
-}
-.hero-number span {
-    color: var(--tv-text);
-}
-.hero-number small {
-    font-size: var(--tv-type-eyebrow);
-    letter-spacing: var(--tv-tracking-eyebrow);
-    margin-top: 8px;
-}
 .hero.compact {
-    min-height: 320px;
-    padding: 36px 0;
+    height: 300px;
 }
 .hero.compact h1 {
     font-size: var(--tv-type-title);
@@ -448,7 +534,7 @@ header .tv-select {
     height: 0;
     padding-top: 150%;
     display: block;
-    background: linear-gradient(145deg, #263e31, #141e1a);
+    background: linear-gradient(145deg, #242c40, #13171f);
     position: relative;
     overflow: hidden;
     border-radius: 6px;
@@ -468,17 +554,15 @@ header .tv-select {
     bottom: 44px;
     left: 20px;
     right: 15px;
-    font:
-        26px Georgia,
-        serif;
-    color: #b9cbbf;
+    font: 600 26px var(--tv-font-display);
+    color: #b4bcd0;
 }
 .poster-art small {
     position: absolute;
     z-index: 2;
     bottom: 12px;
     left: 12px;
-    background: #0b100fe6;
+    background: #0b1018e6;
     padding: 2px 8px;
     font-size: var(--tv-type-eyebrow);
     letter-spacing: 0.08em;
@@ -643,7 +727,7 @@ header .tv-select {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-body);
     font-weight: 600;
 }
@@ -767,7 +851,7 @@ summary {
     min-width: 240px;
     width: 240px;
     height: 360px;
-    background: #1d3025;
+    background: #1c2231;
     margin-right: 55px;
     display: flex;
     align-items: center;
@@ -783,7 +867,7 @@ summary {
     min-width: 0;
 }
 .detail-hero h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-display);
     line-height: 1.05;
     letter-spacing: -2px;
@@ -863,11 +947,39 @@ main.live-page {
 }
 .live-layout {
     display: grid;
-    grid-template-columns: 38% minmax(0, 1fr);
-    grid-gap: 42px;
+    grid-template-columns: 57% minmax(0, 1fr);
+    grid-gap: 36px;
     flex: 1;
     min-height: 0;
 }
+/* Categories and channels sit side by side; the drawer shows one at a time. */
+.live-browse {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+.category-pane {
+    width: 36%;
+    flex-shrink: 0;
+    margin-right: 20px;
+}
+.live-browse .channel-pane {
+    flex: 1;
+}
+.live-browse .channel-pane-header h2 {
+    display: block;
+    line-height: 56px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.category-pane .channel-pane-header h2 {
+    color: var(--tv-muted);
+}
+.category-pane .live-category > span {
+    display: none;
+}
+.category-pane,
 .channel-pane,
 .live-information {
     min-width: 0;
@@ -876,6 +988,7 @@ main.live-page {
     display: flex;
     flex-direction: column;
 }
+.category-list,
 .channels,
 .programme-list {
     flex: 1;
@@ -942,7 +1055,7 @@ main.live-page {
     background: var(--tv-surface);
 }
 .channel.is-playing {
-    background: #234334;
+    background: #212c45;
 }
 .channel-logo {
     width: 48px;
@@ -956,7 +1069,7 @@ main.live-page {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #283e31;
+    background: #262e40;
     color: var(--tv-accent);
 }
 .channel-logo img {
@@ -966,7 +1079,7 @@ main.live-page {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: #283e31;
+    background: #262e40;
 }
 .channel-number {
     font-size: var(--tv-type-eyebrow);
@@ -982,7 +1095,7 @@ main.live-page {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-weight: 600;
     font-size: var(--tv-type-body);
 }
@@ -998,9 +1111,8 @@ main.live-page {
     width: 100%;
     height: 0;
     padding-bottom: 56.25%;
-    background: #050806;
+    background: #050608;
     position: relative;
-    border: 1px solid var(--tv-line);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1017,10 +1129,10 @@ main.live-page {
     right: 18px;
     z-index: 5;
     font-size: var(--tv-type-meta);
-    background: #17251ee6;
+    background: #161b26e6;
 }
 .live-information .section-title h2 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-weight: 600;
     font-size: var(--tv-type-heading);
     min-width: 0;
@@ -1054,6 +1166,26 @@ main.live-page {
 .programme small {
     font-size: var(--tv-type-eyebrow);
     margin-top: 4px;
+}
+.programme > div {
+    flex: 1;
+    min-width: 0;
+}
+.programme.is-now small {
+    color: var(--tv-accent);
+}
+.programme-progress {
+    display: block;
+    height: 6px;
+    margin-top: 12px;
+    border-radius: 3px;
+    background: var(--tv-line);
+    overflow: hidden;
+}
+.programme-progress i {
+    display: block;
+    height: 100%;
+    background: var(--tv-accent);
 }
 .native-player {
     position: fixed;
@@ -1101,7 +1233,7 @@ main.live-page {
     right: var(--tv-safe-x);
 }
 .player-bottom h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-title);
 }
 .player-bottom .seek {
@@ -1124,11 +1256,12 @@ main.live-page {
 }
 @media (max-height: 800px) {
     .wordmark {
-        margin-bottom: 24px;
+        height: 52px;
+        line-height: 52px;
+        margin-bottom: 8px;
     }
     nav button {
-        min-height: 48px;
-        padding: 8px;
+        min-height: 52px;
         margin-bottom: 4px;
     }
 }
@@ -1137,18 +1270,30 @@ main.live-page {
         font-size: 19px;
     }
     aside {
-        width: 190px;
-        padding: 32px 16px;
+        padding: 28px 14px;
     }
     .wordmark {
-        font-size: 27px;
+        font-size: 24px;
+        padding-left: 8px;
     }
     nav button {
-        font-size: 18px;
-        padding: 10px;
+        padding: 0 16px;
+        border-radius: 26px;
+    }
+    aside:focus-within nav button::before,
+    .tv-pointer aside:hover nav button::before {
+        width: calc(var(--tv-rail-open) - 28px);
+    }
+    .nav-icon,
+    .nav-icon svg {
+        flex-basis: 28px;
+        width: 28px;
+        height: 28px;
+    }
+    .nav-label {
+        margin-left: 16px;
     }
     main {
-        margin-left: 190px;
         padding: 28px 35px 30px;
     }
     header .tv-select {
@@ -1158,20 +1303,19 @@ main.live-page {
         font-size: 40px;
     }
     .hero {
-        min-height: 380px;
-        padding: 40px 0;
+        height: 330px;
+    }
+    .hero.compact {
+        height: 230px;
     }
     .hero h1 {
-        font-size: 56px;
+        font-size: 48px;
     }
     .hero-copy {
         max-width: 540px;
     }
     .hero p {
         font-size: 20px;
-    }
-    .hero-number {
-        display: none;
     }
     .poster-grid {
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1213,29 +1357,7 @@ main.live-page {
     }
 }
 @media (max-width: 900px) {
-    aside {
-        width: 90px;
-        padding: 28px 10px;
-    }
-    .wordmark {
-        font-size: 17px;
-        padding: 0;
-        letter-spacing: -1px;
-    }
-    .wordmark small,
-    .side-caption {
-        display: none;
-    }
-    nav button {
-        font-size: 0;
-        text-align: center;
-    }
-    .nav-icon {
-        font-size: 29px;
-        width: auto;
-    }
     main {
-        margin-left: 90px;
         padding: 24px 24px 25px;
     }
     .page-header {
@@ -1253,10 +1375,6 @@ main.live-page {
     .station-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .hero {
-        padding: 30px;
-        min-height: 340px;
-    }
     .hero h1 {
         font-size: 42px;
     }
@@ -1267,8 +1385,11 @@ main.live-page {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .live-layout {
-        grid-template-columns: 42% minmax(0, 1fr);
+        grid-template-columns: 60% minmax(0, 1fr);
         grid-gap: 18px;
+    }
+    .category-pane {
+        margin-right: 12px;
     }
     .source-row button:first-child {
         min-width: 0;
@@ -1453,7 +1574,7 @@ main.live-page {
     min-width: 0;
 }
 .person-profile h1 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-title);
     line-height: 1.15;
     margin: 10px 0 20px;

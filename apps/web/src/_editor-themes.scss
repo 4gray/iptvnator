@@ -11,6 +11,8 @@
 
 // shell, rail, content, widget, hover: surface steps; accent-text: the accent
 // as text on its strongest tint; ring: focus ring; on-accent: text on fills;
+// muted-on-tint: muted text on tints, only where the shared mix of heading and
+// muted (`--app-muted-on-tint-color`) falls short of 4.5:1;
 // cta-meta: secondary text on the heading-coloured call to action.
 $presets: (
     'catppuccin-latte': (
@@ -23,6 +25,7 @@ $presets: (
         heading: #4c4f69,
         body: #4c4f69,
         muted: #5c5f77,
+        muted-on-tint: #515470,
         accent: #8839ef,
         accent-text: #662bb3,
         ring: #8738ed,
@@ -183,6 +186,7 @@ $presets: (
         heading: #c6d0f5,
         body: #b5bfe2,
         muted: #b5bfe2,
+        muted-on-tint: #c1cbef,
         accent: #ca9ee6,
         accent-text: #ebdaf6,
         ring: #d1abe9,
@@ -247,6 +251,7 @@ $presets: (
         heading: #d3c6aa,
         body: #c9bfa3,
         muted: #b2baab,
+        muted-on-tint: #c8c8b4,
         accent: #a7c080,
         accent-text: #e0e9d3,
         ring: #afc68b,
@@ -340,6 +345,14 @@ $_preview-keys: (
         cta-bg: var(--app-heading-color),
         cta-meta-fg: map.get($p, cta-meta),
     );
+
+    @if map.has-key($p, muted-on-tint) {
+        $tokens: map.set(
+            $tokens,
+            muted-on-tint-color,
+            map.get($p, muted-on-tint)
+        );
+    }
 
     @if $dark {
         @return map.merge(

@@ -37,6 +37,7 @@ import {
     setMainWindow,
 } from './download-runtime';
 import { createLogger } from '@iptvnator/shared/logging';
+import { handleBridgeInvoke } from '../bridge-invoke-handler';
 
 const logger = createLogger('Downloads');
 
@@ -95,8 +96,9 @@ async function isManagedDownloadFile(filePath: string): Promise<boolean> {
     }
 }
 
-ipcMain.handle(
-    'DOWNLOADS_START',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsStart',
     async (_event, data: StartDownloadRequest) => {
         try {
             return await startDownloadRequest(
@@ -110,32 +112,41 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('DOWNLOADS_CANCEL', async (_event, downloadId: number) => {
-    try {
-        logger.info('Cancel download:', downloadId);
-        return (await cancelDownload(downloadId))
-            ? { success: true }
-            : { error: 'Download not found in queue', success: false };
-    } catch (error) {
-        logger.error('Error canceling download:', error);
-        throw error;
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsCancel',
+    async (_event, downloadId: number) => {
+        try {
+            logger.info('Cancel download:', downloadId);
+            return (await cancelDownload(downloadId))
+                ? { success: true }
+                : { error: 'Download not found in queue', success: false };
+        } catch (error) {
+            logger.error('Error canceling download:', error);
+            throw error;
+        }
     }
-});
+);
 
-ipcMain.handle('DOWNLOADS_PAUSE', async (_event, downloadId: number) => {
-    try {
-        logger.info('Pause download:', downloadId);
-        return (await pauseDownload(downloadId))
-            ? { success: true }
-            : { error: 'Download not found in queue', success: false };
-    } catch (error) {
-        logger.error('Error pausing download:', error);
-        throw error;
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsPause',
+    async (_event, downloadId: number) => {
+        try {
+            logger.info('Pause download:', downloadId);
+            return (await pauseDownload(downloadId))
+                ? { success: true }
+                : { error: 'Download not found in queue', success: false };
+        } catch (error) {
+            logger.error('Error pausing download:', error);
+            throw error;
+        }
     }
-});
+);
 
-ipcMain.handle(
-    'DOWNLOADS_RESUME',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsResume',
     async (_event, downloadId: number, downloadFolder: string) => {
         try {
             return await resumeDownloadRequest(
@@ -150,8 +161,9 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle(
-    'DOWNLOADS_RETRY',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsRetry',
     async (_event, downloadId: number, downloadFolder: string) => {
         try {
             return await retryDownloadRequest(
@@ -166,8 +178,9 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle(
-    'DOWNLOADS_REDOWNLOAD_MISSING',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsRedownloadMissing',
     async (_event, downloadId: number) => {
         const result = await redownloadMissingRequest(downloadId);
         if (result.recovered) {
@@ -177,14 +190,19 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('DOWNLOADS_REMOVE', async (_event, downloadId: number) => {
-    const result = await removeDownloadRequest(downloadId);
-    if (result.success) scheduleDownloadArtworkReconcile();
-    return result;
-});
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsRemove',
+    async (_event, downloadId: number) => {
+        const result = await removeDownloadRequest(downloadId);
+        if (result.success) scheduleDownloadArtworkReconcile();
+        return result;
+    }
+);
 
-ipcMain.handle(
-    'DOWNLOADS_DELETE_WITH_FILE',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsDeleteWithFile',
     async (_event, downloadId: number) => {
         const result = await deleteDownloadWithFileRequest(downloadId);
         if (result.success) scheduleDownloadArtworkReconcile();
@@ -201,48 +219,57 @@ async function withOfflineArtwork<T extends DownloadArtworkRow>(
     return offlineArtwork ? { ...item, offlineArtwork } : item;
 }
 
-ipcMain.handle('DOWNLOADS_GET_LIST', async (_event, playlistId?: string) => {
-    try {
-        const db = await getDatabase();
-        const query = db.select().from(schema.downloads);
-        const rows = await (playlistId
-            ? query
-                  .where(eq(schema.downloads.playlistId, playlistId))
-                  .orderBy(schema.downloads.createdAt)
-            : query.orderBy(schema.downloads.createdAt));
-        getDownloadArtworkCache().scheduleIfStale();
-        return Promise.all(
-            rows.map(async (row) =>
-                withOfflineArtwork(await decorateDownloadItemAsync(row))
-            )
-        );
-    } catch (error) {
-        logger.error('Error getting download list:', error);
-        throw error;
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsGetList',
+    async (_event, playlistId?: string) => {
+        try {
+            const db = await getDatabase();
+            const query = db.select().from(schema.downloads);
+            const rows = await (playlistId
+                ? query
+                      .where(eq(schema.downloads.playlistId, playlistId))
+                      .orderBy(schema.downloads.createdAt)
+                : query.orderBy(schema.downloads.createdAt));
+            getDownloadArtworkCache().scheduleIfStale();
+            return Promise.all(
+                rows.map(async (row) =>
+                    withOfflineArtwork(await decorateDownloadItemAsync(row))
+                )
+            );
+        } catch (error) {
+            logger.error('Error getting download list:', error);
+            throw error;
+        }
     }
-});
+);
 
-ipcMain.handle('DOWNLOADS_GET', async (_event, downloadId: number) => {
-    try {
-        const db = await getDatabase();
-        const result = await db
-            .select()
-            .from(schema.downloads)
-            .where(eq(schema.downloads.id, downloadId))
-            .limit(1);
-        return result[0]
-            ? await withOfflineArtwork(
-                  await decorateDownloadItemAsync(result[0])
-              )
-            : null;
-    } catch (error) {
-        logger.error('Error getting download:', error);
-        throw error;
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsGet',
+    async (_event, downloadId: number) => {
+        try {
+            const db = await getDatabase();
+            const result = await db
+                .select()
+                .from(schema.downloads)
+                .where(eq(schema.downloads.id, downloadId))
+                .limit(1);
+            return result[0]
+                ? await withOfflineArtwork(
+                      await decorateDownloadItemAsync(result[0])
+                  )
+                : null;
+        } catch (error) {
+            logger.error('Error getting download:', error);
+            throw error;
+        }
     }
-});
+);
 
-ipcMain.handle(
-    'DOWNLOADS_UPDATE_METADATA',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsUpdateMetadata',
     async (
         _event,
         downloadId: number,
@@ -257,11 +284,11 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('DOWNLOADS_GET_DEFAULT_FOLDER', async () => {
+handleBridgeInvoke(ipcMain, 'downloadsGetDefaultFolder', async () => {
     return downloadDirectoryAuthorizer.getPreferredDirectory();
 });
 
-ipcMain.handle('DOWNLOADS_SELECT_FOLDER', async () => {
+handleBridgeInvoke(ipcMain, 'downloadsSelectFolder', async () => {
     const result = await dialog.showOpenDialog({
         defaultPath: app.getPath('downloads'),
         properties: ['openDirectory', 'createDirectory'],
@@ -283,38 +310,47 @@ async function isDownloadFileMissing(filePath: string): Promise<boolean> {
     return availability === 'missing';
 }
 
-ipcMain.handle('DOWNLOADS_REVEAL_FILE', async (_event, filePath: string) => {
-    if (
-        !(await isManagedDownloadFile(filePath)) ||
-        (await isDownloadFileMissing(filePath))
-    ) {
-        return { error: 'File not found', success: false };
-    }
-    shell.showItemInFolder(filePath);
-    return { success: true };
-});
-
-ipcMain.handle('DOWNLOADS_PLAY_FILE', async (_event, filePath: string) => {
-    if (!isDownloadMediaFile(filePath)) {
-        return { error: 'Unsupported download media type', success: false };
-    }
-    if (
-        !(await isManagedDownloadFile(filePath)) ||
-        (await isDownloadFileMissing(filePath))
-    ) {
-        return { error: 'File not found', success: false };
-    }
-    const error = await shell.openPath(filePath);
-    if (!error) {
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsRevealFile',
+    async (_event, filePath: string) => {
+        if (
+            !(await isManagedDownloadFile(filePath)) ||
+            (await isDownloadFileMissing(filePath))
+        ) {
+            return { error: 'File not found', success: false };
+        }
+        shell.showItemInFolder(filePath);
         return { success: true };
     }
-    return (await isDownloadFileMissing(filePath))
-        ? { error: 'File not found', success: false }
-        : { error, success: false };
-});
+);
 
-ipcMain.handle(
-    'DOWNLOADS_CLEAR_COMPLETED',
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsPlayFile',
+    async (_event, filePath: string) => {
+        if (!isDownloadMediaFile(filePath)) {
+            return { error: 'Unsupported download media type', success: false };
+        }
+        if (
+            !(await isManagedDownloadFile(filePath)) ||
+            (await isDownloadFileMissing(filePath))
+        ) {
+            return { error: 'File not found', success: false };
+        }
+        const error = await shell.openPath(filePath);
+        if (!error) {
+            return { success: true };
+        }
+        return (await isDownloadFileMissing(filePath))
+            ? { error: 'File not found', success: false }
+            : { error, success: false };
+    }
+);
+
+handleBridgeInvoke(
+    ipcMain,
+    'downloadsClearCompleted',
     async (_event, playlistId?: string) => {
         try {
             return await clearCompletedDownloadsRequest(playlistId);

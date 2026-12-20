@@ -1,4 +1,7 @@
-import { Component, Directive, input, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, Directive, input, output, Type } from '@angular/core';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
+import { MetadataOverride } from '@angular/core/testing';
 import {
     Channel,
     EpgProgram,
@@ -26,6 +29,7 @@ export class StubEpgTimelineComponent {
     readonly channelName = input('');
     readonly channelLogo = input('');
     readonly archivePlaybackAvailable = input(false);
+    readonly archiveNoticeKey = input('');
     readonly archiveContextKey = input<string | null>(null);
     readonly archiveDays = input(0);
     readonly activeProgram = input<EpgProgram | null>(null);
@@ -47,7 +51,22 @@ export class StubEpgTimelineComponent {
     readonly retry = output<void>();
     readonly collapsedChange = output<boolean>();
     readonly openGuide = output<void>();
+    // Inputs the shared live EPG panel binds on every view.
+    readonly sourceLabel = input('');
+    readonly archiveDownloadAvailable = input(false);
 }
+
+/**
+ * `TestBed.overrideComponent` arguments that render the stub inside the real
+ * `app-live-epg-panel` the host uses: `.overrideComponent(...EPG_PANEL_STUB)`.
+ */
+export const EPG_PANEL_STUB: [
+    Type<LiveEpgPanelComponent>,
+    MetadataOverride<Component>,
+] = [
+    LiveEpgPanelComponent,
+    { set: { imports: [NgTemplateOutlet, StubEpgTimelineComponent] } },
+];
 
 @Component({
     selector: 'app-channel-list-loading-state',
@@ -69,6 +88,7 @@ export class StubSidebarComponent {
     readonly channelsLoading = input(false);
     readonly showPlaylistHeader = input(false);
     readonly activeView = input('');
+    readonly pageHeading = input(true);
     readonly sidebarWidth = input(0);
     readonly sidebarWidthRequested = output<number>();
     readonly sidebarWidthRequestEnded = output<number>();

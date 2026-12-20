@@ -51,7 +51,9 @@ export interface TitleScopeStateDeps<T extends ScopedTitle> {
 /**
  * The "This portal" / "All portals" scope shared by the Discover and Actor
  * routes: availability per title, the Electron-only match against every
- * imported Xtream playlist, and where a click navigates. Call it in an
+ * imported Xtream playlist, and where a click navigates. In "All portals"
+ * a title without a local hit opens the global search, which also asks
+ * every Stalker portal live. Call it in an
  * injection context.
  */
 export function createTitleScopeState<T extends ScopedTitle>(
@@ -99,10 +101,17 @@ export function createTitleScopeState<T extends ScopedTitle>(
 
     const loadGlobalMatches = async (): Promise<void> => {
         const requestedSubject = deps.subject();
-        // Every name goes to the worker so its FTS can hit any one of them
+        // Every name goes to the worker so its FTS can hit any one of them.
+        // Rank by rank (every first name, then every second one, ...): the
+        // match service caps a call, and the cap must cut alternate names
+        // of the last titles, never a title's own name.
+        const nameLists = deps.titles().map((title) => deps.namesOf(title));
         const names: string[] = [];
-        for (const title of deps.titles()) {
-            names.push(...deps.namesOf(title));
+        const depth = Math.max(0, ...nameLists.map((list) => list.length));
+        for (let rank = 0; rank < depth; rank++) {
+            for (const list of nameLists) {
+                if (rank < list.length) names.push(list[rank]);
+            }
         }
         const matchToken = matchRequest.start();
         isMatchingGlobal.set(true);
@@ -135,6 +144,16 @@ export function createTitleScopeState<T extends ScopedTitle>(
                 queryParams: { q: title },
             }
         );
+    };
+
+    // "All portals" matches only the local Xtream catalog; Stalker portals
+    // are server-paginated and never land in it. The global search route
+    // queries them live, so a title without a local hit goes there rather
+    // than to the current portal alone.
+    const openGlobalSearch = (title: string): void => {
+        void router.navigate(['/workspace/search'], {
+            queryParams: { q: title },
+        });
     };
 
     return {
@@ -190,6 +209,10 @@ export function createTitleScopeState<T extends ScopedTitle>(
                     portalMatch.categoryId,
                     portalMatch.id,
                 ]);
+                return;
+            }
+            if (scope() === 'global') {
+                openGlobalSearch(item.title);
                 return;
             }
             openPortalSearch(item.title);

@@ -1,3 +1,5 @@
+import type { LabId } from '@iptvnator/shared/interfaces';
+
 /**
  * Runtime capabilities a settings row can depend on. The settings search
  * index must hide rows the settings page itself never renders on this
@@ -12,6 +14,7 @@ export type SettingsSearchRequirement =
     | 'remote-control'
     | 'android-settings'
     | 'startup-window-mode'
+    | 'custom-window-controls'
     | 'portal-connectivity-guard'
     | 'managed-external-players'
     | 'external-player-paths'
@@ -25,15 +28,19 @@ export type SettingsSearchRequirement =
     | 'profiles'
     /** The desktop measures and cleans its own disk usage. */
     | 'storage-usage'
+    /** The browser PWA or self-hosted web version, not the desktop app. */
+    | 'web-version'
     /** Household profiles are turned on. */
-    | 'profiles-on';
+    | 'profiles-on'
+    /** A Settings → Labs experiment is on: its options page exists. */
+    | `lab-${LabId}`;
 
 export type SettingsSearchCapabilities = Readonly<
     Record<SettingsSearchRequirement, boolean>
 >;
 
 /** Settings navigation groups; About has none and sits in the footer. */
-export type SettingsNavGroup = 'app' | 'library' | 'devices' | 'data';
+export type SettingsNavGroup = 'app' | 'library' | 'devices' | 'labs' | 'data';
 
 /** One routed settings section page (`/workspace/settings/:id`). */
 export interface SettingsSectionDefinition {

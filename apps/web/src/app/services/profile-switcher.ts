@@ -8,12 +8,14 @@ import {
 import { NotificationService } from '@iptvnator/services/notifications';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { ServerProfile } from '@iptvnator/shared/interfaces/profiles';
-import type { ProfilesRuntime } from './profiles-runtime';
-import { loadProfilesRuntime } from './profiles-runtime.providers';
+import {
+    type ProfilesRuntime,
+    loadProfilesRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 
 export { PROFILE_SWITCHER };
 
-type Appearance = typeof import('../profiles/profile-appearance');
+type Appearance = typeof import('@iptvnator/workspace/profiles/util');
 
 function entryOf(
     appearance: Appearance,
@@ -43,7 +45,7 @@ export function profileSwitcherFactory(): ProfileSwitcher {
     if (sourceConnection())
         void Promise.all([
             loadProfilesRuntime(injector),
-            import('../profiles/profile-appearance'),
+            import('@iptvnator/workspace/profiles/util'),
         ])
             .then(([loaded, loadedAppearance]) => {
                 appearance.set(loadedAppearance);

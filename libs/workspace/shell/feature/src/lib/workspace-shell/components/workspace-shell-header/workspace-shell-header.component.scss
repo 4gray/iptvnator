@@ -1,5 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../../../../../../../ui/styles/focus-ring';
+@use '../../../../../../../../ui/styles/hit-area';
 @use '../../../../../../../../ui/styles/breakpoints' as bp;
 
 :host {
@@ -247,6 +248,7 @@
         line-height: 1;
         cursor: pointer;
         flex-shrink: 0;
+        @include hit-area.min-target;
         transition:
             color 0.15s ease,
             background 0.15s ease,

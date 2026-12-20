@@ -1,0 +1,94 @@
+@let options = facade.labs().exploreOptions;
+<section class="settings-group" id="explore">
+    <header class="settings-group__header">
+        <h1>{{ 'SETTINGS.EXPLORE.TITLE' | translate }}</h1>
+        <p>{{ 'SETTINGS.EXPLORE.DESCRIPTION' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item setting-item--full-control">
+                <app-lab-requirements [lab]="lab" />
+                <div>
+                    <a
+                        mat-flat-button
+                        [routerLink]="lab.route"
+                        data-test-id="explore-options-open"
+                    >
+                        {{ 'SETTINGS.LABS.OPEN_EXPLORE' | translate }}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            <div class="setting-item" data-setting-id="explore-max-links">
+                <div class="setting-item__meta">
+                    <div
+                        class="setting-item__title"
+                        id="explore-max-links-label"
+                    >
+                        {{ 'SETTINGS.EXPLORE.MAX_LINKS' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.EXPLORE.MAX_LINKS_DESCRIPTION' | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control">
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #exploreMaxLinksField="appField"
+                        [label]="'SETTINGS.EXPLORE.MAX_LINKS' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                data-test-id="explore-max-links"
+                                [aria-labelledby]="exploreMaxLinksField.labelId"
+                                [value]="options.maxLinks"
+                                [disabled]="facade.busy()"
+                                (valueChange)="setMaxLinks($event)"
+                            >
+                                @for (count of maxLinksOptions; track count) {
+                                    <mat-option [value]="count">{{
+                                        'SETTINGS.EXPLORE.LINKS_COUNT'
+                                            | translate: { count: count }
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
+                </div>
+            </div>
+
+            <div class="setting-item" data-setting-id="explore-available-only">
+                <div class="setting-item__meta">
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.EXPLORE.AVAILABLE_ONLY' | translate }}
+                    </div>
+                    <p>
+                        {{
+                            'SETTINGS.EXPLORE.AVAILABLE_ONLY_DESCRIPTION'
+                                | translate
+                        }}
+                    </p>
+                </div>
+                <div class="setting-item__control setting-item__toggle">
+                    <mat-slide-toggle
+                        data-test-id="explore-available-only"
+                        [checked]="options.availableOnly"
+                        [disabled]="facade.busy()"
+                        (change)="onToggleAvailableOnly($event)"
+                        [aria-label]="
+                            'SETTINGS.EXPLORE.AVAILABLE_ONLY' | translate
+                        "
+                    ></mat-slide-toggle>
+                </div>
+            </div>
+        </div>
+    </section>
+</section>

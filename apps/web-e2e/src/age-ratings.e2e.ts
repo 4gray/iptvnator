@@ -130,6 +130,61 @@ test('@web @metadata provider age rating is available without TMDB opt-in', asyn
     expect(tmdb.requests()).toBe(0);
 });
 
+test('@web @metadata a title without an age rating shows no chip and leaves no gap', async ({
+    page,
+    request,
+}) => {
+    await request.post(
+        `${STALKER_SERVER}/reset?macAddress=${encodeURIComponent(DEFAULT_MAC)}`
+    );
+    // Stalker portals carry no classification, and TMDB stays off.
+    await interceptStalkerRequests(page);
+    await page.goto('/');
+    await addStalkerPortal(page, { mac: DEFAULT_MAC });
+    await page.locator('.category-item').nth(1).click();
+    await page.locator('app-grid-list mat-card').first().click();
+    const chip = page.locator('app-age-rating-chip');
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toBeHidden();
+    await expect(chip).toHaveText('');
+    const row = await chip.evaluate((host) => {
+        const parent = host.parentElement as HTMLElement;
+        const boxes = [...parent.children]
+            .map((child) => child.getBoundingClientRect())
+            .filter((box) => box.width > 0 || box.height > 0);
+        return {
+            display: getComputedStyle(host).display,
+            gap: parseFloat(getComputedStyle(parent).columnGap),
+            gaps: boxes
+                .slice(1)
+                .map((box, i) => ({ box, previous: boxes[i] }))
+                .filter(({ box, previous }) => box.top === previous.top)
+                .map(({ box, previous }) => box.left - previous.right),
+        };
+    });
+    expect(row.display).toBe('none');
+    expect(row.gaps.length).toBeGreaterThan(0);
+    for (const gap of row.gaps) expect(gap).toBeCloseTo(row.gap, 0);
+    await page.locator('app-portal-detail-shell').screenshot({
+        animations: 'disabled',
+        path: test.info().outputPath('no-age-rating.png'),
+    });
+
+    // With no other chip either, the whole row goes: an empty one would still
+    // push the description down. The About block repeats the row in playback.
+    const dropOtherChips = (tags: Element) => {
+        for (const other of tags.querySelectorAll('app-meta-chip'))
+            other.remove();
+        return getComputedStyle(tags).display;
+    };
+    const heroTags = page.locator('app-content-hero div.details__tags');
+    expect(await heroTags.evaluate(dropOtherChips)).toBe('none');
+    await page.getByRole('button', { name: /^Play/ }).first().click();
+    const aboutTags = page.locator('app-content-about .about__tags');
+    await expect(aboutTags).toBeVisible();
+    expect(await aboutTags.evaluate(dropOtherChips)).toBe('none');
+});
+
 for (const type of ['vod', 'series', 'embedded'] as const) {
     test(`@web @metadata Stalker ${type} selects the correct age-classification media type`, async ({
         page,

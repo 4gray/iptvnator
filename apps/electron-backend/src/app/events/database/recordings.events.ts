@@ -16,6 +16,7 @@ import {
     sanitizeRecordingPrograms,
 } from './recording-programs';
 import { createLogger } from '@iptvnator/shared/logging';
+import { handleBridgeInvoke } from '../bridge-invoke-handler';
 
 const logger = createLogger('Recordings');
 
@@ -145,147 +146,163 @@ async function isManagedRecordingFile(filePath: string): Promise<boolean> {
     }
 }
 
-ipcMain.handle('RECORDINGS_GET_LIST', async (_event, playlistId?: string) => {
-    try {
-        const db = await getDatabase();
-        const query = db.select().from(schema.recordings);
-        const rows = await (playlistId
-            ? query
-                  .where(eq(schema.recordings.playlistId, playlistId))
-                  .orderBy(desc(schema.recordings.startedAt))
-            : query.orderBy(desc(schema.recordings.startedAt)));
-        return Promise.all(rows.map((row) => decorateRecordingItem(row)));
-    } catch (error) {
-        logger.error('Error getting recording list:', error);
-        throw error;
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsGetList',
+    async (_event, playlistId?: string) => {
+        try {
+            const db = await getDatabase();
+            const query = db.select().from(schema.recordings);
+            const rows = await (playlistId
+                ? query
+                      .where(eq(schema.recordings.playlistId, playlistId))
+                      .orderBy(desc(schema.recordings.startedAt))
+                : query.orderBy(desc(schema.recordings.startedAt)));
+            return Promise.all(rows.map((row) => decorateRecordingItem(row)));
+        } catch (error) {
+            logger.error('Error getting recording list:', error);
+            throw error;
+        }
     }
-});
+);
 
-ipcMain.handle('RECORDINGS_GET', async (_event, recordingId: number) => {
-    try {
-        const db = await getDatabase();
-        const result = await db
-            .select()
-            .from(schema.recordings)
-            .where(eq(schema.recordings.id, recordingId))
-            .limit(1);
-        return result[0] ? await decorateRecordingItem(result[0]) : null;
-    } catch (error) {
-        logger.error('Error getting recording:', error);
-        throw error;
-    }
-});
-
-ipcMain.handle('RECORDINGS_STOP', async (_event, recordingId: number) => {
-    try {
-        const db = await getDatabase();
-        const result = await db
-            .select()
-            .from(schema.recordings)
-            .where(eq(schema.recordings.id, recordingId))
-            .limit(1);
-        const row = result[0];
-        if (!row || row.status !== 'recording' || !row.sessionId) {
-            return { error: 'Recording is not active', success: false };
-        }
-        // Session ids restart per process, so under
-        // IPTVNATOR_ALLOW_MULTIPLE_INSTANCES another instance's row can name
-        // a session id that exists locally as an unrelated recording. Only
-        // the owning process may stop it.
-        if (
-            row.ownerPid !== null &&
-            row.ownerPid !== undefined &&
-            row.ownerPid !== process.pid
-        ) {
-            return {
-                error: 'Recording belongs to another IPTVnator instance',
-                success: false,
-            };
-        }
-        // Finalization (status, ended_at, file size, broadcast) happens in
-        // the recording tracker's stop hook, exactly like a stop from the
-        // player controls.
-        embeddedMpvNativeService.stopRecording(row.sessionId);
-        return { success: true };
-    } catch (error) {
-        logger.error('Error stopping recording:', error);
-        return {
-            error: error instanceof Error ? error.message : 'Stop failed',
-            success: false,
-        };
-    }
-});
-
-ipcMain.handle('RECORDINGS_REMOVE', async (_event, recordingId: number) => {
-    try {
-        const db = await getDatabase();
-        const result = await db
-            .select()
-            .from(schema.recordings)
-            .where(eq(schema.recordings.id, recordingId))
-            .limit(1);
-        const row = result[0];
-        if (!row) {
-            return { error: 'Recording not found', success: false };
-        }
-        if (row.status === 'recording') {
-            return {
-                error: 'Stop the recording before removing it',
-                success: false,
-            };
-        }
-        // Finished recordings keep their file on disk (same contract as
-        // completed downloads); only a failed row's leftover reservation is
-        // cleaned up best-effort — and only while no other row claims that
-        // path. A retry within the same timestamp second reuses the freed
-        // name, and unlinking then would take the newer recording's file
-        // (mpv would keep writing to an inode nobody can reach).
-        if (row.status === 'failed' && row.filePath) {
-            const otherOwners = await db
-                .select({ id: schema.recordings.id })
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsGet',
+    async (_event, recordingId: number) => {
+        try {
+            const db = await getDatabase();
+            const result = await db
+                .select()
                 .from(schema.recordings)
-                .where(eq(schema.recordings.filePath, row.filePath))
-                .limit(2);
-            const pathIsExclusive = otherOwners.every(
-                (candidate) => candidate.id === row.id
-            );
-            if (pathIsExclusive) {
-                // Bounded: a hung network unlink must not keep the Remove
-                // action busy — deleting the row is what matters, and the
-                // cleanup contract is best-effort anyway.
-                let unlinkDeadline:
-                    | ReturnType<typeof setTimeout>
-                    | undefined;
-                await Promise.race([
-                    unlink(row.filePath).catch(() => undefined),
-                    new Promise<void>((resolve) => {
-                        unlinkDeadline = setTimeout(
-                            resolve,
-                            LIVE_SIZE_PROBE_TIMEOUT_MS
-                        );
-                    }),
-                ]);
-                if (unlinkDeadline !== undefined) {
-                    clearTimeout(unlinkDeadline);
+                .where(eq(schema.recordings.id, recordingId))
+                .limit(1);
+            return result[0] ? await decorateRecordingItem(result[0]) : null;
+        } catch (error) {
+            logger.error('Error getting recording:', error);
+            throw error;
+        }
+    }
+);
+
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsStop',
+    async (_event, recordingId: number) => {
+        try {
+            const db = await getDatabase();
+            const result = await db
+                .select()
+                .from(schema.recordings)
+                .where(eq(schema.recordings.id, recordingId))
+                .limit(1);
+            const row = result[0];
+            if (!row || row.status !== 'recording' || !row.sessionId) {
+                return { error: 'Recording is not active', success: false };
+            }
+            // Session ids restart per process, so under
+            // IPTVNATOR_ALLOW_MULTIPLE_INSTANCES another instance's row can name
+            // a session id that exists locally as an unrelated recording. Only
+            // the owning process may stop it.
+            if (
+                row.ownerPid !== null &&
+                row.ownerPid !== undefined &&
+                row.ownerPid !== process.pid
+            ) {
+                return {
+                    error: 'Recording belongs to another IPTVnator instance',
+                    success: false,
+                };
+            }
+            // Finalization (status, ended_at, file size, broadcast) happens in
+            // the recording tracker's stop hook, exactly like a stop from the
+            // player controls.
+            embeddedMpvNativeService.stopRecording(row.sessionId);
+            return { success: true };
+        } catch (error) {
+            logger.error('Error stopping recording:', error);
+            return {
+                error: error instanceof Error ? error.message : 'Stop failed',
+                success: false,
+            };
+        }
+    }
+);
+
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsRemove',
+    async (_event, recordingId: number) => {
+        try {
+            const db = await getDatabase();
+            const result = await db
+                .select()
+                .from(schema.recordings)
+                .where(eq(schema.recordings.id, recordingId))
+                .limit(1);
+            const row = result[0];
+            if (!row) {
+                return { error: 'Recording not found', success: false };
+            }
+            if (row.status === 'recording') {
+                return {
+                    error: 'Stop the recording before removing it',
+                    success: false,
+                };
+            }
+            // Finished recordings keep their file on disk (same contract as
+            // completed downloads); only a failed row's leftover reservation is
+            // cleaned up best-effort — and only while no other row claims that
+            // path. A retry within the same timestamp second reuses the freed
+            // name, and unlinking then would take the newer recording's file
+            // (mpv would keep writing to an inode nobody can reach).
+            if (row.status === 'failed' && row.filePath) {
+                const otherOwners = await db
+                    .select({ id: schema.recordings.id })
+                    .from(schema.recordings)
+                    .where(eq(schema.recordings.filePath, row.filePath))
+                    .limit(2);
+                const pathIsExclusive = otherOwners.every(
+                    (candidate) => candidate.id === row.id
+                );
+                if (pathIsExclusive) {
+                    // Bounded: a hung network unlink must not keep the Remove
+                    // action busy — deleting the row is what matters, and the
+                    // cleanup contract is best-effort anyway.
+                    let unlinkDeadline:
+                        ReturnType<typeof setTimeout> | undefined;
+                    await Promise.race([
+                        unlink(row.filePath).catch(() => undefined),
+                        new Promise<void>((resolve) => {
+                            unlinkDeadline = setTimeout(
+                                resolve,
+                                LIVE_SIZE_PROBE_TIMEOUT_MS
+                            );
+                        }),
+                    ]);
+                    if (unlinkDeadline !== undefined) {
+                        clearTimeout(unlinkDeadline);
+                    }
                 }
             }
+            await db
+                .delete(schema.recordings)
+                .where(eq(schema.recordings.id, recordingId));
+            broadcastRecordingsUpdate();
+            return { success: true };
+        } catch (error) {
+            logger.error('Error removing recording:', error);
+            return {
+                error: error instanceof Error ? error.message : 'Remove failed',
+                success: false,
+            };
         }
-        await db
-            .delete(schema.recordings)
-            .where(eq(schema.recordings.id, recordingId));
-        broadcastRecordingsUpdate();
-        return { success: true };
-    } catch (error) {
-        logger.error('Error removing recording:', error);
-        return {
-            error: error instanceof Error ? error.message : 'Remove failed',
-            success: false,
-        };
     }
-});
+);
 
-ipcMain.handle(
-    'RECORDINGS_UPDATE_PROGRAMS',
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsUpdatePrograms',
     async (
         _event,
         targetPath: string,
@@ -362,29 +379,37 @@ async function isRecordingFileMissing(filePath: string): Promise<boolean> {
     return availability === 'missing';
 }
 
-ipcMain.handle('RECORDINGS_REVEAL_FILE', async (_event, filePath: string) => {
-    if (
-        !(await isManagedRecordingFile(filePath)) ||
-        (await isRecordingFileMissing(filePath))
-    ) {
-        return { error: 'File not found', success: false };
-    }
-    shell.showItemInFolder(filePath);
-    return { success: true };
-});
-
-ipcMain.handle('RECORDINGS_PLAY_FILE', async (_event, filePath: string) => {
-    if (
-        !(await isManagedRecordingFile(filePath)) ||
-        (await isRecordingFileMissing(filePath))
-    ) {
-        return { error: 'File not found', success: false };
-    }
-    const error = await shell.openPath(filePath);
-    if (!error) {
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsRevealFile',
+    async (_event, filePath: string) => {
+        if (
+            !(await isManagedRecordingFile(filePath)) ||
+            (await isRecordingFileMissing(filePath))
+        ) {
+            return { error: 'File not found', success: false };
+        }
+        shell.showItemInFolder(filePath);
         return { success: true };
     }
-    return (await isRecordingFileMissing(filePath))
-        ? { error: 'File not found', success: false }
-        : { error, success: false };
-});
+);
+
+handleBridgeInvoke(
+    ipcMain,
+    'recordingsPlayFile',
+    async (_event, filePath: string) => {
+        if (
+            !(await isManagedRecordingFile(filePath)) ||
+            (await isRecordingFileMissing(filePath))
+        ) {
+            return { error: 'File not found', success: false };
+        }
+        const error = await shell.openPath(filePath);
+        if (!error) {
+            return { success: true };
+        }
+        return (await isRecordingFileMissing(filePath))
+            ? { error: 'File not found', success: false }
+            : { error, success: false };
+    }
+);

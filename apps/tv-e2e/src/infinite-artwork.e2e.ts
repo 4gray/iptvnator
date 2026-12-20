@@ -71,14 +71,14 @@ test('M3U live scroll loads beyond sixty channels without starting playback', as
     );
     await addSource(page, 'm3u');
     await nav(page, 'TV');
-    await expect(page.locator('.virtual-collection')).toHaveAttribute(
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
         '60'
     );
     await page.locator('.channels').evaluate((e) => {
         e.scrollTop = e.scrollHeight;
     });
-    await expect(page.locator('.virtual-collection')).toHaveAttribute(
+    await expect(page.locator('.channels .virtual-collection')).toHaveAttribute(
         'data-loaded',
         '120'
     );

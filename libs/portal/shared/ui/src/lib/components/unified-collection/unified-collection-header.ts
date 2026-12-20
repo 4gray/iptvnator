@@ -1,10 +1,12 @@
-import { computed, Signal } from '@angular/core';
+import { computed, inject, Injector, Signal } from '@angular/core';
+import { FavoriteChannelFoldersService } from '@iptvnator/portal/shared/data-access';
 import {
     CollectionContentType,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
 import type { FavoriteFoldersView } from '../favorite-channel-folders/favorite-folders-view';
 import type { FavoriteVodListsView } from '../favorite-vod-lists/favorite-vod-lists-view';
+import { createExportFavoritesAction } from './unified-collection-export-action';
 
 export interface FoldedRail {
     readonly testId: string;
@@ -35,12 +37,22 @@ export interface CollectionHeaderHost {
 }
 
 /**
+ * Must run in an injection context (the page's field initializer).
+ *
  * What the collection header says and offers on top of its title: the
  * button that brings a folded folders or lists rail back (the same corner on
  * every tab), the list on screen ("Favorites > Weekend 3"), and whether the
  * page's ⋮ menu has anything to offer.
  */
 export function createCollectionHeaderState(page: CollectionHeaderHost) {
+    const injector = inject(Injector);
+    /** The folder a channel is filed in, by name; exports use it as group. */
+    const folderNameOf = (item: UnifiedCollectionItem) => {
+        const folders = page.folderView.folders();
+        if (!folders.length) return undefined;
+        const id = injector.get(FavoriteChannelFoldersService).folderOf(item);
+        return folders.find((folder) => folder.id === id)?.name;
+    };
     const onFavorites = computed(
         () => page.enableFavoriteFolders() && !page.alternateContent()
     );
@@ -84,6 +96,18 @@ export function createCollectionHeaderState(page: CollectionHeaderHost) {
     });
 
     return {
+        /** Live favorites as an `.m3u` file: the folder on screen, or all. */
+        exportFavorites: createExportFavoritesAction({
+            items: () => page.folderView.folderItems(),
+            groupOf: (item) => folderNameOf(item),
+            fileName: () => page.folderView.currentFolder()?.name,
+        }),
+        canExportFavorites: computed(
+            () =>
+                page.mode() === 'favorites' &&
+                page.selectedContentType() === 'live' &&
+                page.currentTypeItems().length > 0
+        ),
         vodLists,
         foldedRail,
         currentListLabel,

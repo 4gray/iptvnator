@@ -80,7 +80,6 @@ $material-components: (
     progress-bar,
     tooltip,
     form-field,
-    input,
     select,
     dialog,
     slide-toggle,
@@ -224,7 +223,6 @@ html {
         border-radius: var(--app-radius-lg);
     }
 
-    .mat-mdc-form-field .mat-mdc-input-element,
     .mat-mdc-form-field .mat-mdc-select-value {
         font-size: var(--app-text-md);
     }

@@ -1,4 +1,5 @@
 import type { AppUpdateChannel } from './app-update-channel.util';
+import type { LabsSettings } from './labs-settings';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
 import { ThemeAccent } from './theme-accent';
@@ -208,6 +209,12 @@ export interface Settings {
      */
     startupWindowMode?: StartupWindowMode;
     /**
+     * Hide the custom renderer-drawn title bar controls (menu, minimize,
+     * maximize, close) on Windows and Linux. Useful on tiling window managers
+     * such as Hyprland, Sway, or i3. Missing means `false`.
+     */
+    hideWindowControls?: boolean;
+    /**
      * Desktop update channel: `stable` (tagged releases) or `nightly`
      * (prereleases published from every master merge). Electron only;
      * a missing value means `stable`. Mirrored into the main-process config
@@ -338,6 +345,19 @@ export interface Settings {
      */
     preferEpgChannelLogos?: boolean;
     /**
+     * Experimental: play Xtream catch-up (archive) in the browser PWA and the
+     * self-hosted web version. Desktop always offers catch-up; the web build
+     * keeps it off by default until provider archive URLs are verified to
+     * play in the web players. Ignored in Electron.
+     */
+    webXtreamCatchUp?: boolean;
+    /**
+     * Experimental, desktop only: Stalker sources get a sync button that can
+     * save the source's movie and series catalog on this device. Off by
+     * default; a source keeps no copy until the user asks for one.
+     */
+    stalkerLocalCatalog?: boolean;
+    /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF
      * protection globally.
@@ -370,6 +390,12 @@ export interface Settings {
      * counts as interaction. Default 15.
      */
     parentalLockRelockMinutes?: ParentalLockRelockMinutes;
+    /**
+     * Settings → Labs: experimental features, all off by default and
+     * switched immediately (not through the staged settings form). See
+     * `labs-settings.ts`.
+     */
+    labs?: LabsSettings;
 }
 
 export type ParentalLockRelockMinutes = 0 | 5 | 15 | 30 | 60;
