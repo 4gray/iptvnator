@@ -1564,7 +1564,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG 채널 매핑",
         "SUBTITLE": "\"{{channelName}}\"의 EPG 채널을 직접 선택하세요",
-        "SEARCH_PLACEHOLDER": "EPG 채널 검색...",
+        "SEARCH_LABEL": "EPG 채널 검색",
         "CURRENT_MAPPING": "현재 매핑",
         "NO_MAPPING": "설정된 EPG 매핑 없음",
         "SAVE": "매핑 저장",

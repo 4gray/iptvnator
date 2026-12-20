@@ -296,7 +296,7 @@ describe('ParentalLockPinDialogComponent', () => {
             const dialog = await openDialog({ mode: 'set' });
             const field = dialog
                 .query('parental-lock-pin')
-                ?.closest('mat-form-field');
+                ?.closest('app-field');
             // jsdom has no Web Animations: stand in for the running shake.
             const shake: Partial<CSSAnimation> = {
                 animationName: '_ngcontent-x_pin-dialog-shake',

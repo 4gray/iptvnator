@@ -1564,7 +1564,7 @@
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG-kanaal koppelen",
         "SUBTITLE": "Selecteer handmatig een EPG-kanaal voor \"{{channelName}}\"",
-        "SEARCH_PLACEHOLDER": "EPG-kanalen zoeken...",
+        "SEARCH_LABEL": "EPG-kanalen zoeken",
         "CURRENT_MAPPING": "Huidige koppeling",
         "NO_MAPPING": "Geen EPG-koppeling ingesteld",
         "SAVE": "Koppeling opslaan",
