@@ -220,6 +220,25 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         expect(component.channelsForList(panelTerm)).toHaveLength(100);
     });
 
+    it('sorts a cached category by name and keeps a paged one in portal order', () => {
+        const names = () => component.filteredChannels().map((c) => c.name);
+        try {
+            itvSelectedCategoryFromCache.set(true);
+            component.setChannelSortMode('name-desc');
+            expect(names()).toEqual(['Two', 'One']);
+            expect(localStorage.getItem('stalker-live-channel-sort-mode')).toBe(
+                'name-desc'
+            );
+
+            // Paged rows would reshuffle on every append, so they stay put.
+            itvSelectedCategoryFromCache.set(false);
+            expect(names()).toEqual(['One', 'Two']);
+        } finally {
+            component.setChannelSortMode('server');
+            localStorage.removeItem('stalker-live-channel-sort-mode');
+        }
+    });
+
     it('searches paged All Items while the full cache is still loading', () => {
         store.selectedCategoryId.set('*');
         store.itvFullListLoading.set(true);

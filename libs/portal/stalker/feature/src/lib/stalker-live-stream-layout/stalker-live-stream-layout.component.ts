@@ -4,6 +4,8 @@ import {
     ChannelContextMenuComponent,
     ChannelScrollFocusDirective,
     type FavoriteFolderMenuAction,
+    MenuItemRadioCheckDirective,
+    MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -33,6 +35,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -87,6 +90,11 @@ import {
     createLogger,
     isLiveSidebarShortcut,
     connectRemoteControl,
+    getPortalChannelSortModeLabelKey,
+    persistPortalChannelSortMode,
+    PortalChannelSortMode,
+    restorePortalChannelSortMode,
+    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
@@ -140,6 +148,7 @@ interface StalkerPlaybackResolutionOwner {
 
 /** Channels rendered per "page" when the full list is served from the cache. */
 const FULL_LIST_RENDER_CHUNK = 100;
+const LIVE_CHANNEL_SORT_STORAGE_KEY = 'stalker-live-channel-sort-mode';
 
 function matchesStalkerChannelTerm(
     item: StalkerItvChannel,
@@ -167,8 +176,11 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         LiveEpgPanelComponent,
         MatButtonModule,
         MatIconModule,
+        MatMenuModule,
         MatProgressSpinnerModule,
         MatTooltipModule,
+        MenuItemRadioCheckDirective,
+        MenuItemRadioDirective,
         NgTemplateOutlet,
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
@@ -257,16 +269,41 @@ export class StalkerLiveStreamLayoutComponent
     private readonly searchableChannels = computed(() =>
         this.showItvAllItems() ? this.itvFullChannelList() : this.channels()
     );
+    readonly channelSortMode = signal<PortalChannelSortMode>(
+        restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+    );
+    readonly channelSortLabelKey = computed(() =>
+        getPortalChannelSortModeLabelKey(this.channelSortMode())
+    );
+    readonly channelSortModes: readonly PortalChannelSortMode[] = [
+        'server',
+        'name-asc',
+        'name-desc',
+    ];
+    readonly sortModeLabelKey = getPortalChannelSortModeLabelKey;
+    // A paged category (radio, censored genres) only holds the pages loaded
+    // so far; sorting those would reshuffle rows on every append.
+    readonly canSortChannels = this.isCategoryFromCache;
     readonly filteredChannels = computed(() => {
         const term = this.searchTerm();
-        if (!term) {
-            return this.channels();
-        }
-
-        return this.searchableChannels().filter((item) =>
-            matchesStalkerChannelTerm(item, term)
-        );
+        const rows = term
+            ? this.searchableChannels().filter((item) =>
+                  matchesStalkerChannelTerm(item, term)
+              )
+            : this.channels();
+        return this.canSortChannels()
+            ? (sortPortalChannelItems(
+                  rows,
+                  this.channelSortMode(),
+                  (item) => item.o_name || item.name
+              ) as typeof rows)
+            : rows;
     });
+
+    setChannelSortMode(mode: PortalChannelSortMode): void {
+        this.channelSortMode.set(mode);
+        persistPortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+    }
     /**
      * The fullscreen panel's own search results, memoized and windowed like
      * the sidebar's rows: in full-list mode a broad term matches most of a

@@ -102,6 +102,35 @@
                     <mat-icon>playlist_play</mat-icon>
                 </button>
             }
+            @if (canSortChannels()) {
+                <button
+                    mat-icon-button
+                    type="button"
+                    data-test-id="stalker-channel-sort"
+                    [matMenuTriggerFor]="channelSortMenu"
+                    [matTooltip]="
+                        ('WORKSPACE.SORT_LABEL' | translate) +
+                        (channelSortLabelKey() | translate)
+                    "
+                    [attr.aria-label]="'CHANNELS.SORT_CHANNELS' | translate"
+                >
+                    <mat-icon>sort_by_alpha</mat-icon>
+                </button>
+                <mat-menu #channelSortMenu="matMenu">
+                    @for (mode of channelSortModes; track mode) {
+                        <button
+                            mat-menu-item
+                            [appMenuItemRadio]="channelSortMode() === mode"
+                            (click)="setChannelSortMode(mode)"
+                        >
+                            <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                            <span>{{
+                                sortModeLabelKey(mode) | translate
+                            }}</span>
+                        </button>
+                    }
+                </mat-menu>
+            }
             @if (isFullListMode()) {
                 <button
                     mat-icon-button
