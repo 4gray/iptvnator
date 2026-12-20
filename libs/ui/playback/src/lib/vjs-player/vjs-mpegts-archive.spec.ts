@@ -133,6 +133,29 @@ describe('MpegTsArchiveTimeline', () => {
         expect(reopen).toHaveBeenCalledTimes(2);
     });
 
+    it('applies the resume point once per opened stream, not after a seek reopen', () => {
+        const { reopen, timeline } = setup();
+        const seekElement = jest.fn();
+
+        timeline.resumeAt(4 * 60, seekElement);
+        expect(reopen).toHaveBeenLastCalledWith(ARCHIVE.urls[4], true);
+
+        timeline.resumeAt(4 * 60, seekElement);
+        expect(reopen).toHaveBeenCalledTimes(1);
+        expect(seekElement).not.toHaveBeenCalled();
+    });
+
+    it('seeks the element for a resume point without an archive', () => {
+        const { timeline } = setup(null);
+        const seekElement = jest.fn();
+
+        timeline.resumeAt(42, seekElement);
+        timeline.resumeAt(0, seekElement);
+
+        expect(seekElement).toHaveBeenCalledTimes(1);
+        expect(seekElement).toHaveBeenCalledWith(42);
+    });
+
     it('drops a pending skip on a new seek and on destroy', () => {
         const { video, timeline } = setup();
         timeline.seekTo(10 * 60 + 30);

@@ -39,8 +39,6 @@ export class VjsMpegTsSession {
     private engine: mpegts.Player | null = null;
     private video: HTMLVideoElement | null = null;
     private errorListener: ((...args: unknown[]) => void) | null = null;
-    /** True until the player's resume point is applied to a new stream. */
-    private resumePending = false;
     private readonly archive = new MpegTsArchiveTimeline({
         source: () =>
             this.engine && !this.config.isLive()
@@ -49,9 +47,7 @@ export class VjsMpegTsSession {
         video: () => this.video,
         reopen: (url, play) => {
             const video = this.video;
-            if (!video) return;
-            this.start(url, video, play);
-            this.resumePending = false;
+            if (video) this.start(url, video, play);
         },
     });
 
@@ -62,18 +58,9 @@ export class VjsMpegTsSession {
         return this.archive.active();
     }
 
-    /**
-     * Applies the player's resume point. For an archive it is on the
-     * archive clock and applies once per stream the player opened, not
-     * again for each reopen a seek causes.
-     */
+    /** See `MpegTsArchiveTimeline.resumeAt`. */
     resumeAt(seconds: number, seekElement: (seconds: number) => void): void {
-        const pending = this.resumePending;
-        this.resumePending = false;
-        const timeline = this.archive.active();
-        if (seconds <= 0 || (timeline && !pending)) return;
-        if (timeline) timeline.seekTo(seconds);
-        else seekElement(seconds);
+        this.archive.resumeAt(seconds, seekElement);
     }
 
     /**
@@ -107,7 +94,6 @@ export class VjsMpegTsSession {
         });
         this.engine = engine;
         this.video = video;
-        this.resumePending = true;
         this.errorListener = (
             type: unknown,
             details: unknown,

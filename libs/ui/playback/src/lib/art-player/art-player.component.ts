@@ -14,7 +14,11 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import Artplayer from 'artplayer';
-import { Channel, createDevLogger } from '@iptvnator/shared/interfaces';
+import {
+    type ArchiveSeekSource,
+    Channel,
+    createDevLogger,
+} from '@iptvnator/shared/interfaces';
 import { releaseVideoPictureInPicture } from '../player-controls/web-video-picture-in-picture-lifecycle';
 import { PLAYER_PROGRESS_COLOR } from '../player-controls/player-palette';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
@@ -62,6 +66,8 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
     readonly volume = input(1);
     readonly showCaptions = input(false);
     readonly startTime = input(0);
+    /** Catch-up archive that seeks by reopening the MPEG-TS stream. */
+    readonly archiveSeek = input<ArchiveSeekSource | null>(null);
     readonly seriesNavigation = input<SeriesPlaybackNavigation | null>(null);
     readonly isLive = input(true);
     readonly interactionEnabled = input(true);
@@ -167,6 +173,7 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             showCaptions: () => this.showCaptions(),
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             getDrm: () => this.channel().drm,
+            archiveSeek: () => this.archiveSeek(),
         });
         this.sourceSession = sourceSession;
 
@@ -207,6 +214,9 @@ export class ArtPlayerComponent implements OnInit, OnDestroy, OnChanges {
             sourceUrl: channel.url,
             getStartTime: () => this.startTime(),
             getDuration: () => sourceSession.resolveDuration(player.duration),
+            timeline: () => sourceSession.timeline(),
+            resumeAt: (seconds, seekElement) =>
+                sourceSession.resumeAt(seconds, seekElement),
             persistSharedVolume: this.sharedControls,
             emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
             emitTimeUpdate: (value) => this.timeUpdate.emit(value),
