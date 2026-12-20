@@ -401,7 +401,7 @@
     },
     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts": {
         "complexity": {
-            "Async method 'addStalkerFavorite'": [27]
+            "Async method 'addStalkerFavorite'": [25]
         }
     },
     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts": {
@@ -494,7 +494,6 @@
     },
     "libs/portal/stalker/data-access/src/lib/stalker-second-stream.service.ts": {
         "complexity": {
-            "Async method 'episodes'": [24],
             "Async method 'resolve'": [29]
         }
     },
@@ -1333,7 +1332,6 @@
     },
     "libs/workspace/runtime/data-access/src/lib/favorites-reference-adapters.ts": {
         "complexity": {
-            "Async function 'playlistFavorite'": [31],
             "Function 'stalkerFavorite'": [21]
         }
     },

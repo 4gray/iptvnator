@@ -17,7 +17,10 @@ export function handleGetSeasons(req: Request, res: Response): void {
     const seriesId = req.query['movie_id'] as string;
     const data = getPortalData(mac);
     const scenario = getScenario(mac);
-    if (scenario.tvLazySeriesFixture && req.query['type'] === 'vod') {
+    if (
+        (scenario.tvLazySeriesFixture || scenario.inlineSeriesFixture) &&
+        req.query['type'] === 'vod'
+    ) {
         handleTvMinistraFixture(req, res);
         return;
     }

@@ -202,6 +202,7 @@ describe('Stalker second stream', () => {
     it.each([
         [{ favoriteContentType: 'series', is_series: '1' }, 'series'],
         [{ favoriteContentType: 'vod' }, 'vod'],
+        [{ favoriteContentType: 'vod', series: true }, 'vod'],
         [{ series: [1, 2] }, 'vod'],
         [{ is_series: 1 }, 'vod'],
         [{}, 'series'],

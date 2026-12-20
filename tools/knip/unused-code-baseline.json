@@ -248,7 +248,6 @@
     "libs/portal/stalker/data-access/src/lib/stalker-session.service.ts types StalkerHandshakeResponse",
     "libs/portal/stalker/data-access/src/lib/stalker-session.service.ts types StalkerPortalIdentity",
     "libs/portal/stalker/data-access/src/lib/stalker-vod.utils.ts exports createPortalCollectionResource",
-    "libs/portal/stalker/data-access/src/lib/stalker-vod.utils.ts exports isStalkerSeriesItem",
     "libs/portal/stalker/data-access/src/lib/stores/utils/stalker-collection-persistence.utils.ts exports getStalkerSeriesRecentMetadata",
     "libs/portal/stalker/data-access/src/lib/stores/utils/stalker-content-mappers.ts exports makeAbsoluteUrl",
     "libs/portal/stalker/data-access/src/lib/stores/utils/stalker-player-request.utils.ts types StalkerPlayableItemLike",

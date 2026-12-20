@@ -102,6 +102,34 @@ describe('collectionItemProgress', () => {
         });
     });
 
+    it('treats a saved scalar series marker as lazy progress', () => {
+        const tagged = indexPlaylistPositions([
+            row({
+                contentXtreamId: 1,
+                contentType: 'episode',
+                seriesXtreamId: 40,
+                activityIdentity: {
+                    provider: 'stalker',
+                    kind: 'episode',
+                    mode: 'lazy',
+                    seriesId: '40',
+                    id: '1',
+                    seasonKey: '1',
+                    episodeNumber: 1,
+                },
+            }),
+        ]);
+        const stalker = item({
+            sourceType: 'stalker',
+            xtreamId: undefined,
+            stalkerId: '40',
+            stalkerItem: { id: '40', favoriteContentType: 'vod', series: 1 },
+        });
+        expect(collectionItemProgress(stalker, tagged)).toEqual({
+            watchState: 'in-progress',
+        });
+    });
+
     it('keeps a Stalker regular series and a VOD series with one id apart', () => {
         const tagged = indexPlaylistPositions([
             row({
