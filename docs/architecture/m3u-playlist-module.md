@@ -2403,8 +2403,11 @@ On desktop the first XMLTV import moves the guide into a
 [profile-local SQLite file](../../libs/shared/database/README.md#desktop-xmltv-cache).
 The parser worker keeps channels and programmes in file-backed temporary
 tables until the complete stream passes validation and supplies at least one
-channel. It stores programme fields directly in columns and copies batches
-of up to 1,000 rows with `INSERT … SELECT`. It memoizes at most 4,096 short
+channel. A full parser batch of 1,000 listings takes four bound inserts
+into the temporary table. The final partial group uses the same upsert
+one row at a time. Invalid times are filtered and repeated keys keep
+the last payload and the last nonempty end. Publication copies up to
+1,000 rows per `INSERT … SELECT`. The worker memoizes at most 4,096 short
 timestamps per import and uses the shared date parser for every cache miss.
 Each new cache key is copied so a short attribute cannot retain its input
 chunk. The worker limits the V8 young generation to 16 MiB for the transient
@@ -2422,12 +2425,22 @@ For an empty dedicated guide and at least 10,000 staged programmes the
 worker builds the existing secondary programme indexes after insertion,
 inside the same transaction. The unique programme key stays in force.
 
+Before publication the worker orders the deduplicated intervals by channel
+and start using the staging key. A file-backed snapshot contains only these
+two fields and the end time. The worker merges touching and overlapping
+intervals in pages of 1,000, preserving gaps and checking cancellation
+between pages. Start-only listings do not extend coverage. The snapshot
+is dropped before acquiring the guide write lock.
+
 The cache writer reads the profile's archive settings through a temporary
 catalogue attachment. It detaches the catalogue before publication. On a
 source-aware cache the worker precomputes expired, overlapping and unchanged
 listings. Legacy timestamp spellings, ambiguous ends, an old index or an
-intervening cache commit select the full reconciliation path. All channel
-metadata, aliases, freshness, archive changes and programmes commit in one
+intervening cache commit select the full reconciliation path. If every
+staged programme matches, the worker skips the programme upserts only
+after rechecking `main.data_version` under the write lock. Channel refresh,
+expiry, overlap removal, cancellation checks and progress still run.
+Metadata, aliases, freshness, archive changes and programmes commit in one
 IMMEDIATE transaction on the guide file. Parse failures, cancellation and
 failed writes leave the previous guide visible. Closing the connection
 discards all temporary rows.

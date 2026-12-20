@@ -263,3 +263,235 @@ describe('EpgImportStaging', () => {
         expect(replace).not.toHaveBeenCalled();
     });
 });
+
+describe('batched XMLTV publication', () => {
+    const channel: ParsedChannel = {
+        id: 'ch-1',
+        displayName: [],
+        icon: [],
+        url: [],
+    };
+    const stamp = (i: number) =>
+        new Date(Date.UTC(2099, 0, 1, 0, i)).toISOString();
+    const slot = (i: number, end = i + 1) =>
+        makeProgram(i, { start: stamp(i), stop: stamp(end) });
+
+    function stage(rows: ParsedProgram[], fast: boolean) {
+        const env = jest.replaceProperty(process, 'env', {
+            ...process.env,
+            IPTVNATOR_DISABLE_EPG_FAST_IMPORT: fast ? '0' : '1',
+        });
+        try {
+            const db = stagingDatabase();
+            const prepare = db.prepare.bind(db);
+            let writes = 0;
+            jest.spyOn(db, 'prepare').mockImplementation((sql) => {
+                const statement = prepare(sql);
+                if (sql.includes('INSERT INTO epg_import_programmes')) {
+                    const run = statement.run.bind(statement);
+                    jest.spyOn(statement, 'run').mockImplementation(
+                        (...args) => {
+                            writes++;
+                            return run(...args);
+                        }
+                    );
+                }
+                return statement;
+            });
+            const staging = new EpgImportStaging(
+                db,
+                () => undefined,
+                () => undefined,
+                () => undefined
+            );
+            staging.insertPrograms(rows);
+            staging.commit();
+            return {
+                writes,
+                programmes: db
+                    .prepare(
+                        'SELECT * FROM temp.epg_import_programmes ORDER BY sequence'
+                    )
+                    .all(),
+                intervals: db
+                    .prepare(
+                        'SELECT * FROM temp.epg_import_coverage ORDER BY channel_id, start_at'
+                    )
+                    .all(),
+            };
+        } finally {
+            env.restore();
+        }
+    }
+
+    it('uses four statements per 1,000 rows and merges final intervals across page boundaries', () => {
+        const rows = Array.from({ length: 1000 }, (_, i) => slot(999 - i));
+        const fast = stage(rows, true);
+        expect(fast.writes).toBe(4);
+        expect(fast.intervals).toHaveLength(1);
+        rows.push(
+            slot(1000),
+            slot(1001, 1100),
+            slot(1001, 1002),
+            { ...slot(1001), stop: '', desc: [{ lang: '', value: "O'Neil" }] },
+            slot(1003),
+            { ...slot(1003), channel: 'other' },
+            slot(1004, 1004),
+            { ...slot(1005), start: 'invalid' },
+            { ...slot(1006), stop: '' },
+            { ...slot(1000), title: [{ lang: '', value: 'nested' }] }
+        );
+        const result = stage(rows, true);
+        const legacy = stage(rows, false);
+        expect(result.writes).toBe(14);
+        expect(result.programmes).toEqual(legacy.programmes);
+        expect(result.intervals).toEqual(legacy.intervals);
+        expect(result.intervals).toHaveLength(3);
+        expect(result.programmes).toContainEqual(
+            expect.objectContaining({
+                title: 'Show 1001',
+                stop: stamp(1002),
+                description: "O'Neil",
+            })
+        );
+    });
+
+    it('discards partial coverage on cancellation and can retry the same import', () => {
+        const db = stagingDatabase();
+        const publish = jest.fn();
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            publish,
+            () => undefined
+        );
+        staging.insertPrograms(
+            Array.from({ length: 1001 }, (_, i) => slot(2 * i))
+        );
+        const coverage = db
+            .prepare('SELECT COUNT(*) FROM temp.epg_import_coverage')
+            .pluck();
+        expect(() =>
+            staging.commit(undefined, {
+                shouldAbort: () => {
+                    const merged = coverage.get() as number;
+                    return merged > 0 && merged < 1001;
+                },
+            })
+        ).toThrow('EPG import cancelled');
+        expect(coverage.get()).toBe(0);
+        expect(publish).not.toHaveBeenCalled();
+
+        staging.commit();
+        expect(coverage.get()).toBe(1001);
+        expect(publish).toHaveBeenCalledTimes(2);
+    });
+
+    it('rolls back all statements when a later row in the input batch fails', () => {
+        const db = stagingDatabase();
+        const staging = new EpgImportStaging(
+            db,
+            () => undefined,
+            () => undefined,
+            () => undefined
+        );
+        staging.insertPrograms([slot(1)]);
+        db.exec(`CREATE TEMP TRIGGER reject_programme BEFORE INSERT ON epg_import_programmes
+            WHEN NEW.title='Show 380' BEGIN SELECT RAISE(ABORT,'reject batch'); END`);
+        expect(() =>
+            staging.insertPrograms(
+                Array.from({ length: 500 }, (_, i) => slot(i + 2))
+            )
+        ).toThrow('reject batch');
+        expect(staging.countProgrammes()).toBe(1);
+    });
+
+    it.each([false, true])(
+        'skips unchanged programme writes only with a current snapshot (concurrent change %s)',
+        (changed) => {
+            const directory = mkdtempSync(join(tmpdir(), 'epg-version-'));
+            const env = jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_E2E_DATA_DIR: directory,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT: '0',
+            });
+            const file = getIptvnatorDatabasePath();
+            const db = new BetterSqlite3(file);
+            const other = new BetterSqlite3(file, { timeout: 0 });
+            try {
+                __databaseConnectionTestHooks.createTables(db);
+                db.exec(
+                    'CREATE UNIQUE INDEX IF NOT EXISTS idx_epg_programs_dedup_v2 ON epg_programs(channel_id,start,title,source_url)'
+                );
+                const source = 'https://guide.example/test.xml';
+                const open = jest.fn(
+                    () => db
+                ) as unknown as typeof BetterSqlite3;
+                const epg = new EpgDatabase(open);
+                epg.insertChannels([channel], source);
+                epg.insertPrograms([slot(1)], source, true);
+                const staging = epg.createImport(source);
+                staging.insertChannels([
+                    {
+                        ...channel,
+                        displayName: [{ lang: '', value: 'Renamed' }],
+                    },
+                ]);
+                staging.insertPrograms([slot(1)]);
+                const prepare = jest.spyOn(db, 'prepare');
+                let checked = false;
+                staging.commit(undefined, {
+                    shouldAbort: () => {
+                        if (
+                            !checked &&
+                            !db.inTransaction &&
+                            db
+                                .prepare(
+                                    "SELECT 1 FROM sqlite_temp_schema WHERE name='epg_import_unchanged'"
+                                )
+                                .get()
+                        ) {
+                            expect(
+                                db
+                                    .prepare(
+                                        'SELECT COUNT(*) FROM temp.epg_import_unchanged'
+                                    )
+                                    .pluck()
+                                    .get()
+                            ).toBe(1);
+                            checked = true;
+                            if (changed)
+                                other.exec(
+                                    "UPDATE epg_programs SET description='Intervening change'"
+                                );
+                        }
+                        return false;
+                    },
+                });
+                expect(checked).toBe(true);
+                expect(
+                    prepare.mock.calls.some(([sql]) =>
+                        sql.includes('INSERT INTO epg_programs (')
+                    )
+                ).toBe(changed);
+                expect(
+                    db
+                        .prepare('SELECT description FROM epg_programs')
+                        .pluck()
+                        .all()
+                ).toEqual([null]);
+                expect(
+                    db
+                        .prepare('SELECT display_name FROM epg_channels')
+                        .pluck()
+                        .get()
+                ).toBe('Renamed');
+            } finally {
+                db.close();
+                other.close();
+                env.restore();
+                rmSync(directory, { recursive: true, force: true });
+            }
+        }
+    );
+});

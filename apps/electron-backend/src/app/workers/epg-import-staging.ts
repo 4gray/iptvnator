@@ -6,7 +6,7 @@ import {
     epgCacheReady,
 } from '@iptvnator/shared/database/epg-cache';
 import { EpgImportCancelledError } from './epg-cancel-signal';
-import { PREPARE_EPG_COVERAGE } from './epg-import-coverage';
+import { prepareEpgCoverage } from './epg-import-coverage';
 import {
     epgProgrammeTitle,
     type ParsedChannel,
@@ -54,6 +54,30 @@ function deferEmptyGuideIndexes(
     return restore;
 }
 
+// Only the placeholder count varies. Every provider value stays bound.
+function prepareProgrammeBatch(db: BetterSqlite3.Database, size: number) {
+    const values = Array(size).fill('(?,?,?,?,?,?,?,?,?)').join(',');
+    return db.prepare(`
+        WITH incoming(channel_id, start, stop, title, description, category, icon_url, rating, episode_num)
+            AS (VALUES ${values})
+        INSERT INTO epg_import_programmes
+            (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, start_at, stop_at)
+        SELECT *, unixepoch(start, 'subsec'), unixepoch(stop, 'subsec')
+        FROM incoming
+        WHERE unixepoch(start, 'subsec') IS NOT NULL
+          AND (stop = '' OR unixepoch(start, 'subsec') < unixepoch(stop, 'subsec'))
+        ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
+            start = excluded.start,
+            stop = COALESCE(NULLIF(excluded.stop, ''), epg_import_programmes.stop),
+            stop_at = COALESCE(excluded.stop_at, epg_import_programmes.stop_at),
+            description = excluded.description,
+            category = excluded.category,
+            icon_url = excluded.icon_url,
+            rating = excluded.rating,
+            episode_num = excluded.episode_num
+    `);
+}
+
 /** Keeps streamed batches off the live guide until the entire XML is valid. */
 export class EpgImportStaging {
     private committed = false;
@@ -67,7 +91,7 @@ export class EpgImportStaging {
             clear: boolean
         ) => void,
         private readonly applyProgrammes: (first: number, last: number) => void,
-        private readonly replaceCoveredProgrammes: () => void,
+        private readonly replaceCoveredProgrammes: (total: number) => void,
         private readonly preparePublication?: () => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
@@ -123,36 +147,31 @@ export class EpgImportStaging {
                 });
         });
 
-        const stageProgramme = db.prepare(`
-            INSERT INTO epg_import_programmes
-                (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, start_at, stop_at)
-            SELECT @channel, @start, @stop, @title, @description, @category, @iconUrl, @rating, @episode,
-                   unixepoch(@start, 'subsec'), unixepoch(@stop, 'subsec')
-            WHERE unixepoch(@start, 'subsec') IS NOT NULL
-              AND (@stop = '' OR unixepoch(@start, 'subsec') < unixepoch(@stop, 'subsec'))
-            ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
-                start = excluded.start,
-                stop = COALESCE(NULLIF(excluded.stop, ''), epg_import_programmes.stop),
-                stop_at = COALESCE(excluded.stop_at, epg_import_programmes.stop_at),
-                description = excluded.description,
-                category = excluded.category,
-                icon_url = excluded.icon_url,
-                rating = excluded.rating,
-                episode_num = excluded.episode_num
-        `);
+        const batchSize =
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' ? 1 : 250;
+        const batch = prepareProgrammeBatch(db, batchSize);
+        const single = batchSize === 1 ? batch : prepareProgrammeBatch(db, 1);
         this.stageProgrammes = db.transaction((rows: ParsedProgram[]) => {
-            for (const row of rows) {
-                stageProgramme.run({
-                    channel: row.channel,
-                    start: row.start,
-                    stop: row.stop,
-                    title: epgProgrammeTitle(row),
-                    description: row.desc?.[0]?.value || null,
-                    category: row.category?.[0]?.value || null,
-                    iconUrl: row.icon?.[0]?.src || null,
-                    rating: row.rating?.[0]?.value || null,
-                    episode: row.episodeNum?.[0]?.value || null,
-                });
+            const args: (string | null)[] = [];
+            for (let offset = 0; offset < rows.length;) {
+                const full = offset + batchSize <= rows.length;
+                const end = offset + (full ? batchSize : 1);
+                args.length = 0;
+                while (offset < end) {
+                    const row = rows[offset++];
+                    args.push(
+                        row.channel,
+                        row.start,
+                        row.stop,
+                        epgProgrammeTitle(row),
+                        row.desc?.[0]?.value || null,
+                        row.category?.[0]?.value || null,
+                        row.icon?.[0]?.src || null,
+                        row.rating?.[0]?.value || null,
+                        row.episodeNum?.[0]?.value || null
+                    );
+                }
+                (full ? batch : single).run(args);
             }
         });
     }
@@ -186,7 +205,7 @@ export class EpgImportStaging {
         this.assertPending();
         this.assertNotCancelled(cancelHooks);
         const total = this.countProgrammes();
-        this.db.exec(PREPARE_EPG_COVERAGE);
+        prepareEpgCoverage(this.db, () => this.assertNotCancelled(cancelHooks));
         this.preparePublication?.();
         this.assertNotCancelled(cancelHooks);
         const publish = this.db.transaction(() => {
@@ -197,7 +216,7 @@ export class EpgImportStaging {
                 clear = false;
             });
             this.assertNotCancelled(cancelHooks);
-            this.replaceCoveredProgrammes();
+            this.replaceCoveredProgrammes(total);
             const indexes = deferEmptyGuideIndexes(this.db, total);
             // INTEGER PRIMARY KEY stays dense: staging only inserts or updates.
             for (let first = 1; first <= total; first += 1000) {

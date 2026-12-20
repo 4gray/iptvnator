@@ -969,8 +969,9 @@ on its own connection. Other connections keep their independent read budgets.
 `IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
 
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
-worker young generation and writer cache settings, uses SAX for all XML and
-disables compact date acceleration, timestamp memoization, HTTP revalidation
+worker young generation and writer cache settings, uses SAX for all XML,
+stages one row per statement and uses SQL windows for interval merging.
+It disables compact date acceleration, timestamp memoization, HTTP revalidation
 and incremental publication. It keeps unmigrated profiles on the legacy file.
 A started or completed move always uses the dedicated cache to avoid
 divergent data. Remove the switch after 0.27.

@@ -46,7 +46,7 @@ export function prepareEpgDelta(
     db: BetterSqlite3.Database,
     sourceUrl: string,
     cutoff: string
-): number | undefined {
+): { version: number; unchanged: number } | undefined {
     const version = db.pragma('main.data_version', { simple: true }) as number;
     db.exec(`
         CREATE TEMP TABLE IF NOT EXISTS epg_import_decisions (
@@ -68,7 +68,11 @@ export function prepareEpgDelta(
     ) {
         return undefined;
     }
-    db.exec(`INSERT INTO temp.epg_import_unchanged
-        SELECT sequence FROM temp.epg_import_decisions WHERE action = 'same'`);
-    return version;
+    const { changes: unchanged } = db
+        .prepare(
+            `INSERT INTO temp.epg_import_unchanged
+        SELECT sequence FROM temp.epg_import_decisions WHERE action = 'same'`
+        )
+        .run();
+    return { version, unchanged };
 }

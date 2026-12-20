@@ -298,8 +298,8 @@ export class EpgDatabase {
         sourceUrl: string,
         validation?: EpgRevalidation
     ): EpgImportStaging {
-        let upsertProgramme: BetterSqlite3.Statement;
-        let version: number | undefined;
+        let upsertProgramme: BetterSqlite3.Statement | undefined;
+        let prepared: ReturnType<typeof prepareEpgDelta>;
         let delta = false;
         let cutoff: number;
         return new EpgImportStaging(
@@ -308,8 +308,8 @@ export class EpgDatabase {
                 if (clear) {
                     // Another cache writer may have committed since the preflight.
                     delta =
-                        version !== undefined &&
-                        version ===
+                        prepared !== undefined &&
+                        prepared.version ===
                             this.db.pragma('main.data_version', {
                                 simple: true,
                             });
@@ -325,11 +325,17 @@ export class EpgDatabase {
                 );
             },
             (first, last) => {
-                upsertProgramme.run({ sourceUrl, first, last });
+                upsertProgramme?.run({ sourceUrl, first, last });
             },
-            () => {
+            (total) => {
                 if (delta) {
                     this.db.prepare(REMOVE_OVERLAPS_BY_ID).run();
+                    // Keep metadata, archive cleanup and commit heartbeats
+                    // even when no programme payload needs to be reread.
+                    if (prepared?.unchanged === total) {
+                        upsertProgramme = undefined;
+                        return;
+                    }
                 } else {
                     // Reconcile and remove covered variants before enforcing
                     // uniqueness. Opening a legacy DB leaves its archive intact.
@@ -356,8 +362,8 @@ export class EpgDatabase {
                            icon_url, rating, episode_num, @sourceUrl
                     FROM temp.epg_import_programmes NOT INDEXED
                     WHERE sequence BETWEEN @first AND @last
-                      AND channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
                       ${delta ? 'AND sequence NOT IN (SELECT sequence FROM temp.epg_import_unchanged)' : ''}
+                      AND channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
                     ORDER BY sequence`
                 );
             },
@@ -365,7 +371,7 @@ export class EpgDatabase {
             // libraries; resolve the cutoff before the writer lock begins.
             () => {
                 cutoff = validation?.cutoff ?? this.cutoff(sourceUrl);
-                version =
+                prepared =
                     process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1' &&
                     this.hasProgramDedupIndex()
                         ? prepareEpgDelta(
