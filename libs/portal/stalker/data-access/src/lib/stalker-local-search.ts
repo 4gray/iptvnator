@@ -57,16 +57,33 @@ async function searchLocalCopy(
 
 type SearchSource = 'local' | 'portal';
 
+/** Searches a caller pages through at once (a lookup asks two types). */
+const MAX_PAGED_SEARCHES = 16;
+
 /**
- * Which side answered page 1 of the search a caller is paging through. The
- * later pages stay with it: the two sides order and size their pages
+ * Which side answered page 1 of each search a caller is paging through.
+ * The later pages stay with it: the two sides order and size their pages
  * differently, so a copy that finishes (or goes away) between two pages
  * would otherwise skip or repeat titles.
  */
 const pagedSources = new WeakMap<
     StalkerSearchDeps,
-    { key: string; source: SearchSource }
+    Map<string, SearchSource>
 >();
+
+function rememberSource(
+    deps: StalkerSearchDeps,
+    key: string,
+    source: SearchSource
+): void {
+    const known = pagedSources.get(deps) ?? new Map<string, SearchSource>();
+    known.delete(key);
+    known.set(key, source);
+    if (known.size > MAX_PAGED_SEARCHES) {
+        known.delete(known.keys().next().value as string);
+    }
+    pagedSources.set(deps, known);
+}
 
 /**
  * One page of search results for a Stalker source. A finished local copy of
@@ -87,20 +104,24 @@ export function searchStalkerCatalogPage(
     const askPortal = () =>
         loadStalkerSearchPage(deps, playlist, type, term, page, options);
     const key = JSON.stringify([playlist?._id, type, term]);
-    const known = pagedSources.get(deps);
-    const pinned = page > 1 && known?.key === key ? known.source : null;
+    const pinned = page > 1 ? (pagedSources.get(deps)?.get(key) ?? null) : null;
     // Not `async`: with the experiment off this is the portal request
-    // itself, with no extra turn before or after it.
-    if (pinned === 'portal' || deps.localCatalog?.() !== true) {
+    // itself, with no extra turn before or after it. A blank term is the
+    // portal's own listing, which the copy's search does not answer.
+    if (
+        pinned === 'portal' ||
+        deps.localCatalog?.() !== true ||
+        term.trim() === ''
+    ) {
         if (page <= 1) {
-            pagedSources.set(deps, { key, source: 'portal' });
+            rememberSource(deps, key, 'portal');
         }
         return askPortal();
     }
     return searchLocalCopy(playlist, type, term, page).then((local) => {
         if (local) {
             if (page <= 1) {
-                pagedSources.set(deps, { key, source: 'local' });
+                rememberSource(deps, key, 'local');
             }
             return local;
         }
@@ -108,7 +129,7 @@ export function searchStalkerCatalogPage(
             throw new Error('The local catalog copy stopped answering.');
         }
         if (page <= 1) {
-            pagedSources.set(deps, { key, source: 'portal' });
+            rememberSource(deps, key, 'portal');
         }
         return askPortal();
     });
