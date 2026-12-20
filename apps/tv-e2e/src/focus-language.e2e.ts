@@ -65,3 +65,25 @@ test('a focused unselected filter keeps dark text on the plate', async ({
     await expect(tab).toHaveCSS('background-color', plate);
     await expect(tab).toHaveCSS('color', 'rgb(11, 15, 14)');
 });
+
+test('rail arrows, disabled ones included, show only in pointer mode', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Home');
+    const arrows = page.locator('.rail-arrow');
+    await expect(arrows.first()).toBeAttached();
+    const opacities = () =>
+        arrows.evaluateAll((all) =>
+            all.map((a) => getComputedStyle(a).opacity)
+        );
+    // Adding the source used the pointer; a remote key leaves pointer mode.
+    await page.keyboard.press('ArrowDown');
+    expect(new Set(await opacities())).toEqual(new Set(['0']));
+    await page.mouse.move(600, 400);
+    await page.mouse.move(640, 420);
+    expect(await opacities()).not.toContain('0');
+    await page.keyboard.press('ArrowDown');
+    expect(new Set(await opacities())).toEqual(new Set(['0']));
+});

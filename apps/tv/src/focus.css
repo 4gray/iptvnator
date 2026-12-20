@@ -218,7 +218,8 @@ button:disabled {
  * Pointer-only rail arrows show once the pointer has moved and hide again on
  * the next remote key. Opacity keeps them hit-testable for the first move.
  */
-.rail-arrow {
+.rail-arrow,
+.rail-arrow:disabled {
     opacity: 0;
 }
 .tv-pointer .rail-arrow {
