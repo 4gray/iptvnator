@@ -82,6 +82,8 @@ import {
 import { Settings } from './settings.interface';
 import type {
     StalkerCatalogPageWrite,
+    StalkerCatalogSearchPage,
+    StalkerCatalogSearchQuery,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
 import {
@@ -1487,6 +1489,14 @@ export interface ElectronBridgeApi {
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;
+    /**
+     * Searches a finished local copy; `null` when this content type has none
+     * and the portal has to be asked instead.
+     */
+    dbSearchStalkerCatalog: (
+        playlistId: string,
+        query: StalkerCatalogSearchQuery
+    ) => Promise<StalkerCatalogSearchPage | null>;
     onChannelChange?: (
         callback: (data: { direction: 'up' | 'down' }) => void
     ) => () => void;

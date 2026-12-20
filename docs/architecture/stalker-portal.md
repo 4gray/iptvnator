@@ -1699,8 +1699,20 @@ library features over a whole catalog instead of one server page.
 - **UI.** The header sync button (`app-catalog-sync-indicator`) shows the
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
-- **Not yet.** Nothing reads the copy, playback does not pause the crawl, and
-  there is no scheduled refresh.
+- **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
+  one entry point of the source search page and of the Stalker part of the
+  global search. With the setting on it asks `DB_SEARCH_STALKER_CATALOG`
+  first: every word of the term has to occur in the title, in any letter
+  case, newest first, 100 titles per page with the full match count. The copy
+  answers for a content type only once one full pass has ended
+  (`completed_at`), and keeps answering during a later refresh. `null` (no
+  finished copy), an unreadable copy, a build without the bridge or the
+  setting switched off all fall back to the portal's own `search=` request.
+  Rows come back as the portal's own rows, so parental lock and hidden
+  categories filter them exactly as they filter portal pages.
+- **Not yet.** Sorting, the dashboard, "similar" and second-stream lookups
+  still ask the portal; playback does not pause the crawl, and there is no
+  scheduled refresh, so a copy is as fresh as its last pass.
 
 ## VOD/Series Modes
 

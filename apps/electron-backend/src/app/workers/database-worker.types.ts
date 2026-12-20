@@ -90,6 +90,7 @@ export const DB_WORKER_OPERATIONS = [
     'DB_GET_STALKER_CATALOG_STATE',
     'DB_SAVE_STALKER_CATALOG_PAGE',
     'DB_CLEAR_STALKER_CATALOG',
+    'DB_SEARCH_STALKER_CATALOG',
 ] as const;
 
 export type DbWorkerOperation = (typeof DB_WORKER_OPERATIONS)[number];

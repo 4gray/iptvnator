@@ -154,6 +154,7 @@ export const ELECTRON_BRIDGE_INVOKE_CHANNELS = {
     dbGetStalkerCatalogState: 'DB_GET_STALKER_CATALOG_STATE',
     dbSaveStalkerCatalogPage: 'DB_SAVE_STALKER_CATALOG_PAGE',
     dbClearStalkerCatalog: 'DB_CLEAR_STALKER_CATALOG',
+    dbSearchStalkerCatalog: 'DB_SEARCH_STALKER_CATALOG',
     dbSavePlaybackPosition: 'DB_SAVE_PLAYBACK_POSITION',
     dbGetPlaybackPosition: 'DB_GET_PLAYBACK_POSITION',
     dbGetSeriesPlaybackPositions: 'DB_GET_SERIES_PLAYBACK_POSITIONS',
