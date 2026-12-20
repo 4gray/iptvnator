@@ -113,6 +113,22 @@ export function buildDashboardContinueWatchingActions(options: {
     return actions;
 }
 
+/**
+ * ⋮ / right-click menu for "Recently watched live TV" cards. A channel has
+ * nothing to resume or mark watched, so its one action is the same
+ * "Remove from history" Continue Watching cards end with.
+ */
+export function buildDashboardRecentLiveActions(): DashboardRailAction[] {
+    return [
+        {
+            id: 'remove-from-history',
+            icon: 'delete',
+            labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
+            destructive: true,
+        },
+    ];
+}
+
 export function liveRailTitleKeyForSource(
     source: 'favorites' | 'recent'
 ): string {

@@ -6,6 +6,7 @@ import {
     buildDashboardCollectionViewState,
     buildDashboardContinueWatchingActions,
     buildDashboardRailSeeAllState,
+    buildDashboardRecentLiveActions,
     buildDashboardSourceActions,
     liveRailTitleKeyForSource,
     recentContentSkeletonLayout,
@@ -144,6 +145,20 @@ describe('buildDashboardContinueWatchingActions', () => {
             'remove-from-history',
         ]);
         expect(actions[1].separatorBefore).toBe(true);
+    });
+});
+
+describe('buildDashboardRecentLiveActions', () => {
+    it('offers only a destructive remove-from-history entry for a channel', () => {
+        const actions = buildDashboardRecentLiveActions();
+
+        expect(actions).toHaveLength(1);
+        expect(actions[0]).toMatchObject({
+            id: 'remove-from-history',
+            labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
+            destructive: true,
+        });
+        expect(actions[0].separatorBefore).toBeFalsy();
     });
 });
 

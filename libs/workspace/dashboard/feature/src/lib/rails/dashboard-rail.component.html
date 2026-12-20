@@ -64,13 +64,15 @@
                 @if (layout() === 'channel') {
                     <div
                         #cardEl
-                        class="rail__card rail__card--channel"
+                        class="rail__card rail__card--channel live-channel-card-hover-scope"
+                        [class.rail__card--has-actions]="!!card.actions?.length"
                         role="listitem"
                         [attr.data-card-id]="card.id"
                         [attr.title]="cardTitle(card)"
                         [attr.data-test-id]="
                             testId() ? testId() + '-card' : null
                         "
+                        (contextmenu)="openContextMenu(card, $event)"
                     >
                         <a
                             class="rail__channel-link"
@@ -99,6 +101,23 @@
                                 (logoError)="markFailed(card)"
                             />
                         </a>
+
+                        @if (card.actions && card.actions.length > 0) {
+                            <button
+                                type="button"
+                                mat-icon-button
+                                class="rail__action-trigger rail__action-trigger--channel"
+                                [matMenuTriggerFor]="cardActionMenu"
+                                [matMenuTriggerData]="{ card: card }"
+                                [attr.aria-label]="'SHOW_MORE' | translate"
+                                [attr.data-test-id]="
+                                    testId() ? testId() + '-card-actions' : null
+                                "
+                                (click)="stopActionEvent($event)"
+                            >
+                                <mat-icon>more_vert</mat-icon>
+                            </button>
+                        }
                     </div>
                 } @else {
                     <div
@@ -110,6 +129,7 @@
                         [attr.data-test-id]="
                             testId() ? testId() + '-card' : null
                         "
+                        (contextmenu)="openContextMenu(card, $event)"
                     >
                         <a
                             class="rail__card-link"
@@ -243,6 +263,17 @@
                 }
             }
         </div>
+
+        <!-- Right-click opens the same menu as ⋮, from a zero-size point
+             placed at the pointer. -->
+        <span
+            class="rail__context-anchor"
+            aria-hidden="true"
+            [matMenuTriggerFor]="cardActionMenu"
+            [matMenuTriggerRestoreFocus]="false"
+            #contextMenuAnchor
+            #contextMenuTrigger="matMenuTrigger"
+        ></span>
 
         <mat-menu #cardActionMenu="matMenu" xPosition="before">
             <ng-template matMenuContent let-card="card">

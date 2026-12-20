@@ -78,6 +78,7 @@ import {
 import {
     buildDashboardCollectionViewState,
     buildDashboardContinueWatchingActions,
+    buildDashboardRecentLiveActions,
     buildDashboardRailSeeAllState,
     buildDashboardSourceActions,
     liveRailTitleKeyForSource,
@@ -454,6 +455,24 @@ export class WorkspaceDashboardRailsComponent {
         }
     }
 
+    onRecentLiveActionSelected(selection: DashboardRailActionSelection): void {
+        if (selection.action.id !== 'remove-from-history') {
+            return;
+        }
+        const item = this.data
+            .globalRecentLiveItems()
+            .find(
+                (candidate) =>
+                    this.recentCardId(candidate) === selection.card.id
+            );
+        if (!item) {
+            return;
+        }
+        this.runContinueWatchingMutation(() =>
+            this.data.removeGlobalRecentItem(item)
+        );
+    }
+
     private resumeRecentItem(item: GlobalRecentItem): void {
         const navigation = this.data.getRecentItemResumeNavigation(item);
         if (!navigation) {
@@ -526,7 +545,9 @@ export class WorkspaceDashboardRailsComponent {
                               !isPortalPlaybackWatched(position),
                       }),
                   }
-                : {}),
+                : item.type === 'live'
+                  ? { actions: buildDashboardRecentLiveActions() }
+                  : {}),
         };
     }
 
