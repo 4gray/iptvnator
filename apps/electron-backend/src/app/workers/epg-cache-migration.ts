@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import {
     EPG_CACHE_KEY,
     EPG_CACHE_SCHEMA,
@@ -28,7 +28,9 @@ function copyGuide(
     cache: BetterSqlite3.Database,
     catalog: BetterSqlite3.Database
 ): void {
-    cache.pragma('journal_mode = WAL');
+    // New files start in rollback-journal mode. The initial bulk insert
+    // only appends pages, so no second copy of the archive goes into a WAL.
+    // Leave a completed file's existing journal mode alone on retries.
     cache.pragma('synchronous = FULL');
     cache.pragma('cache_size = -64000');
     cache.pragma('foreign_keys = ON');
@@ -72,6 +74,10 @@ function copyGuide(
         if (hasEpgStartSearchIndex(catalog))
             cache.exec(CREATE_EPG_START_INSTANT_INDEX);
     })();
+    // Publish only after switching this file (never the attached catalogue)
+    // to WAL so readers can stay open during subsequent imports.
+    if (cache.pragma('main.journal_mode = WAL', { simple: true }) !== 'wal')
+        throw new Error('Cannot enable WAL for the EPG cache');
 }
 
 /** The original remains authoritative until the independent file is durable. */
@@ -100,12 +106,30 @@ export function ensureEpgCache(
                 .get()
         )
             return file;
-        // A global clear runs behind a barrier and needs no initial copy.
-        // Both it and the switch must finish any pending handoff first.
+        // A global clear waits for all import and source-clear workers.
+        // Discard a private, unpublished copy before clearing the live guide.
+        // Repeating the copy here can make cleanup impossible on a full disk.
+        if (!current && operation === 'clear-all') {
+            const id = catalog
+                .prepare<[string], string>(
+                    'SELECT value FROM app_state WHERE key = ?'
+                )
+                .pluck()
+                .get(PENDING);
+            if (id) {
+                const pending = epgCachePath(catalog, id);
+                for (const suffix of ['-shm', '-wal', '-journal', '']) {
+                    rmSync(pending + suffix, { force: true });
+                }
+                catalog
+                    .prepare('DELETE FROM app_state WHERE key = ?')
+                    .run(PENDING);
+            }
+            return file;
+        }
         if (
             !current &&
-            (operation === 'clear-all' ||
-                process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1') &&
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' &&
             !catalog
                 .prepare('SELECT 1 FROM app_state WHERE key = ?')
                 .get(PENDING)
@@ -144,6 +168,11 @@ export function ensureEpgCache(
         // per-row FK checks lets SQLite truncate large b-trees in bulk.
         if (!current) {
             catalog.pragma('foreign_keys = OFF');
+            // The one-time truncate visits every b-tree. Map existing pages
+            // on 64-bit builds to reduce time in the catalogue transaction.
+            if (process.arch === 'arm64' || process.arch === 'x64')
+                catalog.pragma('mmap_size = 2147483648');
+            catalog.pragma('cache_size = -64000');
             catalog
                 .transaction(() => {
                     if (activeEpgPath(catalog)) return;

@@ -112,11 +112,18 @@ A profile without a published cache continues to read its existing guide.
 `epg-cache:pending:v1`. A deferred transaction writes only to the new file,
 copying the guide rows, programme IDs, channel ownership and alias metadata
 before building indexes. The file also owns `epg_http_cache` for HTTP
-validators. The version marker commits with the data. The worker
-then switches the key to `epg-cache:v1` and clears the four old tables in
-one short catalogue transaction. Until then the old rows remain authoritative.
+validators. A fresh file uses its rollback journal with FULL synchronization
+during the initial bulk copy to avoid writing the new archive twice. The
+version marker commits with the data. The worker verifies WAL mode on the
+guide file before switching the key to `epg-cache:v1` and clearing all four
+old tables in one catalogue transaction. The original remains authoritative
+until commit. Other catalogue writers may briefly wait during this handoff.
+
 A failed copy rolls back. A failed switch can reuse the completed copy on
-retry. The first move needs room for both files, the new indexes and WAL.
+retry. Clearing the entire guide waits for the workers and discards an
+unpublished file, so cleanup can proceed even when a new copy would exhaust
+disk space. The first move still needs room for the guide, its indexes,
+temporary sorting files and journals alongside the existing catalogue.
 Freed catalogue pages are reusable and can be reclaimed through Compact.
 
 Keep both database files together when moving a closed desktop profile.

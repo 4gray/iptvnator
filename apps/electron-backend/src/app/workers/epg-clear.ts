@@ -13,6 +13,9 @@ export class EpgDatabaseClearOperation {
             isolated ? ensureEpgCache(Database, file, 'clear-all') : file
         );
         this.hasValidators = isolated && this.db.name !== file;
+        // All child tables are cleared first. Let SQLite release their
+        // b-trees directly instead of journalling a delete for every row.
+        this.db.pragma('foreign_keys = OFF');
         this.db.pragma('busy_timeout = 5000');
     }
 
@@ -26,7 +29,8 @@ export class EpgDatabaseClearOperation {
             this.db.exec('DELETE FROM epg_channels');
             this.db.exec('COMMIT');
         } catch (error) {
-            this.db.exec('ROLLBACK');
+            // SQLITE_FULL can have rolled back the transaction already.
+            if (this.db.inTransaction) this.db.exec('ROLLBACK');
             throw error;
         }
     }

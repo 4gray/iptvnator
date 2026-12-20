@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { closeDatabase, initDatabase } from '@iptvnator/shared/database';
 import {
     activeEpgPath,
@@ -63,7 +63,7 @@ describe('profile-local XMLTV cache', () => {
         rmSync(directory, { recursive: true, force: true });
     });
 
-    it.each(['0.19.0', '0.24.0'])(
+    it.each(['0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0'])(
         'preserves %s listings, aliases and manual bindings across restart',
         async (version) => {
             const old = new Database(file);
@@ -109,6 +109,7 @@ describe('profile-local XMLTV cache', () => {
             ).toBe(0);
             const guide = (await getGuideDatabase()).$client;
             expect(guide.readonly).toBe(true);
+            expect(guide.pragma('journal_mode', { simple: true })).toBe('wal');
             expect(hasEpgStartSearchIndex(guide)).toBe(
                 hasEpgStartSearchIndex(catalog)
             );
@@ -188,6 +189,101 @@ describe('profile-local XMLTV cache', () => {
         }
         expect(activeEpgPath(catalog)).toBeUndefined();
         expect(cachedEpgSources(await getGuideDatabase())).toEqual([]);
+    });
+
+    it('upgrades a pre-XMLTV profile without losing its playlists', async () => {
+        const old = new Database(file);
+        old.exec(
+            readFileSync(
+                resolve(
+                    'libs/shared/database/src/lib/testing/fixtures/v0.17.1-schema.sql'
+                ),
+                'utf8'
+            )
+        );
+        old.exec(
+            "INSERT INTO playlists(id, name, type) VALUES ('test','Example','m3u-url')"
+        );
+        old.close();
+        await initDatabase();
+        const path = ensureEpgCache(Database, file);
+        closeDatabase();
+        const { $client: reopened } = await initDatabase();
+        expect(ensureEpgCache(Database, file)).toEqual(path);
+        expect(
+            epgReader(reopened)
+                .prepare('SELECT count(*) FROM epg_programs')
+                .pluck()
+                .get()
+        ).toBe(0);
+        expect(
+            reopened.prepare('SELECT name FROM playlists').pluck().get()
+        ).toBe('Example');
+    });
+
+    it('can clear a pending move without attempting another copy or resurrecting data', async () => {
+        const { $client: catalog } = await initDatabase();
+        catalog
+            .prepare(
+                "INSERT INTO epg_channels(id,display_name,source_url) VALUES('shared','Previous',?)"
+            )
+            .run(source);
+        const id = 'c'.repeat(32);
+        const pending = join(dirname(file), `epg-${id}.db`);
+        catalog
+            .prepare(
+                "INSERT INTO app_state(key,value) VALUES('epg-cache:pending:v1',?)"
+            )
+            .run(id);
+        const cache = new Database(pending);
+        cache.exec(
+            "CREATE TABLE epg_channels(id TEXT PRIMARY KEY); INSERT INTO epg_channels VALUES('partial')"
+        );
+        cache.close();
+        const clear = new EpgDatabaseClearOperation(Database, true);
+        try {
+            clear.run();
+        } finally {
+            clear.close();
+        }
+        expect(existsSync(pending)).toBe(false);
+        expect(
+            catalog
+                .prepare(
+                    "SELECT count(*) FROM app_state WHERE key LIKE 'epg-cache:%'"
+                )
+                .pluck()
+                .get()
+        ).toBe(0);
+        ensureEpgCache(Database, file);
+        expect(cachedEpgSources(await getGuideDatabase())).toEqual([]);
+    });
+
+    it('keeps the old guide readable after SQLITE_FULL and retries the move', async () => {
+        const { $client: catalog } = await initDatabase();
+        catalog.exec(`INSERT INTO epg_channels(id, display_name, source_url) VALUES('t','Test','a');
+            INSERT INTO epg_programs(channel_id, start, stop, title, description, source_url)
+            VALUES('t','1','2','Archive',hex(zeroblob(200000)),'a')`);
+        const limited = new Proxy(Database, {
+            construct(target, args) {
+                const db = new target(...args);
+                if (db.name !== file) db.pragma('max_page_count = 64');
+                return db;
+            },
+        });
+        expect(() => ensureEpgCache(limited, file)).toThrow(
+            expect.objectContaining({ code: 'SQLITE_FULL' })
+        );
+        expect(activeEpgPath(catalog)).toBeUndefined();
+        const title = () =>
+            epgReader(catalog)
+                .prepare('SELECT title FROM epg_programs')
+                .pluck()
+                .get();
+        expect(title()).toBe('Archive');
+        const cache = ensureEpgCache(Database, file);
+        expect(activeEpgPath(catalog)).toBe(cache);
+        expect(title()).toBe('Archive');
     });
 
     it('recovers a failed handoff without publishing an empty cache', async () => {

@@ -17,6 +17,7 @@ import type { EpgDualIndexLockResult } from './test-stubs/epg-dual-index-lock-sc
 function createDatabaseMock(exec: jest.Mock) {
     const database = {
         close: jest.fn(),
+        inTransaction: true,
         exec,
         pragma: jest.fn(),
     };
@@ -601,6 +602,20 @@ describe('EpgDatabaseClearOperation', () => {
             'DELETE FROM epg_channels',
             'COMMIT',
         ]);
+    });
+
+    it('preserves the original disk error after automatic rollback', () => {
+        const failure = new Error('database or disk is full');
+        const exec = jest.fn((statement: string) => {
+            if (statement === 'DELETE FROM epg_programs') throw failure;
+            if (statement === 'ROLLBACK') throw new Error('no transaction');
+        });
+        const { Database, database } = createDatabaseMock(exec);
+        database.inTransaction = false;
+        expect(() => new EpgDatabaseClearOperation(Database).run()).toThrow(
+            failure
+        );
+        expect(exec).not.toHaveBeenCalledWith('ROLLBACK');
     });
 
     it('rolls back when either delete fails', () => {

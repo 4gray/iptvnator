@@ -946,8 +946,11 @@ pragmas.
 
 Applied now in both the shared connection path and worker-owned connections:
 
-1. `foreign_keys = ON`
-2. `journal_mode = WAL`
+1. `foreign_keys = ON`. The private connections that clear all guide rows
+   during handoff or a full reset disable checks and delete child tables
+   first so SQLite can truncate each table in bulk.
+2. `journal_mode = WAL` on published files. A new guide file uses the
+   rollback journal during its initial copy.
 3. `busy_timeout = 5000`, except the writable database worker, which waits
    60 s (`database-worker-busy-timeout.ts`). The longer timeout still covers
    legacy single-file operation. The normal XMLTV writer uses a separate
@@ -955,6 +958,9 @@ Applied now in both the shared connection path and worker-owned connections:
    Only the initial reservation and handoff write to the catalogue. Publication
    uses IMMEDIATE on the guide alone. Opening a guide reader before the handoff
    is safe because subsequent requests check for the published file.
+   The M3U favorites and watch history mutations use BEGIN IMMEDIATE before
+   reading. This lets SQLite wait for a concurrent handoff before taking a
+   snapshot that would otherwise be stale at the first UPDATE.
    `IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT=1` restores 5 s; remove the
    switch after 0.27.
 
