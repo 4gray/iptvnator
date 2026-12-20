@@ -4,7 +4,11 @@ import {
     buildCollectionUid,
     type UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { DataService, ParentalLockService } from '@iptvnator/services';
+import {
+    DataService,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
 import {
     isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
@@ -25,10 +29,8 @@ import {
     isCrossOriginStalkerStream,
 } from './stalker-live-playback.utils';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
-import {
-    loadStalkerSearchPage,
-    type StalkerSearchContentType,
-} from './stalker-search-page';
+import { searchStalkerCatalogPage } from './stalker-local-search';
+import type { StalkerSearchContentType } from './stalker-search-page';
 import type { StalkerMappedEpisode } from './stalker-series.adapters';
 import { StalkerSessionService } from './stalker-session.service';
 import {
@@ -62,6 +64,7 @@ export class StalkerSecondStreamService {
         dataService: inject(DataService),
         stalkerSession: this.session,
         portalRepair: inject(StalkerPortalRepairService),
+        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
     };
     private readonly locks = inject(ParentalLockService);
     private readonly favorites = inject(StalkerFavoritePlaybackResolver);
@@ -90,7 +93,7 @@ export class StalkerSecondStreamService {
             catalogTypes
                 .filter((catalog) => !exhaustedCatalogs.has(catalog))
                 .map(async (catalog) => {
-                    const result = await loadStalkerSearchPage(
+                    const result = await searchStalkerCatalogPage(
                         this.deps,
                         scope,
                         catalog,

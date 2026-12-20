@@ -1,5 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { DataService, ParentalLockService } from '@iptvnator/services';
+import {
+    DataService,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import type { StalkerVodSource } from './models';
 import type { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
@@ -43,6 +47,7 @@ describe('Stalker second stream', () => {
         ...overrides,
     });
     let service: StalkerSecondStreamService;
+    let localCatalog = false;
     const load = (
         page: number,
         seenPages = new Set<string>(),
@@ -59,12 +64,17 @@ describe('Stalker second stream', () => {
         );
 
     beforeEach(() => {
+        localCatalog = false;
         sendIpcEvent.mockReset();
         metadata.mockReset();
         resolveCommand.mockReset();
         TestBed.configureTestingModule({
             providers: [
                 { provide: DataService, useValue: { sendIpcEvent } },
+                {
+                    provide: SettingsStore,
+                    useValue: { stalkerLocalCatalog: () => localCatalog },
+                },
                 {
                     provide: ParentalLockService,
                     useValue: {
@@ -141,6 +151,62 @@ describe('Stalker second stream', () => {
             );
         }
     );
+
+    describe('with a finished local catalog copy', () => {
+        const dbSearchStalkerCatalog = jest.fn(
+            async (_playlistId: string, query: { type: string }) => ({
+                items: [
+                    {
+                        id: query.type === 'vod' ? '7' : '8',
+                        name: `Copied ${query.type}`,
+                    },
+                ],
+                total: 1,
+            })
+        );
+
+        beforeEach(() => {
+            localCatalog = true;
+            dbSearchStalkerCatalog.mockClear();
+            (window as unknown as { electron: unknown }).electron = {
+                dbSearchStalkerCatalog,
+            };
+        });
+
+        afterEach(() => {
+            delete (window as unknown as { electron?: unknown }).electron;
+        });
+
+        it('answers a title search from the copy for both catalogs', async () => {
+            const result = await service.browse(
+                playlist,
+                'series',
+                'Copied',
+                1,
+                new AbortController().signal,
+                new Set(),
+                new Set()
+            );
+
+            // The vod row is no series, so only the series row is offered.
+            expect(result.items.map((item) => item.name)).toEqual([
+                'Copied series',
+            ]);
+            expect(
+                dbSearchStalkerCatalog.mock.calls.map(([, query]) => query.type)
+            ).toEqual(['series', 'vod']);
+            expect(sendIpcEvent).not.toHaveBeenCalled();
+        });
+
+        it('still lists the catalog from the portal when nothing is typed', async () => {
+            sendIpcEvent.mockResolvedValue({ js: { data: [] } });
+
+            await load(1);
+
+            expect(dbSearchStalkerCatalog).not.toHaveBeenCalled();
+            expect(sendIpcEvent).toHaveBeenCalledTimes(2);
+        });
+    });
 
     it('rejects an incomplete combined page so the caller can retry it', async () => {
         sendIpcEvent.mockImplementation((_event, request) =>

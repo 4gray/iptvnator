@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { DataService } from '@iptvnator/services';
+import { DataService, SettingsStore } from '@iptvnator/services';
 import type {
     PlaylistMeta,
     TmdbRecommendation,
@@ -36,12 +36,18 @@ const row = (id: string, name: string, year = '2024') => ({
 describe(StalkerSimilarService.name, () => {
     const send = jest.fn();
     let service: StalkerSimilarService;
+    let localCatalog = false;
 
     beforeEach(() => {
         send.mockReset();
+        localCatalog = false;
         TestBed.configureTestingModule({
             providers: [
                 { provide: DataService, useValue: { sendIpcEvent: send } },
+                {
+                    provide: SettingsStore,
+                    useValue: { stalkerLocalCatalog: () => localCatalog },
+                },
                 {
                     provide: StalkerSessionService,
                     useValue: { ensureToken: async () => ({}) },
@@ -182,5 +188,39 @@ describe(StalkerSimilarService.name, () => {
             abort.signal
         );
         expect(send.mock.calls.length).toBeLessThanOrEqual(2);
+    });
+
+    it('asks a finished local copy instead of the portal when the experiment is on', async () => {
+        const dbSearchStalkerCatalog = jest.fn(
+            async (_playlistId: string, query: { term: string }) => ({
+                items: [row('2', query.term)],
+                total: 1,
+            })
+        );
+        (window as unknown as { electron: unknown }).electron = {
+            dbSearchStalkerCatalog,
+        };
+        localCatalog = true;
+        try {
+            const results = await service.match(
+                playlist,
+                current,
+                [recommendation('Fictional Ridge')],
+                new AbortController().signal
+            );
+
+            expect(results.map((result) => result.item.id)).toEqual(['2']);
+            expect(dbSearchStalkerCatalog).toHaveBeenCalledWith(
+                'fixture-source',
+                expect.objectContaining({
+                    type: 'vod',
+                    term: 'Fictional Ridge',
+                    page: 1,
+                })
+            );
+            expect(send).not.toHaveBeenCalled();
+        } finally {
+            delete (window as unknown as { electron?: unknown }).electron;
+        }
     });
 });
