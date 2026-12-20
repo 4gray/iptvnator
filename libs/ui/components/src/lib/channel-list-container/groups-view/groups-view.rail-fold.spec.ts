@@ -221,4 +221,29 @@ describe('GroupsViewComponent folding the groups rail', () => {
         fixture.detectChanges();
         expect(component.isGroupsPopoverOpen()).toBe(false);
     });
+
+    it('keeps the way back to the groups when no group matches', () => {
+        query('[data-test-id="m3u-hide-groups"]')?.click();
+        fixture.detectChanges();
+        query('[data-test-id="m3u-group-dropdown"]')?.click();
+        fixture.detectChanges();
+
+        component.toggleGroupSearch();
+        component.updateGroupSearchTerm('no such group');
+        fixture.detectChanges();
+
+        expect(component.selectedGroupKey()).toBeNull();
+        expect(query('[data-test-id="m3u-show-groups"]')).not.toBeNull();
+        expect(
+            query('[data-test-id="m3u-group-dropdown"]')?.textContent
+        ).toContain('CHANNELS.GROUPS');
+        const input = document.querySelector(
+            '.groups-popover .groups-nav-search input'
+        ) as HTMLInputElement | null;
+        expect(input?.value).toBe('no such group');
+
+        component.closeGroupSearch();
+        fixture.detectChanges();
+        expect(component.selectedGroupKey()).toBe('Movies');
+    });
 });

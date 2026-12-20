@@ -53,93 +53,13 @@
                                 ? (group.key | titlecase)
                                 : ('CHANNELS.UNGROUPED' | translate);
                         @if (groupsRailHidden()) {
-                            <!-- The groups rail is folded: the title becomes
-                                 the way back to it (a dropdown of the same
-                                 list), like the Xtream/Stalker channels
-                                 header. -->
-                            @if (pageHeading()) {
-                                <h1 class="visually-hidden">
-                                    {{ groupTitle }}
-                                </h1>
-                            }
-                            <button
-                                #showGroupsButton
-                                mat-icon-button
-                                type="button"
-                                class="groups-content-header__action sidebar-show-categories"
-                                data-test-id="m3u-show-groups"
-                                [attr.aria-label]="
-                                    'LAYOUT.SHOW_GROUPS' | translate
-                                "
-                                [matTooltip]="'LAYOUT.SHOW_GROUPS' | translate"
-                                (click)="showGroupsRail()"
-                            >
-                                <mat-icon>chevron_right</mat-icon>
-                            </button>
-                            <button
-                                type="button"
-                                class="category-dropdown"
-                                data-test-id="m3u-group-dropdown"
-                                cdkOverlayOrigin
-                                #groupDropdown="cdkOverlayOrigin"
-                                aria-haspopup="dialog"
-                                [attr.aria-expanded]="isGroupsPopoverOpen()"
-                                [attr.aria-label]="
-                                    'LAYOUT.CHOOSE_GROUP' | translate
-                                "
-                                (click)="toggleGroupsPopover()"
-                            >
-                                <span class="category-title">
-                                    {{ groupTitle }}
-                                </span>
-                                <span class="category-count">{{
-                                    group.count
-                                }}</span>
-                                <mat-icon class="category-dropdown__caret"
-                                    >expand_more</mat-icon
-                                >
-                            </button>
-                            <ng-template
-                                cdkConnectedOverlay
-                                [cdkConnectedOverlayOrigin]="groupDropdown"
-                                [cdkConnectedOverlayOpen]="
-                                    isGroupsPopoverOpen()
-                                "
-                                [cdkConnectedOverlayPositions]="
-                                    groupsPopoverPositions
-                                "
-                                [cdkConnectedOverlayHasBackdrop]="true"
-                                cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
-                                cdkConnectedOverlayPanelClass="groups-popover-pane"
-                                [cdkConnectedOverlayFlexibleDimensions]="true"
-                                [cdkConnectedOverlayGrowAfterOpen]="true"
-                                [cdkConnectedOverlayPush]="true"
-                                [cdkConnectedOverlayViewportMargin]="8"
-                                (backdropClick)="closeGroupsPopover()"
-                                (overlayKeydown)="
-                                    onGroupsPopoverKeydown($event)
-                                "
-                                (detach)="closeGroupsPopover()"
-                            >
-                                <div
-                                    class="groups-popover"
-                                    role="dialog"
-                                    aria-modal="true"
-                                    [attr.aria-label]="
-                                        'LAYOUT.CHOOSE_GROUP' | translate
-                                    "
-                                    cdkTrapFocus
-                                    [cdkTrapFocusAutoCapture]="true"
-                                    (keydown)="onGroupsPopoverKeydown($event)"
-                                >
-                                    <ng-container
-                                        [ngTemplateOutlet]="groupsNav"
-                                        [ngTemplateOutletContext]="{
-                                            popover: true,
-                                        }"
-                                    />
-                                </div>
-                            </ng-template>
+                            <ng-container
+                                [ngTemplateOutlet]="foldedGroupsHeader"
+                                [ngTemplateOutletContext]="{
+                                    title: groupTitle,
+                                    count: group.count,
+                                }"
+                            />
                         } @else {
                             <div class="category-heading">
                                 @if (pageHeading()) {
@@ -302,17 +222,27 @@
             } @else {
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
-                        <div class="category-meta">
-                            @if (pageHeading()) {
-                                <h1 class="category-title">
-                                    {{ 'CHANNELS.GROUPS' | translate }}
-                                </h1>
-                            } @else {
-                                <h2 class="category-title">
-                                    {{ 'CHANNELS.GROUPS' | translate }}
-                                </h2>
-                            }
-                        </div>
+                        @if (groupsRailHidden()) {
+                            <ng-container
+                                [ngTemplateOutlet]="foldedGroupsHeader"
+                                [ngTemplateOutletContext]="{
+                                    title: 'CHANNELS.GROUPS' | translate,
+                                    count: null,
+                                }"
+                            />
+                        } @else {
+                            <div class="category-meta">
+                                @if (pageHeading()) {
+                                    <h1 class="category-title">
+                                        {{ 'CHANNELS.GROUPS' | translate }}
+                                    </h1>
+                                } @else {
+                                    <h2 class="category-title">
+                                        {{ 'CHANNELS.GROUPS' | translate }}
+                                    </h2>
+                                }
+                            </div>
+                        }
                         @if (canRevealPlayingChannel()) {
                             <button
                                 mat-icon-button
@@ -605,4 +535,82 @@
             </div>
         }
     </div>
+</ng-template>
+
+<!-- The folded rail's header controls; also shown with no group selected
+     (a search without matches), so the way back to the groups stays. -->
+<ng-template #foldedGroupsHeader let-title="title" let-count="count">
+    <!-- The groups rail is folded: the title becomes
+         the way back to it (a dropdown of the same
+         list), like the Xtream/Stalker channels
+         header. -->
+    @if (pageHeading()) {
+        <h1 class="visually-hidden">
+            {{ title }}
+        </h1>
+    }
+    <button
+        #showGroupsButton
+        mat-icon-button
+        type="button"
+        class="groups-content-header__action sidebar-show-categories"
+        data-test-id="m3u-show-groups"
+        [attr.aria-label]="'LAYOUT.SHOW_GROUPS' | translate"
+        [matTooltip]="'LAYOUT.SHOW_GROUPS' | translate"
+        (click)="showGroupsRail()"
+    >
+        <mat-icon>chevron_right</mat-icon>
+    </button>
+    <button
+        type="button"
+        class="category-dropdown"
+        data-test-id="m3u-group-dropdown"
+        cdkOverlayOrigin
+        #groupDropdown="cdkOverlayOrigin"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="isGroupsPopoverOpen()"
+        [attr.aria-label]="'LAYOUT.CHOOSE_GROUP' | translate"
+        (click)="toggleGroupsPopover()"
+    >
+        <span class="category-title">
+            {{ title }}
+        </span>
+        @if (count !== null) {
+            <span class="category-count">{{ count }}</span>
+        }
+        <mat-icon class="category-dropdown__caret">expand_more</mat-icon>
+    </button>
+    <ng-template
+        cdkConnectedOverlay
+        [cdkConnectedOverlayOrigin]="groupDropdown"
+        [cdkConnectedOverlayOpen]="isGroupsPopoverOpen()"
+        [cdkConnectedOverlayPositions]="groupsPopoverPositions"
+        [cdkConnectedOverlayHasBackdrop]="true"
+        cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+        cdkConnectedOverlayPanelClass="groups-popover-pane"
+        [cdkConnectedOverlayFlexibleDimensions]="true"
+        [cdkConnectedOverlayGrowAfterOpen]="true"
+        [cdkConnectedOverlayPush]="true"
+        [cdkConnectedOverlayViewportMargin]="8"
+        (backdropClick)="closeGroupsPopover()"
+        (overlayKeydown)="onGroupsPopoverKeydown($event)"
+        (detach)="closeGroupsPopover()"
+    >
+        <div
+            class="groups-popover"
+            role="dialog"
+            aria-modal="true"
+            [attr.aria-label]="'LAYOUT.CHOOSE_GROUP' | translate"
+            cdkTrapFocus
+            [cdkTrapFocusAutoCapture]="true"
+            (keydown)="onGroupsPopoverKeydown($event)"
+        >
+            <ng-container
+                [ngTemplateOutlet]="groupsNav"
+                [ngTemplateOutletContext]="{
+                    popover: true,
+                }"
+            />
+        </div>
+    </ng-template>
 </ng-template>
