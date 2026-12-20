@@ -691,6 +691,11 @@ provider playback, session repair, history or resume behavior.
 ## Playback and local data
 
 TV source, catalog, season and settings choices use the shared `TvSelect`.
+Catalog filters are one row of filled controls that show their own value; their
+names stay as accessible labels. In a catalog of one kind, poster cards drop the
+kind badge and the source filler, except for a title of another kind (Stalker
+lists series among films). A detail page hides its poster once the title's own
+backdrop has loaded; a missing or failed backdrop keeps the poster.
 Its large list owns directional and Tab focus; moving focus does not select.
 OK or a pointer click commits, while platform Back cancels and restores the
 trigger. Lists with more than twelve choices offer a text filter. Dialogs use

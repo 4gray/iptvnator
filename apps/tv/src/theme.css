@@ -740,19 +740,42 @@ main.home-page {
     min-width: 320px;
     margin-right: 24px;
 }
+/* One row of filled controls that name their own value, not a form. */
 .catalog-filters {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     margin: 0 0 var(--tv-space-4);
 }
 .catalog-filters label {
+    position: relative;
     margin-bottom: 0;
+    margin-right: 16px;
+    min-width: 0;
+    max-width: 30%;
+}
+.catalog-filters .catalog-search {
     width: 30%;
-    margin-right: 24px;
+    flex-shrink: 0;
+}
+.filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 .catalog-filters input,
 .catalog-filters .tv-select {
     width: 100%;
+    border-color: transparent;
+}
+/* Unfocused only: the focus plate must keep its own background. */
+.catalog-filters input:not(:focus),
+.catalog-filters .tv-select:not(:focus) {
+    background: var(--tv-control);
+}
+.catalog-filters input::placeholder {
+    color: var(--tv-muted);
 }
 .pager {
     display: flex;
@@ -856,6 +879,10 @@ summary {
     display: flex;
     align-items: center;
     padding: 0;
+}
+/* A loaded backdrop of the title's own already shows its art behind the text. */
+.page-backdrop.has-art ~ .detail-hero .detail-poster {
+    display: none;
 }
 .detail-poster img {
     width: 100%;
@@ -1397,8 +1424,11 @@ main.live-page {
     .catalog-filters {
         flex-wrap: wrap;
     }
-    .catalog-filters label {
+    .catalog-filters label,
+    .catalog-filters .catalog-search {
         width: 45%;
+        max-width: 45%;
+        margin-bottom: 12px;
     }
     .detail-poster {
         display: none;

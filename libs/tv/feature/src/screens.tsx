@@ -198,11 +198,12 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
     return (
         <>
             <div class="catalog-filters">
-                <label>
-                    Search this source
+                <label class="catalog-search">
+                    <span class="filter-label">Search this source</span>
                     <input
                         type="search"
                         aria-label="Search this source"
+                        placeholder="Search this source"
                         value={r.query}
                         onInput={(e) =>
                             tv.setRoute({
@@ -215,7 +216,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                 </label>
                 {r.view === 'search' ? (
                     <label>
-                        Content
+                        <span class="filter-label">Content</span>
                         <TvSelect
                             label="Content type"
                             value={r.kind}
@@ -236,7 +237,7 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                     </label>
                 ) : null}
                 <label>
-                    Category
+                    <span class="filter-label">Category</span>
                     <TvSelect
                         label="Category"
                         value={r.category}
@@ -267,7 +268,14 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                 loadMore={tv.loadMore}
                 restoreKey={tv.restoreKey}
                 restoreScroll={tv.restoreScroll}
-                render={(item) => <Poster item={item} open={tv.open} />}
+                render={(item) => (
+                    <Poster
+                        item={item}
+                        open={tv.open}
+                        // Stalker lists series among films: those keep the badge.
+                        plain={r.view !== 'search' && item.kind === r.kind}
+                    />
+                )}
             />
             {!tv.busy && !list.length ? (
                 <Empty>

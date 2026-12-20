@@ -1044,10 +1044,10 @@
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [35]
+            "Function 'Detail'": [34]
         },
         "max-lines-per-function": {
-            "Function 'Detail'": [203]
+            "Function 'Detail'": [197]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
