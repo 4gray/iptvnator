@@ -12,7 +12,6 @@ import { smoothScrollBehavior } from '@iptvnator/ui/motion';
  * constructor), like the effects it installs.
  */
 export function createGroupsRailReveal(params: {
-    host: HTMLElement;
     selectedGroupKey: () => string | null;
     rowsChanged: () => unknown;
     /**
@@ -20,7 +19,7 @@ export function createGroupsRailReveal(params: {
      * the folded rail's popover in an overlay. A new presentation is a new
      * list at its top, so the selection is revealed in it afresh.
      */
-    listRoot?: () => HTMLElement | null;
+    listRoot: () => HTMLElement | null;
 }): void {
     const scrollPosition = createScrollPositionPreserver(inject(DestroyRef));
     let revealedGroupKey: string | null = null;
@@ -31,7 +30,7 @@ export function createGroupsRailReveal(params: {
         // Track the rows too: while they are still rendering there is no
         // selected row to reveal, and their arrival must retry.
         params.rowsChanged();
-        const root = params.listRoot ? params.listRoot() : params.host;
+        const root = params.listRoot();
         if (root !== revealedIn) {
             revealedIn = root;
             revealedGroupKey = null;

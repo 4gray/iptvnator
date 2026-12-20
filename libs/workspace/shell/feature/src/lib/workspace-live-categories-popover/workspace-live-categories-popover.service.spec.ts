@@ -384,4 +384,38 @@ describe('WorkspaceLiveCategoriesPopoverService', () => {
 
         expect(pane()).toBeNull();
     });
+
+    it('closes on Escape from inside the panel, even when the overlay stream is taken', async () => {
+        await open();
+        const panel = document.querySelector(
+            'app-workspace-live-categories-popover'
+        ) as HTMLElement;
+        // A tooltip overlay stacked above takes the overlay keydown stream;
+        // the panel's own listener still closes it.
+        const escape = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            bubbles: false,
+            cancelable: true,
+        });
+        panel.dispatchEvent(escape);
+
+        expect(escape.defaultPrevented).toBe(true);
+        expect(pane()).toBeNull();
+    });
+
+    it('ignores other keys and an Escape already handled inside the panel', async () => {
+        await open();
+        const panel = document.querySelector(
+            'app-workspace-live-categories-popover'
+        ) as HTMLElement;
+        panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        const handled = new KeyboardEvent('keydown', {
+            key: 'Escape',
+            cancelable: true,
+        });
+        handled.preventDefault();
+        panel.dispatchEvent(handled);
+
+        expect(pane()).not.toBeNull();
+    });
 });

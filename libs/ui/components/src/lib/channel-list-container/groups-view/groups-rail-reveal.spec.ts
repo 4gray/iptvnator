@@ -22,7 +22,6 @@ class GroupsRailRevealHarnessComponent {
     constructor() {
         const host = inject(ElementRef<HTMLElement>).nativeElement;
         createGroupsRailReveal({
-            host,
             selectedGroupKey: this.selectedGroupKey,
             rowsChanged: () => this.rows(),
             // null while the list is not on screen (rail folded, popover

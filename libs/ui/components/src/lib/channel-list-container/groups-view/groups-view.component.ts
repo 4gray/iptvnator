@@ -418,7 +418,6 @@ export class GroupsViewComponent {
         // Reveal lifecycle lives in its own controller: this component
         // only wires its selection and rows to it.
         createGroupsRailReveal({
-            host: this.hostEl.nativeElement,
             selectedGroupKey: this.selectedGroupKey,
             rowsChanged: () => this.filteredGroups(),
             listRoot: () =>

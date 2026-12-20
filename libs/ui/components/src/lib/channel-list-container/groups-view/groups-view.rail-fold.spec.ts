@@ -294,4 +294,93 @@ describe('GroupsViewComponent folding the groups rail', () => {
         fixture.detectChanges();
         expect(component.selectedGroupKey()).toBe('Movies');
     });
+
+    describe('without a stored fold', () => {
+        function foldWithoutWidth(): void {
+            TestBed.inject(LiveLayoutSidebarStateService).hideCategories('m3u');
+            fixture.detectChanges();
+        }
+
+        it.each([
+            ['the saved rail width, clamped', '900', 460 + 320],
+            ['the default rail width', null, 460 + 232],
+        ])(
+            'unfolds by %s',
+            (_name, savedNavWidth: string | null, expected: number) => {
+                foldWithoutWidth();
+                if (savedNavWidth) {
+                    localStorage.setItem(
+                        GROUPS_NAV_WIDTH_STORAGE_KEY,
+                        savedNavWidth
+                    );
+                }
+                const committed = jest.fn();
+                component.sidebarWidthRequestEnded.subscribe(committed);
+
+                component.showGroupsRail();
+
+                expect(committed).toHaveBeenCalledWith(expected);
+            }
+        );
+
+        it('leaves the width alone when the sidebar has none', () => {
+            foldWithoutWidth();
+            fixture.componentRef.setInput('sidebarWidth', null);
+            fixture.detectChanges();
+            const committed = jest.fn();
+            component.sidebarWidthRequestEnded.subscribe(committed);
+
+            component.showGroupsRail();
+
+            fixture.detectChanges();
+            expect(committed).not.toHaveBeenCalled();
+            expect(query('.groups-nav-panel')).not.toBeNull();
+        });
+    });
+
+    it('moves focus to the control that undoes the fold', async () => {
+        const nextFrame = () =>
+            new Promise((resolve) => requestAnimationFrame(resolve));
+        stubRailWidth(232);
+        query('[data-test-id="m3u-hide-groups"]')?.click();
+        fixture.detectChanges();
+        await nextFrame();
+        expect(document.activeElement).toBe(
+            query('[data-test-id="m3u-show-groups"]')
+        );
+
+        query('[data-test-id="m3u-show-groups"]')?.click();
+        fixture.detectChanges();
+        await nextFrame();
+        expect(document.activeElement).toBe(query('.groups-nav-action--hide'));
+    });
+
+    it('toggles the popover from the dropdown and closes its search on Escape', () => {
+        query('[data-test-id="m3u-hide-groups"]')?.click();
+        fixture.detectChanges();
+        const dropdown = query('[data-test-id="m3u-group-dropdown"]');
+        dropdown?.click();
+        fixture.detectChanges();
+        expect(component.isGroupsPopoverOpen()).toBe(true);
+
+        component.toggleGroupSearch();
+        fixture.detectChanges();
+        // Escape from a row (not the field) closes the search first.
+        document
+            .querySelector('.groups-popover .group-nav-item')
+            ?.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: 'Escape',
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+        expect(component.isGroupSearchOpen()).toBe(false);
+        expect(component.isGroupsPopoverOpen()).toBe(true);
+
+        dropdown?.click();
+        fixture.detectChanges();
+        expect(component.isGroupsPopoverOpen()).toBe(false);
+        expect(document.activeElement).toBe(dropdown);
+    });
 });
