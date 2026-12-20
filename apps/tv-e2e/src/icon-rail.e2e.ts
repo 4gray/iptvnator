@@ -1,0 +1,50 @@
+import { expect, test } from '@playwright/test';
+import { addSource, nav, start } from './helpers';
+
+const label = (name: string) => `nav [data-focus="nav:${name}"] .nav-label`;
+
+test('the icon rail shows its labels only while the menu is in use', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    const poster = page.locator('.poster-grid .poster-card').first();
+    await expect(poster).toBeVisible();
+
+    // The rail keeps its width; the page starts right after it.
+    const rail = await page.locator('aside').boundingBox();
+    const main = await page.locator('main').boundingBox();
+    expect(rail?.width).toBe(120);
+    expect(main?.x).toBe(120);
+
+    // Remote: focus in the menu opens the labels, leaving it hides them.
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('nav button:focus')).toHaveCount(1);
+    await expect(page.locator(label('movies'))).toHaveCSS('opacity', '1');
+    while (await page.locator('nav button:focus').count())
+        await page.keyboard.press('ArrowRight');
+    await expect(page.locator(label('movies'))).toHaveCSS('opacity', '0');
+
+    // The open labels never take the pointer from the page underneath.
+    await page.locator('nav [data-focus="nav:movies"]').focus();
+    await expect(page.locator(label('movies'))).toHaveCSS('opacity', '1');
+    const first = await poster.boundingBox();
+    if (!first) throw new Error('No poster');
+    expect(first.x).toBeLessThan(380);
+    expect(
+        await page.evaluate(
+            ([x, y]) =>
+                !!document.elementFromPoint(x, y)?.closest('.poster-card'),
+            [first.x + 40, first.y + first.height / 2]
+        )
+    ).toBe(true);
+
+    // Pointer: the labels follow the cursor, not the resting focus.
+    await page.mouse.move(60, 500);
+    await page.mouse.move(62, 520);
+    await expect(page.locator(label('home'))).toHaveCSS('opacity', '1');
+    await page.mouse.move(900, 900);
+    await page.mouse.move(905, 905);
+    await expect(page.locator(label('home'))).toHaveCSS('opacity', '0');
+});

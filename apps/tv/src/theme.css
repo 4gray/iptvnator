@@ -129,65 +129,144 @@ small {
     height: 100vh;
     overflow: hidden;
 }
+/*
+ * Icon rail: 120px, so the page keeps the width. While focus is in it (or the
+ * pointer is over it) the labels fly out over the page. Only the icons take
+ * the pointer; the labels and their plate never cover a control underneath.
+ * The page never moves; only opacity animates (Chromium 68).
+ */
 aside {
+    position: absolute;
+    z-index: 30;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: var(--tv-rail);
+    padding: var(--tv-safe-y) 22px;
+    display: flex;
+    flex-direction: column;
+}
+aside::before {
+    content: '';
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
-    width: 230px;
-    padding: var(--tv-safe-y) 16px;
-    background: #0c0f15;
-    display: flex;
-    flex-direction: column;
+    width: 560px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s;
+    background: linear-gradient(
+        90deg,
+        var(--tv-bg) 68%,
+        rgba(11, 16, 24, 0) 100%
+    );
+}
+aside:focus-within::before {
+    opacity: 1;
 }
 .wordmark {
-    font-size: 40px;
-    font-weight: 700;
-    letter-spacing: -1.7px;
-    padding: 0 16px;
-    margin-bottom: var(--tv-space-5);
+    position: relative;
+    height: 76px;
+    line-height: 76px;
+    padding-left: 12px;
+    margin-bottom: var(--tv-space-2);
+    font-family: var(--tv-font-display);
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1.2px;
+    white-space: nowrap;
+    pointer-events: none;
     color: var(--tv-accent);
 }
 .wordmark span {
     color: var(--tv-text);
 }
-.wordmark small {
-    font-size: var(--tv-type-eyebrow);
-    font-weight: 400;
-    letter-spacing: var(--tv-tracking-eyebrow);
-    margin-top: 4px;
+/* The rest of the name appears with the labels. */
+.wordmark::after {
+    content: 'nator';
+}
+.wordmark::after,
+.nav-label {
+    opacity: 0;
+    transition: opacity 0.18s;
+}
+aside:focus-within .wordmark::after,
+aside:focus-within .nav-label {
+    opacity: 1;
 }
 nav {
+    position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 0;
-    overflow-y: auto;
-    flex-shrink: 1;
-    padding: var(--tv-focus-reach);
-    margin: calc(-1 * var(--tv-focus-reach));
+    flex: 1 1 auto;
 }
 nav button {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
     background: transparent;
     margin-bottom: var(--tv-space-1);
     color: var(--tv-muted);
     font-size: var(--tv-type-meta);
-    padding: 0 16px;
-    min-height: 64px;
+    border: 0;
+    padding: 0 22px;
+    min-height: 76px;
+    border-radius: 38px;
     white-space: nowrap;
+}
+/* The button's own fill, stretched under its label while the rail is open. */
+nav button::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    border-radius: inherit;
+    background: inherit;
+    pointer-events: none;
+}
+aside:focus-within nav button::before {
+    width: calc(var(--tv-rail-open) - 44px);
+}
+/* Sources and Settings sit apart, at the bottom of the rail. */
+nav button[data-focus='nav:sources'] {
+    margin-top: auto;
 }
 nav button[aria-current='page'] {
     color: var(--tv-text);
     background: var(--tv-surface);
 }
 .nav-icon {
-    width: 40px;
-    display: inline-block;
-    font-size: 28px;
-    vertical-align: middle;
+    flex: 0 0 32px;
+    height: 32px;
+}
+.nav-icon svg {
+    display: block;
+    width: 32px;
+    height: 32px;
+}
+.nav-label {
+    flex-shrink: 0;
+    margin-left: 22px;
+    pointer-events: none;
+}
+/* With a pointer the rail opens under the cursor, not while focus rests in it. */
+.tv-pointer aside:not(:hover) nav button::before {
+    width: 100%;
+}
+.tv-pointer aside:not(:hover)::before,
+.tv-pointer aside:not(:hover) .wordmark::after,
+.tv-pointer aside:not(:hover) .nav-label {
+    opacity: 0;
 }
 main {
     position: relative;
-    margin-left: 230px;
+    margin-left: var(--tv-rail);
     height: 100vh;
     overflow: auto;
     padding: var(--tv-safe-y) var(--tv-safe-x);
@@ -1113,11 +1192,12 @@ main.live-page {
 }
 @media (max-height: 800px) {
     .wordmark {
-        margin-bottom: 24px;
+        height: 52px;
+        line-height: 52px;
+        margin-bottom: 8px;
     }
     nav button {
-        min-height: 48px;
-        padding: 8px;
+        min-height: 52px;
         margin-bottom: 4px;
     }
 }
@@ -1126,18 +1206,29 @@ main.live-page {
         font-size: 19px;
     }
     aside {
-        width: 190px;
-        padding: 32px 16px;
+        padding: 28px 14px;
     }
     .wordmark {
-        font-size: 27px;
+        font-size: 24px;
+        padding-left: 8px;
     }
     nav button {
-        font-size: 18px;
-        padding: 10px;
+        padding: 0 16px;
+        border-radius: 26px;
+    }
+    aside:focus-within nav button::before {
+        width: calc(var(--tv-rail-open) - 28px);
+    }
+    .nav-icon,
+    .nav-icon svg {
+        flex-basis: 28px;
+        width: 28px;
+        height: 28px;
+    }
+    .nav-label {
+        margin-left: 16px;
     }
     main {
-        margin-left: 190px;
         padding: 28px 35px 30px;
     }
     header .tv-select {
@@ -1202,28 +1293,7 @@ main.live-page {
     }
 }
 @media (max-width: 900px) {
-    aside {
-        width: 90px;
-        padding: 28px 10px;
-    }
-    .wordmark {
-        font-size: 17px;
-        padding: 0;
-        letter-spacing: -1px;
-    }
-    .wordmark small {
-        display: none;
-    }
-    nav button {
-        font-size: 0;
-        text-align: center;
-    }
-    .nav-icon {
-        font-size: 29px;
-        width: auto;
-    }
     main {
-        margin-left: 90px;
         padding: 24px 24px 25px;
     }
     .page-header {

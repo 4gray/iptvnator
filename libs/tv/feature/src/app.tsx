@@ -155,7 +155,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
             ) : null}
             <aside hidden={tv.fullscreen || !tv.storageReady}>
                 <div class="wordmark">
-                    ip<span>tv</span>nator<small>TV EDITION</small>
+                    ip<span>tv</span>
                 </div>
                 <nav aria-label="Main navigation">
                     {mainNavigation.map(([view, label]) => (
@@ -170,7 +170,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                             <span class="nav-icon" aria-hidden="true">
                                 <TvIcon name={view} />
                             </span>
-                            {label}
+                            <span class="nav-label">{label}</span>
                         </button>
                     ))}
                 </nav>
