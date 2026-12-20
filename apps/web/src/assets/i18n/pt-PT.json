@@ -3337,7 +3337,8 @@
             "NOW": "No ar agora",
             "LATER": "Mais tarde",
             "PAST": "Mais cedo",
-            "NONE": "Não está nos seus canais"
+            "NONE": "Não está nos seus canais",
+            "MINE": "Os meus jogos"
         },
         "SPORT": {
             "SOCCER": "Futebol",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Também listado como",
         "WATCH_CHANNEL": "Ver em {{channel}}",
         "WATCH_ON": "Ver {{title}} em {{channel}}",
-        "WIDENED": "Só uma grelha lista estes jogos, por isso nada pôde ser cruzado. As indicações de direto e repetição são menos seguras."
+        "WIDENED": "Só uma grelha lista estes jogos, por isso nada pôde ser cruzado. As indicações de direto e repetição são menos seguras.",
+        "ALL_LEAGUES": "Todas as ligas",
+        "MINE": "Meus",
+        "PIN": "Fixar este jogo",
+        "UNPIN": "Desafixar",
+        "FOLLOW": "Seguir",
+        "DICTIONARY": "Os nomes de equipas e ligas são conferidos com o dicionário do Wikidata.",
+        "EARLY_START": "Começa antes do jogo, provavelmente com a antevisão"
     }
 }

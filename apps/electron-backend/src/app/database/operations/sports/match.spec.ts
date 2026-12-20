@@ -198,3 +198,9 @@ test('sport inference needs the same two participants and an unambiguous indepen
         []
     );
 });
+
+test('groups a pre-game studio slot with the game it ends with', () => {
+    const game = 'Football. Rif vs Port Vega';
+    assert.equal(groupMatches([hit(game, -45, 165), hit(game)]).length, 1);
+    assert.equal(groupMatches([hit(game, -45, 120), hit(game)]).length, 2);
+});

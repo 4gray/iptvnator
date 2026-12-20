@@ -28,17 +28,27 @@ import type {
 import {
     isExactOption,
     isLiveState,
+    isSportsMine,
     isSureState,
+    NO_SPORTS_FOLLOWS,
     optionsFor,
     SPORTS_CLOCK,
     sportsChannels,
     sportsKey,
+    sportsPinKey,
     sportsReasonKey,
     sportsSentence,
     sportsSportKey,
     sportsStateWord,
+    toggleSportsKey,
+    type SportsFollows,
     type SportsMatchRow,
 } from './sports-view.model';
+
+/** A pre-game show opens the slot at most this long before the match. */
+const STUDIO_LEAD_MS = 45 * 60_000;
+/** A slot that starts this much earlier is worth a word. */
+const EARLY_MS = 10 * 60_000;
 
 /**
  * One way to watch the focus showing: a channel of the user's bound exactly
@@ -92,7 +102,9 @@ export class SportsMatchDetailComponent {
     readonly dayMs = input(0);
     /** Guide details: reasons, bindings and other spellings. */
     readonly details = model(false);
+    readonly follows = input<SportsFollows>(NO_SPORTS_FOLLOWS);
 
+    readonly followsChanged = output<SportsFollows>();
     readonly watch = output<SportsWatchRequest>();
     readonly programme = output<SportsProgrammeRequest>();
     readonly closed = output<void>();
@@ -194,12 +206,29 @@ export class SportsMatchDetailComponent {
             (this.nowMs() - lead.startMs) / (lead.stopMs - lead.startMs);
         return Math.round(Math.min(1, Math.max(0, share)) * 100);
     });
+    /**
+     * The start the header names. A channel that opens with its studio lists
+     * the first showing earlier than the kick-off most schedules agree on.
+     */
+    readonly startMs = computed(() => {
+        const lead = this.lead()?.startMs ?? 0;
+        const kickoff = this.match().startMs;
+        return this.row().focus === this.match().showings[0] &&
+            kickoff > lead &&
+            kickoff - lead <= STUDIO_LEAD_MS
+            ? kickoff
+            : lead;
+    });
     readonly when = computed(() => {
         const lead = this.lead();
         return lead
-            ? `${this.stamp(lead.startMs)} – ${this.time(lead.stopMs)}`
+            ? `${this.stamp(this.startMs())} – ${this.time(lead.stopMs)}`
             : '';
     });
+    readonly pinned = computed(() =>
+        this.follows().pins.includes(sportsPinKey(this.match()))
+    );
+    readonly mine = computed(() => isSportsMine(this.match(), this.follows()));
     readonly startTime = computed(() => this.time(this.lead()?.startMs ?? 0));
     readonly stopTime = computed(() => this.time(this.lead()?.stopMs ?? 0));
     readonly focusLive = computed(() => isLiveState(this.row().focus.state));
@@ -281,6 +310,44 @@ export class SportsMatchDetailComponent {
         const when =
             evidence.atMs === undefined ? '' : this.stamp(evidence.atMs);
         return [when, evidence.channel ?? ''].filter(Boolean).join(' · ');
+    }
+
+    /** The slot opens well before the match: most likely a pre-game show. */
+    early(show: SportsGuideShow): boolean {
+        const lead = this.startMs() - show.startMs;
+        return lead >= EARLY_MS && lead <= STUDIO_LEAD_MS;
+    }
+
+    followsTeam(key: string): boolean {
+        return this.follows().teams.includes(key);
+    }
+
+    followsLeague(key: string): boolean {
+        return this.follows().leagues.includes(key);
+    }
+
+    toggleTeam(key: string): void {
+        const follows = this.follows();
+        this.followsChanged.emit({
+            ...follows,
+            teams: toggleSportsKey(follows.teams, key),
+        });
+    }
+
+    toggleLeague(key: string): void {
+        const follows = this.follows();
+        this.followsChanged.emit({
+            ...follows,
+            leagues: toggleSportsKey(follows.leagues, key),
+        });
+    }
+
+    togglePin(): void {
+        const follows = this.follows();
+        this.followsChanged.emit({
+            ...follows,
+            pins: toggleSportsKey(follows.pins, sportsPinKey(this.match())),
+        });
     }
 
     play(option: SportsGuideChannelOption | null): void {

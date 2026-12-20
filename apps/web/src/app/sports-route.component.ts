@@ -8,9 +8,11 @@ import {
     signal,
     untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
+import { map } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     buildM3uChannelNavigationTarget,
@@ -57,6 +59,8 @@ const CLOCK_TICK_MS = 30_000;
             [dayMs]="window().fromMs"
             [selection]="selection()"
             [nowMs]="nowMs()"
+            [follows]="sports.follows()"
+            (followsChanged)="sports.setFollows($event)"
             (dayChanged)="day.set($event)"
             (playlistChanged)="playlistId.set($event)"
             (selectionChanged)="selection.set($event)"
@@ -70,7 +74,7 @@ const CLOCK_TICK_MS = 30_000;
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SportsRouteComponent {
-    private readonly sports = inject(SportsGuideService);
+    protected readonly sports = inject(SportsGuideService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
@@ -121,6 +125,14 @@ export class SportsRouteComponent {
             .filter((playlist) => !playlist.serverUrl)
             .map((playlist) => playlist._id)
     );
+    /** Team and league names follow the app language. */
+    private readonly language = toSignal(
+        this.translate.onLangChange.pipe(map(({ lang }) => lang)),
+        {
+            initialValue:
+                this.translate.currentLang || this.translate.defaultLang,
+        }
+    );
     private readonly forced = signal(0);
     private request = 0;
 
@@ -141,6 +153,7 @@ export class SportsRouteComponent {
                 playlistId: this.playlistId(),
                 selection: this.selection(),
                 m3uPlaylistIds: this.m3uIds(),
+                locale: this.language(),
             };
             // Each of these changes what the worker may answer.
             this.sports.offsetMinutes();

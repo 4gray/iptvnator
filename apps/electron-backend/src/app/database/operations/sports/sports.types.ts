@@ -79,6 +79,10 @@ export interface SportsHit {
     /** A longer cut of the description, for display only. */
     detail?: string;
     borrowed?: boolean;
+    /** Dictionary ids of the two sides, in title order. */
+    known?: string[];
+    /** Dictionary id of the league both sides share. */
+    league?: string;
     broadcast?: SportsVerdict;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prepared signatures and pass-local marks
     [extra: string]: any;
@@ -136,6 +140,14 @@ export interface SportsScanStats {
 export type SportsDetection = Partial<
     Pick<
         SportsHit,
-        'key' | 'identity' | 'pair' | 'teams' | 'sport' | 'kind' | 'field'
+        | 'key'
+        | 'identity'
+        | 'pair'
+        | 'teams'
+        | 'sport'
+        | 'kind'
+        | 'field'
+        | 'known'
+        | 'league'
     >
 > & { skip?: string; live?: boolean };

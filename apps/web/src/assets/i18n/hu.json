@@ -3337,7 +3337,8 @@
             "NOW": "Most megy",
             "LATER": "Később",
             "PAST": "Korábban",
-            "NONE": "Nincs a csatornáidon"
+            "NONE": "Nincs a csatornáidon",
+            "MINE": "Saját meccseim"
         },
         "SPORT": {
             "SOCCER": "Labdarúgás",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Így is szerepel",
         "WATCH_CHANNEL": "Megnézem itt: {{channel}}",
         "WATCH_ON": "{{title}} megnézése itt: {{channel}}",
-        "WIDENED": "Ezek a mérkőzések csak egy műsorrendben szerepelnek, így nem volt mivel összevetni. Az élő és ismétlés jelölések kevésbé biztosak."
+        "WIDENED": "Ezek a mérkőzések csak egy műsorrendben szerepelnek, így nem volt mivel összevetni. Az élő és ismétlés jelölések kevésbé biztosak.",
+        "ALL_LEAGUES": "Minden bajnokság",
+        "MINE": "Saját",
+        "PIN": "Meccs kitűzése",
+        "UNPIN": "Kitűzés törlése",
+        "FOLLOW": "Követés",
+        "DICTIONARY": "A csapat- és bajnokságneveket a Wikidata szótárával vetjük össze.",
+        "EARLY_START": "A meccs előtt kezdődik, valószínűleg felvezető műsorral"
     }
 }

@@ -3337,7 +3337,8 @@
             "NOW": "À l’antenne",
             "LATER": "Plus tard",
             "PAST": "Plus tôt",
-            "NONE": "Pas sur vos chaînes"
+            "NONE": "Pas sur vos chaînes",
+            "MINE": "Mes matchs"
         },
         "SPORT": {
             "SOCCER": "Football",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Aussi annoncé comme",
         "WATCH_CHANNEL": "Regarder sur {{channel}}",
         "WATCH_ON": "Regarder {{title}} sur {{channel}}",
-        "WIDENED": "Une seule grille annonce ces matchs, rien n’a donc pu être recoupé. Les mentions direct et rediffusion sont moins sûres."
+        "WIDENED": "Une seule grille annonce ces matchs, rien n’a donc pu être recoupé. Les mentions direct et rediffusion sont moins sûres.",
+        "ALL_LEAGUES": "Toutes les ligues",
+        "MINE": "Mes choix",
+        "PIN": "Épingler ce match",
+        "UNPIN": "Désépingler",
+        "FOLLOW": "Suivre",
+        "DICTIONARY": "Les noms d’équipes et de ligues sont rapprochés du dictionnaire Wikidata.",
+        "EARLY_START": "Commence avant le match, sans doute par un avant-match"
     }
 }

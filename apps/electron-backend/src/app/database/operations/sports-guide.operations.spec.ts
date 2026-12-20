@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { normalizeSportsGuideRequest } from './sports/guide-request';
+import { useTeamDictionary } from './sports/match';
 import { findSportsGuide } from './sports-guide.operations';
 
 // Synthetic guide, playlists, teams and channels only.
@@ -154,6 +155,96 @@ describe('findSportsGuide', () => {
         expect(tides.evidence).toMatchObject({
             state: 'likelyLive',
             reason: 'parallel',
+        });
+    });
+
+    describe('with a team dictionary', () => {
+        beforeEach(() => {
+            useTeamDictionary({
+                source: 'test',
+                built: '2031-04-01',
+                leagues: { L1: { en: 'Harbour League', ru: 'Портовая лига' } },
+                teams: [
+                    [
+                        'Q1',
+                        'soccer',
+                        ['L1'],
+                        { en: 'Port Vega', ru: 'Порт-Вега' },
+                        [],
+                        40,
+                    ],
+                    [
+                        'Q2',
+                        'soccer',
+                        ['L1'],
+                        { en: 'Rif United', ru: 'Риф Юнайтед' },
+                        ['Rif', 'Риф'],
+                        30,
+                    ],
+                ],
+            });
+            sqlite.exec(
+                "DELETE FROM epg_programs WHERE title NOT LIKE 'Filler%'"
+            );
+            // One channel opens with its studio; the other two start the game.
+            programme(
+                'arena.one',
+                ALPHA,
+                570,
+                150,
+                'Football: Rif vs Port Vega'
+            );
+            programme('tides.two', BETA, 600, 120, 'Футбол. Порт-Вега — Риф');
+            channel('delta.three', BETA, 'Delta Three', 13);
+            programme('delta.three', BETA, 600, 120, 'Футбол. Порт-Вега — Риф');
+        });
+        afterEach(() => useTeamDictionary());
+
+        it('joins two languages and a pre-game studio into one match at kick-off', () => {
+            const guide = findSportsGuide(sqlite, request({ locale: 'ru' }));
+
+            expect(guide.matches).toHaveLength(1);
+            const [match] = guide.matches;
+            // The Cyrillic listing names the game for a Cyrillic app language.
+            expect(match.title).toBe('Порт-Вега — Риф');
+            expect(match.known).toBe(true);
+            expect(match.sides).toEqual([
+                { key: 'Q2', name: 'Риф Юнайтед' },
+                { key: 'Q1', name: 'Порт-Вега' },
+            ]);
+            expect(match.league).toEqual({ key: 'L1', name: 'Портовая лига' });
+            expect(match.variants).toEqual(
+                expect.arrayContaining(['Rif — Port Vega'])
+            );
+            expect(match.showings).toHaveLength(1);
+            expect(match.showings[0].shows).toHaveLength(3);
+            // The studio slot opens at 09:30; two schedules agree on 10:00.
+            expect(match.showings[0].startMs).toBe(DAY + 570 * MINUTE);
+            expect(match.startMs).toBe(DAY + 600 * MINUTE);
+            expect(guide.dictionary).toEqual({ built: '2031-04-01', teams: 2 });
+        });
+
+        it('names teams in English for a language the dictionary lacks', () => {
+            const guide = findSportsGuide(sqlite, request({ locale: 'de' }));
+
+            expect(guide.matches[0].title).toBe('Rif — Port Vega');
+            expect(guide.matches[0].sides?.[0].name).toBe('Rif United');
+            expect(guide.matches[0].league?.name).toBe('Harbour League');
+        });
+
+        it('still joins a transcribable pair by the spelling rules alone', () => {
+            useTeamDictionary(null);
+
+            const guide = findSportsGuide(
+                sqlite,
+                request({ selection: 'all', refresh: true })
+            );
+
+            expect(guide.matches).toHaveLength(1);
+            expect(guide.matches[0].startMs).toBe(DAY + 600 * MINUTE);
+            expect(guide.matches[0].known).toBeUndefined();
+            expect(guide.matches[0].sides?.[0].key).toMatch(/^n:/);
+            expect(guide.dictionary).toBeUndefined();
         });
     });
 

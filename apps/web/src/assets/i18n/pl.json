@@ -3337,7 +3337,8 @@
             "NOW": "Trwa teraz",
             "LATER": "Później",
             "PAST": "Wcześniej",
-            "NONE": "Brak na Twoich kanałach"
+            "NONE": "Brak na Twoich kanałach",
+            "MINE": "Moje mecze"
         },
         "SPORT": {
             "SOCCER": "Piłka nożna",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Podawany też jako",
         "WATCH_CHANNEL": "Oglądaj na {{channel}}",
         "WATCH_ON": "Oglądaj {{title}} na {{channel}}",
-        "WIDENED": "Te mecze są tylko w jednej ramówce, więc nie było czego porównać. Oznaczenia transmisji i powtórki są mniej pewne."
+        "WIDENED": "Te mecze są tylko w jednej ramówce, więc nie było czego porównać. Oznaczenia transmisji i powtórki są mniej pewne.",
+        "ALL_LEAGUES": "Wszystkie ligi",
+        "MINE": "Moje",
+        "PIN": "Przypnij mecz",
+        "UNPIN": "Odepnij",
+        "FOLLOW": "Obserwuj",
+        "DICTIONARY": "Nazwy drużyn i lig są porównywane ze słownikiem Wikidata.",
+        "EARLY_START": "Zaczyna się przed meczem, zapewne od studia przedmeczowego"
     }
 }

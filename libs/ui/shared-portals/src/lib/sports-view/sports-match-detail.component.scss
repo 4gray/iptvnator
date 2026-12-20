@@ -62,14 +62,87 @@
     line-height: 1.2;
 }
 
-.detail__info {
+.detail__actions {
+    display: flex;
     grid-row: 1 / span 2;
     grid-column: 2;
+}
+
+.detail__info,
+.detail__pin {
     color: var(--app-muted-color);
+}
+
+.detail__info[aria-pressed='true'] {
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+}
+
+.detail__pin[aria-pressed='true'] {
+    color: var(--app-status-warning);
+}
+
+.detail__follow {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--app-space-1-5);
+    margin-top: var(--app-space-2);
+}
+
+.detail__follow-label {
+    margin-inline-end: var(--app-space-1);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+.detail__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    max-width: 100%;
+    height: 28px;
+    padding: 0 var(--app-space-3) 0 var(--app-space-2);
+    border: 0;
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-widget-bg);
+    color: var(--app-body-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        color: var(--app-muted-color);
+        font-size: 16px;
+    }
+
+    bdi {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: 1px;
+    }
 
     &[aria-pressed='true'] {
         background: var(--app-selection-surface);
         color: var(--app-selection-color);
+        font-weight: 600;
+
+        mat-icon {
+            color: inherit;
+        }
     }
 }
 
@@ -405,7 +478,7 @@ div.channel__main .channel__icon {
         display: inline-flex;
     }
 
-    .detail__info {
+    .detail__actions {
         grid-row: 2 / span 2;
     }
 }

@@ -46,6 +46,8 @@ export interface ElectronBridgeSportsGuideRequest {
     withholdCatalog?: boolean;
     /** Skip the worker's short-lived scan cache. */
     refresh?: boolean;
+    /** App language, for team and league names from the dictionary. */
+    locale?: string;
 }
 
 /** A playlist channel that carries a showing. */
@@ -114,10 +116,42 @@ export interface SportsGuideDispute {
     compared?: number;
 }
 
+/**
+ * One side of a match. `key` is stable across guide languages when the team
+ * is in the dictionary (`Q…`), and the folded spelling (`n:…`) otherwise.
+ */
+export interface SportsGuideSide {
+    key: string;
+    name: string;
+}
+
+/**
+ * What the viewer follows on the Sports screen. Team and league keys come
+ * from a guide answer; a pin names one match by its sides and day. Kept on
+ * this device only.
+ */
+export interface SportsFollows {
+    teams: readonly string[];
+    leagues: readonly string[];
+    pins: readonly string[];
+}
+
+/** A league from the team dictionary. */
+export interface SportsGuideLeague {
+    key: string;
+    name: string;
+}
+
 export interface SportsGuideMatch {
     id: string;
     title: string;
     sport: string;
+    /** The two sides in title order; absent when the title has no pairing. */
+    sides?: SportsGuideSide[];
+    /** Known only when the dictionary has both sides in one league. */
+    league?: SportsGuideLeague;
+    /** Both sides were recognised in the team dictionary. */
+    known?: boolean;
     watch: SportsWatchCategory;
     state: SportsBroadcastState;
     /** Start used for ordering: the best show, else the first listing. */
@@ -162,4 +196,6 @@ export interface SportsGuideResponse {
     totals: Record<SportsWatchCategory, number>;
     /** More matches than `SPORTS_GUIDE_MAX_MATCHES` were found. */
     truncated: boolean;
+    /** Team dictionary in use: its build date and number of teams. */
+    dictionary?: { built: string; teams: number };
 }

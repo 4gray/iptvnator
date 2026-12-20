@@ -3337,7 +3337,8 @@
             "NOW": "Nu bezig",
             "LATER": "Later",
             "PAST": "Eerder",
-            "NONE": "Niet op jouw zenders"
+            "NONE": "Niet op jouw zenders",
+            "MINE": "Mijn wedstrijden"
         },
         "SPORT": {
             "SOCCER": "Voetbal",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Ook vermeld als",
         "WATCH_CHANNEL": "Kijken op {{channel}}",
         "WATCH_ON": "{{title}} kijken op {{channel}}",
-        "WIDENED": "Maar één schema vermeldt deze wedstrijden, dus er viel niets te vergelijken. De labels live en herhaling zijn minder zeker."
+        "WIDENED": "Maar één schema vermeldt deze wedstrijden, dus er viel niets te vergelijken. De labels live en herhaling zijn minder zeker.",
+        "ALL_LEAGUES": "Alle competities",
+        "MINE": "Mijn keuze",
+        "PIN": "Wedstrijd vastzetten",
+        "UNPIN": "Losmaken",
+        "FOLLOW": "Volgen",
+        "DICTIONARY": "Team- en competitienamen zijn vergeleken met het Wikidata-woordenboek.",
+        "EARLY_START": "Begint vóór de wedstrijd, waarschijnlijk met een voorbeschouwing"
     }
 }

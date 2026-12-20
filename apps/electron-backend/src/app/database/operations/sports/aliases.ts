@@ -1,6 +1,7 @@
 import type { SportsWindow } from './sports.types';
 import { isDisjoint } from './compat';
 import { fixtureView } from './fixtures';
+import { STUDIO_LEAD } from './match';
 import { sameOpponents, teamPair } from './team-names';
 
 const minute = 60000;
@@ -53,11 +54,17 @@ function candidate(parts, groups: SportsWindow[]) {
 }
 
 function concurrent(a, b) {
+    if (a.ch.channel === b.ch.channel) return false;
     const overlap = Math.min(a.stop, b.stop) - Math.max(a.start, b.start);
+    const lead = Math.abs(a.start - b.start);
+    if (lead <= 15 * minute)
+        return overlap >= 0.75 * Math.max(a.stop - a.start, b.stop - b.start);
+    // A channel that opens with its studio lists the same game earlier and
+    // ends with everyone else. The shorter slot must lie inside the longer.
     return (
-        a.ch.channel !== b.ch.channel &&
-        Math.abs(a.start - b.start) <= 15 * minute &&
-        overlap >= 0.75 * Math.max(a.stop - a.start, b.stop - b.start)
+        lead <= STUDIO_LEAD &&
+        Math.abs(a.stop - b.stop) <= 15 * minute &&
+        overlap >= 0.9 * Math.min(a.stop - a.start, b.stop - b.start)
     );
 }
 
@@ -99,7 +106,7 @@ export function aliasFixtures(groups: SportsWindow[], fixtures, events) {
         if (!current) continue;
         for (let j = candidates.length - 1; j >= 0; j--) {
             const previous = candidates[j];
-            if (current.start - previous.start > 15 * minute) break;
+            if (current.start - previous.start > STUDIO_LEAD) break;
             if (!connects(current, previous)) continue;
             current.peers.add(previous);
             previous.peers.add(current);

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideMockStore } from '@ngrx/store/testing';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
@@ -10,7 +10,10 @@ import {
     type SportsGuideQuery,
     type SportsGuideResult,
 } from '@iptvnator/services';
-import type { SportsGuideResponse } from '@iptvnator/shared/interfaces';
+import type {
+    SportsFollows,
+    SportsGuideResponse,
+} from '@iptvnator/shared/interfaces';
 import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { SportsRouteComponent } from './sports-route.component';
 
@@ -41,6 +44,11 @@ function answer(
 function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
     const offsetMinutes = signal(0);
     const lockVersion = signal(0);
+    const follows = signal<SportsFollows>({
+        teams: [],
+        leagues: [],
+        pins: [],
+    });
     const load = jest
         .fn<Promise<SportsGuideResult>, [SportsGuideQuery]>()
         .mockResolvedValue(first);
@@ -73,6 +81,8 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
                     lockVersion,
                     epgEnabled: signal(true),
                     labEnabled: signal(true),
+                    follows,
+                    setFollows: (next: SportsFollows) => follows.set(next),
                 },
             },
             {
@@ -99,6 +109,7 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
         settle,
         offsetMinutes,
         lockVersion,
+        follows,
         openProgramme,
         navigate: TestBed.inject(Router).navigate as jest.Mock,
     };
@@ -126,6 +137,17 @@ describe('SportsRouteComponent', () => {
             { id: 'm1', name: 'Home list' },
             { id: 'x1', name: 'Portal list' },
         ]);
+    });
+
+    it('asks for names in the app language and stores what the viewer follows', async () => {
+        const { fixture, load, settle, follows } = setup();
+        TestBed.inject(TranslateService).use('ru');
+        await settle();
+        expect(load.mock.calls.at(-1)?.[0].locale).toBe('ru');
+
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.followsChanged.emit({ teams: ['Q1'], leagues: [], pins: [] });
+        expect(follows().teams).toEqual(['Q1']);
     });
 
     it('asks again when the day, list, offset or lock changes', async () => {

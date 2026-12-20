@@ -204,3 +204,12 @@ test('counts strict cards, preserves replays and rejects a link via a later repl
         0
     );
 });
+
+test('joins a slot that opens with a pre-game studio and ends with the game', () => {
+    // 30 minutes of studio in front, the same final whistle.
+    assert.equal(merges(hit(full, 2, -30, 150), hit(short, 1)).length, 1);
+    assert.equal(merges(hit(full, 2, -45, 165), hit(short, 1)).length, 1);
+    // An earlier slot of the same length is another showing, not a studio.
+    assert.equal(merges(hit(full, 2, -30, 120), hit(short, 1)).length, 0);
+    assert.equal(merges(hit(full, 2, -50, 170), hit(short, 1)).length, 0);
+});

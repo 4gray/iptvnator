@@ -1,5 +1,6 @@
 import type {
     SportsBroadcastState,
+    SportsFollows,
     SportsGuideChannelOption,
     SportsGuideEvidence,
     SportsGuideMatch,
@@ -15,7 +16,22 @@ export interface SportsFilters {
     query: string;
     /** Keep only matches whose current or next showing is live. */
     liveOnly: boolean;
+    /** A league key from the team dictionary; empty means every league. */
+    league?: string;
+    /** Keep only followed teams and leagues and pinned matches. */
+    mineOnly?: boolean;
 }
+
+export type { SportsFollows };
+
+export const NO_SPORTS_FOLLOWS: SportsFollows = {
+    teams: [],
+    leagues: [],
+    pins: [],
+};
+
+/** A section of the list: the viewer's own matches, then by the clock. */
+export type SportsSectionKind = 'mine' | SportsTiming;
 
 export interface SportsMatchRow {
     match: SportsGuideMatch;
@@ -28,6 +44,8 @@ export interface SportsMatchRow {
     channels: string[];
     /** Start of the focus showing: a replay tonight sorts by tonight. */
     startMs: number;
+    /** A followed team or league plays, or the match is pinned. */
+    mine: boolean;
 }
 
 export interface SportsPlayable {
@@ -36,7 +54,7 @@ export interface SportsPlayable {
 }
 
 export interface SportsSection {
-    timing: SportsTiming;
+    timing: SportsSectionKind;
     rows: SportsMatchRow[];
 }
 
@@ -136,6 +154,7 @@ function matchesQuery(match: SportsGuideMatch, words: string[]): boolean {
     const text = fold(
         [
             match.title,
+            match.league?.name ?? '',
             ...(match.variants ?? []),
             ...sportsShows(match).map((show) =>
                 [
@@ -229,20 +248,74 @@ export function sportsChannels(
     return [...new Set(names.filter(Boolean))];
 }
 
-/** Everything but the sport: the sport menu counts what the rest leaves. */
+/**
+ * A pin survives a guide refresh: the two sides and the day, not the
+ * match id, which changes with every listing that joins or leaves.
+ */
+export function sportsPinKey(match: SportsGuideMatch): string {
+    if (!match.sides?.length) return match.id;
+    const sides = match.sides.map((side) => side.key).sort();
+    const day = new Date(match.startMs).toISOString().slice(0, 10);
+    return `${sides.join('/')}@${day}`;
+}
+
+/** A followed team or league plays, or the match itself is pinned. */
+export function isSportsMine(
+    match: SportsGuideMatch,
+    follows: SportsFollows
+): boolean {
+    return (
+        follows.pins.includes(sportsPinKey(match)) ||
+        (!!match.league && follows.leagues.includes(match.league.key)) ||
+        (match.sides ?? []).some((side) => follows.teams.includes(side.key))
+    );
+}
+
+/** `list` with `key` added, or removed when it is already there. */
+export function toggleSportsKey(
+    list: readonly string[],
+    key: string
+): string[] {
+    return list.includes(key)
+        ? list.filter((item) => item !== key)
+        : [...list, key];
+}
+
+/**
+ * Everything but the sport and the league: their menus count what the rest
+ * leaves.
+ */
 export function filterSportsMatches(
     matches: readonly SportsGuideMatch[],
-    filters: Omit<SportsFilters, 'sport'>,
+    filters: Omit<SportsFilters, 'sport' | 'league'>,
     playlistId = '',
-    nowMs = 0
+    nowMs = 0,
+    follows: SportsFollows = NO_SPORTS_FOLLOWS
 ): SportsGuideMatch[] {
     const words = fold(filters.query.trim()).split(/\s+/).filter(Boolean);
     return matches.filter(
         (match) =>
             (!filters.liveOnly ||
                 isLiveState(sportsFocus(match, playlistId, nowMs).state)) &&
+            (!filters.mineOnly || isSportsMine(match, follows)) &&
             matchesQuery(match, words)
     );
+}
+
+/** Leagues present in the data, most matches first. */
+export function sportsLeagues(
+    matches: readonly SportsGuideMatch[]
+): { key: string; name: string; count: number }[] {
+    const leagues = new Map<string, { name: string; count: number }>();
+    for (const { league } of matches) {
+        if (!league) continue;
+        const item = leagues.get(league.key) ?? { name: league.name, count: 0 };
+        item.count++;
+        leagues.set(league.key, item);
+    }
+    return [...leagues]
+        .map(([key, item]) => ({ key, ...item }))
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 /** Sports present in the data, most matches first. */
@@ -257,19 +330,35 @@ export function sportsCounts(
         .sort((a, b) => b.count - a.count || a.sport.localeCompare(b.sport));
 }
 
-const SECTION_ORDER: SportsTiming[] = ['now', 'later', 'past', 'none'];
+const SECTION_ORDER: SportsSectionKind[] = [
+    'mine',
+    'now',
+    'later',
+    'past',
+    'none',
+];
 
-/** Matches grouped by clock position, each group in start order. */
+/**
+ * Matches grouped by clock position, each group in start order. The
+ * viewer's own matches that are on or still ahead come first, once.
+ */
 export function sportsSections(
     matches: readonly SportsGuideMatch[],
     playlistId: string,
-    nowMs: number
+    nowMs: number,
+    follows: SportsFollows = NO_SPORTS_FOLLOWS
 ): SportsSection[] {
-    const groups = new Map<SportsTiming, SportsMatchRow[]>();
+    const groups = new Map<SportsSectionKind, SportsMatchRow[]>();
     for (const match of matches) {
         const timing = sportsTiming(match, playlistId, nowMs);
-        const rows = groups.get(timing) ?? [];
         const focus = sportsFocus(match, playlistId, nowMs);
+        const mine = isSportsMine(match, follows);
+        const ahead =
+            timing === 'now' ||
+            timing === 'later' ||
+            (timing === 'none' && focus.stopMs > nowMs);
+        const kind: SportsSectionKind = mine && ahead ? 'mine' : timing;
+        const rows = groups.get(kind) ?? [];
         rows.push({
             match,
             timing,
@@ -281,8 +370,9 @@ export function sportsSections(
             channels: sportsChannels(focus, playlistId),
             startMs:
                 focus === match.showings[0] ? match.startMs : focus.startMs,
+            mine,
         });
-        groups.set(timing, rows);
+        groups.set(kind, rows);
     }
     return SECTION_ORDER.filter((timing) => groups.has(timing)).map(
         (timing) => ({

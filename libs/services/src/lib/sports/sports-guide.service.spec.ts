@@ -8,7 +8,7 @@ import { EpgPreferencesService } from '../epg-preferences.service';
 import { ParentalLockService } from '../parental-lock';
 import { SettingsStore } from '../settings-store.service';
 import { sportsDayWindow, toDisplaySportsGuide } from './sports-guide-time';
-import { SportsGuideService } from './sports-guide.service';
+import { readSportsFollows, SportsGuideService } from './sports-guide.service';
 
 // Synthetic guide data only.
 const HOUR = 3_600_000;
@@ -164,6 +164,44 @@ describe('SportsGuideService', () => {
 
     afterEach(() => {
         delete (window as { electron?: unknown }).electron;
+        localStorage.clear();
+    });
+
+    it('keeps follows on this device and drops what it cannot read', () => {
+        const first = setup().service;
+        expect(first.follows()).toEqual({ teams: [], leagues: [], pins: [] });
+        first.setFollows({ teams: ['Q1'], leagues: ['L1'], pins: [] });
+        expect(first.follows().teams).toEqual(['Q1']);
+
+        TestBed.resetTestingModule();
+        expect(setup().service.follows()).toEqual({
+            teams: ['Q1'],
+            leagues: ['L1'],
+            pins: [],
+        });
+
+        const now = Date.parse('2031-04-10T12:00:00Z');
+        expect(
+            readSportsFollows(
+                JSON.stringify({
+                    teams: ['Q1', 7, ''],
+                    leagues: 'L1',
+                    pins: ['Q1/Q2@2031-04-09', 'Q1/Q3@2031-04-01', 'plain-id'],
+                }),
+                now
+            )
+        ).toEqual({
+            teams: ['Q1'],
+            leagues: [],
+            pins: ['Q1/Q2@2031-04-09', 'plain-id'],
+        });
+        expect(readSportsFollows('not json').teams).toEqual([]);
+    });
+
+    it('asks for names in the app language', async () => {
+        const { service, find } = setup();
+        await service.load({ ...query, locale: 'ru' });
+        expect(find.mock.calls[0][0].locale).toBe('ru');
     });
 
     it('reads nothing without the bridge, the lab or the guide', async () => {

@@ -3337,7 +3337,8 @@
             "NOW": "正在播出",
             "LATER": "稍后",
             "PAST": "更早",
-            "NONE": "不在您的频道中"
+            "NONE": "不在您的频道中",
+            "MINE": "我的比赛"
         },
         "SPORT": {
             "SOCCER": "足球",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "其他写法",
         "WATCH_CHANNEL": "在 {{channel}} 观看",
         "WATCH_ON": "在 {{channel}} 观看 {{title}}",
-        "WIDENED": "只有一份节目单列出了这些比赛，无法交叉核对。直播和重播的标注不太确定。"
+        "WIDENED": "只有一份节目单列出了这些比赛，无法交叉核对。直播和重播的标注不太确定。",
+        "ALL_LEAGUES": "所有联赛",
+        "MINE": "我的",
+        "PIN": "固定这场比赛",
+        "UNPIN": "取消固定",
+        "FOLLOW": "关注",
+        "DICTIONARY": "球队和联赛名称已与 Wikidata 词典比对。",
+        "EARLY_START": "早于比赛开始，可能包含赛前节目"
     }
 }

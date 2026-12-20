@@ -3337,7 +3337,8 @@
             "NOW": "Läuft jetzt",
             "LATER": "Später",
             "PAST": "Früher",
-            "NONE": "Nicht auf deinen Sendern"
+            "NONE": "Nicht auf deinen Sendern",
+            "MINE": "Meine Spiele"
         },
         "SPORT": {
             "SOCCER": "Fußball",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Auch geführt als",
         "WATCH_CHANNEL": "Auf {{channel}} ansehen",
         "WATCH_ON": "{{title}} auf {{channel}} ansehen",
-        "WIDENED": "Diese Spiele stehen nur in einem Programm, ein Abgleich war nicht möglich. Die Kennzeichnungen für live und Wiederholung sind weniger sicher."
+        "WIDENED": "Diese Spiele stehen nur in einem Programm, ein Abgleich war nicht möglich. Die Kennzeichnungen für live und Wiederholung sind weniger sicher.",
+        "ALL_LEAGUES": "Alle Ligen",
+        "MINE": "Meine",
+        "PIN": "Spiel anheften",
+        "UNPIN": "Lösen",
+        "FOLLOW": "Folgen",
+        "DICTIONARY": "Team- und Liganamen wurden mit dem Wikidata-Verzeichnis abgeglichen.",
+        "EARLY_START": "Beginnt vor dem Spiel, vermutlich mit einer Vorberichterstattung"
     }
 }

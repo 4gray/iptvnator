@@ -15,11 +15,14 @@ import {
 } from './sports-view.component';
 import {
     filterSportsMatches,
+    isSportsMine,
     sportsChannels,
     sportsCounts,
     sportsDayKey,
     sportsFocus,
     sportsKey,
+    sportsLeagues,
+    sportsPinKey,
     sportsPlayable,
     sportsReasonKey,
     sportsSections,
@@ -27,6 +30,8 @@ import {
     sportsSportKey,
     sportsStateWord,
     sportsTiming,
+    toggleSportsKey,
+    type SportsFollows,
 } from './sports-view.model';
 
 // Synthetic guide data only. Times are minutes on an arbitrary day.
@@ -258,6 +263,76 @@ describe('sports view model', () => {
         expect(sections[0].rows[0].playable?.option.itemId).toBe('101');
         // Only a match that is on now carries something to start.
         expect(sections[1].rows[0].playable).toBeNull();
+    });
+
+    const derby = () =>
+        match('derby', [show(200, 300)], {
+            title: 'Port Vega — Rif United',
+            sides: [
+                { key: 'Q1', name: 'Port Vega' },
+                { key: 'Q2', name: 'Rif United' },
+            ],
+            league: { key: 'L1', name: 'Harbour League' },
+            known: true,
+        });
+    const none: SportsFollows = { teams: [], leagues: [], pins: [] };
+
+    it("knows the viewer's own matches by team, league or pin", () => {
+        const game = derby();
+        expect(isSportsMine(game, none)).toBe(false);
+        expect(isSportsMine(game, { ...none, teams: ['Q2'] })).toBe(true);
+        expect(isSportsMine(game, { ...none, leagues: ['L1'] })).toBe(true);
+        expect(isSportsMine(game, { ...none, teams: ['Q9'] })).toBe(false);
+        // A pin names the sides and the day, so it survives a guide refresh.
+        expect(sportsPinKey(game)).toBe('Q1/Q2@1970-01-01');
+        expect(
+            sportsPinKey({
+                ...game,
+                id: 'other',
+                sides: [...(game.sides ?? [])].reverse(),
+            })
+        ).toBe(sportsPinKey(game));
+        expect(
+            isSportsMine(game, { ...none, pins: [sportsPinKey(game)] })
+        ).toBe(true);
+        expect(sportsPinKey(match('plain', [show(0, 100)]))).toBe('plain');
+        expect(toggleSportsKey(['a'], 'b')).toEqual(['a', 'b']);
+        expect(toggleSportsKey(['a', 'b'], 'a')).toEqual(['b']);
+    });
+
+    it('lists own matches first, once, and counts leagues', () => {
+        const games = [match('on', [show(0, 100)]), derby()];
+        const follows = { ...none, teams: ['Q1'] };
+        const sections = sportsSections(games, '', 50 * MINUTE, follows);
+        expect(sections.map((s) => [s.timing, s.rows.length])).toEqual([
+            ['mine', 1],
+            ['now', 1],
+        ]);
+        expect(sections[0].rows[0].mine).toBe(true);
+        // Over is over: a followed match that ended is not pushed to the top.
+        expect(
+            sportsSections(games, '', 400 * MINUTE, follows).map(
+                (s) => s.timing
+            )
+        ).toEqual(['past']);
+        expect(sportsLeagues(games)).toEqual([
+            { key: 'L1', name: 'Harbour League', count: 1 },
+        ]);
+        expect(
+            filterSportsMatches(
+                games,
+                { query: '', liveOnly: false, mineOnly: true },
+                '',
+                0,
+                follows
+            ).map((m) => m.id)
+        ).toEqual(['derby']);
+        expect(
+            filterSportsMatches(games, {
+                query: 'harbour league',
+                liveOnly: false,
+            })
+        ).toHaveLength(1);
     });
 
     it('maps engine ids to translation keys', () => {
@@ -619,6 +694,111 @@ describe('SportsViewComponent', () => {
         expect(asked[0].show.title).toBe('Football. North City - South Town');
         // The line is on now on an exact channel: the dialog may start it.
         expect(asked[0].option).toEqual(option());
+    });
+
+    const known = () => [
+        match('on', [show(0, 100)]),
+        match(
+            'derby',
+            [
+                show(40, 190),
+                show(70, 190, { channel: 'Sample Sport 2', options: [] }),
+            ],
+            {
+                title: 'Port Vega — Rif United',
+                startMs: 70 * MINUTE,
+                sides: [
+                    { key: 'Q1', name: 'Port Vega' },
+                    { key: 'Q2', name: 'Rif United' },
+                ],
+                league: { key: 'L1', name: 'Harbour League' },
+                known: true,
+            }
+        ),
+        match('cup', [show(300, 400)], {
+            title: 'Caluna — Norland',
+            league: { key: 'L2', name: 'Lowland League' },
+        }),
+    ];
+
+    it('filters by league and names the league in the row and the pane', () => {
+        const { fixture, find, all } = setup(guide(known()));
+        expect(all('sports-match')[1].textContent).toContain('Harbour League');
+        find('sports-league')?.click();
+        fixture.detectChanges();
+        const items = [
+            ...document.querySelectorAll<HTMLElement>(
+                '[data-test-id="sports-league-item"]'
+            ),
+        ];
+        expect(items).toHaveLength(2);
+        expect(items[0].textContent).toContain('Harbour League · 1');
+        expect(items[1].textContent).toContain('Lowland League · 1');
+        items[0].click();
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(1);
+        expect(find('sports-detail-league')?.textContent).toBe(
+            'Harbour League'
+        );
+        expect(find('sports-league')?.textContent).toContain('Harbour League');
+    });
+
+    it('follows teams and leagues and pins a match through its owner', () => {
+        const { fixture, find, all } = setup(guide(known()));
+        const changes: SportsFollows[] = [];
+        fixture.componentInstance.followsChanged.subscribe((next) =>
+            changes.push(next)
+        );
+        // Nothing followed yet: no filter chip, no marks.
+        expect(find('sports-mine-only')).toBeNull();
+        expect(all('sports-mine-mark')).toHaveLength(0);
+
+        all('sports-match')[1].click();
+        fixture.detectChanges();
+        all('sports-follow-team')[0].click();
+        find('sports-follow-league')?.click();
+        find('sports-pin')?.click();
+        expect(changes).toEqual([
+            { teams: ['Q1'], leagues: [], pins: [] },
+            { teams: [], leagues: ['L1'], pins: [] },
+            { teams: [], leagues: [], pins: ['Q1/Q2@1970-01-01'] },
+        ]);
+
+        fixture.componentRef.setInput('follows', changes[0]);
+        fixture.detectChanges();
+        expect(all('sports-mine-mark')).toHaveLength(1);
+        expect(all('sports-match')[0].textContent).toContain('Port Vega');
+        expect(all('sports-follow-team')[0].getAttribute('aria-pressed')).toBe(
+            'true'
+        );
+        find('sports-mine-only')?.click();
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(1);
+
+        // The last follow is gone: the filter must not hide everything.
+        fixture.componentRef.setInput('follows', {
+            teams: [],
+            leagues: [],
+            pins: [],
+        });
+        fixture.detectChanges();
+        expect(fixture.componentInstance.mineOnly()).toBe(false);
+        expect(all('sports-match')).toHaveLength(3);
+    });
+
+    it('names the kick-off and flags the channel that opens with a studio', () => {
+        const { fixture, find, all } = setup(guide(known()));
+        all('sports-match')[1].click();
+        fixture.detectChanges();
+        // The own channel lists :40, the match itself starts at :10.
+        expect(all('sports-match')[1].textContent).toMatch(/^\s*\d{2}:10/);
+        expect(
+            find('sports-detail')?.querySelector('.detail__when')?.textContent
+        ).toMatch(/^\d{2}:10/);
+        expect(find('sports-early')?.textContent).toMatch(/\d{2}:40/);
+        find('sports-details-toggle')?.click();
+        fixture.detectChanges();
+        expect(find('sports-dictionary')).not.toBeNull();
     });
 
     it('shows the clock in 24 hours whatever the language', () => {

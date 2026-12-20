@@ -1,4 +1,10 @@
 import type { SportsDetection, SportsHit } from './sports.types';
+import {
+    createTeamIndex,
+    type TeamDictionaryData,
+    type TeamIndex,
+} from './team-dictionary';
+import { TEAM_DICTIONARY_JSON } from './team-dictionary.data';
 // Local experiment. Keep all provider text inside the process.
 const sportTerms = [
     ['futsal', 'мини[- ]футбол|футзал|futsal'],
@@ -104,6 +110,30 @@ function participant(chunk) {
         .split(/[-\s]+/u)
         .filter(Boolean);
     return { words, cyrillic: /[а-я]/u.test(name) };
+}
+
+/** How much earlier a pre-game show may open the same broadcast. */
+export const STUDIO_LEAD = 45 * 60000;
+
+// `undefined`: the bundled snapshot, parsed on first use.
+let dictionary: TeamDictionaryData | null | undefined;
+let index: TeamIndex | undefined;
+
+/** The team dictionary, indexed on first use. */
+export function teamIndex(): TeamIndex | undefined {
+    if (dictionary === undefined)
+        dictionary = JSON.parse(TEAM_DICTIONARY_JSON) as TeamDictionaryData;
+    if (!dictionary) return undefined;
+    return (index ??= createTeamIndex(
+        dictionary,
+        (name) => participant(fold(name))?.words
+    ));
+}
+
+/** Swap the snapshot, or pass `null` to run on spelling rules alone. */
+export function useTeamDictionary(data?: TeamDictionaryData | null) {
+    dictionary = data;
+    index = undefined;
 }
 
 function splitSides(text) {
@@ -228,6 +258,20 @@ function detected(
     }: { past: number | undefined; field: 'title' | 'description' }
 ): SportsDetection {
     const kind = airingKind(context, past);
+    // Two spellings of one fixture share a key once both sides are known
+    // clubs. Without a sport word only a shared league may name the sport.
+    const found = teamIndex()?.resolve(
+        teams.map(({ words }) => words),
+        sport
+    );
+    const known = found && (sport || found.league) ? found : undefined;
+    if (known) {
+        sport ??= known.teams[0].sport;
+        pair = known.teams
+            .map(({ id }) => id.toLowerCase())
+            .sort()
+            .join('/');
+    }
     const identity = [
         pair,
         qualifiers(context),
@@ -242,6 +286,12 @@ function detected(
         sport,
         kind,
         field,
+        ...(known
+            ? {
+                  known: known.teams.map(({ id }) => id),
+                  league: known.league,
+              }
+            : {}),
     };
 }
 
@@ -302,9 +352,15 @@ export function groupMatches(hits: SportsHit[], toleranceMinutes = 30) {
         (a, b) => a.start - b.start || a.stop - b.stop
     )) {
         const group = last.get(item.key);
+        const lead = group ? item.start - group[0].start : 0;
         if (
             group &&
-            item.start - group[0].start <= toleranceMinutes * 60000 &&
+            (lead <= toleranceMinutes * 60000 ||
+                // A pre-game show opens earlier and ends with the others.
+                (lead <= STUDIO_LEAD &&
+                    group.every(
+                        (x) => Math.abs(x.stop - item.stop) <= 15 * 60000
+                    ))) &&
             group.every(
                 (x) =>
                     Math.min(x.stop, item.stop) - item.start >=

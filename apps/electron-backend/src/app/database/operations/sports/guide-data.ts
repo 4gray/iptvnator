@@ -59,7 +59,7 @@ function eventView(items, grid, missed = false) {
                 (a, b) => Number(a.via === 'name') - Number(b.via === 'name')
             ),
     }));
-    const names = missed
+    const named = missed
         ? []
         : items
               .map((hit) => {
@@ -67,10 +67,13 @@ function eventView(items, grid, missed = false) {
                       hit.field === 'description'
                           ? hit.description.split(/[\n!?]/, 1)[0]
                           : hit.title;
-                  return displaySides(label(text));
+                  return { hit, pair: displaySides(label(text)) };
               })
-              .filter((pair) => pair?.every(Boolean));
+              .filter(({ pair }) => pair?.every(Boolean));
+    const names = named.map(({ pair }) => pair);
     const title = names[0]?.join(' — ') || rows[0].title;
+    const lead = named[0];
+    const known = items.find((hit) => hit.known);
     // Labels are scoped to this precise grouping. A changed airing or changed
     // membership needs a new verdict. No programme text is saved in the browser.
     const signature = rows
@@ -93,6 +96,13 @@ function eventView(items, grid, missed = false) {
         id,
         title,
         sport: first.sport,
+        // Sides in title order: dictionary ids when known, spelling otherwise.
+        sides: (known ?? lead?.hit)?.teams.map(({ words }, i) => ({
+            key: known?.known[i] ?? 'n:' + words.join(''),
+            name: known ? undefined : lead?.pair[i],
+        })),
+        league: known?.league,
+        spellings: [...new Set(names.map((pair) => pair.join(' — ')))],
         rows,
         count,
         diverse,

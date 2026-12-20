@@ -91,6 +91,73 @@
                     }
                 </mat-menu>
             }
+            @if (leagues().length > 1 || league()) {
+                <button
+                    type="button"
+                    class="sports__chip sports__chip--menu"
+                    data-test-id="sports-league"
+                    [attr.aria-pressed]="!!league()"
+                    [matMenuTriggerFor]="leagueMenu"
+                >
+                    <bdi>{{
+                        leagueName() || ('SPORTS.ALL_LEAGUES' | translate)
+                    }}</bdi>
+                    <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
+                </button>
+                <mat-menu #leagueMenu="matMenu">
+                    <button
+                        mat-menu-item
+                        type="button"
+                        role="menuitemradio"
+                        data-test-id="sports-league-all"
+                        [attr.aria-checked]="!league()"
+                        (click)="league.set('')"
+                    >
+                        <mat-icon
+                            class="app-menu-item-radio-check"
+                            aria-hidden="true"
+                            [style.visibility]="!league() ? null : 'hidden'"
+                            >check</mat-icon
+                        >
+                        <span>{{ 'SPORTS.ALL_LEAGUES' | translate }}</span>
+                    </button>
+                    @for (item of leagues(); track item.key) {
+                        <button
+                            mat-menu-item
+                            type="button"
+                            role="menuitemradio"
+                            data-test-id="sports-league-item"
+                            [attr.aria-checked]="league() === item.key"
+                            (click)="league.set(item.key)"
+                        >
+                            <mat-icon
+                                class="app-menu-item-radio-check"
+                                aria-hidden="true"
+                                [style.visibility]="
+                                    league() === item.key ? null : 'hidden'
+                                "
+                                >check</mat-icon
+                            >
+                            <span
+                                ><bdi>{{ item.name }}</bdi> ·
+                                {{ item.count }}</span
+                            >
+                        </button>
+                    }
+                </mat-menu>
+            }
+            @if (following()) {
+                <button
+                    type="button"
+                    class="sports__chip"
+                    data-test-id="sports-mine-only"
+                    [attr.aria-pressed]="mineOnly()"
+                    (click)="mineOnly.set(!mineOnly())"
+                >
+                    <mat-icon aria-hidden="true">star</mat-icon>
+                    {{ 'SPORTS.MINE' | translate }}
+                </button>
+            }
             <button
                 type="button"
                 class="sports__chip"
@@ -305,9 +372,22 @@
                                                     time(row.startMs)
                                                 }}</span>
                                                 <span class="sports__text">
-                                                    <bdi class="sports__name">{{
-                                                        row.match.title
-                                                    }}</bdi>
+                                                    <span class="sports__name">
+                                                        @if (row.mine) {
+                                                            <mat-icon
+                                                                class="sports__star"
+                                                                data-test-id="sports-mine-mark"
+                                                                [attr.aria-label]="
+                                                                    'SPORTS.MINE'
+                                                                        | translate
+                                                                "
+                                                                >star</mat-icon
+                                                            >
+                                                        }
+                                                        <bdi>{{
+                                                            row.match.title
+                                                        }}</bdi>
+                                                    </span>
                                                     <span class="sports__meta">
                                                         @if (isLiveNow(row)) {
                                                             <span
@@ -339,16 +419,13 @@
                                                         <span
                                                             class="sports__where"
                                                         >
-                                                            @if (!sport()) {
-                                                                {{
-                                                                    'SPORTS.SPORT.' +
-                                                                        sportKey(
-                                                                            row
-                                                                                .match
-                                                                                .sport
-                                                                        )
-                                                                        | translate
-                                                                }}
+                                                            @if (
+                                                                kind(row);
+                                                                as kind
+                                                            ) {
+                                                                <bdi>{{
+                                                                    kind
+                                                                }}</bdi>
                                                                 ·
                                                             }
                                                             <bdi>{{
@@ -453,6 +530,8 @@
                             [nowMs]="nowMs()"
                             [dayMs]="dayMs()"
                             [(details)]="details"
+                            [follows]="follows()"
+                            (followsChanged)="followsChanged.emit($event)"
                             (watch)="watch.emit($event)"
                             (programme)="programme.emit($event)"
                             (closed)="reading.set(false)"

@@ -222,6 +222,19 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
 
+        // Following a side puts the game under "My games" and offers a filter.
+        await expect(page.getByTestId('sports-mine-only')).toHaveCount(0);
+        await detail.getByTestId('sports-follow-team').first().click();
+        await expect(row.getByTestId('sports-mine-mark')).toBeVisible();
+        await page.getByTestId('sports-mine-only').click();
+        await expect(matches).toHaveCount(1);
+        await page.getByTestId('sports-mine-only').click();
+        // Pinning works on its own, without following anyone.
+        await detail.getByTestId('sports-follow-team').first().click();
+        await expect(page.getByTestId('sports-mine-only')).toHaveCount(0);
+        await detail.getByTestId('sports-pin').click();
+        await expect(row.getByTestId('sports-mine-mark')).toBeVisible();
+
         await page.getByTestId('sports-search').fill('harbour');
         await expect(matches).toHaveCount(1);
         await page.getByTestId('sports-search').fill('');

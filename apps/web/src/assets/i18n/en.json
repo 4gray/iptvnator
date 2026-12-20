@@ -3337,7 +3337,8 @@
             "NOW": "On now",
             "LATER": "Later",
             "PAST": "Earlier",
-            "NONE": "Not on your channels"
+            "NONE": "Not on your channels",
+            "MINE": "My games"
         },
         "SPORT": {
             "SOCCER": "Football",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Also listed as",
         "WATCH_CHANNEL": "Watch on {{channel}}",
         "WATCH_ON": "Watch {{title}} on {{channel}}",
-        "WIDENED": "Only one schedule lists these games, so nothing could be cross-checked. Live and replay labels are less certain."
+        "WIDENED": "Only one schedule lists these games, so nothing could be cross-checked. Live and replay labels are less certain.",
+        "ALL_LEAGUES": "All leagues",
+        "MINE": "Mine",
+        "PIN": "Pin this game",
+        "UNPIN": "Unpin",
+        "FOLLOW": "Follow",
+        "DICTIONARY": "Team and league names are matched with the Wikidata dictionary.",
+        "EARLY_START": "Starts before the game, probably with a pre-game show"
     }
 }

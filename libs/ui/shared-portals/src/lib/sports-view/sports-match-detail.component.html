@@ -12,23 +12,43 @@
         </button>
         <p class="detail__meta">
             {{ 'SPORTS.SPORT.' + sportKey(item.sport) | translate }} ·
+            @if (item.league; as league) {
+                <bdi data-test-id="sports-detail-league">{{ league.name }}</bdi>
+                ·
+            }
             <span class="detail__when">{{ when() }}</span>
         </p>
         <h2 class="detail__title" data-test-id="sports-detail-title">
             <bdi>{{ item.title }}</bdi>
         </h2>
-        <button
-            mat-icon-button
-            type="button"
-            class="detail__info"
-            data-test-id="sports-details-toggle"
-            [attr.aria-pressed]="details()"
-            [attr.aria-label]="'SPORTS.GUIDE_DETAILS' | translate"
-            [matTooltip]="'SPORTS.GUIDE_DETAILS' | translate"
-            (click)="details.set(!details())"
-        >
-            <mat-icon>info</mat-icon>
-        </button>
+        <div class="detail__actions">
+            <button
+                mat-icon-button
+                type="button"
+                class="detail__pin"
+                data-test-id="sports-pin"
+                [attr.aria-pressed]="pinned()"
+                [attr.aria-label]="'SPORTS.PIN' | translate"
+                [matTooltip]="
+                    (pinned() ? 'SPORTS.UNPIN' : 'SPORTS.PIN') | translate
+                "
+                (click)="togglePin()"
+            >
+                <mat-icon>{{ pinned() ? 'star' : 'star_border' }}</mat-icon>
+            </button>
+            <button
+                mat-icon-button
+                type="button"
+                class="detail__info"
+                data-test-id="sports-details-toggle"
+                [attr.aria-pressed]="details()"
+                [attr.aria-label]="'SPORTS.GUIDE_DETAILS' | translate"
+                [matTooltip]="'SPORTS.GUIDE_DETAILS' | translate"
+                (click)="details.set(!details())"
+            >
+                <mat-icon>info</mat-icon>
+            </button>
+        </div>
         <p class="detail__status" data-test-id="sports-detail-status">
             @if (onNow() && focusLive()) {
                 <span
@@ -66,6 +86,41 @@
                 <span>· {{ 'SPORTS.ENDED' | translate }}</span>
             }
         </p>
+        @if (item.sides?.length || item.league) {
+            <div class="detail__follow" data-test-id="sports-follow">
+                <span class="detail__follow-label">{{
+                    'SPORTS.FOLLOW' | translate
+                }}</span>
+                @for (side of item.sides ?? []; track side.key) {
+                    <button
+                        type="button"
+                        class="detail__chip"
+                        data-test-id="sports-follow-team"
+                        [attr.aria-pressed]="followsTeam(side.key)"
+                        (click)="toggleTeam(side.key)"
+                    >
+                        <mat-icon aria-hidden="true">{{
+                            followsTeam(side.key) ? 'check' : 'add'
+                        }}</mat-icon>
+                        <bdi>{{ side.name }}</bdi>
+                    </button>
+                }
+                @if (item.league; as league) {
+                    <button
+                        type="button"
+                        class="detail__chip"
+                        data-test-id="sports-follow-league"
+                        [attr.aria-pressed]="followsLeague(league.key)"
+                        (click)="toggleLeague(league.key)"
+                    >
+                        <mat-icon aria-hidden="true">{{
+                            followsLeague(league.key) ? 'check' : 'add'
+                        }}</mat-icon>
+                        <bdi>{{ league.name }}</bdi>
+                    </button>
+                }
+            </div>
+        }
     </header>
 
     @if (item.dispute; as dispute) {
@@ -86,7 +141,7 @@
         </p>
     }
 
-    @if (details() && (item.evidence || item.variants?.length)) {
+    @if (details() && (item.evidence || item.variants?.length || item.known)) {
         <div class="detail__guide" data-test-id="sports-detail-why">
             @if (item.evidence; as evidence) {
                 <p>
@@ -107,6 +162,11 @@
                     @for (title of item.variants; track title) {
                         <bdi>{{ title }}</bdi>
                     }
+                </p>
+            }
+            @if (item.known) {
+                <p data-test-id="sports-dictionary">
+                    {{ 'SPORTS.DICTIONARY' | translate }}
                 </p>
             }
         </div>
@@ -265,7 +325,19 @@
                         >
                         ·
                     }
-                    {{ time(line.show.startMs) }} – {{ time(line.show.stopMs) }}
+                    <span
+                        [class.channel__unsure]="early(line.show)"
+                        [attr.data-test-id]="
+                            early(line.show) ? 'sports-early' : null
+                        "
+                        [matTooltip]="
+                            early(line.show)
+                                ? ('SPORTS.EARLY_START' | translate)
+                                : ''
+                        "
+                        >{{ time(line.show.startMs) }}</span
+                    >
+                    – {{ time(line.show.stopMs) }}
                 }
             </span>
         </span>

@@ -1,7 +1,8 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import {
     epgOffsetMs,
     isLabEnabled,
+    type SportsFollows,
     type SportsGuideResponse,
     type SportsSelection,
 } from '@iptvnator/shared/interfaces';
@@ -20,6 +21,49 @@ export interface SportsGuideQuery {
     /** M3U playlists whose locked groups must be withheld. */
     m3uPlaylistIds?: readonly string[];
     refresh?: boolean;
+    /** App language, for team and league names. */
+    locale?: string;
+}
+
+const FOLLOWS_KEY = 'sports-follows';
+const MAX_FOLLOWS = 200;
+/** A pin ends with `@YYYY-MM-DD`; older ones are dropped on load. */
+const PIN_DAYS = 3;
+
+const keys = (value: unknown): string[] =>
+    Array.isArray(value)
+        ? value
+              .filter(
+                  (item): item is string =>
+                      typeof item === 'string' &&
+                      item.length > 0 &&
+                      item.length <= 200
+              )
+              .slice(-MAX_FOLLOWS)
+        : [];
+
+/** Stored follows, tolerant of anything else under the same key. */
+export function readSportsFollows(
+    raw: string | null,
+    nowMs = Date.now()
+): SportsFollows {
+    let value: Partial<Record<keyof SportsFollows, unknown>> = {};
+    try {
+        value = (raw && JSON.parse(raw)) || {};
+    } catch {
+        // Unreadable: start empty.
+    }
+    const oldest = new Date(nowMs - PIN_DAYS * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    return {
+        teams: keys(value.teams),
+        leagues: keys(value.leagues),
+        pins: keys(value.pins).filter((pin) => {
+            const day = pin.split('@')[1];
+            return !day || day >= oldest;
+        }),
+    };
 }
 
 /**
@@ -51,6 +95,30 @@ export class SportsGuideService {
     /** Bumps when the lock state changes; the screen reloads. */
     readonly lockVersion = this.parentalLock.version;
 
+    private readonly followed = signal<SportsFollows>(
+        readSportsFollows(this.stored())
+    );
+    /** Followed teams and leagues and pinned matches, kept on this device. */
+    readonly follows = this.followed.asReadonly();
+
+    setFollows(follows: SportsFollows): void {
+        const next = readSportsFollows(JSON.stringify(follows));
+        this.followed.set(next);
+        try {
+            localStorage.setItem(FOLLOWS_KEY, JSON.stringify(next));
+        } catch {
+            // Storage is full or blocked: the choice lasts for this session.
+        }
+    }
+
+    private stored(): string | null {
+        try {
+            return localStorage.getItem(FOLLOWS_KEY);
+        } catch {
+            return null;
+        }
+    }
+
     get isAvailable(): boolean {
         return (
             typeof window !== 'undefined' &&
@@ -79,6 +147,7 @@ export class SportsGuideService {
                 selection: query.selection,
                 remainingOnly: query.remainingOnly,
                 refresh: query.refresh,
+                locale: query.locale,
                 ...this.lockScope(query.m3uPlaylistIds ?? []),
             });
             // A reply from before a lock change may name channels now withheld.

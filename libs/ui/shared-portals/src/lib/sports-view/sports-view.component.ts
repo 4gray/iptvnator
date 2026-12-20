@@ -28,19 +28,22 @@ import { SportsMatchDetailComponent } from './sports-match-detail.component';
 import {
     filterSportsMatches,
     isLiveState,
+    NO_SPORTS_FOLLOWS,
     isSureState,
     SPORTS_CLOCK,
     sportsCounts,
     sportsDayKey,
     sportsKey,
+    sportsLeagues,
     sportsReasonKey,
     sportsSections,
     sportsSentence,
     sportsSportKey,
     sportsStateWord,
+    type SportsFollows,
     type SportsMatchRow,
     type SportsSection,
-    type SportsTiming,
+    type SportsSectionKind,
 } from './sports-view.model';
 
 /**
@@ -75,7 +78,7 @@ export interface SportsListSection extends SportsSection {
 }
 
 /** Sections that step aside until asked for: they are not what is on. */
-const FOLDABLE: readonly SportsTiming[] = ['past', 'none'];
+const FOLDABLE: readonly SportsSectionKind[] = ['past', 'none'];
 const DAYS = [-1, 0, 1] as const;
 
 /**
@@ -115,7 +118,10 @@ export class SportsViewComponent {
     readonly dayMs = input(0);
     readonly selection = input<SportsSelection>('confirmed');
     readonly nowMs = input(0);
+    /** Followed teams and leagues and pinned matches; the route stores them. */
+    readonly follows = input<SportsFollows>(NO_SPORTS_FOLLOWS);
 
+    readonly followsChanged = output<SportsFollows>();
     readonly dayChanged = output<number>();
     readonly playlistChanged = output<string>();
     readonly selectionChanged = output<SportsSelection>();
@@ -132,8 +138,10 @@ export class SportsViewComponent {
     readonly sport = signal('');
     readonly query = signal('');
     readonly liveOnly = signal(false);
+    readonly league = signal('');
+    readonly mineOnly = signal(false);
     /** Folded sections the user opened. */
-    readonly opened = signal<readonly SportsTiming[]>([]);
+    readonly opened = signal<readonly SportsSectionKind[]>([]);
     /** Guide details in the match pane; kept while matches change. */
     readonly details = signal(false);
     readonly selectedId = signal<string | null>(null);
@@ -145,17 +153,39 @@ export class SportsViewComponent {
     readonly scoped = computed(() =>
         filterSportsMatches(
             this.matches(),
-            { query: this.query(), liveOnly: this.liveOnly() },
+            {
+                query: this.query(),
+                liveOnly: this.liveOnly(),
+                mineOnly: this.mineOnly(),
+            },
             this.playlistId(),
-            this.nowMs()
+            this.nowMs(),
+            this.follows()
         )
     );
     readonly sports = computed(() => sportsCounts(this.scoped()));
-    readonly visible = computed(() => {
+    private readonly ofSport = computed(() => {
         const sport = this.sport();
         return sport
             ? this.scoped().filter((match) => match.sport === sport)
             : this.scoped();
+    });
+    /** Leagues of the chosen sport, as the team dictionary names them. */
+    readonly leagues = computed(() => sportsLeagues(this.ofSport()));
+    readonly leagueName = computed(
+        () =>
+            this.leagues().find((item) => item.key === this.league())?.name ??
+            ''
+    );
+    readonly visible = computed(() => {
+        const league = this.league();
+        return league
+            ? this.ofSport().filter((match) => match.league?.key === league)
+            : this.ofSport();
+    });
+    readonly following = computed(() => {
+        const { teams, leagues, pins } = this.follows();
+        return teams.length + leagues.length + pins.length > 0;
     });
     /**
      * Earlier and not-on-your-channels matches fold to one line, unless the
@@ -165,7 +195,8 @@ export class SportsViewComponent {
         const sections = sportsSections(
             this.visible(),
             this.playlistId(),
-            this.nowMs()
+            this.nowMs(),
+            this.follows()
         );
         const searching = !!this.query().trim();
         const opened = this.opened();
@@ -195,7 +226,12 @@ export class SportsViewComponent {
         (this.guide()?.playlists ?? []).some((list) => list.channels > 0)
     );
     readonly filtered = computed(
-        () => !!this.sport() || !!this.query().trim() || this.liveOnly()
+        () =>
+            !!this.sport() ||
+            !!this.league() ||
+            !!this.query().trim() ||
+            this.liveOnly() ||
+            this.mineOnly()
     );
     /** Matches a single schedule lists, on top of the cross-checked ones. */
     readonly unchecked = computed(() => {
@@ -221,6 +257,15 @@ export class SportsViewComponent {
             const sport = this.sport();
             if (sport && !this.sports().some((item) => item.sport === sport))
                 this.sport.set('');
+        });
+        effect(() => {
+            const league = this.league();
+            if (league && !this.leagues().some((item) => item.key === league))
+                this.league.set('');
+        });
+        // Nothing followed any more: the filter would hide every match.
+        effect(() => {
+            if (!this.following()) this.mineOnly.set(false);
         });
     }
 
@@ -264,7 +309,17 @@ export class SportsViewComponent {
         return rest.length ? `${first} +${rest.length}` : (first ?? '');
     }
 
-    open(timing: SportsTiming): void {
+    /** The league when known, else the sport while every sport is listed. */
+    kind(row: SportsMatchRow): string {
+        if (row.match.league) return this.league() ? '' : row.match.league.name;
+        return this.sport()
+            ? ''
+            : this.translate.instant(
+                  'SPORTS.SPORT.' + sportsSportKey(row.match.sport)
+              );
+    }
+
+    open(timing: SportsSectionKind): void {
         this.opened.update((list) => [...list, timing]);
     }
 
@@ -287,8 +342,10 @@ export class SportsViewComponent {
 
     resetFilters(): void {
         this.sport.set('');
+        this.league.set('');
         this.query.set('');
         this.liveOnly.set(false);
+        this.mineOnly.set(false);
     }
 
     private locale(): string {

@@ -3337,7 +3337,8 @@
             "NOW": "正在播出",
             "LATER": "稍後",
             "PAST": "更早",
-            "NONE": "不在您的頻道中"
+            "NONE": "不在您的頻道中",
+            "MINE": "我的比賽"
         },
         "SPORT": {
             "SOCCER": "足球",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "其他寫法",
         "WATCH_CHANNEL": "在 {{channel}} 觀看",
         "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
-        "WIDENED": "只有一份節目表列出這些比賽，無法交叉核對。直播和重播的標示較不確定。"
+        "WIDENED": "只有一份節目表列出這些比賽，無法交叉核對。直播和重播的標示較不確定。",
+        "ALL_LEAGUES": "所有聯賽",
+        "MINE": "我的",
+        "PIN": "釘選這場比賽",
+        "UNPIN": "取消釘選",
+        "FOLLOW": "追蹤",
+        "DICTIONARY": "球隊和聯賽名稱已與 Wikidata 詞典比對。",
+        "EARLY_START": "早於比賽開始，可能包含賽前節目"
     }
 }

@@ -3337,7 +3337,8 @@
             "NOW": "In onda ora",
             "LATER": "Più tardi",
             "PAST": "Prima",
-            "NONE": "Non sui tuoi canali"
+            "NONE": "Non sui tuoi canali",
+            "MINE": "Le mie partite"
         },
         "SPORT": {
             "SOCCER": "Calcio",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Indicata anche come",
         "WATCH_CHANNEL": "Guarda su {{channel}}",
         "WATCH_ON": "Guarda {{title}} su {{channel}}",
-        "WIDENED": "Queste partite compaiono in un solo palinsesto, quindi non è stato possibile un confronto. Le etichette diretta e replica sono meno certe."
+        "WIDENED": "Queste partite compaiono in un solo palinsesto, quindi non è stato possibile un confronto. Le etichette diretta e replica sono meno certe.",
+        "ALL_LEAGUES": "Tutti i campionati",
+        "MINE": "Miei",
+        "PIN": "Fissa questa partita",
+        "UNPIN": "Rimuovi",
+        "FOLLOW": "Segui",
+        "DICTIONARY": "I nomi di squadre e campionati sono confrontati con il dizionario Wikidata.",
+        "EARLY_START": "Inizia prima della partita, probabilmente con il prepartita"
     }
 }

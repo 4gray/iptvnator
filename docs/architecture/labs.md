@@ -170,16 +170,36 @@ second pass, so the map is usable before the long list is checked.
 
 Sports (`/workspace/sports`) finds games in the imported XMLTV guide and
 groups their showings across channels. It works from the guide alone: no
-sports API, no list of leagues or teams in the code.
+sports API and no network request. Team and league names in other
+languages come from a dictionary snapshot that ships with the app (see
+"Team dictionary" below); a pair the dictionary does not know is matched
+by spelling rules.
 
 - **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
-  built from what the day contains; "Live only"; a search by team or
+  and a league menu built from what the day contains; "Mine" once the
+  user follows something; "Live only"; a search by team, league or
   channel; a menu with the playlist (when there is more than one) and
-  "Read the guide again". The list is split into on now, later, earlier
-  and not on the user's channels. The last two are folded to one line
-  unless they are all there is, the user opened them or is searching. A
-  row names the channels that carry the match. Times are 24-hour in
-  every language, like the rest of the guide.
+  "Read the guide again". The list is split into the user's own games,
+  on now, later, earlier and not on the user's channels. The last two
+  are folded to one line unless they are all there is, the user opened
+  them or is searching. A row names the league (else the sport) and the
+  channels that carry the match. Times are 24-hour in every language,
+  like the rest of the guide.
+- **Mine.** In the match pane the user can follow either side or the
+  league and pin the match. A followed or pinned match that is on or
+  still ahead moves to "My games" and carries a star; "Mine" keeps only
+  those. Follows are stored on the device (`localStorage`,
+  `sports-follows`) by the side and league keys of the answer, so a team
+  followed under its Russian title is found under its English one. A pin
+  names the two sides and the day (`sportsPinKey`), not the match id,
+  which changes whenever a listing joins or leaves; pins older than three
+  days are dropped on load.
+- **Kick-off.** A channel that opens with its studio lists the same game
+  earlier. A slot that starts up to 45 minutes before the others and ends
+  with them is the same showing (`STUDIO_LEAD` in `match.ts`). The match
+  is listed at the start most schedules agree on, the later one on a tie
+  (`kickoff` in `guide-view.ts`); the early channel keeps its own time in
+  its row, with a hint.
 - **Match pane.** It answers "where do I watch it". It speaks about one
   showing: the one on now, else the next, else the last (`sportsFocus`).
   Each channel of the user's that carries it is one filled row that
@@ -191,7 +211,8 @@ sports API, no list of leagues or teams in the code.
   tooltip. Red marks only a live showing that is on right now.
 - **Guide details.** The info button of the pane shows what the default
   view leaves out: the reason for each verdict, how each channel was
-  bound, other spellings of the title and a guessed end time. The
+  bound, other spellings of the title, a guessed end time and whether
+  the names came from the team dictionary. The
   programme button of a channel row opens the shared programme dialog
   (`EpgProgrammeDialogService`) with the guide entry and the first 600
   characters of its description (`SportsGuideShow.description`).
@@ -205,12 +226,37 @@ sports API, no list of leagues or teams in the code.
   adds the rest; when
   nothing is confirmed the answer is widened by itself and says so.
 
+### Team dictionary
+
+`sports/team-dictionary.data.ts` is a generated snapshot of Wikidata
+(CC0): teams with their sport, leagues, names and other spellings in the
+app's languages, and league names. `tools/sports/build-team-dictionary.mjs`
+builds it by hand (`node tools/sports/build-team-dictionary.mjs`); review
+the diff and commit the result. Only teams with a name in a non-Latin
+app language are kept, since Latin spellings already meet through the
+rules. The app never contacts Wikidata.
+
+- `team-dictionary.ts` indexes every name by the engine's own folded
+  spelling, with and without club affixes ("FC", founding years).
+- `detect` (`match.ts`) asks the index for both sides. When both resolve,
+  the pairing key is built from the two ids, so "Arsenal — Chelsea" and
+  its Cyrillic listing group as one match without any further rule.
+- A name several clubs share is decided by the league the two sides have
+  in common, else by a clearly better known club (Wikipedia editions);
+  anything else stays unresolved and falls back to `team-names.ts`.
+- The answer carries `sides` (id or `n:` + folded spelling), `league`
+  when both sides share exactly one, `known`, and the title in the
+  requested `locale` with English as the fallback. Team logos are not
+  part of the snapshot and are not shown: most crests are trademarks.
+- Specs swap the snapshot with `useTeamDictionary`; `null` runs the
+  engine on spelling rules alone.
+
 ### Data flow
 
 1. `SportsRouteComponent` (`apps/web/src/app/sports-route.component.ts`)
-   owns the day, playlist and selection. Any of them, the EPG offset, the
-   parental lock state and the EPG switch reload the request; a late
-   answer to an older request is dropped.
+   owns the day, playlist and selection. Any of them, the app language,
+   the EPG offset, the parental lock state and the EPG switch reload the
+   request; a late answer to an older request is dropped.
 2. `SportsGuideService` (`libs/services/src/lib/sports/`) reads nothing
    while the lab or the EPG is off. It asks in the provider's clock
    (`- offset`) and shifts every instant of the answer once (`+ offset`),
@@ -224,7 +270,8 @@ sports API, no list of leagues or teams in the code.
    and catalog scope is cached for five minutes and keyed by the newest
    programme row, so a guide refresh invalidates it; Refresh bypasses it.
 5. The engine is `database/operations/sports/`: `scan` (programmes to
-   two-sided games), `match` and `team-names` (sides, sport, qualifiers),
+   two-sided games), `match`, `team-dictionary` and `team-names` (sides,
+   sport, qualifiers),
    `broadcast` and the `replay-*`, `live-profile`, `schedule-signals`,
    `time-conflicts` passes (verdicts), `fixtures` and `cards` (showings to
    one match), `catalog` and `coverage` (channels of the user's
@@ -259,3 +306,8 @@ sports API, no list of leagues or teams in the code.
 - A past show can only be told apart from a replay as far as the guide
   goes back (about a week of context).
 - Stream availability is not checked; the labels describe the guide.
+- The dictionary covers well-known clubs and national sides. Lower
+  leagues, youth and reserve teams rely on the spelling rules, and a
+  league is named only when both sides share one in the snapshot; cups
+  have none.
+- No scores, line-ups or past results: the guide does not carry them.

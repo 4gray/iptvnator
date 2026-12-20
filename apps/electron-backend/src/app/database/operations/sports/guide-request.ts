@@ -26,6 +26,14 @@ function lockedGroups(value: unknown): Record<string, string[]> | undefined {
     return Object.keys(result).length ? result : undefined;
 }
 
+/** An app language tag such as `ru` or `pt-BR`; anything else is dropped. */
+function localeOf(value: unknown): { locale?: string } {
+    return typeof value === 'string' &&
+        /^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(value)
+        ? { locale: value }
+        : {};
+}
+
 /**
  * A sanitised request, or null when nothing can be asked. Runs in the main
  * process: the worker only ever sees bounded, typed values.
@@ -60,5 +68,6 @@ export function normalizeSportsGuideRequest(
         ...(locked ? { lockedM3uGroups: locked } : {}),
         withholdCatalog: value?.withholdCatalog === true,
         refresh: value?.refresh === true,
+        ...localeOf(value?.locale),
     };
 }

@@ -3337,7 +3337,8 @@
             "NOW": "Şimdi yayında",
             "LATER": "Daha sonra",
             "PAST": "Daha önce",
-            "NONE": "Kanallarınızda yok"
+            "NONE": "Kanallarınızda yok",
+            "MINE": "Maçlarım"
         },
         "SPORT": {
             "SOCCER": "Futbol",
@@ -3368,6 +3369,13 @@
         "VARIANTS": "Şu adla da geçiyor",
         "WATCH_CHANNEL": "{{channel}} kanalında izle",
         "WATCH_ON": "{{title}} maçını {{channel}} kanalında izle",
-        "WIDENED": "Bu maçlar yalnızca tek bir yayın akışında yer alıyor, bu yüzden karşılaştırma yapılamadı. Canlı ve tekrar etiketleri daha az kesin."
+        "WIDENED": "Bu maçlar yalnızca tek bir yayın akışında yer alıyor, bu yüzden karşılaştırma yapılamadı. Canlı ve tekrar etiketleri daha az kesin.",
+        "ALL_LEAGUES": "Tüm ligler",
+        "MINE": "Benimkiler",
+        "PIN": "Maçı sabitle",
+        "UNPIN": "Sabitlemeyi kaldır",
+        "FOLLOW": "Takip et",
+        "DICTIONARY": "Takım ve lig adları Wikidata sözlüğüyle eşleştirilir.",
+        "EARLY_START": "Maçtan önce başlıyor, büyük olasılıkla maç önü programıyla"
     }
 }
