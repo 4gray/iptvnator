@@ -61,7 +61,13 @@ describe('MiniPlayerService', () => {
         await leave('/workspace/dashboard', offer);
 
         expect(service.session()).toEqual(
-            expect.objectContaining({ ...offer, returnUrl: moviePage })
+            expect.objectContaining({
+                isLive: false,
+                position: 73,
+                // Embedded MPV reads its start from the descriptor.
+                playback: { ...offer.playback, startTime: 73 },
+                returnUrl: moviePage,
+            })
         );
     });
 
@@ -109,6 +115,26 @@ describe('MiniPlayerService', () => {
 
         service.pageStreamOpened();
 
+        expect(service.session()).toBeNull();
+    });
+
+    it('ends with its profile and with the lab, and is not kept for later', async () => {
+        const { service, leave, labs } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        await service.expand();
+
+        window.dispatchEvent(new Event('iptvnator-profile-switched'));
+        expect(service.session()).toBeNull();
+        expect(service.resumePending()).toBe(false);
+
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()).not.toBeNull();
+        labs.set({ miniPlayer: false });
+        TestBed.tick();
+        labs.set({ miniPlayer: true });
+        TestBed.tick();
         expect(service.session()).toBeNull();
     });
 

@@ -44,8 +44,9 @@ offers itself.
 - A navigation that stays on the same page (query or fragment change).
 - Leaving the workspace shell (the window belongs to the shell).
 
-A profile switch, a parental lock and a reload end the page and with it the
-session; nothing is restored after a restart.
+A profile switch (`iptvnator-profile-switched`) and turning the lab off end
+the session and drop any pending hand-over or resume; it is not restored
+when the lab is turned on again. Nothing is restored after a reload.
 
 ## The window
 

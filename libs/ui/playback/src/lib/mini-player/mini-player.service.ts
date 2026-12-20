@@ -1,5 +1,6 @@
 import {
     computed,
+    DestroyRef,
     effect,
     inject,
     Injectable,
@@ -76,6 +77,20 @@ export class MiniPlayerService {
     readonly resumePending = computed(() => this.resumeAt() !== null);
 
     constructor() {
+        // The stream belongs to the profile that started it: a switch (to a
+        // child's profile, say) must not leave it playing.
+        const profileSwitched = () => this.retire();
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            )
+        );
+        // Turning the lab off ends the session; it is not kept for later.
+        effect(() => {
+            if (!this.enabled()) untracked(() => this.retire());
+        });
         // Optional for the partial Router stubs of host specs.
         this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {
             if (event instanceof NavigationStart) {
@@ -101,6 +116,15 @@ export class MiniPlayerService {
                 this.offered = null;
             }
         });
+    }
+
+    /** Nothing playing, nothing pending: the stream's owner is gone. */
+    private retire(): void {
+        this.sequence++;
+        this.leaving = null;
+        this.offered = null;
+        this.resumeAt.set(null);
+        this.close();
     }
 
     /** A page player got a stream: it replaces the mini player's. */
@@ -164,6 +188,10 @@ export class MiniPlayerService {
         if (sequence !== this.sequence || this.pageStreams > 0) return;
         this.current.set({
             ...offer,
+            // Embedded MPV takes its start from the descriptor itself.
+            playback: offer.isLive
+                ? offer.playback
+                : { ...offer.playback, startTime: offer.position },
             key: `mini-player-${sequence}`,
             returnUrl: leaving.url,
             returnState: leaving.state,
