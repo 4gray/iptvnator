@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Actions, ofType } from '@ngrx/effects';
+import { watchState } from '@ngrx/signals';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -78,10 +79,10 @@ const logger = createLogger('App');
 })
 export class AppComponent implements OnInit {
     readonly routeReady = signal(false);
-    get showCustomWindowControls() {
+    get mountWindowControls() {
         return (
             this.runtime.usesCustomWindowControls &&
-            this.settingsStore.showWindowControls()
+            !this.settingsStore.hideWindowControls?.()
         );
     }
     private actions$ = inject(Actions);
@@ -135,14 +136,17 @@ export class AppComponent implements OnInit {
             document.documentElement.dataset.coverSize = size;
         });
 
-        // Reserve space only while the controls are mounted, including in
-        // overlays rendered outside app-root.
-        effect(() => {
-            document.body.classList.toggle(
-                'frameless-platform',
-                this.showCustomWindowControls
-            );
-        });
+        // Mount with the first render, but keep the strip and its space hidden
+        // until the read settles. Updating the body synchronously avoids a
+        // second Angular render for the default (visible) preference.
+        if (this.runtime.usesCustomWindowControls) {
+            watchState(this.settingsStore, () => {
+                document.body.classList.toggle(
+                    'frameless-platform',
+                    this.settingsStore.showWindowControls()
+                );
+            });
+        }
 
         if (this.runtime.isElectron) {
             document.addEventListener('keydown', (event) => {
