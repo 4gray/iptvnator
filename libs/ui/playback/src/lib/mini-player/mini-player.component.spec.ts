@@ -190,6 +190,20 @@ describe('MiniPlayerComponent', () => {
         ).not.toBeNull();
     });
 
+    it('unmutes a stream that was muted on the page to an audible level', () => {
+        localStorage.setItem('volume', '0');
+        const { root, query, report } = setup();
+        const video = root.querySelector('video') as HTMLVideoElement;
+        video.volume = 0;
+        report({ currentTime: 1, duration: 120 });
+        expect(query('mini-player-mute')?.textContent).toContain('volume_off');
+
+        query('mini-player-mute')?.click();
+
+        expect(video.muted).toBe(false);
+        expect(video.volume).toBeGreaterThan(0);
+    });
+
     it('pauses and mutes the video element of a web engine', () => {
         const { root, query, report } = setup();
         expect(query('mini-player-pause')).toBeNull();

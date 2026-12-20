@@ -21,7 +21,10 @@ import type {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { FLOATING_WINDOW, FloatingWindowPosition } from '../floating-window';
-import { readStoredVolume } from '../player-controls/controls-format.utils';
+import {
+    readLastAudibleVolume,
+    readStoredVolume,
+} from '../player-controls/controls-format.utils';
 import { WebPlayerViewComponent } from '../web-player-view/web-player-view.component';
 import { MINI_PLAYER_HOST } from './mini-player-source';
 import {
@@ -120,7 +123,8 @@ export class MiniPlayerComponent {
                 this.writer.reset();
                 this.progress.set(null);
                 this.paused.set(false);
-                this.muted.set(false);
+                // A stream muted on the page arrives silent.
+                this.muted.set(this.volume() === 0);
                 this.hasVideoElement.set(false);
             });
         });
@@ -178,8 +182,12 @@ export class MiniPlayerComponent {
     toggleMuted(): void {
         const video = this.video();
         if (!video) return;
-        video.muted = !video.muted;
-        this.muted.set(video.muted);
+        const silent = video.muted || video.volume === 0;
+        video.muted = !silent;
+        // Muted on the page means volume zero: bring an audible level back.
+        if (silent && video.volume === 0)
+            video.volume = readLastAudibleVolume() || 0.5;
+        this.muted.set(!silent);
     }
 
     private video(): HTMLVideoElement | null {
