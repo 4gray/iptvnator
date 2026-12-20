@@ -1249,9 +1249,8 @@ main.live-page {
     align-items: center;
     justify-content: space-between;
 }
-.player-top > span {
-    font-size: var(--tv-type-eyebrow);
-    letter-spacing: var(--tv-tracking-eyebrow);
+.player-live {
+    color: var(--tv-live);
 }
 .player-bottom {
     position: absolute;
@@ -1264,18 +1263,27 @@ main.live-page {
     font-size: var(--tv-type-title);
 }
 .player-bottom .seek {
+    position: relative;
+    flex-direction: row;
+    align-items: center;
     margin: var(--tv-space-3) 0 0;
     font-size: var(--tv-type-meta);
+    color: var(--tv-text);
 }
-.player-bottom .actions > span {
-    font-size: var(--tv-type-body);
-    margin-right: var(--tv-space-3);
+.seek-time {
+    flex-shrink: 0;
+    min-width: 88px;
+    font-variant-numeric: tabular-nums;
+}
+.seek-time:last-child {
+    text-align: right;
 }
 .player-bottom .error {
     margin-top: 25px;
 }
 .seek input {
-    margin-top: 12px;
+    flex: 1;
+    margin: 0 16px;
 }
 .player-controls.dormant {
     opacity: 0;

@@ -710,6 +710,10 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+The seek slider sits on one row between the elapsed and total time, with its
+caption kept for assistive technology only. The controls carry no decorative
+captions: the line above the title is the season and episode, or a red `LIVE`
+mark on a channel, and is absent for a film.
 Failed fullscreen stream re-resolution retains the player surface and recovery
 controls. Source changes clear source-owned route filters and Back history;
 stale details return Home. Detail and playback requests reject another source's
