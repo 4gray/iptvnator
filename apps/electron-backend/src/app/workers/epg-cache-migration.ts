@@ -1,0 +1,166 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import {
+    EPG_CACHE_KEY,
+    EPG_CACHE_SCHEMA,
+    EPG_CACHE_SOURCE_INDEXES,
+    activeEpgPath,
+    epgCachePath,
+    epgCacheReady,
+    hasEpgStartSearchIndex,
+    CREATE_EPG_START_INSTANT_INDEX,
+} from '@iptvnator/shared/database/epg-cache';
+import { CREATE_EPG_VALIDATORS } from './epg-revalidation';
+
+const PENDING = 'epg-cache:pending:v1';
+
+const tables = {
+    epg_channels: 'id, display_name, icon_url, url, source_url, updated_at',
+    epg_channel_sources:
+        'channel_id, source_url, display_name, icon_url, url, updated_at, write_order',
+    epg_channel_names: 'channel_id, source_url, display_name',
+    epg_programs:
+        'id, channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url',
+};
+
+function copyGuide(
+    cache: BetterSqlite3.Database,
+    catalog: BetterSqlite3.Database
+): void {
+    cache.pragma('journal_mode = WAL');
+    cache.pragma('synchronous = FULL');
+    cache.pragma('cache_size = -64000');
+    cache.pragma('foreign_keys = ON');
+    cache.prepare('ATTACH DATABASE ? AS catalog').run(catalog.name);
+    // DEFERRED writes only to the cache. Acquiring its writer before
+    // checking the version serializes concurrent source clears and imports.
+    cache.transaction(() => {
+        cache.exec(
+            'CREATE TABLE IF NOT EXISTS epg_cache_version (version INTEGER PRIMARY KEY)'
+        );
+        const inserted = cache
+            .prepare('INSERT OR IGNORE INTO main.epg_cache_version VALUES (1)')
+            .run();
+        if (inserted.changes === 0) return;
+        cache.exec(CREATE_EPG_VALIDATORS);
+        for (const sql of EPG_CACHE_SCHEMA) {
+            if (sql.startsWith('CREATE TABLE')) cache.exec(sql);
+        }
+        for (const [table, columns] of Object.entries(tables)) {
+            cache.exec(
+                `INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM catalog.${table}`
+            );
+        }
+        // Preserve the high-water mark even after the newest listing expired.
+        cache.exec(`DELETE FROM main.sqlite_sequence WHERE name = 'epg_programs';
+            INSERT INTO main.sqlite_sequence(name, seq)
+                SELECT name, seq FROM catalog.sqlite_sequence WHERE name = 'epg_programs'`);
+        for (const sql of [...EPG_CACHE_SCHEMA, ...EPG_CACHE_SOURCE_INDEXES]) {
+            if (sql.startsWith('CREATE INDEX')) cache.exec(sql);
+        }
+        if (
+            catalog
+                .prepare(
+                    "SELECT 1 FROM sqlite_schema WHERE name = 'idx_epg_programs_dedup_v2'"
+                )
+                .get()
+        ) {
+            cache.exec(`CREATE UNIQUE INDEX main.idx_epg_programs_dedup_v2
+                ON epg_programs(channel_id, start, title, source_url)`);
+        }
+        if (hasEpgStartSearchIndex(catalog))
+            cache.exec(CREATE_EPG_START_INSTANT_INDEX);
+    })();
+}
+
+/** The original remains authoritative until the independent file is durable. */
+export function ensureEpgCache(
+    Database: typeof BetterSqlite3,
+    file: string,
+    operation: 'import' | 'clear-all' = 'import'
+): string {
+    const catalog = new Database(file, { fileMustExist: true });
+    try {
+        const current = activeEpgPath(catalog);
+        if (current && existsSync(current)) {
+            const opened = new Database(current, {
+                readonly: true,
+                fileMustExist: true,
+            });
+            try {
+                if (epgCacheReady(opened)) return current;
+            } finally {
+                opened.close();
+            }
+        }
+        if (
+            !catalog
+                .prepare("SELECT 1 FROM sqlite_schema WHERE name = 'app_state'")
+                .get()
+        )
+            return file;
+        // A global clear runs behind a barrier and needs no initial copy.
+        // Both it and the switch must finish any pending handoff first.
+        if (
+            !current &&
+            (operation === 'clear-all' ||
+                process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1') &&
+            !catalog
+                .prepare('SELECT 1 FROM app_state WHERE key = ?')
+                .get(PENDING)
+        )
+            return file;
+        const path =
+            current ??
+            catalog
+                .transaction(() => {
+                    const active = activeEpgPath(catalog);
+                    if (active) return active;
+                    catalog
+                        .prepare(
+                            'INSERT OR IGNORE INTO app_state(key, value) VALUES (?, ?)'
+                        )
+                        .run(PENDING, randomBytes(16).toString('hex'));
+                    const id = catalog
+                        .prepare<[string], string>(
+                            'SELECT value FROM app_state WHERE key = ?'
+                        )
+                        .pluck()
+                        .get(PENDING);
+                    if (!id) throw new Error('Missing EPG cache identifier');
+                    return epgCachePath(catalog, id);
+                })
+                .immediate();
+        const cache = new Database(path, { timeout: 60000 });
+        try {
+            copyGuide(cache, catalog);
+        } finally {
+            cache.close();
+        }
+        // No cross-file transaction. Once copied, move the pointer and
+        // retire the four cache tables together. Manual bindings stay here.
+        // This private connection deletes all child rows first. Avoiding
+        // per-row FK checks lets SQLite truncate large b-trees in bulk.
+        if (!current) {
+            catalog.pragma('foreign_keys = OFF');
+            catalog
+                .transaction(() => {
+                    if (activeEpgPath(catalog)) return;
+                    const moved = catalog
+                        .prepare('UPDATE app_state SET key = ? WHERE key = ?')
+                        .run(EPG_CACHE_KEY, PENDING);
+                    if (moved.changes !== 1)
+                        throw new Error('EPG cache activation failed');
+                    catalog.exec(`DELETE FROM epg_programs;
+                    DELETE FROM epg_channel_names;
+                    DELETE FROM epg_channel_sources;
+                    DELETE FROM epg_channels;`);
+                })
+                .immediate();
+        }
+        return path;
+    } finally {
+        catalog.close();
+    }
+}

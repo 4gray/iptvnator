@@ -45,7 +45,7 @@ export async function runScenarioWorker(
                 if (sql.startsWith('INSERT INTO epg_programs (')) {
                     const run = statement.run.bind(statement);
                     statement.run = (...args) => {
-                        if (args[3] === 'New 1000') {
+                        if (args[0]?.first === 1001) {
                             parentPort.postMessage({ type: 'TEST_PUBLISH_BARRIER' });
                             Atomics.wait(new Int32Array(workerData.publishBarrier), 0, 0);
                         }

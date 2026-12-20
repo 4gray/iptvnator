@@ -949,16 +949,19 @@ Applied now in both the shared connection path and worker-owned connections:
 1. `foreign_keys = ON`
 2. `journal_mode = WAL`
 3. `busy_timeout = 5000`, except the writable database worker, which waits
-   60 s (`database-worker-busy-timeout.ts`). An EPG import publishes a whole
-   guide in one IMMEDIATE transaction, measured at about 6 s of write lock
-   per 500,000 new programmes on an SSD. With 5 s, a favorite, playback
-   position or catalog batch written meanwhile failed with `SQLITE_BUSY`; the
-   worker now waits on its own thread and then writes. While it waits it
-   serves no other request. The main-process connection keeps 5 s because
-   its wait would freeze the window, so main-process writes (download and
-   recording progress) can still fail during a long publication.
+   60 s (`database-worker-busy-timeout.ts`). The longer timeout still covers
+   legacy single-file operation. The normal XMLTV writer uses a separate
+   [guide file](../../libs/shared/database/README.md#desktop-xmltv-cache).
+   Only the initial reservation and handoff write to the catalogue. Publication
+   uses IMMEDIATE on the guide alone. Opening a guide reader before the handoff
+   is safe because subsequent requests check for the published file.
    `IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT=1` restores 5 s; remove the
    switch after 0.27.
+
+For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` disables timestamp
+memoization, HTTP revalidation and incremental publication. It also keeps unmigrated
+profiles on the legacy file. A started or completed move always uses the
+dedicated cache to avoid divergent data. Remove the switch after 0.27.
 
 Current sources:
 

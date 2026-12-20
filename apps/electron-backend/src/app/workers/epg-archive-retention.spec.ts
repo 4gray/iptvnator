@@ -58,7 +58,7 @@ function createDatabase(rows: FakeDatabaseRows): BetterSqlite3.Database {
         exec: jest.fn(),
         prepare: jest.fn((statement: string) => ({
             get: (table?: string) =>
-                statement.includes('sqlite_master') &&
+                statement.includes('pragma_table_list') &&
                 table &&
                 tables.has(table)
                     ? { 1: 1 }

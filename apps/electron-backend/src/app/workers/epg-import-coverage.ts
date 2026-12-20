@@ -79,7 +79,7 @@ export const DELETE_DUPLICATE_EPG_PROGRAMMES = `
  * For disjoint windows, only the last window starting before the cached end
  * can overlap it. With no valid end, the listing represents its start alone.
  */
-function overlapsIncomingCoverage(
+export function overlapsIncomingCoverage(
     channelId: string,
     startAt: string,
     endAt: string

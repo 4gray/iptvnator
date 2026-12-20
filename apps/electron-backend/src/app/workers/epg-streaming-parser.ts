@@ -81,6 +81,21 @@ export class StreamingEpgParser {
         this.setupParser();
     }
 
+    // Bound both the number and size of provider-controlled timestamp keys.
+    private readonly timestamps = new Map<string, string>();
+    private readonly fastImport =
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1';
+
+    private timestamp(raw: string): string {
+        if (!this.fastImport || raw.length > 64) return parseXmltvDate(raw);
+        const cached = this.timestamps.get(raw);
+        if (cached !== undefined) return cached;
+        const value = parseXmltvDate(raw);
+        if (this.timestamps.size >= 16384) this.timestamps.clear();
+        this.timestamps.set(raw, value);
+        return value;
+    }
+
     private setupParser(): void {
         this.parser.on('opentag', (tag: SaxesTagPlain) => {
             this.elementStack.push(tag.name);
@@ -106,10 +121,10 @@ export class StreamingEpgParser {
                     const stop =
                         typeof rawStop === 'string' ? rawStop.trim() : '';
                     this.currentProgram = {
-                        start: parseXmltvDate(
+                        start: this.timestamp(
                             (tag.attributes['start'] as string) || ''
                         ),
-                        stop: stop ? parseXmltvDate(stop) || undefined : '',
+                        stop: stop ? this.timestamp(stop) || undefined : '',
                         channel: (tag.attributes['channel'] as string) || '',
                         title: [],
                         desc: [],

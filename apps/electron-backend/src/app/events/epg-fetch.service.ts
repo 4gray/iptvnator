@@ -1,3 +1,4 @@
+import { guideDatabase } from '../database/epg-reader';
 import { epgLogger } from '../util/epg-logger';
 import { epgSourceGeneration, requestEpgSource } from './epg-source-generation';
 import { and, eq, isNotNull } from 'drizzle-orm';
@@ -82,7 +83,7 @@ export async function checkEpgFreshness(
             const generation = epgSourceGeneration(url);
             if (!url?.trim()) continue;
 
-            const result = await db
+            const result = await guideDatabase(db)
                 .select({ updatedAt: schema.epgChannelSources.updatedAt })
                 .from(schema.epgChannelSources)
                 .where(

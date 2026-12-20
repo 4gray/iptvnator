@@ -82,7 +82,7 @@ export function epgStartInstant(column: 'start' | 'p.start'): string {
     );
 }
 
-const CREATE_EPG_START_INSTANT_INDEX = `CREATE INDEX IF NOT EXISTS ${EPG_START_INSTANT_INDEX} ON epg_programs(${epgStartInstant('start')})`;
+export const CREATE_EPG_START_INSTANT_INDEX = `CREATE INDEX IF NOT EXISTS ${EPG_START_INSTANT_INDEX} ON epg_programs(${epgStartInstant('start')})`;
 
 export function hasEpgStartSearchIndex(sqlite: Database): boolean {
     return !!sqlite

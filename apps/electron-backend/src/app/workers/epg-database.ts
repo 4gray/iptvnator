@@ -16,6 +16,13 @@ import {
     MATCH_CACHED_EPG_PROGRAMME_KEYS,
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
 } from './epg-import-coverage';
+import {
+    EXPIRE_BY_ID,
+    REMOVE_OVERLAPS_BY_ID,
+    prepareEpgDelta,
+} from './epg-import-delta';
+import { ensureEpgCache } from './epg-cache-migration';
+import { EpgRevalidation } from './epg-revalidation';
 import { EpgImportStaging } from './epg-import-staging';
 
 function archiveCutoffForRetentionDays(retentionDays: number): number {
@@ -31,6 +38,7 @@ function archiveCutoffForRetentionDays(retentionDays: number): number {
  */
 export class EpgDatabase {
     private readonly db: BetterSqlite3.Database;
+    private readonly catalogPath?: string;
     private readonly knownChannelIds = new Set<string>();
     private readonly insertChannelStmt: BetterSqlite3.Statement;
     private readonly insertChannelSourceStmt: BetterSqlite3.Statement;
@@ -40,8 +48,12 @@ export class EpgDatabase {
     private readonly deleteExpiredChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
 
-    constructor(Database: typeof BetterSqlite3) {
-        this.db = new Database(getIptvnatorDatabasePath());
+    constructor(Database: typeof BetterSqlite3, isolated = false) {
+        const file = getIptvnatorDatabasePath();
+        this.db = new Database(
+            isolated ? ensureEpgCache(Database, file) : file
+        );
+        if (isolated && this.db.name !== file) this.catalogPath = file;
         this.db.pragma('foreign_keys = ON');
         this.db.pragma('journal_mode = WAL');
         this.db.pragma('busy_timeout = 5000');
@@ -140,14 +152,8 @@ export class EpgDatabase {
         sourceUrl: string,
         refreshSource: boolean,
         expireProgrammesSql: string,
-        retentionDays?: number
+        archiveCutoff = refreshSource ? this.cutoff(sourceUrl) : undefined
     ): void {
-        const archiveCutoff = refreshSource
-            ? archiveCutoffForRetentionDays(
-                  retentionDays ??
-                      resolveEpgArchiveRetentionDays(this.db, sourceUrl)
-              )
-            : undefined;
         const applyBatch = (batch: ParsedChannel[]) => {
             if (refreshSource && archiveCutoff !== undefined) {
                 this.db
@@ -225,20 +231,9 @@ export class EpgDatabase {
         sourceUrl: string,
         strict = false
     ): number {
-        return this.writeProgrammeBatch(
-            programs,
-            sourceUrl,
-            strict,
-            this.prepareProgramInsert(this.hasProgramDedupIndex())
+        const insertProgramme = this.prepareProgramInsert(
+            this.hasProgramDedupIndex()
         );
-    }
-
-    private writeProgrammeBatch(
-        programs: ParsedProgram[],
-        sourceUrl: string,
-        strict: boolean,
-        insertProgramme: BetterSqlite3.Statement
-    ): number {
         let insertedCount = 0;
 
         const applyBatch = (batch: ParsedProgram[]) => {
@@ -283,51 +278,100 @@ export class EpgDatabase {
         return insertedCount;
     }
 
-    createImport(sourceUrl: string): EpgImportStaging {
+    private cutoff(sourceUrl: string): number {
+        return archiveCutoffForRetentionDays(
+            resolveEpgArchiveRetentionDays(this.db, sourceUrl, this.catalogPath)
+        );
+    }
+
+    revalidation(sourceUrl: string): EpgRevalidation | undefined {
+        if (!this.catalogPath || !/^https?:/i.test(sourceUrl.trim()))
+            return undefined;
+        return new EpgRevalidation(this.db, sourceUrl, () =>
+            this.cutoff(sourceUrl)
+        );
+    }
+
+    createImport(
+        sourceUrl: string,
+        validation?: EpgRevalidation
+    ): EpgImportStaging {
         let upsertProgramme: BetterSqlite3.Statement;
-        let retentionDays: number | undefined;
+        let version: number | undefined;
+        let delta = false;
+        let cutoff: number;
         return new EpgImportStaging(
             this.db,
-            (channels, clear) =>
+            (channels, clear) => {
+                if (clear) {
+                    // Another cache writer may have committed since the preflight.
+                    delta =
+                        version !== undefined &&
+                        version ===
+                            this.db.pragma('main.data_version', {
+                                simple: true,
+                            });
+                }
                 this.writeChannelBatch(
                     channels,
                     sourceUrl,
                     clear,
-                    DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT,
-                    retentionDays
-                ),
-            (programmes) => {
-                this.writeProgrammeBatch(
-                    programmes,
-                    sourceUrl,
-                    true,
-                    upsertProgramme
+                    delta
+                        ? EXPIRE_BY_ID
+                        : DELETE_EXPIRED_EPG_PROGRAMMES_FOR_IMPORT,
+                    cutoff
                 );
             },
+            (first, last) => {
+                upsertProgramme.run({ sourceUrl, first, last });
+            },
             () => {
-                // Reconcile and remove covered variants before enforcing
-                // uniqueness. Opening a legacy DB leaves its archive intact.
-                this.db
-                    .prepare(MATCH_CACHED_EPG_PROGRAMME_KEYS)
-                    .run({ sourceUrl });
-                this.db.exec(RECONCILE_CACHED_EPG_PROGRAMME_KEYS);
-                this.db
-                    .prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES)
-                    .run({ sourceUrl });
-                if (!this.hasProgramDedupIndex()) {
-                    this.db.prepare(DELETE_DUPLICATE_EPG_PROGRAMMES).run();
-                    this.db.exec(`CREATE UNIQUE INDEX idx_epg_programs_dedup_v2
+                if (delta) {
+                    this.db.prepare(REMOVE_OVERLAPS_BY_ID).run();
+                } else {
+                    // Reconcile and remove covered variants before enforcing
+                    // uniqueness. Opening a legacy DB leaves its archive intact.
+                    this.db
+                        .prepare(MATCH_CACHED_EPG_PROGRAMME_KEYS)
+                        .run({ sourceUrl });
+                    this.db.exec(RECONCILE_CACHED_EPG_PROGRAMME_KEYS);
+                    this.db
+                        .prepare(DELETE_OVERLAPPED_EPG_PROGRAMMES)
+                        .run({ sourceUrl });
+                    if (!this.hasProgramDedupIndex()) {
+                        this.db.prepare(DELETE_DUPLICATE_EPG_PROGRAMMES).run();
+                        this.db
+                            .exec(`CREATE UNIQUE INDEX idx_epg_programs_dedup_v2
                         ON epg_programs(channel_id, start, title, source_url)`);
+                    }
                 }
-                upsertProgramme = this.prepareProgramInsert(true);
+                // Use the rowid range for each batch. The channel index otherwise
+                // makes SQLite revisit the whole guide for every 1,000 rows.
+                upsertProgramme = this.prepareProgramInsert(
+                    true,
+                    `
+                    SELECT channel_id, start, stop, title, description, category,
+                           icon_url, rating, episode_num, @sourceUrl
+                    FROM temp.epg_import_programmes NOT INDEXED
+                    WHERE sequence BETWEEN @first AND @last
+                      AND channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
+                      ${delta ? 'AND sequence NOT IN (SELECT sequence FROM temp.epg_import_unchanged)' : ''}
+                    ORDER BY sequence`
+                );
             },
             // Scanning playlist/catalog payloads can take time on large
             // libraries; resolve the cutoff before the writer lock begins.
             () => {
-                retentionDays = resolveEpgArchiveRetentionDays(
-                    this.db,
-                    sourceUrl
-                );
+                cutoff = validation?.cutoff ?? this.cutoff(sourceUrl);
+                version =
+                    process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1' &&
+                    this.hasProgramDedupIndex()
+                        ? prepareEpgDelta(
+                              this.db,
+                              sourceUrl,
+                              new Date(cutoff * 1000).toISOString()
+                          )
+                        : undefined;
             }
         );
     }
@@ -336,12 +380,12 @@ export class EpgDatabase {
         this.db.close();
     }
 
-    private prepareProgramInsert(upsert: boolean): BetterSqlite3.Statement {
-        return this.db.prepare(
-            upsert
-                ? `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET
+    private prepareProgramInsert(
+        upsert: boolean,
+        values = 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ): BetterSqlite3.Statement {
+        const conflict = upsert
+            ? `ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET
                        stop = COALESCE(NULLIF(excluded.stop, ''), epg_programs.stop),
                        description = excluded.description,
                        category = excluded.category,
@@ -354,9 +398,10 @@ export class EpgDatabase {
                       OR icon_url IS NOT excluded.icon_url
                       OR rating IS NOT excluded.rating
                       OR episode_num IS NOT excluded.episode_num`
-                : `INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        );
+            : '';
+        return this.db
+            .prepare(`INSERT INTO epg_programs (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, source_url)
+            ${values} ${conflict}`);
     }
 
     private hasProgramDedupIndex(): boolean {
@@ -371,85 +416,7 @@ export class EpgDatabase {
     }
 }
 
-export class EpgDatabaseClearOperation {
-    private readonly db: BetterSqlite3.Database;
-
-    constructor(Database: typeof BetterSqlite3) {
-        this.db = new Database(getIptvnatorDatabasePath());
-        this.db.pragma('busy_timeout = 5000');
-    }
-
-    run(): void {
-        this.db.exec('BEGIN');
-        try {
-            this.db.exec('DELETE FROM epg_programs');
-            this.db.exec('DELETE FROM epg_channel_names');
-            this.db.exec('DELETE FROM epg_channel_sources');
-            this.db.exec('DELETE FROM epg_channels');
-            this.db.exec('COMMIT');
-        } catch (error) {
-            this.db.exec('ROLLBACK');
-            throw error;
-        }
-    }
-
-    close(): void {
-        this.db.close();
-    }
-}
-
-export class EpgDatabaseSourceClearOperation {
-    private readonly db: BetterSqlite3.Database;
-    private readonly deleteProgramsForSourceStmt: BetterSqlite3.Statement;
-    private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
-
-    constructor(Database: typeof BetterSqlite3) {
-        this.db = new Database(getIptvnatorDatabasePath());
-        this.db.pragma('foreign_keys = ON');
-        this.db.pragma('busy_timeout = 5000');
-
-        this.deleteProgramsForSourceStmt = this.db.prepare(`
-            DELETE FROM epg_programs WHERE source_url = ?
-        `);
-
-        this.deleteOrphanChannelsForSourceStmt = this.db.prepare(`
-            DELETE FROM epg_channels
-            WHERE source_url = ?
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM epg_programs
-                  WHERE epg_programs.channel_id = epg_channels.id
-              )
-              AND NOT EXISTS (
-                  SELECT 1 FROM epg_channel_sources
-                  WHERE epg_channel_sources.channel_id = epg_channels.id
-              )
-        `);
-    }
-
-    run(sourceUrl: string): void {
-        const normalizedSourceUrl = sourceUrl.trim();
-        if (!normalizedSourceUrl) {
-            return;
-        }
-
-        const clearSource = this.db.transaction((url: string) => {
-            // Capture affected IDs while removed-source provenance still exists.
-            restoreSurvivingChannelMetadata(this.db, url);
-            this.deleteProgramsForSourceStmt.run(url);
-            this.db
-                .prepare('DELETE FROM epg_channel_names WHERE source_url = ?')
-                .run(url);
-            this.db
-                .prepare('DELETE FROM epg_channel_sources WHERE source_url = ?')
-                .run(url);
-            this.deleteOrphanChannelsForSourceStmt.run(url);
-        });
-
-        clearSource(normalizedSourceUrl);
-    }
-
-    close(): void {
-        this.db.close();
-    }
-}
+export {
+    EpgDatabaseClearOperation,
+    EpgDatabaseSourceClearOperation,
+} from './epg-clear';

@@ -8,53 +8,17 @@ import { EpgDatabase } from './epg-database';
 import { EpgImportStaging } from './epg-import-staging';
 import type { ParsedChannel, ParsedProgram } from './epg-streaming-parser';
 
-function createStagingDatabaseMock() {
-    const tables: Record<
-        string,
-        Array<{ sequence: number; payload: string }>
-    > = {
-        epg_import_channels: [],
-        epg_import_programmes: [],
-    };
-    let nextSequence = 1;
+const databases: BetterSqlite3.Database[] = [];
 
-    const db = {
-        pragma: jest.fn(),
-        exec: jest.fn(),
-        prepare: jest.fn((sql: string) => {
-            const insertMatch = /INSERT INTO (\w+)/.exec(sql);
-            if (insertMatch) {
-                const table = insertMatch[1];
-                return {
-                    run: jest.fn((row: string | { payload: string }) => {
-                        tables[table].push({
-                            sequence: nextSequence++,
-                            payload:
-                                typeof row === 'string' ? row : row.payload,
-                        });
-                    }),
-                };
-            }
-            const selectMatch = /FROM (\w+)/.exec(sql);
-            if (selectMatch) {
-                const table = selectMatch[1];
-                return {
-                    all: jest.fn((afterSequence: number, limit: number) =>
-                        tables[table]
-                            .filter((row) => row.sequence > afterSequence)
-                            .slice(0, limit)
-                    ),
-                };
-            }
-            return { run: jest.fn(), all: jest.fn(() => []) };
-        }),
-        transaction: jest.fn((fn: (...args: unknown[]) => void) => {
-            return Object.assign(fn, { immediate: fn });
-        }),
-    };
-
-    return db as unknown as BetterSqlite3.Database;
+function stagingDatabase() {
+    const db = new BetterSqlite3(':memory:');
+    databases.push(db);
+    return db;
 }
+
+afterEach(() => {
+    for (const db of databases.splice(0)) db.close();
+});
 
 function makeProgram(
     index: number,
@@ -161,7 +125,7 @@ describe('EpgImportStaging', () => {
     });
 
     it('commits staged channels and programmes and emits commit progress every 10,000 programmes', () => {
-        const db = createStagingDatabaseMock();
+        const db = stagingDatabase();
         const appliedChannels: Array<{
             count: number;
             clear: boolean;
@@ -173,8 +137,9 @@ describe('EpgImportStaging', () => {
             (rows, clear) => {
                 appliedChannels.push({ count: rows.length, clear });
             },
-            (rows) => {
-                appliedProgramCount += rows.length;
+            (first, last) => {
+                expect(first).toBe(appliedProgramCount + 1);
+                appliedProgramCount = last;
             },
             () => undefined
         );
@@ -190,9 +155,11 @@ describe('EpgImportStaging', () => {
         );
         staging.insertChannels(channels);
 
-        const batch = Array.from({ length: 1000 }, (_, i) => makeProgram(i));
         for (let i = 0; i < 21; i++) {
-            staging.insertPrograms(batch);
+            const batch = Array.from({ length: 1000 }, (_, j) =>
+                makeProgram(i * 1000 + j)
+            );
+            staging.insertPrograms([...batch, batch[0]]);
         }
 
         const heartbeats: number[] = [];
@@ -219,7 +186,7 @@ describe('EpgImportStaging', () => {
     });
 
     it('aborts commit before SQLite publication when cancel hooks reject', () => {
-        const db = createStagingDatabaseMock();
+        const db = stagingDatabase();
         const staging = new EpgImportStaging(
             db,
             () => undefined,
@@ -259,7 +226,7 @@ describe('EpgImportStaging', () => {
     it('clears covered rows after channel metadata and before inserting programmes', () => {
         const phases: string[] = [];
         const staging = new EpgImportStaging(
-            createStagingDatabaseMock(),
+            stagingDatabase(),
             () => phases.push('channels'),
             () => phases.push('programmes'),
             () => phases.push('replacement')
@@ -278,7 +245,7 @@ describe('EpgImportStaging', () => {
         const replace = jest.fn();
         let aborted = false;
         const staging = new EpgImportStaging(
-            createStagingDatabaseMock(),
+            stagingDatabase(),
             () => {
                 aborted = true;
             },

@@ -28,6 +28,9 @@ after a clear.
 Per-account and per-source numbers are estimates (`estimated: true`): `dbstat`
 gives exact bytes per table, and the table total is shared out by row count.
 The UI prefixes those numbers with "about".
+Once XMLTV has moved to its own cache, measurement includes both files and
+both WALs. Guide counts and sizes come from the cache. Compact processes each
+file separately and returns the combined sizes.
 
 Downloads and recordings are added in the renderer from the existing
 `downloadsGetList` / `recordingsGetList` bridge calls, so the main process does

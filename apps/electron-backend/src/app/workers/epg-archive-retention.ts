@@ -41,7 +41,7 @@ function tableExists(db: BetterSqlite3.Database, name: string): boolean {
     return Boolean(
         db
             .prepare(
-                `SELECT 1 FROM sqlite_master
+                `SELECT 1 FROM pragma_table_list
                  WHERE type = 'table' AND name = ?`
             )
             .get(name)
@@ -383,8 +383,18 @@ function m3uArchiveDays(
  */
 export function resolveEpgArchiveRetentionDays(
     db: BetterSqlite3.Database,
-    sourceUrl: string
+    sourceUrl: string,
+    catalogPath?: string
 ): number {
+    if (catalogPath) {
+        db.prepare('ATTACH DATABASE ? AS catalog').run(catalogPath);
+        try {
+            return resolveEpgArchiveRetentionDays(db, sourceUrl);
+        } finally {
+            // BEGIN IMMEDIATE must never take the catalogue's writer lock.
+            db.exec('DETACH DATABASE catalog');
+        }
+    }
     const directory = sourceChannelDirectory(db, sourceUrl);
     if (directory.ids.length === 0) return DEFAULT_EPG_ARCHIVE_RETENTION_DAYS;
 

@@ -2399,19 +2399,38 @@ Routes live in `libs/playlist/m3u/feature-player/src/lib/m3u-workspace.routes.ts
 
 ### XMLTV source lifecycle
 
-The parser worker stages incoming channel and programme batches in
-connection-private, file-backed SQLite temporary tables. It publishes the new
-guide only after the stream and XML parser finish successfully with at least one
-channel. Source replacement, channel provenance/freshness, programmes and FTS
-updates commit in one immediate SQLite transaction. It acquires the writer
-lock after staging and before reading the live cache, so it can wait for
-another writer without using a stale WAL snapshot. An insert failure rolls
-back the entire replacement. A truncated stream, invalid XML, empty feed or
-worker terminated before publication leaves the previous guide available.
-Temporary rows disappear
-when the worker connection closes. Downloads do not hold the live database write lock, and the
-final commit reads bounded batches instead of loading the whole feed into JS
-memory. The existing source isolation and seven-day archive policy still apply.
+On desktop the first XMLTV import moves the guide into a
+[profile-local SQLite file](../../libs/shared/database/README.md#desktop-xmltv-cache).
+The parser worker keeps channels and programmes in file-backed temporary
+tables until the complete stream passes validation and supplies at least one
+channel. It stores programme fields directly in columns and copies batches
+of up to 1,000 rows with `INSERT … SELECT`. It memoizes at most 16,384 short
+timestamps per import and uses the shared date parser for every cache miss.
+For an empty dedicated guide and at least 10,000 staged programmes the
+worker builds the existing secondary programme indexes after insertion,
+inside the same transaction. The unique programme key stays in force.
+
+The cache writer reads the profile's archive settings through a temporary
+catalogue attachment. It detaches the catalogue before publication. On a
+source-aware cache the worker precomputes expired, overlapping and unchanged
+listings. Legacy timestamp spellings, ambiguous ends, an old index or an
+intervening cache commit select the full reconciliation path. All channel
+metadata, aliases, freshness, archive changes and programmes commit in one
+IMMEDIATE transaction on the guide file. Parse failures, cancellation and
+failed writes leave the previous guide visible. Closing the connection
+discards all temporary rows.
+
+An HTTP 200 with a bounded strong ETag records the tag, the digest of the
+final URL, programme counts and the archive cutoff in the publication
+transaction. Conditional GETs still validate every hop. Only a hop with
+the same URL receives `If-None-Match`. A matching 304 updates freshness
+without parsing XML or touching programmes. A different archive boundary
+or overlapping channel ownership requires a full response for archive
+expiry and last-writer reconciliation. A failed or cancelled publication
+retains the previous tag. Clearing a source also clears its tag.
+Source reconciliation uses indexed seeks to enumerate programme owners
+without scanning each listing on the main thread.
+
 Every XMLTV `<display-name>` is stored as a source-scoped channel alias in
 `epg_channel_names`; `epg_channels.display_name` remains the primary name. The
 alias table is created by the normal additive database initialization, and each
@@ -2423,13 +2442,13 @@ UTF-8 decoding retains partial code points across decoded stream chunks. Progres
 counts describe staged rows, not visible rows; success is sent only after commit
 and connection close. An empty feed remains an error. Channel-only feeds keep
 the existing replacement semantics.
-memory. Before publication the worker builds per-channel coverage in file-backed
+Before publication the worker builds per-channel coverage in file-backed
 temporary tables by merging only overlapping or adjacent incoming programmes.
 Uncovered listings remain available, including listings from channels omitted
 by the refresh and feeds with channels but no programmes. An omitted channel's
 snapshot retains its last known name for that source until its cached listings
-expire. It carries no freshness timestamp. The seven-day archive expiry uses
-the cached start in UTC and prunes rows with unparseable starts for the
+expire. It carries no freshness timestamp. Archive expiry uses the source retention window
+(seven days by default) and the cached start in UTC and prunes rows with unparseable starts for the
 refreshed source. Listings are replaced only when they overlap the incoming
 coverage for the same source and channel. Listings present under the same
 deduplication key use the existing metadata upsert, which skips unchanged rows.
@@ -2481,12 +2500,10 @@ raw programme count, while saving and completion report the deduplicated
 staged count. Success is sent only after commit and
 connection close. A feed with no channels remains an error.
 
-Temporary storage grows with the serialized feed (in addition to live database
-and WAL space); its SQLite page cache is capped at 2 MiB, not its disk usage.
-The final publication holds the writer transaction for the complete replacement,
-so other writers can wait up to their busy timeout or fail and retry. The
-database worker waits 60 s, the main process 5 s (see the SQLite concurrency
-rules in `sqlite-db-worker.md`). `epg_programs` has no full-text index:
+Temporary storage grows with the staged data in addition to cache and WAL
+space. The temporary page cache is capped at 2 MiB. During publication
+other guide writers wait, while catalogue writes and guide reads continue.
+`epg_programs` has no full-text index:
 programme search matches substrings with LIKE, and the `epg_programs_fts`
 table earlier releases maintained through triggers was never read, so
 startup drops it. WAL readers

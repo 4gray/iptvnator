@@ -100,6 +100,31 @@ Electron selects a separate database when connected to a source server:
 The main process chooses this profile before opening a database or starting
 its worker. Disconnecting returns to the retained standalone database.
 
+## Desktop XMLTV cache
+
+The Electron parser worker moves the four guide tables to `epg-<id>.db`
+beside the selected profile's `iptvnator.db`. The main database retains
+manual bindings, playlists, history, favorites and settings. Its normal
+startup migrations still run first, including the legacy source backfill.
+A profile without a published cache continues to read its existing guide.
+
+`epg-cache-migration.ts` reserves a random file ID in `app_state` under
+`epg-cache:pending:v1`. A deferred transaction writes only to the new file,
+copying the guide rows, programme IDs, channel ownership and alias metadata
+before building indexes. The file also owns `epg_http_cache` for HTTP
+validators. The version marker commits with the data. The worker
+then switches the key to `epg-cache:v1` and clears the four old tables in
+one short catalogue transaction. Until then the old rows remain authoritative.
+A failed copy rolls back. A failed switch can reuse the completed copy on
+retry. The first move needs room for both files, the new indexes and WAL.
+Freed catalogue pages are reusable and can be reclaimed through Compact.
+
+Keep both database files together when moving a closed desktop profile.
+Playlist backups continue to omit guide data. If the cache file is missing,
+the next import recreates it. The programme reader uses a separate read-only
+connection with the catalogue attached for bindings and access checks. The
+writable catalogue connection never attaches the guide.
+
 ## Upgrade Compatibility And Migrations
 
 Xtream Date added sorting uses a nullable `content.catalog_added` timestamp
