@@ -959,3 +959,102 @@ describe('Recent rail availability projection', () => {
         }
     );
 });
+
+describe('Recently watched live TV removal', () => {
+    const liveItem = (id: number, title: string) =>
+        ({
+            id,
+            title,
+            type: 'live',
+            source: 'xtream',
+            playlist_id: 'p',
+            viewed_at: '2026-12-20',
+        }) as GlobalRecentItem;
+
+    const createComponent = (
+        items: GlobalRecentItem[],
+        remove: jest.Mock = jest.fn().mockResolvedValue(undefined)
+    ) => {
+        const component = Object.create(
+            WorkspaceDashboardRailsComponent.prototype
+        ) as {
+            data: object;
+            notifications: { error: jest.Mock };
+            toRecentCard: (item: GlobalRecentItem) => DashboardRailCard;
+            onRecentLiveActionSelected: (selection: {
+                card: DashboardRailCard;
+                action: { id: string; labelKey: string; icon: string };
+            }) => void;
+        };
+        component.data = {
+            globalRecentLiveItems: () => items,
+            removeGlobalRecentItem: remove,
+            getPlaybackPositionForItem: () => null,
+            getRecentItemLink: () => ['/workspace'],
+            getRecentItemDetailNavigationState: () => undefined,
+        };
+        component.notifications = { error: jest.fn() };
+        return { component, remove };
+    };
+
+    const removeAction = {
+        id: 'remove-from-history',
+        labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
+        icon: 'delete',
+    };
+
+    it('gives live recent cards the remove-from-history menu', () => {
+        const { component } = createComponent([]);
+        const card = component.toRecentCard(liveItem(1, 'Channel A'));
+
+        expect(card.actions?.map((action) => action.id)).toEqual([
+            'remove-from-history',
+        ]);
+    });
+
+    it('removes the channel whose card was picked', async () => {
+        const items = [liveItem(1, 'Channel A'), liveItem(2, 'Channel B')];
+        const { component, remove } = createComponent(items);
+        const card = component.toRecentCard(items[1]);
+
+        component.onRecentLiveActionSelected({ card, action: removeAction });
+
+        expect(remove).toHaveBeenCalledWith(items[1]);
+    });
+
+    it('ignores other actions and cards that are no longer in history', () => {
+        const items = [liveItem(1, 'Channel A')];
+        const { component, remove } = createComponent(items);
+        const card = component.toRecentCard(items[0]);
+
+        component.onRecentLiveActionSelected({
+            card,
+            action: { id: 'resume', labelKey: 'X', icon: 'play_arrow' },
+        });
+        component.onRecentLiveActionSelected({
+            card: component.toRecentCard(liveItem(9, 'Gone')),
+            action: removeAction,
+        });
+
+        expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('tells the user when the removal could not be saved', async () => {
+        const items = [liveItem(1, 'Channel A')];
+        const { component } = createComponent(
+            items,
+            jest.fn().mockRejectedValue(new Error('write failed'))
+        );
+
+        component.onRecentLiveActionSelected({
+            card: component.toRecentCard(items[0]),
+            action: removeAction,
+        });
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(component.notifications.error).toHaveBeenCalledWith(
+            'WORKSPACE.DASHBOARD.ACTION_FAILED'
+        );
+    });
+});
