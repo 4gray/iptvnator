@@ -79,8 +79,8 @@ test.describe('@xtream mini player', () => {
                 .evaluate((v: HTMLVideoElement) => v.paused)
         ).toBe(false);
 
-        await mini.hover();
-        await mini.locator('[data-test-id="mini-player-expand"]').click();
+        // A plain click on the picture leads back, like the button does.
+        await mini.click({ position: { x: 160, y: 90 } });
 
         await page.waitForURL(detailUrl);
         const inline = 'app-portal-inline-player app-web-player-view';

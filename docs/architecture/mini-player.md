@@ -44,8 +44,9 @@ offers itself.
 - A navigation that stays on the same page (query or fragment change).
 - Leaving the workspace shell (the window belongs to the shell).
 
-A profile switch (`iptvnator-profile-switched`) and turning the lab off end
-the session and drop any pending hand-over or resume; it is not restored
+A profile switch (`iptvnator-profile-switched`), the parental lock coming
+back on (`ParentalLockService.active`) and turning the lab off end the
+session and drop any pending hand-over or resume; it is not restored
 when the lab is turned on again. Nothing is restored after a reload.
 
 ## The window
@@ -86,12 +87,17 @@ with nothing.
 
 A detail page starts its title through `resumeFromMiniPlayer(ready, start)`:
 when the user arrives from the window and `ready()` is true (title and
-stored position loaded), `start` runs once. `start` is the page's own Play /
-Continue action, and the window flushes its position before navigating, so
-the page resumes from the second the window reached. Wired today: Xtream
-movie (`VodDetailsPlaybackService`) and Xtream series
-(`SerialDetailsPlaybackService`). Stalker movie and series pages are not
-wired yet: the window leads to their page and keeps playing.
+stored position loaded), `start(playing)` runs once with the stream the
+window plays. The page uses its own play action, and the window flushes its
+position before navigating, so the page resumes from the second the window
+reached. Wired today: Xtream movie (`VodDetailsPlaybackService`, its primary
+Play / Continue) and Xtream series (`resumeEpisodeFromMiniPlayer`: the very
+episode the window plays, the series' Continue only as a fallback). Stalker
+movie and series pages are not wired yet: the window leads to their page and
+keeps playing.
+
+An MPV or VLC session started from any page (`PORTAL_EXTERNAL_PLAYBACK`)
+closes the window too, like a page player's stream does.
 
 ## Bundle
 

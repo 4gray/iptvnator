@@ -16,7 +16,8 @@ import {
     NavigationStart,
     Router,
 } from '@angular/router';
-import { SettingsStore } from '@iptvnator/services';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
     isLabEnabled,
     VideoPlayer,
@@ -59,6 +60,10 @@ export interface MiniPlayerSession extends MiniPlayerOffer {
 export class MiniPlayerService {
     private readonly router = inject(Router);
     private readonly settings = inject(SettingsStore);
+    private readonly parentalLock = inject(ParentalLockService);
+    private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
+        optional: true,
+    });
 
     readonly enabled = computed(() =>
         isLabEnabled(this.settings.labs?.(), 'miniPlayer')
@@ -90,6 +95,16 @@ export class MiniPlayerService {
         // Turning the lab off ends the session; it is not kept for later.
         effect(() => {
             if (!this.enabled()) untracked(() => this.retire());
+        });
+        // So does the parental lock coming back on: the window cannot tell
+        // whether its title is one of the locked ones.
+        effect(() => {
+            if (this.parentalLock.active()) untracked(() => this.retire());
+        });
+        // MPV or VLC started from another page takes playback over.
+        effect(() => {
+            if (this.externalPlayback?.activeSession())
+                untracked(() => this.close());
         });
         // Optional for the partial Router stubs of host specs.
         this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {
@@ -220,18 +235,21 @@ function currentHistoryState(): unknown {
 /**
  * For the page of a movie or a series, in its injection context: when the
  * user comes back from the mini player, `start` runs once `ready` says the
- * page can play (its title and saved position are loaded). `start` is the
- * page's own Play / Continue action, so it resumes from the saved second.
+ * page can play (its title and saved position are loaded). `start` gets the
+ * stream the window is playing, so a series page can pick that very episode;
+ * it then uses the page's own play action, which resumes from the saved
+ * second.
  */
 export function resumeFromMiniPlayer(
     ready: () => boolean,
-    start: () => void
+    start: (playing: ResolvedPortalPlayback | null) => void
 ): void {
     const service = inject(MiniPlayerService);
     effect(() => {
         if (!service.resumePending() || !ready()) return;
         untracked(() => {
-            if (service.consumeResume()) start();
+            if (service.consumeResume())
+                start(service.session()?.playback ?? null);
         });
     });
 }

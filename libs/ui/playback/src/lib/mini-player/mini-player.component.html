@@ -11,7 +11,7 @@
         [style.width.px]="placement.geometry().width"
         [style.height.px]="placement.geometry().height"
         [appFloatingWindowMove]="placement"
-        (pointerdown)="onPointerDown()"
+        (pointerdown)="onPointerDown($event)"
         (click)="onSurfaceClick($event)"
         (keydown.enter)="$event.target === $event.currentTarget && expand()"
     >

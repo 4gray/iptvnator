@@ -95,6 +95,21 @@ describe('createMiniPlayerSource', () => {
         }
     });
 
+    it('forgets the previous stream when the player switches to another', () => {
+        const { service, player, streamUrl, source } = setup();
+        streamUrl.set(playback.streamUrl);
+        TestBed.tick();
+        source.started(playback);
+        source.position(report(41), true);
+
+        // The next channel is still loading when the page is left.
+        streamUrl.set('http://provider.test/live/2.m3u8');
+        TestBed.tick();
+        player.destroy();
+
+        expect(service.pageStreamClosed).toHaveBeenCalledWith(null);
+    });
+
     it('never hands over the mini player itself', () => {
         const { service, player, streamUrl, source } = setup(true);
         streamUrl.set(playback.streamUrl);

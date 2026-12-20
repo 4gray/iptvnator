@@ -44,7 +44,6 @@ import {
     type PlaybackFallbackRequest,
     type SeriesPlaybackEpisodeState,
 } from '@iptvnator/ui/playback';
-import { resumeFromMiniPlayer } from '@iptvnator/ui/playback/mini-player';
 import {
     injectXtreamRecentHistory,
     xtreamPlayedDetail,
@@ -57,6 +56,7 @@ import {
     queueEpisodeChoice,
 } from './serial-details-external-launch';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
+import { resumeEpisodeFromMiniPlayer } from './serial-details-mini-player-resume';
 import {
     SerialDetailsSeasonWatchService,
     type SerialDetailsWatchScope,
@@ -222,13 +222,12 @@ export class SerialDetailsPlaybackService {
             untracked(() => this.playEpisode(episode));
         });
 
-        // Back from the mini player: continue where it was watching.
-        resumeFromMiniPlayer(
-            () =>
-                this.playbackPositionState.loaded() &&
-                !!this.quickStartAction(),
-            () => this.playQuickStartEpisode()
-        );
+        resumeEpisodeFromMiniPlayer({
+            loaded: this.playbackPositionState.loaded,
+            quickStart: this.quickStartAction,
+            episodes: () => this.selectedItem()?.episodes,
+            playEpisode: (episode) => this.playEpisode(episode),
+        });
 
         const unsubscribePositionUpdates =
             this.playbackPositionBridge.onPlaybackPositionUpdate(

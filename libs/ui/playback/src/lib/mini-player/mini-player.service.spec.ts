@@ -7,7 +7,8 @@ import {
     Router,
     type Event as RouterEvent,
 } from '@angular/router';
-import { SettingsStore } from '@iptvnator/services';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
 import {
@@ -35,10 +36,17 @@ describe('MiniPlayerService', () => {
             navigateByUrl: jest.fn(async () => true),
         };
         const labs = signal<unknown>({ miniPlayer: labOn });
+        const locked = signal(false);
+        const external = signal<unknown>(null);
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: router },
                 { provide: SettingsStore, useValue: { labs } },
+                { provide: ParentalLockService, useValue: { active: locked } },
+                {
+                    provide: PORTAL_EXTERNAL_PLAYBACK,
+                    useValue: { activeSession: external },
+                },
             ],
         });
         const service = TestBed.inject(MiniPlayerService);
@@ -51,7 +59,7 @@ describe('MiniPlayerService', () => {
             await Promise.resolve();
             await Promise.resolve();
         };
-        return { service, router, events, labs, leave };
+        return { service, router, events, labs, locked, external, leave };
     }
 
     it('takes the stream of a page that is left while it plays', async () => {
@@ -138,6 +146,23 @@ describe('MiniPlayerService', () => {
         expect(service.session()).toBeNull();
     });
 
+    it('ends when the parental lock returns or MPV/VLC takes over', async () => {
+        const { service, leave, locked, external } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        locked.set(true);
+        TestBed.tick();
+        expect(service.session()).toBeNull();
+
+        locked.set(false);
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()).not.toBeNull();
+        external.set({ id: 'mpv-1' });
+        TestBed.tick();
+        expect(service.session()).toBeNull();
+    });
+
     it('goes back to the page and lets it start the title once', async () => {
         const { service, leave, router } = setup();
         service.pageStreamOpened();
@@ -159,6 +184,10 @@ describe('MiniPlayerService', () => {
         ready.set(true);
         TestBed.tick();
         expect(start).toHaveBeenCalledTimes(1);
+        // The page gets the stream the window plays, to pick that episode.
+        expect(start).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'Film', startTime: 73 })
+        );
         expect(service.resumePending()).toBe(false);
 
         service.pageStreamOpened();

@@ -29,6 +29,9 @@ import {
 } from './mini-player-placement';
 import { MiniPlayerService } from './mini-player.service';
 
+/** Pointer travel, in pixels, up to which a press and release is a click. */
+const CLICK_SLOP_PX = 4;
+
 /**
  * The floating window of the mini player. The workspace shell renders it
  * while `MiniPlayerService.session()` holds a stream.
@@ -73,8 +76,8 @@ export class MiniPlayerComponent {
                 ?.savePlaybackPosition(playlistId, position)
                 .catch(() => undefined),
     });
-    /** A click that ends a drag must not also return to the page. */
-    private dragged = false;
+    /** Where the pointer went down: a click that ends a drag is not a click. */
+    private pressedAt = { x: 0, y: 0 };
 
     constructor() {
         const measure = () =>
@@ -101,10 +104,7 @@ export class MiniPlayerComponent {
         effect(() => {
             const point = this.placement.point();
             const width = this.placement.preferredWidth();
-            if (this.placement.dragging() || this.placement.resizing()) {
-                this.dragged = true;
-                return;
-            }
+            if (this.placement.dragging() || this.placement.resizing()) return;
             untracked(() => writeMiniPlayerPlacement({ point, width }));
         });
         // Another stream in the window starts its own progress.
@@ -132,13 +132,20 @@ export class MiniPlayerComponent {
             );
     }
 
-    onPointerDown(): void {
-        this.dragged = false;
+    onPointerDown(event: PointerEvent): void {
+        this.pressedAt = { x: event.clientX, y: event.clientY };
     }
 
     /** A plain click on the picture goes back to the page. */
     onSurfaceClick(event: MouseEvent): void {
-        if (this.dragged || (event.target as Element).closest('button')) return;
+        const moved =
+            Math.abs(event.clientX - this.pressedAt.x) +
+            Math.abs(event.clientY - this.pressedAt.y);
+        if (
+            moved > CLICK_SLOP_PX ||
+            (event.target as Element).closest('button')
+        )
+            return;
         this.expand();
     }
 

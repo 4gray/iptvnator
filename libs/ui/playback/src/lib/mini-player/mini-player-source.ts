@@ -44,9 +44,19 @@ export function createMiniPlayerSource(
     let playingAt = 0;
     let open = false;
 
+    let url: string | null = null;
+
     effect(() => {
-        const hasStream = Boolean(streamUrl());
+        const next = streamUrl() || null;
+        const hasStream = next !== null;
         untracked(() => {
+            // Another stream in the same player: what the previous one
+            // reported says nothing about this one until it plays.
+            if (next !== url) {
+                url = next;
+                playback = null;
+                playingAt = 0;
+            }
             if (hasStream === open) return;
             open = hasStream;
             if (open) service.pageStreamOpened();
