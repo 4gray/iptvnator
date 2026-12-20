@@ -8,6 +8,7 @@
             appFieldControl
             type="url"
             formControlName="playlistUrl"
+            placeholder="https://provider.example/playlist.m3u8"
         />
     </app-field>
     <div class="xtream-suggestion-slot" aria-live="polite">
@@ -39,7 +40,12 @@
         }
     </div>
     <app-field [label]="'HOME.XTREAM_PLAYLIST.TITLE' | translate">
-        <input appFieldControl type="text" formControlName="playlistName" />
+        <input
+            appFieldControl
+            type="text"
+            formControlName="playlistName"
+            [placeholder]="'HOME.XTREAM_PLAYLIST.TITLE_PLACEHOLDER' | translate"
+        />
     </app-field>
     <details
         class="app-dialog-disclosure"
@@ -60,6 +66,7 @@
                     appFieldControl
                     type="text"
                     formControlName="userAgent"
+                    placeholder="VLC/3.0.20 LibVLC/3.0.20"
                 />
             </app-field>
         </div>

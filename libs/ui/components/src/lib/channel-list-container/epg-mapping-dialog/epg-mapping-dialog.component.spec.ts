@@ -53,6 +53,16 @@ describe('EPG mapping search recovery', () => {
         fixture.detectChanges();
     }
 
+    it('says what the search matches while the query is empty', () => {
+        const input = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLInputElement>('input.app-field__control');
+
+        expect(input?.placeholder).toBe(
+            'EPG_MAPPING_DIALOG.SEARCH_PLACEHOLDER'
+        );
+    });
+
     it.each(['save', 'remove'] as const)(
         'reloads the open channel schedule after a mapping %s',
         fakeAsync((action: 'save' | 'remove') => {

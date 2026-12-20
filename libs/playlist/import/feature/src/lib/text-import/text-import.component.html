@@ -1,5 +1,9 @@
 <form [formGroup]="textForm">
     <app-field [label]="'HOME.TEXT_IMPORT.LABEL' | translate">
-        <textarea appFieldControl formControlName="text"></textarea>
+        <textarea
+            appFieldControl
+            formControlName="text"
+            [placeholder]="'HOME.TEXT_IMPORT.PLACEHOLDER' | translate"
+        ></textarea>
     </app-field>
 </form>

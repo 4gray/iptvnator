@@ -40,6 +40,10 @@ class NameFieldHarness extends ComponentHarness {
         return (await this.host()).getProperty<string>('value');
     }
 
+    async getPlaceholder(): Promise<string | null> {
+        return (await this.host()).getAttribute('placeholder');
+    }
+
     async setValue(value: string): Promise<void> {
         const input = await this.host();
         await input.clear();
@@ -94,6 +98,9 @@ describe('FavoriteFolderDialogs', () => {
         const result = service.create();
         const panel = await dialog();
         const field = await panel.getHarness(NameFieldHarness);
+        expect(await field.getPlaceholder()).toBe(
+            prefix + 'FOLDER_NAME_PLACEHOLDER'
+        );
         const create = await panel.getHarness(
             MatButtonHarness.with({ text: prefix + 'CREATE_CONFIRM' })
         );
