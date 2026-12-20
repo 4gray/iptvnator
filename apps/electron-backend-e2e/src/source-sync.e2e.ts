@@ -34,6 +34,10 @@ import {
     startAndConfirmPlayback,
 } from './playable-stream-fixture';
 
+// Nothing saved is the standby screen ("No favorites yet"); with folders or
+// another tab holding items the live list says "No live TV favorites yet".
+const EMPTY_FAVORITES_HEADING = /^No (live TV )?favorites yet$/;
+
 const frontendUrl = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4307'}`;
 
 test.skip(
@@ -999,8 +1003,7 @@ test('keeps standalone pending favorites out of a server profile with the same s
         await openWorkspaceSection(page, 'Global favorites');
         await expect(
             page.getByRole('heading', {
-                name: 'No live TV favorites yet',
-                exact: true,
+                name: EMPTY_FAVORITES_HEADING,
             })
         ).toBeVisible();
         expect(
