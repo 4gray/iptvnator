@@ -159,10 +159,6 @@
     color: var(--tv-text);
     font-weight: 600;
 }
-.settings-workspace > [role='tabpanel']:focus {
-    outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
-    outline-offset: -5px;
-}
 .phone-modal-backdrop {
     position: fixed;
     top: 0;
