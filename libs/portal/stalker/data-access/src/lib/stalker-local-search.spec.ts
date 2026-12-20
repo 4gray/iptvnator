@@ -131,4 +131,58 @@ describe('searchStalkerCatalogPage', () => {
         expect(dbSearchStalkerCatalog).not.toHaveBeenCalled();
         expect(sendIpcEvent).toHaveBeenCalledTimes(1);
     });
+
+    describe('paging through one search', () => {
+        const localPage = { items: [{ id: '42', name: 'Local' }], total: 230 };
+        const page = (number: number, searchTerm: string) =>
+            searchStalkerCatalogPage(deps, playlist, 'vod', searchTerm, number);
+
+        it('stays with the portal when the copy finishes after page 1', async () => {
+            dbSearchStalkerCatalog.mockResolvedValueOnce(null);
+            await page(1, 'Portal first');
+            dbSearchStalkerCatalog.mockResolvedValue(localPage);
+
+            await page(2, 'Portal first');
+
+            expect(dbSearchStalkerCatalog).toHaveBeenCalledTimes(1);
+            expect(sendIpcEvent).toHaveBeenCalledTimes(2);
+        });
+
+        it('stays with the portal when the experiment is switched on after page 1', async () => {
+            enabled.mockReturnValue(false);
+            await page(1, 'Switched on');
+            enabled.mockReturnValue(true);
+            dbSearchStalkerCatalog.mockResolvedValue(localPage);
+
+            await page(2, 'Switched on');
+
+            expect(dbSearchStalkerCatalog).not.toHaveBeenCalled();
+            expect(sendIpcEvent).toHaveBeenCalledTimes(2);
+        });
+
+        it('fails a later page instead of switching to the portal when the copy goes away', async () => {
+            dbSearchStalkerCatalog.mockResolvedValueOnce(localPage);
+            await page(1, 'Local first');
+            dbSearchStalkerCatalog.mockResolvedValue(null);
+
+            await expect(page(2, 'Local first')).rejects.toThrow(
+                'local catalog copy'
+            );
+            expect(sendIpcEvent).not.toHaveBeenCalled();
+        });
+
+        it('decides again on page 1 and for another search', async () => {
+            dbSearchStalkerCatalog.mockResolvedValueOnce(null);
+            await page(1, 'Decide again');
+            dbSearchStalkerCatalog.mockResolvedValue(localPage);
+
+            await expect(page(2, 'Another search')).resolves.toMatchObject({
+                totalItems: 230,
+            });
+            await expect(page(1, 'Decide again')).resolves.toMatchObject({
+                totalItems: 230,
+            });
+            expect(sendIpcEvent).toHaveBeenCalledTimes(1);
+        });
+    });
 });

@@ -120,6 +120,23 @@ describe('Stalker catalog search against SQLite', () => {
         expect(await search('   ')).toEqual({ items: [], total: 0 });
     });
 
+    it('requires both parts of a word joined by punctuation', async () => {
+        await store({
+            items: [
+                item('1', 'Star-Walk'),
+                item('2', 'Star Harbor'),
+                item('3', 'Evening Walk'),
+                item('4', 'Walk of a Star'),
+            ],
+        });
+
+        expect((await titles('Star-Walk')).sort()).toEqual([
+            'Star-Walk',
+            'Walk of a Star',
+        ]);
+        expect(await titles('star: harbor!')).toEqual(['Star Harbor']);
+    });
+
     it('pages the matches and reports their total', async () => {
         await store();
 

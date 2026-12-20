@@ -28,9 +28,16 @@ const boundedInt = (value: unknown, fallback: number, max: number): number =>
         ? Math.min(value as number, max)
         : fallback;
 
-/** Every word has to occur in the title, in any letter case. */
+/**
+ * Every word has to occur in the title, in any letter case. Punctuation
+ * separates words like a space does: `buildLikePatterns` would otherwise
+ * offer the parts of "Star-Walk" as alternatives and match either of them.
+ */
 function titleCondition(term: string): SQL | null {
-    const words = term.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
+    const words = term
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean)
+        .slice(0, MAX_WORDS);
     if (words.length === 0) {
         return null;
     }
