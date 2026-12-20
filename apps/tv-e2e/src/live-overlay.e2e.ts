@@ -37,7 +37,7 @@ for (const provider of ['xtream', 'stalker', 'm3u'] as const) {
         await categories.focus();
         await expect(categories).toHaveCSS(
             'background-color',
-            'rgb(238, 243, 241)'
+            'rgb(242, 245, 250)'
         );
         await categories.click();
         await expect(drawer.locator('.live-category').first()).toBeVisible();
@@ -150,7 +150,7 @@ test('expanded guide shows supplied days and descriptions, windows rows and keep
                     getComputedStyle(element, '::-webkit-scrollbar-thumb')
                         .backgroundColor
             )
-    ).toBe('rgb(238, 243, 241)');
+    ).toBe('rgb(242, 245, 250)');
     await page.keyboard.press('ArrowDown');
     expect(
         await guide

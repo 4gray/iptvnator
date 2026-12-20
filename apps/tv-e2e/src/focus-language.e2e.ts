@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addSource, nav, start } from './helpers';
 
-const plate = 'rgb(238, 243, 241)';
+const plate = 'rgb(242, 245, 250)';
 
 test('focus is a light plate and selection a fill, never a ring or a bar', async ({
     page,
@@ -63,7 +63,7 @@ test('a focused unselected filter keeps dark text on the plate', async ({
         .first();
     await tab.focus();
     await expect(tab).toHaveCSS('background-color', plate);
-    await expect(tab).toHaveCSS('color', 'rgb(11, 15, 14)');
+    await expect(tab).toHaveCSS('color', 'rgb(11, 16, 24)');
 });
 
 test('rail arrows, disabled ones included, show only in pointer mode', async ({
@@ -86,4 +86,29 @@ test('rail arrows, disabled ones included, show only in pointer mode', async ({
     expect(await opacities()).not.toContain('0');
     await page.keyboard.press('ArrowDown');
     expect(new Set(await opacities())).toEqual(new Set(['0']));
+});
+
+test('text and titles render in the bundled fonts', async ({ page }) => {
+    await start(page);
+    const loaded = await page.evaluate(async () => {
+        const faces = [
+            'Atkinson Hyperlegible Next Variable',
+            'Archivo Variable',
+        ];
+        await Promise.all(
+            faces.map((face) => document.fonts.load(`600 28px "${face}"`))
+        );
+        return faces.map((face) =>
+            Array.from(document.fonts).some(
+                (font) =>
+                    font.family.replace(/["']/g, '') === face &&
+                    font.status === 'loaded'
+            )
+        );
+    });
+    expect(loaded).toEqual([true, true]);
+    await expect(page.locator('body')).toHaveCSS(
+        'font-family',
+        /Atkinson Hyperlegible Next Variable/
+    );
 });
