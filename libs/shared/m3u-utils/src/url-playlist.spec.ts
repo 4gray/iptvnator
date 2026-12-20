@@ -127,6 +127,7 @@ describe('channel catch-up overrides', () => {
         'catchup-days=0',
         'tvg-logo= catchup-days="0"',
         'tvg-logo= x:custom="One, Two" catchup-days="0"',
+        'group-title= "News=Live, World" catchup-days="0"',
         'x.custom="One, Two" catchup-days="0"',
         'group-title=Kid\'s catchup-days="0",Kid\'s TV',
         "timeshift='0'",
@@ -176,14 +177,21 @@ describe('channel catch-up overrides', () => {
         );
     });
 
-    it('preserves the equals sign in an unquoted channel template', () => {
-        const channel = importChannel(
-            'catchup=append catchup-source=from={utc}'
-        );
-        expect(
-            resolveM3uCatchupUrl({ ...channel, url: url + '?' }, program, now)
-        ).toBe(`${url}?from=1775808000`);
-    });
+    it.each(['from={utc}', ' "from={utc}"', " 'from={utc}'"])(
+        'preserves the equals sign in catchup-source=%s',
+        (source) => {
+            const channel = importChannel(
+                `catchup=append catchup-source=${source}`
+            );
+            expect(
+                resolveM3uCatchupUrl(
+                    { ...channel, url: url + '?' },
+                    program,
+                    now
+                )
+            ).toBe(`${url}?from=1775808000`);
+        }
+    );
 
     it('allows spaces before an unquoted query with an equals sign', () => {
         const channel = importChannel('catchup-source= ?from={utc}');
