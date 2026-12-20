@@ -1064,7 +1064,9 @@ all TV sources. The hero stays in place and the rails scroll under it in their
 own scroller (`.home-rows`), a focused card bringing its rail to the top. The
 hero switches 200ms after focus rests on a card, but moving to another title
 retires a pending opening or retry at once (`use-home-focus.ts`); Up from a
-rail reaches the hero's own actions for that title. Without a focused card the
+rail reaches the hero's own actions for that title, and focus leaving the
+rails ends the wait at once. Navigation origins save and restore the scroll of
+`.home-rows` on Home (`pageScroller`), `main` elsewhere. Without a focused card the
 newest unfinished title is featured. Its saved-title and favorite-channel rails also combine sources, and
 cards and the featured title show the source name. Each saved-title rail previews
 the twelve most recently saved entries; favorite channels remain capped at eight.

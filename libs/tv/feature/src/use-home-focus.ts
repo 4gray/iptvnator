@@ -48,12 +48,26 @@ export function useHomeFocus(feature: {
             aimed = id;
             clearTimeout(timer);
             latest.current.leave();
-            timer = setTimeout(() => latest.current.select(id), 200);
+            timer = setTimeout(() => {
+                timer = undefined;
+                latest.current.select(id);
+            }, 200);
+        };
+        // Focus leaving the rows (Up to the hero) ends the wait: the hero's
+        // actions must act on the card just left, not on the title before it.
+        const left = (event: FocusEvent) => {
+            const next = event.relatedTarget as Node | null;
+            if (!timer || (next && root.contains(next))) return;
+            clearTimeout(timer);
+            timer = undefined;
+            if (aimed) latest.current.select(aimed);
         };
         root.addEventListener('focus', focused, true);
+        root.addEventListener('blur', left, true);
         return () => {
             clearTimeout(timer);
             root.removeEventListener('focus', focused, true);
+            root.removeEventListener('blur', left, true);
         };
     }, []);
     return rows;
