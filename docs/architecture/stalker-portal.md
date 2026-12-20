@@ -1705,7 +1705,8 @@ library features over a whole catalog instead of one server page.
   and of the title search in the second-stream picker
   (`StalkerSecondStreamService`). A blank term is the portal's own listing
   and always goes to the portal. With the setting on it asks `DB_SEARCH_STALKER_CATALOG`
-  first: every word of the term has to occur in the title (punctuation
+  first: every word of the term has to occur in the title or, as in the
+  portal's own search, the original title `o_name` (punctuation
   separates words like a space), in any letter case, newest first, 100
   titles per page with the full match count. The copy
   answers for a content type only once one full pass has ended
