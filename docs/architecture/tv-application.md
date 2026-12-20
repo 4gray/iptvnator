@@ -1289,6 +1289,13 @@ progress, red only for live. Styles use these tokens instead of literal sizes. W
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
+The main menu is a 120px icon rail (`--tv-rail`), and the page starts right
+after it. While focus is in the rail its labels and a scrim appear over the
+page; with a pointer they appear only while the cursor is over the rail. The
+rail's box never widens and only the icon buttons take the pointer: a label
+and its plate are drawn by the button's `::before` and never cover a control
+underneath. Nothing but opacity animates.
+
 `apps/tv/src/focus.css` loads last and owns the three state signals. None of
 them is a line: no focus ring and no side or bottom bar.
 
