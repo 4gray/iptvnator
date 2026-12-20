@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "このプレイリストホストを信頼できる場合のみ続行してください。IPTVnator はこのホストの無効な TLS 証明書を許可しますが、他のホストには引き続き有効な証明書が必要です。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "m3u(8)プレイリストをテキストとして挿入"
+            "LABEL": "m3u(8)プレイリストをテキストとして挿入",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,チャンネル名\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "読み込むコンテンツ",
             "CONTENT_TO_LOAD_HINT": "選択した種類のみをインポート・更新します。すべての選択を解除するとカタログの読み込みを停止します。保存済みの項目とダウンロードは保持されます。",
             "TITLE": "ソースのタイトル",
+            "TITLE_PLACEHOLDER": "例: 自宅のテレビ",
             "SERVER_URL": "サーバーURL",
             "USERNAME": "ユーザー名",
             "PASSWORD": "パスワード",
@@ -1565,6 +1567,7 @@
         "TITLE": "EPGチャンネルの割り当て",
         "SUBTITLE": "「{{channelName}}」のEPGチャンネルを手動で選択します",
         "SEARCH_LABEL": "EPGチャンネルを検索",
+        "SEARCH_PLACEHOLDER": "チャンネル名または ID",
         "CURRENT_MAPPING": "現在の割り当て",
         "NO_MAPPING": "EPGの割り当てはありません",
         "SAVE": "割り当てを保存",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "フォルダーを削除",
             "DELETE_CONFIRMATION": "チャンネルはフォルダーに入っていない状態でお気に入りに残ります。",
             "FOLDER_NAME": "フォルダー名",
+            "FOLDER_NAME_PLACEHOLDER": "例: スポーツ",
             "DESTINATION": "移動先のフォルダー",
             "SELECTED_CHANNELS": "選択したチャンネル数：{{count}}",
             "NAME_REQUIRED": "フォルダー名を入力してください。",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "このリストのタイトル: {{count}}。お気に入りと他のリストにはそのまま残ります。",
             "DELETE_EMPTY_CONFIRMATION": "このリストは空です。",
             "LIST_NAME": "リスト名",
+            "LIST_NAME_PLACEHOLDER": "例: 週末の映画",
             "NAME_REQUIRED": "リスト名を入力してください。",
             "NAME_DUPLICATE": "同じ名前のリストがすでにあります。",
             "NAME_TOO_LONG": "リスト名は100文字以内で入力してください。",

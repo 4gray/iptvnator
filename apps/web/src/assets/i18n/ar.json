@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "تابع فقط إذا كنت تثق بمضيف قائمة التشغيل هذا. سيسمح IPTVnator بالشهادات غير الصالحة لهذا المضيف، بينما ستظل المضيفات الأخرى تتطلب شهادات صالحة."
         },
         "TEXT_IMPORT": {
-            "LABEL": "إدراج قائمة تشغيل M3U(8) كنص"
+            "LABEL": "إدراج قائمة تشغيل M3U(8) كنص",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,اسم القناة\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "المحتوى المطلوب تحميله",
             "CONTENT_TO_LOAD_HINT": "يتم استيراد الأنواع المحددة وتحديثها فقط. ألغِ تحديد الكل لإيقاف تحميل الفهارس؛ يتم الاحتفاظ بالعناصر المحفوظة والتنزيلات.",
             "TITLE": "عنوان المصدر",
+            "TITLE_PLACEHOLDER": "مثلًا، تلفاز المنزل",
             "SERVER_URL": "رابط الخادم",
             "USERNAME": "اسم المستخدم",
             "PASSWORD": "كلمة المرور",
@@ -1565,6 +1567,7 @@
         "TITLE": "ربط قناة دليل البرامج (EPG)",
         "SUBTITLE": "اختر يدويًا قناة دليل البرامج لـ \"{{channelName}}\"",
         "SEARCH_LABEL": "البحث في قنوات دليل البرامج",
+        "SEARCH_PLACEHOLDER": "اسم القناة أو المعرّف",
         "CURRENT_MAPPING": "الربط الحالي",
         "NO_MAPPING": "لم يتم تعيين ربط لدليل البرامج",
         "SAVE": "حفظ الربط",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "حذف المجلد",
             "DELETE_CONFIRMATION": "ستبقى قنواته في المفضلة بلا مجلد.",
             "FOLDER_NAME": "اسم المجلد",
+            "FOLDER_NAME_PLACEHOLDER": "مثلًا، رياضة",
             "DESTINATION": "المجلد الوجهة",
             "SELECTED_CHANNELS": "القنوات المحددة: {{count}}",
             "NAME_REQUIRED": "أدخل اسمًا للمجلد.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "العناوين في هذه القائمة: {{count}}. ستبقى في المفضلة وفي قوائمك الأخرى.",
             "DELETE_EMPTY_CONFIRMATION": "هذه القائمة فارغة.",
             "LIST_NAME": "اسم القائمة",
+            "LIST_NAME_PLACEHOLDER": "مثلًا، أفلام نهاية الأسبوع",
             "NAME_REQUIRED": "أدخل اسمًا للقائمة.",
             "NAME_DUPLICATE": "توجد قائمة بهذا الاسم بالفعل.",
             "NAME_TOO_LONG": "يمكن أن يتكون اسم القائمة من 100 حرف كحد أقصى.",

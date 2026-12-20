@@ -33,6 +33,7 @@
             appFieldControl
             type="text"
             autocomplete="off"
+            [placeholder]="'EPG_MAPPING_DIALOG.SEARCH_PLACEHOLDER' | translate"
             [ngModel]="searchTerm()"
             (ngModelChange)="onSearchInput($event)"
         />

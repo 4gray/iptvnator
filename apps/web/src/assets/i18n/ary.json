@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "كمل غير إلا كنتي كتوثق فهاد مضيف قائمة التشغيل. IPTVnator غادي يسمح بشهادات TLS ما صالحةش لهد المضيف، ولكن باقي المضيفين خاصهم شهادات صالحة."
         },
         "TEXT_IMPORT": {
-            "LABEL": "دخل قائمة تشغيل m3u(8) على شكل نص"
+            "LABEL": "دخل قائمة تشغيل m3u(8) على شكل نص",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,سمية القناة\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "المحتوى اللي يتحمّل",
             "CONTENT_TO_LOAD_HINT": "غير الأنواع اللي مختار كيتحمّلو وكيتحدّثو. حيّد الاختيار من الكل باش توقف تحميل اللوائح؛ العناصر المحفوظة والتنزيلات كيبقاو.",
             "TITLE": "عنوان المصدر",
+            "TITLE_PLACEHOLDER": "بحال، تلفزة الدار",
             "SERVER_URL": "رابط الخادم",
             "USERNAME": "اسم المستخدم",
             "PASSWORD": "كلمة المرور",
@@ -1565,6 +1567,7 @@
         "TITLE": "ربط قناة ديال EPG",
         "SUBTITLE": "اختار يدويا قناة EPG لـ \"{{channelName}}\"",
         "SEARCH_LABEL": "قلب على قنوات EPG",
+        "SEARCH_PLACEHOLDER": "سمية القناة ولا المعرّف",
         "CURRENT_MAPPING": "الربط الحالي",
         "NO_MAPPING": "ما كاين حتى ربط ديال EPG",
         "SAVE": "سجل الربط",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "مسح المجلد",
             "DELETE_CONFIRMATION": "القنوات ديالو غاتبقى فالمفضلة بلا مجلد.",
             "FOLDER_NAME": "سمية المجلد",
+            "FOLDER_NAME_PLACEHOLDER": "بحال، الرياضة",
             "DESTINATION": "المجلد اللي غادي تنقل ليه",
             "SELECTED_CHANNELS": "عدد القنوات اللي تختارو: {{count}}",
             "NAME_REQUIRED": "كتب سمية المجلد.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "العناوين فهاد الليستة: {{count}}. غادي يبقاو فالمفضلة وفالليستات الأخرين.",
             "DELETE_EMPTY_CONFIRMATION": "هاد الليستة خاوية.",
             "LIST_NAME": "سمية الليستة",
+            "LIST_NAME_PLACEHOLDER": "بحال، أفلام الويكاند",
             "NAME_REQUIRED": "دخّل سمية الليستة.",
             "NAME_DUPLICATE": "كاينة ليستة بهاد السمية.",
             "NAME_TOO_LONG": "سمية الليستة ماتفوتش 100 حرف.",

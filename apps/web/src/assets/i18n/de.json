@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Fahre nur fort, wenn du diesem Wiedergabelisten-Host vertraust. IPTVnator erlaubt ungültige TLS-Zertifikate für diesen Host, für andere Hosts sind weiterhin gültige Zertifikate erforderlich."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Füge m3u(8)-Wiedergabeliste hier als Text ein"
+            "LABEL": "Füge m3u(8)-Wiedergabeliste hier als Text ein",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Sendername\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Zu ladende Inhalte",
             "CONTENT_TO_LOAD_HINT": "Nur ausgewählte Typen werden importiert und aktualisiert. Ohne Auswahl werden keine Kataloge geladen; gespeicherte Einträge und Downloads bleiben erhalten.",
             "TITLE": "Titel der Quelle",
+            "TITLE_PLACEHOLDER": "Zum Beispiel: Heim-TV",
             "SERVER_URL": "Server URL",
             "USERNAME": "Nutzername",
             "PASSWORD": "Passwort",
@@ -1565,6 +1567,7 @@
         "TITLE": "EPG-Kanal zuordnen",
         "SUBTITLE": "EPG-Kanal für \"{{channelName}}\" manuell auswählen",
         "SEARCH_LABEL": "EPG-Kanäle durchsuchen",
+        "SEARCH_PLACEHOLDER": "Sendername oder ID",
         "CURRENT_MAPPING": "Aktuelle Zuordnung",
         "NO_MAPPING": "Keine EPG-Zuordnung festgelegt",
         "SAVE": "Zuordnung speichern",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Ordner löschen",
             "DELETE_CONFIRMATION": "Die Sender bleiben ohne Ordner in den Favoriten.",
             "FOLDER_NAME": "Ordnername",
+            "FOLDER_NAME_PLACEHOLDER": "Zum Beispiel: Sport",
             "DESTINATION": "Zielordner",
             "SELECTED_CHANNELS": "Ausgewählte Sender: {{count}}",
             "NAME_REQUIRED": "Gib einen Ordnernamen ein.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "Titel in dieser Liste: {{count}}. Sie bleiben in den Favoriten und in deinen anderen Listen.",
             "DELETE_EMPTY_CONFIRMATION": "Diese Liste ist leer.",
             "LIST_NAME": "Listenname",
+            "LIST_NAME_PLACEHOLDER": "Zum Beispiel: Filme fürs Wochenende",
             "NAME_REQUIRED": "Gib einen Listennamen ein.",
             "NAME_DUPLICATE": "Eine Liste mit diesem Namen gibt es bereits.",
             "NAME_TOO_LONG": "Ein Listenname darf höchstens 100 Zeichen lang sein.",

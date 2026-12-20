@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "이 플레이리스트 호스트를 신뢰하는 경우에만 계속하세요. IPTVnator는 이 호스트의 유효하지 않은 TLS 인증서를 허용하지만, 다른 호스트에는 계속 유효한 인증서가 필요합니다."
         },
         "TEXT_IMPORT": {
-            "LABEL": "m3u(8) 재생목록을 텍스트로 붙여넣기"
+            "LABEL": "m3u(8) 재생목록을 텍스트로 붙여넣기",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,채널 이름\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "불러올 콘텐츠",
             "CONTENT_TO_LOAD_HINT": "선택한 유형만 가져오고 새로 고칩니다. 모두 선택 해제하면 목록 불러오기가 중지되며 저장된 항목과 다운로드는 유지됩니다.",
             "TITLE": "소스 제목",
+            "TITLE_PLACEHOLDER": "예: 우리 집 TV",
             "SERVER_URL": "서버 URL",
             "USERNAME": "사용자 이름",
             "PASSWORD": "비밀번호",
@@ -1565,6 +1567,7 @@
         "TITLE": "EPG 채널 매핑",
         "SUBTITLE": "\"{{channelName}}\"의 EPG 채널을 직접 선택하세요",
         "SEARCH_LABEL": "EPG 채널 검색",
+        "SEARCH_PLACEHOLDER": "채널 이름 또는 ID",
         "CURRENT_MAPPING": "현재 매핑",
         "NO_MAPPING": "설정된 EPG 매핑 없음",
         "SAVE": "매핑 저장",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "폴더 삭제",
             "DELETE_CONFIRMATION": "이 폴더의 채널은 폴더 없이 즐겨찾기에 남습니다.",
             "FOLDER_NAME": "폴더 이름",
+            "FOLDER_NAME_PLACEHOLDER": "예: 스포츠",
             "DESTINATION": "대상 폴더",
             "SELECTED_CHANNELS": "선택한 채널: {{count}}개",
             "NAME_REQUIRED": "폴더 이름을 입력하세요.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "이 목록의 작품: {{count}}개. 즐겨찾기와 다른 목록에는 그대로 남습니다.",
             "DELETE_EMPTY_CONFIRMATION": "이 목록은 비어 있습니다.",
             "LIST_NAME": "목록 이름",
+            "LIST_NAME_PLACEHOLDER": "예: 주말 영화",
             "NAME_REQUIRED": "목록 이름을 입력하세요.",
             "NAME_DUPLICATE": "같은 이름의 목록이 이미 있습니다.",
             "NAME_TOO_LONG": "목록 이름은 최대 100자까지 입력할 수 있습니다.",

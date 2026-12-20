@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "仅在您信任此播放列表主机时继续。IPTVnator 将允许此主机使用无效 TLS 证书，但其他主机仍需要有效证书。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "从文本导入播放列表(m3u, m3u8)"
+            "LABEL": "从文本导入播放列表(m3u, m3u8)",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,频道名称\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "要加载的内容",
             "CONTENT_TO_LOAD_HINT": "仅导入和刷新选中的类型。取消全部选择可暂停目录加载；已保存的项目和下载文件会保留。",
             "TITLE": "源标题",
+            "TITLE_PLACEHOLDER": "例如：家庭电视",
             "SERVER_URL": "服务器 URL",
             "USERNAME": "用户名",
             "PASSWORD": "密码",
@@ -1565,6 +1567,7 @@
         "TITLE": "映射 EPG 频道",
         "SUBTITLE": "为“{{channelName}}”手动选择 EPG 频道",
         "SEARCH_LABEL": "搜索 EPG 频道",
+        "SEARCH_PLACEHOLDER": "频道名称或 ID",
         "CURRENT_MAPPING": "当前映射",
         "NO_MAPPING": "未设置 EPG 映射",
         "SAVE": "保存映射",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "删除文件夹",
             "DELETE_CONFIRMATION": "其中的频道仍会保留在收藏中，并归为无文件夹。",
             "FOLDER_NAME": "文件夹名称",
+            "FOLDER_NAME_PLACEHOLDER": "例如：体育",
             "DESTINATION": "目标文件夹",
             "SELECTED_CHANNELS": "已选频道：{{count}}",
             "NAME_REQUIRED": "请输入文件夹名称。",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "此列表中的作品：{{count}}。它们会保留在收藏和其他列表中。",
             "DELETE_EMPTY_CONFIRMATION": "此列表为空。",
             "LIST_NAME": "列表名称",
+            "LIST_NAME_PLACEHOLDER": "例如：周末电影",
             "NAME_REQUIRED": "请输入列表名称。",
             "NAME_DUPLICATE": "已存在同名列表。",
             "NAME_TOO_LONG": "列表名称最多 100 个字符。",

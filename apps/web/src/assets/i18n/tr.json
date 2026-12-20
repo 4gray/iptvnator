@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Yalnızca bu oynatma listesi ana bilgisayarına güveniyorsanız devam edin. IPTVnator bu ana bilgisayar için geçersiz TLS sertifikalarına izin verir, ancak diğer ana bilgisayarlar için geçerli sertifika gerekmeye devam eder."
         },
         "TEXT_IMPORT": {
-            "LABEL": "m3u(8) oynatma listesini metin olarak girin"
+            "LABEL": "m3u(8) oynatma listesini metin olarak girin",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Kanal adı\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Yüklenecek içerik",
             "CONTENT_TO_LOAD_HINT": "Yalnızca seçili türler içe aktarılır ve yenilenir. Katalog yüklemeyi durdurmak için tüm seçimleri kaldırın; kayıtlı öğeler ve indirmeler korunur.",
             "TITLE": "Kaynak başlığı",
+            "TITLE_PLACEHOLDER": "Örneğin, Ev TV'si",
             "SERVER_URL": "Sunucu URL'si",
             "USERNAME": "Kullanıcı Adı",
             "PASSWORD": "Parola",
@@ -1565,6 +1567,7 @@
         "TITLE": "EPG kanalı eşle",
         "SUBTITLE": "\"{{channelName}}\" için EPG kanalını elle seçin",
         "SEARCH_LABEL": "EPG kanallarında ara",
+        "SEARCH_PLACEHOLDER": "Kanal adı veya kimliği",
         "CURRENT_MAPPING": "Geçerli eşleme",
         "NO_MAPPING": "EPG eşlemesi ayarlanmadı",
         "SAVE": "Eşlemeyi kaydet",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Klasörü sil",
             "DELETE_CONFIRMATION": "Kanalları favorilerde klasörsüz kalacak.",
             "FOLDER_NAME": "Klasör adı",
+            "FOLDER_NAME_PLACEHOLDER": "Örneğin, Spor",
             "DESTINATION": "Hedef klasör",
             "SELECTED_CHANNELS": "Seçili kanallar: {{count}}",
             "NAME_REQUIRED": "Bir klasör adı girin.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "Bu listedeki başlıklar: {{count}}. Favorilerde ve diğer listelerinizde kalırlar.",
             "DELETE_EMPTY_CONFIRMATION": "Bu liste boş.",
             "LIST_NAME": "Liste adı",
+            "LIST_NAME_PLACEHOLDER": "Örneğin, Hafta sonu filmleri",
             "NAME_REQUIRED": "Bir liste adı girin.",
             "NAME_DUPLICATE": "Bu adda bir liste zaten var.",
             "NAME_TOO_LONG": "Liste adı en fazla 100 karakter olabilir.",

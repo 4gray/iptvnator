@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Only continue if you trust this playlist host. IPTVnator will allow invalid TLS certificates for this host, but other hosts still require valid certificates."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Insert m3u(8) playlist as text"
+            "LABEL": "Insert m3u(8) playlist as text",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Channel name\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Content to load",
             "CONTENT_TO_LOAD_HINT": "Only selected types are imported and refreshed. Select none to pause catalog loading; saved items and downloads are kept.",
             "TITLE": "Source title",
+            "TITLE_PLACEHOLDER": "For example, Home TV",
             "SERVER_URL": "Server URL",
             "USERNAME": "Username",
             "PASSWORD": "Password",
@@ -1565,6 +1567,7 @@
         "TITLE": "Map EPG channel",
         "SUBTITLE": "Manually select an EPG channel for \"{{channelName}}\"",
         "SEARCH_LABEL": "Search EPG channels",
+        "SEARCH_PLACEHOLDER": "Channel name or ID",
         "CURRENT_MAPPING": "Current mapping",
         "NO_MAPPING": "No EPG mapping set",
         "SAVE": "Save mapping",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Delete folder",
             "DELETE_CONFIRMATION": "Its channels will stay in Favorites without a folder.",
             "FOLDER_NAME": "Folder name",
+            "FOLDER_NAME_PLACEHOLDER": "For example, Sports",
             "DESTINATION": "Destination folder",
             "SELECTED_CHANNELS": "Selected channels: {{count}}",
             "NAME_REQUIRED": "Enter a folder name.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "Titles in this list: {{count}}. They stay in favorites and in your other lists.",
             "DELETE_EMPTY_CONFIRMATION": "This list is empty.",
             "LIST_NAME": "List name",
+            "LIST_NAME_PLACEHOLDER": "For example, Weekend movies",
             "NAME_REQUIRED": "Enter a list name.",
             "NAME_DUPLICATE": "A list with this name already exists.",
             "NAME_TOO_LONG": "A list name can be at most 100 characters.",

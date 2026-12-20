@@ -77,6 +77,10 @@
                     type="text"
                     name="favoriteFolderName"
                     required
+                    [placeholder]="
+                        'WORKSPACE.FAVORITE_FOLDERS.FOLDER_NAME_PLACEHOLDER'
+                            | translate
+                    "
                     [formControl]="name"
                     [errorStateMatcher]="errorMatcher"
                     [readonly]="pending()"

@@ -42,6 +42,14 @@ describe('TextImportComponent', () => {
         ).toContain('HOME.TEXT_IMPORT.LABEL');
     });
 
+    it('shows a sample playlist while the textarea is empty', () => {
+        const textarea = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLTextAreaElement>('textarea.app-field__control');
+
+        expect(textarea?.placeholder).toBe('HOME.TEXT_IMPORT.PLACEHOLDER');
+    });
+
     it('clears the text import form', () => {
         component.textForm.setValue({
             text: '#EXTM3U',

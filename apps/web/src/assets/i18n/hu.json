@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Csak akkor folytassa, ha megbízik a lejátszási lista kiszolgálójában. Az IPTVnator ennél a kiszolgálónál engedélyezi az érvénytelen TLS-tanúsítványokat, más kiszolgálóknál azonban továbbra is érvényes tanúsítványt követel meg."
         },
         "TEXT_IMPORT": {
-            "LABEL": "M3U/M3U8-lejátszási lista beillesztése szövegként"
+            "LABEL": "M3U/M3U8-lejátszási lista beillesztése szövegként",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Csatorna neve\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Betöltendő tartalom",
             "CONTENT_TO_LOAD_HINT": "Az alkalmazás csak a kijelölt tartalomtípusokat importálja és frissíti. Ha egyiket sem jelöli ki, a katalógusok betöltése szünetel; a mentett elemek és a letöltések megmaradnak.",
             "TITLE": "Forrás címe",
+            "TITLE_PLACEHOLDER": "Például: Otthoni TV",
             "SERVER_URL": "Kiszolgáló URL-címe",
             "USERNAME": "Felhasználónév",
             "PASSWORD": "Jelszó",
@@ -1565,6 +1567,7 @@
         "TITLE": "EPG-csatorna hozzárendelése",
         "SUBTITLE": "Válassza ki a „{{channelName}}” csatornához tartozó EPG-csatornát.",
         "SEARCH_LABEL": "Keresés az EPG-csatornák között",
+        "SEARCH_PLACEHOLDER": "Csatorna neve vagy azonosítója",
         "CURRENT_MAPPING": "Jelenlegi műsorújság-hozzárendelés",
         "NO_MAPPING": "Nincs beállított EPG-hozzárendelés",
         "SAVE": "Hozzárendelés mentése",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Mappa törlése",
             "DELETE_CONFIRMATION": "A mappa csatornái megmaradnak a kedvencek között, de már nem tartoznak mappához.",
             "FOLDER_NAME": "Mappa neve",
+            "FOLDER_NAME_PLACEHOLDER": "Például: Sport",
             "DESTINATION": "Célmappa",
             "SELECTED_CHANNELS": "Kijelölt csatornák: {{count}}",
             "NAME_REQUIRED": "Adja meg a mappa nevét.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "A listában szereplő tartalmak száma: {{count}}. A tartalmak megmaradnak a kedvencek között és a többi listában is.",
             "DELETE_EMPTY_CONFIRMATION": "Ez a lista üres.",
             "LIST_NAME": "Lista neve",
+            "LIST_NAME_PLACEHOLDER": "Például: Hétvégi filmek",
             "NAME_REQUIRED": "Adja meg a lista nevét.",
             "NAME_DUPLICATE": "Már létezik ilyen nevű lista.",
             "NAME_TOO_LONG": "A lista neve legfeljebb 100 karakterből állhat.",

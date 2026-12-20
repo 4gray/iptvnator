@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Kontynuuj tylko wtedy, gdy ufasz temu hostowi listy odtwarzania. IPTVnator dopuści nieprawidłowe certyfikaty TLS dla tego hosta, ale inne hosty nadal będą wymagały prawidłowych certyfikatów."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Wklej listę odtwarzania m3u(8) jako tekst"
+            "LABEL": "Wklej listę odtwarzania m3u(8) jako tekst",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Nazwa kanału\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Treści do wczytania",
             "CONTENT_TO_LOAD_HINT": "Importowane i odświeżane są tylko wybrane typy. Odznacz wszystkie, aby zatrzymać wczytywanie katalogów; zapisane elementy i pobrane pliki zostaną zachowane.",
             "TITLE": "Tytuł źródła",
+            "TITLE_PLACEHOLDER": "Na przykład: Domowa TV",
             "SERVER_URL": "URL serwera",
             "USERNAME": "Nazwa użytkownika",
             "PASSWORD": "Hasło",
@@ -1565,6 +1567,7 @@
         "TITLE": "Przypisz kanał EPG",
         "SUBTITLE": "Ręcznie wybierz kanał EPG dla \"{{channelName}}\"",
         "SEARCH_LABEL": "Szukaj kanałów EPG",
+        "SEARCH_PLACEHOLDER": "Nazwa lub ID kanału",
         "CURRENT_MAPPING": "Bieżące przypisanie",
         "NO_MAPPING": "Brak przypisania EPG",
         "SAVE": "Zapisz przypisanie",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Usuń folder",
             "DELETE_CONFIRMATION": "Jego kanały pozostaną w ulubionych bez folderu.",
             "FOLDER_NAME": "Nazwa folderu",
+            "FOLDER_NAME_PLACEHOLDER": "Na przykład: Sport",
             "DESTINATION": "Folder docelowy",
             "SELECTED_CHANNELS": "Wybrane kanały: {{count}}",
             "NAME_REQUIRED": "Wpisz nazwę folderu.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "Tytuły na tej liście: {{count}}. Zostaną w ulubionych i na pozostałych listach.",
             "DELETE_EMPTY_CONFIRMATION": "Ta lista jest pusta.",
             "LIST_NAME": "Nazwa listy",
+            "LIST_NAME_PLACEHOLDER": "Na przykład: Filmy na weekend",
             "NAME_REQUIRED": "Wpisz nazwę listy.",
             "NAME_DUPLICATE": "Lista o tej nazwie już istnieje.",
             "NAME_TOO_LONG": "Nazwa listy może mieć najwyżej 100 znaków.",

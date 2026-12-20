@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Continuez uniquement si vous faites confiance à cet hôte de playlist. IPTVnator autorisera les certificats TLS invalides pour cet hôte, mais les autres hôtes devront toujours présenter des certificats valides."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Insérer la liste m3u(8) sous forme de texte"
+            "LABEL": "Insérer la liste m3u(8) sous forme de texte",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Nom de la chaîne\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Contenu à charger",
             "CONTENT_TO_LOAD_HINT": "Seuls les types sélectionnés sont importés et actualisés. Tout désélectionner suspend le chargement ; les éléments enregistrés et téléchargements sont conservés.",
             "TITLE": "Titre de la source",
+            "TITLE_PLACEHOLDER": "Par exemple, TV maison",
             "SERVER_URL": "URL du serveur",
             "USERNAME": "Nom d'utilisateur",
             "PASSWORD": "Mot de passe",
@@ -1565,6 +1567,7 @@
         "TITLE": "Associer une chaîne EPG",
         "SUBTITLE": "Sélectionner manuellement une chaîne EPG pour « {{channelName}} »",
         "SEARCH_LABEL": "Rechercher des chaînes EPG",
+        "SEARCH_PLACEHOLDER": "Nom ou ID de la chaîne",
         "CURRENT_MAPPING": "Association actuelle",
         "NO_MAPPING": "Aucune association EPG définie",
         "SAVE": "Enregistrer l'association",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Supprimer le dossier",
             "DELETE_CONFIRMATION": "Les chaînes resteront dans les favoris sans dossier.",
             "FOLDER_NAME": "Nom du dossier",
+            "FOLDER_NAME_PLACEHOLDER": "Par exemple, Sport",
             "DESTINATION": "Dossier de destination",
             "SELECTED_CHANNELS": "Chaînes sélectionnées : {{count}}",
             "NAME_REQUIRED": "Saisissez un nom de dossier.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "Titres dans cette liste : {{count}}. Ils restent dans les favoris et dans vos autres listes.",
             "DELETE_EMPTY_CONFIRMATION": "Cette liste est vide.",
             "LIST_NAME": "Nom de la liste",
+            "LIST_NAME_PLACEHOLDER": "Par exemple, Films du week-end",
             "NAME_REQUIRED": "Saisissez un nom de liste.",
             "NAME_DUPLICATE": "Une liste porte déjà ce nom.",
             "NAME_TOO_LONG": "Un nom de liste ne peut pas dépasser 100 caractères.",

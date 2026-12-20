@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "僅在您信任此播放清單主機時繼續。IPTVnator 將允許此主機使用無效 TLS 憑證，但其他主機仍需要有效憑證。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "將 m3u（8）播放清單以純文字的方式插入"
+            "LABEL": "將 m3u（8）播放清單以純文字的方式插入",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,頻道名稱\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "要載入的內容",
             "CONTENT_TO_LOAD_HINT": "僅匯入和重新整理選取的類型。取消全部選取可暫停目錄載入；已儲存的項目和下載檔案會保留。",
             "TITLE": "來源標題",
+            "TITLE_PLACEHOLDER": "例如：家庭電視",
             "SERVER_URL": "伺服器網址",
             "USERNAME": "使用者名稱",
             "PASSWORD": "密碼",
@@ -1565,6 +1567,7 @@
         "TITLE": "對應 EPG 頻道",
         "SUBTITLE": "為「{{channelName}}」手動選擇 EPG 頻道",
         "SEARCH_LABEL": "搜尋 EPG 頻道",
+        "SEARCH_PLACEHOLDER": "頻道名稱或 ID",
         "CURRENT_MAPPING": "目前對應",
         "NO_MAPPING": "尚未設定 EPG 對應",
         "SAVE": "儲存對應",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "刪除資料夾",
             "DELETE_CONFIRMATION": "其中的頻道會留在我的最愛，並歸為無資料夾。",
             "FOLDER_NAME": "資料夾名稱",
+            "FOLDER_NAME_PLACEHOLDER": "例如：體育",
             "DESTINATION": "目的地資料夾",
             "SELECTED_CHANNELS": "已選取頻道：{{count}}",
             "NAME_REQUIRED": "請輸入資料夾名稱。",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "此清單中的作品：{{count}}。它們會保留在最愛和其他清單中。",
             "DELETE_EMPTY_CONFIRMATION": "此清單是空的。",
             "LIST_NAME": "清單名稱",
+            "LIST_NAME_PLACEHOLDER": "例如：週末電影",
             "NAME_REQUIRED": "請輸入清單名稱。",
             "NAME_DUPLICATE": "已有同名的清單。",
             "NAME_TOO_LONG": "清單名稱最多 100 個字元。",

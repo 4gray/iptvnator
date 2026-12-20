@@ -308,12 +308,14 @@
             "TRUST_TLS_HOST_WARNING": "Continua solo se ti fidi di questo host della playlist. IPTVnator consentirà certificati TLS non validi per questo host, ma gli altri host richiederanno comunque certificati validi."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Inserisci playlist m3u(8) come testo"
+            "LABEL": "Inserisci playlist m3u(8) come testo",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Nome del canale\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Contenuti da caricare",
             "CONTENT_TO_LOAD_HINT": "Vengono importati e aggiornati solo i tipi selezionati. Senza selezione non vengono caricati cataloghi; gli elementi salvati e i download vengono conservati.",
             "TITLE": "Titolo sorgente",
+            "TITLE_PLACEHOLDER": "Ad esempio, TV di casa",
             "SERVER_URL": "URL server",
             "USERNAME": "Utente",
             "PASSWORD": "Password",
@@ -1565,6 +1567,7 @@
         "TITLE": "Associa canale EPG",
         "SUBTITLE": "Seleziona manualmente un canale EPG per \"{{channelName}}\"",
         "SEARCH_LABEL": "Cerca canali EPG",
+        "SEARCH_PLACEHOLDER": "Nome o ID del canale",
         "CURRENT_MAPPING": "Associazione attuale",
         "NO_MAPPING": "Nessuna associazione EPG impostata",
         "SAVE": "Salva associazione",
@@ -2246,6 +2249,7 @@
             "DELETE_TITLE": "Elimina cartella",
             "DELETE_CONFIRMATION": "I canali resteranno nei preferiti senza cartella.",
             "FOLDER_NAME": "Nome della cartella",
+            "FOLDER_NAME_PLACEHOLDER": "Ad esempio, Sport",
             "DESTINATION": "Cartella di destinazione",
             "SELECTED_CHANNELS": "Canali selezionati: {{count}}",
             "NAME_REQUIRED": "Inserisci un nome per la cartella.",
@@ -2275,6 +2279,7 @@
             "DELETE_CONFIRMATION": "Titoli in questo elenco: {{count}}. Restano nei preferiti e negli altri elenchi.",
             "DELETE_EMPTY_CONFIRMATION": "Questo elenco è vuoto.",
             "LIST_NAME": "Nome dell'elenco",
+            "LIST_NAME_PLACEHOLDER": "Ad esempio, Film del weekend",
             "NAME_REQUIRED": "Inserisci un nome per l'elenco.",
             "NAME_DUPLICATE": "Esiste già un elenco con questo nome.",
             "NAME_TOO_LONG": "Il nome di un elenco può contenere al massimo 100 caratteri.",
