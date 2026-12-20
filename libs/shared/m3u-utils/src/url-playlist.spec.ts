@@ -124,6 +124,13 @@ describe('createUrlPlaylistImportStream', () => {
             ].join('\r\n') + '\r\n',
         carriageReturns:
             '#EXTM3U\n#EXTINF:-1,Lone\rCarriage\nhttps://media.example.test/a.ts\r\r\n#EXTINF:-1,Last\nhttps://media.example.test/b.ts',
+        headerCatchup: [
+            '#EXTM3U catchup="append" catchup-source="?playbackbegin=${(b)yyyyMMddHHmmss}&playbackend=${(e)yyyyMMddHHmmss}"',
+            '#EXTINF:-1 tvg-id="c1",Inherited',
+            'https://media.example.test/c1',
+            '#EXTINF:-1 tvg-id="c2" catchup="none",Opted Out',
+            'https://media.example.test/c2',
+        ].join('\n'),
         headerOnly: '#EXTM3U',
         openAtEnd: '#EXTM3U\n#EXTINF:-1,Open',
     };

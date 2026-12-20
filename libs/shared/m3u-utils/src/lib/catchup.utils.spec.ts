@@ -637,6 +637,179 @@ describe('catchup.utils', () => {
                 `https://archive.example.com/play.m3u8?token=abc&utc=${start}&lutc=${now}`
             );
         });
+
+        it('expands parenthesized ${(b)...} / ${(e)...} / ${(n)...} local date templates', () => {
+            const s = localParts(start);
+            const e = localParts(start + 3600);
+            const n = localParts(now);
+            const channel = withCatchup({
+                type: 'append',
+                source: '?playbackbegin=${(b)yyyyMMddHHmmss}&playbackend=${(e)yyyyMMddHHmmss}&now=${(n)yyMMddHHmmss}',
+            });
+            expect(isM3uCatchupPlaybackSupported(channel)).toBe(true);
+            expect(resolveM3uCatchupUrl(channel, archivedProgram, now)).toBe(
+                `https://streams.example.com/live/channel-1.m3u8?playbackbegin=${s.Y}${s.m}${s.d}${s.H}${s.M}${s.S}&playbackend=${e.Y}${e.m}${e.d}${e.H}${e.M}${e.S}&now=${n.Y.slice(-2)}${n.m}${n.d}${n.H}${n.M}${n.S}`
+            );
+        });
+
+        it('supports timezone suffixes, quoted literals, epoch, and duration in parenthesized placeholders', () => {
+            // 1775808000 = 2026-04-10T08:00:00Z, stop = 09:00:00Z
+            const program = {
+                start: '2026-04-10T08:00:00.000Z',
+                stop: '2026-04-10T09:00:00.000Z',
+            };
+            const channel = withCatchup({
+                type: 'append',
+                source: "?u=${(b)yyyy-MM-dd'T'HH:mm:ss|UTC}&bj=${(e)yyyyMMddHHmmss|+0800}&neg=${(b)HHmm|-05:30}&ts=${(b)timestamp}&d=${(d)}&m=${(duration):60}",
+            });
+            expect(resolveM3uCatchupUrl(channel, program, 1_775_815_200)).toBe(
+                'https://streams.example.com/live/channel-1.m3u8?u=2026-04-10T08:00:00&bj=20260410170000&neg=0230&ts=1775808000&d=3600&m=60'
+            );
+        });
+
+        it('returns null when parenthesized end/duration placeholders have no programme stop', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        type: 'append',
+                        source: '?playbackbegin=${(b)yyyyMMddHHmmss}&playbackend=${(e)yyyyMMddHHmmss}',
+                    }),
+                    { start: archivedProgram.start, startTimestamp: start },
+                    now
+                )
+            ).toBeNull();
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        type: 'append',
+                        source: '?start=${(b)timestamp}&dur=${(d)}',
+                    }),
+                    { start: archivedProgram.start, startTimestamp: start },
+                    now
+                )
+            ).toBeNull();
+        });
+
+        it('leaves unknown parenthesized placeholders untouched', () => {
+            expect(
+                resolveM3uCatchupUrl(
+                    withCatchup({
+                        type: 'append',
+                        source: '?x=${(x)yyyy}&b=${(b)timestamp}&bad=${(d):0}',
+                    }),
+                    archivedProgram,
+                    now
+                )
+            ).toBe(
+                `https://streams.example.com/live/channel-1.m3u8?x=\${(x)yyyy}&b=${start}&bad=\${(d):0}`
+            );
+        });
+
+        it('enables catch-up from an explicit catchup-source even without catchup-days', () => {
+            const channel: Channel = {
+                ...baseChannel,
+                tvg: { ...baseChannel.tvg, rec: '' },
+                timeshift: '',
+                catchup: {
+                    type: 'append',
+                    days: '',
+                    source: '?playbackbegin=${(b)yyyyMMddHHmmss|UTC}&playbackend=${(e)yyyyMMddHHmmss|UTC}',
+                },
+            };
+            expect(getM3uArchiveDays(channel)).toBe(0);
+            expect(isM3uCatchupPlaybackSupported(channel)).toBe(true);
+            expect(
+                resolveM3uCatchupUrl(
+                    channel,
+                    {
+                        start: '2026-04-10T08:00:00.000Z',
+                        stop: '2026-04-10T09:00:00.000Z',
+                    },
+                    now
+                )
+            ).toBe(
+                'https://streams.example.com/live/channel-1.m3u8?playbackbegin=20260410080000&playbackend=20260410090000'
+            );
+        });
+
+        it('disables catch-up when catchup type is none even if source or days are present', () => {
+            const channel = withCatchup({
+                type: 'none',
+                days: '7',
+                source: 'https://archive.example.com/play.m3u8?utc={utc}',
+            });
+            expect(isM3uCatchupPlaybackSupported(channel)).toBe(false);
+            expect(
+                resolveM3uCatchupUrl(channel, archivedProgram, now)
+            ).toBeNull();
+        });
+    });
+
+    describe('EXTM3U header catch-up inheritance', () => {
+        const makeItem = (
+            name: string,
+            overrides: Partial<Channel> = {}
+        ) => ({
+            name,
+            tvg: {
+                id: name,
+                name,
+                url: '',
+                logo: '',
+                rec: '',
+                ...overrides.tvg,
+            },
+            group: { title: 'Movies' },
+            http: { referrer: '', 'user-agent': '' },
+            url: `https://streams.example.com/${name}`,
+            raw: `#EXTINF:-1,${name}`,
+            catchup: { type: '', source: '', days: '', ...overrides.catchup },
+            timeshift: overrides.timeshift ?? '',
+            radio: 'false',
+        });
+
+        it('inherits header catchup, catchup-source, and catchup-days onto channels without overrides', () => {
+            const playlist = createPlaylistObject('Header catchup', {
+                header: {
+                    attrs: {},
+                    raw: '#EXTM3U x-tvg-url="https://example.com/epg.xml" catchup="append" catchup-days="7" catchup-source="?playbackbegin=${(b)yyyyMMddHHmmss|UTC}&playbackend=${(e)yyyyMMddHHmmss|UTC}"',
+                },
+                items: [
+                    makeItem('inherited'),
+                    makeItem('override-days', { catchup: { days: '1' } }),
+                    makeItem('opted-out', { catchup: { type: 'none' } }),
+                    makeItem('switched-mode', {
+                        catchup: { type: 'shift', days: '3' },
+                    }),
+                ],
+            });
+
+            const [inherited, overrideDays, optedOut, switchedMode] =
+                playlist.playlist.items;
+            expect(inherited.catchup).toEqual({
+                type: 'append',
+                source: '?playbackbegin=${(b)yyyyMMddHHmmss|UTC}&playbackend=${(e)yyyyMMddHHmmss|UTC}',
+                days: '7',
+            });
+            expect(overrideDays.catchup).toEqual({
+                type: 'append',
+                source: '?playbackbegin=${(b)yyyyMMddHHmmss|UTC}&playbackend=${(e)yyyyMMddHHmmss|UTC}',
+                days: '1',
+            });
+            expect(optedOut.catchup).toEqual({
+                type: 'none',
+                source: '',
+                days: '',
+            });
+            expect(isM3uCatchupPlaybackSupported(optedOut as Channel)).toBe(
+                false
+            );
+            expect(switchedMode.catchup).toEqual({
+                type: 'shift',
+                source: '',
+                days: '3',
+            });
+        });
     });
 
     describe('getM3uCatchupWindowEndSeconds', () => {
