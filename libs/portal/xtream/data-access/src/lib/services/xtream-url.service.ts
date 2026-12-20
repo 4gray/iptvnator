@@ -8,10 +8,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
-import {
-    probeXtreamCatchupInBrowser,
-    toXtreamCatchupTsUrl,
-} from './xtream-catchup-browser-probe';
+import { toXtreamCatchupTsUrl } from './xtream-catchup-hls-url';
 import {
     buildXtreamArchiveSeek,
     type XtreamCatchupPlaybackExtras,
@@ -251,6 +248,15 @@ export class XtreamUrlService {
         stopTimestamp: number,
         serverTimezone?: string
     ): Promise<XtreamCatchupVariant> {
+        // The web version always plays the MPEG-TS archive, which seeks
+        // across the programme by reopening it (#2629). Its HLS archive is
+        // unreliable in a browser: panels serve segments without CORS, or
+        // redirect to one-time tokens that fail on the playlist reload
+        // (#2048), and probing it costs provider connections.
+        if (!this.hasProbeBridge()) {
+            return XTREAM_CATCHUP_VARIANT.REST_TS;
+        }
+
         const cacheKey = this.getCatchupVariantCacheKey(
             playlistId,
             credentials
@@ -260,12 +266,7 @@ export class XtreamUrlService {
             return this.normalizeCatchupVariant(cached);
         }
 
-        // The web version keeps its choice for the session only: a browser
-        // probe can pass while the player still fails, and a stored HLS pick
-        // would then break every later catch-up of the playlist (#2048).
-        const persisted = this.hasProbeBridge()
-            ? await this.databaseService.getAppState(cacheKey)
-            : null;
+        const persisted = await this.databaseService.getAppState(cacheKey);
         const persistedVariant = this.parseCatchupVariant(persisted);
         if (persistedVariant) {
             this.catchupSchemeCache.set(cacheKey, persistedVariant);
@@ -323,16 +324,13 @@ export class XtreamUrlService {
             const status = await this.probeCatchupUrl(url, credentials);
             if (this.isAcceptedCatchupProbeStatus(status)) {
                 this.catchupSchemeCache.set(cacheKey, variant);
-                if (this.hasProbeBridge()) {
-                    await this.databaseService.setAppState(cacheKey, variant);
-                }
+                await this.databaseService.setAppState(cacheKey, variant);
                 return variant;
             }
         }
 
-        // Nothing proved playable: a network failure, a programme without
-        // archive, or a web version whose panel serves no HLS archive. Use the REST MPEG-TS fallback,
-        // but never persist it: that would pin every later catch-up of the
+        // Nothing proved playable: a network failure or a programme without
+        // archive. Use the REST MPEG-TS fallback, but never persist it: that would pin every later catch-up of the
         // playlist to a URL the panel may not serve. A short in-memory hold
         // keeps replaying the same programme from costing every probe again;
         // it is per programme, as one without archive says nothing about
@@ -423,9 +421,7 @@ export class XtreamUrlService {
         const probeUrl = (window.electron as XtreamProbeApi | undefined)
             ?.probeStreamUrl;
 
-        if (typeof probeUrl !== 'function') {
-            return probeXtreamCatchupInBrowser(url);
-        }
+        if (typeof probeUrl !== 'function') return 0;
 
         try {
             // Probe the way playback requests: a panel that requires the

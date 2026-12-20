@@ -20,6 +20,82 @@ async function activeDotIndex(page: Page): Promise<number> {
 }
 
 test.describe('Dashboard hero rotation', () => {
+    test('shows the Recently added poster and reuses the detail backdrop without TMDB', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await addXtreamPortal(page, {
+                username: 'marketing',
+                password: 'marketing',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+            const hero = page.getByTestId('dashboard-hero');
+            const slide = page.getByTestId('dashboard-hero-slide');
+            const active = hero.locator('.hero__backdrop--active');
+            const last = page.getByTestId('dashboard-hero-dot').last();
+            await last.click();
+            await expect(last).toHaveAttribute('aria-current', 'true');
+            await expect(slide).toHaveAttribute('data-hero-kind', 'added');
+            const title = await slide.locator('h2').innerText();
+            const poster = active.locator('.hero__backdrop-keyart');
+            await expect(poster).toHaveAttribute('src', /\/poster\//);
+            await poster.evaluate((img: HTMLImageElement) => img.decode());
+
+            await page.getByTestId('dashboard-hero-primary-action').click();
+            const detail = page.locator(
+                'app-content-hero .hero__backdrop-image'
+            );
+            await expect(detail).toHaveAttribute('src', /\/backdrop\//);
+            const backdrop = await detail.evaluate(
+                (image: HTMLImageElement) => image.src
+            );
+            await goToDashboard(page);
+            await last.click();
+            await expect(last).toHaveAttribute('aria-current', 'true');
+            await expect(slide.locator('h2')).toHaveText(title);
+            const image = active.locator('.hero__backdrop-image');
+            await expect(image).toHaveAttribute('src', backdrop);
+            await image.evaluate((img: HTMLImageElement) => img.decode());
+            await expect(poster).toHaveCount(0);
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
+    test('recovers a missing Recently added poster from the provider without opening details', async ({
+        dataDir,
+        request,
+    }) => {
+        await resetMockServers(request, ['xtream']);
+        const app = await launchElectronApp(dataDir);
+        const page = app.mainWindow;
+        try {
+            await page.route('**/assets/marketing/poster/**', (route) =>
+                route.fulfill({ status: 404 })
+            );
+            await addXtreamPortal(page, {
+                username: 'marketing',
+                password: 'marketing',
+            });
+            await waitForXtreamWorkspaceReady(page);
+            await goToDashboard(page);
+            const hero = page.getByTestId('dashboard-hero');
+            await hero.hover();
+            const image = hero.locator(
+                '.hero__backdrop--active .hero__backdrop-image'
+            );
+            await expect(image).toHaveAttribute('src', /\/backdrop\//);
+            await image.evaluate((img: HTMLImageElement) => img.decode());
+        } finally {
+            await closeElectronApp(app);
+        }
+    });
+
     // The unit tests dispatch `animationend` by hand. This drives the real
     // CSS fill animation, whose `animationend` comes from the fill's
     // `::before` and must still reach the span's handler.

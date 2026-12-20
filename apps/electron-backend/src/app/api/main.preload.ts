@@ -52,6 +52,7 @@ import type {
     ElectronBridgeDbOperationEvent,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgAiringsRequest,
+    ElectronBridgeSportsGuideRequest,
     ElectronBridgeEpgLookupOptions,
     ElectronBridgeEpgProgress,
     ElectronBridgePlayerError,
@@ -739,6 +740,8 @@ const electronApi: ElectronBridgeApi = {
         }),
     findEpgAirings: (request: ElectronBridgeEpgAiringsRequest) =>
         ipcRenderer.invoke('EPG_DB_FIND_AIRINGS', request),
+    findSportsGuide: (request: ElectronBridgeSportsGuideRequest) =>
+        ipcRenderer.invoke('EPG_DB_FIND_SPORTS_GUIDE', request),
     getEpgMapping: (channelKey: string) =>
         ipcRenderer.invoke('EPG_MAPPING_GET', { channelKey }),
     getEpgMappingsBatch: (channelKeys: string[]) =>

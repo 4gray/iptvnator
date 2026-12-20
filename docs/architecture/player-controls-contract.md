@@ -1464,12 +1464,17 @@ in the PWA and does not import a concrete web engine.
 An engine can own the timeline through `getTimeline()` (position, duration,
 `seekTo`); while it returns one, the adapter reads position and duration from
 it, seeks only through it, and treats the stream as seekable without an
-element seekable range. Video.js uses this for MPEG-TS catch-up archives that
-carry `ArchiveSeekSource` (`archiveSeek` on the playback): mpegts.js buffers
+element seekable range. Video.js, HTML5 and ArtPlayer (shared controls only,
+through `WebVideoSourceControlsBridge`'s `timeline`) use this for MPEG-TS
+catch-up archives that carry `ArchiveSeekSource` (`archiveSeek` on the
+playback, an input of the HTML5 and ArtPlayer components): mpegts.js buffers
 only about three minutes ahead and can't seek raw TS past its buffer, so
 `MpegTsArchiveTimeline` spans the whole programme, seeks inside the buffer on
 the element, and otherwise reopens the archive from the provider's closest
 earlier start (Xtream: whole minutes) and skips the rest once it is buffered.
+Its `resumeAt` applies the player's resume point on the archive clock once per
+opened stream, not again after a seek reopen, and players report time updates
+on that clock while the timeline is active.
 
 ### Caption preference in both modes
 

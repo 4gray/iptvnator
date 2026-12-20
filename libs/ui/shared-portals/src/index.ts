@@ -11,3 +11,6 @@ export * from './lib/explore-view/explore-map.component';
 export * from './lib/explore-view/explore-panel.component';
 export * from './lib/explore-view/explore-search.component';
 export * from './lib/explore-view/explore-start.component';
+export * from './lib/sports-view/sports-view.component';
+export * from './lib/sports-view/sports-match-detail.component';
+export * from './lib/sports-view/sports-view.model';

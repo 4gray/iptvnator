@@ -4,39 +4,34 @@ import {
     buildCollectionUid,
     type UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { DataService, ParentalLockService } from '@iptvnator/services';
 import {
+    DataService,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
+import {
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     type PlayerContentInfo,
     type PlaylistMeta,
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
-import type {
-    StalkerSeason,
-    StalkerVodSeriesEpisode,
-    StalkerVodSeriesSeason,
-    StalkerVodSource,
-} from './models';
+import type { StalkerVodSource } from './models';
 import { StalkerEpisodeResolver } from './stalker-episode-resolver.service';
+import {
+    catalogSeriesEpisodes,
+    lazyVodSeriesEpisodes,
+} from './stalker-second-stream-episodes';
 import { StalkerFavoritePlaybackResolver } from './stalker-favorite-playback.service';
 import {
     buildStalkerExternalPlaybackHeaders,
     isCrossOriginStalkerStream,
 } from './stalker-live-playback.utils';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
-import {
-    loadStalkerSearchPage,
-    type StalkerSearchContentType,
-} from './stalker-search-page';
-import {
-    mapRegularSeriesEpisodes,
-    mapRegularSeriesSeasons,
-    mapVodSeriesEpisodes,
-    mapVodSeriesSeasonsToVm,
-    type StalkerMappedEpisode,
-} from './stalker-series.adapters';
-import { fetchStalkerSeriesPages } from './stalker-series-pagination';
+import { searchStalkerCatalogPage } from './stalker-local-search';
+import type { StalkerSearchContentType } from './stalker-search-page';
+import type { StalkerMappedEpisode } from './stalker-series.adapters';
 import { StalkerSessionService } from './stalker-session.service';
 import {
     createStalkerInfo,
@@ -44,12 +39,9 @@ import {
     normalizeStalkerEntityIdAsNumber,
 } from './stalker-vod.utils';
 import {
-    executeStalkerRequest,
     fetchStalkerMovieFileId,
     fetchStalkerPlaybackLink,
     shouldResolveMovieFileId,
-    sortByNumericValue,
-    sortVodSeriesSeasonsByNumber,
 } from './stores/utils';
 
 export function stalkerSecondStreamType(
@@ -72,6 +64,7 @@ export class StalkerSecondStreamService {
         dataService: inject(DataService),
         stalkerSession: this.session,
         portalRepair: inject(StalkerPortalRepairService),
+        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
     };
     private readonly locks = inject(ParentalLockService);
     private readonly favorites = inject(StalkerFavoritePlaybackResolver);
@@ -100,7 +93,7 @@ export class StalkerSecondStreamService {
             catalogTypes
                 .filter((catalog) => !exhaustedCatalogs.has(catalog))
                 .map(async (catalog) => {
-                    const result = await loadStalkerSearchPage(
+                    const result = await searchStalkerCatalogPage(
                         this.deps,
                         scope,
                         catalog,
@@ -211,94 +204,30 @@ export class StalkerSecondStreamService {
         const type = stalkerSecondStreamType(item);
         const original = item.stalkerItem as StalkerVodSource;
         const id = firstNonBlankStalkerIdText(item.stalkerId);
-        const parentId = normalizeStalkerEntityIdAsNumber(id);
         if (!id) throw new Error('Stalker series unavailable');
-        const params = { action: 'get_ordered_list', movie_id: id, type };
-        if (type === 'vod' && isStalkerSeriesFlag(original?.is_series)) {
-            const seasons =
-                await fetchStalkerSeriesPages<StalkerVodSeriesSeason>(
-                    (p) =>
-                        executeStalkerRequest(
-                            this.deps,
-                            playlist,
-                            { ...params, p },
-                            { silent: true }
-                        ),
-                    () => !signal.aborted
-                );
-            const mapped = mapVodSeriesSeasonsToVm(
-                sortVodSeriesSeasonsByNumber(
-                    seasons.filter((season) => season.is_season === true)
-                ),
-                item.name,
-                id
-            );
-            for (const season of mapped) {
-                season.episodes = (
-                    await fetchStalkerSeriesPages<StalkerVodSeriesEpisode>(
-                        (p) =>
-                            executeStalkerRequest(
-                                this.deps,
-                                playlist,
-                                {
-                                    ...params,
-                                    movie_id: season.video_id,
-                                    season_id: season.id,
-                                    p,
-                                },
-                                { silent: true }
-                            ),
-                        () => !signal.aborted
-                    )
-                ).filter((episode) => episode.is_episode === true);
-            }
-            return mapVodSeriesEpisodes(mapped, {
-                parentSeriesId: parentId ?? id,
-                activityParentSeriesId: id,
-                fallbackPoster: item.posterUrl ?? undefined,
-            });
-        }
-
-        const embedded = type === 'vod';
-        const rows = embedded
-            ? []
-            : await fetchStalkerSeriesPages<StalkerSeason>(
-                  (p) =>
-                      executeStalkerRequest(
-                          this.deps,
-                          playlist,
-                          { ...params, p },
-                          { silent: true }
-                      ),
-                  () => !signal.aborted
-              );
-        let series = original;
         if (
-            embedded &&
-            (options?.refreshEmbedded || !original?.series?.length)
+            type === 'vod' &&
+            (isStalkerSeriesFlag(original?.is_series) ||
+                isStalkerInlineSeriesFlag(original?.series))
         ) {
-            const reference = {
-                ...original,
-                info: original?.info ?? undefined,
-                is_series: original?.is_series ?? undefined,
+            return lazyVodSeriesEpisodes(
+                this.deps,
+                playlist,
+                item,
                 id,
-                favoriteContentType: type,
-            } as const;
-            series = options?.refreshEmbedded
-                ? await this.favorites.metadata(playlist, reference, signal)
-                : await this.favorites.metadata(playlist, reference);
+                type,
+                signal
+            );
         }
-        signal.throwIfAborted();
-        const seasons = mapRegularSeriesSeasons(
-            embedded ? series : null,
-            sortByNumericValue(rows)
-        );
-        return mapRegularSeriesEpisodes(
-            seasons,
-            item.posterUrl ?? undefined,
-            item.name,
+        return catalogSeriesEpisodes(
+            this.deps,
+            this.favorites,
+            playlist,
+            item,
             id,
-            embedded ? 'embedded' : 'regular'
+            type,
+            signal,
+            options
         );
     }
 

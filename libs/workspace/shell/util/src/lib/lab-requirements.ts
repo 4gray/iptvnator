@@ -8,7 +8,11 @@ import {
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
-import { CatalogTitleMatchService, SettingsStore } from '@iptvnator/services';
+import {
+    CatalogTitleMatchService,
+    SettingsStore,
+    SportsGuideService,
+} from '@iptvnator/services';
 import {
     ExploreAiringsService,
     ExploreGraphService,
@@ -86,6 +90,43 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
             return (settings.epgUrl?.() ?? []).some((url) => !!url?.trim())
                 ? 'ok'
                 : 'missing';
+        };
+    },
+    /** The desktop app: the guide is scanned in its read-only EPG worker. */
+    'sports-runtime': () => {
+        const sports = inject(SportsGuideService);
+        return () => (sports.isAvailable ? 'ok' : 'unavailable');
+    },
+    /**
+     * The guide is switched on and an XMLTV address is set, in the settings
+     * or on a playlist. Sports reads guides imported by URL only; whether
+     * the import covers the chosen day is shown on the Sports screen.
+     */
+    'sports-guide': () => {
+        const sports = inject(SportsGuideService);
+        const settings = inject(SettingsStore);
+        const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        const isLink = (url: unknown) =>
+            typeof url === 'string' && /^https?:\/\/\S/i.test(url.trim());
+        return () => {
+            if (!sports.isAvailable) return 'unavailable';
+            if (!sports.epgEnabled()) return 'missing';
+            const urls = (settings.epgUrl?.() ?? []).concat(
+                ...(playlists() ?? []).map((playlist) => playlist.epgUrls ?? [])
+            );
+            return urls.some(isLink) ? 'ok' : 'missing';
+        };
+    },
+    /**
+     * A saved channel list to bind guide channels to. Stalker portals keep
+     * no saved live catalog, so alone they only show what the guide lists.
+     */
+    'sports-channels': () => {
+        const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        return () => {
+            const all = playlists() ?? [];
+            if (all.some((playlist) => !playlist.macAddress)) return 'ok';
+            return all.length ? 'partial' : 'missing';
         };
     },
     /** At least one movie or series was watched. */

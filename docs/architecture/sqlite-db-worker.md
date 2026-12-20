@@ -170,6 +170,9 @@ main-thread scan.
 
 Explore's "On air" (`DB_FIND_EPG_AIRINGS`) runs there for the same reason: it
 scans up to 300,000 programmes of the next days and indexes their titles.
+The Sports lab (`DB_FIND_SPORTS_GUIDE`) runs there too: it reads the
+programmes of up to three days plus a week of context and the saved live
+channel lists, inside one read transaction, and returns no source address.
 
 `EpgQueryService` therefore takes its connection as a constructor argument and
 must not import `database/connection`: the worker bundle would load the

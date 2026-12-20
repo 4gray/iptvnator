@@ -6,6 +6,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
 import { EpisodeRail } from './episode-rail';
 import { MoreActions, WatchOptions, WatchStatus } from './watch-actions';
 import {
+    type Media,
     mediaTitle,
     watchLabel,
     watchState,
@@ -16,6 +17,17 @@ import {
 import { MetadataCredits } from './metadata-credits';
 import { MetadataChips } from './metadata-chips';
 import { useEpisodeMetadata } from './use-episode-metadata';
+function DetailPoster({ item }: { item: Media }) {
+    return (
+        <div class="detail-poster">
+            {item.poster ? (
+                <img src={item.poster} alt="" />
+            ) : (
+                <span>{item.title}</span>
+            )}
+        </div>
+    );
+}
 export function Detail({
     tv,
     metadataClient,
@@ -72,13 +84,7 @@ export function Detail({
     return (
         <>
             <section class="detail-hero">
-                <div class="detail-poster">
-                    {item.poster ? (
-                        <img src={item.poster} alt="" />
-                    ) : (
-                        <span>{item.title}</span>
-                    )}
-                </div>
+                <DetailPoster item={item} />
                 <div>
                     <span class="eyebrow">{item.kind.toUpperCase()}</span>
                     <h1>{mediaTitle(item)}</h1>

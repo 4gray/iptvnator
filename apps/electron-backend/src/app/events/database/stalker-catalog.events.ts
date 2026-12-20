@@ -3,7 +3,10 @@
  * and series catalog.
  */
 
-import type { StalkerCatalogPageWrite } from '@iptvnator/shared/interfaces';
+import type {
+    StalkerCatalogPageWrite,
+    StalkerCatalogSearchQuery,
+} from '@iptvnator/shared/interfaces';
 import { handleBridgeWorkerRequest } from './worker-events.utils';
 
 handleBridgeWorkerRequest(
@@ -22,3 +25,11 @@ handleBridgeWorkerRequest(
 handleBridgeWorkerRequest('DB_CLEAR_STALKER_CATALOG', (playlistId: string) => ({
     playlistId,
 }));
+
+handleBridgeWorkerRequest(
+    'DB_SEARCH_STALKER_CATALOG',
+    (playlistId: string, query: StalkerCatalogSearchQuery) => ({
+        playlistId,
+        query,
+    })
+);

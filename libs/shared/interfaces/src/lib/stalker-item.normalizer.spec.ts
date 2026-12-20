@@ -36,6 +36,46 @@ describe('extractStalkerItemType', () => {
             ).toBe('series');
         }
     );
+
+    it.each([true, 1, '1', 'true', 'TRUE', 'True'] as const)(
+        'treats an inline series=%p attribute as a series item',
+        (series) => {
+            expect(
+                extractStalkerItemType({
+                    id: '50002',
+                    title: 'Inline Series',
+                    series,
+                })
+            ).toBe('series');
+        }
+    );
+
+    it.each([false, 0, '0', 'false', '', null, undefined] as const)(
+        'keeps an inline series=%p attribute on the movie path',
+        (series) => {
+            expect(
+                extractStalkerItemType({
+                    id: '50003',
+                    title: 'Regular Movie',
+                    series,
+                })
+            ).toBe('movie');
+        }
+    );
+
+    it.each([false, 0, '0', 'false', undefined] as const)(
+        'keeps a portal series category classified as series when series=%p',
+        (series) => {
+            expect(
+                extractStalkerItemType({
+                    id: '50004',
+                    title: 'Category Series',
+                    category_id: 'series',
+                    series,
+                })
+            ).toBe('series');
+        }
+    );
 });
 
 describe('isStalkerRadioItem', () => {

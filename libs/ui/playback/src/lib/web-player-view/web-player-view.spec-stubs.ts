@@ -61,6 +61,7 @@ export class StubVjsPlayerComponent {
 })
 export class StubHtmlVideoPlayerComponent {
     readonly channel = input<unknown>();
+    readonly archiveSeek = input<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);
@@ -85,6 +86,7 @@ export class StubHtmlVideoPlayerComponent {
 })
 export class StubArtPlayerComponent {
     readonly channel = input<unknown>();
+    readonly archiveSeek = input<unknown>();
     readonly fullscreenTarget = input<HTMLElement | null>(null);
     readonly mediaTitle = input<unknown>(null);
     readonly upNext = input<unknown>(null);

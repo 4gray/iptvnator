@@ -762,6 +762,12 @@ export const dbPreloadCases: PreloadInvokeCase[] = [
         channel: 'DB_CLEAR_STALKER_CATALOG',
         forwardedArgs: ['playlist-1'],
     },
+    {
+        method: 'dbSearchStalkerCatalog',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        channel: 'DB_SEARCH_STALKER_CATALOG',
+        forwardedArgs: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+    },
 ];
 
 export const epgPreloadCases: PreloadInvokeCase[] = [

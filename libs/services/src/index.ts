@@ -29,6 +29,7 @@ export * from './lib/vod-source-pin.service';
 
 export * from './lib/epg-source-settings.service';
 export * from './lib/epg-preferences.service';
+export * from './lib/sports';
 
 export * from './lib/xtream-connection-test.service';
 export * from './lib/xtream-connection-test-state';
