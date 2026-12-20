@@ -1,9 +1,9 @@
 @use '@angular/material' as mat;
 @use '../../../../../../../ui/styles/app-controls' as controls;
 
-// The first-run welcome (UI-70) on the Standby Screen: the accent action
-// ("Add source") with the source types beside it and, on the dashboard,
-// what the app does; on Sources, one card per source type. Surfaces are
+// The first-run welcome (UI-70) on the Standby Screen: the paste field
+// with its accent action (`app-welcome-paste`), then the source types and,
+// on the dashboard, what the app does; on Sources, one card per source type. Surfaces are
 // fills, not outlines, and the screen brings the only motion.
 :host {
     display: block;
@@ -23,23 +23,6 @@ ul {
     align-items: center;
     gap: var(--app-space-2-5);
     margin-top: var(--app-space-6);
-}
-
-// The accent pulled 20% toward the heading ink, as on `app-state-view`:
-// the plain selection colour leaves its label under 4.5:1 in the light
-// theme.
-.welcome__add {
-    $fill: color-mix(
-        in srgb,
-        var(--app-selection-color) 80%,
-        var(--app-heading-color)
-    );
-    @include controls.accent-button(md);
-    @include mat.button-overrides(
-        (
-            filled-container-color: $fill,
-        )
-    );
 }
 
 .welcome__link {

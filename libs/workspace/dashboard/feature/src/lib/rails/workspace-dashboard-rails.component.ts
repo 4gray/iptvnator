@@ -398,6 +398,10 @@ export class WorkspaceDashboardRailsComponent {
         this.shellActions.openAddPlaylistDialog(type);
     }
 
+    onPaste(text: string): void {
+        this.shellActions.openAddPlaylistDialog('auto', text);
+    }
+
     onSourceActionSelected(selection: DashboardRailActionSelection): void {
         const playlist = this.data
             .playlists()

@@ -2045,10 +2045,17 @@ broken.
   square WebP under `assets/images/mascot/`, standing on its bottom edge;
   the points the waves and wires use are recorded beside it in
   `standby-art.ts`.
-- Dashboard: the block sits on the bottom edge with the accent "Add source"
-  action, one secondary action per source type and the feature list.
-  Sources: the block is centred, with one filled card per source type; the
-  page has no other heading, so the screen's is the `<h1>`.
+- Dashboard: the block sits on the bottom edge with the paste field, one
+  secondary action per source type and the feature list. Sources: the
+  block is centred, with the paste field and one filled card per source
+  type; the page has no other heading, so the screen's is the `<h1>`.
+- The paste field (`app-welcome-paste`) takes a playlist link or the whole
+  message a provider sent. It names the source it recognizes as the user
+  types (the add-source dialog's auto-detect, run locally), and its accent
+  action reads "Continue": the add-source dialog opens on that source's
+  form, prefilled, for the user to check and add. Several sources, or
+  none, open auto-detect with the paste in place. Empty, the action is the
+  old "Add source" and opens the dialog on its first method.
 - A projected card marked `data-standby-wire` gets a dotted signal wire to
   the plug of the drawing; the wire of the hovered or focused card lights
   up. Wires are measured from the layout and redrawn on resize, and are not

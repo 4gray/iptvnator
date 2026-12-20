@@ -64,7 +64,29 @@ describe('EmptyStateComponent', () => {
         expect(
             host.querySelectorAll('.source-card[data-standby-wire]')
         ).toHaveLength(3);
-        expect(host.querySelector('.welcome__add')).toBeNull();
+        // The paste field above the cards; it is not a wire card itself.
+        expect(host.querySelectorAll('app-welcome-paste')).toHaveLength(1);
+        expect(
+            host.querySelector('app-welcome-paste [data-standby-wire]')
+        ).toBeNull();
+    });
+
+    it('hands text pasted into the field on', () => {
+        const pasted: string[] = [];
+        fixture.componentRef.setInput('type', 'welcome-dashboard');
+        fixture.componentInstance.pasteSubmitted.subscribe((text) =>
+            pasted.push(text)
+        );
+        fixture.detectChanges();
+
+        const input = host.querySelector<HTMLTextAreaElement>(
+            '.welcome-paste__input'
+        )!;
+        input.value = 'https://lists.example.test/channels.m3u';
+        input.dispatchEvent(new Event('input'));
+        host.querySelector<HTMLButtonElement>('.welcome__add')!.click();
+
+        expect(pasted).toEqual(['https://lists.example.test/channels.m3u']);
     });
 
     it('emits the source type of the pressed action', () => {
