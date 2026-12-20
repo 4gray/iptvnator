@@ -174,11 +174,6 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                         </button>
                     ))}
                 </nav>
-                <div class="side-caption">
-                    YOUR SOURCES.
-                    <br />
-                    YOUR SCREEN.
-                </div>
             </aside>
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
@@ -239,6 +234,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                         tv={tv}
                         memory={settingsMemory.current}
                         buildInfo={buildInfo}
+                        cancelOpening={homeActions.leave}
                     />
                 ) : r.view === 'live' ? (
                     <Live

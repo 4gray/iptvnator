@@ -1039,7 +1039,7 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [265]
+            "Function 'TvApp'": [261]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
@@ -1106,7 +1106,7 @@
     },
     "libs/tv/feature/src/settings-navigation.ts": {
         "complexity": {
-            "Arrow function": [44]
+            "Arrow function": [41]
         }
     },
     "libs/tv/feature/src/up-next-card.tsx": {

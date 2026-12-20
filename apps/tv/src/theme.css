@@ -185,14 +185,6 @@ nav button[aria-current='page'] {
     font-size: 28px;
     vertical-align: middle;
 }
-.side-caption {
-    margin-top: auto;
-    padding: 20px 0 0 16px;
-    white-space: nowrap;
-    font-size: var(--tv-type-eyebrow);
-    color: #898f9e;
-    line-height: 1.4;
-}
 main {
     position: relative;
     margin-left: 230px;
@@ -1219,8 +1211,7 @@ main.live-page {
         padding: 0;
         letter-spacing: -1px;
     }
-    .wordmark small,
-    .side-caption {
+    .wordmark small {
         display: none;
     }
     nav button {
