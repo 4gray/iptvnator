@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Апошні памер акна",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Разгорнутае",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "На ўвесь экран",
+        "HIDE_WINDOW_CONTROLS": "Схаваць кнопкі кіравання акном",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Схаваць карыстацкія кнопкі меню, згортвання, разгортвання і закрыцця ў радку загалоўка на Windows і Linux. Карысна для тайлінгавых аконных менеджараў, такіх як Hyprland, Sway або i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Паказаць або схаваць субтытры па змаўчанні.",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Паказаць ніжнюю панэль прайгравання",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Пакідаць панэль стану знешняга прайгравальніка бачнай унізе працоўнай прасторы на дэсктопе.",

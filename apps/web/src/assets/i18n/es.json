@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Último tamaño de ventana",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximizada",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Pantalla completa",
+        "HIDE_WINDOW_CONTROLS": "Ocultar controles de ventana",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Oculta los botones personalizados de menú, minimizar, maximizar y cerrar de la barra de título en Windows y Linux. Útil con gestores de ventanas en mosaico como Hyprland, Sway o i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Mostrar u ocultar subtítulos por defecto",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Mostrar pie de reproducción actual",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Mantén visible la barra de estado del reproductor externo en la parte inferior del espacio de trabajo en escritorio.",

@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "آخر حجم ديال النافذة",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "مكبّرة",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "ملء الشاشة",
+        "HIDE_WINDOW_CONTROLS": "خبي أزرار التحكم فالنافذة",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "خبي أزرار القائمة والتصغير والتكبير والسد فشريط العنوان المخصص ف Windows و Linux. مزيان مع مديري النوافذ بحال Hyprland أو Sway أو i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "وري ولا خفي الترجمة افتراضياً",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "وري شريط التشغيل الحالي",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "خلي شريط حالة المشغل الخارجي ظاهر في الأسفل ديال مساحة العمل على سطح المكتب.",

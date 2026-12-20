@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Τελευταίο μέγεθος παραθύρου",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Μεγιστοποιημένο",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Πλήρης οθόνη",
+        "HIDE_WINDOW_CONTROLS": "Απόκρυψη κουμπιών ελέγχου παραθύρου",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Απόκρυψη των προσαρμοσμένων κουμπιών μενού, ελαχιστοποίησης, μεγιστοποίησης και κλεισίματος στη γραμμή τίτλου σε Windows και Linux. Χρήσιμο σε tiling window managers όπως Hyprland, Sway ή i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Εμφάνιση ή απόκρυψη υποτίτλων από προεπιλογή",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Εμφάνιση υποσέλιδου αναπαραγωγής",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Διατηρήστε ορατή τη γραμμή κατάστασης του εξωτερικού προγράμματος αναπαραγωγής στο κάτω μέρος του χώρου εργασίας στον υπολογιστή.",

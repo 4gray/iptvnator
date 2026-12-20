@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Dernière taille de fenêtre",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Agrandie",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Plein écran",
+        "HIDE_WINDOW_CONTROLS": "Masquer les boutons de fenêtre",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Masque les boutons personnalisés de menu, réduction, agrandissement et fermeture de la barre de titre sous Windows et Linux. Utile avec les gestionnaires de fenêtres en mosaïque comme Hyprland, Sway ou i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Afficher ou masquer les sous-titres par défaut",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Afficher le pied de page de lecture en cours",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Garde la barre d'état du lecteur externe visible en bas de l'espace de travail sur ordinateur.",

@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Último tamanho da janela",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximizada",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Ecrã inteiro",
+        "HIDE_WINDOW_CONTROLS": "Ocultar controlos da janela",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Oculta os botões personalizados de menu, minimizar, maximizar e fechar da barra de título no Windows e Linux. Útil com gestores de janelas em mosaico como Hyprland, Sway ou i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Mostrar ou ocultar legendas por predefinição",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Mostrar rodapé de reprodução atual",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Mantém a barra de estado do leitor externo visível na parte inferior do espaço de trabalho no computador.",

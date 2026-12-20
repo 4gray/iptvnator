@@ -678,6 +678,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "前回のウィンドウサイズ",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全画面",
+        "HIDE_WINDOW_CONTROLS": "ウィンドウ操作ボタンを非表示",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Windows と Linux で、カスタムタイトルバーのメニュー・最小化・最大化・閉じるボタンを非表示にします。Hyprland、Sway、i3 などのタイル型ウィンドウマネージャで便利です。",
         "SHOW_CAPTIONS_DESCRIPTION": "デフォルトで字幕を表示/非表示",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "再生中フッターを表示",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "デスクトップでワークスペース下部に外部プレーヤーのステータスバーを表示し続けます。",
