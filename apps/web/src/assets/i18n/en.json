@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Drag the divider or use the arrow keys to resize the two windows.",
         "RESIZE_RIGHT": "Resize from the lower-right corner. Arrow keys adjust size."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Mini player",
+        "RETURN": "Back to the player",
+        "CLOSE": "Close mini player",
+        "MUTE": "Mute",
+        "UNMUTE": "Unmute"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Search series",
         "SEARCH_MOVIE": "Search movies",
@@ -1003,6 +1010,8 @@
             "DESCRIPTION": "Features we are still trying out. They are off until you turn them on, and they may change or go away.",
             "EXPLORE": "Explore",
             "EXPLORE_DESCRIPTION": "A map of how movies, series and people connect, marked with what your sources have. Start from any title and follow actors, directors and similar titles.",
+            "MINI_PLAYER": "Mini player",
+            "MINI_PLAYER_DESCRIPTION": "When you leave a page while a channel, movie or episode is playing, the player shrinks into a small window and keeps playing. Click it to go back to where you were.",
             "EXPERIMENTAL": "Experimental",
             "OPEN_EXPLORE": "Open Explore",
             "OPTIONS": "Options",

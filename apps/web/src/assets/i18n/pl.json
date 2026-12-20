@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Przeciągnij separator lub użyj strzałek, aby zmienić szerokość obu okien.",
         "RESIZE_RIGHT": "Zmień rozmiar prawym dolnym rogiem lub klawiszami strzałek."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Miniodtwarzacz",
+        "RETURN": "Wróć do odtwarzacza",
+        "CLOSE": "Zamknij miniodtwarzacz",
+        "MUTE": "Wycisz",
+        "UNMUTE": "Wyłącz wyciszenie"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Szukaj seriali",
         "SEARCH_MOVIE": "Szukaj filmów",
@@ -1003,6 +1010,8 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "MINI_PLAYER": "Miniodtwarzacz",
+            "MINI_PLAYER_DESCRIPTION": "Gdy opuszczasz stronę podczas odtwarzania kanału, filmu lub odcinka, odtwarzacz zmniejsza się do małego okna i gra dalej. Kliknij je, aby wrócić w to samo miejsce.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",

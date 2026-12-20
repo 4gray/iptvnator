@@ -30,6 +30,7 @@ import {
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
+import { resumeFromMiniPlayer } from '@iptvnator/ui/playback/mini-player';
 import {
     closeRunningExternalSession,
     runningExternalSession,
@@ -70,6 +71,8 @@ export interface VodDetailsPlaybackBindings {
     reportExternalLaunchFailure?: (error: unknown) => void;
     /** The copy the page's actions act on, for telling a pending reset's copy apart. */
     resetTarget?: Signal<VodResetTarget | null>;
+    /** The page's primary Play / Continue, for a return from the mini player. */
+    resumeFromMiniPlayer?: () => void;
 }
 
 /**
@@ -154,6 +157,11 @@ export class VodDetailsPlaybackService {
             this.positions.reset();
             refreshPosition();
         };
+        // Back from the mini player: the page's own Play / Continue.
+        resumeFromMiniPlayer(
+            () => !!this.bindings()?.vodInfo() && this.positionLoaded(),
+            () => this.bindings()?.resumeFromMiniPlayer?.()
+        );
         const stopActivityUpdates = observeActivityChanges(refreshPosition);
         window.addEventListener('iptvnator-profile-switched', switched);
         const unsubscribePositionUpdates =

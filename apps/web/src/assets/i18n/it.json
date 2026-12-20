@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Trascina il divisore o usa le frecce per ridimensionare le due finestre.",
         "RESIZE_RIGHT": "Ridimensiona dall’angolo in basso a destra o con le frecce."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Mini lettore",
+        "RETURN": "Torna al player",
+        "CLOSE": "Chiudi mini player",
+        "MUTE": "Disattiva audio",
+        "UNMUTE": "Riattiva audio"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Cerca serie",
         "SEARCH_MOVIE": "Cerca film",
@@ -1003,6 +1010,8 @@
             "DESCRIPTION": "Funzioni che stiamo ancora provando. Restano spente finché non le attivi e possono cambiare o sparire.",
             "EXPLORE": "Esplora",
             "EXPLORE_DESCRIPTION": "Una mappa di come film, serie e persone sono collegati, con ciò che hanno le tue fonti. Parti da un titolo qualsiasi e segui attori, registi e titoli simili.",
+            "MINI_PLAYER": "Mini lettore",
+            "MINI_PLAYER_DESCRIPTION": "Quando lasci una pagina mentre è in riproduzione un canale, un film o un episodio, il player si riduce a una piccola finestra e continua la riproduzione. Fai clic per tornare dove eri.",
             "EXPERIMENTAL": "Sperimentale",
             "OPEN_EXPLORE": "Apri Esplora",
             "OPTIONS": "Opzioni",

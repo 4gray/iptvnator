@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Breite der beiden Fenster durch Ziehen des Trenners oder mit den Pfeiltasten ändern.",
         "RESIZE_RIGHT": "Größe rechts unten oder mit den Pfeiltasten ändern."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Mini-Player",
+        "RETURN": "Zurück zum Player",
+        "CLOSE": "Mini-Player schließen",
+        "MUTE": "Stummschalten",
+        "UNMUTE": "Ton einschalten"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Serie suchen",
         "SEARCH_MOVIE": "Film suchen",
@@ -1003,6 +1010,8 @@
             "DESCRIPTION": "Funktionen, die wir noch ausprobieren. Sie bleiben aus, bis du sie einschaltest, und können sich ändern oder wieder verschwinden.",
             "EXPLORE": "Erkunden",
             "EXPLORE_DESCRIPTION": "Eine Karte, wie Filme, Serien und Personen zusammenhängen, mit Markierung dessen, was deine Quellen haben. Beginne bei einem beliebigen Titel und folge Darstellern, Regie und ähnlichen Titeln.",
+            "MINI_PLAYER": "Mini-Player",
+            "MINI_PLAYER_DESCRIPTION": "Wenn du eine Seite verlässt, während ein Sender, Film oder eine Folge läuft, schrumpft der Player zu einem kleinen Fenster und spielt weiter. Ein Klick darauf bringt dich an dieselbe Stelle zurück.",
             "EXPERIMENTAL": "Experimentell",
             "OPEN_EXPLORE": "Erkunden öffnen",
             "OPTIONS": "Optionen",

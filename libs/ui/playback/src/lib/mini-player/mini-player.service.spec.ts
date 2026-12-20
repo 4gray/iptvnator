@@ -1,0 +1,152 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import {
+    NavigationCancel,
+    NavigationEnd,
+    NavigationStart,
+    Router,
+    type Event as RouterEvent,
+} from '@angular/router';
+import { SettingsStore } from '@iptvnator/services';
+import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import { Subject } from 'rxjs';
+import {
+    MiniPlayerService,
+    resumeFromMiniPlayer,
+    type MiniPlayerOffer,
+} from './mini-player.service';
+
+const offer: MiniPlayerOffer = {
+    playback: {
+        streamUrl: 'http://provider.test/movie/1.mp4',
+        title: 'Film',
+    } as ResolvedPortalPlayback,
+    isLive: false,
+    position: 73,
+};
+const moviePage = '/workspace/xtreams/p1/vod/3/55';
+
+describe('MiniPlayerService', () => {
+    function setup(labOn = true) {
+        const events = new Subject<RouterEvent>();
+        const router = {
+            events,
+            url: moviePage,
+            navigateByUrl: jest.fn(async () => true),
+        };
+        const labs = signal<unknown>({ miniPlayer: labOn });
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: Router, useValue: router },
+                { provide: SettingsStore, useValue: { labs } },
+            ],
+        });
+        const service = TestBed.inject(MiniPlayerService);
+        /** Leaves `router.url` for `to`, offering `leftWith` on the way. */
+        const leave = async (to: string, leftWith: MiniPlayerOffer | null) => {
+            events.next(new NavigationStart(1, to));
+            service.pageStreamClosed(leftWith);
+            router.url = to;
+            events.next(new NavigationEnd(1, to, to));
+            await Promise.resolve();
+            await Promise.resolve();
+        };
+        return { service, router, events, labs, leave };
+    }
+
+    it('takes the stream of a page that is left while it plays', async () => {
+        const { service, leave } = setup();
+        service.pageStreamOpened();
+
+        await leave('/workspace/dashboard', offer);
+
+        expect(service.session()).toEqual(
+            expect.objectContaining({ ...offer, returnUrl: moviePage })
+        );
+    });
+
+    it('stays away while the lab is off', async () => {
+        const { service, leave, labs } = setup(false);
+        service.pageStreamOpened();
+
+        await leave('/workspace/dashboard', offer);
+        labs.set({ miniPlayer: true });
+
+        expect(service.session()).toBeNull();
+    });
+
+    it('ignores a player closed without leaving, or left without playing', async () => {
+        const { service, leave } = setup();
+        service.pageStreamOpened();
+        service.pageStreamClosed(offer);
+        expect(service.session()).toBeNull();
+
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', null);
+        expect(service.session()).toBeNull();
+    });
+
+    it('ignores a navigation that stays on the page or is cancelled', async () => {
+        const { service, leave, events } = setup();
+        service.pageStreamOpened();
+        await leave(`${moviePage}?tab=about`, offer);
+        expect(service.session()).toBeNull();
+
+        service.pageStreamOpened();
+        events.next(new NavigationStart(2, '/workspace/dashboard'));
+        service.pageStreamClosed(offer);
+        events.next(new NavigationCancel(2, '/workspace/dashboard', ''));
+        events.next(new NavigationEnd(3, moviePage, moviePage));
+        await Promise.resolve();
+        expect(service.session()).toBeNull();
+    });
+
+    it('stands down when the next page starts a stream of its own', async () => {
+        const { service, leave } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        expect(service.session()).not.toBeNull();
+
+        service.pageStreamOpened();
+
+        expect(service.session()).toBeNull();
+    });
+
+    it('goes back to the page and lets it start the title once', async () => {
+        const { service, leave, router } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        const start = jest.fn();
+        const ready = signal(false);
+        TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
+
+        await service.expand();
+        expect(router.navigateByUrl).toHaveBeenCalledWith(moviePage, {
+            state: undefined,
+        });
+        // Still playing until the page's own player has a stream.
+        expect(service.session()).not.toBeNull();
+
+        router.url = moviePage;
+        TestBed.tick();
+        expect(start).not.toHaveBeenCalled();
+        ready.set(true);
+        TestBed.tick();
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(service.resumePending()).toBe(false);
+
+        service.pageStreamOpened();
+        expect(service.session()).toBeNull();
+    });
+
+    it('drops the request to resume when the user goes elsewhere', async () => {
+        const { service, leave, events } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        await service.expand();
+
+        events.next(new NavigationStart(5, '/workspace/settings'));
+
+        expect(service.resumePending()).toBe(false);
+    });
+});
