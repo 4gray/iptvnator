@@ -1,5 +1,9 @@
 import { firstValueFrom } from 'rxjs';
-import type { Playlist } from '@iptvnator/shared/interfaces';
+import {
+    isFullStalkerPortalPlaylist,
+    type Playlist,
+    type PlaylistMeta,
+} from '@iptvnator/shared/interfaces';
 import type { PlaylistsService } from '@iptvnator/services';
 import type { createLogger } from '@iptvnator/portal/shared/util';
 import {
@@ -10,6 +14,17 @@ import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-
 import type { StalkerAuthenticationResult } from './stalker-auth.api';
 
 export { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
+
+/** Session ownership plus the observed full/simple routing mode. */
+export function stalkerConfigurationFingerprint(
+    playlist: PlaylistMeta,
+    sessionFingerprint = stalkerSessionFingerprint(playlist)
+): string {
+    return JSON.stringify([
+        sessionFingerprint,
+        isFullStalkerPortalPlaylist(playlist),
+    ]);
+}
 
 /**
  * Session facts persisted with the playlist between app starts.

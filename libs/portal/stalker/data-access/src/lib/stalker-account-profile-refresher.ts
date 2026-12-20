@@ -7,7 +7,11 @@ import type {
 import type { StalkerEditedSessionCoordinator } from './stalker-edited-session-coordinator';
 import { getStalkerPortalIdentityFromPlaylist } from './stalker-identity.utils';
 import type { StalkerPortalRepairDiscoveryCoordinator } from './stalker-portal-repair-discovery-coordinator';
-import type { StalkerSessionStore } from './stalker-session-store';
+import {
+    stalkerConfigurationFingerprint,
+    type StalkerSessionStore,
+} from './stalker-session-store';
+import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
     runtimeSessionFingerprint,
     stalkerPortalKey,
@@ -78,6 +82,10 @@ export class StalkerAccountProfileRefresher {
         editedSessions.assertCurrent(playlist, fingerprint);
 
         const runtimeFingerprint = runtimeSessionFingerprint(playlist);
+        const configurationFingerprint = stalkerConfigurationFingerprint(
+            playlist,
+            fingerprint
+        );
         tokens.bind(playlist._id, portalKey, runtimeFingerprint);
         const session = await tokens.authenticate(
             portalKey,
@@ -97,6 +105,14 @@ export class StalkerAccountProfileRefresher {
                 );
                 portalRepairDiscoveries.assertAvailable(playlist._id);
                 editedSessions.assertCurrent(playlist, fingerprint);
+                if (
+                    !tokens.isAuthenticationCurrent(
+                        playlist._id,
+                        configurationFingerprint
+                    )
+                ) {
+                    throw new StalkerStalePlaylistError();
+                }
                 // This path always ran a real get_profile, so the decoded cadence
                 // is authoritative; the previous values are only the write-back
                 // comparison baseline.
@@ -122,7 +138,8 @@ export class StalkerAccountProfileRefresher {
                     timing,
                     accountInfo: result.accountInfo,
                 };
-            }
+            },
+            configurationFingerprint
         );
         return session.accountInfo;
     }

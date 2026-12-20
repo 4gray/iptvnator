@@ -53,6 +53,7 @@ export class StalkerTokenCache {
         string,
         { portalKey: string; fingerprint: string }
     >();
+    private readonly authenticationConfigurations = new Map<string, string>();
 
     bind(playlistId: string, portalKey: string, fingerprint: string): void {
         this.playlists.set(playlistId, { portalKey, fingerprint });
@@ -68,6 +69,7 @@ export class StalkerTokenCache {
 
     forgetPlaylist(playlistId: string): void {
         this.playlists.delete(playlistId);
+        this.authenticationConfigurations.delete(playlistId);
     }
 
     set(
@@ -121,13 +123,29 @@ export class StalkerTokenCache {
         return this.pending.get(portalKey);
     }
 
+    /** True while no newer authentication has started for this row. */
+    isAuthenticationCurrent(
+        playlistId: string,
+        configurationFingerprint: string
+    ): boolean {
+        return (
+            this.authenticationConfigurations.get(playlistId) ===
+            configurationFingerprint
+        );
+    }
+
     /** Publishes the slot before authentication can touch the portal. */
     authenticate<T extends StalkerSharedSession>(
         portalKey: string,
         playlistId: string,
         identityFingerprint: string,
-        run: () => Promise<T>
+        run: () => Promise<T>,
+        configurationFingerprint = identityFingerprint
     ): Promise<T> {
+        this.authenticationConfigurations.set(
+            playlistId,
+            configurationFingerprint
+        );
         this.clear(portalKey, identityFingerprint);
         let settle: (result: Promise<T>) => void = () => undefined;
         const promise = new Promise<T>((resolve) => {

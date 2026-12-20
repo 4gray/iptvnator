@@ -6,7 +6,10 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { PlaylistsService } from '@iptvnator/services';
 import { acquireCrossContextEditReservation } from './stalker-edit-cross-context-reservation';
-import { stalkerSessionFingerprint } from './stalker-session-store';
+import {
+    stalkerConfigurationFingerprint,
+    stalkerSessionFingerprint,
+} from './stalker-session-store';
 import { StalkerPortalAuthReservations } from './stalker-portal-authentication-reservations';
 import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
@@ -425,15 +428,4 @@ function mergeResolvedStalkerConnection(
         stalkerTimeslot: sessionPatch?.stalkerTimeslot,
         stalkerAccountInfo: sessionPatch?.stalkerAccountInfo,
     };
-}
-
-/** In-run Edit authority also owns the observed full/simple routing mode. */
-function stalkerConfigurationFingerprint(
-    playlist: Playlist,
-    sessionFingerprint = stalkerSessionFingerprint(playlist)
-): string {
-    return JSON.stringify([
-        sessionFingerprint,
-        isFullStalkerPortalPlaylist(playlist),
-    ]);
 }

@@ -210,7 +210,10 @@ describe('StalkerSessionService identity-tagged token cache', () => {
             token: 'TOKEN-NEW',
         });
         finishOldHandshake({ js: { token: 'TOKEN-OLD', random: 'r' } });
-        await expect(oldAuth).resolves.toMatchObject({ token: 'TOKEN-OLD' });
+        // The newer row-level authentication supersedes the late result.
+        await expect(oldAuth).rejects.toThrow(
+            'Stale Stalker playlist configuration'
+        );
         expect(service.getCachedToken(playlistA._id)).toBe('TOKEN-NEW');
     });
 

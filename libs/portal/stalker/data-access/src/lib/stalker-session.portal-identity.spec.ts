@@ -33,10 +33,12 @@ describe('StalkerSessionService portal identity', () => {
     let service: StalkerSessionService;
     let sendIpcEvent: jest.Mock;
     let getPlaylistById: jest.Mock;
+    let updateStalkerSession: jest.Mock;
 
     beforeEach(() => {
         sendIpcEvent = jest.fn();
         getPlaylistById = jest.fn(() => of(undefined));
+        updateStalkerSession = jest.fn(() => of(undefined));
         TestBed.configureTestingModule({
             providers: [
                 StalkerSessionService,
@@ -45,7 +47,7 @@ describe('StalkerSessionService portal identity', () => {
                     provide: PlaylistsService,
                     useValue: {
                         getPlaylistById,
-                        updateStalkerSession: () => of(undefined),
+                        updateStalkerSession,
                     },
                 },
             ],
@@ -105,6 +107,61 @@ describe('StalkerSessionService portal identity', () => {
         expect(
             sendIpcEvent.mock.calls.map(([, { params }]) => params.action)
         ).toEqual(['handshake', 'get_profile']);
+    });
+
+    it('rejects authentication superseded by a synced connection change', async () => {
+        const applyTiming = jest.spyOn(
+            StalkerWatchdogController.prototype,
+            'applyProfileTiming'
+        );
+        try {
+            let persisted = playlistA;
+            getPlaylistById.mockImplementation(() => of(persisted));
+            const handshakeStarted = deferred<void>();
+            const handshake = deferred<{
+                js: { token: string; random: string };
+            }>();
+            sendIpcEvent.mockImplementation(async (_, { url, params }) => {
+                if (params.action === 'handshake') {
+                    if (url === playlistA.portalUrl) {
+                        handshakeStarted.resolve();
+                        return handshake.promise;
+                    }
+                    return { js: { token: 'synced-live', random: 'r' } };
+                }
+                return url === playlistA.portalUrl
+                    ? { js: { watchdog_timeout: 3600, timeslot: 9 } }
+                    : { js: { watchdog_timeout: 30, timeslot: 3 } };
+            });
+            const pending = service.ensureToken(playlistA);
+            await handshakeStarted.promise;
+            const syncedPlaylist = {
+                ...playlistA,
+                portalUrl: 'https://synced.example.com/server/load.php',
+                stalkerToken: 'synced-token',
+                stalkerWatchdogTimeout: 30,
+            };
+            persisted = syncedPlaylist;
+
+            await expect(
+                service.ensureToken(syncedPlaylist)
+            ).resolves.toMatchObject({ token: 'synced-live' });
+            handshake.resolve({ js: { token: 'stale-token', random: 'r' } });
+
+            await expect(pending).rejects.toThrow(
+                'Stale Stalker playlist configuration'
+            );
+            expect(updateStalkerSession).not.toHaveBeenCalledWith(
+                playlistA._id,
+                expect.objectContaining({ stalkerToken: 'stale-token' })
+            );
+            expect(applyTiming).not.toHaveBeenCalledWith(playlistA._id, {
+                watchdogTimeoutSeconds: 3600,
+                timeslotSeconds: 9,
+            });
+        } finally {
+            applyTiming.mockRestore();
+        }
     });
 
     it('reuses a published import session on a duplicate without handshaking', async () => {

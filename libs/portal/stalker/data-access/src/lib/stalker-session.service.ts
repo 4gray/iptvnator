@@ -30,7 +30,10 @@ import {
     StalkerPortalRepairDiscoveryCoordinator,
     type StalkerPortalRepairDiscoveryFence,
 } from './stalker-portal-repair-discovery-coordinator';
-import { StalkerSessionStore } from './stalker-session-store';
+import {
+    stalkerConfigurationFingerprint,
+    StalkerSessionStore,
+} from './stalker-session-store';
 import { StalkerStalePlaylistError } from './stalker-stale-playlist.error';
 import {
     runtimeSessionFingerprint,
@@ -373,6 +376,10 @@ export class StalkerSessionService {
         const identity = getStalkerPortalIdentityFromPlaylist(playlist);
         const portalKey = stalkerPortalKey(playlist);
         const runtimeFingerprint = runtimeSessionFingerprint(playlist);
+        const configurationFingerprint = stalkerConfigurationFingerprint(
+            playlist,
+            fingerprint
+        );
         this.editedSessions.assertCurrent(playlist, fingerprint);
         this.tokens.bind(playlist._id, portalKey, runtimeFingerprint);
         const pendingEntry = this.tokens.getPending(portalKey);
@@ -466,6 +473,14 @@ export class StalkerSessionService {
                 );
                 this.portalRepairDiscoveries.assertAvailable(playlist._id);
                 this.editedSessions.assertCurrent(playlist, fingerprint);
+                if (
+                    !this.tokens.isAuthenticationCurrent(
+                        playlist._id,
+                        configurationFingerprint
+                    )
+                ) {
+                    throw new StalkerStalePlaylistError();
+                }
                 const timing = this.sessionStore.applyAuthenticationOutcome(
                     playlist._id,
                     result,
@@ -478,7 +493,8 @@ export class StalkerSessionService {
                     { token: result.token, timing },
                     runtimeFingerprint
                 );
-            }
+            },
+            configurationFingerprint
         );
         return { token, serialNumber: identity.serialNumber };
     }

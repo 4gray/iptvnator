@@ -871,7 +871,13 @@ between. That reservation is authentication coordination rather than a global
 portal lock: a row already classified as token-free waits only for its own
 repair and can otherwise continue its direct requests. If an Edit or repair
 makes the playlist that started authentication stale, a waiting sibling checks
-its own configuration again and can authenticate independently.
+its own configuration again and can authenticate independently. Runtime
+authentication results are also ordered per playlist row: once a newer
+authentication starts for a changed endpoint, mode, MAC, identity or account,
+the older completion is stale before it can apply its cadence or cache entry.
+The persisted session write is conditional on the same ownership inside the
+atomic row transform, so even a replacement landing without a newer runtime
+authentication cannot be overwritten by the older handshake.
 On a portal that invalidates older tokens for a MAC, a rejected request retires
 the failed cache entry and follows the existing renewal policy. The watchdog
 still runs per active playlist and applies the shared cadence to that playlist
@@ -2272,7 +2278,6 @@ The source inventory reads the lightweight playlist metadata, so
 `portal.php` portal that needs a token falls back to the URL rule and is probed
 token-free after every restart.
 
-
 ## Optional shared favorites
 
 An open Live TV or Radio catalog reads membership when its route source becomes
@@ -2356,7 +2361,6 @@ references accept the existing string radio marker without widening the strict
 Portable references use the same `id`-before-`stream_id` precedence as existing
 Stalker display/navigation identity. Synthetic display fallbacks are never
 published as provider IDs.
-
 
 ## Optional shared viewing history
 
