@@ -193,6 +193,8 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         viewChild.required<MatMenuTrigger>('contextMenuTrigger');
     private readonly contextMenuAnchor =
         viewChild.required<ElementRef<HTMLElement>>('contextMenuAnchor');
+    /** Where focus was when the right-click menu opened; it returns there. */
+    private contextMenuFocusOrigin: HTMLElement | null = null;
 
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
@@ -453,8 +455,32 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         const anchor = this.contextMenuAnchor().nativeElement;
         anchor.style.left = `${point.x}px`;
         anchor.style.top = `${point.y}px`;
+        const active = document.activeElement;
+        this.contextMenuFocusOrigin =
+            active instanceof HTMLElement && active !== document.body
+                ? active
+                : null;
         trigger.menuData = { card };
         trigger.openMenu();
+    }
+
+    /**
+     * The anchor is a hidden point, so Material cannot return focus to it:
+     * hand focus back to what held it when the menu opened (the card link,
+     * for the keyboard context-menu key), unless the user moved it since.
+     */
+    restoreContextMenuFocus(): void {
+        const origin = this.contextMenuFocusOrigin;
+        this.contextMenuFocusOrigin = null;
+        if (!origin?.isConnected) return;
+        const active = document.activeElement;
+        if (
+            !active ||
+            active === document.body ||
+            active.closest('.mat-mdc-menu-panel')
+        ) {
+            origin.focus({ preventScroll: true });
+        }
     }
 
     /** Prefix stripping applies to live-channel cards only, never VOD/series. */

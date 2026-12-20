@@ -994,5 +994,44 @@ describe('DashboardRailComponent', () => {
             menuItems()[0].click();
             expect(selected).toEqual(['movie:remove-from-history']);
         });
+
+        it('returns focus to the card link when the right-click menu closes', async () => {
+            const { fixture, element } = await render(
+                [
+                    card({
+                        id: 'cnn',
+                        contentType: 'live',
+                        actions: [removeAction],
+                    }),
+                ],
+                'channel'
+            );
+            const link = element.querySelector(
+                '.rail__channel-link'
+            ) as HTMLElement;
+            link.focus();
+            // The keyboard context-menu key: no button, no pointer position.
+            link.dispatchEvent(
+                new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                    button: 0,
+                })
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(menuItems()).toHaveLength(1);
+
+            (
+                fixture.componentInstance as unknown as {
+                    contextMenuTrigger(): { closeMenu(): void };
+                }
+            )
+                .contextMenuTrigger()
+                .closeMenu();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(document.activeElement).toBe(link);
+        });
     });
 });

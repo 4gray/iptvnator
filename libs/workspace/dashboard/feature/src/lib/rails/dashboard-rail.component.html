@@ -271,6 +271,7 @@
             aria-hidden="true"
             [matMenuTriggerFor]="cardActionMenu"
             [matMenuTriggerRestoreFocus]="false"
+            (menuClosed)="restoreContextMenuFocus()"
             #contextMenuAnchor
             #contextMenuTrigger="matMenuTrigger"
         ></span>
