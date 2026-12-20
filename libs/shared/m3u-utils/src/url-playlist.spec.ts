@@ -126,6 +126,7 @@ describe('channel catch-up overrides', () => {
         'catchup-days="0"',
         'catchup-days=0',
         'tvg-logo= catchup-days="0"',
+        'tvg-logo= x:custom="One, Two" catchup-days="0"',
         'x.custom="One, Two" catchup-days="0"',
         'group-title=Kid\'s catchup-days="0",Kid\'s TV',
         "timeshift='0'",
@@ -182,6 +183,13 @@ describe('channel catch-up overrides', () => {
         expect(
             resolveM3uCatchupUrl({ ...channel, url: url + '?' }, program, now)
         ).toBe(`${url}?from=1775808000`);
+    });
+
+    it('allows spaces before an unquoted query with an equals sign', () => {
+        const channel = importChannel('catchup-source= ?from={utc}');
+        expect(resolveM3uCatchupUrl(channel, program, now)).toBe(
+            `${url}?from=1775808000`
+        );
     });
 
     it.each([

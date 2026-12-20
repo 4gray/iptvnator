@@ -30,7 +30,7 @@ function normalizeChannelCatchup<T extends ParsedPlaylistItem>(item: T): T {
     // Only whitespace after '=' can separate an empty value from the next
     // assignment. An unquoted suffix such as catchup-source=from={utc} is valid.
     const attribute =
-        /,|[ \t]([^\s,=]+)[ \t]*=(?![ \t]+[\w.-]+[ \t]*=)[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
+        /,|[ \t]([^\s,=]+)[ \t]*=(?![ \t]+[^\s,=?&/]+[ \t]*=)[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
     const fields = new Map<string, string>();
     let match: RegExpExecArray | null;
     while ((match = attribute.exec(line))) {
