@@ -39,22 +39,29 @@
                     </p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-form-field class="settings-select">
-                        <mat-select
-                            data-test-id="explore-max-links"
-                            aria-labelledby="explore-max-links-label"
-                            [value]="options.maxLinks"
-                            [disabled]="facade.busy()"
-                            (valueChange)="setMaxLinks($event)"
-                        >
-                            @for (count of maxLinksOptions; track count) {
-                                <mat-option [value]="count">{{
-                                    'SETTINGS.EXPLORE.LINKS_COUNT'
-                                        | translate: { count: count }
-                                }}</mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
+                    <app-field
+                        class="settings-select"
+                        labelHidden
+                        #exploreMaxLinksField="appField"
+                        [label]="'SETTINGS.EXPLORE.MAX_LINKS' | translate"
+                    >
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                data-test-id="explore-max-links"
+                                [aria-labelledby]="exploreMaxLinksField.labelId"
+                                [value]="options.maxLinks"
+                                [disabled]="facade.busy()"
+                                (valueChange)="setMaxLinks($event)"
+                            >
+                                @for (count of maxLinksOptions; track count) {
+                                    <mat-option [value]="count">{{
+                                        'SETTINGS.EXPLORE.LINKS_COUNT'
+                                            | translate: { count: count }
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
 

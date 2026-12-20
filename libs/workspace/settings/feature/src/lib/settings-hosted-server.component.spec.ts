@@ -161,6 +161,14 @@ describe('hosted server settings', () => {
         expect(component.key()).toBe(tls.keyPath);
     });
 
+    it('shows the network address label, since the row title names the mode', () => {
+        const select = root.querySelector('[data-test-id="hosted-network-address"]')!;
+        const label = select.closest('app-field')!.querySelector('.app-field__label')!;
+        expect(select.getAttribute('aria-labelledby')).toContain(label.id);
+        expect(label.textContent?.trim()).toBe('HOSTED_SERVER.NETWORK_ADDRESS');
+        expect(label.classList).not.toContain('app-field__label--hidden');
+    });
+
     it('selects a server mode from the cards', () => {
         const picker = root.querySelector('[data-test-id="hosted-access-method"]')!;
         const cards = picker.querySelectorAll<HTMLButtonElement>('[role="radio"]');
