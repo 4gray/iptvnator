@@ -226,6 +226,14 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
             itvSelectedCategoryFromCache.set(true);
             component.setChannelSortMode('name-desc');
             expect(names()).toEqual(['Two', 'One']);
+            // The fullscreen panel and remote navigation share the order.
+            expect(
+                component.channelsForList(signal('')).map((c) => c.name)
+            ).toEqual(['Two', 'One']);
+            expect(component.navigation.channels().map((c) => c.name)).toEqual([
+                'Two',
+                'One',
+            ]);
             expect(localStorage.getItem('stalker-live-channel-sort-mode')).toBe(
                 'name-desc'
             );

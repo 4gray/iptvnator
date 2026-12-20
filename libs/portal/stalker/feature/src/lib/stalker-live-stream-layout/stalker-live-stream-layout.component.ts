@@ -242,9 +242,24 @@ export class StalkerLiveStreamLayoutComponent
     );
     readonly itvChannels = this.stalkerStore.itvChannels;
     readonly radioChannels = this.stalkerStore.radioChannels;
-    readonly channels = computed(() =>
-        this.isRadioMode() ? this.radioChannels() : this.itvChannels()
-    );
+    /**
+     * The category in the chosen order. Sorting here, not on one view, keeps
+     * the sidebar, the fullscreen panel and remote navigation in one order.
+     * A paged category (radio, censored genres) only holds the pages loaded
+     * so far and would reshuffle on every append, so it keeps portal order.
+     */
+    readonly channels = computed(() => {
+        const rows = this.isRadioMode()
+            ? this.radioChannels()
+            : this.itvChannels();
+        return this.canSortChannels()
+            ? (sortPortalChannelItems(
+                  rows,
+                  this.channelSortMode(),
+                  (item) => item.o_name || item.name
+              ) as typeof rows)
+            : rows;
+    });
     readonly searchTerm = computed(() =>
         foldSearchText(this.stalkerStore.searchPhrase().trim())
     );
@@ -281,23 +296,16 @@ export class StalkerLiveStreamLayoutComponent
         'name-desc',
     ];
     readonly sortModeLabelKey = getPortalChannelSortModeLabelKey;
-    // A paged category (radio, censored genres) only holds the pages loaded
-    // so far; sorting those would reshuffle rows on every append.
-    readonly canSortChannels = this.isCategoryFromCache;
+    readonly canSortChannels = computed(() => this.isCategoryFromCache());
     readonly filteredChannels = computed(() => {
         const term = this.searchTerm();
-        const rows = term
-            ? this.searchableChannels().filter((item) =>
-                  matchesStalkerChannelTerm(item, term)
-              )
-            : this.channels();
-        return this.canSortChannels()
-            ? (sortPortalChannelItems(
-                  rows,
-                  this.channelSortMode(),
-                  (item) => item.o_name || item.name
-              ) as typeof rows)
-            : rows;
+        if (!term) {
+            return this.channels();
+        }
+
+        return this.searchableChannels().filter((item) =>
+            matchesStalkerChannelTerm(item, term)
+        );
     });
 
     setChannelSortMode(mode: PortalChannelSortMode): void {
