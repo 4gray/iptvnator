@@ -93,6 +93,12 @@
     padding: 0;
 }
 
+// The welcome fills the pane and grows past it on a short window, where the
+// pane scrolls.
+.sources-page--empty app-recent-playlists {
+    flex: 1 0 auto;
+}
+
 @include bp.width-below(desktop) {
     .sources-header {
         flex-direction: column;
