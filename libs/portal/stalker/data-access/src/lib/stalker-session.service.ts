@@ -318,15 +318,21 @@ export class StalkerSessionService {
         options: StalkerRequestOptions = {}
     ): Promise<{ token: string | null; serialNumber?: string }> {
         const fingerprint = await this.editedSessions.guard(playlist);
+        const fullPortal = isFullStalkerPortalPlaylist(playlist);
+        // A token-free row waits for its own repair, but not for a sibling's
+        // portal-wide authentication reservation.
         const pendingRepair =
-            this.portalRepairDiscoveries.waitIfPending(playlist);
+            this.portalRepairDiscoveries.waitIfPlaylistPending(playlist._id) ??
+            (fullPortal
+                ? this.portalRepairDiscoveries.waitIfPending(playlist)
+                : undefined);
         if (pendingRepair) {
             await pendingRepair;
             return this.ensureToken(playlist, options);
         }
 
         // If not a full stalker portal, no token needed
-        if (!isFullStalkerPortalPlaylist(playlist)) {
+        if (!fullPortal) {
             this.clearCachedToken(playlist._id);
             return { token: null };
         }

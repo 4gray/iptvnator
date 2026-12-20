@@ -862,9 +862,11 @@ entries. Runtime authentication is serialized by normalized endpoint and MAC
 even when the exact wire MAC differs, since a portal may treat those spellings
 as one device. Lazy repair reserves its source portal and MAC through
 discovery and token adoption, so a sibling cannot renew that session in
-between. If an Edit or repair makes the playlist that started authentication
-stale, a waiting sibling checks its own configuration again and can
-authenticate independently.
+between. That reservation is authentication coordination rather than a global
+portal lock: a row already classified as token-free waits only for its own
+repair and can otherwise continue its direct requests. If an Edit or repair
+makes the playlist that started authentication stale, a waiting sibling checks
+its own configuration again and can authenticate independently.
 On a portal that invalidates older tokens for a MAC, a rejected request retires
 the failed cache entry and follows the existing renewal policy. The watchdog
 still runs per active playlist and applies the shared cadence to that playlist

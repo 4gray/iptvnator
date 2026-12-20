@@ -196,6 +196,32 @@ describe('StalkerSessionService portal identity', () => {
         ).resolves.toEqual(events);
     });
 
+    it('lets a token-free sibling skip the portal repair wait but wait for its own repair', async () => {
+        const simpleSibling = { ...playlistB, isFullStalkerPortal: false };
+        const siblingRepair = service.beginPortalRepairDiscovery(playlistA);
+        await siblingRepair.drained;
+        try {
+            await expect(service.ensureToken(simpleSibling)).resolves.toEqual({
+                token: null,
+            });
+        } finally {
+            service.completePortalRepairDiscovery(siblingRepair);
+        }
+
+        const ownRepair = service.beginPortalRepairDiscovery(simpleSibling);
+        await ownRepair.drained;
+        let resolved = false;
+        const pending = service.ensureToken(simpleSibling).then((result) => {
+            resolved = true;
+            return result;
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(resolved).toBe(false);
+
+        service.completePortalRepairDiscovery(ownRepair);
+        await expect(pending).resolves.toEqual({ token: null });
+    });
+
     it('authenticates separately for different MAC spellings sent to the portal', async () => {
         const sibling = { ...playlistB, macAddress: '02-00-00-00-AB-CD' };
         const sessions = new Map<string, string>();

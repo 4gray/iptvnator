@@ -73,10 +73,15 @@ export class StalkerPortalRepairDiscoveryCoordinator {
         pending.release();
     }
 
+    /** Returns the repair blocking this exact row, if any. */
+    waitIfPlaylistPending(playlistId: string): Promise<void> | undefined {
+        return this.pending.get(playlistId)?.settled;
+    }
+
     /** Returns the repair blocking this row or its portal, if any. */
     waitIfPending(playlist: PlaylistMeta): Promise<void> | undefined {
         return (
-            this.pending.get(playlist._id)?.settled ??
+            this.waitIfPlaylistPending(playlist._id) ??
             this.portalTails.get(stalkerPortalKey(playlist))
         );
     }
