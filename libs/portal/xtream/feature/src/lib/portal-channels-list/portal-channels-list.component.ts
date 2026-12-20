@@ -48,6 +48,8 @@ import {
     playlistDisplayLabel,
     XtreamCategory,
     XtreamItem,
+    NameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import {
     ChannelListItemComponent,
@@ -59,8 +61,6 @@ import {
     createLogger,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
-    PortalChannelSortMode,
-    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
@@ -129,7 +129,7 @@ interface XtreamCategoryLike {
 export class PortalChannelsListComponent implements OnDestroy {
     readonly playClicked = output<XtreamChannelListItem>();
     readonly playbackRequested = output<XtreamChannelListItem>();
-    readonly sortMode = input<PortalChannelSortMode>('server');
+    readonly sortMode = input<NameSortMode>('server');
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
     /**
@@ -200,11 +200,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     readonly sortedChannels = computed(() => {
         const mode = this.sortMode();
         const channels = this.channels();
-        return sortPortalChannelItems(
-            channels,
-            mode,
-            (item) => item.title ?? item.name
-        );
+        return sortByName(channels, mode, (item) => item.title ?? item.name);
     });
     readonly filteredChannels = computed(() => {
         const term = foldSearchText(this.searchTermInput().trim());

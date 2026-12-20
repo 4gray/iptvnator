@@ -1436,13 +1436,7 @@
             "DAYS_OTHER": "{{count}} 天"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "管理群組",
-            "SELECTED": "已選取",
-            "SELECT_ALL": "全部選取",
-            "DESELECT_ALL": "全部取消選取",
-            "SEARCH_PLACEHOLDER": "搜尋群組...",
-            "NO_RESULTS": "找不到符合的群組",
-            "SAVE": "儲存"
+            "TITLE": "管理群組"
         }
     },
     "TOP_MENU": {

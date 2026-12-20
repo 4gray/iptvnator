@@ -1436,13 +1436,7 @@
             "DAYS_OTHER": "{{count}} nap"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Csoportok kezelése",
-            "SELECTED": "Kijelölve",
-            "SELECT_ALL": "Összes kijelölése",
-            "DESELECT_ALL": "Összes kijelölésének megszüntetése",
-            "SEARCH_PLACEHOLDER": "Keresés a csoportok között…",
-            "NO_RESULTS": "Nem található a keresésnek megfelelő csoport",
-            "SAVE": "Mentés"
+            "TITLE": "Csoportok kezelése"
         }
     },
     "TOP_MENU": {

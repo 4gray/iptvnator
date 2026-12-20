@@ -1436,13 +1436,7 @@
             "DAYS_OTHER": "{{count}} jours"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Gérer les groupes",
-            "SELECTED": "Sélectionnés",
-            "SELECT_ALL": "Tout sélectionner",
-            "DESELECT_ALL": "Tout désélectionner",
-            "SEARCH_PLACEHOLDER": "Rechercher des groupes…",
-            "NO_RESULTS": "Aucun groupe correspondant trouvé",
-            "SAVE": "Enregistrer"
+            "TITLE": "Gérer les groupes"
         }
     },
     "TOP_MENU": {

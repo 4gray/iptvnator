@@ -24,9 +24,7 @@ import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
     LiveLayoutSidebarStateService,
-    PortalCategorySortMode,
     PortalCategorySortStateService,
-    sortPortalCategoryItems,
 } from '@iptvnator/portal/shared/util';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
@@ -38,6 +36,10 @@ import {
 import {
     toParentalLockStalkerCategoryType,
     toParentalLockXtreamCategoryType,
+    foldSearchText,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import {
     CategoryLockMenuComponent,
@@ -58,7 +60,6 @@ import {
     hasActiveLiveCategoryRoute,
 } from './workspace-context-panel-route.utils';
 import { WorkspaceShellContextDrawerService } from '@iptvnator/workspace/shell/util';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import { WorkspaceShellSearchSyncService } from '../workspace-shell/services/workspace-shell-search-sync.service';
@@ -364,10 +365,13 @@ export class WorkspaceContextPanelComponent {
     private readonly categorySort = inject(PortalCategorySortStateService);
     readonly categorySortMode = this.categorySort.mode;
     readonly categorySortLabelKey = computed(() =>
-        this.getCategorySortLabelKey(this.categorySortMode())
+        getNameSortModeLabelKey(
+            this.categorySortMode(),
+            'WORKSPACE.SORT_SERVER'
+        )
     );
     readonly categorySortOptions: ReadonlyArray<{
-        mode: PortalCategorySortMode;
+        mode: NameSortMode;
         translationKey: string;
         icon: string;
     }> = [
@@ -417,7 +421,7 @@ export class WorkspaceContextPanelComponent {
               )
             : cats;
 
-        return sortPortalCategoryItems(
+        return sortByName(
             filtered,
             this.categorySortMode(),
             (category) => this.getCategoryLabel(category),
@@ -435,7 +439,7 @@ export class WorkspaceContextPanelComponent {
               )
             : cats;
 
-        return sortPortalCategoryItems(
+        return sortByName(
             filtered,
             this.categorySortMode(),
             (category) => this.getCategoryLabel(category),
@@ -526,7 +530,7 @@ export class WorkspaceContextPanelComponent {
         this.searchInput()?.nativeElement.focus();
     }
 
-    setCategorySortMode(mode: PortalCategorySortMode): void {
+    setCategorySortMode(mode: NameSortMode): void {
         this.categorySort.setMode(mode);
     }
 
@@ -874,18 +878,6 @@ export class WorkspaceContextPanelComponent {
                 return 'WORKSPACE.SHELL.XTREAM_IMPORT_RESTORING_RECENT';
             default:
                 return '';
-        }
-    }
-
-    private getCategorySortLabelKey(mode: PortalCategorySortMode): string {
-        switch (mode) {
-            case 'name-asc':
-                return 'WORKSPACE.SORT_NAME_ASC';
-            case 'name-desc':
-                return 'WORKSPACE.SORT_NAME_DESC';
-            case 'server':
-            default:
-                return 'WORKSPACE.SORT_SERVER';
         }
     }
 

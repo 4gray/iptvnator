@@ -1436,13 +1436,7 @@
             "DAYS_OTHER": "{{count}}日"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "グループを管理",
-            "SELECTED": "選択済み",
-            "SELECT_ALL": "すべて選択",
-            "DESELECT_ALL": "すべて解除",
-            "SEARCH_PLACEHOLDER": "グループを検索...",
-            "NO_RESULTS": "一致するグループが見つかりません",
-            "SAVE": "保存"
+            "TITLE": "グループを管理"
         }
     },
     "TOP_MENU": {

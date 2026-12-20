@@ -29,16 +29,14 @@ import {
     Channel,
     EpgProgram,
     epgProviderClockMs,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
 import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
-import {
-    PlaylistChannelSortMode,
-    getPlaylistChannelSortModeLabelKey,
-    persistPlaylistChannelSortMode,
-    restorePlaylistChannelSortMode,
-    sortPlaylistChannelItems,
-} from '../channel-list-sort.util';
 import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
@@ -194,11 +192,14 @@ export class AllChannelsViewComponent {
     }
 
     readonly contextMenuChannel = signal<Channel | null>(null);
-    readonly allChannelsSortMode = signal<PlaylistChannelSortMode>(
-        restorePlaylistChannelSortMode(ALL_CHANNELS_SORT_STORAGE_KEY)
+    readonly allChannelsSortMode = signal<NameSortMode>(
+        restoreNameSortMode(ALL_CHANNELS_SORT_STORAGE_KEY)
     );
     readonly allChannelsSortLabelKey = computed(() =>
-        getPlaylistChannelSortModeLabelKey(this.allChannelsSortMode())
+        getNameSortModeLabelKey(
+            this.allChannelsSortMode(),
+            'CHANNELS.SORT_PLAYLIST_ORDER'
+        )
     );
 
     /**
@@ -214,7 +215,7 @@ export class AllChannelsViewComponent {
               )
             : channels;
 
-        return sortPlaylistChannelItems(
+        return sortByName(
             filteredChannels,
             this.allChannelsSortMode(),
             (channel) => channel?.name
@@ -295,9 +296,9 @@ export class AllChannelsViewComponent {
         this.revealRequest.set({ url, sequence: ++this.revealSequence });
     }
 
-    setAllChannelsSortMode(mode: PlaylistChannelSortMode): void {
+    setAllChannelsSortMode(mode: NameSortMode): void {
         this.allChannelsSortMode.set(mode);
-        persistPlaylistChannelSortMode(ALL_CHANNELS_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(ALL_CHANNELS_SORT_STORAGE_KEY, mode);
     }
 
     onChannelContextMenu(channel: Channel, event: MouseEvent): void {

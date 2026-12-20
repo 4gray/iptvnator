@@ -1436,13 +1436,7 @@
             "DAYS_OTHER": "{{count}} 天"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "管理分组",
-            "SELECTED": "已选择",
-            "SELECT_ALL": "全选",
-            "DESELECT_ALL": "取消全选",
-            "SEARCH_PLACEHOLDER": "搜索分组…",
-            "NO_RESULTS": "未找到匹配的分组",
-            "SAVE": "保存"
+            "TITLE": "管理分组"
         }
     },
     "TOP_MENU": {

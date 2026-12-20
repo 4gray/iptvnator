@@ -389,12 +389,12 @@ test.describe('Parental lock UI', () => {
         await enterPin(page);
 
         const dialog = await openedDialog(page, 'app-group-management-dialog');
-        const toggle = dialog.locator('[data-test-id="group-lock-News"]');
+        const toggle = dialog.locator('[data-test-id="category-lock-News"]');
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
         expect(await toggleLook(toggle)).not.toBe(
             await toggleLook(
-                dialog.locator('[data-test-id="group-lock-Sport"]')
+                dialog.locator('[data-test-id="category-lock-Sport"]')
             )
         );
         await dialog.getByRole('button', { name: 'Save' }).click();

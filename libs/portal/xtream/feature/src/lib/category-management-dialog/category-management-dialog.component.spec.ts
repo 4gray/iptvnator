@@ -7,7 +7,7 @@ import { By } from '@angular/platform-browser';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/ui/components';
 import {
     MAT_DIALOG_DATA,
     MatDialogRef,

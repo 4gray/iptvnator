@@ -36,17 +36,15 @@ import {
     Channel,
     EpgProgram,
     epgProviderClockMs,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import { ChannelContextMenuComponent } from '../channel-context-menu/channel-context-menu.component';
 import { M3U_FAVORITE_FOLDER_MENU } from '../channel-context-menu/m3u-favorite-folder-menu';
 import { buildChannelEpgMetadataMap } from '../epg-enrichment.util';
-import {
-    PlaylistChannelSortMode,
-    getPlaylistChannelSortModeLabelKey,
-    persistPlaylistChannelSortMode,
-    restorePlaylistChannelSortMode,
-    sortPlaylistChannelItems,
-} from '../channel-list-sort.util';
 import { scrollChannelViewportToIndex } from '../channel-reveal.util';
 import { resolveChannelLogo } from '../channel-logo-fallback.util';
 import { EpgMappingDialogComponent } from '../epg-mapping-dialog/epg-mapping-dialog.component';
@@ -270,17 +268,23 @@ export class GroupsViewComponent {
     readonly isGroupSearchOpen = signal(false);
     readonly localGroupSearchTerm = signal('');
     readonly selectedGroupKey = signal<string | null>(null);
-    readonly groupSortMode = signal<PlaylistChannelSortMode>(
-        restorePlaylistChannelSortMode(GROUP_SORT_STORAGE_KEY)
+    readonly groupSortMode = signal<NameSortMode>(
+        restoreNameSortMode(GROUP_SORT_STORAGE_KEY)
     );
     readonly groupSortLabelKey = computed(() =>
-        getPlaylistChannelSortModeLabelKey(this.groupSortMode())
+        getNameSortModeLabelKey(
+            this.groupSortMode(),
+            'CHANNELS.SORT_PLAYLIST_ORDER'
+        )
     );
-    readonly groupChannelSortMode = signal<PlaylistChannelSortMode>(
-        restorePlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
+    readonly groupChannelSortMode = signal<NameSortMode>(
+        restoreNameSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
     );
     readonly groupChannelSortLabelKey = computed(() =>
-        getPlaylistChannelSortModeLabelKey(this.groupChannelSortMode())
+        getNameSortModeLabelKey(
+            this.groupChannelSortMode(),
+            'CHANNELS.SORT_PLAYLIST_ORDER'
+        )
     );
     readonly hasSearchQuery = computed(
         () =>
@@ -415,11 +419,7 @@ export class GroupsViewComponent {
         );
 
         return [
-            ...sortPlaylistChannelItems(
-                groups,
-                this.groupSortMode(),
-                (group) => group.key
-            ),
+            ...sortByName(groups, this.groupSortMode(), (group) => group.key),
         ];
     });
 
@@ -504,11 +504,7 @@ export class GroupsViewComponent {
             return [];
         }
 
-        return sortPlaylistChannelItems(
-            group.channels,
-            sortMode,
-            (channel) => channel?.name
-        );
+        return sortByName(group.channels, sortMode, (channel) => channel?.name);
     });
 
     /**
@@ -669,7 +665,7 @@ export class GroupsViewComponent {
                 })
             );
         const groups = [
-            ...sortPlaylistChannelItems(
+            ...sortByName(
                 rawGroups,
                 this.groupSortMode(),
                 (group) => group.key
@@ -712,14 +708,14 @@ export class GroupsViewComponent {
         });
     }
 
-    setGroupSortMode(mode: PlaylistChannelSortMode): void {
+    setGroupSortMode(mode: NameSortMode): void {
         this.groupSortMode.set(mode);
-        persistPlaylistChannelSortMode(GROUP_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(GROUP_SORT_STORAGE_KEY, mode);
     }
 
-    setGroupChannelSortMode(mode: PlaylistChannelSortMode): void {
+    setGroupChannelSortMode(mode: NameSortMode): void {
         this.groupChannelSortMode.set(mode);
-        persistPlaylistChannelSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onGroupsNavResizeStart(): void {

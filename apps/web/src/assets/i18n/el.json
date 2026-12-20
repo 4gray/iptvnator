@@ -1436,13 +1436,7 @@
             "DAYS_OTHER": "{{count}} ημέρες"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Διαχείριση ομάδων",
-            "SELECTED": "Επιλεγμένα",
-            "SELECT_ALL": "Επιλογή όλων",
-            "DESELECT_ALL": "Αποεπιλογή όλων",
-            "SEARCH_PLACEHOLDER": "Αναζήτηση ομάδων...",
-            "NO_RESULTS": "Δεν βρέθηκαν αντίστοιχες ομάδες",
-            "SAVE": "Αποθήκευση"
+            "TITLE": "Διαχείριση ομάδων"
         }
     },
     "TOP_MENU": {
