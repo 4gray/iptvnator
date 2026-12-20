@@ -50,15 +50,23 @@ const TIME_PLACEHOLDERS: Record<string, 'start' | 'end' | 'now'> = {
 
 const DATE_PART_PLACEHOLDERS = new Set(['Y', 'm', 'd', 'H', 'M', 'S']);
 
-export function getM3uArchiveDays(
-    channel: Pick<Channel, 'tvg' | 'timeshift' | 'catchup'> | null | undefined
-): number {
+type ArchiveMetadata = Pick<Channel, 'tvg' | 'timeshift' | 'catchup'>;
+
+/** Only an omitted window allows a source to enable replay without a day count. */
+function declaredArchiveDays(channel: ArchiveMetadata | null | undefined) {
+    if (channel?.catchup?.type?.trim().toLowerCase() === 'none') return 0;
     const value = getFirstNonBlankValue(
         channel?.catchup?.days,
         channel?.timeshift,
         channel?.tvg?.rec
     );
-    return Math.max(0, Number(value ?? 0) || 0);
+    return value === undefined ? undefined : Math.max(0, Number(value) || 0);
+}
+
+export function getM3uArchiveDays(
+    channel: ArchiveMetadata | null | undefined
+): number {
+    return declaredArchiveDays(channel) ?? 0;
 }
 
 export function isM3uCatchupPlaybackSupported(
@@ -162,7 +170,8 @@ function getM3uCatchupTarget(
     const streamUrl = channel?.url?.trim() ?? '';
     const catchupType = channel?.catchup?.type?.trim().toLowerCase() ?? '';
 
-    if (catchupType === 'none') {
+    const days = declaredArchiveDays(channel);
+    if (days === 0) {
         return null;
     }
 
@@ -181,7 +190,7 @@ function getM3uCatchupTarget(
         return toCatchupTarget(catchupSource);
     }
 
-    if (getM3uArchiveDays(channel) <= 0) {
+    if (days === undefined) {
         return null;
     }
 

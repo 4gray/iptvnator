@@ -1921,21 +1921,21 @@ chronological order regardless of the offset in the stored time.
   alone are not enough.
 - M3U catch-up support is resolved in `@iptvnator/shared/m3u-utils` from channel metadata and
   the archived program start time.
-- Supported replay precedence:
-    1. `catchup.source` if it is an HTTP(S) URL. IPTVNator rewrites or appends
-       standard `utc` and `lutc` query params on that URL.
-    2. Legacy same-stream shift playback when `catchup.type === 'shift'`. In
-       that case IPTVNator rewrites or appends `utc` and `lutc` on `channel.url`.
-    3. Legacy same-stream shift fallback when no explicit catch-up mode is
-       declared, archive-day metadata exists (`tvg.rec`, `timeshift`, or
-       `catchup.days`), and `channel.url` itself is an HTTP(S) stream URL. This
-       covers providers that only advertise archive retention such as
-       `tvg-rec="7"` but still expect standard `utc` and `lutc` query params on
-       the live URL.
-- `tvg.rec`, `timeshift`, and `catchup.days` still define the archive window
-  shown in the EPG, but replay remains unavailable when the provider declares a
-  different explicit catch-up scheme that IPTVNator does not understand or when
-  the stream URL itself is not an HTTP(S) replay target.
+- Both full and streaming imports apply `#EXTM3U` defaults to each channel.
+  Channel settings take precedence. The parser omits `catchup-type` (an alias
+  of `catchup`) and `catchup-enable`, so import reads them from the retained
+  `#EXTINF` line. A channel switching to `shift` skips an inherited `append`
+  template. `catchup="none"` or `catchup-enable="0"` disables replay.
+- The first nonblank `catchup-days`, `timeshift` or `tvg-rec` sets the archive
+  window. An explicit zero disables replay even with a source. An omitted
+  window allows a full HTTP(S) `catchup-source` or an `append` suffix on an
+  HTTP(S) stream. The EPG treats zero days as unbounded only when the channel
+  separately reports replay support.
+- Sources support Kodi placeholders and TiviMate-style start and end times
+  such as `${(b)yyyyMMddHHmmss|UTC}` and `${(e)yyyyMMddHHmmss|UTC}`. An end
+  or duration requires a programme stop. Sources without recognised templates
+  use `utc` and `lutc`. Without a source, shift (including the implicit
+  same-stream fallback) and Flussonic require positive archive days.
 - Active replay is stored separately from the selected channel in
   `playlistState.activePlaybackUrl`. Inline and external players use
   `activePlaybackUrl ?? activeChannel.url`, and returning to live playback

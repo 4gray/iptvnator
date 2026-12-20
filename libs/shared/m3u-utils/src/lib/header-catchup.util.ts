@@ -10,6 +10,29 @@ export interface M3uHeaderCatchup {
 
 const SOURCE_COMPATIBLE_TYPES = new Set(['', 'append', 'default']);
 
+/** The parser exposes catchup but drops catchup-type and catchup-enable. */
+function channelCatchupType(item: ParsedPlaylistItem): string | undefined {
+    let type = item.catchup?.type;
+    if (!/\bcatchup(?:-type|-enable)?\s*=/i.test(item.raw)) return type;
+    const line = item.raw.match(/^[ \t]*#EXTINF:[^\r\n]*/im)?.[0];
+    if (!line) return type;
+
+    // Consume whole quoted values so a comma inside one never ends the attributes.
+    const attribute =
+        /,|[ \t]([\w-]+)[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)'|([^\s,]+))/g;
+    let alias: string | undefined;
+    let match: RegExpExecArray | null;
+    while ((match = attribute.exec(line))) {
+        if (match[0] === ',') break;
+        const name = match[1].toLowerCase();
+        const value = (match[2] ?? match[3] ?? match[4]).trim();
+        if (name === 'catchup-enable' && value === '0') return 'none';
+        if (name === 'catchup-type') alias ||= value;
+        if (name === 'catchup') type ||= value;
+    }
+    return firstText(type, alias) ?? type;
+}
+
 function extractHeaderAttr(raw: string, attr: string): string | undefined {
     const match = raw.match(
         new RegExp(
@@ -88,16 +111,16 @@ export function applyM3uHeaderCatchup<T extends ParsedPlaylistItem>(
     item: T,
     header: M3uHeaderCatchup | undefined
 ): T {
-    if (!header) {
-        return item;
-    }
     const own = item.catchup ?? {};
-    const ownType = (own.type ?? '').trim().toLowerCase();
-    if (ownType === 'none') {
-        return item;
+    const type = channelCatchupType(item);
+    const ownType = (type ?? '').trim().toLowerCase();
+    if (!header || ownType === 'none') {
+        return type === own.type
+            ? item
+            : { ...item, catchup: { ...own, type } };
     }
 
-    const nextType = firstText(own.type, header.type) ?? own.type;
+    const nextType = firstText(type, header.type) ?? type;
     const nextSource = resolveInheritedSource(own.source, ownType, header);
     const nextDays = resolveInheritedDays(item, header);
 
