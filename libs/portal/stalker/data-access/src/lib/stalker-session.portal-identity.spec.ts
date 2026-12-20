@@ -216,6 +216,58 @@ describe('StalkerSessionService portal identity', () => {
         ).resolves.toEqual(events);
     });
 
+    it('drains and holds destination authentication while repair adopts there', async () => {
+        const source = {
+            ...playlistA,
+            portalUrl: 'https://portal.example.com/portal.php',
+        };
+        const handshakeStarted = deferred<void>();
+        const handshake = deferred<{
+            js: { token: string; random: string };
+        }>();
+        let handshakes = 0;
+        sendIpcEvent.mockImplementation(async (_, { params }) => {
+            if (params.action === 'handshake') {
+                handshakes += 1;
+                handshakeStarted.resolve();
+                return handshake.promise;
+            }
+            return { js: {} };
+        });
+        const refresh = service.refreshAccountProfile(playlistB);
+        await handshakeStarted.promise;
+        const fence = service.beginPortalRepairDiscovery(source);
+        await fence.drained;
+
+        const drain = service.includePortalRepairEndpoint(fence, playlistB);
+        let drained = false;
+        void drain.then(() => {
+            drained = true;
+        });
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(drained).toBe(false);
+
+        handshake.resolve({ js: { token: 'refresh-token', random: 'r' } });
+        await drain;
+        await refresh;
+        const repaired = {
+            ...source,
+            portalUrl: playlistB.portalUrl,
+            isFullStalkerPortal: true,
+        };
+        service.adoptDiscoveredSession(source._id, repaired, {
+            token: 'discovery-token',
+        });
+        expect(service.getCachedToken(playlistB._id)).toBe('discovery-token');
+
+        const blocked = service.refreshAccountProfile(playlistB);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(handshakes).toBe(1);
+        service.completePortalRepairDiscovery(fence);
+        await blocked;
+        expect(handshakes).toBe(2);
+    });
+
     it('lets a token-free sibling skip the portal repair wait but wait for its own repair', async () => {
         const simpleSibling = { ...playlistB, isFullStalkerPortal: false };
         const siblingRepair = service.beginPortalRepairDiscovery(playlistA);

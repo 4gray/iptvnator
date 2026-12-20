@@ -17,6 +17,7 @@ interface PendingPortalRepairDiscovery {
     readonly owner: symbol;
     readonly settled: Promise<void>;
     readonly release: () => void;
+    readonly portalTails: Map<string, Promise<void>>;
 }
 
 /** Serializes runtime authentication against lazy endpoint repair. */
@@ -41,15 +42,19 @@ export class StalkerPortalRepairDiscoveryCoordinator {
         });
         const tail = previous ? previous.then(() => settled) : settled;
         this.portalTails.set(portalKey, tail);
+        const ownedTails = new Map([[portalKey, tail]]);
         this.pending.set(playlistId, {
             owner,
             settled,
             release: () => {
-                if (this.portalTails.get(portalKey) === tail) {
-                    this.portalTails.delete(portalKey);
+                for (const [key, ownedTail] of ownedTails) {
+                    if (this.portalTails.get(key) === ownedTail) {
+                        this.portalTails.delete(key);
+                    }
                 }
                 release();
             },
+            portalTails: ownedTails,
         });
         const drained = (async () => {
             await previous;
@@ -71,6 +76,33 @@ export class StalkerPortalRepairDiscoveryCoordinator {
         }
         this.pending.delete(fence.playlistId);
         pending.release();
+    }
+
+    /**
+     * Adds another endpoint to a live repair fence and returns authentication
+     * that must finish before discovery may authenticate there.
+     */
+    includePortal(
+        fence: StalkerPortalRepairDiscoveryFence,
+        playlist: PlaylistMeta
+    ): Promise<void> {
+        const pending = this.pending.get(fence.playlistId);
+        if (pending?.owner !== fence.owner) {
+            throw new Error('Stale Stalker portal repair fence');
+        }
+        const portalKey = stalkerPortalKey(playlist);
+        const authentication = this.tokens
+            .getPending(portalKey)
+            ?.promise.catch(() => undefined);
+        if (!pending.portalTails.has(portalKey)) {
+            const previous = this.portalTails.get(portalKey);
+            const tail = previous
+                ? previous.then(() => pending.settled)
+                : pending.settled;
+            this.portalTails.set(portalKey, tail);
+            pending.portalTails.set(portalKey, tail);
+        }
+        return authentication ?? Promise.resolve();
     }
 
     /** Returns the repair blocking this exact row, if any. */

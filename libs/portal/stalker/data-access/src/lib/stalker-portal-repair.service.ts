@@ -20,7 +20,10 @@ import {
     type StalkerProbeRecord,
 } from './stalker-portal-repair-state';
 import { StalkerRepairAuthorityCoordinator } from './stalker-repair-authority-coordinator';
-import { StalkerSessionService } from './stalker-session.service';
+import {
+    StalkerSessionService,
+    type StalkerPortalRepairDiscoveryFence,
+} from './stalker-session.service';
 import {
     type StalkerPortalRepairApi,
     toStalkerSessionPlaylist,
@@ -326,7 +329,12 @@ export class StalkerPortalRepairService implements StalkerPortalRepairApi {
         const authenticationFence =
             this.stalkerSession.beginPortalRepairDiscovery(playlist);
         const run = authenticationFence.drained.then(() =>
-            this.runRepair(playlist, editGeneration, options)
+            this.runRepair(
+                playlist,
+                editGeneration,
+                options,
+                authenticationFence
+            )
         );
         try {
             return await run;
@@ -350,7 +358,8 @@ export class StalkerPortalRepairService implements StalkerPortalRepairApi {
     private async runRepair(
         playlist: PlaylistMeta,
         editGeneration: number,
-        options: StalkerRequestOptions
+        options: StalkerRequestOptions,
+        authenticationFence: StalkerPortalRepairDiscoveryFence
     ): Promise<PlaylistMeta | null> {
         // A request sent before an explicit Edit can fail only after that Edit
         // commits and releases its fence. Verify the caller still owns the
@@ -379,6 +388,11 @@ export class StalkerPortalRepairService implements StalkerPortalRepairApi {
                     username: playlist.username,
                     password: playlist.password,
                 },
+                onEndpointCandidate: (candidate) =>
+                    this.stalkerSession.includePortalRepairEndpoint(
+                        authenticationFence,
+                        { ...playlist, portalUrl: candidate }
+                    ),
             }
         );
 

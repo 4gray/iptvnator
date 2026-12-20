@@ -304,6 +304,17 @@ export class StalkerSessionService {
         return this.portalRepairDiscoveries.begin(playlist);
     }
 
+    /**
+     * Extends a live repair fence to another discovery candidate and drains
+     * authentication that was already using that endpoint.
+     */
+    includePortalRepairEndpoint(
+        fence: StalkerPortalRepairDiscoveryFence,
+        playlist: PlaylistMeta
+    ): Promise<void> {
+        return this.portalRepairDiscoveries.includePortal(fence, playlist);
+    }
+
     /** Releases the exact lazy-repair authentication owner. */
     completePortalRepairDiscovery(
         fence: StalkerPortalRepairDiscoveryFence

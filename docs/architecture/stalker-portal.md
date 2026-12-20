@@ -864,8 +864,9 @@ normalized portal endpoint, exact wire MAC and session fingerprint match.
 Different MAC spellings, device identities or logins have separate cache
 entries. Runtime authentication is serialized by normalized endpoint and MAC
 even when the exact wire MAC differs, since a portal may treat those spellings
-as one device. Lazy repair reserves its source portal and MAC through
-discovery and token adoption, so a sibling cannot renew that session in
+as one device. Lazy repair reserves every portal endpoint discovery probes —
+including redirect-derived candidates — before touching it and holds that
+endpoint through token adoption, so a sibling cannot renew that session in
 between. That reservation is authentication coordination rather than a global
 portal lock: a row already classified as token-free waits only for its own
 repair and can otherwise continue its direct requests. If an Edit or repair
