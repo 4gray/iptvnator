@@ -1,0 +1,84 @@
+@use '../floating-window/floating-window';
+
+:host {
+    display: contents;
+}
+
+.mini-player {
+    position: fixed;
+    // Over the page and its sticky headers, under drawers, dialogs, menus
+    // and tooltips.
+    z-index: var(--app-z-floating);
+    overflow: hidden;
+    border-radius: var(--app-radius-lg);
+    background: #000;
+    outline: 1px solid var(--app-line-strong);
+    outline-offset: -1px;
+    box-shadow: var(--app-elev-3);
+    app-region: no-drag;
+    @include floating-window.handle;
+}
+
+// The engines' own controls belong to the full-size player: the window
+// shows the picture only, and its whole surface moves it or leads back.
+.mini-player__video {
+    position: absolute;
+    inset: 0;
+    display: block;
+    // Engines stack their layers; none may rise over the window's chrome.
+    isolation: isolate;
+    pointer-events: none;
+
+    ::ng-deep
+        :is(
+            app-player-controls,
+            app-player-video-fit,
+            .vjs-control-bar,
+            .vjs-big-play-button,
+            .art-bottom,
+            .art-layers,
+            .art-mask,
+            .art-notice
+        ) {
+        display: none !important;
+    }
+}
+
+.mini-player__chrome {
+    @include floating-window.chrome('.mini-player');
+    z-index: 1;
+}
+
+.mini-player__top {
+    top: 4px;
+
+    > span {
+        font-weight: 500;
+    }
+
+    > span + button {
+        margin-inline-start: auto;
+    }
+}
+
+.mini-player__bottom {
+    bottom: 6px;
+}
+
+.mini-player__progress {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: rgb(255 255 255 / 22%);
+    pointer-events: none;
+
+    span {
+        display: block;
+        height: 100%;
+        background: #fff;
+    }
+}
+
+.mini-player__resize {
+    @include floating-window.resize-corner;
+}

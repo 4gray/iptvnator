@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "A két ablak méretét az elválasztó húzásával vagy a nyílbillentyűkkel módosíthatja.",
         "RESIZE_RIGHT": "A kis nézet méretét a jobb alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Minilejátszó",
+        "RETURN": "Vissza a lejátszóhoz",
+        "CLOSE": "Minilejátszó bezárása",
+        "MUTE": "Némítás",
+        "UNMUTE": "Némítás feloldása"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Sorozatok keresése",
         "SEARCH_MOVIE": "Filmek keresése",
@@ -1009,6 +1016,8 @@
             "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
             "EXPLORE": "Felfedezés",
             "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
+            "MINI_PLAYER": "Minilejátszó",
+            "MINI_PLAYER_DESCRIPTION": "Ha lejátszás közben elhagyod az oldalt, a lejátszó kis ablakká zsugorodik, és tovább játszik. Kattints rá, hogy visszatérj oda, ahol voltál.",
             "EXPERIMENTAL": "Kísérleti",
             "OPEN_EXPLORE": "Felfedezés megnyitása",
             "OPTIONS": "Beállítások",

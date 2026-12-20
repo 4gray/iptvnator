@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "拖曳分隔線或使用方向鍵調整兩個視窗的寬度。",
         "RESIZE_RIGHT": "拖曳右下角或使用方向鍵調整大小。"
     },
+    "MINI_PLAYER": {
+        "LABEL": "迷你播放器",
+        "RETURN": "返回播放器",
+        "CLOSE": "關閉迷你播放器",
+        "MUTE": "靜音",
+        "UNMUTE": "取消靜音"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "搜尋影集",
         "SEARCH_MOVIE": "搜尋電影",
@@ -1009,6 +1016,8 @@
             "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "MINI_PLAYER": "迷你播放器",
+            "MINI_PLAYER_DESCRIPTION": "在播放頻道、電影或劇集時離開頁面，播放器會縮小成一個小視窗並繼續播放。點擊它即可回到原來的位置。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",

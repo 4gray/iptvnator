@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Faites glisser le séparateur ou utilisez les flèches pour redimensionner les deux fenêtres.",
         "RESIZE_RIGHT": "Redimensionnez depuis le coin inférieur droit ou avec les flèches."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Mini-lecteur",
+        "RETURN": "Revenir au lecteur",
+        "CLOSE": "Fermer le mini-lecteur",
+        "MUTE": "Couper le son",
+        "UNMUTE": "Rétablir le son"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Rechercher des séries",
         "SEARCH_MOVIE": "Rechercher des films",
@@ -1009,6 +1016,8 @@
             "DESCRIPTION": "Des fonctions que nous testons encore. Elles restent désactivées jusqu’à ce que vous les activiez et peuvent changer ou disparaître.",
             "EXPLORE": "Explorer",
             "EXPLORE_DESCRIPTION": "Une carte des liens entre films, séries et personnes, avec ce que vos sources proposent. Partez de n’importe quel titre et suivez acteurs, réalisateurs et titres similaires.",
+            "MINI_PLAYER": "Mini-lecteur",
+            "MINI_PLAYER_DESCRIPTION": "Quand vous quittez une page pendant la lecture d'une chaîne, d'un film ou d'un épisode, le lecteur se réduit en petite fenêtre et continue la lecture. Cliquez dessus pour revenir là où vous étiez.",
             "EXPERIMENTAL": "Expérimental",
             "OPEN_EXPLORE": "Ouvrir Explorer",
             "OPTIONS": "Réglages",

@@ -32,6 +32,8 @@ export interface LabsSettings {
     exploreOptions: ExploreLabOptions;
     /** Sports: matches found in the imported XMLTV guide. */
     sports: boolean;
+    /** Mini player: playback continues in a small window on other pages. */
+    miniPlayer: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -191,10 +193,25 @@ export const SPORTS_LAB: LabDefinition = {
     ],
 };
 
+/**
+ * Mini player: leaving a page with a playing channel, movie or episode
+ * collapses the player into a floating window owned by the workspace shell
+ * (`MiniPlayerService`, docs/architecture/mini-player.md).
+ */
+const MINI_PLAYER_LAB: LabDefinition = {
+    id: 'miniPlayer',
+    icon: 'picture_in_picture_alt',
+    titleKey: 'SETTINGS.LABS.MINI_PLAYER',
+    descriptionKey: 'SETTINGS.LABS.MINI_PLAYER_DESCRIPTION',
+    requirements: [],
+    searchKeywords: ['mini player', 'floating', 'picture in picture', 'pip'],
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
+    MINI_PLAYER_LAB,
 ];
 
 export function findLabDefinition(id: string): LabDefinition | undefined {
