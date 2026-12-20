@@ -24,6 +24,7 @@ class PlayerStubComponent {
     readonly title = input<string>();
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly startTime = input(0);
+    readonly volume = input(1);
     readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly playbackEnded = output<void>();
 }
@@ -174,6 +175,15 @@ describe('MiniPlayerComponent', () => {
             'playbackEnded'
         );
         expect(service.close).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the volume the page player stored', () => {
+        localStorage.setItem('volume', '0.25');
+        const { fixture } = setup();
+        expect(fixture.componentInstance.volume()).toBe(0.25);
+        expect(
+            fixture.nativeElement.querySelector('app-web-player-view')
+        ).not.toBeNull();
     });
 
     it('pauses and mutes the video element of a web engine', () => {

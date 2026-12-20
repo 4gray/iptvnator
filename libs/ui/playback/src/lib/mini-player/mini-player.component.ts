@@ -21,6 +21,7 @@ import type {
     ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { FLOATING_WINDOW, FloatingWindowPosition } from '../floating-window';
+import { readStoredVolume } from '../player-controls/controls-format.utils';
 import { WebPlayerViewComponent } from '../web-player-view/web-player-view.component';
 import { MINI_PLAYER_HOST } from './mini-player-source';
 import {
@@ -61,6 +62,8 @@ export class MiniPlayerComponent {
     readonly placement = new FloatingWindowPosition();
     readonly paused = signal(false);
     readonly muted = signal(false);
+    /** The level the page player last stored, re-read for every stream. */
+    readonly volume = computed(() => (this.session(), readStoredVolume()));
     /** 0..1 of a movie or episode; null for live and before the first report. */
     readonly progress = signal<number | null>(null);
     /** Pause and mute act on the `<video>` of the web engines only. */
