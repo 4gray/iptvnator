@@ -81,7 +81,7 @@ export class AppComponent implements OnInit {
     get showCustomWindowControls() {
         return (
             this.runtime.usesCustomWindowControls &&
-            !this.settingsStore.hideWindowControls?.()
+            this.settingsStore.showWindowControls()
         );
     }
     private actions$ = inject(Actions);

@@ -101,6 +101,7 @@ export const DEFAULT_SETTINGS = {
 export type SettingsStorageFailure = 'load' | 'save';
 
 export interface SettingsStorageState {
+    initialReadComplete: boolean;
     storageFailure: SettingsStorageFailure | null;
     savedTmdbApiKey: string | undefined;
 }

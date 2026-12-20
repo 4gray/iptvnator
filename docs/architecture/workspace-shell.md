@@ -843,6 +843,9 @@ the whole strip, including Open menu. It defaults to off. Saving the setting
 mounts or removes the controls and toggles the `frameless-platform` spacing
 without a restart. The rail's Settings link stays available to restore them.
 The setting and its search entry both require `usesCustomWindowControls`.
+On startup the strip waits for the first settings read so hidden buttons
+never flash on screen. A failed read leaves the buttons visible. Neither
+source loading nor EPG reconciliation delays them.
 
 The controls are mounted in `app-root` (not inside the workspace
 header) as a `position: fixed` top-right overlay so they stay clickable
