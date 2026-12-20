@@ -248,6 +248,8 @@ export class ArtPlayerSourceSession {
             );
         };
 
+        // ArtPlayer autoplays; a paused archive seek must stay paused.
+        video.autoplay = play;
         engine.attachMediaElement(video);
         this.archive.opened(url);
         this.bindControlsSource({ kind: 'mpegts' });

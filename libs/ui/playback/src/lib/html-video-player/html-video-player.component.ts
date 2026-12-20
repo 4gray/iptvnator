@@ -316,6 +316,8 @@ export class HtmlVideoPlayerComponent implements OnInit, OnChanges, OnDestroy {
             url,
         });
         this.mpegtsPlayer = engine;
+        // The template autoplays; a paused archive seek must stay paused.
+        this.videoPlayer.nativeElement.autoplay = play;
         engine.attachMediaElement(this.videoPlayer.nativeElement);
         this.archive.opened(url);
         this.bindControlsSource({ kind: 'mpegts' });

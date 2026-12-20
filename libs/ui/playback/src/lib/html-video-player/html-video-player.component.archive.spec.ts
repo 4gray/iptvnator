@@ -70,6 +70,8 @@ describe('HtmlVideoPlayerComponent catch-up archive', () => {
         expect(readHtmlPlayerInternals(component).mpegtsPlayer).toBe(
             mpegTsInstances[1]
         );
+        // jsdom's element is paused, so the reopened stream stays paused.
+        expect(component.videoPlayer.nativeElement.autoplay).toBe(false);
 
         component.videoPlayer.nativeElement.dispatchEvent(
             new Event('timeupdate')

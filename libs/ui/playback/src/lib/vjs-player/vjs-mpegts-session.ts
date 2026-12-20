@@ -113,6 +113,8 @@ export class VjsMpegTsSession {
             );
         };
 
+        // Video.js autoplays; a paused archive seek must stay paused.
+        video.autoplay = play;
         engine.attachMediaElement(video);
         this.archive.opened(url);
         if (!isLive) {

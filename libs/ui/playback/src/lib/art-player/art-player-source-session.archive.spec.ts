@@ -46,6 +46,7 @@ describe('ArtPlayerSourceSession catch-up archive', () => {
         expect(mpegTsInstances[0].destroy).toHaveBeenCalled();
         // jsdom's element is paused, so the reopened stream stays paused.
         expect(mpegTsInstances[1].play).not.toHaveBeenCalled();
+        expect(video.autoplay).toBe(false);
         expect(session.timeline()?.position()).toBe(300);
 
         const seekElement = jest.fn();
