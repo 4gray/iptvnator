@@ -1,25 +1,19 @@
 <form [formGroup]="form">
-    <mat-form-field class="w-full">
-        <mat-label for="title">{{
-            'HOME.XTREAM_PLAYLIST.TITLE' | translate
-        }}</mat-label>
-        <input matInput type="text" id="title" formControlName="title" />
-    </mat-form-field>
-    <mat-form-field class="w-full" subscriptSizing="dynamic">
-        <mat-label for="portalUrl">{{
-            'HOME.STALKER_PORTAL.SERVER_URL' | translate
-        }}</mat-label>
+    <app-field [label]="'HOME.XTREAM_PLAYLIST.TITLE' | translate">
+        <input appFieldControl type="text" id="title" formControlName="title" />
+    </app-field>
+    <app-field
+        [label]="'HOME.STALKER_PORTAL.SERVER_URL' | translate"
+        [hint]="'HOME.STALKER_PORTAL.URL_HINT' | translate"
+        [error]="'HOME.STALKER_PORTAL.URL_VALIDATION_ERROR' | translate"
+    >
         <input
-            matInput
+            appFieldControl
             type="text"
             id="portalUrl"
             formControlName="portalUrl"
         />
-        <mat-hint>{{ 'HOME.STALKER_PORTAL.URL_HINT' | translate }}</mat-hint>
-        <mat-error>{{
-            'HOME.STALKER_PORTAL.URL_VALIDATION_ERROR' | translate
-        }}</mat-error>
-    </mat-form-field>
+    </app-field>
     @if (feedback(); as message) {
         <p #feedbackMessage role="status" aria-live="polite">
             {{ message.key | translate }}
@@ -31,30 +25,24 @@
             }
         </p>
     }
-    <mat-form-field class="w-full" subscriptSizing="dynamic">
-        <mat-label for="macAddress">{{
-            'HOME.STALKER_PORTAL.MAC_ADDRESS' | translate
-        }}</mat-label>
+    <app-field
+        [label]="'HOME.STALKER_PORTAL.MAC_ADDRESS' | translate"
+        [hint]="
+            (showsForeignOuiHint
+                ? 'HOME.STALKER_PORTAL.MAC_ADDRESS_OUI_HINT'
+                : 'HOME.STALKER_PORTAL.MAC_ADDRESS_HINT'
+            ) | translate
+        "
+        [error]="'HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR' | translate"
+    >
         <input
-            matInput
+            appFieldControl
             type="text"
             id="macAddress"
             formControlName="macAddress"
             (blur)="onMacAddressBlur()"
         />
-        @if (showsForeignOuiHint) {
-            <mat-hint>{{
-                'HOME.STALKER_PORTAL.MAC_ADDRESS_OUI_HINT' | translate
-            }}</mat-hint>
-        } @else {
-            <mat-hint>{{
-                'HOME.STALKER_PORTAL.MAC_ADDRESS_HINT' | translate
-            }}</mat-hint>
-        }
-        <mat-error>{{
-            'HOME.STALKER_PORTAL.MAC_ADDRESS_ERROR' | translate
-        }}</mat-error>
-    </mat-form-field>
+    </app-field>
     <details
         class="app-dialog-disclosure"
         [appRevealDetails]="feedback() || hasAdvancedOptions"
@@ -63,19 +51,19 @@
             {{ 'HOME.STALKER_PORTAL.ADDITIONAL_SETTINGS' | translate }}
         </summary>
         <div class="app-dialog-disclosure__fields">
-            <mat-form-field class="w-full">
-                <mat-label for="serialNumber">{{
-                    'HOME.STALKER_PORTAL.SERIAL_NUMBER' | translate
-                }}</mat-label>
+            <app-field
+                [label]="'HOME.STALKER_PORTAL.SERIAL_NUMBER' | translate"
+                [hint]="'HOME.STALKER_PORTAL.SERIAL_NUMBER_HINT' | translate"
+            >
                 <input
-                    matInput
+                    appFieldControl
                     type="text"
                     id="serialNumber"
                     formControlName="serialNumber"
                 />
                 <button
                     mat-icon-button
-                    matSuffix
+                    appFieldSuffix
                     type="button"
                     [disabled]="form.controls.macAddress.invalid || isLoading()"
                     [attr.aria-label]="
@@ -88,10 +76,7 @@
                 >
                     <mat-icon>auto_fix_high</mat-icon>
                 </button>
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.SERIAL_NUMBER_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
+            </app-field>
             <div class="derive-device-ids">
                 <mat-checkbox
                     [checked]="derivesDeviceIds()"
@@ -107,99 +92,83 @@
                     }}
                 </p>
             </div>
-            <mat-form-field class="w-full">
-                <mat-label for="deviceId1">{{
-                    'HOME.STALKER_PORTAL.DEVICE_ID_1' | translate
-                }}</mat-label>
+            <app-field
+                [label]="'HOME.STALKER_PORTAL.DEVICE_ID_1' | translate"
+                [hint]="'HOME.STALKER_PORTAL.DEVICE_ID_HINT' | translate"
+            >
                 <input
-                    matInput
+                    appFieldControl
                     type="text"
                     id="deviceId1"
                     formControlName="deviceId1"
                 />
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.DEVICE_ID_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field class="w-full">
-                <mat-label for="deviceId2">{{
-                    'HOME.STALKER_PORTAL.DEVICE_ID_2' | translate
-                }}</mat-label>
+            </app-field>
+            <app-field
+                [label]="'HOME.STALKER_PORTAL.DEVICE_ID_2' | translate"
+                [hint]="'HOME.STALKER_PORTAL.DEVICE_ID_HINT' | translate"
+            >
                 <input
-                    matInput
+                    appFieldControl
                     type="text"
                     id="deviceId2"
                     formControlName="deviceId2"
                 />
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.DEVICE_ID_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field class="w-full">
-                <mat-label for="signature1">{{
-                    'HOME.STALKER_PORTAL.SIGNATURE_1' | translate
-                }}</mat-label>
+            </app-field>
+            <app-field
+                [label]="'HOME.STALKER_PORTAL.SIGNATURE_1' | translate"
+                [hint]="'HOME.STALKER_PORTAL.SIGNATURE_HINT' | translate"
+            >
                 <input
-                    matInput
+                    appFieldControl
                     type="text"
                     id="signature1"
                     formControlName="signature1"
                 />
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.SIGNATURE_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field class="w-full">
-                <mat-label for="signature2">{{
-                    'HOME.STALKER_PORTAL.SIGNATURE_2' | translate
-                }}</mat-label>
+            </app-field>
+            <app-field
+                [label]="'HOME.STALKER_PORTAL.SIGNATURE_2' | translate"
+                [hint]="'HOME.STALKER_PORTAL.SIGNATURE_HINT' | translate"
+            >
                 <input
-                    matInput
+                    appFieldControl
                     type="text"
                     id="signature2"
                     formControlName="signature2"
                 />
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.SIGNATURE_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field class="w-full">
-                <mat-label for="username">{{
-                    'HOME.XTREAM_PLAYLIST.USERNAME' | translate
-                }}</mat-label>
-                <input
-                    matInput
-                    type="text"
-                    id="username"
-                    formControlName="username"
-                />
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.CREDENTIALS_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
-            <mat-form-field class="w-full">
-                <mat-label for="password">{{
-                    'HOME.XTREAM_PLAYLIST.PASSWORD' | translate
-                }}</mat-label>
-                <input
-                    matInput
-                    [type]="passwordToggle.inputType()"
-                    id="password"
-                    formControlName="password"
-                />
-                <button
-                    mat-icon-button
-                    matSuffix
-                    appPasswordVisibilityToggle
-                    #passwordToggle="appPasswordVisibilityToggle"
-                    [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
+            </app-field>
+            <div class="app-field-row">
+                <app-field
+                    [label]="'HOME.XTREAM_PLAYLIST.USERNAME' | translate"
+                    [hint]="'HOME.STALKER_PORTAL.CREDENTIALS_HINT' | translate"
                 >
-                    <mat-icon>{{ passwordToggle.icon() }}</mat-icon>
-                </button>
-                <mat-hint>{{
-                    'HOME.STALKER_PORTAL.CREDENTIALS_HINT' | translate
-                }}</mat-hint>
-            </mat-form-field>
+                    <input
+                        appFieldControl
+                        type="text"
+                        id="username"
+                        formControlName="username"
+                    />
+                </app-field>
+                <app-field
+                    [label]="'HOME.XTREAM_PLAYLIST.PASSWORD' | translate"
+                    [hint]="'HOME.STALKER_PORTAL.CREDENTIALS_HINT' | translate"
+                >
+                    <input
+                        appFieldControl
+                        [type]="passwordToggle.inputType()"
+                        id="password"
+                        formControlName="password"
+                    />
+                    <button
+                        mat-icon-button
+                        appFieldSuffix
+                        appPasswordVisibilityToggle
+                        #passwordToggle="appPasswordVisibilityToggle"
+                        [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
+                    >
+                        <mat-icon>{{ passwordToggle.icon() }}</mat-icon>
+                    </button>
+                </app-field>
+            </div>
         </div>
     </details>
 </form>

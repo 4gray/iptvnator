@@ -275,15 +275,17 @@ test('@epg @xtream @electron keyboard reaches the catch-up programme name and it
                     time: '0:01',
                 });
 
-                // The right end.
+                // The right end. A finished archive's seek bar spans the
+                // whole programme from the guide (one hour), not the short
+                // local clip; a seek stops a second before the end.
                 await page.keyboard.press('End');
                 await expect(slider).toHaveAttribute(
                     'aria-valuetext',
-                    valueText(template, longTitle, '0:06')
+                    valueText(template, longTitle, '59:59')
                 );
                 await expectLabelInsidePlayer(controls, {
                     title: longTitle,
-                    time: '0:06',
+                    time: '59:59',
                 });
                 await page.screenshot({
                     path: test.info().outputPath(`${theme}-${width}.png`),

@@ -6,17 +6,17 @@
         [showClose]="!busy()"
     >
         <div class="profile-pin-dialog__content">
-            <mat-form-field
-                appearance="outline"
-                subscriptSizing="dynamic"
-                class="profile-pin-dialog__field"
+            <app-field
+                class="app-field--pin"
+                [label]="'PROFILES.PIN_DIALOG.PIN_LABEL' | translate"
+                [hint]="
+                    'PROFILES.PIN_DIALOG.PIN_HINT'
+                        | translate: { min: minLength, max: maxLength }
+                "
             >
-                <mat-label>{{
-                    'PROFILES.PIN_DIALOG.PIN_LABEL' | translate
-                }}</mat-label>
                 <input
                     #pinInput
-                    matInput
+                    appFieldControl
                     type="password"
                     inputmode="numeric"
                     autocomplete="off"
@@ -27,11 +27,7 @@
                     [ngModel]="pin()"
                     (ngModelChange)="onPinInput($event)"
                 />
-                <mat-hint>{{
-                    'PROFILES.PIN_DIALOG.PIN_HINT'
-                        | translate: { min: minLength, max: maxLength }
-                }}</mat-hint>
-            </mat-form-field>
+            </app-field>
             @if (message(); as text) {
                 <p
                     class="profile-pin-dialog__error"

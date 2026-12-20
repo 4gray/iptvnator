@@ -7,6 +7,13 @@
         "domain:tv",
         "type:e2e"
     ],
+    "namedInputs": {
+        "default": [
+            "{projectRoot}/**/*",
+            "sharedGlobals",
+            { "env": "TV_NIGHTLY_VERSION" }
+        ]
+    },
     "implicitDependencies": [
         "tv",
         "xtream-mock-server",

@@ -18,6 +18,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     couchMode: 'general',
     couchChannelOffset: 'general',
     couchResumeLastChannel: 'general',
+    stalkerLocalCatalog: 'general',
     player: 'playback',
     streamFormat: 'playback',
     showCaptions: 'playback',

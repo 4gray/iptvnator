@@ -22,6 +22,7 @@ import {
     normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeEpgOffsetMinutes,
+    normalizeLabsSettings,
     normalizeParentalLockRelockMinutes,
     normalizeStartupWindowMode,
     normalizeSystemTheme,
@@ -142,6 +143,7 @@ export function createSettingsForm(
         embeddedMpvAutoReconnect: true,
         portalConnectivityGuard: true,
         webXtreamCatchUp: false,
+        stalkerLocalCatalog: false,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
         collectionScope: 'switch' as CollectionScopeSetting,
@@ -337,6 +339,7 @@ export function createSettingsFromFormValue(
         embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         webXtreamCatchUp: value.webXtreamCatchUp === true,
+        stalkerLocalCatalog: value.stalkerLocalCatalog === true,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
@@ -361,6 +364,8 @@ export function createSettingsFromFormValue(
         parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
             currentSettings.parentalLockRelockMinutes
         ),
+        // Not on the form either: Settings → Labs switches apply at once.
+        labs: normalizeLabsSettings(currentSettings.labs),
     };
 }
 

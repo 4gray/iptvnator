@@ -57,6 +57,7 @@ import type {
     ElectronBridgeAppUpdateStatus,
     ElectronBridgeDbOperationEvent,
     ElectronBridgeCurrentProgramsOptions,
+    ElectronBridgeEpgAiringsRequest,
     ElectronBridgeEpgLookupOptions,
     ElectronBridgeEpgProgress,
     ElectronBridgePlayerError,
@@ -757,6 +758,8 @@ const electronApi: ElectronBridgeApi = {
             maxAgeHours,
             includeOldestProgrammeStart,
         }),
+    findEpgAirings: (request: ElectronBridgeEpgAiringsRequest) =>
+        ipcRenderer.invoke('EPG_DB_FIND_AIRINGS', request),
     getEpgMapping: (channelKey: string) =>
         ipcRenderer.invoke('EPG_MAPPING_GET', { channelKey }),
     getEpgMappingsBatch: (channelKeys: string[]) =>

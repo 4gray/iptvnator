@@ -21,18 +21,39 @@ export function tvBuildIdentity(root = process.cwd()) {
     }
 }
 
-export function tvBuildInfo(
+export function tvPackageInfo(
     root = process.cwd(),
-    builtAt = new Date().toISOString()
-): TvBuildInfo {
+    nightly = process.env.TV_NIGHTLY_VERSION
+) {
     const read = (path: string) =>
         JSON.parse(readFileSync(resolve(root, path), 'utf8'));
     const app = read('apps/tv/public/appinfo.json');
     const pkg = read('package.json');
+    app.version = pkg.version;
+    if (nightly) {
+        // webOS requires three integers. The workflow run number increases
+        // even when multiple builds share the same release and commit date.
+        const match = /^(\d+)\.(\d+)\.\d+-nightly\.\d{8}\.([1-9]\d{0,8})$/.exec(
+            nightly
+        );
+        if (!match) throw new Error('Invalid TV_NIGHTLY_VERSION');
+        app.id = 'com.iptvnator.tv.nightly';
+        app.title += ' Nightly';
+        app.version = [match[1], match[2], match[3]].join('.');
+    }
+    return { app, pkg, releaseVersion: nightly || pkg.version };
+}
+
+export function tvBuildInfo(
+    root = process.cwd(),
+    builtAt = new Date().toISOString(),
+    nightly = process.env.TV_NIGHTLY_VERSION
+): TvBuildInfo {
+    const { app, pkg, releaseVersion } = tvPackageInfo(root, nightly);
     return {
         title: app.title,
         version: app.version,
-        releaseVersion: pkg.version,
+        releaseVersion,
         appId: app.id,
         vendor: app.vendor,
         license: pkg.license,

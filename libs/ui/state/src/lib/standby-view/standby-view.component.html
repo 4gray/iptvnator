@@ -1,0 +1,51 @@
+<div #mascotBox class="standby__mascot" aria-hidden="true">
+    <svg class="standby__waves" [attr.viewBox]="viewBox" focusable="false">
+        @for (ring of rings(); track $index) {
+            <circle
+                class="standby__ring"
+                [attr.cx]="ring.cx"
+                [attr.cy]="ring.cy"
+                [attr.r]="ring.r"
+                [style.animation-duration.s]="ring.period"
+                [style.animation-delay.s]="ring.delay"
+                [style.--standby-ring-rest]="ring.rest"
+            />
+        }
+    </svg>
+    <img
+        class="standby__mascot-image"
+        [src]="art().src"
+        alt=""
+        width="960"
+        height="960"
+        decoding="async"
+    />
+</div>
+
+<svg class="standby__wires" aria-hidden="true" focusable="false">
+    @for (wire of wires(); track $index) {
+        <path
+            class="standby__wire"
+            [class.standby__wire--live]="$index === liveWire()"
+            [attr.d]="wire"
+        />
+    }
+</svg>
+
+<div #scroller class="standby__scroller">
+    <section class="standby__copy">
+        <p class="standby__plate">
+            <span class="standby__lamp" aria-hidden="true"></span>
+            <span class="standby__plate-text">{{ plate() }}</span>
+        </p>
+        @if (headingLevel() === 1) {
+            <h1 class="standby__title">{{ heading() }}</h1>
+        } @else {
+            <h2 class="standby__title">{{ heading() }}</h2>
+        }
+        @if (description(); as description) {
+            <p class="standby__description">{{ description }}</p>
+        }
+        <ng-content />
+    </section>
+</div>

@@ -84,6 +84,84 @@ describe.each(['desktop', 'browser'])(
             };
         }
 
+        it.each([
+            ['different lists with the same old hash', '', ''],
+            [
+                'different users',
+                'https://one@host.test/list',
+                'https://two@host.test/list',
+            ],
+            [
+                'different credentials',
+                'https://one:a@host.test/list',
+                'https://one:b@host.test/list',
+            ],
+            [
+                'different paths',
+                'https://host.test/list',
+                'https://host.test/list/',
+            ],
+            ['case-sensitive legacy addresses', 'List.m3u', 'list.m3u'],
+        ])(
+            'keeps %s separate on import and repeat restore',
+            async (_, first, second) => {
+                const { state, service, manifest } = setup();
+                const entries = manifest.playlists as M3uPlaylistBackupEntry[];
+                for (const [index, n] of [5465, 12155].entries()) {
+                    const url = index ? second : first;
+                    const stream = `https://media.example.test/${n}.ts`;
+                    entries[index].exportedId = `source-${index}`;
+                    entries[index].source = {
+                        kind: url ? 'url' : 'text',
+                        ...(url ? { url } : {}),
+                        rawM3u: `#EXTM3U\n#EXTINF:-1,Demo ${n}\n${stream}`,
+                    };
+                    entries[index].userState.favorites = [stream];
+                }
+                const restore = () =>
+                    service.importBackup(JSON.stringify(manifest));
+                expect(await restore()).toMatchObject({
+                    imported: 2,
+                    skipped: 0,
+                    failed: 0,
+                });
+                entries.reverse();
+                expect(await restore()).toMatchObject({
+                    merged: 2,
+                    skipped: 0,
+                    failed: 0,
+                });
+                expect(state.playlists).toHaveLength(2);
+                for (const entry of entries) {
+                    expect(
+                        state.playlists.find(
+                            (row) => row._id === entry.exportedId
+                        )?.favorites
+                    ).toEqual(entry.userState.favorites);
+                    expect(state.rawM3uByPlaylistId.get(entry.exportedId)).toBe(
+                        entry.source.rawM3u
+                    );
+                }
+            }
+        );
+
+        it('still matches identical M3U text across line endings', async () => {
+            const { service, manifest } = setup();
+            const [a, b] = manifest.playlists as M3uPlaylistBackupEntry[];
+            b.source.rawM3u = a.source.rawM3u.replace(/\n/g, '\r\n') + '\r\n';
+            expect(
+                await service.importBackup(JSON.stringify(manifest))
+            ).toMatchObject({
+                imported: 1,
+                skipped: 1,
+                failed: 0,
+            });
+            manifest.playlists = [b];
+            expect(
+                await service.importBackup(JSON.stringify(manifest))
+            ).toMatchObject({ merged: 1 });
+        });
+
         it('preserves a saved playlist when a later restore step fails and another entry shares its exported ID', async () => {
             const { state, ensureLocksReadable, service, manifest } = setup();
             ensureLocksReadable.mockResolvedValueOnce(false);

@@ -8,8 +8,12 @@ import {
     ServerStorageStatusService,
     SETTINGS_PROFILES_STATE,
     type SettingsProfilesState,
+    SettingsStore,
 } from '@iptvnator/services';
-import { EMBEDDED_MPV_SUPPORT_RECHECK_MS } from '@iptvnator/shared/interfaces';
+import {
+    DEFAULT_LABS_SETTINGS,
+    EMBEDDED_MPV_SUPPORT_RECHECK_MS,
+} from '@iptvnator/shared/interfaces';
 import { SETTINGS_SEARCH_ENTRIES } from './settings-search-entries';
 import { SETTINGS_SECTION_DEFINITIONS } from './settings-search-sections';
 import { SettingsSearchService } from './settings-search.service';
@@ -46,7 +50,8 @@ interface RuntimeStub {
 function setup(
     runtime: Partial<RuntimeStub> = {},
     serverStorage = false,
-    profiles: SettingsProfilesState = 'unsupported'
+    profiles: SettingsProfilesState = 'unsupported',
+    labExplore = false
 ) {
     const router = { navigate: jest.fn().mockResolvedValue(true) };
     TestBed.configureTestingModule({
@@ -81,6 +86,15 @@ function setup(
             {
                 provide: SETTINGS_PROFILES_STATE,
                 useValue: signal<SettingsProfilesState>(profiles).asReadonly(),
+            },
+            {
+                provide: SettingsStore,
+                useValue: {
+                    labs: signal({
+                        ...DEFAULT_LABS_SETTINGS,
+                        explore: labExplore,
+                    }).asReadonly(),
+                },
             },
             {
                 provide: TranslateService,
@@ -236,8 +250,30 @@ describe('SettingsSearchService', () => {
         // Connecting a server is available before any connection exists.
         expect(entries).toContain('source-server');
         expect(entries).toContain('storage-usage');
-        // The three Profiles rows stay out until profiles are available.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 11);
+        // The three Profiles rows stay out until profiles are available, and
+        // the two Explore option rows until that lab is on.
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 13);
+    });
+
+    it('offers the Explore options page only while that lab is on', () => {
+        const off = setup(DESKTOP).service;
+        expect(off.visibleSections().map(({ id }) => id)).toContain('labs');
+        expect(off.visibleSections().map(({ id }) => id)).not.toContain(
+            'explore'
+        );
+        expect(off.visibleEntries().map(({ id }) => id)).toContain(
+            'labs-explore'
+        );
+
+        TestBed.resetTestingModule();
+        const on = setup(DESKTOP, false, 'unsupported', true).service;
+        expect(on.visibleSections().map(({ id }) => id)).toContain('explore');
+        expect(on.visibleEntries().map(({ id }) => id)).toEqual(
+            expect.arrayContaining([
+                'explore-max-links',
+                'explore-available-only',
+            ])
+        );
     });
 
     it('indexes Android settings when the handheld shell can open them', () => {

@@ -88,16 +88,26 @@ BX's Chromium 68 engine, native HLS, transport stream decoding or MAG headers.
 `tv-playlist.m3u` and `tv-test-media.webm` are local mock-server fixtures only.
 
 The package target produces
-`dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk` with the pinned webOS
+`dist/tv-package/com.iptvnator.tv.prototype_<version>_all.ipk` with the pinned webOS
 CLI. It contains the app and its provider service
 (`com.iptvnator.tv.prototype.service`). Inspect it with:
 
 ```sh
-pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-package -i dist/tv-package/com.iptvnator.tv.prototype_$(node -p "require('./package.json').version")_all.ipk
 pnpm exec ares-setup-device --list
 ```
 
-To install a test build next to an existing one, copy `dist/apps/tv` and
+To exercise the separate LG Nightly package locally, use a synthetic version:
+
+```sh
+TV_NIGHTLY_VERSION=0.26.1-nightly.20261201.1234 pnpm nx run tv:package
+```
+
+This produces `com.iptvnator.tv.nightly_0.26.1234_all.ipk` and its own service.
+Leave the variable unset for Stable. See the [Homebrew Channel instructions](../../apps/tv/README.md#install-with-homebrew-channel)
+for both public catalogs.
+
+To install a test build with a custom ID, copy `dist/apps/tv` and
 `dist/apps/tv-webos-service`, give the copies a new app ID (`id`, and a
 distinguishable `title`, in _appinfo.json_) and the matching `<app ID>.service`
 (`name` in the service's _package.json_; `id` and `services[].name` in
@@ -139,7 +149,7 @@ checks the app–service handshake, not Node 8 or access control.
 Only after the user supplies an enabled Developer Mode target and pairing:
 
 ```sh
-pnpm exec ares-install --device <configured-device> dist/tv-package/com.iptvnator.tv.prototype_0.1.25_all.ipk
+pnpm exec ares-install --device <configured-device> dist/tv-package/com.iptvnator.tv.prototype_$(node -p "require('./package.json').version")_all.ipk
 pnpm exec ares-launch --device <configured-device> com.iptvnator.tv.prototype
 ```
 
@@ -336,7 +346,8 @@ Install the matching TV and backend builds. `pnpm nx build web-backend` first
 builds `tv-setup` and copies its assets into `dist/apps/web-backend/tv-setup`;
 ship that directory alongside `main.cjs`. Nx serve/test targets also build the
 phone assets. Direct `node --import tsx` launches need the explicit build above.
-For a packaged TV, allow `file://com.iptvnator.tv.prototype-webos` in `CLIENT_URL`.
+For a packaged TV, allow `file://com.iptvnator.tv.prototype-webos` (Stable)
+or `file://com.iptvnator.tv.nightly-webos` (Nightly) in `CLIENT_URL`.
 
 During first setup (no backend and no sources), Sources automatically looks for
 a backend. Settings and Sources

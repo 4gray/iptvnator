@@ -269,6 +269,8 @@ The service registers under the `name` in its _package.json_, and the app
 subscribes once per launch to `luna://<app ID>.service/start`, reading its own
 app ID from `webOSSystem.identifier` (or `PalmSystem.identifier`). A package
 whose app and service IDs are both renamed therefore uses its own service.
+If neither identifier is available, the bundled application ID selects the
+service. Stable and Nightly use distinct IDs and local storage.
 The reply `{ returnValue, protocol: 1, port, token }` locates an HTTP server
 bound to `127.0.0.1` that requires a random 32-byte Bearer token. The open
 subscription holds a keepAlive activity; 60 seconds after the last subscription
@@ -583,10 +585,13 @@ Restoration ignores disabled controls and restores each category's saved scroll
 when its panel becomes visible. Its cancellation and committed-write rules remain
 unchanged. Panel layout uses Chromium-68-compatible flex and explicit dimensions.
 
-Settings > About shows the shared TV package version and publisher from `appinfo.json`,
-the workspace release, license and project address from package metadata,
+Settings > About shows the publisher from `appinfo.json`, the TV version,
+workspace release, license and project address from the workspace `package.json`,
 and the build's Git revision, local-change indicator and UTC build time. Vite
 injects these values; the TV runtime never invokes Git or fetches build metadata.
+Stable writes the workspace version to the packaged LG manifest, provider
+service metadata and generated Tizen widget. The [Nightly webOS build](release-pipeline.md#nightly-homebrew-channel-repository)
+injects its own app ID, title, numeric TV version and full release version.
 Samsung reads the installed application ID from its platform API; other runtimes
 use the build manifest ID. The build cache includes revision and worktree-wide
 local-change identity, including shared dependencies, so a cached artifact does not claim a different
@@ -1062,7 +1067,9 @@ Home focus keys include the rail identity, so copies of a title in different rai
 restore to the initiating placement. Catalog preview rails remain
 explicitly labeled with the selected source; full catalogs stay source-scoped.
 The source picker belongs to catalog/detail/settings screens, while Home displays
-All sources. A series contributes one continuation derived from its latest
+All sources. Settings renders the page header inside its own navigation root and
+places Set up from phone in it, between the title and the picker; Up from the
+first category or from the top of a panel reaches that button. A series contributes one continuation derived from its latest
 activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
@@ -1273,26 +1280,37 @@ implementation does not require ResizeObserver or smooth scrolling.
 `apps/tv/src/tokens.css` holds the 1920×1080 type scale (display 88, title
 56, heading 32, body 28, meta 24, eyebrow 22 with +14% tracking), the 8px
 spacing scale, the 64×48 safe area, 72px controls with a 14px radius and 96px
-list rows. No text is below 22px; the serif face is only for content and
-channel titles. Styles use these tokens instead of literal sizes. Windows
+list rows. No text is below 22px. Text is set in Atkinson Hyperlegible Next and
+content and channel titles in Archivo; both are bundled variable fonts
+(`@fontsource-variable/*`, Latin subsets), so webOS and Tizen render the same
+faces and other scripts fall back to the system sans. Colours follow the main
+app: graphite surfaces with its selection blue (`--tv-accent`) for brand and
+progress, red only for live. Styles use these tokens instead of literal sizes. Windows
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
-`apps/tv/src/focus.css` loads last and owns the three state signals:
+`apps/tv/src/focus.css` loads last and owns the three state signals. None of
+them is a line: no focus ring and no side or bottom bar.
 
-- Focus is the only use of the mint ring (5px outline, 5px offset). Action
-  buttons also take a mint fill; cards scale to 1.06; list rows and grid cells
-  use an inset ring on their own fill.
-- Selected (current nav item, settings category, tab, category, day) is a mint
-  bar, never a ring.
+- Focus is one light plate (`--tv-focus-bg` with `--tv-on-focus` text) on
+  buttons, fields, list rows and guide cells. Artwork cards scale to 1.08 and
+  the other cards of the same rail or grid dim to 50%. A checkbox lights its
+  whole row; scrollable text lifts one tone and lights its scrollbar thumb; the
+  seek bar grows.
+- Selected (current nav item, settings category, tab, category, day) is the
+  tonal `--tv-selected` fill.
 - On toggles (`.tv-toggle`, such as Saved) show a filled glyph and no border.
-  Primary buttons are light at rest, so mint never suggests a second focus.
+  Primary buttons are the heavier tonal fill at rest, so nothing but focus is
+  light.
+
+A pointer (mouse, air mouse, Magic Remote) moves the same focus to the button
+under it. Moving it sets `.tv-pointer` on the root element, which reveals the
+pointer-only rail arrows; the next arrow key removes it.
 
 Empty Favorites tabs are disabled: dimmed to 40% and skipped by spatial
 navigation. Chromium 68 constraints apply: no flex `gap`, no
-`backdrop-filter`, transitions only on `transform` and `opacity`, and outlines
-rather than large shadows. Chromium 68 draws outlines as rectangles around
-rounded controls.
+`backdrop-filter`, transitions only on `transform` and `opacity`, and no
+blurred shadows for focus.
 
 ## Media feasibility is a separate gate
 

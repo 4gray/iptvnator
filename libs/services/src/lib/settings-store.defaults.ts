@@ -1,6 +1,7 @@
 import {
     DEFAULT_COUCH_CHANNEL_OFFSET,
     DEFAULT_DASHBOARD_RAILS_SETTINGS,
+    DEFAULT_LABS_SETTINGS,
     DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
     DEFAULT_TMDB_SETTINGS,
     Language,
@@ -8,6 +9,7 @@ import {
     normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
     normalizeEpgOffsetMinutes,
+    normalizeLabsSettings,
     normalizeParentalLockRelockMinutes,
     normalizeTheme,
     normalizeStartupWindowMode,
@@ -78,12 +80,14 @@ export const DEFAULT_SETTINGS = {
     preferUploadedEpgOverXtream: false,
     preferEpgChannelLogos: false,
     webXtreamCatchUp: false,
+    stalkerLocalCatalog: false,
     trustedPrivateNetworkEpgUrls: [],
     trustedInsecureTlsHosts: [],
     tmdb: DEFAULT_TMDB_SETTINGS,
     ageRatingCountry: 'auto',
     parentalLockEnabled: false,
     parentalLockRelockMinutes: DEFAULT_PARENTAL_LOCK_RELOCK_MINUTES,
+    labs: DEFAULT_LABS_SETTINGS,
 } satisfies Settings;
 
 /**
@@ -141,6 +145,9 @@ export function normalizeSettingsPatch(
                   ),
               }
             : {}),
+        ...(settings.labs !== undefined
+            ? { labs: normalizeLabsSettings(settings.labs) }
+            : {}),
         ...(settings.parentalLockEnabled !== undefined
             ? {
                   parentalLockEnabled: settings.parentalLockEnabled === true,
@@ -183,10 +190,12 @@ const nullishDefaults = [
     'preferUploadedEpgOverXtream',
     'preferEpgChannelLogos',
     'webXtreamCatchUp',
+    'stalkerLocalCatalog',
     'trustedPrivateNetworkEpgUrls',
     'trustedInsecureTlsHosts',
     'tmdb',
     'ageRatingCountry',
+    'labs',
 ] as const;
 
 type DefaultedSettings = {

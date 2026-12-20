@@ -107,17 +107,29 @@
                 </li>
             }
         </ul>
-        @if (view().actionLabel; as actionLabel) {
+        @if (view().actionLabel || view().secondaryActionLabel) {
             <div class="catalog-sync__footer">
-                <button
-                    type="button"
-                    class="catalog-sync__action"
-                    data-test-id="catalog-sync-action"
-                    [disabled]="view().actionDisabled"
-                    (click)="actionRequested.emit()"
-                >
-                    {{ actionLabel }}
-                </button>
+                @if (view().secondaryActionLabel; as secondaryLabel) {
+                    <button
+                        type="button"
+                        class="catalog-sync__action catalog-sync__action--quiet"
+                        data-test-id="catalog-sync-secondary-action"
+                        (click)="actionRequested.emit('secondary')"
+                    >
+                        {{ secondaryLabel }}
+                    </button>
+                }
+                @if (view().actionLabel; as actionLabel) {
+                    <button
+                        type="button"
+                        class="catalog-sync__action"
+                        data-test-id="catalog-sync-action"
+                        [disabled]="view().actionDisabled"
+                        (click)="actionRequested.emit('primary')"
+                    >
+                        {{ actionLabel }}
+                    </button>
+                }
             </div>
         }
     </div>

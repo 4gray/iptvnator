@@ -804,6 +804,22 @@
         // Down from the page's last control goes to Save, not across into the settings nav.
         var barPage = heldBar && heldBar.closest('main');
         if (barPage && next && exclude && barPage.contains(exclude) && !barPage.contains(next.el)) next = null;
+        // A dialog's footer sits right under its scrolling body, so a control scrolled out of the
+        // body's bottom edge ties with the footer buttons, and the one nearer the middle won.
+        // Down finishes the body first (focusing its next control scrolls it in); the footer
+        // comes once nothing is left below.
+        if (next && exclude && dir === 'down') {
+            var body = exclude.closest && exclude.closest('.mat-mdc-dialog-content');
+            if (body && !body.contains(next.el)) {
+                reach.bottom = window.innerHeight;
+                try {
+                    var inBody = findNext(dir, src, body, exclude);
+                } finally {
+                    reach.bottom = 0;
+                }
+                if (inBody) next = inBody;
+            }
+        }
         // A sideways step into another list (rail to categories, categories to channels) lands on
         // that list's selected entry, else its first, instead of whichever entry is level with the
         // source: the Live TV rail icon sits beside the 4th category.

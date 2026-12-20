@@ -59,9 +59,7 @@ export interface WorkerOperationContext {
     track: TrackOperation;
 }
 
-type WorkerOperationHandler = (
-    context: WorkerOperationContext
-) => unknown;
+type WorkerOperationHandler = (context: WorkerOperationContext) => unknown;
 
 export type WorkerOperationTable = Partial<
     Record<DbWorkerRequestMessage['operation'], WorkerOperationHandler>

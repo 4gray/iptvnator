@@ -157,7 +157,10 @@
                     data-test-id="couch-channel-offset-setting"
                 >
                     <div class="setting-item__meta">
-                        <div class="setting-item__title" id="couch-channel-offset-label">
+                        <div
+                            class="setting-item__title"
+                            id="couch-channel-offset-label"
+                        >
                             {{ 'SETTINGS.COUCH_CHANNEL_OFFSET' | translate }}
                         </div>
                         <p id="couch-channel-offset-description">
@@ -168,23 +171,22 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
-                            class="settings-select"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                        <app-field
+                            [label]="
+                                'SETTINGS.COUCH_CHANNEL_OFFSET' | translate
+                            "
                         >
                             <input
-                                matInput
+                                appFieldControl
                                 type="number"
                                 min="-1000"
                                 max="1000"
                                 step="1"
                                 formControlName="couchChannelOffset"
-                                aria-labelledby="couch-channel-offset-label"
                                 aria-describedby="couch-channel-offset-description"
                                 data-test-id="couch-channel-offset"
                             />
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
 
@@ -194,7 +196,10 @@
                     data-test-id="couch-resume-setting"
                 >
                     <div class="setting-item__meta">
-                        <div class="setting-item__title" id="couch-resume-label">
+                        <div
+                            class="setting-item__title"
+                            id="couch-resume-label"
+                        >
                             {{ 'SETTINGS.COUCH_RESUME' | translate }}
                         </div>
                         <p id="couch-resume-description">
@@ -398,6 +403,36 @@
                             aria-labelledby="portal-connectivity-label"
                             aria-describedby="portal-connectivity-description"
                             data-test-id="portal-connectivity-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+                <div
+                    class="setting-item"
+                    data-setting-id="stalker-local-catalog"
+                >
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="stalker-local-catalog-label"
+                        >
+                            {{ 'SETTINGS.STALKER_LOCAL_CATALOG' | translate }}
+                            <span class="settings-chip">{{
+                                'SETTINGS.CHIP_EXPERIMENTAL' | translate
+                            }}</span>
+                        </div>
+                        <p id="stalker-local-catalog-description">
+                            {{
+                                'SETTINGS.STALKER_LOCAL_CATALOG_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="stalkerLocalCatalog"
+                            aria-labelledby="stalker-local-catalog-label"
+                            aria-describedby="stalker-local-catalog-description"
+                            data-test-id="stalker-local-catalog-toggle"
                         ></mat-slide-toggle>
                     </div>
                 </div>

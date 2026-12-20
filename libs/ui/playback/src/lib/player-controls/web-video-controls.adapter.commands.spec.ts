@@ -353,4 +353,39 @@ describe('WebVideoControlsAdapter (commands & edge branches)', () => {
         expect(adapter.state().durationSeconds).toBeNull();
         expect(adapter.state().canSeek).toBe(false);
     });
+
+    it('reads and seeks on an engine-owned timeline when there is one', () => {
+        const video = createVideo({ currentTime: 3, seekableLength: 0 });
+        let timelineActive = true;
+        const timeline = {
+            position: jest.fn(() => 1803),
+            duration: jest.fn(() => 3600),
+            seekTo: jest.fn(),
+        };
+        adapter.attach(video, {
+            isLive: () => false,
+            getDuration: () => 180,
+            getTimeline: () => (timelineActive ? timeline : null),
+        });
+
+        const state = adapter.state();
+        expect(state.positionSeconds).toBe(1803);
+        expect(state.durationSeconds).toBe(3600);
+        // The element has no seekable range; the timeline seeks anywhere.
+        expect(state.canSeek).toBe(true);
+
+        adapter.commands.seekTo(5000);
+        expect(timeline.seekTo).toHaveBeenLastCalledWith(3600);
+        adapter.commands.seekBy(-10);
+        expect(timeline.seekTo).toHaveBeenLastCalledWith(1793);
+        adapter.commands.seekTo(Number.NaN);
+        expect(timeline.seekTo).toHaveBeenCalledTimes(2);
+        expect(video.currentTime).toBe(3);
+
+        timelineActive = false;
+        adapter.refresh();
+        expect(adapter.state().positionSeconds).toBe(3);
+        expect(adapter.state().durationSeconds).toBe(180);
+        expect(adapter.state().canSeek).toBe(false);
+    });
 });

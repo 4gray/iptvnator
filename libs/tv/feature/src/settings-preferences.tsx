@@ -123,8 +123,8 @@ export function SettingsPreferences({
                         focusKey="settings:layout:value"
                         value={String(values.layout)}
                         options={[
-                            { value: 'cinema', label: 'Кинозал · Cinema' },
-                            { value: 'shelf', label: 'Витрина · Showcase' },
+                            { value: 'cinema', label: 'Cinema' },
+                            { value: 'shelf', label: 'Showcase' },
                         ]}
                         onChange={(next) =>
                             change({

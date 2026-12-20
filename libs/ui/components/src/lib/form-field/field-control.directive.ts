@@ -6,6 +6,7 @@ import {
     Directive,
     HostAttributeToken,
     inject,
+    input,
     signal,
 } from '@angular/core';
 import {
@@ -30,7 +31,9 @@ let nextId = 0;
  * and `aria-required`. The error shows when the injected Material
  * `ErrorStateMatcher` says so, as in `mat-form-field`: by default an invalid
  * control that is touched or whose form was submitted, and a scoped policy
- * where a page provides one (Settings shows errors per field).
+ * where a page provides one (Settings shows errors per field). Like
+ * `matInput`, `[errorStateMatcher]` overrides it for one control, such as a
+ * dialog whose error comes from a save rather than a validator.
  */
 @Directive({
     selector: 'input[appFieldControl], textarea[appFieldControl]',
@@ -51,7 +54,7 @@ export class FieldControlDirective implements AfterContentChecked {
     private readonly form =
         inject(FormGroupDirective, { optional: true }) ??
         inject(NgForm, { optional: true });
-    private readonly errorStateMatcher = inject(ErrorStateMatcher);
+    private readonly defaultErrorStateMatcher = inject(ErrorStateMatcher);
     private readonly ownDescribedBy = inject(
         new HostAttributeToken('aria-describedby'),
         { optional: true }
@@ -67,6 +70,9 @@ export class FieldControlDirective implements AfterContentChecked {
     readonly id =
         inject(new HostAttributeToken('id'), { optional: true }) ??
         `app-field-control-${nextId++}`;
+
+    /** Decides this control's error instead of the injected matcher. */
+    readonly errorStateMatcher = input<ErrorStateMatcher | null>(null);
 
     /** The ids of the field's hint or error, set by the owning `app-field`. */
     readonly fieldDescribedBy = signal<string | null>(null);
@@ -97,9 +103,9 @@ export class FieldControlDirective implements AfterContentChecked {
     ngAfterContentChecked(): void {
         const control = this.ngControl?.control ?? null;
         if (control !== this.subscribedControl) this.listen(control);
-        const error =
-            !!control &&
-            this.errorStateMatcher.isErrorState(control, this.form);
+        const matcher =
+            this.errorStateMatcher() ?? this.defaultErrorStateMatcher;
+        const error = matcher.isErrorState(control, this.form);
         if (error !== this.errorShown()) this.errorShown.set(error);
         const required =
             this.requiredAttribute ||

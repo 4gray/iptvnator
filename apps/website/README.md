@@ -115,6 +115,17 @@ experimental TV apps. The blog links directly to `/download/#tv`. The Android
 shell, LG webOS and Samsung Tizen packages have their own installation paths
 outside the desktop release resolver.
 
+### Homebrew Channel repositories
+
+After the Astro build, the Pages workflow runs
+`node tools/release/webos-repository.mjs` on Ubuntu with authenticated
+`gh`, `ar` and `tar`. It adds the [Stable catalog](https://4gray.github.io/iptvnator/webos/repo.json)
+and icon to `dist/apps/website/webos/` and the [Nightly catalog](https://4gray.github.io/iptvnator/webos/nightly/repo.json)
+and icon to its `nightly/` subdirectory. Each links to its own verified IPK
+on GitHub Releases. Offline site builds skip this network step. See the
+[release pipeline](../../docs/architecture/release-pipeline.md#nightly-homebrew-channel-repository)
+for triggers and retries.
+
 ### Latest-release resolution
 
 Direct asset links need the release version, so `src/lib/downloads.ts`

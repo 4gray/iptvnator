@@ -89,6 +89,28 @@ class BoundControlHost {
     readonly control = signal(new FormControl('', Validators.required));
 }
 
+@Component({
+    imports: [FieldComponent, FieldControlDirective, FormsModule],
+    template: `
+        <app-field label="PIN" hint="4 to 8 digits" [error]="message()">
+            <input
+                appFieldControl
+                required
+                name="pin"
+                [errorStateMatcher]="matcher"
+                [(ngModel)]="pin"
+            />
+        </app-field>
+    `,
+})
+class ControlMatcherHost {
+    pin = '';
+    readonly message = signal<string | null>(null);
+    readonly matcher: ErrorStateMatcher = {
+        isErrorState: () => this.message() !== null,
+    };
+}
+
 function setup<T>(host: new () => T) {
     const fixture = TestBed.createComponent(host);
     fixture.detectChanges();
@@ -313,5 +335,28 @@ describe('FieldComponent', () => {
         replacement.setValue('nas.example.test');
         fixture.detectChanges();
         expect(input.getAttribute('aria-invalid')).toBe('false');
+    });
+
+    it('lets one control decide its error with [errorStateMatcher]', async () => {
+        // A refused save sets the message; an empty required value alone
+        // does not flag the field, as with matInput's own input.
+        const { fixture, root } = setup(ControlMatcherHost);
+        await fixture.whenStable();
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        input.dispatchEvent(new Event('blur'));
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('false');
+        expect(root.querySelector('.app-field__hint')).not.toBeNull();
+
+        fixture.componentInstance.message.set('Wrong PIN');
+        fixture.detectChanges();
+        expect(input.getAttribute('aria-invalid')).toBe('true');
+        expect(root.querySelector('.app-field__error')?.textContent).toContain(
+            'Wrong PIN'
+        );
+        expect(input.getAttribute('aria-describedby')).toBe(
+            root.querySelector('.app-field__error')?.id
+        );
     });
 });

@@ -135,7 +135,7 @@ describe('Xtream guide Stop during a detached handoff', () => {
             useValue: {
                 constructAutoLiveTsUrl: () => undefined,
                 resolveCatchupUrl: lookup,
-                getCatchupTsFallbackUrl: () => undefined,
+                getCatchupPlaybackExtras: () => ({}),
             },
         });
         const first = { ...sampleChannel, category_id: 1 };

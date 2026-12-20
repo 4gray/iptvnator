@@ -801,7 +801,7 @@ test('@m3u @collections adds and moves from a playlist and filters by search and
         dialog(page).getByRole('textbox', { name: 'Folder name' })
     ).toBeFocused();
     const fieldGap = await dialog(page)
-        .locator('mat-form-field')
+        .locator('app-field')
         .evaluateAll(
             ([destination, name]) =>
                 name.getBoundingClientRect().top -

@@ -23,12 +23,18 @@ import {
 import { SETTINGS_COLLECTION_SCOPE_OPTIONS } from './settings-options';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 @Component({
     selector: 'app-settings-general-section',
     providers: [provideFormFieldDefaults()],
     imports: [
         CommonModule,
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
         MatFormFieldModule,
         MatInputModule,
