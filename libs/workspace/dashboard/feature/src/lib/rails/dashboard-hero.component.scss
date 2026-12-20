@@ -136,7 +136,7 @@
 }
 
 // No 16:9 backdrop (Xtream/Stalker often lack one): the poster, blurred and
-// scaled past its edges, is the backdrop. No second, sharp copy of it.
+// scaled past its edges, is the backdrop.
 .hero__backdrop--poster .hero__backdrop-image {
     filter: blur(24px) saturate(1.2);
     transform: scale(1.12);
@@ -146,8 +146,7 @@
     transform: scale(1.1);
 }
 
-// A live channel's logo fills the right-hand side as key art, faded into
-// its own blurred wash, so the slide still shows the channel's artwork.
+// Recently added posters and live logos stay sharp on the right.
 .hero__backdrop-keyart {
     position: absolute;
     top: 0;

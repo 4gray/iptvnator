@@ -97,6 +97,45 @@ describe('DashboardHeroComponent', () => {
         ]);
     });
 
+    it('shows a sharp poster for Recently added until a wide backdrop arrives', () => {
+        const poster = 'https://images.example.test/poster.jpg';
+        const added = {
+            ...slide('added', 'Synthetic Movie'),
+            kind: 'added' as const,
+            posterUrl: poster,
+            backdropUrl: poster,
+            backdropSource: 'poster' as const,
+        };
+        slides.set([slide('first', 'First'), added]);
+        render();
+        finishActiveDot();
+
+        const artwork = () => host().querySelector('.hero__backdrop--active');
+        expect(
+            artwork()
+                ?.querySelector('.hero__backdrop-keyart')
+                ?.getAttribute('src')
+        ).toBe(poster);
+
+        const wide = 'https://images.example.test/wide.jpg';
+        slides.set([
+            slides()[0],
+            {
+                ...added,
+                backdropUrl: wide,
+                backdropSource: 'backdrop',
+                hasBackdrop: true,
+            },
+        ]);
+        fixture.detectChanges();
+        expect(artwork()?.querySelector('.hero__backdrop-keyart')).toBeNull();
+        expect(
+            artwork()
+                ?.querySelector('.hero__backdrop-image')
+                ?.getAttribute('src')
+        ).toBe(wide);
+    });
+
     it('advances when the active dot finishes its rotation interval', () => {
         render();
         expect(activeTitle()).toBe('First');

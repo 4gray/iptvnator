@@ -1,5 +1,6 @@
 import type { CollectionContentType } from '@iptvnator/portal/shared/util';
 import { TMDB_IMAGE_BASE_URL } from '@iptvnator/shared/tmdb-runtime';
+import type { DashboardAddedArtwork } from '@iptvnator/workspace/dashboard/data-access';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 import type { DashboardHeroSlideKind } from './dashboard-hero-slides.utils';
 
@@ -51,6 +52,8 @@ export type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';
 
 export interface DashboardHeroArtworkInput {
     readonly backdropUrl?: string | null;
+    readonly tmdbBackdropUrl?: string | null;
+    readonly provider?: DashboardAddedArtwork;
     readonly recoveredBackdropUrl?: string | null;
     readonly posterUrl?: string | null;
 }
@@ -66,10 +69,11 @@ export function resolveDashboardHeroArtwork(
     item: DashboardHeroArtworkInput,
     failedImages: Record<string, true>
 ): DashboardHeroArtwork {
-    const posterUrl =
-        item.posterUrl && !failedImages[item.posterUrl]
-            ? item.posterUrl
-            : undefined;
+    const available = (url: string | null | undefined): url is string =>
+        !!url && !failedImages[url];
+    const posterUrl = available(item.posterUrl)
+        ? item.posterUrl
+        : item.provider?.posters.find(available);
     const candidateBackdrop =
         item.recoveredBackdropUrl &&
         !failedImages[item.recoveredBackdropUrl] &&
@@ -77,9 +81,8 @@ export function resolveDashboardHeroArtwork(
             ? item.recoveredBackdropUrl
             : item.backdropUrl;
     const explicitBackdropUrl =
-        candidateBackdrop && !failedImages[candidateBackdrop]
-            ? candidateBackdrop
-            : undefined;
+        [candidateBackdrop, item.tmdbBackdropUrl].find(available) ??
+        item.provider?.backdrops.find(available);
     const backdropUrl = explicitBackdropUrl ?? posterUrl;
     const backdropSource: DashboardHeroBackdropSource = explicitBackdropUrl
         ? 'backdrop'
