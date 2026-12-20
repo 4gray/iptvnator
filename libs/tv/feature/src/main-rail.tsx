@@ -46,10 +46,14 @@ export function MainRail({
             const rail = aside.current;
             // Layout changes replay the last position with no movement.
             if (!rail || (!event.movementX && !event.movementY)) return;
-            setState((state) => {
-                if (state === 'open') openWidth.current = rail.offsetWidth;
-                return railAfterMove(state, event, rail, openWidth.current);
-            });
+            setState((state) =>
+                railAfterMove(
+                    state,
+                    event,
+                    rail,
+                    state === 'open' ? rail.offsetWidth : openWidth.current
+                )
+            );
         };
         const left = () => setState('closed');
         document.addEventListener('mousemove', moved);
@@ -74,6 +78,9 @@ export function MainRail({
                         data-focus={`nav:${view}`}
                         aria-current={current === view ? 'page' : undefined}
                         onClick={() => {
+                            // Measured while the rail is still open on screen.
+                            if (state === 'open' && aside.current)
+                                openWidth.current = aside.current.offsetWidth;
                             setState((state) =>
                                 state === 'open' ? 'chosen' : state
                             );

@@ -108,6 +108,17 @@ test('a pointer can click anywhere on an open rail row', async ({ page }) => {
     await page.mouse.move(900, 900);
     await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
     expect((await aside.boundingBox())?.width).toBe(120);
+
+    // One movement into the rail and a click at once: the rail still knows
+    // its open width, so the cursor moving over the label area reopens it.
+    await page.mouse.move(60, y);
+    await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator(label('series'))).toHaveCSS('opacity', '0');
+    await page.mouse.move(text.x + 10, y + 2);
+    await expect(page.locator(label('series'))).toHaveCSS('opacity', '1');
+    expect((await aside.boundingBox())?.width).toBe(380);
 });
 
 test('the icon rail stays under the phone setup dialog', async ({ page }) => {
