@@ -173,6 +173,8 @@ export class MiniPlayerService {
 
     close(): void {
         this.current.set(null);
+        // A page still loading must not start what was just dismissed.
+        this.resumeAt.set(null);
     }
 
     /** Where "back to the page" leads for the current stream. */

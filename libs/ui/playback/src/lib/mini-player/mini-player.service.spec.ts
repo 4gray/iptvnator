@@ -194,6 +194,24 @@ describe('MiniPlayerService', () => {
         expect(service.session()).toBeNull();
     });
 
+    it('drops the request to resume when the window is closed meanwhile', async () => {
+        const { service, leave, router } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        const start = jest.fn();
+        const ready = signal(false);
+        TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
+        await service.expand();
+        router.url = moviePage;
+
+        // Closed while the page is still loading its title.
+        service.close();
+        ready.set(true);
+        TestBed.tick();
+
+        expect(start).not.toHaveBeenCalled();
+    });
+
     it('drops the request to resume when the user goes elsewhere', async () => {
         const { service, leave, events } = setup();
         service.pageStreamOpened();
