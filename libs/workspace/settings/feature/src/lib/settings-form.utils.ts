@@ -299,7 +299,7 @@ export function createSettingsFromFormValue(
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
-        hideWindowControls: value.hideWindowControls ?? false,
+        hideWindowControls: value.hideWindowControls === true,
         updateChannel: normalizeAppUpdateChannel(value.updateChannel),
         checkForUpdatesOnStartup: value.checkForUpdatesOnStartup !== false,
         showExternalPlaybackBar: value.showExternalPlaybackBar ?? true,

@@ -54,6 +54,17 @@ export interface SettingsUpdateOptions {
 
 const pickEpg = ({ epgUrl, epgEnabled }: Settings) => ({ epgUrl, epgEnabled });
 const settingsStorage = () => import('./settings-storage');
+const failedInitialRead = {
+    initialReadComplete: true,
+    storageFailure: 'load',
+} as const;
+
+async function readStoredSettings(storage: StorageMap) {
+    const stored = await firstValueFrom(storage.get(STORE_KEY.Settings));
+    return stored
+        ? settingsFromStorage(stored as Partial<Settings>)
+        : undefined;
+}
 
 /** Stored settings over the defaults, each field brought to a valid value. */
 function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
@@ -123,11 +134,9 @@ export const SettingsStore = signalStore(
 
                 epgPreferences.beginLoad();
                 settingsLoadPromise = (async () => {
-                    const stored = (await firstValueFrom(
-                        storage.get(STORE_KEY.Settings)
-                    )) as Partial<Settings> | undefined;
+                    const stored = await readStoredSettings(storage);
                     patchState(store, {
-                        ...(stored && settingsFromStorage(stored)),
+                        ...stored,
                         storageFailure: null,
                         initialReadComplete: true,
                     });
@@ -160,10 +169,7 @@ export const SettingsStore = signalStore(
                         // Keep default settings if loading fails, but remember
                         // that they are defaults-by-failure rather than by choice
                         // so the settings UI can warn about it.
-                        patchState(store, {
-                            storageFailure: 'load',
-                            initialReadComplete: true,
-                        });
+                        patchState(store, failedInitialRead);
                     })
                     .finally(() =>
                         epgPreferences.apply(store.epgEnabled?.() !== false)
