@@ -2,7 +2,11 @@ import type { CollectionContentType } from '@iptvnator/portal/shared/util';
 import { TMDB_IMAGE_BASE_URL } from '@iptvnator/shared/tmdb-runtime';
 import type { DashboardAddedArtwork } from '@iptvnator/workspace/dashboard/data-access';
 import type { DashboardRemainingLabel } from './dashboard-playback.utils';
-import type { DashboardHeroSlideKind } from './dashboard-hero-slides.utils';
+import type {
+    DashboardHeroSlideKind,
+    DashboardHeroSource,
+} from './dashboard-hero-slides.utils';
+import type { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';
 
 /** A hero call to action: a router link, never an in-place side effect. */
 export interface DashboardHeroAction {
@@ -63,6 +67,23 @@ export interface DashboardHeroArtwork {
     readonly backdropSource: DashboardHeroBackdropSource;
     readonly hasBackdrop: boolean;
     readonly posterUrl?: string;
+}
+
+/** A first-saved TMDB backdrop may predate the viewer's current match. */
+export function savedHeroBackdrop(
+    source: DashboardHeroSource,
+    tmdb: Pick<DashboardHeroTmdbService, 'isEnabled' | 'choiceFor'>
+): string | undefined {
+    const url = source.item.backdrop_url;
+    if (
+        source.kind === 'added' &&
+        url?.startsWith(`${TMDB_IMAGE_BASE_URL}/`) &&
+        tmdb.isEnabled() &&
+        tmdb.choiceFor(source.item) !== null
+    ) {
+        return undefined;
+    }
+    return url;
 }
 
 export function resolveDashboardHeroArtwork(

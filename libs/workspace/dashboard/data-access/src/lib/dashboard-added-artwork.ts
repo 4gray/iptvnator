@@ -4,7 +4,6 @@ import {
     getXtreamVodInfo,
     isXtreamAccountPlaylist,
     readProviderText,
-    type PortalActivityItem,
     type PortalAddedItem,
 } from '@iptvnator/shared/interfaces';
 import { DashboardDataService } from './dashboard-data.service';
@@ -34,25 +33,33 @@ function detailArtwork(info: {
     };
 }
 
-/**
- * Only the visible, otherwise blank hero slide needs a detail request.
- * Keep results local to this visit and the exact catalog row, so a late
- * response cannot decorate a replacement with a reused provider id.
- */
+// Refreshing the dashboard remaps rows to new objects. Include the catalog
+// identity and title so a reused stream ID cannot inherit a different film.
+function artworkKey(item: PortalAddedItem): string {
+    return JSON.stringify([
+        item.playlist_id,
+        item.type,
+        item.xtream_id,
+        item.id,
+        item.added_at,
+        item.title,
+    ]);
+}
+
+/** Only the visible, otherwise blank hero slide needs a detail request. */
 export function createDashboardAddedArtwork() {
     const data = inject(DashboardDataService);
     const injector = inject(Injector);
     const controller = new AbortController();
     inject(DestroyRef).onDestroy(() => controller.abort());
-    const attempted = new WeakSet<PortalAddedItem>();
-    const results = signal(
-        new Map<PortalActivityItem, DashboardAddedArtwork>()
-    );
+    const attempted = new Set<string>();
+    const results = signal(new Map<string, DashboardAddedArtwork>());
 
     async function request(item: PortalAddedItem): Promise<void> {
         const id = Number(item.xtream_id);
+        const key = artworkKey(item);
         if (
-            attempted.has(item) ||
+            attempted.has(key) ||
             item.source !== 'xtream' ||
             item.type === 'live' ||
             !Number.isSafeInteger(id) ||
@@ -65,7 +72,7 @@ export function createDashboardAddedArtwork() {
             .find((p) => p._id === item.playlist_id);
         if (!playlist || !isXtreamAccountPlaylist(playlist)) return;
 
-        attempted.add(item);
+        attempted.add(key);
         const api = injector.get(XtreamApiService);
         const options = { signal: controller.signal, suppressErrorLog: true };
         try {
@@ -77,11 +84,14 @@ export function createDashboardAddedArtwork() {
                       );
             if (!info || options.signal.aborted) return;
             const artwork = detailArtwork(info);
-            results.update((current) => new Map(current).set(item, artwork));
+            results.update((current) => new Map(current).set(key, artwork));
         } catch {
             // Leave the gradient in place. Do not retry on each rotation.
         }
     }
 
-    return { request, get: (item: PortalActivityItem) => results().get(item) };
+    return {
+        request,
+        get: (item: PortalAddedItem) => results().get(artworkKey(item)),
+    };
 }

@@ -153,11 +153,14 @@ extras (backdrop, rating, genres, overview, year) come from
 When a title has no wide backdrop, its poster fills the background with a
 blurred image. Recently added slides also show the sharp poster on the right,
 where live slides show the channel logo. The Recently added query includes
-the backdrop and TMDB identity saved by the detail page. If the active
+the backdrop and TMDB identity saved by the detail page. With TMDB enabled,
+a saved TMDB backdrop is used only after the match store confirms there is
+no manual match or provider-only choice. If the active
 Recently added slide has no usable image after the optional TMDB lookup,
 `createDashboardAddedArtwork` asks Xtream for that title's details once per
-catalog row during the visit. It keeps only image URLs in memory. Rotating
-back to the slide does not repeat a failed request.
+catalog row during the visit. It keeps only the row key and image URLs in
+memory. Neither a reload of the same row nor rotating back to the slide
+repeats a failed request.
 
 Stalker hero posters follow the same saved artwork
 selection and TMDB match checks as Continue Watching. Series titles drop their season marker

@@ -28,6 +28,7 @@ import {
 import {
     dashboardHeroHue,
     resolveDashboardHeroArtwork,
+    savedHeroBackdrop,
     type DashboardHeroAction,
     type DashboardHeroSlide,
 } from './dashboard-hero.utils';
@@ -252,18 +253,19 @@ export class DashboardHeroSlidesPresenter {
                 return playlist?.portalUrl ?? playlist?.url ?? '';
             },
             tmdbChoice: () =>
-                this.heroTmdb.isEnabled()
-                    ? this.heroTmdb.choiceFor(item)
-                    : undefined,
+                tmdbKey ? this.heroTmdb.choiceFor(item) : undefined,
             imageFailed: (url) =>
                 !!failedImages[url] ||
                 (!!favoriteRecovery && url === favoriteUrl),
         });
         const artwork = resolveDashboardHeroArtwork(
             {
-                backdropUrl: item.backdrop_url,
+                backdropUrl: savedHeroBackdrop(source, this.heroTmdb),
                 tmdbBackdropUrl: extras?.backdropUrl,
-                provider: this.addedArtwork.get(item),
+                provider:
+                    source.kind === 'added'
+                        ? this.addedArtwork.get(source.item)
+                        : undefined,
                 recoveredBackdropUrl:
                     item.source === 'stalker'
                         ? recovered?.backdropUrl

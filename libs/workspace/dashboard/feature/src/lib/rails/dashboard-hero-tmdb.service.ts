@@ -196,8 +196,9 @@ export class DashboardHeroTmdbService {
         const matches = this.matches();
         if (identity && !matches) {
             const loading = this.loadMatches();
-            // Signal consumers re-evaluate when the match store arrives.
-            if (expectedKey !== undefined) return Promise.resolve(null);
+            // Signal consumers re-evaluate under the resolved key. Until
+            // then a pending match must not look like a completed miss.
+            if (expectedKey !== undefined) return loading.then(() => null);
             return loading.then((matches) =>
                 matches
                     ? this.getExtras(item, position, undefined, poster)
