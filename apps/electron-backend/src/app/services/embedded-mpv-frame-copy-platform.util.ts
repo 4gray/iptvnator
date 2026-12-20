@@ -218,3 +218,17 @@ export function shouldUseFrameCopyEngineByDefault(
         runtimeUsable()
     );
 }
+
+/**
+ * Whether Embedded MPV counts as the saved player when the window is
+ * created. Until the renderer has reported the player once (`recorded` is
+ * still unset on the first launch after updating), an earlier frame-copy
+ * opt-in stands in for it, so those users do not fall back to native-view
+ * for one launch.
+ */
+export function isEmbeddedMpvSelectedAtLaunch(
+    recorded: boolean | undefined,
+    legacyFrameCopyOptIn: boolean | undefined
+): boolean {
+    return recorded ?? legacyFrameCopyOptIn === true;
+}

@@ -15,6 +15,7 @@ import {
     isFrameCopyPlatformSupported,
     isFrameCopyRuntimeUsable,
     resolveFrameCopyHelperPath,
+    isEmbeddedMpvSelectedAtLaunch,
     shouldUseFrameCopyEngineByDefault,
 } from './embedded-mpv-frame-copy-platform.util';
 import type {
@@ -310,6 +311,22 @@ describe('embedded-mpv-frame-copy-platform.util', () => {
             expect(probeRuntime).not.toHaveBeenCalled();
         });
     });
+
+    it.each<[boolean | undefined, boolean | undefined, boolean]>([
+        [true, undefined, true],
+        [false, true, false],
+        // First launch after updating: the earlier opt-in stands in.
+        [undefined, true, true],
+        [undefined, false, false],
+        [undefined, undefined, false],
+    ])(
+        'takes the saved player from the record %s and legacy opt-in %s',
+        (recorded, legacy, expected) => {
+            expect(isEmbeddedMpvSelectedAtLaunch(recorded, legacy)).toBe(
+                expected
+            );
+        }
+    );
 
     it('defaults to frame-copy only for a saved Embedded MPV player', () => {
         const runtimeUsable = jest.fn(() => true);

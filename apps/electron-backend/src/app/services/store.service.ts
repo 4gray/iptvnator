@@ -36,6 +36,13 @@ export const EMBEDDED_MPV_NATIVE_VIEW = 'EMBEDDED_MPV_NATIVE_VIEW';
  */
 export const EMBEDDED_MPV_SELECTED = 'EMBEDDED_MPV_SELECTED';
 /**
+ * The earlier opt-in for the frame-copy engine, no longer written. Read once
+ * on the first launch after updating, before the renderer has reported the
+ * saved player: `true` was only ever stored for users who switched the
+ * engine on, so they start with frame-copy right away.
+ */
+export const EMBEDDED_MPV_FRAME_COPY_LEGACY = 'EMBEDDED_MPV_FRAME_COPY';
+/**
  * Window presentation at launch (`normal` / `maximized` / `fullscreen`).
  * Mirrored here from the renderer's settings by the SETTINGS_UPDATE handler
  * for the same reason as the frame-copy flag: `initMainWindow` needs it
@@ -123,6 +130,7 @@ export type StoreType = {
     [VLC_REUSE_INSTANCE]: boolean;
     [EMBEDDED_MPV_NATIVE_VIEW]: boolean;
     [EMBEDDED_MPV_SELECTED]: boolean;
+    [EMBEDDED_MPV_FRAME_COPY_LEGACY]: boolean;
     [EMBEDDED_MPV_EXTRA_OPTIONS]: string;
     [EMBEDDED_MPV_AUTO_RECONNECT]: boolean;
     [EMBEDDED_MPV_SCREEN_RESOLUTION]: boolean;

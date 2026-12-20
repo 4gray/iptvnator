@@ -247,7 +247,11 @@ renderer reports that player to the main process on load and on every change
 the engine relaxes the window sandbox and other users should not pay for it.
 A first switch to Embedded MPV therefore runs native-view until the app is
 restarted (Settings shows the restart notice), and an install that already
-used Embedded MPV gets frame-copy from its second launch after updating.
+used Embedded MPV with native-view gets frame-copy from its second launch
+after updating. An install that had the earlier frame-copy opt-in on
+(`EMBEDDED_MPV_FRAME_COPY: true`) keeps frame-copy on that first launch too:
+until the renderer has reported a player, `main.ts` takes the opt-in as the
+answer (`isEmbeddedMpvSelectedAtLaunch`).
 `IPTVNATOR_ENABLE_EMBEDDED_MPV_FRAME_COPY=1` (on top of the regular
 embedded MPV experiment flag; `main.ts` sets it by default in packaged apps
 under the conditions above)
@@ -318,9 +322,10 @@ the user turned on `Settings > Playback > Embedded MPV: compatibility mode`
 `frameCopyAvailable` or the mode is already on, so it stays visible for
 turning off). The toggle persists to the main-process config store
 (`electron-conf`, key `EMBEDDED_MPV_NATIVE_VIEW`); a change applies on the
-next launch. The earlier opt-in key `EMBEDDED_MPV_FRAME_COPY` is ignored:
-nearly every install stored an explicit `false` there without the user
-choosing it, so honoring it would have kept existing users on native-view.
+next launch. The earlier opt-in key `EMBEDDED_MPV_FRAME_COPY` no longer decides the
+engine: nearly every install stored an explicit `false` there without the user
+choosing it, so honoring it would have kept existing users on native-view. Only
+a stored `true` is read, once, as described above.
 An explicitly set env var (including `0`) wins over the stored preference,
 but cannot bypass the platform/runtime safety gate. The runtime
 decision runs at launch only while Embedded MPV is the saved player, so Linux

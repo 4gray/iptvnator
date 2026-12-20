@@ -36,6 +36,7 @@ import type {
 } from './app/startup/deferred-events';
 import {
     isFrameCopyRuntimeUsable,
+    isEmbeddedMpvSelectedAtLaunch,
     shouldUseFrameCopyEngineByDefault,
 } from './app/services/embedded-mpv-frame-copy-platform.util';
 import { isEmbeddedMpvFeatureEnabled } from './app/services/embedded-mpv-runtime-policy.util';
@@ -48,6 +49,7 @@ import {
     playlistOpenRequests,
 } from './app/services/playlist-open-request';
 import {
+    EMBEDDED_MPV_FRAME_COPY_LEGACY,
     EMBEDDED_MPV_NATIVE_VIEW,
     EMBEDDED_MPV_SELECTED,
     HOSTED_SERVER_ENABLED,
@@ -107,12 +109,20 @@ if (
 // keep the sandbox; the Settings "compatibility mode" toggle keeps
 // native-view. An explicitly set env var (including '0') always wins so
 // dev/CI behavior stays scriptable.
+const embeddedMpvSelected = isEmbeddedMpvSelectedAtLaunch(
+    store.get(EMBEDDED_MPV_SELECTED),
+    store.get(EMBEDDED_MPV_FRAME_COPY_LEGACY)
+);
+// Recorded so the preload argument and the renderer's report start from the
+// same answer; the renderer corrects it if another player is saved.
+if (embeddedMpvSelected && store.get(EMBEDDED_MPV_SELECTED) === undefined) {
+    store.set(EMBEDDED_MPV_SELECTED, true);
+}
 if (
     isEmbeddedMpvFeatureEnabled() &&
     shouldUseFrameCopyEngineByDefault(
         {
-            embeddedMpvSelected:
-                store.get(EMBEDDED_MPV_SELECTED, false) === true,
+            embeddedMpvSelected,
             nativeViewRequested:
                 store.get(EMBEDDED_MPV_NATIVE_VIEW, false) === true,
         },
