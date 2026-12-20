@@ -888,7 +888,10 @@ cadence is persisted **with** the token (`Playlist.stalkerWatchdogTimeout` /
 `stalkerTimeslot`, payload fields like `stalkerToken` itself — no schema
 change) and re-applied on the reuse path. The import dialog persists what its
 own `get_profile` advertised, which for a portal whose token never goes stale
-is the only profile the app ever sees.
+is the only profile the app ever sees. Before dispatching the new row it also
+publishes that exact fingerprinted session and cadence into the runtime cache,
+so a duplicate row cannot reuse an older shared token that the import's
+profile may have invalidated.
 
 The skip is therefore conditional on the cadence being **known**: a playlist
 imported before the cadence was persisted has a reusable token and no

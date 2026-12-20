@@ -166,6 +166,17 @@ export class StalkerSessionService {
         this.tokens.set(portalKey, { token, timing }, fingerprint);
     }
 
+    /** Publishes the exact session endpoint discovery negotiated at import. */
+    publishImportedSession(playlist: Playlist): void {
+        if (!playlist.stalkerToken) {
+            return;
+        }
+        this.setCachedToken(playlist._id, playlist.stalkerToken, playlist, {
+            watchdogTimeoutSeconds: playlist.stalkerWatchdogTimeout,
+            timeslotSeconds: playlist.stalkerTimeslot,
+        });
+    }
+
     /**
      * Drops a playlist's lookup without evicting the portal's shared token.
      */

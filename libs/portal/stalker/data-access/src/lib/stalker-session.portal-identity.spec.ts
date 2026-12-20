@@ -107,6 +107,20 @@ describe('StalkerSessionService portal identity', () => {
         ).toEqual(['handshake', 'get_profile']);
     });
 
+    it('reuses a published import session on a duplicate without handshaking', async () => {
+        service.publishImportedSession({
+            ...playlistA,
+            stalkerToken: 'imported-token',
+            stalkerWatchdogTimeout: 90,
+            stalkerTimeslot: 5,
+        });
+
+        await expect(service.ensureToken(playlistB)).resolves.toMatchObject({
+            token: 'imported-token',
+        });
+        expect(sendIpcEvent).not.toHaveBeenCalled();
+    });
+
     it.each(['repair', 'edit'] as const)(
         'authenticates a waiting sibling after the owner is claimed for %s',
         async (claim) => {

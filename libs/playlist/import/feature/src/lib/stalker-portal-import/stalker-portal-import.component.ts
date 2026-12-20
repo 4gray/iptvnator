@@ -30,6 +30,7 @@ import {
     parseStalkerDate,
     STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
     StalkerPortalDiscoveryService,
+    StalkerSessionService,
     normalizeStalkerPortalIdentity,
     stalkerSessionFingerprint,
 } from '@iptvnator/portal/stalker/data-access';
@@ -115,6 +116,7 @@ export class StalkerPortalImportComponent {
     });
 
     private readonly portalDiscovery = inject(StalkerPortalDiscoveryService);
+    private readonly stalkerSession = inject(StalkerSessionService);
     private readonly destroyRef = inject(DestroyRef);
     private importController: AbortController | null = null;
     private readonly store = inject(Store);
@@ -576,6 +578,11 @@ export class StalkerPortalImportComponent {
                 stalkerAccountInfo,
                 ...toStalkerPlaylistIdentityFields(stalkerIdentity),
             } as Playlist;
+
+            // Publish before the row can be used: otherwise a duplicate's
+            // older shared cache entry wins even though this import may have
+            // invalidated it on a strict portal.
+            this.stalkerSession.publishImportedSession(playlist);
 
             this.store.dispatch(PlaylistActions.addPlaylist({ playlist }));
             this.addClicked.emit();
