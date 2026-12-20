@@ -80,6 +80,8 @@ export interface SportsGuideShow {
     startMs: number;
     stopMs: number;
     title: string;
+    /** The start of the programme description, as the guide wrote it. */
+    description?: string;
     evidence?: SportsGuideEvidence;
     /** The two sides were read from the description, not the title. */
     pairFromDescription?: boolean;

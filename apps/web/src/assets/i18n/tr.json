@@ -3274,6 +3274,7 @@
         "LAB": "Laboratuvar",
         "ALL_PLAYLISTS": "Tüm oynatma listeleri",
         "ALL_SPORTS": "Tüm spor dalları",
+        "ALSO_ON": "Sizde olmayan kanallarda da var:",
         "BACK": "Listeye dön",
         "BINDING": {
             "MANUAL": "Elle bağlandı",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Spor, içe aktarılan TV rehberini okur. Maçları görmek için rehberi Ayarlar’dan açın.",
         "ERROR": "Rehber okunamadı",
         "ERROR_DESCRIPTION": "Maçlar aranırken bir sorun oluştu. Yenilemeyi deneyin.",
-        "FILTER": {
-            "ALL": "Tümü",
-            "LIVE": "Canlı",
-            "REPLAY": "Tekrarlar",
-            "UNKNOWN": "Belirsiz"
+        "GUIDE_DETAILS": "Rehber ayrıntıları",
+        "HEADING": {
+            "NOW": "Şurada izleyin",
+            "LATER": "Şurada yayınlanacak",
+            "PAST": "Şurada yayınlandı"
         },
         "INFERRED_STOP": "Rehber bitiş saati vermiyor. Tahmin edildi.",
-        "MINE_ONLY": "Kanallarımda",
+        "LIVE_ONLY": "Yalnızca canlı",
+        "MORE": "Diğer",
+        "NAME_ONLY": "Yalnızca ad eşleşiyor",
         "NOT_IN_PLAYLISTS": "Oynatma listelerinizin hiçbirinde bu kanal yok",
-        "NO_CHANNEL": "Kanallarınızda yok",
         "NO_GUIDE": "Bu gün için rehber yok",
         "NO_GUIDE_DESCRIPTION": "Ayarlar’da URL ile bir XMLTV rehberi ekleyin ve yenileyin. Xtream ve Stalker kaynaklarının yerleşik rehberleri henüz okunmuyor.",
         "NO_MATCHES": "Bu gün için maç bulunamadı",
         "NO_MATCHES_DESCRIPTION": "Rehberde bu gün için programlar var, ama hiçbiri iki taraf arasındaki bir maça benzemiyor.",
         "NO_RESULTS": "Bu filtrelere uyan bir şey yok",
         "NO_RESULTS_DESCRIPTION": "Başka bir takım adı deneyin veya filtreleri temizleyin.",
-        "ON_NOW": "Şimdi yayında",
+        "ONE_SCHEDULE": "Yalnızca tek yayın akışında",
         "OPEN_EPG_SETTINGS": "Rehber ayarlarını aç",
+        "OTHER_SHOWS": "Diğer yayınlar",
         "PLAYLIST": "Oynatma listesi",
+        "PROGRAMME": "Program ayrıntıları",
         "REASON": {
             "MARKED_LIVE": "Rehber bu yayını canlı olarak işaretliyor.",
             "MARKED_REPLAY": "Rehber bu yayını tekrar olarak işaretliyor.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "Rehber, canlıyı tekrardan ayırmak için çok az bilgi veriyor."
         },
         "REFRESH": "Rehberi yeniden oku",
-        "REMAINING_ONLY": "Hâlâ izlenebilir",
         "RESET_FILTERS": "Filtreleri temizle",
-        "SCHEDULE": "Bu maçın tüm yayınları",
-        "SEARCH": "Takım bul",
+        "SEARCH": "Takım veya kanal",
         "SECTION": {
             "NOW": "Şimdi yayında",
             "LATER": "Daha sonra",
             "PAST": "Daha önce",
             "NONE": "Kanallarınızda yok"
         },
-        "SHOWINGS": "Yayın sayısı: {{count}}",
-        "SHOW_ALL": "Doğrulanmamışları ekle ({{count}})",
         "SPORT": {
             "SOCCER": "Futbol",
             "BASKETBALL": "Basketbol",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Muhtemelen canlı",
             "REPLAY": "Tekrar",
             "LIKELY_REPLAY": "Muhtemelen tekrar",
-            "UNKNOWN": "Belirsiz"
+            "UNKNOWN": "Canlı mı, tekrar mı?"
         },
         "TRUNCATED": "İlk {{count}} maç gösteriliyor. Listeyi daraltmak için bir spor dalı veya oynatma listesi seçin.",
         "UNAVAILABLE": "Spor için masaüstü uygulaması gerekir",
         "UNAVAILABLE_DESCRIPTION": "Maçlar, masaüstü uygulamasının sakladığı TV rehberinde aranır.",
         "UNNAMED_CHANNEL": "Adsız kanal",
         "VARIANTS": "Şu adla da geçiyor",
-        "WATCH": "İzle",
         "WATCH_CHANNEL": "{{channel}} kanalında izle",
         "WATCH_ON": "{{title}} maçını {{channel}} kanalında izle",
         "WIDENED": "Bu maçlar yalnızca tek bir yayın akışında yer alıyor, bu yüzden karşılaştırma yapılamadı. Canlı ve tekrar etiketleri daha az kesin."

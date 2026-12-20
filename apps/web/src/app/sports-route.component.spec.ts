@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     SportsGuideService,
@@ -10,6 +11,7 @@ import {
     type SportsGuideResult,
 } from '@iptvnator/services';
 import type { SportsGuideResponse } from '@iptvnator/shared/interfaces';
+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import { SportsRouteComponent } from './sports-route.component';
 
 // Synthetic sources and guide data only.
@@ -42,6 +44,7 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
     const load = jest
         .fn<Promise<SportsGuideResult>, [SportsGuideQuery]>()
         .mockResolvedValue(first);
+    const openProgramme = jest.fn().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
         imports: [SportsRouteComponent, TranslateModule.forRoot()],
         providers: [
@@ -76,6 +79,10 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
                 provide: Router,
                 useValue: { navigate: jest.fn().mockResolvedValue(true) },
             },
+            {
+                provide: EpgProgrammeDialogService,
+                useValue: { open: openProgramme },
+            },
         ],
     });
     const fixture = TestBed.createComponent(SportsRouteComponent);
@@ -92,6 +99,7 @@ function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
         settle,
         offsetMinutes,
         lockVersion,
+        openProgramme,
         navigate: TestBed.inject(Router).navigate as jest.Mock,
     };
 }
@@ -107,7 +115,6 @@ describe('SportsRouteComponent', () => {
         expect(query).toMatchObject({
             playlistId: '',
             selection: 'confirmed',
-            remainingOnly: false,
             refresh: false,
             // Stalker portals and Xtream sources have no M3U groups to lock.
             m3uPlaylistIds: ['m1', 'empty'],
@@ -230,6 +237,53 @@ describe('SportsRouteComponent', () => {
         expect(navigate).toHaveBeenLastCalledWith([
             '/workspace/settings',
             'epg',
+        ]);
+    });
+
+    it('shows the guide entry in the programme dialog and starts it from there', async () => {
+        const { route, settle, navigate, openProgramme, offsetMinutes } =
+            setup();
+        offsetMinutes.set(60);
+        await settle();
+        const option = {
+            playlistId: 'x1',
+            name: 'Sample Sport 1',
+            via: 'id',
+            itemId: '101',
+        } as const;
+        const show = {
+            channel: 'Guide Sport',
+            source: 1,
+            // Display time: the answer is already corrected by the offset.
+            startMs: Date.UTC(2026, 0, 10, 20, 0),
+            stopMs: Date.UTC(2026, 0, 10, 22, 0),
+            title: 'Football. North City - South Town',
+            description: 'Matchday 17.',
+            options: [option],
+        };
+        route.showProgramme({ show, channel: 'Sample Sport 1', option: null });
+        expect(openProgramme).toHaveBeenLastCalledWith({
+            // The dialog adds the offset itself.
+            start: '2026-01-10T19:00:00.000Z',
+            stop: '2026-01-10T21:00:00.000Z',
+            channel: 'Guide Sport',
+            title: 'Football. North City - South Town',
+            desc: 'Matchday 17.',
+            category: null,
+            channelName: 'Sample Sport 1',
+            primaryAction: null,
+        });
+        expect(navigate).not.toHaveBeenCalled();
+
+        openProgramme.mockReturnValue(of('live'));
+        route.showProgramme({ show, channel: 'Sample Sport 1', option });
+        expect(openProgramme.mock.calls[1][0].primaryAction).toBe('live');
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate.mock.calls[0][0]).toEqual([
+            '/workspace',
+            'xtreams',
+            'x1',
+            'live',
         ]);
     });
 });

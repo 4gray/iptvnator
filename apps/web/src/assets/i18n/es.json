@@ -3274,6 +3274,7 @@
         "LAB": "Laboratorio",
         "ALL_PLAYLISTS": "Todas las listas",
         "ALL_SPORTS": "Todos los deportes",
+        "ALSO_ON": "También en canales que no tienes:",
         "BACK": "Volver a la lista",
         "BINDING": {
             "MANUAL": "Vinculado a mano",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Deportes lee la guía de TV importada. Activa la guía en Ajustes para ver partidos.",
         "ERROR": "No se pudo leer la guía",
         "ERROR_DESCRIPTION": "Algo falló al buscar partidos. Prueba a actualizar.",
-        "FILTER": {
-            "ALL": "Todos",
-            "LIVE": "En directo",
-            "REPLAY": "Repeticiones",
-            "UNKNOWN": "Dudoso"
+        "GUIDE_DETAILS": "Detalles de la guía",
+        "HEADING": {
+            "NOW": "Ver en",
+            "LATER": "Se emitirá en",
+            "PAST": "Se emitió en"
         },
         "INFERRED_STOP": "La guía no indica la hora de fin. Es una estimación.",
-        "MINE_ONLY": "En mis canales",
+        "LIVE_ONLY": "Solo directos",
+        "MORE": "Más",
+        "NAME_ONLY": "Solo coincide el nombre",
         "NOT_IN_PLAYLISTS": "Ninguna de tus listas tiene este canal",
-        "NO_CHANNEL": "No está en tus canales",
         "NO_GUIDE": "No hay guía para este día",
         "NO_GUIDE_DESCRIPTION": "Añade una guía XMLTV por URL en Ajustes y actualízala. Las guías integradas de las fuentes Xtream y Stalker aún no se leen.",
         "NO_MATCHES": "No se encontraron partidos para este día",
         "NO_MATCHES_DESCRIPTION": "La guía tiene programas para este día, pero ninguno parece un partido entre dos rivales.",
         "NO_RESULTS": "Nada coincide con estos filtros",
         "NO_RESULTS_DESCRIPTION": "Prueba con otro nombre de equipo o borra los filtros.",
-        "ON_NOW": "En emisión",
+        "ONE_SCHEDULE": "Solo en una programación",
         "OPEN_EPG_SETTINGS": "Abrir ajustes de la guía",
+        "OTHER_SHOWS": "Otras emisiones",
         "PLAYLIST": "Lista",
+        "PROGRAMME": "Detalles del programa",
         "REASON": {
             "MARKED_LIVE": "La guía marca esta emisión como directo.",
             "MARKED_REPLAY": "La guía marca esta emisión como repetición.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "La guía dice muy poco para distinguir un directo de una repetición."
         },
         "REFRESH": "Volver a leer la guía",
-        "REMAINING_ONLY": "Aún por ver",
         "RESET_FILTERS": "Borrar filtros",
-        "SCHEDULE": "Todas las emisiones de este partido",
-        "SEARCH": "Buscar un equipo",
+        "SEARCH": "Equipo o canal",
         "SECTION": {
             "NOW": "En emisión",
             "LATER": "Más tarde",
             "PAST": "Antes",
             "NONE": "No está en tus canales"
         },
-        "SHOWINGS": "Emisiones: {{count}}",
-        "SHOW_ALL": "Incluir sin comprobar ({{count}})",
         "SPORT": {
             "SOCCER": "Fútbol",
             "BASKETBALL": "Baloncesto",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Probablemente en directo",
             "REPLAY": "Repetición",
             "LIKELY_REPLAY": "Probablemente una repetición",
-            "UNKNOWN": "Dudoso"
+            "UNKNOWN": "¿Directo o repetición?"
         },
         "TRUNCATED": "Se muestran los primeros {{count}} partidos. Elige un deporte o una lista para acotar.",
         "UNAVAILABLE": "Deportes necesita la aplicación de escritorio",
         "UNAVAILABLE_DESCRIPTION": "Los partidos se buscan en la guía de TV que guarda la aplicación de escritorio.",
         "UNNAMED_CHANNEL": "Canal sin nombre",
         "VARIANTS": "También aparece como",
-        "WATCH": "Ver",
         "WATCH_CHANNEL": "Ver en {{channel}}",
         "WATCH_ON": "Ver {{title}} en {{channel}}",
         "WIDENED": "Estos partidos solo aparecen en una programación, así que no se pudo contrastar nada. Las etiquetas de directo y repetición son menos seguras."

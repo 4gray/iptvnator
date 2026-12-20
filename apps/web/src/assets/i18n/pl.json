@@ -3274,6 +3274,7 @@
         "LAB": "Laboratorium",
         "ALL_PLAYLISTS": "Wszystkie playlisty",
         "ALL_SPORTS": "Wszystkie dyscypliny",
+        "ALSO_ON": "Także na kanałach, których nie masz:",
         "BACK": "Wróć do listy",
         "BINDING": {
             "MANUAL": "Powiązano ręcznie",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Sport czyta zaimportowany program TV. Włącz go w Ustawieniach, aby zobaczyć mecze.",
         "ERROR": "Nie udało się odczytać programu TV",
         "ERROR_DESCRIPTION": "Coś poszło nie tak podczas szukania meczów. Spróbuj odświeżyć.",
-        "FILTER": {
-            "ALL": "Wszystkie",
-            "LIVE": "Na żywo",
-            "REPLAY": "Powtórki",
-            "UNKNOWN": "Niejasne"
+        "GUIDE_DETAILS": "Szczegóły z programu TV",
+        "HEADING": {
+            "NOW": "Oglądaj na",
+            "LATER": "Będzie na",
+            "PAST": "Było na"
         },
         "INFERRED_STOP": "Program TV nie podaje godziny zakończenia. Jest szacowana.",
-        "MINE_ONLY": "Na moich kanałach",
+        "LIVE_ONLY": "Tylko na żywo",
+        "MORE": "Więcej",
+        "NAME_ONLY": "Zgadza się tylko nazwa",
         "NOT_IN_PLAYLISTS": "Żadna z Twoich playlist nie ma tego kanału",
-        "NO_CHANNEL": "Brak na Twoich kanałach",
         "NO_GUIDE": "Brak programu TV na ten dzień",
         "NO_GUIDE_DESCRIPTION": "Dodaj program XMLTV przez URL w Ustawieniach i odśwież go. Programy wbudowane w źródła Xtream i Stalker nie są jeszcze odczytywane.",
         "NO_MATCHES": "Nie znaleziono meczów na ten dzień",
         "NO_MATCHES_DESCRIPTION": "Program TV ma audycje na ten dzień, ale żadna nie wygląda na mecz dwóch rywali.",
         "NO_RESULTS": "Nic nie pasuje do tych filtrów",
         "NO_RESULTS_DESCRIPTION": "Spróbuj innej nazwy drużyny lub wyczyść filtry.",
-        "ON_NOW": "Trwa teraz",
+        "ONE_SCHEDULE": "Tylko w jednej ramówce",
         "OPEN_EPG_SETTINGS": "Otwórz ustawienia programu TV",
+        "OTHER_SHOWS": "Inne emisje",
         "PLAYLIST": "Playlista",
+        "PROGRAMME": "Szczegóły audycji",
         "REASON": {
             "MARKED_LIVE": "Program TV oznacza tę emisję jako transmisję na żywo.",
             "MARKED_REPLAY": "Program TV oznacza tę emisję jako powtórkę.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "Program TV mówi za mało, by odróżnić transmisję od powtórki."
         },
         "REFRESH": "Odczytaj program TV ponownie",
-        "REMAINING_ONLY": "Jeszcze do obejrzenia",
         "RESET_FILTERS": "Wyczyść filtry",
-        "SCHEDULE": "Wszystkie emisje tego meczu",
-        "SEARCH": "Znajdź drużynę",
+        "SEARCH": "Drużyna lub kanał",
         "SECTION": {
             "NOW": "Trwa teraz",
             "LATER": "Później",
             "PAST": "Wcześniej",
             "NONE": "Brak na Twoich kanałach"
         },
-        "SHOWINGS": "Emisje: {{count}}",
-        "SHOW_ALL": "Uwzględnij niesprawdzone ({{count}})",
         "SPORT": {
             "SOCCER": "Piłka nożna",
             "BASKETBALL": "Koszykówka",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Prawdopodobnie na żywo",
             "REPLAY": "Powtórka",
             "LIKELY_REPLAY": "Prawdopodobnie powtórka",
-            "UNKNOWN": "Niejasne"
+            "UNKNOWN": "Na żywo czy powtórka?"
         },
         "TRUNCATED": "Pokazano pierwsze {{count}} meczów. Wybierz dyscyplinę lub playlistę, aby zawęzić listę.",
         "UNAVAILABLE": "Sport wymaga aplikacji na komputer",
         "UNAVAILABLE_DESCRIPTION": "Mecze są wyszukiwane w programie TV przechowywanym przez aplikację na komputer.",
         "UNNAMED_CHANNEL": "Kanał bez nazwy",
         "VARIANTS": "Podawany też jako",
-        "WATCH": "Oglądaj",
         "WATCH_CHANNEL": "Oglądaj na {{channel}}",
         "WATCH_ON": "Oglądaj {{title}} na {{channel}}",
         "WIDENED": "Te mecze są tylko w jednej ramówce, więc nie było czego porównać. Oznaczenia transmisji i powtórki są mniej pewne."

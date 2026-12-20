@@ -3274,6 +3274,7 @@
         "LAB": "Lab",
         "ALL_PLAYLISTS": "Alle afspeellijsten",
         "ALL_SPORTS": "Alle sporten",
+        "ALSO_ON": "Ook op zenders die je niet hebt:",
         "BACK": "Terug naar de lijst",
         "BINDING": {
             "MANUAL": "Handmatig gekoppeld",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Sport leest de geïmporteerde tv-gids. Zet de gids aan in Instellingen om wedstrijden te zien.",
         "ERROR": "Kon de gids niet lezen",
         "ERROR_DESCRIPTION": "Er ging iets mis bij het zoeken naar wedstrijden. Probeer te vernieuwen.",
-        "FILTER": {
-            "ALL": "Alles",
-            "LIVE": "Live",
-            "REPLAY": "Herhalingen",
-            "UNKNOWN": "Onduidelijk"
+        "GUIDE_DETAILS": "Details uit de tv-gids",
+        "HEADING": {
+            "NOW": "Kijken op",
+            "LATER": "Komt op",
+            "PAST": "Was op"
         },
         "INFERRED_STOP": "De gids geeft geen eindtijd. Die is geschat.",
-        "MINE_ONLY": "Op mijn zenders",
+        "LIVE_ONLY": "Alleen live",
+        "MORE": "Meer",
+        "NAME_ONLY": "Alleen de naam komt overeen",
         "NOT_IN_PLAYLISTS": "Geen van je afspeellijsten heeft deze zender",
-        "NO_CHANNEL": "Niet op jouw zenders",
         "NO_GUIDE": "Geen gids voor deze dag",
         "NO_GUIDE_DESCRIPTION": "Voeg in Instellingen een XMLTV-gids toe via URL en vernieuw die. De ingebouwde gidsen van Xtream- en Stalker-bronnen worden nog niet gelezen.",
         "NO_MATCHES": "Geen wedstrijden gevonden voor deze dag",
         "NO_MATCHES_DESCRIPTION": "De gids heeft programma’s voor deze dag, maar geen ervan lijkt op een wedstrijd tussen twee partijen.",
         "NO_RESULTS": "Niets past bij deze filters",
         "NO_RESULTS_DESCRIPTION": "Probeer een andere teamnaam of wis de filters.",
-        "ON_NOW": "Nu bezig",
+        "ONE_SCHEDULE": "Alleen in één programmering",
         "OPEN_EPG_SETTINGS": "Gidsinstellingen openen",
+        "OTHER_SHOWS": "Andere uitzendingen",
         "PLAYLIST": "Afspeellijst",
+        "PROGRAMME": "Programmadetails",
         "REASON": {
             "MARKED_LIVE": "De gids markeert deze uitzending als live.",
             "MARKED_REPLAY": "De gids markeert deze uitzending als herhaling.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "De gids zegt te weinig om live van een herhaling te onderscheiden."
         },
         "REFRESH": "Gids opnieuw lezen",
-        "REMAINING_ONLY": "Nog te zien",
         "RESET_FILTERS": "Filters wissen",
-        "SCHEDULE": "Alle uitzendingen van deze wedstrijd",
-        "SEARCH": "Zoek een team",
+        "SEARCH": "Team of zender",
         "SECTION": {
             "NOW": "Nu bezig",
             "LATER": "Later",
             "PAST": "Eerder",
             "NONE": "Niet op jouw zenders"
         },
-        "SHOWINGS": "Uitzendingen: {{count}}",
-        "SHOW_ALL": "Ongecontroleerde meenemen ({{count}})",
         "SPORT": {
             "SOCCER": "Voetbal",
             "BASKETBALL": "Basketbal",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Waarschijnlijk live",
             "REPLAY": "Herhaling",
             "LIKELY_REPLAY": "Waarschijnlijk een herhaling",
-            "UNKNOWN": "Onduidelijk"
+            "UNKNOWN": "Live of herhaling?"
         },
         "TRUNCATED": "De eerste {{count}} wedstrijden worden getoond. Kies een sport of een afspeellijst om de lijst in te korten.",
         "UNAVAILABLE": "Sport heeft de desktop-app nodig",
         "UNAVAILABLE_DESCRIPTION": "Wedstrijden worden gezocht in de tv-gids die de desktop-app bewaart.",
         "UNNAMED_CHANNEL": "Zender zonder naam",
         "VARIANTS": "Ook vermeld als",
-        "WATCH": "Kijken",
         "WATCH_CHANNEL": "Kijken op {{channel}}",
         "WATCH_ON": "{{title}} kijken op {{channel}}",
         "WIDENED": "Maar één schema vermeldt deze wedstrijden, dus er viel niets te vergelijken. De labels live en herhaling zijn minder zeker."

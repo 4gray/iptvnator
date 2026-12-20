@@ -172,21 +172,37 @@ Sports (`/workspace/sports`) finds games in the imported XMLTV guide and
 groups their showings across channels. It works from the guide alone: no
 sports API, no list of leagues or teams in the code.
 
-- **Screen.** Yesterday, today or tomorrow; a playlist; a team search;
-  filters for live, replays, unclear and "On my channels"; "Still to
-  watch"; sport chips built from what the day contains. The list is split
-  into on now, later, earlier and not on the user's channels.
-- **Match card.** Every showing with its channel, time and the guide's own
-  title, the verdict for each (`live`, `likelyLive`, `replay`,
-  `likelyReplay`, `unknown`) with the reason, the channel binding, and
-  Watch for a show that is on now on an exactly bound channel.
+- **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
+  built from what the day contains; "Live only"; a search by team or
+  channel; a menu with the playlist (when there is more than one) and
+  "Read the guide again". The list is split into on now, later, earlier
+  and not on the user's channels. The last two are folded to one line
+  unless they are all there is, the user opened them or is searching. A
+  row names the channels that carry the match. Times are 24-hour in
+  every language, like the rest of the guide.
+- **Match pane.** It answers "where do I watch it". It speaks about one
+  showing: the one on now, else the next, else the last (`sportsFocus`).
+  Each channel of the user's that carries it is one filled row that
+  starts the channel, with the guide's own title under the name; a
+  name-only match is a row that cannot start; guide channels no playlist
+  has are named in one line. Other showings take one line each. The
+  verdict words are Live, Replay and "Live or replay?"; a `likely…`
+  verdict is the same word with a dotted underline and the reason in a
+  tooltip. Red marks only a live showing that is on right now.
+- **Guide details.** The info button of the pane shows what the default
+  view leaves out: the reason for each verdict, how each channel was
+  bound, other spellings of the title and a guessed end time. The
+  programme button of a channel row opens the shared programme dialog
+  (`EpgProgrammeDialogService`) with the guide entry and the first 600
+  characters of its description (`SportsGuideShow.description`).
 - **Verdicts.** A "probably" verdict never becomes a confirmed live. A
   match stays unclear when the guide says too little or the signs
   contradict each other. A listing that starts earlier than the
   corroborated start is shown as a note on the match and adds no channel
   to start.
 - **Selection.** By default only games that at least two independent
-  schedules list are shown. "Include unchecked" adds the rest; when
+  schedules list are shown. "Only in one schedule" at the end of the list
+  adds the rest; when
   nothing is confirmed the answer is widened by itself and says so.
 
 ### Data flow

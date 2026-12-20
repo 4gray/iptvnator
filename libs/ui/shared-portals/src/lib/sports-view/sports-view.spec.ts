@@ -9,18 +9,23 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import {
     SportsViewComponent,
+    type SportsProgrammeRequest,
     type SportsViewState,
     type SportsWatchRequest,
 } from './sports-view.component';
 import {
     filterSportsMatches,
+    sportsChannels,
     sportsCounts,
     sportsDayKey,
+    sportsFocus,
     sportsKey,
     sportsPlayable,
     sportsReasonKey,
     sportsSections,
+    sportsSentence,
     sportsSportKey,
+    sportsStateWord,
     sportsTiming,
 } from './sports-view.model';
 
@@ -159,29 +164,72 @@ describe('sports view model', () => {
         expect(sportsPlayable(manual, 'p2', 50 * MINUTE)).toBeNull();
     });
 
-    it('filters by team words, category and own channels', () => {
+    it('filters by team or channel words and by live showings', () => {
         const games = [
             match('a', [show(0, 100)]),
             match('b', [show(0, 100, { channel: 'Arena Two' })], {
                 title: 'Ёлка United - Harbour',
-                watch: 'replay',
+                state: 'replay',
                 variants: ['Yolka Utd - Harbour FC'],
             }),
-            match('c', [show(0, 100)], {
-                title: 'East - West',
-                watch: 'unmatched',
-            }),
+            match(
+                'c',
+                [
+                    show(0, 100, {
+                        options: [option({ name: 'My Sports HD' })],
+                    }),
+                ],
+                { title: 'East - West', state: 'likelyLive' }
+            ),
         ];
         const ids = (filters: Parameters<typeof filterSportsMatches>[1]) =>
-            filterSportsMatches(games, filters).map((item) => item.id);
-        const all = { query: '', category: 'all', mineOnly: false } as const;
+            filterSportsMatches(games, filters, '', 50 * MINUTE).map(
+                (item) => item.id
+            );
+        const all = { query: '', liveOnly: false } as const;
         expect(ids(all)).toEqual(['a', 'b', 'c']);
         expect(ids({ ...all, query: '  елка  harbour ' })).toEqual(['b']);
         expect(ids({ ...all, query: 'yolka' })).toEqual(['b']);
         expect(ids({ ...all, query: 'arena' })).toEqual(['b']);
-        expect(ids({ ...all, category: 'replay' })).toEqual(['b']);
-        expect(ids({ ...all, mineOnly: true })).toEqual(['a', 'b']);
+        // The user's own channel name finds the match too.
+        expect(ids({ ...all, query: 'my sports' })).toEqual(['c']);
+        expect(ids({ ...all, liveOnly: true })).toEqual(['a', 'c']);
         expect(ids({ ...all, query: 'nobody' })).toEqual([]);
+    });
+
+    it('speaks about the showing that is on, else the next, else the last', () => {
+        const live = show(0, 100, {
+            evidence: { state: 'live', reason: 'title' },
+        });
+        const replay = show(200, 300, {
+            evidence: { state: 'replay', reason: 'title' },
+            options: [option({ name: 'Sample Sport 2', itemId: '202' })],
+        });
+        const game = match('a', [live, replay]);
+        expect(sportsFocus(game, '', 50 * MINUTE).state).toBe('live');
+        // The live show is over: tonight's replay is what is left to watch.
+        expect(sportsFocus(game, '', 150 * MINUTE).state).toBe('replay');
+        expect(sportsFocus(game, '', 500 * MINUTE).state).toBe('replay');
+        // Live only follows the focus, not the match as a whole.
+        expect(
+            filterSportsMatches(
+                [game],
+                { query: '', liveOnly: true },
+                '',
+                150 * MINUTE
+            )
+        ).toEqual([]);
+        const [later] = sportsSections([game], '', 150 * MINUTE);
+        expect(later.timing).toBe('later');
+        expect(later.rows[0].startMs).toBe(200 * MINUTE);
+        expect(later.rows[0].channels).toEqual(['Sample Sport 2']);
+        // A match on none of the user's channels names the guide's channels.
+        const away = match('b', [
+            show(0, 100, { channel: 'Guide Only', options: [] }),
+        ]);
+        expect(sportsChannels(sportsFocus(away, '', 0), '')).toEqual([
+            'Guide Only',
+        ]);
     });
 
     it('counts sports and orders sections by the clock', () => {
@@ -213,6 +261,23 @@ describe('sports view model', () => {
     });
 
     it('maps engine ids to translation keys', () => {
+        expect(
+            (
+                [
+                    'live',
+                    'likelyLive',
+                    'replay',
+                    'likelyReplay',
+                    'unknown',
+                ] as const
+            ).map(sportsStateWord)
+        ).toEqual(['live', 'live', 'replay', 'replay', 'unknown']);
+        expect(sportsSentence('Probably live', 'Why')).toBe(
+            'Probably live. Why'
+        );
+        expect(sportsSentence('Live or replay?', 'Why')).toBe(
+            'Live or replay? Why'
+        );
         expect(sportsKey('likelyLive')).toBe('LIKELY_LIVE');
         expect(sportsSportKey('tableTennis')).toBe('TABLE_TENNIS');
         expect(sportsSportKey('curling')).toBe('OTHER');
@@ -271,6 +336,9 @@ describe('SportsViewComponent', () => {
             state: 'unknown',
         }),
     ];
+    /** Menu items live in an overlay, outside the component's element. */
+    const inMenu = (id: string) =>
+        document.querySelector<HTMLElement>(`[data-test-id="${id}"]`);
 
     it('shows a state for each way of having nothing', () => {
         expect(setup(null, 'loading').find('sports-loading')).not.toBeNull();
@@ -310,25 +378,118 @@ describe('SportsViewComponent', () => {
             requests.push(request)
         );
         find('sports-watch-row')?.click();
-        find('sports-watch')?.click();
+        find('sports-watch-show')?.click();
         expect(requests).toHaveLength(2);
         expect(requests[0]).toEqual({
             option: option(),
             title: 'North City - South Town',
         });
+        expect(requests[1]).toEqual(requests[0]);
+    });
+
+    it('names the channel in the row and shows the guide line under it', () => {
+        const game = match('a', [
+            show(0, 100, {
+                title: 'Football. LIVE. North City v South Town',
+                options: [
+                    option(),
+                    option({ name: 'Sample Sport 4K', itemId: '102' }),
+                ],
+            }),
+        ]);
+        const { find, all, root } = setup(guide([game]));
+        expect(find('sports-match')?.textContent).toContain(
+            'Sample Sport 1 +1'
+        );
+        expect(root.textContent).not.toContain('SPORTS.SHOWINGS');
+        expect(all('sports-show')).toHaveLength(2);
+        expect(find('sports-guide-line')?.textContent).toContain(
+            'Football. LIVE. North City v South Town'
+        );
+        expect(find('sports-detail-status')?.textContent).toContain(
+            'SPORTS.STATE.LIVE'
+        );
+        expect(
+            find('sports-detail-status')?.querySelector('[role="progressbar"]')
+        ).not.toBeNull();
     });
 
     it('offers no start for a name hint and says the binding is weak', () => {
         const hinted = match('a', [
             show(0, 100, { options: [option({ via: 'name' })] }),
         ]);
-        const { find, all, root } = setup(guide([hinted]));
-        expect(find('sports-watch')).toBeNull();
+        const { all, root } = setup(guide([hinted]));
         expect(all('sports-watch-show')).toHaveLength(0);
-        expect(root.textContent).toContain('SPORTS.BINDING.NAME');
+        expect(all('sports-watch-row')).toHaveLength(0);
+        expect(root.textContent).toContain('SPORTS.NAME_ONLY');
     });
 
-    it('filters by search, sport and category and recovers from no results', () => {
+    it('keeps the rest of the guide in one line each', () => {
+        const game = match('a', [
+            show(0, 100),
+            show(0, 100, { channel: 'Guide Only', options: [] }),
+            show(200, 300, {
+                evidence: { state: 'likelyReplay', reason: 'repeatRun' },
+            }),
+        ]);
+        // Both first shows air together: one showing.
+        game.showings = [
+            {
+                ...game.showings[0],
+                shows: game.showings.slice(0, 2).map((s) => s.shows[0]),
+            },
+            game.showings[2],
+        ];
+        const { find, all } = setup(guide([game]));
+        expect(all('sports-show')).toHaveLength(1);
+        expect(find('sports-elsewhere')?.textContent).toContain('Guide Only');
+        expect(all('sports-showing')).toHaveLength(1);
+        expect(find('sports-showing')?.textContent).toContain(
+            'SPORTS.STATE.REPLAY'
+        );
+        // A match on no channel of the user's lists the guide's channels.
+        TestBed.resetTestingModule();
+        const away = setup(
+            guide([
+                match('b', [
+                    show(0, 100, { channel: 'Guide Only', options: [] }),
+                ]),
+            ])
+        );
+        expect(away.find('sports-not-in-playlists')).not.toBeNull();
+        expect(away.find('sports-show')?.textContent).toContain('Guide Only');
+        expect(away.all('sports-watch-show')).toHaveLength(0);
+    });
+
+    it('folds what is over or not on the user channels', () => {
+        const list = [
+            ...games(),
+            match('done', [show(-200, -100)], { title: 'Old - Gone' }),
+            match('away', [show(0, 100, { options: [] })], {
+                title: 'Far - Away',
+            }),
+        ];
+        const { fixture, find, all } = setup(guide(list));
+        expect(all('sports-match')).toHaveLength(2);
+        find('sports-fold-past')?.click();
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(3);
+        expect(find('sports-fold-past')).toBeNull();
+        // A search looks everywhere.
+        fixture.componentInstance.query.set('far');
+        fixture.detectChanges();
+        expect(all('sports-match')).toHaveLength(1);
+        expect(find('sports-detail-title')?.textContent).toContain(
+            'Far - Away'
+        );
+        // Nothing but finished matches: they are the list.
+        TestBed.resetTestingModule();
+        const over = setup(guide([list[2]]));
+        expect(over.all('sports-match')).toHaveLength(1);
+        expect(over.find('sports-fold-past')).toBeNull();
+    });
+
+    it('filters by search, sport and live and recovers from no results', () => {
         const { fixture, find, all } = setup(guide(games()));
         const view = fixture.componentInstance;
         const search = find('sports-search') as HTMLInputElement;
@@ -342,12 +503,15 @@ describe('SportsViewComponent', () => {
 
         view.query.set('');
         fixture.detectChanges();
-        find('sports-sport-tennis')?.click();
+        find('sports-sport')?.click();
         fixture.detectChanges();
+        inMenu('sports-sport-tennis')?.click();
+        fixture.detectChanges();
+        expect(view.sport()).toBe('tennis');
         expect(all('sports-match')).toHaveLength(1);
 
         // The chosen sport left the data: the filter must not stay stuck.
-        find('sports-filter-live')?.click();
+        find('sports-live-only')?.click();
         fixture.detectChanges();
         expect(view.sport()).toBe('');
         expect(all('sports-match')).toHaveLength(1);
@@ -365,31 +529,36 @@ describe('SportsViewComponent', () => {
             guide(games(), { confirmedCount: 2, allCount: 5 })
         );
         const view = fixture.componentInstance;
+        fixture.componentRef.setInput('playlists', [
+            { id: 'p1', name: 'Home list' },
+            { id: 'p2', name: 'Second list' },
+        ]);
+        fixture.detectChanges();
         const seen: unknown[] = [];
         view.dayChanged.subscribe((value) => seen.push(['day', value]));
         view.playlistChanged.subscribe((value) => seen.push(['list', value]));
         view.selectionChanged.subscribe((value) => seen.push(['pick', value]));
-        view.remainingChanged.subscribe((value) => seen.push(['left', value]));
         view.refresh.subscribe(() => seen.push(['refresh']));
 
         find('sports-day-1')?.click();
-        const list = find('sports-playlist') as HTMLSelectElement;
-        list.value = 'p1';
-        list.dispatchEvent(new Event('change'));
+        find('sports-more')?.click();
+        fixture.detectChanges();
+        inMenu('sports-playlist')?.click();
         find('sports-selection')?.click();
-        find('sports-remaining-only')?.click();
-        find('sports-refresh')?.click();
+        find('sports-more')?.click();
+        fixture.detectChanges();
+        inMenu('sports-refresh')?.click();
 
         expect(seen).toEqual([
             ['day', 1],
             ['list', 'p1'],
             ['pick', 'all'],
-            ['left', true],
             ['refresh'],
         ]);
+        expect(find('sports-selection')?.textContent).toContain('3');
     });
 
-    it('explains a widened selection, a dispute and a guessed end time', () => {
+    it('keeps the reasoning behind the info button', () => {
         const disputed = match(
             'a',
             [
@@ -415,18 +584,52 @@ describe('SportsViewComponent', () => {
                 variants: ['N. City v S. Town'],
             }
         );
-        const { find, root } = setup(
+        const { fixture, find, root } = setup(
             guide([disputed], { selection: 'all', confirmedCount: 0 })
         );
         expect(find('sports-widened')).not.toBeNull();
+        // A disputed start decides whether the viewer is on time: always on.
         expect(find('sports-dispute')).not.toBeNull();
+        expect(find('sports-detail-why')).toBeNull();
+        expect(root.textContent).not.toContain('SPORTS.REASON.EARLIER_LIVE');
+        expect(root.textContent).not.toContain('SPORTS.INFERRED_STOP');
+        expect(root.textContent).not.toContain('SPORTS.BINDING.ID');
+
+        find('sports-details-toggle')?.click();
+        fixture.detectChanges();
         expect(find('sports-detail-why')?.textContent).toContain(
             'SPORTS.REASON.TIME_DISPUTE'
         );
         expect(root.textContent).toContain('SPORTS.REASON.EARLIER_LIVE');
         expect(root.textContent).toContain('Arena Two');
         expect(root.textContent).toContain('SPORTS.INFERRED_STOP');
+        expect(root.textContent).toContain('SPORTS.BINDING.ID');
         expect(root.textContent).toContain('N. City v S. Town');
+    });
+
+    it('asks for the guide entry of a channel line', () => {
+        const { fixture, find } = setup(guide(games()));
+        const asked: SportsProgrammeRequest[] = [];
+        fixture.componentInstance.programme.subscribe((request) =>
+            asked.push(request)
+        );
+        find('sports-programme')?.click();
+        expect(asked).toHaveLength(1);
+        expect(asked[0].channel).toBe('Sample Sport 1');
+        expect(asked[0].show.title).toBe('Football. North City - South Town');
+        // The line is on now on an exact channel: the dialog may start it.
+        expect(asked[0].option).toEqual(option());
+    });
+
+    it('shows the clock in 24 hours whatever the language', () => {
+        const evening = match('a', [show(20 * 60 + 45, 22 * 60 + 45)]);
+        const { find } = setup(guide([evening]), 'ready', 21 * 60);
+        const offsetMin = new Date(0).getTimezoneOffset();
+        const label = find('sports-match')?.textContent ?? '';
+        expect(label).not.toMatch(/AM|PM/);
+        expect(label.trim()).toMatch(
+            offsetMin === 0 ? /^20:45/ : /^\d{2}:\d{2}/
+        );
     });
 
     it('renders guide text as text', () => {

@@ -22,13 +22,16 @@ import {
     type SportsGuideResult,
 } from '@iptvnator/services';
 import {
+    epgOffsetMs,
     playlistDisplayLabel,
     type SportsGuideResponse,
     type SportsSelection,
 } from '@iptvnator/shared/interfaces';
+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
 import {
     SportsViewComponent,
     type SportsPlaylistChoice,
+    type SportsProgrammeRequest,
     type SportsViewState,
     type SportsWatchRequest,
 } from '@iptvnator/ui/shared-portals';
@@ -53,14 +56,13 @@ const CLOCK_TICK_MS = 30_000;
             [day]="day()"
             [dayMs]="window().fromMs"
             [selection]="selection()"
-            [remainingOnly]="remainingOnly()"
             [nowMs]="nowMs()"
             (dayChanged)="day.set($event)"
             (playlistChanged)="playlistId.set($event)"
             (selectionChanged)="selection.set($event)"
-            (remainingChanged)="remainingOnly.set($event)"
             (refresh)="reload(true)"
             (watch)="watch($event)"
+            (programme)="showProgramme($event)"
             (settingsRequested)="openEpgSettings()"
         />
     `,
@@ -71,6 +73,7 @@ export class SportsRouteComponent {
     private readonly sports = inject(SportsGuideService);
     private readonly router = inject(Router);
     private readonly translate = inject(TranslateService);
+    private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly allPlaylists = inject(Store).selectSignal(
         selectAllPlaylistsMeta
     );
@@ -78,7 +81,6 @@ export class SportsRouteComponent {
     readonly day = signal(0);
     readonly playlistId = signal('');
     readonly selection = signal<SportsSelection>('confirmed');
-    readonly remainingOnly = signal(false);
     readonly state = signal<SportsViewState>('loading');
     readonly guide = signal<SportsGuideResponse | null>(null);
     readonly refreshing = signal(false);
@@ -138,7 +140,6 @@ export class SportsRouteComponent {
                 ...this.window(),
                 playlistId: this.playlistId(),
                 selection: this.selection(),
-                remainingOnly: this.remainingOnly(),
                 m3uPlaylistIds: this.m3uIds(),
             };
             // Each of these changes what the worker may answer.
@@ -147,8 +148,6 @@ export class SportsRouteComponent {
             this.sports.epgEnabled();
             this.sports.labEnabled();
             this.forced();
-            // What remains depends on the clock; the scan itself is cached.
-            if (query.remainingOnly) this.nowMs();
             untracked(() => void this.run(query, this.takeRefresh()));
         });
     }
@@ -178,6 +177,29 @@ export class SportsRouteComponent {
                   : null;
         if (target)
             void this.router.navigate(target.link, { state: target.state });
+    }
+
+    /**
+     * The guide's own entry in the shared programme dialog. The dialog adds
+     * the EPG time correction itself, so it gets the provider's clock back.
+     */
+    showProgramme({ show, channel, option }: SportsProgrammeRequest): void {
+        const offsetMs = epgOffsetMs(this.sports.offsetMinutes());
+        const title = show.title;
+        this.programmeDialog
+            .open({
+                start: new Date(show.startMs - offsetMs).toISOString(),
+                stop: new Date(show.stopMs - offsetMs).toISOString(),
+                channel: show.channel,
+                title,
+                desc: show.description ?? null,
+                category: null,
+                channelName: channel || show.channel,
+                primaryAction: option ? 'live' : null,
+            })
+            .subscribe((action) => {
+                if (action === 'live' && option) this.watch({ option, title });
+            });
     }
 
     openEpgSettings(): void {

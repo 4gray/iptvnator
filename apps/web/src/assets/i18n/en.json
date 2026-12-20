@@ -3274,6 +3274,7 @@
         "LAB": "Labs",
         "ALL_PLAYLISTS": "All playlists",
         "ALL_SPORTS": "All sports",
+        "ALSO_ON": "Also on channels you don't have:",
         "BACK": "Back to the list",
         "BINDING": {
             "MANUAL": "Bound manually",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Sports reads the imported TV guide. Turn the guide on in Settings to see games.",
         "ERROR": "Could not read the guide",
         "ERROR_DESCRIPTION": "Something went wrong while looking for games. Try refreshing.",
-        "FILTER": {
-            "ALL": "All",
-            "LIVE": "Live",
-            "REPLAY": "Replays",
-            "UNKNOWN": "Unclear"
+        "GUIDE_DETAILS": "Guide details",
+        "HEADING": {
+            "NOW": "Watch on",
+            "LATER": "Will be on",
+            "PAST": "Was on"
         },
         "INFERRED_STOP": "The guide gives no end time. It is estimated.",
-        "MINE_ONLY": "On my channels",
+        "LIVE_ONLY": "Live only",
+        "MORE": "More",
+        "NAME_ONLY": "Name match only",
         "NOT_IN_PLAYLISTS": "None of your playlists has this channel",
-        "NO_CHANNEL": "Not on your channels",
         "NO_GUIDE": "No guide for this day",
         "NO_GUIDE_DESCRIPTION": "Add an XMLTV guide by URL in Settings and refresh it. The guides built into Xtream and Stalker sources are not read yet.",
         "NO_MATCHES": "No games found for this day",
         "NO_MATCHES_DESCRIPTION": "The guide has programmes for this day, but none of them looks like a game between two sides.",
         "NO_RESULTS": "Nothing matches these filters",
         "NO_RESULTS_DESCRIPTION": "Try another team name or clear the filters.",
-        "ON_NOW": "On now",
+        "ONE_SCHEDULE": "Only in one schedule",
         "OPEN_EPG_SETTINGS": "Open guide settings",
+        "OTHER_SHOWS": "Other shows",
         "PLAYLIST": "Playlist",
+        "PROGRAMME": "Programme details",
         "REASON": {
             "MARKED_LIVE": "The guide marks this show as live.",
             "MARKED_REPLAY": "The guide marks this show as a replay.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "Too little in the guide to tell live from a replay."
         },
         "REFRESH": "Read the guide again",
-        "REMAINING_ONLY": "Still to watch",
         "RESET_FILTERS": "Clear filters",
-        "SCHEDULE": "All shows of this game",
-        "SEARCH": "Find a team",
+        "SEARCH": "Team or channel",
         "SECTION": {
             "NOW": "On now",
             "LATER": "Later",
             "PAST": "Earlier",
             "NONE": "Not on your channels"
         },
-        "SHOWINGS": "Shows: {{count}}",
-        "SHOW_ALL": "Include unchecked ({{count}})",
         "SPORT": {
             "SOCCER": "Football",
             "BASKETBALL": "Basketball",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Probably live",
             "REPLAY": "Replay",
             "LIKELY_REPLAY": "Probably a replay",
-            "UNKNOWN": "Unclear"
+            "UNKNOWN": "Live or replay?"
         },
         "TRUNCATED": "Showing the first {{count}} games. Pick a sport or a playlist to narrow the list.",
         "UNAVAILABLE": "Sports needs the desktop app",
         "UNAVAILABLE_DESCRIPTION": "Games are found in the TV guide stored by the desktop app.",
         "UNNAMED_CHANNEL": "Unnamed channel",
         "VARIANTS": "Also listed as",
-        "WATCH": "Watch",
         "WATCH_CHANNEL": "Watch on {{channel}}",
         "WATCH_ON": "Watch {{title}} on {{channel}}",
         "WIDENED": "Only one schedule lists these games, so nothing could be cross-checked. Live and replay labels are less certain."

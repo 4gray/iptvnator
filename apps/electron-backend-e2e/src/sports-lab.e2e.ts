@@ -188,16 +188,46 @@ test('@sports @electron @epg the Sports lab finds a game in the guide and opens 
         await expect(detail.getByTestId('sports-detail-title')).toContainText(
             SHOWN
         );
-        // Both schedules list the game; only Arena One is in the playlist.
-        await expect(detail.getByTestId('sports-show')).toHaveCount(2);
-        await expect(detail).toContainText('City Sport');
+        // Both schedules list the game; only Arena One is in the playlist,
+        // so it is the one channel to start and City Sport is only named.
+        await expect(detail.getByTestId('sports-show')).toHaveCount(1);
+        await expect(detail.getByTestId('sports-show')).toContainText(
+            'Arena One HD'
+        );
+        // Under the channel: the guide's own line for it.
+        await expect(detail.getByTestId('sports-guide-line')).toContainText(
+            `Football. LIVE. ${GAME}`
+        );
+        await expect(detail.getByTestId('sports-elsewhere')).toContainText(
+            'City Sport'
+        );
+        // The row names the channel, and the clock has no AM or PM.
+        const row = matches.filter({ hasText: SHOWN });
+        await expect(row).toContainText('Arena One HD');
+        await expect(page.getByTestId('sports-list')).not.toContainText(
+            /\b[AP]M\b/
+        );
+
+        // Why the label says what it says waits behind the info button.
+        await expect(detail.getByTestId('sports-show-why')).toHaveCount(0);
+        await detail.getByTestId('sports-details-toggle').click();
+        await expect(detail.getByTestId('sports-show-why')).toHaveCount(1);
+        await detail.getByTestId('sports-details-toggle').click();
+
+        // The guide entry opens in the shared programme dialog.
+        await detail.getByTestId('sports-show').hover();
+        await detail.getByTestId('sports-programme').click();
+        const dialog = page.locator('.epg-programme-dialog-panel');
+        await expect(dialog).toContainText(`Football. LIVE. ${GAME}`);
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
 
         await page.getByTestId('sports-search').fill('harbour');
         await expect(matches).toHaveCount(1);
         await page.getByTestId('sports-search').fill('');
         await matches.filter({ hasText: SHOWN }).click();
 
-        await detail.getByTestId('sports-watch').click();
+        await detail.getByTestId('sports-watch-show').click();
         await page.waitForURL(/\/workspace\/playlists\/.+\/all$/);
         await expect(channelItemByTitle(page, 'Arena One HD')).toHaveClass(
             /active/,

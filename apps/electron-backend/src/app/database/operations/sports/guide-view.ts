@@ -46,6 +46,7 @@ function show(row: any): SportsGuideShow {
         stopMs: row.stop,
         title: row.title,
         evidence: evidence(row.broadcast),
+        ...(row.detail ? { description: row.detail } : {}),
         ...(row.field === 'description' ? { pairFromDescription: true } : {}),
         ...(row.inferred ? { inferredStop: true } : {}),
         options: (row.matches ?? []).map((m: any) => ({

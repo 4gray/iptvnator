@@ -134,6 +134,29 @@ describe('findSportsGuide', () => {
         ]);
     });
 
+    it('carries the start of a programme description as display text', () => {
+        sqlite
+            .prepare(
+                "UPDATE epg_programs SET description = ? WHERE title = 'Football. Rif — Port Vega'"
+            )
+            .run(
+                'Matchday 17. Commentary in English. See https://stream.example/private/1 ' +
+                    'x'.repeat(900)
+            );
+        const [match] = findSportsGuide(sqlite, request()).matches;
+        const [arena, tides] = match.showings[0].shows;
+        // Nothing to show for a programme without a description.
+        expect(arena.description).toBeUndefined();
+        expect(tides.description).toContain('Matchday 17. Commentary');
+        expect(tides.description).not.toContain('stream.example');
+        expect(tides.description?.length).toBeLessThanOrEqual(600);
+        // The longer cut is display text only: the verdicts do not move.
+        expect(tides.evidence).toMatchObject({
+            state: 'likelyLive',
+            reason: 'parallel',
+        });
+    });
+
     it('never returns stream addresses, source URLs or credentials', () => {
         const text = JSON.stringify(findSportsGuide(sqlite, request()));
         expect(text).not.toMatch(/\.example|private|portal/);

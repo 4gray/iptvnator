@@ -76,6 +76,8 @@ export interface SportsHit {
     field: 'title' | 'description';
     category?: string;
     description?: string;
+    /** A longer cut of the description, for display only. */
+    detail?: string;
     borrowed?: boolean;
     broadcast?: SportsVerdict;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prepared signatures and pass-local marks
@@ -110,6 +112,8 @@ export interface SportsProgrammeRow {
     title: string;
     category: string | null;
     description: string | null;
+    /** A longer cut of the description, for display only. */
+    detail?: string | null;
     /** Next start on the channel, read only when the row has no stop. */
     next_start: string | null;
 }

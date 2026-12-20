@@ -3274,6 +3274,7 @@
         "LAB": "Laboratorio",
         "ALL_PLAYLISTS": "Tutte le playlist",
         "ALL_SPORTS": "Tutti gli sport",
+        "ALSO_ON": "Anche su canali che non hai:",
         "BACK": "Torna all’elenco",
         "BINDING": {
             "MANUAL": "Collegato a mano",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Sport legge la guida TV importata. Attiva la guida nelle Impostazioni per vedere le partite.",
         "ERROR": "Impossibile leggere la guida",
         "ERROR_DESCRIPTION": "Qualcosa è andato storto durante la ricerca delle partite. Prova ad aggiornare.",
-        "FILTER": {
-            "ALL": "Tutte",
-            "LIVE": "In diretta",
-            "REPLAY": "Repliche",
-            "UNKNOWN": "Incerto"
+        "GUIDE_DETAILS": "Dettagli della guida",
+        "HEADING": {
+            "NOW": "Guarda su",
+            "LATER": "Andrà in onda su",
+            "PAST": "È andata in onda su"
         },
         "INFERRED_STOP": "La guida non indica l’ora di fine. È stimata.",
-        "MINE_ONLY": "Sui miei canali",
+        "LIVE_ONLY": "Solo dirette",
+        "MORE": "Altro",
+        "NAME_ONLY": "Corrisponde solo il nome",
         "NOT_IN_PLAYLISTS": "Nessuna delle tue playlist ha questo canale",
-        "NO_CHANNEL": "Non sui tuoi canali",
         "NO_GUIDE": "Nessuna guida per questo giorno",
         "NO_GUIDE_DESCRIPTION": "Aggiungi una guida XMLTV tramite URL nelle Impostazioni e aggiornala. Le guide integrate delle sorgenti Xtream e Stalker non vengono ancora lette.",
         "NO_MATCHES": "Nessuna partita trovata per questo giorno",
         "NO_MATCHES_DESCRIPTION": "La guida ha programmi per questo giorno, ma nessuno sembra una partita tra due avversari.",
         "NO_RESULTS": "Nessun risultato con questi filtri",
         "NO_RESULTS_DESCRIPTION": "Prova un altro nome di squadra o azzera i filtri.",
-        "ON_NOW": "In onda ora",
+        "ONE_SCHEDULE": "Solo in un palinsesto",
         "OPEN_EPG_SETTINGS": "Apri le impostazioni della guida",
+        "OTHER_SHOWS": "Altre trasmissioni",
         "PLAYLIST": "Elenco canali",
+        "PROGRAMME": "Dettagli del programma",
         "REASON": {
             "MARKED_LIVE": "La guida indica questa trasmissione come diretta.",
             "MARKED_REPLAY": "La guida indica questa trasmissione come replica.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "La guida dice troppo poco per distinguere una diretta da una replica."
         },
         "REFRESH": "Rileggi la guida",
-        "REMAINING_ONLY": "Ancora da vedere",
         "RESET_FILTERS": "Azzera i filtri",
-        "SCHEDULE": "Tutte le trasmissioni di questa partita",
-        "SEARCH": "Cerca una squadra",
+        "SEARCH": "Squadra o canale",
         "SECTION": {
             "NOW": "In onda ora",
             "LATER": "Più tardi",
             "PAST": "Prima",
             "NONE": "Non sui tuoi canali"
         },
-        "SHOWINGS": "Trasmissioni: {{count}}",
-        "SHOW_ALL": "Includi non verificate ({{count}})",
         "SPORT": {
             "SOCCER": "Calcio",
             "BASKETBALL": "Pallacanestro",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Probabilmente in diretta",
             "REPLAY": "Replica",
             "LIKELY_REPLAY": "Probabilmente una replica",
-            "UNKNOWN": "Incerto"
+            "UNKNOWN": "Diretta o replica?"
         },
         "TRUNCATED": "Sono mostrate le prime {{count}} partite. Scegli uno sport o una playlist per restringere l’elenco.",
         "UNAVAILABLE": "Sport richiede l’app desktop",
         "UNAVAILABLE_DESCRIPTION": "Le partite vengono cercate nella guida TV salvata dall’app desktop.",
         "UNNAMED_CHANNEL": "Canale senza nome",
         "VARIANTS": "Indicata anche come",
-        "WATCH": "Guarda",
         "WATCH_CHANNEL": "Guarda su {{channel}}",
         "WATCH_ON": "Guarda {{title}} su {{channel}}",
         "WIDENED": "Queste partite compaiono in un solo palinsesto, quindi non è stato possibile un confronto. Le etichette diretta e replica sono meno certe."

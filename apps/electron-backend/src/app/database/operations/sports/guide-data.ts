@@ -39,6 +39,7 @@ function eventView(items, grid, missed = false) {
         stop: hit.stop,
         title: label(hit.title),
         description: label(hit.description),
+        detail: label(hit.detail),
         kind: hit.kind,
         broadcast: hit.broadcast && {
             ...hit.broadcast,

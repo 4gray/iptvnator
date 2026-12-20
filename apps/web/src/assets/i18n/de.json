@@ -3274,6 +3274,7 @@
         "LAB": "Labor",
         "ALL_PLAYLISTS": "Alle Playlists",
         "ALL_SPORTS": "Alle Sportarten",
+        "ALSO_ON": "Auch auf Sendern, die du nicht hast:",
         "BACK": "Zurück zur Liste",
         "BINDING": {
             "MANUAL": "Manuell zugeordnet",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Sport liest das importierte TV-Programm. Schalte es in den Einstellungen ein, um Spiele zu sehen.",
         "ERROR": "TV-Programm konnte nicht gelesen werden",
         "ERROR_DESCRIPTION": "Bei der Suche nach Spielen ist etwas schiefgelaufen. Versuche es mit Aktualisieren.",
-        "FILTER": {
-            "ALL": "Alle",
-            "LIVE": "Live-Spiele",
-            "REPLAY": "Wiederholungen",
-            "UNKNOWN": "Unklar"
+        "GUIDE_DETAILS": "Details aus dem TV-Programm",
+        "HEADING": {
+            "NOW": "Ansehen auf",
+            "LATER": "Läuft auf",
+            "PAST": "Lief auf"
         },
         "INFERRED_STOP": "Das TV-Programm nennt kein Ende. Es ist geschätzt.",
-        "MINE_ONLY": "Auf meinen Sendern",
+        "LIVE_ONLY": "Nur live",
+        "MORE": "Mehr",
+        "NAME_ONLY": "Nur der Name passt",
         "NOT_IN_PLAYLISTS": "Keine deiner Playlists hat diesen Sender",
-        "NO_CHANNEL": "Nicht auf deinen Sendern",
         "NO_GUIDE": "Kein TV-Programm für diesen Tag",
         "NO_GUIDE_DESCRIPTION": "Füge in den Einstellungen ein XMLTV-Programm per URL hinzu und aktualisiere es. Die eingebauten Programme von Xtream- und Stalker-Quellen werden noch nicht gelesen.",
         "NO_MATCHES": "Keine Spiele für diesen Tag gefunden",
         "NO_MATCHES_DESCRIPTION": "Das TV-Programm hat Sendungen für diesen Tag, aber keine sieht nach einem Spiel zweier Gegner aus.",
         "NO_RESULTS": "Nichts passt zu diesen Filtern",
         "NO_RESULTS_DESCRIPTION": "Versuche einen anderen Teamnamen oder setze die Filter zurück.",
-        "ON_NOW": "Läuft jetzt",
+        "ONE_SCHEDULE": "Nur in einem Programm",
         "OPEN_EPG_SETTINGS": "Programm-Einstellungen öffnen",
+        "OTHER_SHOWS": "Weitere Ausstrahlungen",
         "PLAYLIST": "Wiedergabeliste",
+        "PROGRAMME": "Sendungsdetails",
         "REASON": {
             "MARKED_LIVE": "Das TV-Programm kennzeichnet diese Ausstrahlung als live.",
             "MARKED_REPLAY": "Das TV-Programm kennzeichnet diese Ausstrahlung als Wiederholung.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "Das TV-Programm sagt zu wenig, um live und Wiederholung zu unterscheiden."
         },
         "REFRESH": "TV-Programm neu lesen",
-        "REMAINING_ONLY": "Noch zu sehen",
         "RESET_FILTERS": "Filter zurücksetzen",
-        "SCHEDULE": "Alle Ausstrahlungen dieses Spiels",
-        "SEARCH": "Team suchen",
+        "SEARCH": "Team oder Sender",
         "SECTION": {
             "NOW": "Läuft jetzt",
             "LATER": "Später",
             "PAST": "Früher",
             "NONE": "Nicht auf deinen Sendern"
         },
-        "SHOWINGS": "Ausstrahlungen: {{count}}",
-        "SHOW_ALL": "Ungeprüfte einbeziehen ({{count}})",
         "SPORT": {
             "SOCCER": "Fußball",
             "BASKETBALL": "Basketball",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Wahrscheinlich live",
             "REPLAY": "Wiederholung",
             "LIKELY_REPLAY": "Wahrscheinlich Wiederholung",
-            "UNKNOWN": "Unklar"
+            "UNKNOWN": "Live oder Wiederholung?"
         },
         "TRUNCATED": "Die ersten {{count}} Spiele werden angezeigt. Wähle eine Sportart oder eine Playlist, um die Liste einzugrenzen.",
         "UNAVAILABLE": "Sport braucht die Desktop-App",
         "UNAVAILABLE_DESCRIPTION": "Spiele werden im TV-Programm gesucht, das die Desktop-App speichert.",
         "UNNAMED_CHANNEL": "Sender ohne Namen",
         "VARIANTS": "Auch geführt als",
-        "WATCH": "Ansehen",
         "WATCH_CHANNEL": "Auf {{channel}} ansehen",
         "WATCH_ON": "{{title}} auf {{channel}} ansehen",
         "WIDENED": "Diese Spiele stehen nur in einem Programm, ein Abgleich war nicht möglich. Die Kennzeichnungen für live und Wiederholung sind weniger sicher."

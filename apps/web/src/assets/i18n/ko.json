@@ -3274,6 +3274,7 @@
         "LAB": "실험실",
         "ALL_PLAYLISTS": "모든 재생 목록",
         "ALL_SPORTS": "모든 종목",
+        "ALSO_ON": "보유하지 않은 채널에서도 방송:",
         "BACK": "목록으로 돌아가기",
         "BINDING": {
             "MANUAL": "수동으로 연결됨",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "스포츠는 가져온 편성표를 읽습니다. 경기를 보려면 설정에서 편성표를 켜세요.",
         "ERROR": "편성표를 읽지 못했습니다",
         "ERROR_DESCRIPTION": "경기를 찾는 중 문제가 발생했습니다. 새로 고쳐 보세요.",
-        "FILTER": {
-            "ALL": "전체",
-            "LIVE": "생중계",
-            "REPLAY": "재방송",
-            "UNKNOWN": "불확실"
+        "GUIDE_DETAILS": "편성표 세부 정보",
+        "HEADING": {
+            "NOW": "시청 가능한 채널",
+            "LATER": "방송 예정 채널",
+            "PAST": "방송한 채널"
         },
         "INFERRED_STOP": "편성표에 종료 시간이 없습니다. 추정한 값입니다.",
-        "MINE_ONLY": "내 채널만",
+        "LIVE_ONLY": "생중계만",
+        "MORE": "더 보기",
+        "NAME_ONLY": "이름만 일치",
         "NOT_IN_PLAYLISTS": "이 채널이 있는 재생 목록이 없습니다",
-        "NO_CHANNEL": "내 채널에 없음",
         "NO_GUIDE": "이 날짜의 편성표가 없습니다",
         "NO_GUIDE_DESCRIPTION": "설정에서 URL로 XMLTV 편성표를 추가하고 새로 고치세요. Xtream 및 Stalker 소스에 내장된 편성표는 아직 읽지 않습니다.",
         "NO_MATCHES": "이 날짜에 경기를 찾지 못했습니다",
         "NO_MATCHES_DESCRIPTION": "이 날짜의 프로그램은 있지만 두 팀의 경기로 보이는 것이 없습니다.",
         "NO_RESULTS": "이 필터에 맞는 항목이 없습니다",
         "NO_RESULTS_DESCRIPTION": "다른 팀 이름을 입력하거나 필터를 지우세요.",
-        "ON_NOW": "지금 방송 중",
+        "ONE_SCHEDULE": "편성표 한 곳에만 있음",
         "OPEN_EPG_SETTINGS": "편성표 설정 열기",
+        "OTHER_SHOWS": "다른 방송",
         "PLAYLIST": "재생 목록",
+        "PROGRAMME": "프로그램 세부 정보",
         "REASON": {
             "MARKED_LIVE": "편성표에 이 방송이 생중계로 표시되어 있습니다.",
             "MARKED_REPLAY": "편성표에 이 방송이 재방송으로 표시되어 있습니다.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "편성표 정보가 부족해 생중계와 재방송을 구분할 수 없습니다."
         },
         "REFRESH": "편성표 다시 읽기",
-        "REMAINING_ONLY": "아직 볼 수 있음",
         "RESET_FILTERS": "필터 지우기",
-        "SCHEDULE": "이 경기의 모든 방송",
-        "SEARCH": "팀 찾기",
+        "SEARCH": "팀 또는 채널",
         "SECTION": {
             "NOW": "지금 방송 중",
             "LATER": "이후",
             "PAST": "이전",
             "NONE": "내 채널에 없음"
         },
-        "SHOWINGS": "방송 {{count}}회",
-        "SHOW_ALL": "미확인 포함 ({{count}})",
         "SPORT": {
             "SOCCER": "축구",
             "BASKETBALL": "농구",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "생중계로 추정",
             "REPLAY": "재방송",
             "LIKELY_REPLAY": "재방송으로 추정",
-            "UNKNOWN": "불확실"
+            "UNKNOWN": "생중계인지 재방송인지 불확실"
         },
         "TRUNCATED": "처음 {{count}}경기를 표시합니다. 종목이나 재생 목록을 선택해 목록을 좁히세요.",
         "UNAVAILABLE": "스포츠에는 데스크톱 앱이 필요합니다",
         "UNAVAILABLE_DESCRIPTION": "경기는 데스크톱 앱이 저장한 편성표에서 찾습니다.",
         "UNNAMED_CHANNEL": "이름 없는 채널",
         "VARIANTS": "다른 표기",
-        "WATCH": "시청",
         "WATCH_CHANNEL": "{{channel}}에서 시청",
         "WATCH_ON": "{{channel}}에서 {{title}} 시청",
         "WIDENED": "이 경기들은 한 편성표에만 있어 대조할 수 없었습니다. 생중계와 재방송 표시의 확실성이 낮습니다."

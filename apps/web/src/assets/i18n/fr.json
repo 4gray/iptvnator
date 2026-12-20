@@ -3274,6 +3274,7 @@
         "LAB": "Labo",
         "ALL_PLAYLISTS": "Toutes les playlists",
         "ALL_SPORTS": "Tous les sports",
+        "ALSO_ON": "Aussi sur des chaînes que vous n’avez pas :",
         "BACK": "Retour à la liste",
         "BINDING": {
             "MANUAL": "Associée à la main",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "Sport lit le guide TV importé. Activez le guide dans les Réglages pour voir les matchs.",
         "ERROR": "Impossible de lire le guide",
         "ERROR_DESCRIPTION": "Un problème est survenu pendant la recherche des matchs. Essayez d’actualiser.",
-        "FILTER": {
-            "ALL": "Tous",
-            "LIVE": "En direct",
-            "REPLAY": "Rediffusions",
-            "UNKNOWN": "Incertain"
+        "GUIDE_DETAILS": "Détails du guide",
+        "HEADING": {
+            "NOW": "Regarder sur",
+            "LATER": "Sera sur",
+            "PAST": "Était sur"
         },
         "INFERRED_STOP": "Le guide ne donne pas d’heure de fin. Elle est estimée.",
-        "MINE_ONLY": "Sur mes chaînes",
+        "LIVE_ONLY": "Directs seulement",
+        "MORE": "Plus",
+        "NAME_ONLY": "Seul le nom correspond",
         "NOT_IN_PLAYLISTS": "Aucune de vos playlists ne contient cette chaîne",
-        "NO_CHANNEL": "Pas sur vos chaînes",
         "NO_GUIDE": "Pas de guide pour ce jour",
         "NO_GUIDE_DESCRIPTION": "Ajoutez un guide XMLTV par URL dans les Réglages et actualisez-le. Les guides intégrés des sources Xtream et Stalker ne sont pas encore lus.",
         "NO_MATCHES": "Aucun match trouvé pour ce jour",
         "NO_MATCHES_DESCRIPTION": "Le guide contient des émissions pour ce jour, mais aucune ne ressemble à un match entre deux adversaires.",
         "NO_RESULTS": "Rien ne correspond à ces filtres",
         "NO_RESULTS_DESCRIPTION": "Essayez un autre nom d’équipe ou effacez les filtres.",
-        "ON_NOW": "À l’antenne",
+        "ONE_SCHEDULE": "Dans une seule grille",
         "OPEN_EPG_SETTINGS": "Ouvrir les réglages du guide",
+        "OTHER_SHOWS": "Autres diffusions",
         "PLAYLIST": "Liste de lecture",
+        "PROGRAMME": "Détails du programme",
         "REASON": {
             "MARKED_LIVE": "Le guide indique cette diffusion comme un direct.",
             "MARKED_REPLAY": "Le guide indique cette diffusion comme une rediffusion.",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "Le guide en dit trop peu pour distinguer un direct d’une rediffusion."
         },
         "REFRESH": "Relire le guide",
-        "REMAINING_ONLY": "Encore à voir",
         "RESET_FILTERS": "Effacer les filtres",
-        "SCHEDULE": "Toutes les diffusions de ce match",
-        "SEARCH": "Chercher une équipe",
+        "SEARCH": "Équipe ou chaîne",
         "SECTION": {
             "NOW": "À l’antenne",
             "LATER": "Plus tard",
             "PAST": "Plus tôt",
             "NONE": "Pas sur vos chaînes"
         },
-        "SHOWINGS": "Diffusions : {{count}}",
-        "SHOW_ALL": "Inclure les non vérifiés ({{count}})",
         "SPORT": {
             "SOCCER": "Football",
             "BASKETBALL": "Basket-ball",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "Probablement en direct",
             "REPLAY": "Rediffusion",
             "LIKELY_REPLAY": "Probablement une rediffusion",
-            "UNKNOWN": "Incertain"
+            "UNKNOWN": "Direct ou rediffusion ?"
         },
         "TRUNCATED": "Les {{count}} premiers matchs sont affichés. Choisissez un sport ou une playlist pour réduire la liste.",
         "UNAVAILABLE": "Sport nécessite l’application de bureau",
         "UNAVAILABLE_DESCRIPTION": "Les matchs sont recherchés dans le guide TV enregistré par l’application de bureau.",
         "UNNAMED_CHANNEL": "Chaîne sans nom",
         "VARIANTS": "Aussi annoncé comme",
-        "WATCH": "Regarder",
         "WATCH_CHANNEL": "Regarder sur {{channel}}",
         "WATCH_ON": "Regarder {{title}} sur {{channel}}",
         "WIDENED": "Une seule grille annonce ces matchs, rien n’a donc pu être recoupé. Les mentions direct et rediffusion sont moins sûres."

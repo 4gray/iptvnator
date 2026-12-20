@@ -35,6 +35,8 @@ function linkFilter(column) {
 
 /** Provider offsets and legacy formats move a stored string by under 48 h. */
 const SLACK_MS = 48 * 60 * 60 * 1000;
+/** How much of a programme description the programme dialog may show. */
+const SPORTS_DETAIL_CHARS = 600;
 
 interface ScanState {
     from: number;
@@ -77,6 +79,7 @@ function loadChannels(db: SportsDb, linksOnly: boolean, review: boolean) {
 function programmeRows(db: SportsDb, linksOnly: boolean, from: Date, to: Date) {
     const rows =
         db.prepare(`SELECT p.start,p.stop,p.title, p.category, substr(p.description,1,160) description,
+            substr(p.description,1,${SPORTS_DETAIL_CHARS}) detail,
             CASE WHEN p.stop='' THEN (SELECT min(q.start) FROM epg_programs q
               WHERE q.channel_id=p.channel_id AND q.source_url=p.source_url AND q.start>p.start)
             END next_start,
@@ -172,6 +175,8 @@ function takeRow(state: ScanState, row: SportsProgrammeRow) {
         title: row.title,
         category: state.review ? programme.category : undefined,
         description: state.review ? programme.description : undefined,
+        // Shown to the viewer as is; never read by the matcher.
+        detail: state.review ? (row.detail ?? undefined) : undefined,
     } as SportsHit);
 }
 

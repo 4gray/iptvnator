@@ -3274,6 +3274,7 @@
         "LAB": "实验室",
         "ALL_PLAYLISTS": "所有播放列表",
         "ALL_SPORTS": "所有项目",
+        "ALSO_ON": "您没有的频道也在播出：",
         "BACK": "返回列表",
         "BINDING": {
             "MANUAL": "手动关联",
@@ -3293,25 +3294,28 @@
         "EPG_OFF_DESCRIPTION": "体育读取已导入的节目单。请在设置中开启节目单以查看比赛。",
         "ERROR": "无法读取节目单",
         "ERROR_DESCRIPTION": "查找比赛时出了问题。请尝试刷新。",
-        "FILTER": {
-            "ALL": "全部",
-            "LIVE": "直播",
-            "REPLAY": "重播",
-            "UNKNOWN": "不确定"
+        "GUIDE_DETAILS": "节目单详情",
+        "HEADING": {
+            "NOW": "可在以下频道观看",
+            "LATER": "将在以下频道播出",
+            "PAST": "曾在以下频道播出"
         },
         "INFERRED_STOP": "节目单没有结束时间，此为估算。",
-        "MINE_ONLY": "我的频道",
+        "LIVE_ONLY": "仅看直播",
+        "MORE": "更多",
+        "NAME_ONLY": "仅名称匹配",
         "NOT_IN_PLAYLISTS": "您的播放列表中都没有这个频道",
-        "NO_CHANNEL": "不在您的频道中",
         "NO_GUIDE": "这一天没有节目单",
         "NO_GUIDE_DESCRIPTION": "请在设置中通过 URL 添加 XMLTV 节目单并刷新。Xtream 和 Stalker 源内置的节目单暂不读取。",
         "NO_MATCHES": "这一天没有找到比赛",
         "NO_MATCHES_DESCRIPTION": "节目单中有这一天的节目，但没有看起来像两队对阵的比赛。",
         "NO_RESULTS": "没有符合这些筛选条件的内容",
         "NO_RESULTS_DESCRIPTION": "请尝试其他队名，或清除筛选条件。",
-        "ON_NOW": "正在播出",
+        "ONE_SCHEDULE": "仅见于一份节目单",
         "OPEN_EPG_SETTINGS": "打开节目单设置",
+        "OTHER_SHOWS": "其他播出",
         "PLAYLIST": "播放列表",
+        "PROGRAMME": "节目详情",
         "REASON": {
             "MARKED_LIVE": "节目单将这次播出标为直播。",
             "MARKED_REPLAY": "节目单将这次播出标为重播。",
@@ -3327,18 +3331,14 @@
             "INSUFFICIENT": "节目单信息太少，无法区分直播和重播。"
         },
         "REFRESH": "重新读取节目单",
-        "REMAINING_ONLY": "还能看",
         "RESET_FILTERS": "清除筛选",
-        "SCHEDULE": "这场比赛的所有播出",
-        "SEARCH": "查找球队",
+        "SEARCH": "球队或频道",
         "SECTION": {
             "NOW": "正在播出",
             "LATER": "稍后",
             "PAST": "更早",
             "NONE": "不在您的频道中"
         },
-        "SHOWINGS": "播出 {{count}} 次",
-        "SHOW_ALL": "包含未核对的（{{count}}）",
         "SPORT": {
             "SOCCER": "足球",
             "BASKETBALL": "篮球",
@@ -3359,14 +3359,13 @@
             "LIKELY_LIVE": "可能是直播",
             "REPLAY": "重播",
             "LIKELY_REPLAY": "可能是重播",
-            "UNKNOWN": "不确定"
+            "UNKNOWN": "直播还是重播？"
         },
         "TRUNCATED": "显示前 {{count}} 场比赛。请选择项目或播放列表以缩小范围。",
         "UNAVAILABLE": "体育需要桌面应用",
         "UNAVAILABLE_DESCRIPTION": "比赛是在桌面应用保存的节目单中查找的。",
         "UNNAMED_CHANNEL": "未命名频道",
         "VARIANTS": "其他写法",
-        "WATCH": "观看",
         "WATCH_CHANNEL": "在 {{channel}} 观看",
         "WATCH_ON": "在 {{channel}} 观看 {{title}}",
         "WIDENED": "只有一份节目单列出了这些比赛，无法交叉核对。直播和重播的标注不太确定。"

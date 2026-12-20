@@ -1,5 +1,3 @@
-@use './sports-pill' as *;
-
 // Sports uses the app's own tokens in both themes, like Explore.
 :host {
     display: block;
@@ -16,19 +14,13 @@
     color: var(--app-body-color);
 }
 
-.sports__bar,
-.sports__filters {
+.sports__bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--app-space-2) var(--app-space-3);
     padding: var(--app-space-3) var(--app-space-6);
     border-bottom: 1px solid var(--app-separator);
-}
-
-.sports__filters {
-    gap: var(--app-space-2) var(--app-space-5);
-    padding-block: var(--app-space-2);
 }
 
 .sports__title {
@@ -53,16 +45,43 @@
     line-height: 1.6;
 }
 
-.sports__days,
-.sports__group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--app-space-1);
+.sports__days {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-widget-bg);
+}
+
+.sports__day {
+    height: 28px;
+    padding: 0 var(--app-space-3);
+    border: 0;
+    border-radius: var(--app-radius-full, 999px);
+    background: none;
+    color: var(--app-body-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: 1px;
+    }
+
+    &[aria-pressed='true'] {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-color);
+        font-weight: 600;
+    }
 }
 
 .sports__date {
-    margin-inline-start: var(--app-space-2);
     color: var(--app-muted-color);
     font-size: var(--app-text-sm);
     white-space: nowrap;
@@ -106,6 +125,22 @@
     }
 }
 
+// The sport menu button: the arrow sits close to the edge.
+.sports__chip--menu {
+    padding-inline-end: var(--app-space-1-5);
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.sports__more {
+    flex-shrink: 0;
+    color: var(--app-muted-color);
+}
+
 .sports__count {
     color: var(--app-muted-color);
     font-size: var(--app-text-xs);
@@ -138,8 +173,7 @@
         font-size: 18px;
     }
 
-    input,
-    select {
+    input {
         min-width: 0;
         border: 0;
         outline: 0;
@@ -157,16 +191,6 @@
     input::-webkit-search-cancel-button {
         display: none;
     }
-
-    option {
-        background: var(--app-content-bg);
-        color: var(--app-body-color);
-    }
-}
-
-.sports__field--select select {
-    max-width: 200px;
-    text-overflow: ellipsis;
 }
 
 .sports__field--search {
@@ -183,24 +207,6 @@
     display: grid;
     flex: 1;
     place-items: center;
-}
-
-.sports__note {
-    display: flex;
-    align-items: center;
-    gap: var(--app-space-2);
-    margin: 0;
-    padding: var(--app-space-2) var(--app-space-6);
-    border-bottom: 1px solid var(--app-separator);
-    color: var(--app-muted-color);
-    font-size: var(--app-text-sm);
-
-    mat-icon {
-        flex-shrink: 0;
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
-    }
 }
 
 .sports__body {
@@ -275,8 +281,7 @@
 
 .sports__when {
     flex-shrink: 0;
-    // Wide enough for a 12-hour clock; the times stay in one column.
-    min-width: 44px;
+    min-width: 40px;
     white-space: nowrap;
     color: var(--app-heading-color);
     font-size: var(--app-text-sm);
@@ -309,8 +314,78 @@
     white-space: nowrap;
 }
 
-.sports__pill {
-    @include sports-pill;
+.sports__dot {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--app-status-live);
+}
+
+// A judgement, not a statement of the guide: hollow dot, dotted word.
+.sports__dot--hollow {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--app-status-live);
+}
+
+.sports__state {
+    flex-shrink: 0;
+    font-weight: 500;
+}
+
+.sports__state--live {
+    color: var(--app-status-live);
+    font-weight: 600;
+}
+
+.sports__state--unsure {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+
+.sports__where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+// A folded section, and the switch for single-schedule matches.
+.sports__fold {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    width: 100%;
+    margin-top: var(--app-space-2);
+    padding: var(--app-space-2) var(--app-space-3);
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--app-muted-color);
+    font: inherit;
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: -2px;
+    }
+
+    &[aria-pressed='true'] {
+        color: var(--app-selection-color);
+    }
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        margin-inline-start: auto;
+        font-size: 18px;
+    }
 }
 
 .sports__play {
@@ -319,6 +394,8 @@
 }
 
 .sports__disclaimer {
+    display: grid;
+    gap: var(--app-space-1);
     margin: var(--app-space-4) var(--app-space-3) 0;
     color: var(--app-muted-color);
     font-size: var(--app-text-xs);
@@ -331,9 +408,7 @@
 
 // One pane at a time on a narrow window.
 @media (max-width: 899px) {
-    .sports__bar,
-    .sports__filters,
-    .sports__note {
+    .sports__bar {
         padding-inline: var(--app-space-4);
     }
 
@@ -350,9 +425,7 @@
     }
 
     .sports--reading {
-        .sports__list,
-        .sports__filters,
-        .sports__note {
+        .sports__list {
             display: none;
         }
 

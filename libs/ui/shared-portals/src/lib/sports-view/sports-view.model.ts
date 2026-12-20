@@ -4,20 +4,17 @@ import type {
     SportsGuideEvidence,
     SportsGuideMatch,
     SportsGuideShow,
-    SportsWatchCategory,
+    SportsGuideShowing,
 } from '@iptvnator/shared/interfaces';
 
 /** Where a match sits on the clock, by the shows on the user's channels. */
 export type SportsTiming = 'now' | 'later' | 'past' | 'none';
 
-export type SportsCategoryFilter = 'all' | 'live' | 'replay' | 'unknown';
-
 export interface SportsFilters {
     sport: string;
     query: string;
-    category: SportsCategoryFilter;
-    /** Hide matches without an exact channel in the chosen playlists. */
-    mineOnly: boolean;
+    /** Keep only matches whose current or next showing is live. */
+    liveOnly: boolean;
 }
 
 export interface SportsMatchRow {
@@ -25,6 +22,12 @@ export interface SportsMatchRow {
     timing: SportsTiming;
     /** The show that is on now on an exact channel, with that channel. */
     playable: SportsPlayable | null;
+    /** The showing the row speaks about: on now, else next, else last. */
+    focus: SportsGuideShowing;
+    /** Where to watch the focus showing: own channels, else guide channels. */
+    channels: string[];
+    /** Start of the focus showing: a replay tonight sorts by tonight. */
+    startMs: number;
 }
 
 export interface SportsPlayable {
@@ -36,6 +39,17 @@ export interface SportsSection {
     timing: SportsTiming;
     rows: SportsMatchRow[];
 }
+
+/**
+ * A 24-hour clock in every language, like the rest of the guide. `h23`
+ * rather than `hour12: false`, which prints midnight as 24:00 in some
+ * engines.
+ */
+export const SPORTS_CLOCK = {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+} as Intl.DateTimeFormatOptions;
 
 /** An exact binding makes a show watchable; a name match is only a hint. */
 export function isExactOption(option: SportsGuideChannelOption): boolean {
@@ -123,32 +137,110 @@ function matchesQuery(match: SportsGuideMatch, words: string[]): boolean {
         [
             match.title,
             ...(match.variants ?? []),
-            ...sportsShows(match).map(
-                (show) => show.channel + ' ' + show.title
+            ...sportsShows(match).map((show) =>
+                [
+                    show.channel,
+                    show.title,
+                    ...show.options.map((option) => option.name),
+                ].join(' ')
             ),
         ].join(' ')
     );
     return words.every((word) => text.includes(word));
 }
 
-const CATEGORY: Record<SportsCategoryFilter, SportsWatchCategory | null> = {
-    all: null,
-    live: 'live',
-    replay: 'replay',
-    unknown: 'unknown',
-};
+export function isLiveState(state: SportsBroadcastState): boolean {
+    return state === 'live' || state === 'likelyLive';
+}
 
-/** Everything but the sport: the sport chips count what the rest leaves. */
+/** The guide is sure of a `live` or a `replay`; the rest is a judgement. */
+export function isSureState(state: SportsBroadcastState): boolean {
+    return state === 'live' || state === 'replay';
+}
+
+/** A label and its explanation as one line; a label may end in `?`. */
+export function sportsSentence(label: string, reason: string): string {
+    if (!reason) return label;
+    return /[.!?？。]$/u.test(label)
+        ? `${label} ${reason}`
+        : `${label}. ${reason}`;
+}
+
+/** `live`, `replay` or `unknown`: the word a row shows for a state. */
+export function sportsStateWord(
+    state: SportsBroadcastState
+): 'live' | 'replay' | 'unknown' {
+    return isLiveState(state)
+        ? 'live'
+        : state === 'unknown'
+          ? 'unknown'
+          : 'replay';
+}
+
+/**
+ * The showing a match is about right now. On the user's channels when the
+ * match is on them: the one on air, else the next, else the last. A match
+ * on none of them falls back to the guide's own clock.
+ */
+export function sportsFocus(
+    match: SportsGuideMatch,
+    playlistId: string,
+    nowMs: number
+): SportsGuideShowing {
+    const mine = (showing: SportsGuideShowing) =>
+        showing.shows.some((show) =>
+            optionsFor(show, playlistId).some(isExactOption)
+        );
+    const own = match.showings.filter(mine);
+    const pool = own.length ? own : match.showings;
+    const shows = (showing: SportsGuideShowing) =>
+        own.length
+            ? showing.shows.filter((show) =>
+                  optionsFor(show, playlistId).some(isExactOption)
+              )
+            : showing.shows;
+    const onNow = pool.find((showing) =>
+        shows(showing).some(
+            (show) => show.startMs <= nowMs && nowMs < show.stopMs
+        )
+    );
+    if (onNow) return onNow;
+    const next = pool
+        .filter((showing) =>
+            shows(showing).some((show) => show.startMs > nowMs)
+        )
+        .sort((a, b) => a.startMs - b.startMs)[0];
+    return next ?? pool[pool.length - 1] ?? match.showings[0];
+}
+
+/** Own channel names of a showing; the guide's names when it has none. */
+export function sportsChannels(
+    showing: SportsGuideShowing,
+    playlistId: string
+): string[] {
+    const own = ([] as string[]).concat(
+        ...showing.shows.map((show) =>
+            optionsFor(show, playlistId)
+                .filter(isExactOption)
+                .map((option) => option.name)
+        )
+    );
+    const names = own.length ? own : showing.shows.map((show) => show.channel);
+    return [...new Set(names.filter(Boolean))];
+}
+
+/** Everything but the sport: the sport menu counts what the rest leaves. */
 export function filterSportsMatches(
     matches: readonly SportsGuideMatch[],
-    filters: Omit<SportsFilters, 'sport'>
+    filters: Omit<SportsFilters, 'sport'>,
+    playlistId = '',
+    nowMs = 0
 ): SportsGuideMatch[] {
     const words = fold(filters.query.trim()).split(/\s+/).filter(Boolean);
-    const category = CATEGORY[filters.category];
     return matches.filter(
         (match) =>
-            (!filters.mineOnly || match.watch !== 'unmatched') &&
-            (!category || match.watch === category) &&
+            (!filters.liveOnly ||
+                isLiveState(sportsFocus(match, playlistId, nowMs).state)) &&
             matchesQuery(match, words)
     );
 }
@@ -177,6 +269,7 @@ export function sportsSections(
     for (const match of matches) {
         const timing = sportsTiming(match, playlistId, nowMs);
         const rows = groups.get(timing) ?? [];
+        const focus = sportsFocus(match, playlistId, nowMs);
         rows.push({
             match,
             timing,
@@ -184,6 +277,10 @@ export function sportsSections(
                 timing === 'now'
                     ? sportsPlayable(match, playlistId, nowMs)
                     : null,
+            focus,
+            channels: sportsChannels(focus, playlistId),
+            startMs:
+                focus === match.showings[0] ? match.startMs : focus.startMs,
         });
         groups.set(timing, rows);
     }
@@ -191,7 +288,7 @@ export function sportsSections(
         (timing) => ({
             timing,
             rows: (groups.get(timing) ?? []).sort(
-                (a, b) => a.match.startMs - b.match.startMs
+                (a, b) => a.startMs - b.startMs
             ),
         })
     );
