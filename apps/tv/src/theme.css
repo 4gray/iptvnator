@@ -768,6 +768,10 @@ main.home-page {
 .catalog-filters .tv-select {
     width: 100%;
     border-color: transparent;
+}
+/* Unfocused only: the focus plate must keep its own background. */
+.catalog-filters input:not(:focus),
+.catalog-filters .tv-select:not(:focus) {
     background: var(--tv-control);
 }
 .catalog-filters input::placeholder {

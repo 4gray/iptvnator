@@ -34,6 +34,14 @@ test('catalog filters sit in one row of filled controls and posters drop redunda
         page.getByRole('combobox', { name: 'Category' })
     ).toContainText('All categories');
     await expect(page.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
+    // Focus still paints the light plate over the filled control.
+    for (const control of await controls.all()) {
+        await control.focus();
+        await expect(control).toHaveCSS(
+            'background-color',
+            'rgb(242, 245, 250)'
+        );
+    }
     for (const label of await page.locator('.filter-label').all())
         expect((await label.boundingBox())!.width).toBeLessThanOrEqual(1);
     await expect(page.locator('.poster-card .poster-art small')).toHaveCount(0);
