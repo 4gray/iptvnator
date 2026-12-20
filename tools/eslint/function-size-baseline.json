@@ -1298,7 +1298,7 @@
     },
     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts": {
         "complexity": {
-            "Method 'toSlide'": [48]
+            "Method 'toSlide'": [47]
         }
     },
     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts": {
