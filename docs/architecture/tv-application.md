@@ -269,6 +269,8 @@ The service registers under the `name` in its _package.json_, and the app
 subscribes once per launch to `luna://<app ID>.service/start`, reading its own
 app ID from `webOSSystem.identifier` (or `PalmSystem.identifier`). A package
 whose app and service IDs are both renamed therefore uses its own service.
+If neither identifier is available, the bundled application ID selects the
+service. Stable and Nightly use distinct IDs and local storage.
 The reply `{ returnValue, protocol: 1, port, token }` locates an HTTP server
 bound to `127.0.0.1` that requires a random 32-byte Bearer token. The open
 subscription holds a keepAlive activity; 60 seconds after the last subscription
@@ -587,8 +589,9 @@ Settings > About shows the publisher from `appinfo.json`, the TV version,
 workspace release, license and project address from the workspace `package.json`,
 and the build's Git revision, local-change indicator and UTC build time. Vite
 injects these values; the TV runtime never invokes Git or fetches build metadata.
-The TV build writes the workspace version to the packaged LG manifest and
-provider service metadata. Tizen uses the same version in its generated widget.
+Stable writes the workspace version to the packaged LG manifest, provider
+service metadata and generated Tizen widget. The [Nightly webOS build](release-pipeline.md#nightly-homebrew-channel-repository)
+injects its own app ID, title, numeric TV version and full release version.
 Samsung reads the installed application ID from its platform API; other runtimes
 use the build manifest ID. The build cache includes revision and worktree-wide
 local-change identity, including shared dependencies, so a cached artifact does not claim a different

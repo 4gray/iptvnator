@@ -4,14 +4,14 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { gzipSync } from 'node:zlib';
 import { strict as assert } from 'node:assert';
+import { tvPackageInfo } from '../tv/build-info.ts';
 
 const node = process.env.WEBOS_NODE || process.execPath;
-const app = JSON.parse(readFileSync('apps/tv/public/appinfo.json', 'utf8'));
+const { app } = tvPackageInfo();
 const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MiB`;
 // The service runs with a small heap, as on a TV with little memory: a list
 // or playlist held whole cannot fit, whatever the runtime's collector does.

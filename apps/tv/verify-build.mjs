@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
+import { tvPackageInfo } from './build-info.ts';
 import { verifyTvBundle } from './build-check.mjs';
 import { stageTizenPackage } from './tizen-package.mjs';
 const base = 'dist/apps/tv';
 const bytes = verifyTvBundle(base);
 const app = JSON.parse(readFileSync(base + '/appinfo.json', 'utf8'));
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+assert.deepEqual(app, tvPackageInfo().app);
+const { version } = app;
 assert.match(version, /^\d+\.\d+\.\d+$/);
-assert.equal(app.version, version);
 assert.equal(app.disableBackHistoryAPI, true);
 assert.equal(app.main, 'index.html');
 assert.equal(
@@ -23,9 +24,11 @@ const servicePackage = JSON.parse(
 );
 assert.equal(servicePackage.name, serviceId);
 assert.equal(servicePackage.version, version);
-assert.equal(
-    JSON.parse(readFileSync(service + '/services.json', 'utf8')).id,
-    serviceId
+const services = JSON.parse(readFileSync(service + '/services.json', 'utf8'));
+assert.equal(services.id, serviceId);
+assert.deepEqual(
+    services.services.map(({ name }) => name),
+    [serviceId]
 );
 const bundle = readdirSync(base + '/assets').find((f) => f.endsWith('.js'));
 const appCode = readFileSync(`${base}/assets/${bundle}`, 'utf8');

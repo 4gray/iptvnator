@@ -438,11 +438,11 @@ in `.github/workflows/build-and-make.yaml` gains or loses a target, update
 | LG webOS TV | `iptvnator-tv-webos-<version>.ipk` (1) |
 
 The webOS IPK comes from the `build-tv-webos` job (`pnpm nx run tv:package`),
-unsigned, for Developer Mode or Homebrew Channel installs. The webOS app and
-service take their version from the root `package.json`. Nightly IPK filenames
-include the nightly suffix while the TV manifest keeps the numeric workspace
-version. Samsung Tizen WGTs require a certificate for the viewer's TV and are
-built locally.
+unsigned, for Developer Mode or Homebrew Channel installs. The Stable webOS app
+and service take their version from the root `package.json`. Master pushes use
+the [separate Nightly package](#nightly-homebrew-channel-repository).
+Samsung Tizen WGTs require a certificate for the viewer's TV and are built
+locally.
 
 Electron Builder has shipped both pacman artifact shapes, so either satisfies
 that rule. Rules compare plain strings rather than a regex built from the
@@ -745,6 +745,24 @@ root-owned sticky directory. Temporary siblings are writable, while the sticky
 bit prevents the unprivileged uploader from replacing the root-owned inputs.
 The original verified snapshot stays sealed; upload filenames are enumerated
 only from that snapshot, never from the writable scratch directory.
+
+### Nightly Homebrew Channel repository
+
+On master pushes the TV job receives `TV_NIGHTLY_VERSION` from the same
+`nightly-version` job as desktop. It builds `IPTVnator TV Nightly` with ID
+`com.iptvnator.tv.nightly` and the matching `.service`. The numeric webOS
+version uses the major, minor and workflow run number. For example,
+`0.26.1-nightly.20261201.1234` produces `com.iptvnator.tv.nightly_0.26.1234_all.ipk`.
+Settings > About also shows the full nightly version and Git revision.
+
+The existing nightly publisher requires the separate IPK. After publication
+`refresh-nightly-pages` dispatches `deploy-website.yml` on `master`.
+Every Pages deploy regenerates [Nightly](https://4gray.github.io/iptvnator/webos/nightly/repo.json)
+and Stable together. The generator selects the highest numeric published
+nightly tag in `4gray/iptvnator-nightly` and checks the IPK digest, ID and
+version. Before the first separate package is published, older nightlies
+using the Stable ID are excluded. Nightly asset links expire when their
+release is pruned. Refresh Homebrew Channel to load a current link.
 
 ### Stable Homebrew Channel repository
 
