@@ -21,7 +21,11 @@ class HostComponent {
 
 function pointer(type: string, init: Partial<PointerEvent>): PointerEvent {
     const event = new Event(type, { bubbles: true, cancelable: true });
-    return Object.assign(event, { button: 0, pointerId: 1, ...init });
+    return Object.assign(event, {
+        button: 0,
+        pointerId: 1,
+        ...init,
+    }) as unknown as PointerEvent;
 }
 
 describe('floating window directives', () => {
