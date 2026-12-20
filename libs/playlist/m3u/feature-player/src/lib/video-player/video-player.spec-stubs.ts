@@ -131,6 +131,7 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input('');
     readonly title = input('');
     readonly playback = input<unknown>(null);
+    readonly startTime = input(0);
     readonly playerOverride = input<VideoPlayer | null>(null);
     readonly volume = input(1);
     readonly timelineSegments = input<unknown>(null);

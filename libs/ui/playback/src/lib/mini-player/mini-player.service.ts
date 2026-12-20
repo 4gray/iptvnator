@@ -35,6 +35,8 @@ export interface MiniPlayerOffer {
     readonly isLive: boolean;
     /** Seconds reached on the page; where the mini player resumes a title. */
     readonly position: number;
+    /** Engine the page played it with (HTML5 for a DASH channel, say). */
+    readonly player?: VideoPlayer | null;
 }
 
 /** The stream playing in the mini player, and the page it came from. */
@@ -80,6 +82,9 @@ export class MiniPlayerService {
     /** Page the user returned to and whose title should start again. */
     private readonly resumeAt = signal<string | null>(null);
     readonly resumePending = computed(() => this.resumeAt() !== null);
+    /** Second the window reached when the user went back to the page. */
+    private returned: { url: string; position: number } | null = null;
+    private expanding = false;
 
     constructor() {
         // The stream belongs to the profile that started it: a switch (to a
@@ -114,6 +119,7 @@ export class MiniPlayerService {
                     state: currentHistoryState(),
                 };
                 this.offered = null;
+                if (!this.expanding) this.returned = null;
                 // A resume request is only for the page it was made for.
                 if (
                     this.resumeAt() !== null &&
@@ -139,6 +145,7 @@ export class MiniPlayerService {
         this.leaving = null;
         this.offered = null;
         this.resumeAt.set(null);
+        this.returned = null;
         this.close();
     }
 
@@ -173,11 +180,36 @@ export class MiniPlayerService {
      * the page's own player mounts, so a page that cannot start it again
      * leaves the user with the mini player rather than with nothing.
      */
-    async expand(): Promise<boolean> {
+    async expand(position?: number): Promise<boolean> {
+        const session = this.current();
         const target = this.returnTarget();
-        if (!target) return false;
+        if (!session || !target) return false;
         this.resumeAt.set(target.resume ? pagePath(target.url) : null);
-        return this.router.navigateByUrl(target.url, { state: target.state });
+        this.returned = session.isLive
+            ? null
+            : {
+                  url: session.playback.streamUrl,
+                  position: position ?? session.position,
+              };
+        this.expanding = true;
+        try {
+            return await this.router.navigateByUrl(target.url, {
+                state: target.state,
+            });
+        } finally {
+            this.expanding = false;
+        }
+    }
+
+    /**
+     * For a page without saved positions (an M3U movie): the second the
+     * window reached for `streamUrl`, while the user stays on the page the
+     * window returned them to. Plain data, so reading it re-renders nothing.
+     */
+    returnPosition(streamUrl: string): number | undefined {
+        return this.returned?.url === streamUrl
+            ? this.returned.position
+            : undefined;
     }
 
     /**
@@ -198,7 +230,7 @@ export class MiniPlayerService {
         if (!leaving || !offer || pagePath(url) === pagePath(leaving.url))
             return;
         const sequence = ++this.sequence;
-        if (!(await this.canFloat())) return;
+        if (!(await this.canFloat(offer.player))) return;
         // A page player that mounted meanwhile owns playback now.
         if (sequence !== this.sequence || this.pageStreams > 0) return;
         this.current.set({
@@ -217,8 +249,9 @@ export class MiniPlayerService {
      * The native-view Embedded MPV engine draws in a platform window under
      * the page, which cannot follow a floating element yet.
      */
-    private async canFloat(): Promise<boolean> {
-        if (this.settings.player?.() !== VideoPlayer.EmbeddedMpv) return true;
+    private async canFloat(engine?: VideoPlayer | null): Promise<boolean> {
+        const player = engine ?? this.settings.player?.();
+        if (player !== VideoPlayer.EmbeddedMpv) return true;
         try {
             const support = await window.electron?.getEmbeddedMpvSupport?.();
             return !support?.supported || support.engine === 'frame-copy';

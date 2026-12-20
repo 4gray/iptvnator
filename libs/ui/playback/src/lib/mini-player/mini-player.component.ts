@@ -62,6 +62,8 @@ export class MiniPlayerComponent {
     readonly placement = new FloatingWindowPosition();
     readonly paused = signal(false);
     readonly muted = signal(false);
+    /** Second the window has played to; goes back with the user. */
+    private reached: number | null = null;
     /** The level the page player last stored, re-read for every stream. */
     readonly volume = computed(() => (this.session(), readStoredVolume()));
     /** 0..1 of a movie or episode; null for live and before the first report. */
@@ -114,6 +116,7 @@ export class MiniPlayerComponent {
         effect(() => {
             if (!this.session()) return;
             untracked(() => {
+                this.reached = null;
                 this.writer.reset();
                 this.progress.set(null);
                 this.paused.set(false);
@@ -128,6 +131,8 @@ export class MiniPlayerComponent {
         if (!session) return;
         this.hasVideoElement.set(this.video() !== null);
         if (session.isLive) return;
+        if (Number.isFinite(update.currentTime))
+            this.reached = update.currentTime;
         this.writer.handleTimeUpdate(update);
         if (update.duration > 0)
             this.progress.set(
@@ -154,7 +159,7 @@ export class MiniPlayerComponent {
 
     expand(): void {
         this.writer.flush();
-        void this.service.expand();
+        void this.service.expand(this.reached ?? undefined);
     }
 
     close(): void {

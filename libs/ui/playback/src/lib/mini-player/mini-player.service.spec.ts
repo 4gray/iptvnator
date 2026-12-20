@@ -204,4 +204,39 @@ describe('MiniPlayerService', () => {
 
         expect(service.resumePending()).toBe(false);
     });
+
+    it('gives a page without saved positions the second the window reached', async () => {
+        const { service, leave, events, router } = setup();
+        const url = offer.playback.streamUrl;
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        expect(service.returnPosition(url)).toBeUndefined();
+
+        // The router announces the way back while `expand` is under way.
+        router.navigateByUrl.mockImplementation(async () => {
+            events.next(new NavigationStart(7, moviePage));
+            return true;
+        });
+        await service.expand(410);
+        expect(service.returnPosition(url)).toBe(410);
+        expect(service.returnPosition('http://provider.test/other')).toBe(
+            undefined
+        );
+
+        // Leaving that page ends it.
+        events.next(new NavigationStart(8, '/workspace/settings'));
+        expect(service.returnPosition(url)).toBeUndefined();
+    });
+
+    it('has no second to give back for a live channel', async () => {
+        const { service, leave } = setup();
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', { ...offer, isLive: true });
+
+        await service.expand(12);
+
+        expect(service.returnPosition(offer.playback.streamUrl)).toBe(
+            undefined
+        );
+    });
 });

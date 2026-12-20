@@ -38,7 +38,10 @@ export class WebPlayerPlaybackEvents {
     constructor(private readonly deps: WebPlayerPlaybackEventDeps) {
         this.miniPlayer =
             deps.miniPlayer ??
-            createMiniPlayerSource(() => deps.resolvedPlayback().streamUrl);
+            createMiniPlayerSource(
+                () => deps.resolvedPlayback().streamUrl,
+                () => deps.recovery.selectedPlayer()
+            );
     }
 
     readonly webPosition = (

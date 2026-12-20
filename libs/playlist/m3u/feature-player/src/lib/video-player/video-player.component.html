@@ -149,6 +149,7 @@
                             [streamUrl]="embeddedPlayback()?.streamUrl ?? ''"
                             [title]="inlinePlayerTitle()"
                             [playback]="embeddedPlayback()"
+                            [startTime]="embeddedPlayback()?.startTime ?? 0"
                             [playerOverride]="
                                 activeChannelIsDash()
                                     ? dashPlayerOverride()

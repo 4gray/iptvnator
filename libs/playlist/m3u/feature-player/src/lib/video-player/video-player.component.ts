@@ -108,6 +108,7 @@ import {
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
@@ -248,6 +249,7 @@ export class VideoPlayerComponent
     implements OnInit, OnDestroy, FullscreenChannelPanelHost
 {
     private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly dataService = inject(DataService);
     private readonly playlistsService = inject(PlaylistsService);
@@ -595,8 +597,11 @@ export class VideoPlayerComponent
             headers['Origin'] = effective.origin;
         }
 
+        const streamUrl = `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`;
         return {
-            streamUrl: `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`,
+            streamUrl,
+            // Back from the mini player: an M3U movie has no saved position.
+            startTime: this.miniPlayer.returnPosition(streamUrl),
             title:
                 activeChannel.name?.trim() ||
                 activeChannel.tvg?.name ||

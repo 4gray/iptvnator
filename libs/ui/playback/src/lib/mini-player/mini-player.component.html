@@ -23,6 +23,7 @@
             [title]="current.playback.title"
             [playback]="current.playback"
             [volume]="volume()"
+            [playerOverride]="current.player ?? null"
             [startTime]="current.isLive ? 0 : current.position"
             (timeUpdate)="onTimeUpdate($event)"
             (playbackEnded)="close()"

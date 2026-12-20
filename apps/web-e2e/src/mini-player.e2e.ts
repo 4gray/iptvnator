@@ -295,17 +295,25 @@ test('@m3u mini player reopens a playlist entry by its URL', async ({
     await entry.click();
     const pageVideo = 'app-video-player app-web-player-view';
     await expect.poll(() => currentTime(page, pageVideo)).toBeGreaterThan(1);
+    await page
+        .locator(`${pageVideo} video`)
+        .evaluate((element: HTMLVideoElement) => {
+            element.currentTime = 6;
+            return element.play();
+        });
+    await expect.poll(() => currentTime(page, pageVideo)).toBeGreaterThan(7);
     const playlistUrl = page.url();
 
     await openDashboard(page);
     const mini = page.locator(miniPlayer);
     await expect(mini).toContainText('Second Film (2021)');
-    await expect.poll(() => currentTime(page, miniPlayer)).toBeGreaterThan(2);
+    await expect.poll(() => currentTime(page, miniPlayer)).toBeGreaterThan(8);
 
     await mini.hover();
     await mini.locator('[data-test-id="mini-player-expand"]').click();
     await page.waitForURL(playlistUrl);
     await expect(mini).toHaveCount(0);
-    await expect.poll(() => currentTime(page, pageVideo)).toBeGreaterThan(1);
+    // An M3U movie keeps no position: the window's second comes back.
+    await expect.poll(() => currentTime(page, pageVideo)).toBeGreaterThan(8);
     await expect(entry).toHaveClass(/active/);
 });

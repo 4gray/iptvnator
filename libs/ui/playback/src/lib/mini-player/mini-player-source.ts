@@ -5,7 +5,10 @@ import {
     InjectionToken,
     untracked,
 } from '@angular/core';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import type {
+    ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { MiniPlayerService } from './mini-player.service';
 
@@ -34,7 +37,8 @@ const IDLE: MiniPlayerSource = {
  * stream is offered to the mini player. Call in an injection context.
  */
 export function createMiniPlayerSource(
-    streamUrl: () => string | null | undefined
+    streamUrl: () => string | null | undefined,
+    player: () => VideoPlayer | null = () => null
 ): MiniPlayerSource {
     if (inject(MINI_PLAYER_HOST, { optional: true })) return IDLE;
     const service = inject(MiniPlayerService);
@@ -68,7 +72,9 @@ export function createMiniPlayerSource(
         const playing =
             playback !== null && Date.now() - playingAt < PLAYING_WINDOW_MS;
         service.pageStreamClosed(
-            playing && playback ? { playback, isLive, position } : null
+            playing && playback
+                ? { playback, isLive, position, player: player() }
+                : null
         );
     });
 

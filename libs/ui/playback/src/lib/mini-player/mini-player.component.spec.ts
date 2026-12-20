@@ -25,6 +25,7 @@ class PlayerStubComponent {
     readonly playback = input<ResolvedPortalPlayback | null>(null);
     readonly startTime = input(0);
     readonly volume = input(1);
+    readonly playerOverride = input<unknown>(null);
     readonly timeUpdate = output<PlayerTimeUpdate>();
     readonly playbackEnded = output<void>();
 }
@@ -141,9 +142,12 @@ describe('MiniPlayerComponent', () => {
     });
 
     it('goes back from the button, a click on the picture and Enter', () => {
-        const { query, service } = setup();
+        const { query, service, report } = setup();
+        report({ currentTime: 95, duration: 120 });
         query('mini-player-expand')?.click();
         expect(service.expand).toHaveBeenCalledTimes(1);
+        // The second the window reached goes back with the user.
+        expect(service.expand).toHaveBeenLastCalledWith(95);
 
         const windowElement = query('mini-player') as HTMLElement;
         windowElement.setPointerCapture = jest.fn();

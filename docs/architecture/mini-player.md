@@ -17,7 +17,10 @@ over, and the workspace shell opens the same stream again:
    `pageStreamClosed`). It keeps the last position and the time of the last
    _playing_ report.
 2. When the view is destroyed and a playing report is younger than four
-   seconds, it offers `{ playback, isLive, position }`.
+   seconds, it offers `{ playback, isLive, position, player }`. `player` is
+   the engine the page played it with (HTML5 for an M3U DASH channel while
+   Video.js is saved, or a recovery's choice); the window mounts the same
+   one, and with the volume the page player stored.
 3. `MiniPlayerService` (root, `mini-player.service.ts`) takes the offer only
    while a router navigation is in flight and the lab is on. On
    `NavigationEnd` to a different page it publishes `session()`, unless a
@@ -95,6 +98,12 @@ Play / Continue) and Xtream series (`resumeEpisodeFromMiniPlayer`: the very
 episode the window plays, the series' Continue only as a fallback). Stalker
 movie and series pages are not wired yet: the window leads to their page and
 keeps playing.
+
+An M3U movie keeps no position of its own. For it the service remembers the
+second the window reached when the user goes back
+(`MiniPlayerService.returnPosition(streamUrl)`), and the M3U page puts it
+into its playback as `startTime`. It is plain data, kept until the user
+leaves that page.
 
 An MPV or VLC session started from any page (`PORTAL_EXTERNAL_PLAYBACK`)
 closes the window too, like a page player's stream does.

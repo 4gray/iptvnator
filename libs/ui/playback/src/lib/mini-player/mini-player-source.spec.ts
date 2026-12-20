@@ -5,7 +5,10 @@ import {
     signal,
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    VideoPlayer,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 import { createMiniPlayerSource, MINI_PLAYER_HOST } from './mini-player-source';
 import { MiniPlayerService } from './mini-player.service';
@@ -36,7 +39,7 @@ describe('createMiniPlayerSource', () => {
         );
         const streamUrl = signal<string | null>(null);
         const source = runInInjectionContext(player, () =>
-            createMiniPlayerSource(streamUrl)
+            createMiniPlayerSource(streamUrl, () => VideoPlayer.Html5Player)
         );
         return { service, player, streamUrl, source };
     }
@@ -70,6 +73,8 @@ describe('createMiniPlayerSource', () => {
             playback,
             isLive: false,
             position: 41,
+            // The engine the page played it with goes along.
+            player: VideoPlayer.Html5Player,
         });
     });
 
