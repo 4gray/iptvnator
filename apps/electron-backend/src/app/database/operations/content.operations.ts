@@ -587,6 +587,10 @@ function getGlobalRecentlyAddedByType(
     return db
         .select({
             ...selectContentFields(),
+            backdrop_url: schema.content.backdropUrl,
+            tmdb_id: schema.content.tmdbId,
+            release_year: schema.content.releaseYear,
+            original_title: schema.content.originalTitle,
             added_at: schema.content.added,
             playlist_id: schema.playlists.id,
             playlist_name: schema.playlists.name,
