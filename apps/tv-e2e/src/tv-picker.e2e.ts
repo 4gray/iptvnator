@@ -25,7 +25,7 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
     await expect(dialog.getByRole('option', { selected: true })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(
-        dialog.getByRole('option', { name: 'Витрина · Showcase' })
+        dialog.getByRole('option', { name: 'Showcase' })
     ).toBeFocused();
     await expect(trigger).toHaveAttribute('data-value', 'cinema');
     await page.keyboard.press('Tab');

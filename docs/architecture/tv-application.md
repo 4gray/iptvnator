@@ -1067,7 +1067,9 @@ Home focus keys include the rail identity, so copies of a title in different rai
 restore to the initiating placement. Catalog preview rails remain
 explicitly labeled with the selected source; full catalogs stay source-scoped.
 The source picker belongs to catalog/detail/settings screens, while Home displays
-All sources. A series contributes one continuation derived from its latest
+All sources. Settings renders the page header inside its own navigation root and
+places Set up from phone in it, between the title and the picker; Up from the
+first category or from the top of a panel reaches that button. A series contributes one continuation derived from its latest
 activity. Known sequences advance to the next supplied unwatched episode after
 completion, across season boundaries, without reviving an older gap. Season-0
 extras do not displace regular seasons; an extras-only series uses its supplied
