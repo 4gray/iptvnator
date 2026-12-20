@@ -137,6 +137,15 @@ describe('Stalker catalog search against SQLite', () => {
         expect(await titles('star: harbor!')).toEqual(['Star Harbor']);
     });
 
+    it('finds an accented title from a term typed with a combining accent', async () => {
+        await store({
+            items: [item('1', 'Caf\u00e9 Fixture'), item('2', 'Cafe Plain')],
+        });
+
+        // The shared pattern builder also offers the unaccented spelling.
+        expect(await titles('Cafe\u0301')).toContain('Caf\u00e9 Fixture');
+    });
+
     it('pages the matches and reports their total', async () => {
         await store();
 

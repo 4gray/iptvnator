@@ -35,7 +35,10 @@ const boundedInt = (value: unknown, fallback: number, max: number): number =>
  */
 function titleCondition(term: string): SQL | null {
     const words = term
-        .split(/[^\p{L}\p{N}]+/u)
+        // Composed first, and marks kept: a pasted "e" + combining accent
+        // must stay one letter, not lose its accent at the split.
+        .normalize('NFC')
+        .split(/[^\p{L}\p{N}\p{M}]+/u)
         .filter(Boolean)
         .slice(0, MAX_WORDS);
     if (words.length === 0) {
