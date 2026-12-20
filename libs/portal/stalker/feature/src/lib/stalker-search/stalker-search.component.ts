@@ -25,6 +25,7 @@ import {
     DataService,
     ParentalLockService,
     PlaylistsService,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     ALL_CATEGORIES_WITHHELD,
@@ -230,6 +231,7 @@ export class StalkerSearchComponent {
         parentalLock: this.parentalLock,
         stalkerSession: this.stalkerSession,
         portalRepair: this.portalRepair,
+        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
         logger: this.logger,
         closeWithheldDetail: (withheldCategoryIds) =>
             this.closeWithheldDetail(withheldCategoryIds),

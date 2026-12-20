@@ -724,4 +724,12 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         args: ['playlist-1'],
         payload: { playlistId: 'playlist-1' },
     },
+    {
+        operation: 'DB_SEARCH_STALKER_CATALOG',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        payload: {
+            playlistId: 'playlist-1',
+            query: { type: 'vod', term: 'matrix', page: 1 },
+        },
+    },
 ];

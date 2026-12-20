@@ -12,8 +12,8 @@ import {
 import {
     firstNonBlankStalkerIdText,
     isStalkerItemWithheld,
-    loadStalkerSearchPage,
     resolveSearchWithheldCategoryIds,
+    searchStalkerCatalogPage,
     StalkerPortalRepairService,
     type StalkerSearchContentType,
     type StalkerSearchPage,
@@ -26,6 +26,7 @@ import {
     ParentalLockService,
     PlaylistsService,
     resetHostConnectivityGuard,
+    SettingsStore,
 } from '@iptvnator/services';
 import {
     GLOBAL_SEARCH_MIN_LENGTH,
@@ -89,6 +90,7 @@ export class StalkerGlobalSearchService {
         dataService: inject(DataService),
         stalkerSession: inject(StalkerSessionService),
         portalRepair: inject(StalkerPortalRepairService),
+        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
     };
     private readonly readContext =
         signal<Signal<StalkerGlobalSearchContext> | null>(null);
@@ -312,7 +314,7 @@ export class StalkerGlobalSearchService {
             ) {
                 throw new Error('Stalker source is unavailable');
             }
-            const page = await loadStalkerSearchPage(
+            const page = await searchStalkerCatalogPage(
                 this.requestDeps,
                 playlist,
                 job.origin,
