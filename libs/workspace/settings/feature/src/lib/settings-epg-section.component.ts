@@ -12,9 +12,7 @@ import {
     ReactiveFormsModule,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -27,21 +25,23 @@ import {
     RadioGroupDirective,
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 @Component({
     selector: 'app-settings-epg-section',
-    providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         StateViewComponent,
         RadioGroupDirective,
         RadioOptionDirective,
         EpgSourceStatusComponent,
         MatButtonModule,
-        MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         MatProgressSpinnerModule,
         MatSlideToggleModule,
         MatTooltipModule,

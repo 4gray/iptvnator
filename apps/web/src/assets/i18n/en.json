@@ -685,6 +685,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Last window size",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximized",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Fullscreen",
+        "HIDE_WINDOW_CONTROLS": "Hide window controls",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Hide the custom title bar menu, minimize, maximize, and close buttons on Windows and Linux. Useful with tiling window managers such as Hyprland, Sway, or i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Show or hide subtitles by default",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Show now playing footer",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Keep the external-player status bar visible at the bottom of the workspace on desktop.",
@@ -739,6 +741,7 @@
         "BACKUP_IMPORT_SUMMARY": "Backup import finished: {{imported}} imported, {{merged}} merged, {{skipped}} skipped, {{failed}} failed.",
         "PLAYLISTS_REMOVED": "All sources and source data were removed.",
         "MPV_PLAYER_PATH_LABEL": "mpv path",
+        "PLAYER_PATH_PLACEHOLDER": "Detected automatically",
         "MPV_PLAYER_PATH_DESCRIPTION": "Set the path to MPV. On macOS you can use the MPV app bundle, such as /Applications/mpv.app, or the executable path.",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA can be launched as an MPV-compatible player on macOS, but use its executable path, such as /Applications/IINA.app/Contents/MacOS/iina-cli or /Applications/IINA.app/Contents/MacOS/IINA. IPTVnator controls, position polling, and reuse-instance behavior are guaranteed only for MPV IPC.",
         "MPV_PLAYER_PATH": "mpv player path",
@@ -748,6 +751,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "Reuse MPV instance",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "When enabled, the same MPV window will be reused for playing different streams. When disabled, each stream opens in a new MPV window.",
         "RECORDING_FOLDER_LABEL": "Recording folder",
+        "RECORDING_FOLDER_PLACEHOLDER": "System Downloads folder",
         "RECORDING_FOLDER_DESCRIPTION": "Folder for live stream recordings from Embedded MPV. Leave empty to use the system Downloads folder.",
         "RECORDING_FOLDER": "Recording folder",
         "RECORDING_FOLDER_SELECT": "Select recording folder",
@@ -1034,8 +1038,17 @@
                 "EPG": "XMLTV guide imported",
                 "EPG_HINT": "Add EPG sources in Settings and refresh them to see what airs in the next 48 hours.",
                 "HISTORY": "Watch history",
-                "HISTORY_HINT": "Movies and series you watched become starting points on the Explore start screen."
-            }
+                "HISTORY_HINT": "Movies and series you watched become starting points on the Explore start screen.",
+                "SPORTS_RUNTIME": "Desktop app",
+                "SPORTS_RUNTIME_HINT": "Games are found in the TV guide stored by the desktop app.",
+                "SPORTS_GUIDE": "XMLTV guide added by URL",
+                "SPORTS_GUIDE_HINT": "Turn the guide on, add an XMLTV address in Settings and refresh it. Guides built into Xtream and Stalker sources are not read yet.",
+                "SPORTS_CHANNELS": "An M3U or Xtream playlist",
+                "SPORTS_CHANNELS_HINT": "Channels are tied to the guide by their guide ID, so you can start watching from a game. Stalker channels are not matched yet."
+            },
+            "SPORTS": "Sports",
+            "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
+            "OPEN_SPORTS": "Open Sports"
         },
         "EXPLORE": {
             "TITLE": "Explore",
@@ -2557,7 +2570,8 @@
             "XTREAM_REFRESH_PROGRESS": "Local records processed: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio",
             "MORE_ACTIONS": "More actions",
-            "RAIL_EXPLORE": "Explore"
+            "RAIL_EXPLORE": "Explore",
+            "RAIL_SPORTS": "Sports"
         },
         "SOURCES": {
             "TITLE": "Sources",
@@ -3274,5 +3288,114 @@
             "IN_LIBRARY": "In your library",
             "CHECKING": "Checking your library…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sports",
+        "LAB": "Labs",
+        "ALL_PLAYLISTS": "All playlists",
+        "ALL_SPORTS": "All sports",
+        "ALSO_ON": "Also on channels you don't have:",
+        "BACK": "Back to the list",
+        "BINDING": {
+            "MANUAL": "Bound manually",
+            "ID": "Matched by channel ID",
+            "NAME": "Name match only. Check before watching."
+        },
+        "DAY": {
+            "YESTERDAY": "Yesterday",
+            "TODAY": "Today",
+            "TOMORROW": "Tomorrow"
+        },
+        "DISCLAIMER": "Labels come from the TV guide. The streams themselves are not checked.",
+        "DISPUTE": "Start time in question",
+        "DISPUTE_DESCRIPTION": "{{channels}} lists this game from {{early}}, while other channels start it at {{confirmed}}. The earlier slot may be a different programme.",
+        "ENDED": "Ended",
+        "EPG_OFF": "The TV guide is turned off",
+        "EPG_OFF_DESCRIPTION": "Sports reads the imported TV guide. Turn the guide on in Settings to see games.",
+        "ERROR": "Could not read the guide",
+        "ERROR_DESCRIPTION": "Something went wrong while looking for games. Try refreshing.",
+        "GUIDE_DETAILS": "Guide details",
+        "HEADING": {
+            "NOW": "Watch on",
+            "LATER": "Will be on",
+            "PAST": "Was on"
+        },
+        "INFERRED_STOP": "The guide gives no end time. It is estimated.",
+        "LIVE_ONLY": "Live only",
+        "MORE": "More",
+        "NAME_ONLY": "Name match only",
+        "NOT_IN_PLAYLISTS": "None of your playlists has this channel",
+        "NO_GUIDE": "No guide for this day",
+        "NO_GUIDE_DESCRIPTION": "Add an XMLTV guide by URL in Settings and refresh it. The guides built into Xtream and Stalker sources are not read yet.",
+        "NO_MATCHES": "No games found for this day",
+        "NO_MATCHES_DESCRIPTION": "The guide has programmes for this day, but none of them looks like a game between two sides.",
+        "NO_RESULTS": "Nothing matches these filters",
+        "NO_RESULTS_DESCRIPTION": "Try another team name or clear the filters.",
+        "ONE_SCHEDULE": "Only in one schedule",
+        "OPEN_EPG_SETTINGS": "Open guide settings",
+        "OTHER_SHOWS": "Other shows",
+        "PLAYLIST": "Playlist",
+        "PROGRAMME": "Programme details",
+        "REASON": {
+            "MARKED_LIVE": "The guide marks this show as live.",
+            "MARKED_REPLAY": "The guide marks this show as a replay.",
+            "OLDER_DATE": "The guide entry names an earlier date.",
+            "PARALLEL_LIVE": "Another channel shows this game live at the same time.",
+            "SAME_TIME": "Several independent schedules start this game at the same time.",
+            "EARLIER_LIVE": "This is the earliest show of the game in the guide.",
+            "SHOWN_BEFORE": "The game was already shown earlier.",
+            "CHANNEL_HABIT": "Judged by how this channel usually schedules such games.",
+            "TIME_DISPUTE": "Schedules disagree about when this game starts.",
+            "OTHER_GAME": "This slot may hold a different game of the same sides.",
+            "CONFLICT": "The signs contradict each other, so it stays unclear.",
+            "INSUFFICIENT": "Too little in the guide to tell live from a replay."
+        },
+        "REFRESH": "Read the guide again",
+        "RESET_FILTERS": "Clear filters",
+        "SEARCH": "Team or channel",
+        "SECTION": {
+            "NOW": "On now",
+            "LATER": "Later",
+            "PAST": "Earlier",
+            "NONE": "Not on your channels",
+            "MINE": "My games"
+        },
+        "SPORT": {
+            "SOCCER": "Football",
+            "BASKETBALL": "Basketball",
+            "HOCKEY": "Ice hockey",
+            "TENNIS": "Tennis",
+            "AMERICAN_FOOTBALL": "American football",
+            "FUTSAL": "Futsal",
+            "TABLE_TENNIS": "Table tennis",
+            "BASEBALL": "Baseball",
+            "HANDBALL": "Handball",
+            "RUGBY": "Rugby",
+            "WATER_POLO": "Water polo",
+            "VOLLEYBALL": "Volleyball",
+            "OTHER": "Other sports"
+        },
+        "STATE": {
+            "LIVE": "Live",
+            "LIKELY_LIVE": "Probably live",
+            "REPLAY": "Replay",
+            "LIKELY_REPLAY": "Probably a replay",
+            "UNKNOWN": "Live or replay?"
+        },
+        "TRUNCATED": "Showing the first {{count}} games. Pick a sport or a playlist to narrow the list.",
+        "UNAVAILABLE": "Sports needs the desktop app",
+        "UNAVAILABLE_DESCRIPTION": "Games are found in the TV guide stored by the desktop app.",
+        "UNNAMED_CHANNEL": "Unnamed channel",
+        "VARIANTS": "Also listed as",
+        "WATCH_CHANNEL": "Watch on {{channel}}",
+        "WATCH_ON": "Watch {{title}} on {{channel}}",
+        "WIDENED": "Only one schedule lists these games, so nothing could be cross-checked. Live and replay labels are less certain.",
+        "ALL_LEAGUES": "All leagues",
+        "MINE": "Mine",
+        "PIN": "Pin this game",
+        "UNPIN": "Unpin",
+        "FOLLOW": "Follow",
+        "DICTIONARY": "Team and league names are matched with the Wikidata dictionary.",
+        "EARLY_START": "Starts before the game, probably with a pre-game show"
     }
 }

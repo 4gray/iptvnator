@@ -36,6 +36,7 @@ import {
 import { SETTINGS_THEME_ACCENT_OPTIONS } from './settings-options';
 import { CoverSizeOption, ThemeOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
+import { FieldComponent } from '@iptvnator/ui/components/form-field';
 
 /** Utility presets listed after the colour schemes. */
 const SPECIAL_THEME_PRESETS: readonly string[] = [
@@ -49,6 +50,7 @@ const presetMode = (id: string | undefined) =>
     selector: 'app-settings-appearance-section',
     providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
         ReactiveFormsModule,
         MatFormFieldModule,
         MatIconModule,

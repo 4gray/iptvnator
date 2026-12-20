@@ -691,6 +691,11 @@ provider playback, session repair, history or resume behavior.
 ## Playback and local data
 
 TV source, catalog, season and settings choices use the shared `TvSelect`.
+Catalog filters are one row of filled controls that show their own value; their
+names stay as accessible labels. In a catalog of one kind, poster cards drop the
+kind badge and the source filler, except for a title of another kind (Stalker
+lists series among films). A detail page hides its poster once the title's own
+backdrop has loaded; a missing or failed backdrop keeps the poster.
 Its large list owns directional and Tab focus; moving focus does not select.
 OK or a pointer click commits, while platform Back cancels and restores the
 trigger. Lists with more than twelve choices offer a text filter. Dialogs use
@@ -711,8 +716,11 @@ stale details return Home. Detail and playback requests reject another source's
 media, and provider readiness is scoped to its source/backend identity before
 passive connection effects run.
 
-Live opens a large category list in its left pane. OK enters the selected
-category; its header button or Back within the Live panes returns to categories.
+Live shows three columns: categories, the channels of the open category, and
+the preview with the selected channel's programme. OK on a category loads it and
+moves focus to its channels; Left from a channel or Back within the channel and
+preview columns returns to the open category. The fullscreen channel drawer has
+one column, so it still drills from categories into channels behind a header button.
 Back from categories leaves Live; catalog-origin fullscreen Back first returns to preview.
 Re-entering the same category restores the channel identity and scroll window;
 choosing another category starts at its first channel. Category browsing never

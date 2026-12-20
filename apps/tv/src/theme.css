@@ -740,19 +740,42 @@ main.home-page {
     min-width: 320px;
     margin-right: 24px;
 }
+/* One row of filled controls that name their own value, not a form. */
 .catalog-filters {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     margin: 0 0 var(--tv-space-4);
 }
 .catalog-filters label {
+    position: relative;
     margin-bottom: 0;
+    margin-right: 16px;
+    min-width: 0;
+    max-width: 30%;
+}
+.catalog-filters .catalog-search {
     width: 30%;
-    margin-right: 24px;
+    flex-shrink: 0;
+}
+.filter-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 .catalog-filters input,
 .catalog-filters .tv-select {
     width: 100%;
+    border-color: transparent;
+}
+/* Unfocused only: the focus plate must keep its own background. */
+.catalog-filters input:not(:focus),
+.catalog-filters .tv-select:not(:focus) {
+    background: var(--tv-control);
+}
+.catalog-filters input::placeholder {
+    color: var(--tv-muted);
 }
 .pager {
     display: flex;
@@ -857,6 +880,10 @@ summary {
     align-items: center;
     padding: 0;
 }
+/* A loaded backdrop of the title's own already shows its art behind the text. */
+.page-backdrop.has-art ~ .detail-hero .detail-poster {
+    display: none;
+}
 .detail-poster img {
     width: 100%;
     height: 100%;
@@ -947,11 +974,39 @@ main.live-page {
 }
 .live-layout {
     display: grid;
-    grid-template-columns: 38% minmax(0, 1fr);
-    grid-gap: 42px;
+    grid-template-columns: 57% minmax(0, 1fr);
+    grid-gap: 36px;
     flex: 1;
     min-height: 0;
 }
+/* Categories and channels sit side by side; the drawer shows one at a time. */
+.live-browse {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+.category-pane {
+    width: 36%;
+    flex-shrink: 0;
+    margin-right: 20px;
+}
+.live-browse .channel-pane {
+    flex: 1;
+}
+.live-browse .channel-pane-header h2 {
+    display: block;
+    line-height: 56px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.category-pane .channel-pane-header h2 {
+    color: var(--tv-muted);
+}
+.category-pane .live-category > span {
+    display: none;
+}
+.category-pane,
 .channel-pane,
 .live-information {
     min-width: 0;
@@ -960,6 +1015,7 @@ main.live-page {
     display: flex;
     flex-direction: column;
 }
+.category-list,
 .channels,
 .programme-list {
     flex: 1;
@@ -1084,7 +1140,6 @@ main.live-page {
     padding-bottom: 56.25%;
     background: #050608;
     position: relative;
-    border: 1px solid var(--tv-line);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1138,6 +1193,26 @@ main.live-page {
 .programme small {
     font-size: var(--tv-type-eyebrow);
     margin-top: 4px;
+}
+.programme > div {
+    flex: 1;
+    min-width: 0;
+}
+.programme.is-now small {
+    color: var(--tv-accent);
+}
+.programme-progress {
+    display: block;
+    height: 6px;
+    margin-top: 12px;
+    border-radius: 3px;
+    background: var(--tv-line);
+    overflow: hidden;
+}
+.programme-progress i {
+    display: block;
+    height: 100%;
+    background: var(--tv-accent);
 }
 .native-player {
     position: fixed;
@@ -1337,8 +1412,11 @@ main.live-page {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .live-layout {
-        grid-template-columns: 42% minmax(0, 1fr);
+        grid-template-columns: 60% minmax(0, 1fr);
         grid-gap: 18px;
+    }
+    .category-pane {
+        margin-right: 12px;
     }
     .source-row button:first-child {
         min-width: 0;
@@ -1346,8 +1424,11 @@ main.live-page {
     .catalog-filters {
         flex-wrap: wrap;
     }
-    .catalog-filters label {
+    .catalog-filters label,
+    .catalog-filters .catalog-search {
         width: 45%;
+        max-width: 45%;
+        margin-bottom: 12px;
     }
     .detail-poster {
         display: none;

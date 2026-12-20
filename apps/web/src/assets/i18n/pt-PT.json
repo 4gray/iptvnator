@@ -685,6 +685,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Último tamanho da janela",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Maximizada",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Ecrã inteiro",
+        "HIDE_WINDOW_CONTROLS": "Ocultar controlos da janela",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Oculta os botões personalizados de menu, minimizar, maximizar e fechar da barra de título no Windows e Linux. Útil com gestores de janelas em mosaico como Hyprland, Sway ou i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Mostrar ou ocultar legendas por predefinição",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Mostrar rodapé de reprodução atual",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Mantém a barra de estado do leitor externo visível na parte inferior do espaço de trabalho no computador.",
@@ -739,6 +741,7 @@
         "BACKUP_IMPORT_SUMMARY": "Importação da cópia de segurança concluída: importadas: {{imported}}, combinadas: {{merged}}, ignoradas: {{skipped}}, com falha: {{failed}}.",
         "PLAYLISTS_REMOVED": "Todas as fontes e os seus dados foram removidos.",
         "MPV_PLAYER_PATH_LABEL": "Caminho do mpv",
+        "PLAYER_PATH_PLACEHOLDER": "Detetado automaticamente",
         "MPV_PLAYER_PATH_DESCRIPTION": "Define o caminho do MPV. No macOS, podes utilizar a aplicação, como /Applications/mpv.app, ou o caminho do executável.",
         "MPV_COMPATIBLE_PLAYER_TIP": "O IINA pode ser iniciado como leitor compatível com MPV no macOS, utilizando o caminho do executável, como /Applications/IINA.app/Contents/MacOS/iina-cli ou /Applications/IINA.app/Contents/MacOS/IINA. Os controlos do IPTVnator, a consulta da posição e a reutilização da instância só são garantidos com IPC do MPV.",
         "MPV_PLAYER_PATH": "Caminho do leitor mpv",
@@ -748,6 +751,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "Reutilizar instância do MPV",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "Quando ativado, a mesma janela do MPV será reutilizada para reproduzir transmissões diferentes. Quando desativado, cada transmissão abre numa nova janela do MPV.",
         "RECORDING_FOLDER_LABEL": "Pasta de gravações",
+        "RECORDING_FOLDER_PLACEHOLDER": "Pasta Transferências do sistema",
         "RECORDING_FOLDER_DESCRIPTION": "Pasta para gravações de transmissões em direto do MPV integrado. Deixa em branco para utilizar a pasta Transferências do sistema.",
         "RECORDING_FOLDER": "Pasta de gravações",
         "RECORDING_FOLDER_SELECT": "Selecionar pasta de gravações",
@@ -1034,8 +1038,17 @@
                 "EPG": "Guia XMLTV importado",
                 "EPG_HINT": "Adicione fontes de EPG nas definições e atualize-as para ver o que é emitido nas próximas 48 horas.",
                 "HISTORY": "Histórico de visualização",
-                "HISTORY_HINT": "Os filmes e séries que viu tornam-se pontos de partida no ecrã inicial do Explorar."
-            }
+                "HISTORY_HINT": "Os filmes e séries que viu tornam-se pontos de partida no ecrã inicial do Explorar.",
+                "SPORTS_RUNTIME": "Aplicação para computador",
+                "SPORTS_RUNTIME_HINT": "Os jogos são procurados no guia de TV guardado pela aplicação para computador.",
+                "SPORTS_GUIDE": "Guia XMLTV adicionado por URL",
+                "SPORTS_GUIDE_HINT": "Ative o guia, adicione um endereço XMLTV nas Definições e atualize-o. Os guias integrados das fontes Xtream e Stalker ainda não são lidos.",
+                "SPORTS_CHANNELS": "Uma playlist M3U ou Xtream",
+                "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados."
+            },
+            "SPORTS": "Desporto",
+            "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está em direto, o que é repetição e onde pode ver. Funciona só com o guia, sem serviço desportivo.",
+            "OPEN_SPORTS": "Abrir Desporto"
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -2557,7 +2570,8 @@
             "XTREAM_REFRESH_PROGRESS": "Registos locais processados: {{current}} / {{total}}",
             "RAIL_RADIO": "Rádio",
             "MORE_ACTIONS": "Mais ações",
-            "RAIL_EXPLORE": "Explorar"
+            "RAIL_EXPLORE": "Explorar",
+            "RAIL_SPORTS": "Desporto"
         },
         "SOURCES": {
             "TITLE": "Fontes",
@@ -3274,5 +3288,114 @@
             "IN_LIBRARY": "Na sua biblioteca",
             "CHECKING": "A verificar a sua biblioteca…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Desporto",
+        "LAB": "Laboratório",
+        "ALL_PLAYLISTS": "Todas as playlists",
+        "ALL_SPORTS": "Todos os desportos",
+        "ALSO_ON": "Também em canais que não tem:",
+        "BACK": "Voltar à lista",
+        "BINDING": {
+            "MANUAL": "Associado manualmente",
+            "ID": "ID do canal coincide",
+            "NAME": "Só o nome coincide. Verifique antes de ver."
+        },
+        "DAY": {
+            "YESTERDAY": "Ontem",
+            "TODAY": "Hoje",
+            "TOMORROW": "Amanhã"
+        },
+        "DISCLAIMER": "As indicações vêm do guia de TV. As transmissões em si não são verificadas.",
+        "DISPUTE": "Hora de início em dúvida",
+        "DISPUTE_DESCRIPTION": "{{channels}} anuncia este jogo a partir das {{early}}, enquanto outros canais o começam às {{confirmed}}. O horário anterior pode ser outro programa.",
+        "ENDED": "Terminado",
+        "EPG_OFF": "O guia de TV está desativado",
+        "EPG_OFF_DESCRIPTION": "Desporto lê o guia de TV importado. Ative o guia nas Definições para ver os jogos.",
+        "ERROR": "Não foi possível ler o guia",
+        "ERROR_DESCRIPTION": "Algo correu mal ao procurar jogos. Experimente atualizar.",
+        "GUIDE_DETAILS": "Detalhes do guia",
+        "HEADING": {
+            "NOW": "Ver em",
+            "LATER": "Vai dar em",
+            "PAST": "Deu em"
+        },
+        "INFERRED_STOP": "O guia não indica a hora de fim. É uma estimativa.",
+        "LIVE_ONLY": "Só diretos",
+        "MORE": "Mais",
+        "NAME_ONLY": "Só o nome coincide",
+        "NOT_IN_PLAYLISTS": "Nenhuma das suas playlists tem este canal",
+        "NO_GUIDE": "Sem guia para este dia",
+        "NO_GUIDE_DESCRIPTION": "Adicione um guia XMLTV por URL nas Definições e atualize-o. Os guias integrados das fontes Xtream e Stalker ainda não são lidos.",
+        "NO_MATCHES": "Nenhum jogo encontrado para este dia",
+        "NO_MATCHES_DESCRIPTION": "O guia tem programas para este dia, mas nenhum parece um jogo entre dois adversários.",
+        "NO_RESULTS": "Nada corresponde a estes filtros",
+        "NO_RESULTS_DESCRIPTION": "Experimente outro nome de equipa ou limpe os filtros.",
+        "ONE_SCHEDULE": "Só numa programação",
+        "OPEN_EPG_SETTINGS": "Abrir definições do guia",
+        "OTHER_SHOWS": "Outras emissões",
+        "PLAYLIST": "Lista de canais",
+        "PROGRAMME": "Detalhes do programa",
+        "REASON": {
+            "MARKED_LIVE": "O guia assinala esta emissão como direto.",
+            "MARKED_REPLAY": "O guia assinala esta emissão como repetição.",
+            "OLDER_DATE": "A entrada do guia refere uma data anterior.",
+            "PARALLEL_LIVE": "Outro canal emite este jogo em direto à mesma hora.",
+            "SAME_TIME": "Várias grelhas independentes começam este jogo à mesma hora.",
+            "EARLIER_LIVE": "Esta é a primeira emissão do jogo no guia.",
+            "SHOWN_BEFORE": "O jogo já foi emitido antes.",
+            "CHANNEL_HABIT": "Com base na forma como este canal costuma programar jogos assim.",
+            "TIME_DISPUTE": "As grelhas não coincidem na hora de início deste jogo.",
+            "OTHER_GAME": "Este horário pode ter outro jogo dos mesmos adversários.",
+            "CONFLICT": "Os indícios contradizem-se, por isso continua incerto.",
+            "INSUFFICIENT": "O guia diz pouco para distinguir um direto de uma repetição."
+        },
+        "REFRESH": "Ler o guia de novo",
+        "RESET_FILTERS": "Limpar filtros",
+        "SEARCH": "Equipa ou canal",
+        "SECTION": {
+            "NOW": "No ar agora",
+            "LATER": "Mais tarde",
+            "PAST": "Mais cedo",
+            "NONE": "Não está nos seus canais",
+            "MINE": "Os meus jogos"
+        },
+        "SPORT": {
+            "SOCCER": "Futebol",
+            "BASKETBALL": "Basquetebol",
+            "HOCKEY": "Hóquei no gelo",
+            "TENNIS": "Ténis",
+            "AMERICAN_FOOTBALL": "Futebol americano",
+            "FUTSAL": "Futsal",
+            "TABLE_TENNIS": "Ténis de mesa",
+            "BASEBALL": "Basebol",
+            "HANDBALL": "Andebol",
+            "RUGBY": "Râguebi",
+            "WATER_POLO": "Polo aquático",
+            "VOLLEYBALL": "Voleibol",
+            "OTHER": "Outros desportos"
+        },
+        "STATE": {
+            "LIVE": "Direto",
+            "LIKELY_LIVE": "Provavelmente em direto",
+            "REPLAY": "Repetição",
+            "LIKELY_REPLAY": "Provavelmente repetição",
+            "UNKNOWN": "Direto ou repetição?"
+        },
+        "TRUNCATED": "A mostrar os primeiros {{count}} jogos. Escolha um desporto ou uma playlist para reduzir a lista.",
+        "UNAVAILABLE": "Desporto precisa da aplicação para computador",
+        "UNAVAILABLE_DESCRIPTION": "Os jogos são procurados no guia de TV guardado pela aplicação para computador.",
+        "UNNAMED_CHANNEL": "Canal sem nome",
+        "VARIANTS": "Também listado como",
+        "WATCH_CHANNEL": "Ver em {{channel}}",
+        "WATCH_ON": "Ver {{title}} em {{channel}}",
+        "WIDENED": "Só uma grelha lista estes jogos, por isso nada pôde ser cruzado. As indicações de direto e repetição são menos seguras.",
+        "ALL_LEAGUES": "Todas as ligas",
+        "MINE": "Meus",
+        "PIN": "Fixar este jogo",
+        "UNPIN": "Desafixar",
+        "FOLLOW": "Seguir",
+        "DICTIONARY": "Os nomes de equipas e ligas são conferidos com o dicionário do Wikidata.",
+        "EARLY_START": "Começa antes do jogo, provavelmente com a antevisão"
     }
 }

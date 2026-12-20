@@ -163,8 +163,8 @@
     .setting-item__control {
         justify-content: stretch;
 
-        > .mat-mdc-form-field {
-            width: 100%;
+        > .app-field {
+            flex: 1 1 auto;
         }
     }
 }
@@ -275,22 +275,16 @@
 }
 
 // ─── Controls ──────────────────────────────────────────────────────────────
-// Compact select without a floating label: the row label names it.
-.settings-select.mat-mdc-form-field {
+// A row's compact field (`app-field`): a select, or a short text field
+// such as a path. The row title names a select, whose field label is hidden.
+.app-field.settings-select {
     width: 220px;
-
-    .mat-mdc-text-field-wrapper {
-        background: var(--settings-control-bg);
-    }
-
-    .mat-mdc-select-value,
-    .mat-mdc-input-element {
-        font-size: var(--app-text-sm);
-    }
 }
 
-.settings-text-field.mat-mdc-form-field {
-    width: min(100%, 340px);
+// A fixed width: a percentage resolves against the row's auto column and
+// would shrink the field to the input's intrinsic size.
+.app-field.settings-text-field {
+    width: 280px;
 }
 
 .settings-chip {
@@ -561,8 +555,8 @@
         align-items: flex-start;
     }
 
-    .settings-select.mat-mdc-form-field,
-    .settings-text-field.mat-mdc-form-field {
+    .app-field.settings-select,
+    .app-field.settings-text-field {
         width: 100%;
     }
 

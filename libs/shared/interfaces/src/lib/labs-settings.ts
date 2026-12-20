@@ -30,6 +30,8 @@ export interface LabsSettings {
     /** Explore: a map of how titles, people and sources connect. */
     explore: boolean;
     exploreOptions: ExploreLabOptions;
+    /** Sports: matches found in the imported XMLTV guide. */
+    sports: boolean;
     /** Mini player: playback continues in a small window on other pages. */
     miniPlayer: boolean;
 }
@@ -147,6 +149,51 @@ export const EXPLORE_LAB: LabDefinition<ExploreLabOptions> = {
 };
 
 /**
+ * Sports reads only what is already on disk: the imported XMLTV guide and
+ * the saved M3U and Xtream channel lists. No network, no key.
+ */
+export const SPORTS_LAB: LabDefinition = {
+    id: 'sports',
+    icon: 'scoreboard',
+    titleKey: 'SETTINGS.LABS.SPORTS',
+    descriptionKey: 'SETTINGS.LABS.SPORTS_DESCRIPTION',
+    route: '/workspace/sports',
+    openLabelKey: 'SETTINGS.LABS.OPEN_SPORTS',
+    railLabelKey: 'WORKSPACE.SHELL.RAIL_SPORTS',
+    requirements: [
+        {
+            check: 'sports-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.SPORTS_RUNTIME_HINT`,
+        },
+        {
+            check: 'sports-guide',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_GUIDE`,
+            hintKey: `${REQUIREMENTS}.SPORTS_GUIDE_HINT`,
+            link: '/workspace/settings/epg',
+        },
+        {
+            check: 'sports-channels',
+            level: 'recommended',
+            labelKey: `${REQUIREMENTS}.SPORTS_CHANNELS`,
+            hintKey: `${REQUIREMENTS}.SPORTS_CHANNELS_HINT`,
+            link: '/workspace/sources',
+        },
+    ],
+    searchKeywords: [
+        'sport',
+        'match',
+        'football',
+        'live',
+        'replay',
+        'schedule',
+        'fixtures',
+    ],
+};
+
+/**
  * Mini player: leaving a page with a playing channel, movie or episode
  * collapses the player into a floating window owned by the workspace shell
  * (`MiniPlayerService`, docs/architecture/mini-player.md).
@@ -163,6 +210,7 @@ const MINI_PLAYER_LAB: LabDefinition = {
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
+    SPORTS_LAB,
     MINI_PLAYER_LAB,
 ];
 

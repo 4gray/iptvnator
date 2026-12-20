@@ -22,6 +22,10 @@ import type {
     XtreamCatalogStateResult,
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
+import type {
+    ElectronBridgeSportsGuideRequest,
+    SportsGuideResponse,
+} from './sports-guide.interface';
 import type { ZoomLevelAction } from './zoom-level.util';
 import type {
     CatchupDownloadMetadata,
@@ -1106,6 +1110,10 @@ export interface ElectronBridgeApi {
     findEpgAirings?: (
         request: ElectronBridgeEpgAiringsRequest
     ) => Promise<Record<string, ElectronBridgeEpgAiring[]>>;
+    /** Sports lab: matches in the imported XMLTV guide; null if unusable. */
+    findSportsGuide?: (
+        request: ElectronBridgeSportsGuideRequest
+    ) => Promise<SportsGuideResponse | null>;
 
     // EPG channel mapping (manual user overrides)
     getEpgMapping: (

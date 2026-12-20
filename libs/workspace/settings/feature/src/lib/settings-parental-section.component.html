@@ -107,30 +107,41 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
                             class="settings-select"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            labelHidden
+                            #parentalLockRelockField="appField"
+                            [label]="
+                                'SETTINGS.PARENTAL_LOCK.RELOCK' | translate
+                            "
                         >
-                            <mat-select
-                                data-test-id="parental-lock-relock"
-                                aria-labelledby="parental-lock-relock-label"
-                                [value]="relockMinutes()"
-                                [disabled]="busy() || !unlocked()"
-                                (selectionChange)="
-                                    relockMinutesChanged.emit($event.value)
-                                "
-                            >
-                                @for (option of relockOptions(); track option) {
-                                    <mat-option [value]="option">
-                                        {{
-                                            relockLabelKey(option)
-                                                | translate: { minutes: option }
-                                        }}
-                                    </mat-option>
-                                }
-                            </mat-select>
-                        </mat-form-field>
+                            <mat-form-field appearance="outline">
+                                <mat-select
+                                    data-test-id="parental-lock-relock"
+                                    [aria-labelledby]="
+                                        parentalLockRelockField.labelId
+                                    "
+                                    [value]="relockMinutes()"
+                                    [disabled]="busy() || !unlocked()"
+                                    (selectionChange)="
+                                        relockMinutesChanged.emit($event.value)
+                                    "
+                                >
+                                    @for (
+                                        option of relockOptions();
+                                        track option
+                                    ) {
+                                        <mat-option [value]="option">
+                                            {{
+                                                relockLabelKey(option)
+                                                    | translate
+                                                        : { minutes: option }
+                                            }}
+                                        </mat-option>
+                                    }
+                                </mat-select>
+                            </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
 

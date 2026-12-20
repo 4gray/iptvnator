@@ -12,6 +12,7 @@ import {
     SEARCH_PLAYLIST_PLACEHOLDER,
     SEARCH_SECTION_PLACEHOLDER,
     SEARCH_SOURCES_PLACEHOLDER,
+    SEARCH_SPORTS_PLACEHOLDER,
 } from './workspace-shell-constants';
 
 export type TranslateFn = (
@@ -68,6 +69,10 @@ export function resolveSearchPlaceholderKey(
 ): string {
     if (kind === 'sources') {
         return SEARCH_SOURCES_PLACEHOLDER;
+    }
+
+    if (kind === 'sports') {
+        return SEARCH_SPORTS_PLACEHOLDER;
     }
 
     if (kind === 'dashboard' || section === 'search') {
@@ -134,6 +139,10 @@ export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
 
     if (kind === 'downloads') {
         return translate('WORKSPACE.SHELL.RAIL_DOWNLOADS');
+    }
+
+    if (kind === 'sports') {
+        return translate('SPORTS.TITLE');
     }
 
     if (kind === 'dashboard' || section === 'search') {

@@ -116,6 +116,17 @@ describe('app routes', () => {
             workspaceChildren.find((child) => child.path === 'explore')
                 ?.canActivate
         ).toHaveLength(1);
+        // Every lab screen is closed the same way while its switch is off.
+        expect(
+            resolveLabRoute(() => ({ explore: true }), 'sports', router)
+        ).toBe('/workspace/settings/labs');
+        expect(
+            resolveLabRoute(() => ({ sports: true }), 'sports', router)
+        ).toBe(true);
+        expect(
+            workspaceChildren.find((child) => child.path === 'sports')
+                ?.canActivate
+        ).toHaveLength(1);
     });
 
     afterEach(() => {

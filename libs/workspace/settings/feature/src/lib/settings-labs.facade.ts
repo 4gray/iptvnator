@@ -9,9 +9,6 @@ import {
     normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
-/** Only the labs that have an options page store `<id>Options`. */
-type LabOptionsKey = Extract<keyof LabsSettings, `${LabId}Options`>;
-
 /**
  * Settings → Labs and the lab option pages write at once, like the parental
  * lock: a lab is a switch to try something, not a staged edit, so it never
@@ -34,11 +31,11 @@ export class SettingsLabsFacade {
     }
 
     /** Merges a patch into a lab's options (`<id>Options`). */
-    setOptions<Key extends LabOptionsKey>(
-        id: LabId,
-        patch: Partial<LabsSettings[Key]>
-    ): Promise<boolean> {
-        const key = labOptionsKey(id) as LabOptionsKey;
+    setOptions<
+        // Not every lab has options: only the stored `<id>Options` keys count.
+        Key extends Extract<keyof LabsSettings, `${LabId}Options`>,
+    >(id: LabId, patch: Partial<LabsSettings[Key]>): Promise<boolean> {
+        const key = labOptionsKey(id) as Key;
         return this.write((labs) => ({
             ...labs,
             [key]: { ...labs[key], ...patch },

@@ -491,9 +491,7 @@ describe('XtreamUrlService', () => {
             globalThis.fetch = originalFetch;
         });
 
-        it('falls back to REST MPEG-TS when no HLS archive answers and remembers nothing', async () => {
-            fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-
+        it('plays the REST MPEG-TS archive without probing or remembering anything', async () => {
             const catchupUrl = await service.resolveCatchupUrl(
                 'playlist-pwa',
                 credentials,
@@ -503,35 +501,7 @@ describe('XtreamUrlService', () => {
             );
 
             expect(catchupUrl).toMatch(/\/timeshift\/.*\/101\.ts$/);
-            expect(databaseService.setAppState).not.toHaveBeenCalled();
-            // Only HLS candidates are fetched; MPEG-TS is never opened.
-            expect(
-                fetchMock.mock.calls.every(([url]) => /m3u8/.test(String(url)))
-            ).toBe(true);
-        });
-
-        it('plays the seekable HLS archive when its segments answer, for this session only', async () => {
-            fetchMock.mockImplementation(async (url: string) =>
-                url.endsWith('.m3u8')
-                    ? {
-                          ok: true,
-                          status: 200,
-                          text: async () => '#EXTM3U\n#EXTINF:10,\nseg-1.ts\n',
-                      }
-                    : url.endsWith('/seg-1.ts')
-                      ? { ok: true, status: 200, text: async () => '' }
-                      : { ok: false, status: 404, text: async () => '' }
-            );
-
-            const catchupUrl = await service.resolveCatchupUrl(
-                'playlist-pwa',
-                credentials,
-                101,
-                1775296800,
-                1775300400
-            );
-
-            expect(catchupUrl).toMatch(/\/timeshift\/.*\/101\.m3u8$/);
+            expect(fetchMock).not.toHaveBeenCalled();
             expect(databaseService.setAppState).not.toHaveBeenCalled();
         });
 
@@ -556,7 +526,6 @@ describe('XtreamUrlService', () => {
 
         it('ignores an HLS choice stored by an earlier web build', async () => {
             databaseService.getAppState.mockResolvedValue('rest:m3u8');
-            fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
             const catchupUrl = await service.resolveCatchupUrl(
                 'playlist-pwa-stored',
