@@ -86,7 +86,7 @@ function leadEvidence(card: any): SportsVerdict | undefined {
  * The start most listings agree on. A channel that opens with its studio
  * lists the game earlier; on a tie the later start is the kick-off.
  */
-export function kickoff(card: any): number {
+function kickoff(card: any): number {
     const base = cardStart(card);
     if (card.dispute) return base;
     const parts: any[] = card.parts ?? [card];

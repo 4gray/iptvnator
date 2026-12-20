@@ -195,7 +195,7 @@ by spelling rules.
   like the rest of the guide.
 - **Mine.** In the match pane the user can follow either side or the
   league and pin the match. A followed or pinned match that is on or
-  still ahead moves to "My games" and carries a star; "Mine" keeps only
+  still ahead moves to "My games" and carries a bookmark (a star is the rating glyph, a heart the favourite); "Mine" keeps only
   those. Follows are stored on the device (`localStorage`,
   `sports-follows`) by the side and league keys of the answer, so a team
   followed under its Russian title is found under its English one. A pin

@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
     display: block;
     min-width: 0;
@@ -165,8 +167,9 @@
 }
 
 .detail__dot--hollow {
+    box-sizing: border-box;
+    border: 1.5px solid var(--app-status-live);
     background: none;
-    box-shadow: inset 0 0 0 1.5px var(--app-status-live);
 }
 
 .detail__word {
@@ -381,7 +384,7 @@ div.channel__main .channel__icon,
 .channel__text {
     display: grid;
     flex: 1;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     min-width: 0;
 }
 
@@ -495,7 +498,7 @@ div.channel__main .channel__icon,
     font-size: var(--app-text-xs);
 }
 
-@media (max-width: 899px) {
+@include bp.width-below(tablet) {
     .detail {
         padding: var(--app-space-3) var(--app-space-4) var(--app-space-6);
     }

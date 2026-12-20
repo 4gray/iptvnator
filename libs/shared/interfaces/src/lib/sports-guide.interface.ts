@@ -18,7 +18,7 @@ export type SportsBroadcastState =
 export type SportsBindingKind = 'manual' | 'id' | 'name';
 
 /** One vote per match, from the showings on the user's exact channels. */
-export type SportsWatchCategory = 'live' | 'replay' | 'unknown' | 'unmatched';
+type SportsWatchCategory = 'live' | 'replay' | 'unknown' | 'unmatched';
 
 /**
  * `confirmed` keeps matches that two different channel grids list at the
@@ -105,7 +105,7 @@ export interface SportsGuideShowing {
 }
 
 /** An earlier listing of the same match whose time the guide disputes. */
-export interface SportsGuideDispute {
+interface SportsGuideDispute {
     /** The start the rest of the guide confirms. */
     atMs: number;
     startMs: number;
@@ -120,7 +120,7 @@ export interface SportsGuideDispute {
  * One side of a match. `key` is stable across guide languages when the team
  * is in the dictionary (`Q…`), and the folded spelling (`n:…`) otherwise.
  */
-export interface SportsGuideSide {
+interface SportsGuideSide {
     key: string;
     name: string;
 }
@@ -137,7 +137,7 @@ export interface SportsFollows {
 }
 
 /** A league from the team dictionary. */
-export interface SportsGuideLeague {
+interface SportsGuideLeague {
     key: string;
     name: string;
 }

@@ -334,10 +334,10 @@ describe('SportsRouteComponent', () => {
         try {
             const { route, load, settle } = setup();
             await settle();
-            let answer: (value: unknown) => void = () => undefined;
+            let answer: (value: SportsGuideResult) => void = () => undefined;
             const first = await load.mock.results[0].value;
             load.mockReturnValueOnce(
-                new Promise((resolve) => (answer = resolve))
+                new Promise<SportsGuideResult>((resolve) => (answer = resolve))
             );
             route.day.set(1);
             await settle();

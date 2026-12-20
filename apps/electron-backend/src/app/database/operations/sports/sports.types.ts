@@ -14,7 +14,7 @@ import type {
 export type SportsDb = BetterSqlite3.Database;
 
 /** A playlist channel bound to a guide channel. */
-export interface SportsChannelMatch {
+interface SportsChannelMatch {
     /** Playlist id. */
     playlist: string;
     name: string;

@@ -13,7 +13,7 @@
  * keyed by the languages that use it, comma separated (`"ru,uk"`); a
  * language without a name of its own reads the English one.
  */
-export type TeamRecord = [
+type TeamRecord = [
     string,
     string,
     string[],
@@ -29,7 +29,7 @@ export interface TeamDictionaryData {
     teams: TeamRecord[];
 }
 
-export interface KnownTeam {
+interface KnownTeam {
     id: string;
     sport: string;
     leagues: string[];
@@ -37,7 +37,7 @@ export interface KnownTeam {
     weight: number;
 }
 
-export interface KnownPair {
+interface KnownPair {
     teams: [KnownTeam, KnownTeam];
     /** The one league both sides play in, when there is exactly one. */
     league?: string;

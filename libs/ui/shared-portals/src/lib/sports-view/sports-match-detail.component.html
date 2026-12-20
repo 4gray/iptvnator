@@ -34,7 +34,9 @@
                 "
                 (click)="togglePin()"
             >
-                <mat-icon>{{ pinned() ? 'star' : 'star_border' }}</mat-icon>
+                <mat-icon>{{
+                    pinned() ? 'bookmark' : 'bookmark_border'
+                }}</mat-icon>
             </button>
             <button
                 mat-icon-button

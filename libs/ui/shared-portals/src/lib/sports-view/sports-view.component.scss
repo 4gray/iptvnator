@@ -1,3 +1,4 @@
+@use '../../../../styles/breakpoints' as bp;
 @use '../../../../styles/skeleton-shimmer' as shimmer;
 
 @include shimmer.keyframes;
@@ -51,7 +52,7 @@
 
 .sports__days {
     display: inline-flex;
-    padding: 2px;
+    padding: var(--app-space-0-5);
     border-radius: var(--app-radius-full, 999px);
     background: var(--app-widget-bg);
 }
@@ -256,7 +257,7 @@
 
 .sports__rows {
     display: grid;
-    gap: 2px;
+    gap: var(--app-space-0-5);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -316,7 +317,7 @@
     display: grid;
     flex: 1;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    gap: var(--app-space-0-5);
     min-width: 0;
 }
 
@@ -338,7 +339,7 @@
 }
 
 // The viewer's own: a followed team or league, or a pinned match.
-.sports__star {
+.sports__mark {
     flex-shrink: 0;
     width: 14px;
     height: 14px;
@@ -366,8 +367,9 @@
 
 // A judgement, not a statement of the guide: hollow dot, dotted word.
 .sports__dot--hollow {
+    box-sizing: border-box;
+    border: 1.5px solid var(--app-status-live);
     background: none;
-    box-shadow: inset 0 0 0 1.5px var(--app-status-live);
 }
 
 .sports__state {
@@ -448,14 +450,14 @@
 }
 
 // The day buttons say the date in a tooltip when the bar gets tight.
-@media (max-width: 1199px) {
+@include bp.width-below(desktop) {
     .sports__date {
         display: none;
     }
 }
 
 // One pane at a time on a narrow window.
-@media (max-width: 899px) {
+@include bp.width-below(tablet) {
     .sports__bar {
         padding-inline: var(--app-space-4);
     }

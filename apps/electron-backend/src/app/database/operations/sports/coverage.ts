@@ -1,14 +1,14 @@
-export function matches(row, playlist) {
+function matches(row, playlist) {
     return (row.matches ?? []).filter(
         (m) => !playlist || m.playlist === playlist
     );
 }
 
-export function isExact(match) {
+function isExact(match) {
     return match.via === 'id' || match.via === 'manual';
 }
 
-export const types = {
+const types = {
     live: 'LIVE в EPG',
     likelyLive: 'Вероятно LIVE',
     replay: 'Повтор в EPG',

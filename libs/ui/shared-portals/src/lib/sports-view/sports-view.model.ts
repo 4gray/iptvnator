@@ -84,7 +84,7 @@ export function optionsFor(
 }
 
 /** Every programme row of a match, across its showings. */
-export function sportsShows(match: SportsGuideMatch): SportsGuideShow[] {
+function sportsShows(match: SportsGuideMatch): SportsGuideShow[] {
     return ([] as SportsGuideShow[]).concat(
         ...match.showings.map((showing) => showing.shows)
     );
