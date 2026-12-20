@@ -20,7 +20,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SettingsStore } from '@iptvnator/services';
@@ -31,6 +31,8 @@ import type { DashboardRemainingLabel } from './dashboard-playback.utils';
 export interface DashboardRailAction {
     id: string;
     labelKey: string;
+    /** Interpolation params for `labelKey`, e.g. a source name. */
+    labelParams?: Record<string, string>;
     icon: string;
     destructive?: boolean;
     disabled?: boolean;
@@ -188,6 +190,13 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         viewChild.required<ElementRef<HTMLDivElement>>('track');
     private readonly cardElements =
         viewChildren<ElementRef<HTMLElement>>('cardEl');
+
+    private readonly contextMenuTrigger =
+        viewChild.required<MatMenuTrigger>('contextMenuTrigger');
+    private readonly contextMenuAnchor =
+        viewChild.required<ElementRef<HTMLElement>>('contextMenuAnchor');
+    /** Where focus was when the right-click menu opened; it returns there. */
+    private contextMenuFocusOrigin: HTMLElement | null = null;
 
     readonly canScrollLeft = signal(false);
     readonly canScrollRight = signal(false);
@@ -417,6 +426,65 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         event.stopPropagation();
     }
 
+    /**
+     * Right-click on a card with actions opens the same menu as its ⋮
+     * button, at the pointer. The keyboard context-menu key reports no
+     * pointer position, so it opens under the card's top-right corner,
+     * where ⋮ sits. Cards without actions keep the browser's own menu.
+     */
+    openContextMenu(card: DashboardRailCard, event: MouseEvent): void {
+        if (!card.actions?.length) {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+
+        const trigger = this.contextMenuTrigger();
+        if (trigger.menuOpen) {
+            trigger.closeMenu();
+        }
+
+        const fromKeyboard = event.button !== 2 && !event.clientX;
+        const box = (
+            event.currentTarget as HTMLElement | null
+        )?.getBoundingClientRect?.();
+        const point =
+            fromKeyboard && box
+                ? { x: box.right, y: box.top }
+                : { x: event.clientX, y: event.clientY };
+        // Placed and fed directly, not through bindings: the overlay reads
+        // the anchor's position as it opens, before change detection runs.
+        const anchor = this.contextMenuAnchor().nativeElement;
+        anchor.style.left = `${point.x}px`;
+        anchor.style.top = `${point.y}px`;
+        const active = document.activeElement;
+        this.contextMenuFocusOrigin =
+            active instanceof HTMLElement && active !== document.body
+                ? active
+                : null;
+        trigger.menuData = { card };
+        trigger.openMenu();
+    }
+
+    /**
+     * The anchor is a hidden point, so Material cannot return focus to it:
+     * hand focus back to what held it when the menu opened (the card link,
+     * for the keyboard context-menu key), unless the user moved it since.
+     */
+    restoreContextMenuFocus(): void {
+        const origin = this.contextMenuFocusOrigin;
+        this.contextMenuFocusOrigin = null;
+        if (!origin?.isConnected) return;
+        const active = document.activeElement;
+        if (
+            !active ||
+            active === document.body ||
+            active.closest('.mat-mdc-menu-panel')
+        ) {
+            origin.focus({ preventScroll: true });
+        }
+    }
+
     /** Prefix stripping applies to live-channel cards only, never VOD/series. */
     protected cardTitle(card: DashboardRailCard): string {
         return applyChannelNameStrip(
@@ -426,12 +494,12 @@ export class DashboardRailComponent implements AfterViewInit, OnDestroy {
         );
     }
 
-    selectAction(
-        card: DashboardRailCard,
-        action: DashboardRailAction,
-        event: Event
-    ): void {
-        event.stopPropagation();
+    /**
+     * The click must reach the menu panel: that is how `mat-menu` closes
+     * after an item is chosen. The panel lives in the overlay, outside the
+     * card, so letting it bubble cannot trigger the card's link.
+     */
+    selectAction(card: DashboardRailCard, action: DashboardRailAction): void {
         this.actionSelected.emit({ card, action });
     }
 
