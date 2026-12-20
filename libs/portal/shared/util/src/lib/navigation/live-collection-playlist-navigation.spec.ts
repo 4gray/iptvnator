@@ -3,6 +3,8 @@ import {
     getLiveCollectionPlaylistNavigation,
     OPEN_M3U_CHANNEL_ID_STATE_KEY,
     OPEN_M3U_CHANNEL_URL_STATE_KEY,
+    isOpenM3uChannelTarget,
+    resolveOpenM3uChannelId,
     resolveOpenM3uChannelUrl,
 } from './live-collection-playlist-navigation';
 
@@ -273,6 +275,29 @@ describe('opening an M3U channel by id', () => {
                 channels
             )
         ).toBe('');
+    });
+
+    it('names the id only for an arrival that carries no address', () => {
+        expect(
+            resolveOpenM3uChannelId({ [OPEN_M3U_CHANNEL_ID_STATE_KEY]: ' c2 ' })
+        ).toBe('c2');
+        expect(resolveOpenM3uChannelId(null)).toBe('');
+        expect(
+            resolveOpenM3uChannelId({
+                [OPEN_M3U_CHANNEL_URL_STATE_KEY]: channels[0].url,
+                [OPEN_M3U_CHANNEL_ID_STATE_KEY]: 'c2',
+            })
+        ).toBe('');
+    });
+
+    it('picks the row named by id when another row shares its stream', () => {
+        const byId = { [OPEN_M3U_CHANNEL_ID_STATE_KEY]: 'twin' };
+        const url = channels[0].url;
+        const twin = { id: 'twin', url };
+        expect(isOpenM3uChannelTarget(byId, channels[0], url)).toBe(false);
+        expect(isOpenM3uChannelTarget(byId, twin, url)).toBe(true);
+        // A URL target has no row of its own: the first match is taken.
+        expect(isOpenM3uChannelTarget({}, channels[0], url)).toBe(true);
     });
 
     it('keeps a stream address handed over directly ahead of an id', () => {

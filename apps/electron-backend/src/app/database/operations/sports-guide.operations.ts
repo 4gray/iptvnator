@@ -37,6 +37,16 @@ function guideRevision(sqlite: BetterSqlite3.Database): number {
     return row?.id ?? 0;
 }
 
+/**
+ * Changes when another connection commits anything: a category lock, a
+ * channel edit or a manual guide binding. The scan holds channel bindings
+ * and lock results, so it must not outlive any of them. This worker only
+ * reads, so its own work never moves the counter.
+ */
+function catalogRevision(sqlite: BetterSqlite3.Database): unknown {
+    return sqlite.pragma('data_version', { simple: true });
+}
+
 function scanData(
     sqlite: BetterSqlite3.Database,
     request: SportsGuideWorkerRequest,
@@ -53,6 +63,7 @@ function scanData(
         request.toMs,
         catalog,
         guideRevision(sqlite),
+        catalogRevision(sqlite),
     ]);
     if (
         !request.refresh &&

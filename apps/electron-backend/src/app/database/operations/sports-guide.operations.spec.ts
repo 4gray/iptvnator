@@ -1,4 +1,7 @@
 import Database from 'better-sqlite3';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
 import { normalizeSportsGuideRequest } from './sports/guide-request';
 import { useTeamDictionary } from './sports/match';
@@ -313,6 +316,51 @@ describe('findSportsGuide', () => {
                 request({ nowMs: DAY + 1400 * MINUTE, remainingOnly: true })
             ).matches
         ).toEqual([]);
+    });
+
+    it('keeps the guide word for a match no channel of the list carries', () => {
+        programme(
+            'arena.one',
+            ALPHA,
+            1320,
+            100,
+            'Football: Cedar vs Dune LIVE'
+        );
+        const guide = findSportsGuide(
+            sqlite,
+            request({
+                playlistId: 'list-xtream',
+                parentalLockActive: true,
+                selection: 'all',
+                refresh: true,
+            })
+        );
+        const match = guide.matches.find((m) => m.title === 'Cedar — Dune');
+        // Arena One is not in this list: nothing to watch, still marked live.
+        expect(match?.watch).toBe('unmatched');
+        expect(match?.showings[0].state).toBe('live');
+    });
+
+    it('rescans when another connection changes a lock or a binding', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'sports-guide-'));
+        const file = join(dir, 'app.db');
+        const writer = new Database(file);
+        sqlite.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
+        const reader = new Database(file, { readonly: true });
+        try {
+            const names = () =>
+                findSportsGuide(reader, request({ parentalLockActive: true }))
+                    .matches[0].showings.flatMap((s) => s.shows)
+                    .flatMap((s) => s.options)
+                    .map((o) => o.name);
+            expect(names()).toContain('Tides 2');
+            writer.exec('UPDATE categories SET locked = 1 WHERE id = 1');
+            expect(names()).not.toContain('Tides 2');
+        } finally {
+            reader.close();
+            writer.close();
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('reuses one scan for filter changes and rescans after a guide import', () => {

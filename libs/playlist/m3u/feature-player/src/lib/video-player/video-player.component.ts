@@ -88,6 +88,7 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
+    isOpenM3uChannelTarget,
     resolveOpenM3uChannelUrl,
     WorkspaceHeaderContextService,
     connectRemoteControl,
@@ -951,14 +952,15 @@ export class VideoPlayerComponent
                 return;
             }
 
-            if (activeChannel?.url === targetUrl) {
+            // An id target is that very row: another may share its URL.
+            const isTarget = (channel: Channel) =>
+                isOpenM3uChannelTarget(state, channel, targetUrl);
+            if (activeChannel && isTarget(activeChannel)) {
                 this.clearConsumedChannelOpenState();
                 return;
             }
 
-            const matchedChannel = channels.find(
-                (channel) => channel.url === targetUrl
-            );
+            const matchedChannel = channels.find(isTarget);
             if (!matchedChannel) {
                 return;
             }

@@ -52,6 +52,32 @@ export function resolveOpenM3uChannelUrl(
 }
 
 /**
+ * The channel id an arrival names, when it names the channel by id and not
+ * by URL. Two rows of a playlist may share a stream URL, so an id target
+ * must be selected by id.
+ */
+export function resolveOpenM3uChannelId(state: unknown): string {
+    const record = (state ?? {}) as Record<string, unknown>;
+    const url = record[OPEN_M3U_CHANNEL_URL_STATE_KEY];
+    if (typeof url === 'string' && url.trim()) return '';
+    const id = record[OPEN_M3U_CHANNEL_ID_STATE_KEY];
+    return typeof id === 'string' ? id.trim() : '';
+}
+
+/**
+ * Whether a channel is the one an arrival asks for: the row with the named
+ * id, else a row with the target stream URL.
+ */
+export function isOpenM3uChannelTarget(
+    state: unknown,
+    channel: { id?: string; url?: string },
+    targetUrl: string
+): boolean {
+    const id = resolveOpenM3uChannelId(state);
+    return id ? channel.id === id : channel.url === targetUrl;
+}
+
+/**
  * The fields a live collection row needs to be located inside its owning
  * playlist. Both `UnifiedCollectionItem` and `UnifiedFavoriteChannel` satisfy
  * it, so the EPG-panel chip (resolved from the active item) and the row

@@ -144,7 +144,14 @@ function naming(card: any, locale: string) {
 }
 
 function match(card: any, locale: string): SportsGuideMatch {
-    const parts: any[] = card.parts ?? [card];
+    // A match no channel of the user carries has nothing to vote with: its
+    // one showing keeps the guide's own word, as the parts of a folded
+    // match do, while the match itself stays unmatched.
+    const parts: any[] = card.parts ?? [
+        card.air.rows.length
+            ? card
+            : { ...card, air: broadcastFor(card, '', 'all') },
+    ];
     const best = card.air.best;
     let bestIndex: [number, number] | undefined;
     parts.forEach((part, i) => {
