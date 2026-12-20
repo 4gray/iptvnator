@@ -30,6 +30,8 @@ export interface LabsSettings {
     /** Explore: a map of how titles, people and sources connect. */
     explore: boolean;
     exploreOptions: ExploreLabOptions;
+    /** Sports: matches found in the imported XMLTV guide. */
+    sports: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -144,8 +146,56 @@ export const EXPLORE_LAB: LabDefinition<ExploreLabOptions> = {
     normalizeOptions: normalizeExploreLabOptions,
 };
 
+/**
+ * Sports reads only what is already on disk: the imported XMLTV guide and
+ * the saved M3U and Xtream channel lists. No network, no key.
+ */
+export const SPORTS_LAB: LabDefinition = {
+    id: 'sports',
+    icon: 'scoreboard',
+    titleKey: 'SETTINGS.LABS.SPORTS',
+    descriptionKey: 'SETTINGS.LABS.SPORTS_DESCRIPTION',
+    route: '/workspace/sports',
+    openLabelKey: 'SETTINGS.LABS.OPEN_SPORTS',
+    railLabelKey: 'WORKSPACE.SHELL.RAIL_SPORTS',
+    requirements: [
+        {
+            check: 'sports-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.SPORTS_RUNTIME_HINT`,
+        },
+        {
+            check: 'sports-guide',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_GUIDE`,
+            hintKey: `${REQUIREMENTS}.SPORTS_GUIDE_HINT`,
+            link: '/workspace/settings/epg',
+        },
+        {
+            check: 'sports-channels',
+            level: 'recommended',
+            labelKey: `${REQUIREMENTS}.SPORTS_CHANNELS`,
+            hintKey: `${REQUIREMENTS}.SPORTS_CHANNELS_HINT`,
+            link: '/workspace/sources',
+        },
+    ],
+    searchKeywords: [
+        'sport',
+        'match',
+        'football',
+        'live',
+        'replay',
+        'schedule',
+        'fixtures',
+    ],
+};
+
 /** Every lab, in the order the Labs page lists them. */
-export const LAB_DEFINITIONS: readonly LabDefinition[] = [EXPLORE_LAB];
+export const LAB_DEFINITIONS: readonly LabDefinition[] = [
+    EXPLORE_LAB,
+    SPORTS_LAB,
+];
 
 export function findLabDefinition(id: string): LabDefinition | undefined {
     return LAB_DEFINITIONS.find((lab) => lab.id === id);

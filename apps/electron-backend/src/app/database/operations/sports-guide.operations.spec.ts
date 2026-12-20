@@ -1,0 +1,254 @@
+import Database from 'better-sqlite3';
+import { __databaseConnectionTestHooks } from '@iptvnator/shared/database';
+import { normalizeSportsGuideRequest } from './sports/guide-request';
+import { findSportsGuide } from './sports-guide.operations';
+
+// Synthetic guide, playlists, teams and channels only.
+const ALPHA = 'https://alpha.example/guide.xml';
+const BETA = 'https://beta.example/guide.xml';
+const DAY = Date.parse('2031-04-04T00:00:00Z');
+const MINUTE = 60_000;
+const iso = (minutes: number) => new Date(DAY + minutes * MINUTE).toISOString();
+
+describe('findSportsGuide', () => {
+    let sqlite: Database.Database;
+
+    function channel(id: string, source: string, name: string, shift: number) {
+        sqlite
+            .prepare(
+                'INSERT OR IGNORE INTO epg_channels (id, display_name, source_url) VALUES (?, ?, ?)'
+            )
+            .run(id, name, source);
+        sqlite
+            .prepare(
+                'INSERT INTO epg_channel_sources (channel_id, source_url, display_name) VALUES (?, ?, ?)'
+            )
+            .run(id, source, name);
+        // Different filler grids make the two schedules independent.
+        for (let i = 0; i < 12; i++)
+            programme(id, source, 30 * i + shift, 25, 'Filler ' + i);
+    }
+
+    function programme(
+        id: string,
+        source: string,
+        start: number,
+        length: number,
+        title: string
+    ) {
+        sqlite
+            .prepare(
+                'INSERT INTO epg_programs (channel_id, source_url, start, stop, title) VALUES (?, ?, ?, ?, ?)'
+            )
+            .run(id, source, iso(start), iso(start + length), title);
+    }
+
+    const request = (extra: Record<string, unknown> = {}) => ({
+        ...normalizeSportsGuideRequest({
+            fromMs: DAY,
+            toMs: DAY + 24 * 60 * MINUTE,
+            nowMs: DAY + 610 * MINUTE,
+            ...extra,
+        }),
+        parentalLockActive: false,
+        ...('parentalLockActive' in extra
+            ? { parentalLockActive: extra['parentalLockActive'] as boolean }
+            : {}),
+    });
+
+    beforeEach(() => {
+        sqlite = new Database(':memory:');
+        __databaseConnectionTestHooks.createTables(sqlite);
+        channel('arena.one', ALPHA, 'Arena One', 0);
+        channel('tides.two', BETA, 'Tides Two', 7);
+        programme(
+            'arena.one',
+            ALPHA,
+            600,
+            120,
+            'Football: Port Vega vs Rif LIVE'
+        );
+        programme('tides.two', BETA, 605, 115, 'Football. Rif — Port Vega');
+        programme('arena.one', ALPHA, 900, 110, 'Football: Port Vega vs Rif');
+        programme('arena.one', ALPHA, 1200, 100, 'Hockey: Willow vs Bay');
+        sqlite.exec(`
+            INSERT INTO playlists (id, name, type, payload) VALUES
+            ('list-m3u', 'Home list', 'm3u-url', json('{"playlist":{"items":[
+                {"id":"m3u-arena","name":"Arena 1 HD","url":"https://stream.example/private/1","tvg":{"id":"arena.one"},"group":{"title":"Sport"}},
+                {"id":"m3u-tides","name":"Tides Two","url":"https://stream.example/private/2","tvg":{"id":""},"group":{"title":"Sport"}}
+            ]}}'));
+            INSERT INTO playlists (id, name, type, serverUrl, username, password) VALUES
+            ('list-xtream', 'Portal list', 'xtream', 'https://portal.example', 'private-user', 'private-pass');
+            INSERT INTO categories (id, playlist_id, name, type, xtream_id, locked) VALUES
+            (1, 'list-xtream', 'Sport', 'live', 1, 0), (2, 'list-xtream', 'Locked', 'live', 2, 1);
+            INSERT INTO content (category_id, title, type, xtream_id, epg_channel_id) VALUES
+            (1, 'Tides 2', 'live', 501, 'tides.two'), (2, 'Arena adults', 'live', 502, 'arena.one');
+        `);
+    });
+
+    afterEach(() => sqlite.close());
+
+    it('folds simultaneous shows and a later replay into one match with playable options', () => {
+        const guide = findSportsGuide(sqlite, request());
+
+        expect(guide.rows).toBe(28);
+        expect(guide.guideSources).toBe(2);
+        expect(guide.selection).toBe('confirmed');
+        expect(guide.matches).toHaveLength(1);
+        const [match] = guide.matches;
+        expect(match.title).toBe('Port Vega — Rif');
+        expect(match.sport).toBe('soccer');
+        expect(match.watch).toBe('live');
+        expect(match.state).toBe('live');
+        expect(match.showings).toHaveLength(2);
+        expect(match.showings[0].shows.map((s) => s.channel)).toEqual([
+            'Arena One',
+            'Tides Two',
+        ]);
+        expect(match.showings[0].shows[1].evidence).toMatchObject({
+            state: 'likelyLive',
+            reason: 'parallel',
+        });
+        expect(match.showings[1].state).toBe('likelyReplay');
+        const [row, col] = match.best ?? [-1, -1];
+        expect(match.showings[row].shows[col].options).toEqual(
+            expect.arrayContaining([
+                {
+                    playlistId: 'list-m3u',
+                    name: 'Arena 1 HD',
+                    via: 'id',
+                    itemId: 'm3u-arena',
+                },
+                // Unlocked for this request, so the locked category counts.
+                {
+                    playlistId: 'list-xtream',
+                    name: 'Arena adults',
+                    via: 'id',
+                    itemId: '502',
+                },
+            ])
+        );
+        expect(guide.playlists).toEqual([
+            expect.objectContaining({ id: 'list-m3u', type: 'm3u', exact: 1 }),
+            expect.objectContaining({ id: 'list-xtream', type: 'xtream' }),
+        ]);
+    });
+
+    it('never returns stream addresses, source URLs or credentials', () => {
+        const text = JSON.stringify(findSportsGuide(sqlite, request()));
+        expect(text).not.toMatch(/\.example|private|portal/);
+    });
+
+    it('votes per playlist: a live show on a foreign channel does not make a match live', () => {
+        const guide = findSportsGuide(
+            sqlite,
+            request({ playlistId: 'list-xtream', parentalLockActive: true })
+        );
+        const [match] = guide.matches;
+        // Only "Tides 2" is bound here: its show is a probable simulcast.
+        expect(match.watch).toBe('live');
+        expect(match.state).toBe('likelyLive');
+        const name = guide.matches[0].showings[0].shows[1].options.map(
+            (o) => o.name
+        );
+        expect(name).toEqual(['Tides 2', 'Tides Two']);
+    });
+
+    it('withholds locked Xtream categories and locked M3U groups while the lock is active', () => {
+        const options = (extra: Record<string, unknown>) =>
+            findSportsGuide(sqlite, request(extra))
+                .matches[0].showings.flatMap((s) => s.shows)
+                .flatMap((s) => s.options)
+                .map((o) => o.name);
+        expect(options({ parentalLockActive: true })).not.toContain(
+            'Arena adults'
+        );
+        expect(
+            options({
+                parentalLockActive: true,
+                lockedM3uGroups: { 'list-m3u': ['Sport'] },
+            })
+        ).toEqual(['Tides 2']);
+        expect(options({ withholdCatalog: true })).toEqual([]);
+    });
+
+    it('widens to single-schedule matches on request or when nothing is confirmed', () => {
+        const all = findSportsGuide(sqlite, request({ selection: 'all' }));
+        expect(all.matches.map((m) => m.title)).toEqual([
+            'Port Vega — Rif',
+            'Willow — Bay',
+        ]);
+        expect(all.confirmedCount).toBe(1);
+        expect(all.allCount).toBe(2);
+
+        sqlite.exec("DELETE FROM epg_programs WHERE channel_id = 'tides.two'");
+        const single = findSportsGuide(sqlite, request({ refresh: true }));
+        expect(single.selection).toBe('all');
+        expect(single.confirmedCount).toBe(0);
+        expect(single.matches).toHaveLength(2);
+    });
+
+    it('judges only shows that have not ended when asked for what remains', () => {
+        const later = { nowMs: DAY + 800 * MINUTE, remainingOnly: true };
+        const [match] = findSportsGuide(sqlite, request(later)).matches;
+        expect(match.watch).toBe('replay');
+        expect(match.showings[0].ended).toBe(true);
+        expect(
+            findSportsGuide(
+                sqlite,
+                request({ nowMs: DAY + 1400 * MINUTE, remainingOnly: true })
+            ).matches
+        ).toEqual([]);
+    });
+
+    it('reuses one scan for filter changes and rescans after a guide import', () => {
+        const prepare = jest.spyOn(sqlite, 'prepare');
+        const scans = () =>
+            prepare.mock.calls.filter(([sql]) =>
+                String(sql).includes('FROM epg_programs p LEFT JOIN')
+            ).length;
+        findSportsGuide(sqlite, request({ refresh: true }), 1000);
+        findSportsGuide(sqlite, request({ playlistId: 'list-m3u' }), 2000);
+        findSportsGuide(sqlite, request({ selection: 'all' }), 3000);
+        expect(scans()).toBe(1);
+        programme('arena.one', ALPHA, 1320, 100, 'Football: Cedar vs Dune');
+        findSportsGuide(sqlite, request(), 4000);
+        expect(scans()).toBe(2);
+        findSportsGuide(sqlite, request(), 4000 + 6 * 60_000);
+        expect(scans()).toBe(3);
+    });
+
+    it('rejects malformed and oversized requests before they reach the worker', () => {
+        expect(normalizeSportsGuideRequest(null)).toBeNull();
+        expect(
+            normalizeSportsGuideRequest({ fromMs: 5, toMs: 5, nowMs: 5 })
+        ).toBeNull();
+        expect(
+            normalizeSportsGuideRequest({
+                fromMs: DAY,
+                toMs: DAY + 30 * 24 * 60 * MINUTE,
+                nowMs: DAY,
+            })
+        ).toBeNull();
+        expect(
+            normalizeSportsGuideRequest({
+                fromMs: DAY,
+                toMs: DAY + MINUTE,
+                nowMs: DAY,
+                playlistId: 7,
+                selection: 'everything',
+                lockedM3uGroups: { a: ['x', 5], b: 'no' },
+                sql: 'DROP TABLE',
+            })
+        ).toEqual({
+            fromMs: DAY,
+            toMs: DAY + MINUTE,
+            nowMs: DAY,
+            selection: 'confirmed',
+            remainingOnly: false,
+            lockedM3uGroups: { a: ['x'] },
+            withholdCatalog: false,
+            refresh: false,
+        });
+    });
+});

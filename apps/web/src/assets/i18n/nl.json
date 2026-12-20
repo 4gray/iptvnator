@@ -1018,8 +1018,17 @@
                 "EPG": "XMLTV-gids geïmporteerd",
                 "EPG_HINT": "Voeg EPG-bronnen toe bij Instellingen en vernieuw ze om te zien wat er de komende 48 uur wordt uitgezonden.",
                 "HISTORY": "Kijkgeschiedenis",
-                "HISTORY_HINT": "Films en series die je hebt gekeken, worden startpunten op het startscherm van Verkennen."
-            }
+                "HISTORY_HINT": "Films en series die je hebt gekeken, worden startpunten op het startscherm van Verkennen.",
+                "SPORTS_RUNTIME": "Desktop-app",
+                "SPORTS_RUNTIME_HINT": "Wedstrijden worden gezocht in de tv-gids die de desktop-app bewaart.",
+                "SPORTS_GUIDE": "XMLTV-gids toegevoegd via URL",
+                "SPORTS_GUIDE_HINT": "Zet de gids aan, voeg in Instellingen een XMLTV-adres toe en vernieuw het. De ingebouwde gidsen van Xtream- en Stalker-bronnen worden nog niet gelezen.",
+                "SPORTS_CHANNELS": "Een M3U- of Xtream-afspeellijst",
+                "SPORTS_CHANNELS_HINT": "Zenders worden via hun gids-ID gekoppeld, zodat je vanuit een wedstrijd kunt gaan kijken. Stalker-zenders worden nog niet gekoppeld."
+            },
+            "SPORTS": "Sport",
+            "SPORTS_DESCRIPTION": "Wedstrijden uit je tv-gids, gebundeld over zenders: wat live is, wat een herhaling is en waar je het kunt kijken. Werkt alleen met de gids, zonder sportdienst.",
+            "OPEN_SPORTS": "Sport openen"
         },
         "EXPLORE": {
             "TITLE": "Verkennen",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "Lokale records verwerkt: {{current}} / {{total}}",
             "RAIL_RADIO": "Radiozenders",
             "MORE_ACTIONS": "Meer acties",
-            "RAIL_EXPLORE": "Verkennen"
+            "RAIL_EXPLORE": "Verkennen",
+            "RAIL_SPORTS": "Sport"
         },
         "SOURCES": {
             "TITLE": "Bronnen",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "In je bibliotheek",
             "CHECKING": "Je bibliotheek wordt gecontroleerd…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sport",
+        "LAB": "Lab",
+        "ALL_PLAYLISTS": "Alle afspeellijsten",
+        "ALL_SPORTS": "Alle sporten",
+        "BACK": "Terug naar de lijst",
+        "BINDING": {
+            "MANUAL": "Handmatig gekoppeld",
+            "ID": "Gekoppeld via zender-ID",
+            "NAME": "Alleen de naam komt overeen. Controleer voor het kijken."
+        },
+        "DAY": {
+            "YESTERDAY": "Gisteren",
+            "TODAY": "Vandaag",
+            "TOMORROW": "Morgen"
+        },
+        "DISCLAIMER": "De labels komen uit de tv-gids. De streams zelf worden niet gecontroleerd.",
+        "DISPUTE": "Begintijd onzeker",
+        "DISPUTE_DESCRIPTION": "{{channels}} vermeldt deze wedstrijd vanaf {{early}}, terwijl andere zenders om {{confirmed}} beginnen. Het eerdere tijdvak is mogelijk een ander programma.",
+        "ENDED": "Afgelopen",
+        "EPG_OFF": "De tv-gids staat uit",
+        "EPG_OFF_DESCRIPTION": "Sport leest de geïmporteerde tv-gids. Zet de gids aan in Instellingen om wedstrijden te zien.",
+        "ERROR": "Kon de gids niet lezen",
+        "ERROR_DESCRIPTION": "Er ging iets mis bij het zoeken naar wedstrijden. Probeer te vernieuwen.",
+        "FILTER": {
+            "ALL": "Alles",
+            "LIVE": "Live",
+            "REPLAY": "Herhalingen",
+            "UNKNOWN": "Onduidelijk"
+        },
+        "INFERRED_STOP": "De gids geeft geen eindtijd. Die is geschat.",
+        "MINE_ONLY": "Op mijn zenders",
+        "NOT_IN_PLAYLISTS": "Geen van je afspeellijsten heeft deze zender",
+        "NO_CHANNEL": "Niet op jouw zenders",
+        "NO_GUIDE": "Geen gids voor deze dag",
+        "NO_GUIDE_DESCRIPTION": "Voeg in Instellingen een XMLTV-gids toe via URL en vernieuw die. De ingebouwde gidsen van Xtream- en Stalker-bronnen worden nog niet gelezen.",
+        "NO_MATCHES": "Geen wedstrijden gevonden voor deze dag",
+        "NO_MATCHES_DESCRIPTION": "De gids heeft programma’s voor deze dag, maar geen ervan lijkt op een wedstrijd tussen twee partijen.",
+        "NO_RESULTS": "Niets past bij deze filters",
+        "NO_RESULTS_DESCRIPTION": "Probeer een andere teamnaam of wis de filters.",
+        "ON_NOW": "Nu bezig",
+        "OPEN_EPG_SETTINGS": "Gidsinstellingen openen",
+        "PLAYLIST": "Afspeellijst",
+        "REASON": {
+            "MARKED_LIVE": "De gids markeert deze uitzending als live.",
+            "MARKED_REPLAY": "De gids markeert deze uitzending als herhaling.",
+            "OLDER_DATE": "De gidsvermelding noemt een eerdere datum.",
+            "PARALLEL_LIVE": "Een andere zender zendt deze wedstrijd tegelijk live uit.",
+            "SAME_TIME": "Meerdere onafhankelijke schema’s beginnen deze wedstrijd op hetzelfde moment.",
+            "EARLIER_LIVE": "Dit is de vroegste uitzending van de wedstrijd in de gids.",
+            "SHOWN_BEFORE": "De wedstrijd is al eerder uitgezonden.",
+            "CHANNEL_HABIT": "Beoordeeld naar hoe deze zender zulke wedstrijden meestal inplant.",
+            "TIME_DISPUTE": "Schema’s zijn het oneens over de begintijd van deze wedstrijd.",
+            "OTHER_GAME": "In dit tijdvak zit mogelijk een andere wedstrijd van dezelfde partijen.",
+            "CONFLICT": "De aanwijzingen spreken elkaar tegen, dus het blijft onduidelijk.",
+            "INSUFFICIENT": "De gids zegt te weinig om live van een herhaling te onderscheiden."
+        },
+        "REFRESH": "Gids opnieuw lezen",
+        "REMAINING_ONLY": "Nog te zien",
+        "RESET_FILTERS": "Filters wissen",
+        "SCHEDULE": "Alle uitzendingen van deze wedstrijd",
+        "SEARCH": "Zoek een team",
+        "SECTION": {
+            "NOW": "Nu bezig",
+            "LATER": "Later",
+            "PAST": "Eerder",
+            "NONE": "Niet op jouw zenders"
+        },
+        "SHOWINGS": "Uitzendingen: {{count}}",
+        "SHOW_ALL": "Ongecontroleerde meenemen ({{count}})",
+        "SPORT": {
+            "SOCCER": "Voetbal",
+            "BASKETBALL": "Basketbal",
+            "HOCKEY": "IJshockey",
+            "TENNIS": "Tennis",
+            "AMERICAN_FOOTBALL": "American football",
+            "FUTSAL": "Zaalvoetbal",
+            "TABLE_TENNIS": "Tafeltennis",
+            "BASEBALL": "Honkbal",
+            "HANDBALL": "Handbal",
+            "RUGBY": "Rugby",
+            "WATER_POLO": "Waterpolo",
+            "VOLLEYBALL": "Volleybal",
+            "OTHER": "Andere sporten"
+        },
+        "STATE": {
+            "LIVE": "Live-uitzending",
+            "LIKELY_LIVE": "Waarschijnlijk live",
+            "REPLAY": "Herhaling",
+            "LIKELY_REPLAY": "Waarschijnlijk een herhaling",
+            "UNKNOWN": "Onduidelijk"
+        },
+        "TRUNCATED": "De eerste {{count}} wedstrijden worden getoond. Kies een sport of een afspeellijst om de lijst in te korten.",
+        "UNAVAILABLE": "Sport heeft de desktop-app nodig",
+        "UNAVAILABLE_DESCRIPTION": "Wedstrijden worden gezocht in de tv-gids die de desktop-app bewaart.",
+        "UNNAMED_CHANNEL": "Zender zonder naam",
+        "VARIANTS": "Ook vermeld als",
+        "WATCH": "Kijken",
+        "WATCH_CHANNEL": "Kijken op {{channel}}",
+        "WATCH_ON": "{{title}} kijken op {{channel}}",
+        "WIDENED": "Maar één schema vermeldt deze wedstrijden, dus er viel niets te vergelijken. De labels live en herhaling zijn minder zeker."
     }
 }

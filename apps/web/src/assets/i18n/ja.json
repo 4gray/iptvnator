@@ -1018,8 +1018,17 @@
                 "EPG": "XMLTV 番組表をインポート済み",
                 "EPG_HINT": "設定で EPG ソースを追加して更新すると、今後 48 時間の放送がわかります。",
                 "HISTORY": "視聴履歴",
-                "HISTORY_HINT": "視聴した映画やシリーズが、探索のスタート画面で出発点になります。"
-            }
+                "HISTORY_HINT": "視聴した映画やシリーズが、探索のスタート画面で出発点になります。",
+                "SPORTS_RUNTIME": "デスクトップアプリ",
+                "SPORTS_RUNTIME_HINT": "試合は、デスクトップアプリが保存している番組表から探します。",
+                "SPORTS_GUIDE": "URL で追加した XMLTV 番組表",
+                "SPORTS_GUIDE_HINT": "番組表をオンにし、設定で XMLTV のアドレスを追加して更新してください。Xtream と Stalker のソースに内蔵された番組表はまだ読み込みません。",
+                "SPORTS_CHANNELS": "M3U または Xtream のプレイリスト",
+                "SPORTS_CHANNELS_HINT": "チャンネルは番組表 ID で番組表に結び付けるため、試合からそのまま視聴を始められます。Stalker のチャンネルにはまだ対応していません。"
+            },
+            "SPORTS": "スポーツ",
+            "SPORTS_DESCRIPTION": "番組表から見つけた試合を、チャンネルをまたいでまとめます。生中継か再放送か、どこで見られるかが分かります。番組表だけで動作し、スポーツ情報サービスは使いません。",
+            "OPEN_SPORTS": "スポーツを開く"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "処理済みローカルレコード: {{current}} / {{total}}",
             "RAIL_RADIO": "ラジオ",
             "MORE_ACTIONS": "その他の操作",
-            "RAIL_EXPLORE": "探索"
+            "RAIL_EXPLORE": "探索",
+            "RAIL_SPORTS": "スポーツ"
         },
         "SOURCES": {
             "TITLE": "ソース",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "ライブラリにあり",
             "CHECKING": "ライブラリを確認中…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "スポーツ",
+        "LAB": "ラボ",
+        "ALL_PLAYLISTS": "すべてのプレイリスト",
+        "ALL_SPORTS": "すべての競技",
+        "BACK": "一覧に戻る",
+        "BINDING": {
+            "MANUAL": "手動で関連付け",
+            "ID": "チャンネル ID が一致",
+            "NAME": "名前だけが一致しています。視聴前に確認してください。"
+        },
+        "DAY": {
+            "YESTERDAY": "昨日",
+            "TODAY": "今日",
+            "TOMORROW": "明日"
+        },
+        "DISCLAIMER": "表示は番組表に基づきます。ストリーム自体は確認していません。",
+        "DISPUTE": "開始時刻に食い違い",
+        "DISPUTE_DESCRIPTION": "{{channels}} はこの試合を {{early}} からとしていますが、他のチャンネルは {{confirmed}} に開始します。早い方の枠は別の番組かもしれません。",
+        "ENDED": "終了",
+        "EPG_OFF": "番組表がオフです",
+        "EPG_OFF_DESCRIPTION": "スポーツは取り込んだ番組表を読みます。試合を見るには、設定で番組表をオンにしてください。",
+        "ERROR": "番組表を読み込めませんでした",
+        "ERROR_DESCRIPTION": "試合の検索中に問題が発生しました。更新してみてください。",
+        "FILTER": {
+            "ALL": "すべて",
+            "LIVE": "生中継",
+            "REPLAY": "再放送",
+            "UNKNOWN": "不明"
+        },
+        "INFERRED_STOP": "番組表に終了時刻がありません。推定値です。",
+        "MINE_ONLY": "自分のチャンネルのみ",
+        "NOT_IN_PLAYLISTS": "このチャンネルはどのプレイリストにもありません",
+        "NO_CHANNEL": "自分のチャンネルにはありません",
+        "NO_GUIDE": "この日の番組表がありません",
+        "NO_GUIDE_DESCRIPTION": "設定で URL から XMLTV 番組表を追加し、更新してください。Xtream と Stalker のソースに内蔵された番組表はまだ読み込みません。",
+        "NO_MATCHES": "この日の試合は見つかりませんでした",
+        "NO_MATCHES_DESCRIPTION": "この日の番組はありますが、対戦形式の試合らしいものはありません。",
+        "NO_RESULTS": "このフィルターに一致するものはありません",
+        "NO_RESULTS_DESCRIPTION": "別のチーム名を試すか、フィルターをクリアしてください。",
+        "ON_NOW": "放送中",
+        "OPEN_EPG_SETTINGS": "番組表の設定を開く",
+        "PLAYLIST": "プレイリスト",
+        "REASON": {
+            "MARKED_LIVE": "番組表でこの放送は生中継とされています。",
+            "MARKED_REPLAY": "番組表でこの放送は再放送とされています。",
+            "OLDER_DATE": "番組表の記載に以前の日付があります。",
+            "PARALLEL_LIVE": "別のチャンネルが同じ時刻にこの試合を生中継しています。",
+            "SAME_TIME": "複数の独立した番組表で、この試合が同じ時刻に始まります。",
+            "EARLIER_LIVE": "番組表の中で、この試合の最も早い放送です。",
+            "SHOWN_BEFORE": "この試合はすでに放送されています。",
+            "CHANNEL_HABIT": "このチャンネルの普段の編成から判断しました。",
+            "TIME_DISPUTE": "この試合の開始時刻が番組表によって異なります。",
+            "OTHER_GAME": "この枠は同じ対戦の別の試合かもしれません。",
+            "CONFLICT": "手がかりが矛盾しているため、不明のままです。",
+            "INSUFFICIENT": "番組表の情報が少なく、生中継か再放送か判断できません。"
+        },
+        "REFRESH": "番組表を読み直す",
+        "REMAINING_ONLY": "これから見られる",
+        "RESET_FILTERS": "フィルターをクリア",
+        "SCHEDULE": "この試合のすべての放送",
+        "SEARCH": "チームを検索",
+        "SECTION": {
+            "NOW": "放送中",
+            "LATER": "このあと",
+            "PAST": "放送済み",
+            "NONE": "自分のチャンネルにはありません"
+        },
+        "SHOWINGS": "放送: {{count}} 件",
+        "SHOW_ALL": "未確認も含める ({{count}})",
+        "SPORT": {
+            "SOCCER": "サッカー",
+            "BASKETBALL": "バスケットボール",
+            "HOCKEY": "アイスホッケー",
+            "TENNIS": "テニス",
+            "AMERICAN_FOOTBALL": "アメリカンフットボール",
+            "FUTSAL": "フットサル",
+            "TABLE_TENNIS": "卓球",
+            "BASEBALL": "野球",
+            "HANDBALL": "ハンドボール",
+            "RUGBY": "ラグビー",
+            "WATER_POLO": "水球",
+            "VOLLEYBALL": "バレーボール",
+            "OTHER": "その他の競技"
+        },
+        "STATE": {
+            "LIVE": "生中継",
+            "LIKELY_LIVE": "おそらく生中継",
+            "REPLAY": "再放送",
+            "LIKELY_REPLAY": "おそらく再放送",
+            "UNKNOWN": "不明"
+        },
+        "TRUNCATED": "最初の {{count}} 試合を表示しています。競技またはプレイリストを選んで絞り込んでください。",
+        "UNAVAILABLE": "スポーツにはデスクトップアプリが必要です",
+        "UNAVAILABLE_DESCRIPTION": "試合は、デスクトップアプリが保存している番組表から探します。",
+        "UNNAMED_CHANNEL": "名前のないチャンネル",
+        "VARIANTS": "別の表記",
+        "WATCH": "視聴",
+        "WATCH_CHANNEL": "{{channel}} で視聴",
+        "WATCH_ON": "{{title}} を {{channel}} で視聴",
+        "WIDENED": "これらの試合は 1 つの番組表にしかなく、照合できませんでした。生中継と再放送の表示は確実性が下がります。"
     }
 }

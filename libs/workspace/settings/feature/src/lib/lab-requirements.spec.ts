@@ -5,7 +5,11 @@ import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
-import { CatalogTitleMatchService, SettingsStore } from '@iptvnator/services';
+import {
+    CatalogTitleMatchService,
+    SettingsStore,
+    SportsGuideService,
+} from '@iptvnator/services';
 import {
     ExploreAiringsService,
     ExploreGraphService,
@@ -13,6 +17,7 @@ import {
 import {
     EXPLORE_LAB,
     LAB_DEFINITIONS,
+    SPORTS_LAB,
     type LabDefinition,
 } from '@iptvnator/shared/interfaces';
 import {
@@ -27,12 +32,18 @@ interface Scenario {
     matcher?: boolean;
     airings?: boolean;
     epgUrl?: string[];
-    playlists?: { serverUrl?: string; macAddress?: string }[];
+    playlists?: {
+        serverUrl?: string;
+        macAddress?: string;
+        epgUrls?: string[];
+    }[];
+    sports?: boolean;
+    epgEnabled?: boolean;
     recents?: { contentType: string }[];
 }
 
 // Synthetic sources only.
-function setup(scenario: Scenario = {}) {
+function setup(scenario: Scenario = {}, lab: LabDefinition = EXPLORE_LAB) {
     const tmdb = signal(scenario.tmdb ?? false);
     TestBed.configureTestingModule({
         imports: [LabRequirementsComponent, TranslateModule.forRoot()],
@@ -67,6 +78,13 @@ function setup(scenario: Scenario = {}) {
                 useValue: { epgUrl: signal(scenario.epgUrl ?? []) },
             },
             {
+                provide: SportsGuideService,
+                useValue: {
+                    isAvailable: scenario.sports ?? false,
+                    epgEnabled: signal(scenario.epgEnabled ?? true),
+                },
+            },
+            {
                 provide: UnifiedRecentDataService,
                 useValue: {
                     getRecentItems: jest
@@ -77,7 +95,7 @@ function setup(scenario: Scenario = {}) {
         ],
     });
     const states = TestBed.runInInjectionContext(() =>
-        injectLabRequirements(EXPLORE_LAB)
+        injectLabRequirements(lab)
     );
     const status = () =>
         Object.fromEntries(
@@ -187,5 +205,52 @@ describe('LabRequirementsComponent', () => {
         expect(row('epg')?.getAttribute('data-status')).toBe('unavailable');
         expect(row('epg')?.querySelector('a')).toBeNull();
         expect(fixture.componentInstance.ready()).toBe(2);
+    });
+
+    it('reads the Sports lab as desktop only in the browser', () => {
+        expect(setup({}, SPORTS_LAB).status()).toEqual({
+            'sports-runtime': 'unavailable',
+            'sports-guide': 'unavailable',
+            'sports-channels': 'missing',
+        });
+    });
+
+    it('asks Sports for a guide by URL and a saved channel list', () => {
+        const portal = { macAddress: '00:1A:79:00:00:01' };
+        expect(
+            setup({ sports: true, playlists: [portal] }, SPORTS_LAB).status()
+        ).toEqual({
+            'sports-runtime': 'ok',
+            'sports-guide': 'missing',
+            'sports-channels': 'partial',
+        });
+        TestBed.resetTestingModule();
+        const guide = 'https://epg.example.test/guide.xml';
+        expect(
+            setup(
+                { sports: true, playlists: [{ epgUrls: [guide] }] },
+                SPORTS_LAB
+            ).status()
+        ).toEqual({
+            'sports-runtime': 'ok',
+            'sports-guide': 'ok',
+            'sports-channels': 'ok',
+        });
+        TestBed.resetTestingModule();
+        // A local file path is not a guide Sports can read, and a guide
+        // that is switched off is not read at all.
+        expect(
+            setup(
+                { sports: true, epgUrl: ['/tmp/guide.xml'] },
+                SPORTS_LAB
+            ).status()['sports-guide']
+        ).toBe('missing');
+        TestBed.resetTestingModule();
+        expect(
+            setup(
+                { sports: true, epgUrl: [guide], epgEnabled: false },
+                SPORTS_LAB
+            ).status()['sports-guide']
+        ).toBe('missing');
     });
 });

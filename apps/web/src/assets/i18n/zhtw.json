@@ -1018,8 +1018,17 @@
                 "EPG": "已匯入 XMLTV 節目表",
                 "EPG_HINT": "在設定中加入 EPG 來源並重新整理，即可查看未來 48 小時的播出內容。",
                 "HISTORY": "觀看紀錄",
-                "HISTORY_HINT": "你看過的電影和影集會成為探索起始頁上的起點。"
-            }
+                "HISTORY_HINT": "你看過的電影和影集會成為探索起始頁上的起點。",
+                "SPORTS_RUNTIME": "桌面應用程式",
+                "SPORTS_RUNTIME_HINT": "比賽是在桌面應用程式儲存的節目表中尋找的。",
+                "SPORTS_GUIDE": "透過 URL 新增的 XMLTV 節目表",
+                "SPORTS_GUIDE_HINT": "請開啟節目表，在設定中新增 XMLTV 位址並重新整理。Xtream 和 Stalker 來源內建的節目表暫不讀取。",
+                "SPORTS_CHANNELS": "M3U 或 Xtream 播放清單",
+                "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。"
+            },
+            "SPORTS": "體育",
+            "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
+            "OPEN_SPORTS": "開啟體育"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "已處理本機記錄：{{current}} / {{total}}",
             "RAIL_RADIO": "廣播",
             "MORE_ACTIONS": "更多動作",
-            "RAIL_EXPLORE": "探索"
+            "RAIL_EXPLORE": "探索",
+            "RAIL_SPORTS": "體育"
         },
         "SOURCES": {
             "TITLE": "來源",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "在你的媒體庫中",
             "CHECKING": "正在核對你的媒體庫…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "體育",
+        "LAB": "實驗室",
+        "ALL_PLAYLISTS": "所有播放清單",
+        "ALL_SPORTS": "所有項目",
+        "BACK": "返回清單",
+        "BINDING": {
+            "MANUAL": "手動關聯",
+            "ID": "頻道 ID 相符",
+            "NAME": "只有名稱相符。觀看前請確認。"
+        },
+        "DAY": {
+            "YESTERDAY": "昨天",
+            "TODAY": "今天",
+            "TOMORROW": "明天"
+        },
+        "DISCLAIMER": "標示來自節目表，不會檢查串流本身。",
+        "DISPUTE": "開始時間有疑問",
+        "DISPUTE_DESCRIPTION": "{{channels}} 將這場比賽列在 {{early}} 開始，而其他頻道在 {{confirmed}} 開始。較早的時段可能是其他節目。",
+        "ENDED": "已結束",
+        "EPG_OFF": "節目表已關閉",
+        "EPG_OFF_DESCRIPTION": "體育會讀取已匯入的節目表。請在設定中開啟節目表以查看比賽。",
+        "ERROR": "無法讀取節目表",
+        "ERROR_DESCRIPTION": "尋找比賽時發生問題。請嘗試重新整理。",
+        "FILTER": {
+            "ALL": "全部",
+            "LIVE": "直播",
+            "REPLAY": "重播",
+            "UNKNOWN": "不確定"
+        },
+        "INFERRED_STOP": "節目表沒有結束時間，此為估算。",
+        "MINE_ONLY": "我的頻道",
+        "NOT_IN_PLAYLISTS": "您的播放清單中都沒有這個頻道",
+        "NO_CHANNEL": "不在您的頻道中",
+        "NO_GUIDE": "這一天沒有節目表",
+        "NO_GUIDE_DESCRIPTION": "請在設定中透過 URL 新增 XMLTV 節目表並重新整理。Xtream 和 Stalker 來源內建的節目表暫不讀取。",
+        "NO_MATCHES": "這一天沒有找到比賽",
+        "NO_MATCHES_DESCRIPTION": "節目表中有這一天的節目，但沒有看起來像兩隊對戰的比賽。",
+        "NO_RESULTS": "沒有符合這些篩選條件的內容",
+        "NO_RESULTS_DESCRIPTION": "請嘗試其他隊名，或清除篩選條件。",
+        "ON_NOW": "正在播出",
+        "OPEN_EPG_SETTINGS": "開啟節目表設定",
+        "PLAYLIST": "播放清單",
+        "REASON": {
+            "MARKED_LIVE": "節目表將這次播出標為直播。",
+            "MARKED_REPLAY": "節目表將這次播出標為重播。",
+            "OLDER_DATE": "節目表項目中寫的是更早的日期。",
+            "PARALLEL_LIVE": "另一個頻道同時在直播這場比賽。",
+            "SAME_TIME": "多份獨立的節目表都在同一時間開始這場比賽。",
+            "EARLIER_LIVE": "這是節目表中這場比賽最早的一次播出。",
+            "SHOWN_BEFORE": "這場比賽先前已經播出過。",
+            "CHANNEL_HABIT": "根據該頻道通常安排這類比賽的方式判斷。",
+            "TIME_DISPUTE": "各節目表對這場比賽的開始時間說法不一。",
+            "OTHER_GAME": "這個時段可能是相同對戰的另一場比賽。",
+            "CONFLICT": "線索互相矛盾，因此仍不確定。",
+            "INSUFFICIENT": "節目表資訊太少，無法區分直播和重播。"
+        },
+        "REFRESH": "重新讀取節目表",
+        "REMAINING_ONLY": "還能看",
+        "RESET_FILTERS": "清除篩選",
+        "SCHEDULE": "這場比賽的所有播出",
+        "SEARCH": "尋找球隊",
+        "SECTION": {
+            "NOW": "正在播出",
+            "LATER": "稍後",
+            "PAST": "更早",
+            "NONE": "不在您的頻道中"
+        },
+        "SHOWINGS": "播出 {{count}} 次",
+        "SHOW_ALL": "包含未核對的（{{count}}）",
+        "SPORT": {
+            "SOCCER": "足球",
+            "BASKETBALL": "籃球",
+            "HOCKEY": "冰球",
+            "TENNIS": "網球",
+            "AMERICAN_FOOTBALL": "美式足球",
+            "FUTSAL": "五人制足球",
+            "TABLE_TENNIS": "桌球",
+            "BASEBALL": "棒球",
+            "HANDBALL": "手球",
+            "RUGBY": "英式橄欖球",
+            "WATER_POLO": "水球",
+            "VOLLEYBALL": "排球",
+            "OTHER": "其他項目"
+        },
+        "STATE": {
+            "LIVE": "直播",
+            "LIKELY_LIVE": "可能是直播",
+            "REPLAY": "重播",
+            "LIKELY_REPLAY": "可能是重播",
+            "UNKNOWN": "不確定"
+        },
+        "TRUNCATED": "顯示前 {{count}} 場比賽。請選擇項目或播放清單以縮小範圍。",
+        "UNAVAILABLE": "體育需要桌面應用程式",
+        "UNAVAILABLE_DESCRIPTION": "比賽是在桌面應用程式儲存的節目表中尋找的。",
+        "UNNAMED_CHANNEL": "未命名頻道",
+        "VARIANTS": "其他寫法",
+        "WATCH": "觀看",
+        "WATCH_CHANNEL": "在 {{channel}} 觀看",
+        "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
+        "WIDENED": "只有一份節目表列出這些比賽，無法交叉核對。直播和重播的標示較不確定。"
     }
 }

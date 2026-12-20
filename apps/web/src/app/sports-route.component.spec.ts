@@ -1,0 +1,235 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { provideMockStore } from '@ngrx/store/testing';
+import { TranslateModule } from '@ngx-translate/core';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import {
+    SportsGuideService,
+    type SportsGuideQuery,
+    type SportsGuideResult,
+} from '@iptvnator/services';
+import type { SportsGuideResponse } from '@iptvnator/shared/interfaces';
+import { SportsRouteComponent } from './sports-route.component';
+
+// Synthetic sources and guide data only.
+function answer(
+    overrides: Partial<SportsGuideResponse> = {}
+): SportsGuideResponse {
+    return {
+        rows: 10,
+        guideSources: 1,
+        guideChannels: 2,
+        selection: 'confirmed',
+        confirmedCount: 0,
+        allCount: 0,
+        playlists: [
+            { id: 'm1', type: 'm3u', channels: 5, exact: 1, suggested: 0 },
+            { id: 'x1', type: 'xtream', channels: 9, exact: 1, suggested: 0 },
+            { id: 'empty', type: 'm3u', channels: 0, exact: 0, suggested: 0 },
+        ],
+        stalkerPlaylists: 1,
+        matches: [],
+        totals: { live: 0, replay: 0, unknown: 0, unmatched: 0 },
+        truncated: false,
+        ...overrides,
+    };
+}
+
+function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
+    const offsetMinutes = signal(0);
+    const lockVersion = signal(0);
+    const load = jest
+        .fn<Promise<SportsGuideResult>, [SportsGuideQuery]>()
+        .mockResolvedValue(first);
+    TestBed.configureTestingModule({
+        imports: [SportsRouteComponent, TranslateModule.forRoot()],
+        providers: [
+            provideMockStore({
+                selectors: [
+                    {
+                        selector: selectAllPlaylistsMeta,
+                        value: [
+                            { _id: 'm1', title: 'Home list' },
+                            {
+                                _id: 'x1',
+                                title: 'Portal list',
+                                serverUrl: 'https://portal.example.test',
+                            },
+                            { _id: 'empty', title: 'Empty list' },
+                            { _id: 's1', macAddress: '00:1A:79:00:00:01' },
+                        ],
+                    },
+                ],
+            }),
+            {
+                provide: SportsGuideService,
+                useValue: {
+                    load,
+                    offsetMinutes,
+                    lockVersion,
+                    epgEnabled: signal(true),
+                    labEnabled: signal(true),
+                },
+            },
+            {
+                provide: Router,
+                useValue: { navigate: jest.fn().mockResolvedValue(true) },
+            },
+        ],
+    });
+    const fixture = TestBed.createComponent(SportsRouteComponent);
+    const settle = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await Promise.resolve();
+        fixture.detectChanges();
+    };
+    return {
+        fixture,
+        route: fixture.componentInstance,
+        load,
+        settle,
+        offsetMinutes,
+        lockVersion,
+        navigate: TestBed.inject(Router).navigate as jest.Mock,
+    };
+}
+
+describe('SportsRouteComponent', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('loads today for every list and offers lists that have channels', async () => {
+        const { route, load, settle } = setup();
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+        const query = load.mock.calls[0][0];
+        expect(query).toMatchObject({
+            playlistId: '',
+            selection: 'confirmed',
+            remainingOnly: false,
+            refresh: false,
+            // Stalker portals and Xtream sources have no M3U groups to lock.
+            m3uPlaylistIds: ['m1', 'empty'],
+        });
+        expect(new Date(query.fromMs).getHours()).toBe(0);
+        expect(query.toMs).toBeGreaterThan(query.fromMs);
+        expect(route.state()).toBe('ready');
+        expect(route.playlists()).toEqual([
+            { id: 'm1', name: 'Home list' },
+            { id: 'x1', name: 'Portal list' },
+        ]);
+    });
+
+    it('asks again when the day, list, offset or lock changes', async () => {
+        const { route, load, settle, offsetMinutes, lockVersion } = setup();
+        await settle();
+        route.day.set(1);
+        await settle();
+        route.playlistId.set('x1');
+        await settle();
+        offsetMinutes.set(30);
+        await settle();
+        lockVersion.set(1);
+        await settle();
+        route.reload(true);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(6);
+        expect(load.mock.calls[1][0].fromMs).toBe(load.mock.calls[0][0].toMs);
+        expect(load.mock.calls[2][0].playlistId).toBe('x1');
+        expect(load.mock.calls.map(([query]) => query.refresh)).toEqual([
+            false,
+            false,
+            false,
+            false,
+            false,
+            true,
+        ]);
+    });
+
+    it('drops a late answer to an older request', async () => {
+        const { route, load, settle } = setup();
+        let finishFirst!: (result: SportsGuideResult) => void;
+        load.mockReturnValueOnce(
+            new Promise<SportsGuideResult>((resolve) => (finishFirst = resolve))
+        );
+        await settle();
+        route.day.set(1);
+        await settle();
+        expect(route.guide()?.rows).toBe(10);
+        finishFirst({ status: 'ok', guide: answer({ rows: 999 }) });
+        await settle();
+        expect(route.guide()?.rows).toBe(10);
+    });
+
+    it('maps what the service could not do to a screen state', async () => {
+        for (const [status, state] of [
+            ['off', 'off'],
+            ['unavailable', 'unavailable'],
+            ['failed', 'error'],
+        ] as const) {
+            const { route, settle } = setup({ status });
+            await settle();
+            expect(route.state()).toBe(state);
+            expect(route.guide()).toBeNull();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('lets go of a chosen list that no longer has channels', async () => {
+        const { route, load, settle } = setup();
+        await settle();
+        load.mockResolvedValue({
+            status: 'ok',
+            guide: answer({ playlists: [] }),
+        });
+        route.playlistId.set('m1');
+        await settle();
+        await settle();
+        expect(route.playlistId()).toBe('');
+    });
+
+    it('opens an Xtream channel by its id and an M3U channel by its id', async () => {
+        const { route, settle, navigate } = setup();
+        await settle();
+        route.watch({
+            option: {
+                playlistId: 'x1',
+                name: 'Sample Sport 1',
+                via: 'id',
+                itemId: '101',
+            },
+            title: 'North City - South Town',
+        });
+        route.watch({
+            option: {
+                playlistId: 'm1',
+                name: 'Sample Sport 2',
+                via: 'manual',
+                itemId: 'c2',
+            },
+            title: 'North City - South Town',
+        });
+        // A list the answer does not know cannot be opened.
+        route.watch({
+            option: { playlistId: 'gone', name: '', via: 'id', itemId: '1' },
+            title: '',
+        });
+        expect(navigate).toHaveBeenCalledTimes(2);
+        const [xtream, m3u] = navigate.mock.calls;
+        expect(xtream[0]).toEqual(['/workspace', 'xtreams', 'x1', 'live']);
+        expect(JSON.stringify(xtream[1])).toContain('101');
+        expect(m3u).toEqual([
+            ['/workspace', 'playlists', 'm1', 'all'],
+            { state: { openM3uChannelId: 'c2' } },
+        ]);
+        // No stream address travels with either navigation.
+        expect(JSON.stringify(navigate.mock.calls)).not.toContain('http');
+
+        route.openEpgSettings();
+        expect(navigate).toHaveBeenLastCalledWith([
+            '/workspace/settings',
+            'epg',
+        ]);
+    });
+});

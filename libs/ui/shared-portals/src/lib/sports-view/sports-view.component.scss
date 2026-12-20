@@ -1,0 +1,363 @@
+@use './sports-pill' as *;
+
+// Sports uses the app's own tokens in both themes, like Explore.
+:host {
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+.sports {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--app-content-bg);
+    color: var(--app-body-color);
+}
+
+.sports__bar,
+.sports__filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-2) var(--app-space-3);
+    padding: var(--app-space-3) var(--app-space-6);
+    border-bottom: 1px solid var(--app-separator);
+}
+
+.sports__filters {
+    gap: var(--app-space-2) var(--app-space-5);
+    padding-block: var(--app-space-2);
+}
+
+.sports__title {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: 0;
+    margin-inline-end: var(--app-space-2);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-lg);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sports__lab {
+    padding: var(--app-space-0-5) var(--app-space-2);
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-selection-surface);
+    color: var(--app-selection-color);
+    font-size: var(--app-text-2xs);
+    font-weight: 500;
+    line-height: 1.6;
+}
+
+.sports__days,
+.sports__group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-1);
+}
+
+.sports__date {
+    margin-inline-start: var(--app-space-2);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+    white-space: nowrap;
+}
+
+.sports__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--app-space-1);
+    height: 30px;
+    padding: 0 var(--app-space-3);
+    border: 0;
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-widget-bg);
+    color: var(--app-body-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: 1px;
+    }
+
+    &[aria-pressed='true'] {
+        background: var(--app-selection-surface);
+        color: var(--app-selection-color);
+        font-weight: 600;
+    }
+
+    mat-icon {
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+}
+
+.sports__count {
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.sports__field {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    height: 34px;
+    padding: 0 var(--app-space-3);
+    border: 1px solid var(--app-line-strong);
+    border-radius: var(--app-radius-full, 999px);
+    background: var(--app-widget-bg);
+
+    &:focus-within {
+        border-color: var(--app-focus-ring, var(--app-selection-color));
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: -1px;
+    }
+
+    mat-icon {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        color: var(--app-muted-color);
+        font-size: 18px;
+    }
+
+    input,
+    select {
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--app-body-color);
+        font: inherit;
+        font-size: var(--app-text-sm);
+    }
+
+    input::placeholder {
+        color: var(--app-muted-color);
+        opacity: 1;
+    }
+
+    input::-webkit-search-cancel-button {
+        display: none;
+    }
+
+    option {
+        background: var(--app-content-bg);
+        color: var(--app-body-color);
+    }
+}
+
+.sports__field--select select {
+    max-width: 200px;
+    text-overflow: ellipsis;
+}
+
+.sports__field--search {
+    flex: 1 1 180px;
+    max-width: 300px;
+    margin-inline-start: auto;
+
+    input {
+        flex: 1;
+    }
+}
+
+.sports__loading {
+    display: grid;
+    flex: 1;
+    place-items: center;
+}
+
+.sports__note {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: 0;
+    padding: var(--app-space-2) var(--app-space-6);
+    border-bottom: 1px solid var(--app-separator);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+
+    mat-icon {
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+    }
+}
+
+.sports__body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+    min-height: 0;
+}
+
+.sports__list {
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--app-space-2) var(--app-space-3) var(--app-space-6);
+    border-inline-end: 1px solid var(--app-separator);
+}
+
+.sports__section {
+    display: flex;
+    align-items: baseline;
+    gap: var(--app-space-2);
+    margin: var(--app-space-3) var(--app-space-3) var(--app-space-1);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-weight: 600;
+}
+
+.sports__rows {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sports__row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border-radius: 8px;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+}
+
+.sports__row--selected,
+.sports__row--selected:hover {
+    background: var(--app-selection-surface);
+}
+
+.sports__match {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--app-space-3);
+    min-width: 0;
+    padding: var(--app-space-2) var(--app-space-3);
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: var(--app-focus-ring-width, 2px) solid
+            var(--app-focus-ring, var(--app-selection-color));
+        outline-offset: -2px;
+    }
+}
+
+.sports__when {
+    flex-shrink: 0;
+    // Wide enough for a 12-hour clock; the times stay in one column.
+    min-width: 44px;
+    white-space: nowrap;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.sports__text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sports__name {
+    overflow: hidden;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sports__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1-5);
+    overflow: hidden;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    white-space: nowrap;
+}
+
+.sports__pill {
+    @include sports-pill;
+}
+
+.sports__play {
+    flex-shrink: 0;
+    color: var(--app-selection-color);
+}
+
+.sports__disclaimer {
+    margin: var(--app-space-4) var(--app-space-3) 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    line-height: 1.5;
+}
+
+.sports__detail {
+    min-height: 0;
+}
+
+// One pane at a time on a narrow window.
+@media (max-width: 899px) {
+    .sports__bar,
+    .sports__filters,
+    .sports__note {
+        padding-inline: var(--app-space-4);
+    }
+
+    .sports__body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sports__list {
+        border-inline-end: 0;
+    }
+
+    .sports__detail {
+        display: none;
+    }
+
+    .sports--reading {
+        .sports__list,
+        .sports__filters,
+        .sports__note {
+            display: none;
+        }
+
+        .sports__detail {
+            display: block;
+        }
+    }
+}

@@ -1018,8 +1018,17 @@
                 "EPG": "XMLTV-Programm importiert",
                 "EPG_HINT": "Füge in den Einstellungen EPG-Quellen hinzu und aktualisiere sie, um zu sehen, was in den nächsten 48 Stunden läuft.",
                 "HISTORY": "Wiedergabeverlauf",
-                "HISTORY_HINT": "Gesehene Filme und Serien werden zu Startpunkten auf dem Startbildschirm von Erkunden."
-            }
+                "HISTORY_HINT": "Gesehene Filme und Serien werden zu Startpunkten auf dem Startbildschirm von Erkunden.",
+                "SPORTS_RUNTIME": "Desktop-App",
+                "SPORTS_RUNTIME_HINT": "Spiele werden im TV-Programm gesucht, das die Desktop-App speichert.",
+                "SPORTS_GUIDE": "XMLTV-Programm per URL hinzugefügt",
+                "SPORTS_GUIDE_HINT": "Schalte das TV-Programm ein, füge in den Einstellungen eine XMLTV-Adresse hinzu und aktualisiere sie. Die eingebauten Programme von Xtream- und Stalker-Quellen werden noch nicht gelesen.",
+                "SPORTS_CHANNELS": "Eine M3U- oder Xtream-Playlist",
+                "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet."
+            },
+            "SPORTS": "Sport",
+            "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
+            "OPEN_SPORTS": "Sport öffnen"
         },
         "EXPLORE": {
             "TITLE": "Erkunden",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "Lokale Einträge verarbeitet: {{current}} / {{total}}",
             "RAIL_RADIO": "Live-Radio",
             "MORE_ACTIONS": "Weitere Aktionen",
-            "RAIL_EXPLORE": "Erkunden"
+            "RAIL_EXPLORE": "Erkunden",
+            "RAIL_SPORTS": "Sport"
         },
         "SOURCES": {
             "TITLE": "Quellen",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "In deiner Bibliothek",
             "CHECKING": "Bibliothek wird abgeglichen…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sport",
+        "LAB": "Labor",
+        "ALL_PLAYLISTS": "Alle Playlists",
+        "ALL_SPORTS": "Alle Sportarten",
+        "BACK": "Zurück zur Liste",
+        "BINDING": {
+            "MANUAL": "Manuell zugeordnet",
+            "ID": "Über die Sender-ID zugeordnet",
+            "NAME": "Nur der Name passt. Vor dem Ansehen prüfen."
+        },
+        "DAY": {
+            "YESTERDAY": "Gestern",
+            "TODAY": "Heute",
+            "TOMORROW": "Morgen"
+        },
+        "DISCLAIMER": "Die Kennzeichnungen stammen aus dem TV-Programm. Die Streams selbst werden nicht geprüft.",
+        "DISPUTE": "Anstoßzeit fraglich",
+        "DISPUTE_DESCRIPTION": "{{channels}} führt dieses Spiel ab {{early}}, andere Sender beginnen es um {{confirmed}}. Im früheren Sendeplatz läuft womöglich eine andere Sendung.",
+        "ENDED": "Beendet",
+        "EPG_OFF": "Das TV-Programm ist ausgeschaltet",
+        "EPG_OFF_DESCRIPTION": "Sport liest das importierte TV-Programm. Schalte es in den Einstellungen ein, um Spiele zu sehen.",
+        "ERROR": "TV-Programm konnte nicht gelesen werden",
+        "ERROR_DESCRIPTION": "Bei der Suche nach Spielen ist etwas schiefgelaufen. Versuche es mit Aktualisieren.",
+        "FILTER": {
+            "ALL": "Alle",
+            "LIVE": "Live-Spiele",
+            "REPLAY": "Wiederholungen",
+            "UNKNOWN": "Unklar"
+        },
+        "INFERRED_STOP": "Das TV-Programm nennt kein Ende. Es ist geschätzt.",
+        "MINE_ONLY": "Auf meinen Sendern",
+        "NOT_IN_PLAYLISTS": "Keine deiner Playlists hat diesen Sender",
+        "NO_CHANNEL": "Nicht auf deinen Sendern",
+        "NO_GUIDE": "Kein TV-Programm für diesen Tag",
+        "NO_GUIDE_DESCRIPTION": "Füge in den Einstellungen ein XMLTV-Programm per URL hinzu und aktualisiere es. Die eingebauten Programme von Xtream- und Stalker-Quellen werden noch nicht gelesen.",
+        "NO_MATCHES": "Keine Spiele für diesen Tag gefunden",
+        "NO_MATCHES_DESCRIPTION": "Das TV-Programm hat Sendungen für diesen Tag, aber keine sieht nach einem Spiel zweier Gegner aus.",
+        "NO_RESULTS": "Nichts passt zu diesen Filtern",
+        "NO_RESULTS_DESCRIPTION": "Versuche einen anderen Teamnamen oder setze die Filter zurück.",
+        "ON_NOW": "Läuft jetzt",
+        "OPEN_EPG_SETTINGS": "Programm-Einstellungen öffnen",
+        "PLAYLIST": "Wiedergabeliste",
+        "REASON": {
+            "MARKED_LIVE": "Das TV-Programm kennzeichnet diese Ausstrahlung als live.",
+            "MARKED_REPLAY": "Das TV-Programm kennzeichnet diese Ausstrahlung als Wiederholung.",
+            "OLDER_DATE": "Der Programmeintrag nennt ein früheres Datum.",
+            "PARALLEL_LIVE": "Ein anderer Sender zeigt dieses Spiel zur selben Zeit live.",
+            "SAME_TIME": "Mehrere unabhängige Programme beginnen dieses Spiel zur selben Zeit.",
+            "EARLIER_LIVE": "Das ist die früheste Ausstrahlung des Spiels im TV-Programm.",
+            "SHOWN_BEFORE": "Das Spiel wurde bereits früher gezeigt.",
+            "CHANNEL_HABIT": "Beurteilt danach, wie dieser Sender solche Spiele üblicherweise einplant.",
+            "TIME_DISPUTE": "Die Programme sind sich über den Beginn dieses Spiels uneinig.",
+            "OTHER_GAME": "In diesem Sendeplatz läuft womöglich ein anderes Spiel derselben Gegner.",
+            "CONFLICT": "Die Anzeichen widersprechen sich, daher bleibt es unklar.",
+            "INSUFFICIENT": "Das TV-Programm sagt zu wenig, um live und Wiederholung zu unterscheiden."
+        },
+        "REFRESH": "TV-Programm neu lesen",
+        "REMAINING_ONLY": "Noch zu sehen",
+        "RESET_FILTERS": "Filter zurücksetzen",
+        "SCHEDULE": "Alle Ausstrahlungen dieses Spiels",
+        "SEARCH": "Team suchen",
+        "SECTION": {
+            "NOW": "Läuft jetzt",
+            "LATER": "Später",
+            "PAST": "Früher",
+            "NONE": "Nicht auf deinen Sendern"
+        },
+        "SHOWINGS": "Ausstrahlungen: {{count}}",
+        "SHOW_ALL": "Ungeprüfte einbeziehen ({{count}})",
+        "SPORT": {
+            "SOCCER": "Fußball",
+            "BASKETBALL": "Basketball",
+            "HOCKEY": "Eishockey",
+            "TENNIS": "Tennis",
+            "AMERICAN_FOOTBALL": "American Football",
+            "FUTSAL": "Futsal",
+            "TABLE_TENNIS": "Tischtennis",
+            "BASEBALL": "Baseball",
+            "HANDBALL": "Handball",
+            "RUGBY": "Rugby",
+            "WATER_POLO": "Wasserball",
+            "VOLLEYBALL": "Volleyball",
+            "OTHER": "Andere Sportarten"
+        },
+        "STATE": {
+            "LIVE": "Live-Übertragung",
+            "LIKELY_LIVE": "Wahrscheinlich live",
+            "REPLAY": "Wiederholung",
+            "LIKELY_REPLAY": "Wahrscheinlich Wiederholung",
+            "UNKNOWN": "Unklar"
+        },
+        "TRUNCATED": "Die ersten {{count}} Spiele werden angezeigt. Wähle eine Sportart oder eine Playlist, um die Liste einzugrenzen.",
+        "UNAVAILABLE": "Sport braucht die Desktop-App",
+        "UNAVAILABLE_DESCRIPTION": "Spiele werden im TV-Programm gesucht, das die Desktop-App speichert.",
+        "UNNAMED_CHANNEL": "Sender ohne Namen",
+        "VARIANTS": "Auch geführt als",
+        "WATCH": "Ansehen",
+        "WATCH_CHANNEL": "Auf {{channel}} ansehen",
+        "WATCH_ON": "{{title}} auf {{channel}} ansehen",
+        "WIDENED": "Diese Spiele stehen nur in einem Programm, ein Abgleich war nicht möglich. Die Kennzeichnungen für live und Wiederholung sind weniger sicher."
     }
 }

@@ -1018,8 +1018,17 @@
                 "EPG": "Importált XMLTV-műsorújság",
                 "EPG_HINT": "Adj hozzá EPG-forrásokat a beállításokban, és frissítsd őket, hogy lásd, mi megy adásba a következő 48 órában.",
                 "HISTORY": "Megtekintési előzmények",
-                "HISTORY_HINT": "A megnézett filmek és sorozatok kiindulópontok lesznek a Felfedezés kezdőképernyőjén."
-            }
+                "HISTORY_HINT": "A megnézett filmek és sorozatok kiindulópontok lesznek a Felfedezés kezdőképernyőjén.",
+                "SPORTS_RUNTIME": "Asztali alkalmazás",
+                "SPORTS_RUNTIME_HINT": "A mérkőzéseket az asztali alkalmazás által tárolt műsorújságban keressük.",
+                "SPORTS_GUIDE": "URL-ről hozzáadott XMLTV-műsorújság",
+                "SPORTS_GUIDE_HINT": "Kapcsold be a műsorújságot, adj meg egy XMLTV-címet a Beállításokban, és frissítsd. Az Xtream- és Stalker-források beépített műsorújságait még nem olvassuk.",
+                "SPORTS_CHANNELS": "M3U- vagy Xtream-lejátszási lista",
+                "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk."
+            },
+            "SPORTS": "Sport",
+            "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
+            "OPEN_SPORTS": "Sport megnyitása"
         },
         "EXPLORE": {
             "TITLE": "Felfedezés",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "Feldolgozott helyi bejegyzések: {{current}} / {{total}}",
             "RAIL_RADIO": "Rádió",
             "MORE_ACTIONS": "További műveletek",
-            "RAIL_EXPLORE": "Felfedezés"
+            "RAIL_EXPLORE": "Felfedezés",
+            "RAIL_SPORTS": "Sport"
         },
         "SOURCES": {
             "TITLE": "Források",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "A könyvtáradban",
             "CHECKING": "A könyvtár ellenőrzése…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sport",
+        "LAB": "Labor",
+        "ALL_PLAYLISTS": "Minden lejátszási lista",
+        "ALL_SPORTS": "Minden sportág",
+        "BACK": "Vissza a listához",
+        "BINDING": {
+            "MANUAL": "Kézzel hozzárendelve",
+            "ID": "Egyező csatornaazonosító",
+            "NAME": "Csak a név egyezik. Nézés előtt ellenőrizd."
+        },
+        "DAY": {
+            "YESTERDAY": "Tegnap",
+            "TODAY": "Ma",
+            "TOMORROW": "Holnap"
+        },
+        "DISCLAIMER": "A jelölések a műsorújságból származnak. Magukat az adásokat nem ellenőrizzük.",
+        "DISPUTE": "Kérdéses kezdési idő",
+        "DISPUTE_DESCRIPTION": "{{channels}} ezt a mérkőzést {{early}} időponttól jelzi, míg más csatornák {{confirmed}}-kor kezdik. A korábbi sáv talán másik műsor.",
+        "ENDED": "Véget ért",
+        "EPG_OFF": "A műsorújság ki van kapcsolva",
+        "EPG_OFF_DESCRIPTION": "A Sport az importált műsorújságot olvassa. Kapcsold be a Beállításokban, hogy lásd a mérkőzéseket.",
+        "ERROR": "Nem sikerült beolvasni a műsorújságot",
+        "ERROR_DESCRIPTION": "Hiba történt a mérkőzések keresése közben. Próbáld frissíteni.",
+        "FILTER": {
+            "ALL": "Mind",
+            "LIVE": "Élő",
+            "REPLAY": "Ismétlések",
+            "UNKNOWN": "Bizonytalan"
+        },
+        "INFERRED_STOP": "A műsorújság nem ad meg befejezési időt. Ez becslés.",
+        "MINE_ONLY": "A csatornáimon",
+        "NOT_IN_PLAYLISTS": "Egyik lejátszási listádon sincs ez a csatorna",
+        "NO_CHANNEL": "Nincs a csatornáidon",
+        "NO_GUIDE": "Erre a napra nincs műsorújság",
+        "NO_GUIDE_DESCRIPTION": "Adj hozzá XMLTV-műsorújságot URL-ről a Beállításokban, és frissítsd. Az Xtream- és Stalker-források beépített műsorújságait még nem olvassuk.",
+        "NO_MATCHES": "Erre a napra nem találtunk mérkőzést",
+        "NO_MATCHES_DESCRIPTION": "A műsorújságban vannak műsorok erre a napra, de egyik sem tűnik két fél mérkőzésének.",
+        "NO_RESULTS": "Semmi sem felel meg ezeknek a szűrőknek",
+        "NO_RESULTS_DESCRIPTION": "Próbálj másik csapatnevet, vagy töröld a szűrőket.",
+        "ON_NOW": "Most megy",
+        "OPEN_EPG_SETTINGS": "Műsorújság-beállítások megnyitása",
+        "PLAYLIST": "Lejátszási lista",
+        "REASON": {
+            "MARKED_LIVE": "A műsorújság ezt az adást élőnek jelöli.",
+            "MARKED_REPLAY": "A műsorújság ezt az adást ismétlésnek jelöli.",
+            "OLDER_DATE": "A műsorújság bejegyzése korábbi dátumot említ.",
+            "PARALLEL_LIVE": "Egy másik csatorna ugyanekkor élőben adja ezt a mérkőzést.",
+            "SAME_TIME": "Több független műsorrend ugyanakkor kezdi ezt a mérkőzést.",
+            "EARLIER_LIVE": "Ez a mérkőzés legkorábbi adása a műsorújságban.",
+            "SHOWN_BEFORE": "A mérkőzést korábban már leadták.",
+            "CHANNEL_HABIT": "Aszerint ítélve, ahogy ez a csatorna az ilyen mérkőzéseket szokta műsorra tűzni.",
+            "TIME_DISPUTE": "A műsorrendek nem egyeznek a mérkőzés kezdési idejében.",
+            "OTHER_GAME": "Ebben a sávban talán ugyanezen felek másik mérkőzése megy.",
+            "CONFLICT": "A jelek ellentmondanak egymásnak, ezért bizonytalan marad.",
+            "INSUFFICIENT": "A műsorújság túl keveset mond ahhoz, hogy az élőt megkülönböztessük az ismétléstől."
+        },
+        "REFRESH": "Műsorújság újraolvasása",
+        "REMAINING_ONLY": "Még megnézhető",
+        "RESET_FILTERS": "Szűrők törlése",
+        "SCHEDULE": "A mérkőzés összes adása",
+        "SEARCH": "Csapat keresése",
+        "SECTION": {
+            "NOW": "Most megy",
+            "LATER": "Később",
+            "PAST": "Korábban",
+            "NONE": "Nincs a csatornáidon"
+        },
+        "SHOWINGS": "Adások: {{count}}",
+        "SHOW_ALL": "Ellenőrizetlenek is ({{count}})",
+        "SPORT": {
+            "SOCCER": "Labdarúgás",
+            "BASKETBALL": "Kosárlabda",
+            "HOCKEY": "Jégkorong",
+            "TENNIS": "Tenisz",
+            "AMERICAN_FOOTBALL": "Amerikai futball",
+            "FUTSAL": "Futsal",
+            "TABLE_TENNIS": "Asztalitenisz",
+            "BASEBALL": "Baseball",
+            "HANDBALL": "Kézilabda",
+            "RUGBY": "Rögbi",
+            "WATER_POLO": "Vízilabda",
+            "VOLLEYBALL": "Röplabda",
+            "OTHER": "Egyéb sportágak"
+        },
+        "STATE": {
+            "LIVE": "Élő adás",
+            "LIKELY_LIVE": "Valószínűleg élő",
+            "REPLAY": "Ismétlés",
+            "LIKELY_REPLAY": "Valószínűleg ismétlés",
+            "UNKNOWN": "Bizonytalan"
+        },
+        "TRUNCATED": "Az első {{count}} mérkőzés látható. Válassz sportágat vagy lejátszási listát a szűkítéshez.",
+        "UNAVAILABLE": "A Sporthoz az asztali alkalmazás kell",
+        "UNAVAILABLE_DESCRIPTION": "A mérkőzéseket az asztali alkalmazás által tárolt műsorújságban keressük.",
+        "UNNAMED_CHANNEL": "Névtelen csatorna",
+        "VARIANTS": "Így is szerepel",
+        "WATCH": "Megnézem",
+        "WATCH_CHANNEL": "Megnézem itt: {{channel}}",
+        "WATCH_ON": "{{title}} megnézése itt: {{channel}}",
+        "WIDENED": "Ezek a mérkőzések csak egy műsorrendben szerepelnek, így nem volt mivel összevetni. Az élő és ismétlés jelölések kevésbé biztosak."
     }
 }

@@ -88,6 +88,7 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
+    resolveOpenM3uChannelUrl,
     WorkspaceHeaderContextService,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -932,10 +933,10 @@ export class VideoPlayerComponent
                 typeof state?.openRecentChannelUrl === 'string'
                     ? state.openRecentChannelUrl.trim()
                     : '';
-            const globalSearchTargetUrl =
-                typeof state?.openM3uChannelUrl === 'string'
-                    ? state.openM3uChannelUrl.trim()
-                    : '';
+            const globalSearchTargetUrl = resolveOpenM3uChannelUrl(
+                state,
+                channels
+            );
             const targetUrl = globalSearchTargetUrl || recentTargetUrl;
             const canOpenGlobalSearchTarget =
                 !!globalSearchTargetUrl && currentView === 'all';
@@ -1320,7 +1321,8 @@ export class VideoPlayerComponent
         >;
         if (
             !historyState['openRecentChannelUrl'] &&
-            !historyState['openM3uChannelUrl']
+            !historyState['openM3uChannelUrl'] &&
+            !historyState['openM3uChannelId']
         ) {
             return;
         }
@@ -1329,6 +1331,7 @@ export class VideoPlayerComponent
             const nextState = { ...historyState };
             delete nextState['openRecentChannelUrl'];
             delete nextState['openM3uChannelUrl'];
+            delete nextState['openM3uChannelId'];
             window.history.replaceState(nextState, document.title);
         } catch {
             // no-op

@@ -1018,8 +1018,17 @@
                 "EPG": "Guia XMLTV importado",
                 "EPG_HINT": "Adicione fontes de EPG nas definições e atualize-as para ver o que é emitido nas próximas 48 horas.",
                 "HISTORY": "Histórico de visualização",
-                "HISTORY_HINT": "Os filmes e séries que viu tornam-se pontos de partida no ecrã inicial do Explorar."
-            }
+                "HISTORY_HINT": "Os filmes e séries que viu tornam-se pontos de partida no ecrã inicial do Explorar.",
+                "SPORTS_RUNTIME": "Aplicação para computador",
+                "SPORTS_RUNTIME_HINT": "Os jogos são procurados no guia de TV guardado pela aplicação para computador.",
+                "SPORTS_GUIDE": "Guia XMLTV adicionado por URL",
+                "SPORTS_GUIDE_HINT": "Ative o guia, adicione um endereço XMLTV nas Definições e atualize-o. Os guias integrados das fontes Xtream e Stalker ainda não são lidos.",
+                "SPORTS_CHANNELS": "Uma playlist M3U ou Xtream",
+                "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados."
+            },
+            "SPORTS": "Desporto",
+            "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está em direto, o que é repetição e onde pode ver. Funciona só com o guia, sem serviço desportivo.",
+            "OPEN_SPORTS": "Abrir Desporto"
         },
         "EXPLORE": {
             "TITLE": "Explorar",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "Registos locais processados: {{current}} / {{total}}",
             "RAIL_RADIO": "Rádio",
             "MORE_ACTIONS": "Mais ações",
-            "RAIL_EXPLORE": "Explorar"
+            "RAIL_EXPLORE": "Explorar",
+            "RAIL_SPORTS": "Desporto"
         },
         "SOURCES": {
             "TITLE": "Fontes",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "Na sua biblioteca",
             "CHECKING": "A verificar a sua biblioteca…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Desporto",
+        "LAB": "Laboratório",
+        "ALL_PLAYLISTS": "Todas as playlists",
+        "ALL_SPORTS": "Todos os desportos",
+        "BACK": "Voltar à lista",
+        "BINDING": {
+            "MANUAL": "Associado manualmente",
+            "ID": "ID do canal coincide",
+            "NAME": "Só o nome coincide. Verifique antes de ver."
+        },
+        "DAY": {
+            "YESTERDAY": "Ontem",
+            "TODAY": "Hoje",
+            "TOMORROW": "Amanhã"
+        },
+        "DISCLAIMER": "As indicações vêm do guia de TV. As transmissões em si não são verificadas.",
+        "DISPUTE": "Hora de início em dúvida",
+        "DISPUTE_DESCRIPTION": "{{channels}} anuncia este jogo a partir das {{early}}, enquanto outros canais o começam às {{confirmed}}. O horário anterior pode ser outro programa.",
+        "ENDED": "Terminado",
+        "EPG_OFF": "O guia de TV está desativado",
+        "EPG_OFF_DESCRIPTION": "Desporto lê o guia de TV importado. Ative o guia nas Definições para ver os jogos.",
+        "ERROR": "Não foi possível ler o guia",
+        "ERROR_DESCRIPTION": "Algo correu mal ao procurar jogos. Experimente atualizar.",
+        "FILTER": {
+            "ALL": "Todos",
+            "LIVE": "Em direto",
+            "REPLAY": "Repetições",
+            "UNKNOWN": "Incerto"
+        },
+        "INFERRED_STOP": "O guia não indica a hora de fim. É uma estimativa.",
+        "MINE_ONLY": "Nos meus canais",
+        "NOT_IN_PLAYLISTS": "Nenhuma das suas playlists tem este canal",
+        "NO_CHANNEL": "Não está nos seus canais",
+        "NO_GUIDE": "Sem guia para este dia",
+        "NO_GUIDE_DESCRIPTION": "Adicione um guia XMLTV por URL nas Definições e atualize-o. Os guias integrados das fontes Xtream e Stalker ainda não são lidos.",
+        "NO_MATCHES": "Nenhum jogo encontrado para este dia",
+        "NO_MATCHES_DESCRIPTION": "O guia tem programas para este dia, mas nenhum parece um jogo entre dois adversários.",
+        "NO_RESULTS": "Nada corresponde a estes filtros",
+        "NO_RESULTS_DESCRIPTION": "Experimente outro nome de equipa ou limpe os filtros.",
+        "ON_NOW": "No ar agora",
+        "OPEN_EPG_SETTINGS": "Abrir definições do guia",
+        "PLAYLIST": "Lista de canais",
+        "REASON": {
+            "MARKED_LIVE": "O guia assinala esta emissão como direto.",
+            "MARKED_REPLAY": "O guia assinala esta emissão como repetição.",
+            "OLDER_DATE": "A entrada do guia refere uma data anterior.",
+            "PARALLEL_LIVE": "Outro canal emite este jogo em direto à mesma hora.",
+            "SAME_TIME": "Várias grelhas independentes começam este jogo à mesma hora.",
+            "EARLIER_LIVE": "Esta é a primeira emissão do jogo no guia.",
+            "SHOWN_BEFORE": "O jogo já foi emitido antes.",
+            "CHANNEL_HABIT": "Com base na forma como este canal costuma programar jogos assim.",
+            "TIME_DISPUTE": "As grelhas não coincidem na hora de início deste jogo.",
+            "OTHER_GAME": "Este horário pode ter outro jogo dos mesmos adversários.",
+            "CONFLICT": "Os indícios contradizem-se, por isso continua incerto.",
+            "INSUFFICIENT": "O guia diz pouco para distinguir um direto de uma repetição."
+        },
+        "REFRESH": "Ler o guia de novo",
+        "REMAINING_ONLY": "Ainda por ver",
+        "RESET_FILTERS": "Limpar filtros",
+        "SCHEDULE": "Todas as emissões deste jogo",
+        "SEARCH": "Procurar uma equipa",
+        "SECTION": {
+            "NOW": "No ar agora",
+            "LATER": "Mais tarde",
+            "PAST": "Mais cedo",
+            "NONE": "Não está nos seus canais"
+        },
+        "SHOWINGS": "Emissões: {{count}}",
+        "SHOW_ALL": "Incluir não verificados ({{count}})",
+        "SPORT": {
+            "SOCCER": "Futebol",
+            "BASKETBALL": "Basquetebol",
+            "HOCKEY": "Hóquei no gelo",
+            "TENNIS": "Ténis",
+            "AMERICAN_FOOTBALL": "Futebol americano",
+            "FUTSAL": "Futsal",
+            "TABLE_TENNIS": "Ténis de mesa",
+            "BASEBALL": "Basebol",
+            "HANDBALL": "Andebol",
+            "RUGBY": "Râguebi",
+            "WATER_POLO": "Polo aquático",
+            "VOLLEYBALL": "Voleibol",
+            "OTHER": "Outros desportos"
+        },
+        "STATE": {
+            "LIVE": "Direto",
+            "LIKELY_LIVE": "Provavelmente em direto",
+            "REPLAY": "Repetição",
+            "LIKELY_REPLAY": "Provavelmente repetição",
+            "UNKNOWN": "Incerto"
+        },
+        "TRUNCATED": "A mostrar os primeiros {{count}} jogos. Escolha um desporto ou uma playlist para reduzir a lista.",
+        "UNAVAILABLE": "Desporto precisa da aplicação para computador",
+        "UNAVAILABLE_DESCRIPTION": "Os jogos são procurados no guia de TV guardado pela aplicação para computador.",
+        "UNNAMED_CHANNEL": "Canal sem nome",
+        "VARIANTS": "Também listado como",
+        "WATCH": "Ver",
+        "WATCH_CHANNEL": "Ver em {{channel}}",
+        "WATCH_ON": "Ver {{title}} em {{channel}}",
+        "WIDENED": "Só uma grelha lista estes jogos, por isso nada pôde ser cruzado. As indicações de direto e repetição são menos seguras."
     }
 }

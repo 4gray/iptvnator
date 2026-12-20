@@ -1018,8 +1018,17 @@
                 "EPG": "Guida XMLTV importata",
                 "EPG_HINT": "Aggiungi sorgenti EPG nelle impostazioni e aggiornale per vedere cosa va in onda nelle prossime 48 ore.",
                 "HISTORY": "Cronologia di visione",
-                "HISTORY_HINT": "I film e le serie che hai guardato diventano punti di partenza nella schermata iniziale di Esplora."
-            }
+                "HISTORY_HINT": "I film e le serie che hai guardato diventano punti di partenza nella schermata iniziale di Esplora.",
+                "SPORTS_RUNTIME": "App desktop",
+                "SPORTS_RUNTIME_HINT": "Le partite vengono cercate nella guida TV salvata dall’app desktop.",
+                "SPORTS_GUIDE": "Guida XMLTV aggiunta tramite URL",
+                "SPORTS_GUIDE_HINT": "Attiva la guida, aggiungi un indirizzo XMLTV nelle Impostazioni e aggiornalo. Le guide integrate delle sorgenti Xtream e Stalker non vengono ancora lette.",
+                "SPORTS_CHANNELS": "Una playlist M3U o Xtream",
+                "SPORTS_CHANNELS_HINT": "I canali vengono collegati alla guida tramite il loro ID, così puoi avviare la visione da una partita. I canali Stalker non vengono ancora collegati."
+            },
+            "SPORTS": "Sport",
+            "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
+            "OPEN_SPORTS": "Apri Sport"
         },
         "EXPLORE": {
             "TITLE": "Esplora",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "Record locali elaborati: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio live",
             "MORE_ACTIONS": "Altre azioni",
-            "RAIL_EXPLORE": "Esplora"
+            "RAIL_EXPLORE": "Esplora",
+            "RAIL_SPORTS": "Sport"
         },
         "SOURCES": {
             "TITLE": "Sorgenti",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "Nella tua libreria",
             "CHECKING": "Controllo della libreria…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sport",
+        "LAB": "Laboratorio",
+        "ALL_PLAYLISTS": "Tutte le playlist",
+        "ALL_SPORTS": "Tutti gli sport",
+        "BACK": "Torna all’elenco",
+        "BINDING": {
+            "MANUAL": "Collegato a mano",
+            "ID": "ID del canale corrispondente",
+            "NAME": "Corrisponde solo il nome. Controlla prima di guardare."
+        },
+        "DAY": {
+            "YESTERDAY": "Ieri",
+            "TODAY": "Oggi",
+            "TOMORROW": "Domani"
+        },
+        "DISCLAIMER": "Le etichette provengono dalla guida TV. I flussi non vengono controllati.",
+        "DISPUTE": "Orario di inizio in dubbio",
+        "DISPUTE_DESCRIPTION": "{{channels}} indica questa partita dalle {{early}}, mentre altri canali la iniziano alle {{confirmed}}. La fascia precedente potrebbe essere un altro programma.",
+        "ENDED": "Terminata",
+        "EPG_OFF": "La guida TV è disattivata",
+        "EPG_OFF_DESCRIPTION": "Sport legge la guida TV importata. Attiva la guida nelle Impostazioni per vedere le partite.",
+        "ERROR": "Impossibile leggere la guida",
+        "ERROR_DESCRIPTION": "Qualcosa è andato storto durante la ricerca delle partite. Prova ad aggiornare.",
+        "FILTER": {
+            "ALL": "Tutte",
+            "LIVE": "In diretta",
+            "REPLAY": "Repliche",
+            "UNKNOWN": "Incerto"
+        },
+        "INFERRED_STOP": "La guida non indica l’ora di fine. È stimata.",
+        "MINE_ONLY": "Sui miei canali",
+        "NOT_IN_PLAYLISTS": "Nessuna delle tue playlist ha questo canale",
+        "NO_CHANNEL": "Non sui tuoi canali",
+        "NO_GUIDE": "Nessuna guida per questo giorno",
+        "NO_GUIDE_DESCRIPTION": "Aggiungi una guida XMLTV tramite URL nelle Impostazioni e aggiornala. Le guide integrate delle sorgenti Xtream e Stalker non vengono ancora lette.",
+        "NO_MATCHES": "Nessuna partita trovata per questo giorno",
+        "NO_MATCHES_DESCRIPTION": "La guida ha programmi per questo giorno, ma nessuno sembra una partita tra due avversari.",
+        "NO_RESULTS": "Nessun risultato con questi filtri",
+        "NO_RESULTS_DESCRIPTION": "Prova un altro nome di squadra o azzera i filtri.",
+        "ON_NOW": "In onda ora",
+        "OPEN_EPG_SETTINGS": "Apri le impostazioni della guida",
+        "PLAYLIST": "Elenco canali",
+        "REASON": {
+            "MARKED_LIVE": "La guida indica questa trasmissione come diretta.",
+            "MARKED_REPLAY": "La guida indica questa trasmissione come replica.",
+            "OLDER_DATE": "La voce della guida riporta una data precedente.",
+            "PARALLEL_LIVE": "Un altro canale trasmette questa partita in diretta nello stesso momento.",
+            "SAME_TIME": "Più palinsesti indipendenti iniziano questa partita alla stessa ora.",
+            "EARLIER_LIVE": "È la prima trasmissione della partita nella guida.",
+            "SHOWN_BEFORE": "La partita è già stata trasmessa in precedenza.",
+            "CHANNEL_HABIT": "In base a come questo canale programma di solito partite simili.",
+            "TIME_DISPUTE": "I palinsesti non concordano sull’ora di inizio di questa partita.",
+            "OTHER_GAME": "Questa fascia potrebbe contenere un’altra partita degli stessi avversari.",
+            "CONFLICT": "Gli indizi si contraddicono, quindi resta incerto.",
+            "INSUFFICIENT": "La guida dice troppo poco per distinguere una diretta da una replica."
+        },
+        "REFRESH": "Rileggi la guida",
+        "REMAINING_ONLY": "Ancora da vedere",
+        "RESET_FILTERS": "Azzera i filtri",
+        "SCHEDULE": "Tutte le trasmissioni di questa partita",
+        "SEARCH": "Cerca una squadra",
+        "SECTION": {
+            "NOW": "In onda ora",
+            "LATER": "Più tardi",
+            "PAST": "Prima",
+            "NONE": "Non sui tuoi canali"
+        },
+        "SHOWINGS": "Trasmissioni: {{count}}",
+        "SHOW_ALL": "Includi non verificate ({{count}})",
+        "SPORT": {
+            "SOCCER": "Calcio",
+            "BASKETBALL": "Pallacanestro",
+            "HOCKEY": "Hockey su ghiaccio",
+            "TENNIS": "Tennis",
+            "AMERICAN_FOOTBALL": "Football americano",
+            "FUTSAL": "Calcio a 5",
+            "TABLE_TENNIS": "Tennis tavolo",
+            "BASEBALL": "Baseball",
+            "HANDBALL": "Pallamano",
+            "RUGBY": "Rugby",
+            "WATER_POLO": "Pallanuoto",
+            "VOLLEYBALL": "Pallavolo",
+            "OTHER": "Altri sport"
+        },
+        "STATE": {
+            "LIVE": "Diretta",
+            "LIKELY_LIVE": "Probabilmente in diretta",
+            "REPLAY": "Replica",
+            "LIKELY_REPLAY": "Probabilmente una replica",
+            "UNKNOWN": "Incerto"
+        },
+        "TRUNCATED": "Sono mostrate le prime {{count}} partite. Scegli uno sport o una playlist per restringere l’elenco.",
+        "UNAVAILABLE": "Sport richiede l’app desktop",
+        "UNAVAILABLE_DESCRIPTION": "Le partite vengono cercate nella guida TV salvata dall’app desktop.",
+        "UNNAMED_CHANNEL": "Canale senza nome",
+        "VARIANTS": "Indicata anche come",
+        "WATCH": "Guarda",
+        "WATCH_CHANNEL": "Guarda su {{channel}}",
+        "WATCH_ON": "Guarda {{title}} su {{channel}}",
+        "WIDENED": "Queste partite compaiono in un solo palinsesto, quindi non è stato possibile un confronto. Le etichette diretta e replica sono meno certe."
     }
 }

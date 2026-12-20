@@ -217,6 +217,14 @@ export const routes: Routes = [
                     ),
             },
             {
+                path: 'sports',
+                canActivate: [labRouteGuard('sports')],
+                loadComponent: () =>
+                    import('./sports-route.component').then(
+                        (c) => c.SportsRouteComponent
+                    ),
+            },
+            {
                 path: 'downloads/recording/:recordingId',
                 canActivate: [recordingsCapabilityGuard],
                 loadComponent: () =>

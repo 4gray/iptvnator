@@ -1,0 +1,199 @@
+@let item = match();
+<article class="detail" data-test-id="sports-detail">
+    <header class="detail__head">
+        <button
+            type="button"
+            class="detail__back"
+            [attr.aria-label]="'SPORTS.BACK' | translate"
+            (click)="closed.emit()"
+        >
+            <mat-icon aria-hidden="true">arrow_back</mat-icon>
+            {{ 'SPORTS.BACK' | translate }}
+        </button>
+        <p class="detail__meta">
+            @if (item.watch === 'unmatched') {
+                <span class="pill pill--none">{{
+                    'SPORTS.NO_CHANNEL' | translate
+                }}</span>
+            } @else {
+                <span class="pill" [class]="'pill--' + item.state">{{
+                    'SPORTS.STATE.' + key(item.state) | translate
+                }}</span>
+            }
+            {{ 'SPORTS.SPORT.' + sportKey(item.sport) | translate }}
+        </p>
+        <h2 class="detail__title" data-test-id="sports-detail-title">
+            <bdi>{{ item.title }}</bdi>
+        </h2>
+        @if (row().playable; as playable) {
+            <button
+                mat-flat-button
+                type="button"
+                class="detail__watch"
+                data-test-id="sports-watch"
+                (click)="play(playable.option)"
+            >
+                <mat-icon>play_arrow</mat-icon>
+                {{
+                    'SPORTS.WATCH_CHANNEL'
+                        | translate: { channel: playable.option.name }
+                }}
+            </button>
+        }
+    </header>
+
+    @if (item.evidence; as evidence) {
+        <p class="detail__why" data-test-id="sports-detail-why">
+            <mat-icon aria-hidden="true">info</mat-icon>
+            <span>
+                {{ 'SPORTS.REASON.' + reasonKey(evidence) | translate }}
+                @if (reference(evidence); as ref) {
+                    <bdi class="detail__ref">{{ ref }}</bdi>
+                }
+            </span>
+        </p>
+    }
+
+    @if (item.dispute; as dispute) {
+        <section class="detail__note" data-test-id="sports-dispute">
+            <h3>
+                <mat-icon aria-hidden="true">warning</mat-icon>
+                {{ 'SPORTS.DISPUTE' | translate }}
+            </h3>
+            <p>
+                {{
+                    'SPORTS.DISPUTE_DESCRIPTION'
+                        | translate
+                            : {
+                                  channels: dispute.channels.join(', '),
+                                  early: stamp(dispute.startMs, dispute.atMs),
+                                  confirmed: time(dispute.atMs),
+                              }
+                }}
+            </p>
+        </section>
+    }
+
+    @if (item.variants?.length) {
+        <p class="detail__variants">
+            {{ 'SPORTS.VARIANTS' | translate }}
+            @for (title of item.variants; track title) {
+                <bdi>{{ title }}</bdi>
+            }
+        </p>
+    }
+
+    <h3 class="detail__heading">{{ 'SPORTS.SCHEDULE' | translate }}</h3>
+    <ol class="detail__showings">
+        @for (showing of item.showings; track $index) {
+            <li class="showing" [class.showing--ended]="showing.ended">
+                <p class="showing__head">
+                    <strong
+                        >{{ stamp(showing.startMs) }} –
+                        {{ stamp(showing.stopMs, showing.startMs) }}</strong
+                    >
+                    <span class="pill" [class]="'pill--' + showing.state">{{
+                        'SPORTS.STATE.' + key(showing.state) | translate
+                    }}</span>
+                    @if (showing.ended) {
+                        <span class="showing__ended">{{
+                            'SPORTS.ENDED' | translate
+                        }}</span>
+                    }
+                </p>
+                <ul class="showing__shows">
+                    @for (show of showing.shows; track $index) {
+                        <li class="show" data-test-id="sports-show">
+                            <p class="show__line">
+                                <mat-icon aria-hidden="true">tv</mat-icon>
+                                <bdi class="show__channel">{{
+                                    show.channel ||
+                                        ('SPORTS.UNNAMED_CHANNEL' | translate)
+                                }}</bdi>
+                                <span class="show__time"
+                                    >{{ time(show.startMs) }} –
+                                    {{ time(show.stopMs) }}</span
+                                >
+                                @if (isOnNow(show)) {
+                                    <span class="show__now">{{
+                                        'SPORTS.ON_NOW' | translate
+                                    }}</span>
+                                }
+                            </p>
+                            <p class="show__title">
+                                <bdi>{{ show.title }}</bdi>
+                            </p>
+                            @if (show.evidence; as evidence) {
+                                <p class="show__why">
+                                    <span
+                                        class="pill"
+                                        [class]="'pill--' + evidence.state"
+                                        >{{
+                                            'SPORTS.STATE.' +
+                                                key(evidence.state) | translate
+                                        }}</span
+                                    >
+                                    {{
+                                        'SPORTS.REASON.' + reasonKey(evidence)
+                                            | translate
+                                    }}
+                                    @if (reference(evidence); as ref) {
+                                        <bdi class="detail__ref">{{ ref }}</bdi>
+                                    }
+                                </p>
+                            }
+                            @if (show.inferredStop) {
+                                <p class="show__flag">
+                                    {{ 'SPORTS.INFERRED_STOP' | translate }}
+                                </p>
+                            }
+                            @for (option of options(show); track $index) {
+                                <p
+                                    class="show__binding"
+                                    [class.show__binding--hint]="
+                                        !isExact(option)
+                                    "
+                                >
+                                    <mat-icon aria-hidden="true">{{
+                                        isExact(option) ? 'check' : 'help'
+                                    }}</mat-icon>
+                                    <span class="show__bound">
+                                        <bdi>{{ option.name }}</bdi>
+                                        <span class="show__via">
+                                            {{
+                                                'SPORTS.BINDING.' +
+                                                    key(option.via) | translate
+                                            }}
+                                            @if (playlistName(option)) {
+                                                · {{ playlistName(option) }}
+                                            }
+                                        </span>
+                                    </span>
+                                    @if (canPlay(show, option)) {
+                                        <button
+                                            mat-stroked-button
+                                            type="button"
+                                            class="show__watch"
+                                            data-test-id="sports-watch-show"
+                                            (click)="play(option)"
+                                        >
+                                            <mat-icon>play_arrow</mat-icon>
+                                            {{ 'SPORTS.WATCH' | translate }}
+                                        </button>
+                                    }
+                                </p>
+                            } @empty {
+                                <p class="show__binding show__binding--none">
+                                    <mat-icon aria-hidden="true"
+                                        >block</mat-icon
+                                    >
+                                    {{ 'SPORTS.NOT_IN_PLAYLISTS' | translate }}
+                                </p>
+                            }
+                        </li>
+                    }
+                </ul>
+            </li>
+        }
+    </ol>
+</article>

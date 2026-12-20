@@ -1,0 +1,416 @@
+<div
+    class="sports"
+    data-test-id="sports-view"
+    [class.sports--reading]="reading()"
+>
+    <header class="sports__bar">
+        <h1 class="sports__title">
+            {{ 'SPORTS.TITLE' | translate }}
+            <span class="sports__lab">{{ 'SPORTS.LAB' | translate }}</span>
+        </h1>
+        @if (state() === 'ready' || state() === 'loading') {
+            <div
+                class="sports__days"
+                role="group"
+                [attr.aria-label]="dayLabel()"
+            >
+                @for (offset of days; track offset) {
+                    <button
+                        type="button"
+                        class="sports__chip"
+                        [attr.data-test-id]="'sports-day-' + offset"
+                        [attr.aria-pressed]="day() === offset"
+                        (click)="dayChanged.emit(offset)"
+                    >
+                        {{ 'SPORTS.DAY.' + dayKey(offset) | translate }}
+                    </button>
+                }
+                <span class="sports__date">{{ dayLabel() }}</span>
+            </div>
+            <label class="sports__field sports__field--select">
+                <mat-icon aria-hidden="true">playlist_play</mat-icon>
+                <select
+                    #list
+                    data-test-id="sports-playlist"
+                    [attr.aria-label]="'SPORTS.PLAYLIST' | translate"
+                    [value]="playlistId()"
+                    (change)="playlistChanged.emit(list.value)"
+                >
+                    <option value="" [selected]="!playlistId()">
+                        {{ 'SPORTS.ALL_PLAYLISTS' | translate }}
+                    </option>
+                    @for (item of playlists(); track item.id) {
+                        <option
+                            [value]="item.id"
+                            [selected]="item.id === playlistId()"
+                        >
+                            {{ item.name }}
+                        </option>
+                    }
+                </select>
+            </label>
+            <label class="sports__field sports__field--search">
+                <mat-icon aria-hidden="true">search</mat-icon>
+                <input
+                    #field
+                    type="search"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-test-id="sports-search"
+                    [attr.aria-label]="'SPORTS.SEARCH' | translate"
+                    [placeholder]="'SPORTS.SEARCH' | translate"
+                    [value]="query()"
+                    (input)="query.set(field.value)"
+                />
+            </label>
+            <button
+                mat-icon-button
+                type="button"
+                class="sports__refresh"
+                data-test-id="sports-refresh"
+                [matTooltip]="'SPORTS.REFRESH' | translate"
+                [attr.aria-label]="'SPORTS.REFRESH' | translate"
+                [disabled]="state() === 'loading' || refreshing()"
+                (click)="refresh.emit()"
+            >
+                @if (refreshing()) {
+                    <mat-spinner diameter="16" />
+                } @else {
+                    <mat-icon>refresh</mat-icon>
+                }
+            </button>
+        }
+    </header>
+
+    @switch (state()) {
+        @case ('loading') {
+            <div class="sports__loading" data-test-id="sports-loading">
+                <mat-spinner diameter="40" />
+            </div>
+        }
+        @case ('unavailable') {
+            <app-state-view
+                icon="scoreboard"
+                [heading]="'SPORTS.UNAVAILABLE' | translate"
+                [description]="'SPORTS.UNAVAILABLE_DESCRIPTION' | translate"
+            />
+        }
+        @case ('off') {
+            <app-state-view
+                icon="scoreboard"
+                data-test-id="sports-epg-off"
+                [heading]="'SPORTS.EPG_OFF' | translate"
+                [description]="'SPORTS.EPG_OFF_DESCRIPTION' | translate"
+                [actionLabel]="'SPORTS.OPEN_EPG_SETTINGS' | translate"
+                (action)="settingsRequested.emit()"
+            />
+        }
+        @case ('error') {
+            <app-state-view
+                variant="error"
+                [retryable]="true"
+                [heading]="'SPORTS.ERROR' | translate"
+                [description]="'SPORTS.ERROR_DESCRIPTION' | translate"
+                (retry)="refresh.emit()"
+            />
+        }
+        @case ('ready') {
+            @let data = guide();
+            @if (!data?.rows) {
+                <app-state-view
+                    icon="event_busy"
+                    data-test-id="sports-no-guide"
+                    [heading]="'SPORTS.NO_GUIDE' | translate"
+                    [description]="'SPORTS.NO_GUIDE_DESCRIPTION' | translate"
+                    [actionLabel]="'SPORTS.OPEN_EPG_SETTINGS' | translate"
+                    (action)="settingsRequested.emit()"
+                />
+            } @else if (!data?.matches?.length && !remainingOnly()) {
+                <app-state-view
+                    icon="scoreboard"
+                    data-test-id="sports-no-matches"
+                    [heading]="'SPORTS.NO_MATCHES' | translate"
+                    [description]="'SPORTS.NO_MATCHES_DESCRIPTION' | translate"
+                />
+            } @else {
+                <div class="sports__filters">
+                    <div class="sports__group" role="group">
+                        @for (item of categories; track item) {
+                            <button
+                                type="button"
+                                class="sports__chip"
+                                [attr.data-test-id]="'sports-filter-' + item"
+                                [attr.aria-pressed]="category() === item"
+                                (click)="category.set(item)"
+                            >
+                                {{ 'SPORTS.FILTER.' + key(item) | translate }}
+                                <span class="sports__count">{{
+                                    countOf(item)
+                                }}</span>
+                            </button>
+                        }
+                    </div>
+                    <div class="sports__group" role="group">
+                        @if (hasPlaylists()) {
+                            <button
+                                type="button"
+                                class="sports__chip"
+                                data-test-id="sports-mine-only"
+                                [attr.aria-pressed]="mineOnly()"
+                                (click)="mineOnly.set(!mineOnly())"
+                            >
+                                <mat-icon aria-hidden="true">tv</mat-icon>
+                                {{ 'SPORTS.MINE_ONLY' | translate }}
+                            </button>
+                        }
+                        <button
+                            type="button"
+                            class="sports__chip"
+                            data-test-id="sports-remaining-only"
+                            [attr.aria-pressed]="remainingOnly()"
+                            (click)="remainingChanged.emit(!remainingOnly())"
+                        >
+                            <mat-icon aria-hidden="true">schedule</mat-icon>
+                            {{ 'SPORTS.REMAINING_ONLY' | translate }}
+                        </button>
+                        @if (
+                            data &&
+                            data.confirmedCount > 0 &&
+                            data.allCount > data.confirmedCount
+                        ) {
+                            <button
+                                type="button"
+                                class="sports__chip"
+                                data-test-id="sports-selection"
+                                [attr.aria-pressed]="selection() === 'all'"
+                                [matTooltip]="'SPORTS.WIDENED' | translate"
+                                (click)="
+                                    selectionChanged.emit(
+                                        selection() === 'all'
+                                            ? 'confirmed'
+                                            : 'all'
+                                    )
+                                "
+                            >
+                                {{
+                                    'SPORTS.SHOW_ALL'
+                                        | translate
+                                            : {
+                                                  count:
+                                                      data.allCount -
+                                                      data.confirmedCount,
+                                              }
+                                }}
+                            </button>
+                        }
+                    </div>
+                    @if (sports().length > 1) {
+                        <div class="sports__group" role="group">
+                            <button
+                                type="button"
+                                class="sports__chip"
+                                [attr.aria-pressed]="!sport()"
+                                (click)="sport.set('')"
+                            >
+                                {{ 'SPORTS.ALL_SPORTS' | translate }}
+                            </button>
+                            @for (item of sports(); track item.sport) {
+                                <button
+                                    type="button"
+                                    class="sports__chip"
+                                    [attr.data-test-id]="
+                                        'sports-sport-' + item.sport
+                                    "
+                                    [attr.aria-pressed]="sport() === item.sport"
+                                    (click)="sport.set(item.sport)"
+                                >
+                                    {{
+                                        'SPORTS.SPORT.' + sportKey(item.sport)
+                                            | translate
+                                    }}
+                                    <span class="sports__count">{{
+                                        item.count
+                                    }}</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (data?.selection === 'all' && !data?.confirmedCount) {
+                    <p class="sports__note" data-test-id="sports-widened">
+                        <mat-icon aria-hidden="true">info</mat-icon>
+                        {{ 'SPORTS.WIDENED' | translate }}
+                    </p>
+                }
+                @if (data?.truncated) {
+                    <p class="sports__note">
+                        <mat-icon aria-hidden="true">info</mat-icon>
+                        {{
+                            'SPORTS.TRUNCATED'
+                                | translate: { count: data?.matches?.length }
+                        }}
+                    </p>
+                }
+
+                @if (!sections().length) {
+                    <app-state-view
+                        variant="no-results"
+                        data-test-id="sports-no-results"
+                        [heading]="'SPORTS.NO_RESULTS' | translate"
+                        [description]="
+                            'SPORTS.NO_RESULTS_DESCRIPTION' | translate
+                        "
+                        [actionLabel]="
+                            filtered()
+                                ? ('SPORTS.RESET_FILTERS' | translate)
+                                : null
+                        "
+                        (action)="resetFilters()"
+                    />
+                } @else {
+                    <div class="sports__body">
+                        <div class="sports__list" data-test-id="sports-list">
+                            @for (section of sections(); track section.timing) {
+                                <h2 class="sports__section">
+                                    {{
+                                        'SPORTS.SECTION.' + key(section.timing)
+                                            | translate
+                                    }}
+                                    <span class="sports__count">{{
+                                        section.rows.length
+                                    }}</span>
+                                </h2>
+                                <ul class="sports__rows">
+                                    @for (
+                                        row of section.rows;
+                                        track row.match.id
+                                    ) {
+                                        <li
+                                            class="sports__row"
+                                            [class.sports__row--selected]="
+                                                selected()?.match?.id ===
+                                                row.match.id
+                                            "
+                                        >
+                                            <button
+                                                type="button"
+                                                class="sports__match"
+                                                data-test-id="sports-match"
+                                                [attr.aria-current]="
+                                                    selected()?.match?.id ===
+                                                    row.match.id
+                                                "
+                                                (click)="select(row.match)"
+                                            >
+                                                <span class="sports__when">{{
+                                                    time(row.match.startMs)
+                                                }}</span>
+                                                <span class="sports__text">
+                                                    <bdi class="sports__name">{{
+                                                        row.match.title
+                                                    }}</bdi>
+                                                    <span class="sports__meta">
+                                                        @if (
+                                                            row.match.watch ===
+                                                            'unmatched'
+                                                        ) {
+                                                            <span
+                                                                class="sports__pill sports__pill--none"
+                                                                >{{
+                                                                    'SPORTS.NO_CHANNEL'
+                                                                        | translate
+                                                                }}</span
+                                                            >
+                                                        } @else {
+                                                            <span
+                                                                class="sports__pill"
+                                                                [class]="
+                                                                    'sports__pill--' +
+                                                                    row.match
+                                                                        .state
+                                                                "
+                                                                >{{
+                                                                    'SPORTS.STATE.' +
+                                                                        key(
+                                                                            row
+                                                                                .match
+                                                                                .state
+                                                                        )
+                                                                        | translate
+                                                                }}</span
+                                                            >
+                                                        }
+                                                        {{
+                                                            'SPORTS.SPORT.' +
+                                                                sportKey(
+                                                                    row.match
+                                                                        .sport
+                                                                ) | translate
+                                                        }}
+                                                        ·
+                                                        {{
+                                                            'SPORTS.SHOWINGS'
+                                                                | translate
+                                                                    : {
+                                                                          count: row
+                                                                              .match
+                                                                              .showings
+                                                                              .length,
+                                                                      }
+                                                        }}
+                                                    </span>
+                                                </span>
+                                            </button>
+                                            @if (row.playable) {
+                                                <button
+                                                    mat-icon-button
+                                                    type="button"
+                                                    class="sports__play"
+                                                    data-test-id="sports-watch-row"
+                                                    [attr.aria-label]="
+                                                        'SPORTS.WATCH_ON'
+                                                            | translate
+                                                                : {
+                                                                      title: row
+                                                                          .match
+                                                                          .title,
+                                                                      channel:
+                                                                          row
+                                                                              .playable
+                                                                              .option
+                                                                              .name,
+                                                                  }
+                                                    "
+                                                    (click)="play(row)"
+                                                >
+                                                    <mat-icon
+                                                        >play_circle</mat-icon
+                                                    >
+                                                </button>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                            <p class="sports__disclaimer">
+                                {{ 'SPORTS.DISCLAIMER' | translate }}
+                            </p>
+                        </div>
+                        @if (selected(); as row) {
+                            <app-sports-match-detail
+                                class="sports__detail"
+                                [row]="row"
+                                [playlistId]="playlistId()"
+                                [playlists]="playlists()"
+                                [nowMs]="nowMs()"
+                                (watch)="watch.emit($event)"
+                                (closed)="reading.set(false)"
+                            />
+                        }
+                    </div>
+                }
+            }
+        }
+    }
+</div>

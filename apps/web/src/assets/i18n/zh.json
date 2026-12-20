@@ -1018,8 +1018,17 @@
                 "EPG": "已导入 XMLTV 节目单",
                 "EPG_HINT": "在设置中添加 EPG 源并刷新，即可查看未来 48 小时的播出内容。",
                 "HISTORY": "观看历史",
-                "HISTORY_HINT": "你看过的电影和剧集会成为探索起始页上的起点。"
-            }
+                "HISTORY_HINT": "你看过的电影和剧集会成为探索起始页上的起点。",
+                "SPORTS_RUNTIME": "桌面应用",
+                "SPORTS_RUNTIME_HINT": "比赛是在桌面应用保存的节目单中查找的。",
+                "SPORTS_GUIDE": "通过 URL 添加的 XMLTV 节目单",
+                "SPORTS_GUIDE_HINT": "请开启节目单，在设置中添加 XMLTV 地址并刷新。Xtream 和 Stalker 源内置的节目单暂不读取。",
+                "SPORTS_CHANNELS": "M3U 或 Xtream 播放列表",
+                "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。"
+            },
+            "SPORTS": "体育",
+            "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
+            "OPEN_SPORTS": "打开体育"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "已处理本地记录：{{current}} / {{total}}",
             "RAIL_RADIO": "电台",
             "MORE_ACTIONS": "更多操作",
-            "RAIL_EXPLORE": "探索"
+            "RAIL_EXPLORE": "探索",
+            "RAIL_SPORTS": "体育"
         },
         "SOURCES": {
             "TITLE": "源",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "在你的媒体库中",
             "CHECKING": "正在核对你的媒体库…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "体育",
+        "LAB": "实验室",
+        "ALL_PLAYLISTS": "所有播放列表",
+        "ALL_SPORTS": "所有项目",
+        "BACK": "返回列表",
+        "BINDING": {
+            "MANUAL": "手动关联",
+            "ID": "频道 ID 匹配",
+            "NAME": "仅名称匹配。观看前请确认。"
+        },
+        "DAY": {
+            "YESTERDAY": "昨天",
+            "TODAY": "今天",
+            "TOMORROW": "明天"
+        },
+        "DISCLAIMER": "标注来自节目单，不会检查直播流本身。",
+        "DISPUTE": "开始时间存疑",
+        "DISPUTE_DESCRIPTION": "{{channels}} 将这场比赛列在 {{early}} 开始，而其他频道在 {{confirmed}} 开始。较早的时段可能是其他节目。",
+        "ENDED": "已结束",
+        "EPG_OFF": "节目单已关闭",
+        "EPG_OFF_DESCRIPTION": "体育读取已导入的节目单。请在设置中开启节目单以查看比赛。",
+        "ERROR": "无法读取节目单",
+        "ERROR_DESCRIPTION": "查找比赛时出了问题。请尝试刷新。",
+        "FILTER": {
+            "ALL": "全部",
+            "LIVE": "直播",
+            "REPLAY": "重播",
+            "UNKNOWN": "不确定"
+        },
+        "INFERRED_STOP": "节目单没有结束时间，此为估算。",
+        "MINE_ONLY": "我的频道",
+        "NOT_IN_PLAYLISTS": "您的播放列表中都没有这个频道",
+        "NO_CHANNEL": "不在您的频道中",
+        "NO_GUIDE": "这一天没有节目单",
+        "NO_GUIDE_DESCRIPTION": "请在设置中通过 URL 添加 XMLTV 节目单并刷新。Xtream 和 Stalker 源内置的节目单暂不读取。",
+        "NO_MATCHES": "这一天没有找到比赛",
+        "NO_MATCHES_DESCRIPTION": "节目单中有这一天的节目，但没有看起来像两队对阵的比赛。",
+        "NO_RESULTS": "没有符合这些筛选条件的内容",
+        "NO_RESULTS_DESCRIPTION": "请尝试其他队名，或清除筛选条件。",
+        "ON_NOW": "正在播出",
+        "OPEN_EPG_SETTINGS": "打开节目单设置",
+        "PLAYLIST": "播放列表",
+        "REASON": {
+            "MARKED_LIVE": "节目单将这次播出标为直播。",
+            "MARKED_REPLAY": "节目单将这次播出标为重播。",
+            "OLDER_DATE": "节目单条目中写的是更早的日期。",
+            "PARALLEL_LIVE": "另一个频道同时在直播这场比赛。",
+            "SAME_TIME": "多份独立的节目单都在同一时间开始这场比赛。",
+            "EARLIER_LIVE": "这是节目单中这场比赛最早的一次播出。",
+            "SHOWN_BEFORE": "这场比赛此前已经播出过。",
+            "CHANNEL_HABIT": "根据该频道通常安排此类比赛的方式判断。",
+            "TIME_DISPUTE": "各节目单对这场比赛的开始时间说法不一。",
+            "OTHER_GAME": "这个时段可能是同样对阵的另一场比赛。",
+            "CONFLICT": "线索相互矛盾，因此仍不确定。",
+            "INSUFFICIENT": "节目单信息太少，无法区分直播和重播。"
+        },
+        "REFRESH": "重新读取节目单",
+        "REMAINING_ONLY": "还能看",
+        "RESET_FILTERS": "清除筛选",
+        "SCHEDULE": "这场比赛的所有播出",
+        "SEARCH": "查找球队",
+        "SECTION": {
+            "NOW": "正在播出",
+            "LATER": "稍后",
+            "PAST": "更早",
+            "NONE": "不在您的频道中"
+        },
+        "SHOWINGS": "播出 {{count}} 次",
+        "SHOW_ALL": "包含未核对的（{{count}}）",
+        "SPORT": {
+            "SOCCER": "足球",
+            "BASKETBALL": "篮球",
+            "HOCKEY": "冰球",
+            "TENNIS": "网球",
+            "AMERICAN_FOOTBALL": "美式橄榄球",
+            "FUTSAL": "五人制足球",
+            "TABLE_TENNIS": "乒乓球",
+            "BASEBALL": "棒球",
+            "HANDBALL": "手球",
+            "RUGBY": "英式橄榄球",
+            "WATER_POLO": "水球",
+            "VOLLEYBALL": "排球",
+            "OTHER": "其他项目"
+        },
+        "STATE": {
+            "LIVE": "直播",
+            "LIKELY_LIVE": "可能是直播",
+            "REPLAY": "重播",
+            "LIKELY_REPLAY": "可能是重播",
+            "UNKNOWN": "不确定"
+        },
+        "TRUNCATED": "显示前 {{count}} 场比赛。请选择项目或播放列表以缩小范围。",
+        "UNAVAILABLE": "体育需要桌面应用",
+        "UNAVAILABLE_DESCRIPTION": "比赛是在桌面应用保存的节目单中查找的。",
+        "UNNAMED_CHANNEL": "未命名频道",
+        "VARIANTS": "其他写法",
+        "WATCH": "观看",
+        "WATCH_CHANNEL": "在 {{channel}} 观看",
+        "WATCH_ON": "在 {{channel}} 观看 {{title}}",
+        "WIDENED": "只有一份节目单列出了这些比赛，无法交叉核对。直播和重播的标注不太确定。"
     }
 }

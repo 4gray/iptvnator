@@ -13,6 +13,45 @@ import {
 export const OPEN_M3U_CHANNEL_URL_STATE_KEY = 'openM3uChannelUrl';
 
 /**
+ * History-state key the M3U player consumes on arrival to select the channel
+ * with this id (`Channel.id` of the saved playlist document). For callers
+ * that know the channel but must not hold its stream address, such as the
+ * Sports lab, whose answers come from the read-only EPG worker.
+ */
+export const OPEN_M3U_CHANNEL_ID_STATE_KEY = 'openM3uChannelId';
+
+/** Lands on an M3U playlist's `all` view with the channel selected. */
+export function buildM3uChannelNavigationTarget(
+    playlistId: string,
+    channelId: string
+): WorkspaceNavigationTarget | null {
+    const playlist = (playlistId ?? '').trim();
+    const channel = (channelId ?? '').trim();
+    if (!playlist || !channel) return null;
+    return {
+        link: ['/workspace', 'playlists', playlist, 'all'],
+        state: { [OPEN_M3U_CHANNEL_ID_STATE_KEY]: channel },
+    };
+}
+
+/**
+ * The stream URL an arrival asks the M3U player to open: the URL handed over
+ * directly, else the URL of the channel named by id. Empty when neither
+ * names a channel of this playlist.
+ */
+export function resolveOpenM3uChannelUrl(
+    state: unknown,
+    channels: readonly { id?: string; url?: string }[]
+): string {
+    const record = (state ?? {}) as Record<string, unknown>;
+    const url = record[OPEN_M3U_CHANNEL_URL_STATE_KEY];
+    if (typeof url === 'string' && url.trim()) return url.trim();
+    const id = record[OPEN_M3U_CHANNEL_ID_STATE_KEY];
+    if (typeof id !== 'string' || !id.trim()) return '';
+    return channels.find((channel) => channel.id === id.trim())?.url ?? '';
+}
+
+/**
  * The fields a live collection row needs to be located inside its owning
  * playlist. Both `UnifiedCollectionItem` and `UnifiedFavoriteChannel` satisfy
  * it, so the EPG-panel chip (resolved from the active item) and the row

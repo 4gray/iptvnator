@@ -1,9 +1,10 @@
-# Labs and the Explore lab
+# Labs, the Explore lab and the Sports lab
 
 Settings → Labs holds experimental features. Each one is off until the user
 switches it on, applies at once (no save bar), stays on the device, and may
 change or go away. This document is the contract for the Labs framework, the
-steps for adding a lab, and the description of the first lab, Explore.
+steps for adding a lab, and the description of the labs that exist:
+Explore and Sports.
 
 ## How Labs works
 
@@ -51,7 +52,8 @@ can). `<app-lab-requirements [lab]="lab">` renders the checklist with a
 "Set up" link for `missing` and `partial` rows. The Labs card and the lab's
 options page both show it.
 
-Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`.
+Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
+(Explore) and `sports-runtime`, `sports-guide`, `sports-channels` (Sports).
 
 ## Adding a lab
 
@@ -163,3 +165,81 @@ second pass, so the map is usable before the long list is checked.
 - The PWA has no catalog matcher and no programme store: it shows the map,
   search and history-based matches only.
 - Search uses TMDB's first result page and is not cached.
+
+## The Sports lab
+
+Sports (`/workspace/sports`) finds games in the imported XMLTV guide and
+groups their showings across channels. It works from the guide alone: no
+sports API, no list of leagues or teams in the code.
+
+- **Screen.** Yesterday, today or tomorrow; a playlist; a team search;
+  filters for live, replays, unclear and "On my channels"; "Still to
+  watch"; sport chips built from what the day contains. The list is split
+  into on now, later, earlier and not on the user's channels.
+- **Match card.** Every showing with its channel, time and the guide's own
+  title, the verdict for each (`live`, `likelyLive`, `replay`,
+  `likelyReplay`, `unknown`) with the reason, the channel binding, and
+  Watch for a show that is on now on an exactly bound channel.
+- **Verdicts.** A "probably" verdict never becomes a confirmed live. A
+  match stays unclear when the guide says too little or the signs
+  contradict each other. A listing that starts earlier than the
+  corroborated start is shown as a note on the match and adds no channel
+  to start.
+- **Selection.** By default only games that at least two independent
+  schedules list are shown. "Include unchecked" adds the rest; when
+  nothing is confirmed the answer is widened by itself and says so.
+
+### Data flow
+
+1. `SportsRouteComponent` (`apps/web/src/app/sports-route.component.ts`)
+   owns the day, playlist and selection. Any of them, the EPG offset, the
+   parental lock state and the EPG switch reload the request; a late
+   answer to an older request is dropped.
+2. `SportsGuideService` (`libs/services/src/lib/sports/`) reads nothing
+   while the lab or the EPG is off. It asks in the provider's clock
+   (`- offset`) and shifts every instant of the answer once (`+ offset`),
+   so the screen compares programme times with the wall clock.
+3. `EPG_DB_FIND_SPORTS_GUIDE`
+   (`apps/electron-backend/src/app/events/database/sports-guide.events.ts`)
+   validates the request and adds the parental-lock state of the main
+   process.
+4. `DB_FIND_SPORTS_GUIDE` runs on the read-only EPG search worker
+   (`database/operations/sports-guide.operations.ts`). One scan per window
+   and catalog scope is cached for five minutes and keyed by the newest
+   programme row, so a guide refresh invalidates it; Refresh bypasses it.
+5. The engine is `database/operations/sports/`: `scan` (programmes to
+   two-sided games), `match` and `team-names` (sides, sport, qualifiers),
+   `broadcast` and the `replay-*`, `live-profile`, `schedule-signals`,
+   `time-conflicts` passes (verdicts), `fixtures` and `cards` (showings to
+   one match), `catalog` and `coverage` (channels of the user's
+   playlists), `guide-view` (the DTO in
+   `libs/shared/interfaces/src/lib/sports-guide.interface.ts`).
+
+### Rules that must hold
+
+- No source address, credential, SQL text or playlist document leaves the
+  worker. A channel is named by playlist id and item id (`xtream_id`, or
+  the M3U channel `id`); the M3U player resolves the id to a stream itself
+  (`openM3uChannelId`, see
+  [detail navigation](portal-detail-navigation.md)).
+- A channel is offered for watching only when it is bound exactly: by
+  `tvg-id` / `epg_channel_id`, or by the user's manual EPG mapping. A name
+  match is shown as a hint and never starts playback.
+- Channels in locked Xtream categories and locked M3U groups are left out
+  while the parental lock is active; while the lock withholds everything
+  no channel list is read at all.
+- Only programmes from guides imported by URL are scanned. The guides
+  built into Xtream and Stalker sources are not requested, and Stalker
+  portals have no saved channel list to bind.
+- Fixtures, docs and screenshots use synthetic guides only. Counts measured
+  on one real guide are not an accuracy claim and do not belong in the
+  repository.
+
+### Limits
+
+- Desktop app only: the PWA has no programme database.
+- Two-sided games of twelve sports. Races, tournaments without a pairing
+  and studio shows are not listed.
+- A past show can only be told apart from a replay as far as the guide
+  goes back (about a week of context).
+- Stream availability is not checked; the labels describe the guide.

@@ -1,0 +1,211 @@
+import {
+    buildM3uContent,
+    channelItemByTitle,
+    closeElectronApp,
+    createMutableTextServer,
+    expect,
+    importM3uPlaylistFromUrl,
+    launchElectronApp,
+    openSettings,
+    openSettingsSection,
+    setSwitch,
+    test,
+    waitForM3uCatalog,
+} from './electron-test-fixtures';
+
+// Synthetic channels, teams and programmes only.
+const MINUTE = 60_000;
+const GAME = 'North City - South Town';
+const LATER_GAME = 'Harbour United - Ridge Rovers';
+// The screen joins the two sides with a dash of its own.
+const SHOWN = /North City . South Town/;
+const SHOWN_LATER = /Harbour United . Ridge Rovers/;
+
+function xmltvTime(ms: number): string {
+    return (
+        new Date(ms).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000'
+    );
+}
+
+interface Listing {
+    channel: string;
+    start: number;
+    stop: number;
+    title: string;
+}
+
+function xmltv(channels: [id: string, name: string][], listings: Listing[]) {
+    const heads = channels.map(
+        ([id, name]) =>
+            `<channel id="${id}"><display-name>${name}</display-name></channel>`
+    );
+    const rows = listings.map(
+        (row) =>
+            `<programme start="${xmltvTime(row.start)}" stop="${xmltvTime(row.stop)}" channel="${row.channel}"><title>${row.title}</title></programme>`
+    );
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<tv>${heads.join('')}${rows.join('')}</tv>\n`;
+}
+
+/**
+ * A day that has a game on now on two schedules and another one later,
+ * both starting inside today's local window whatever the clock says.
+ */
+function guides(now: number) {
+    const midnight = new Date(now).setHours(0, 0, 0, 0);
+    const endOfDay = midnight + 24 * 60 * MINUTE;
+    const start = Math.max(now - 20 * MINUTE, midnight + MINUTE);
+    const stop = now + 100 * MINUTE;
+    const later = Math.min(stop + 30 * MINUTE, endOfDay - 5 * MINUTE);
+    const filler = (channel: string, title: string, shift: number) => ({
+        channel,
+        start: start - (180 + shift) * MINUTE,
+        stop: start - shift * MINUTE,
+        title,
+    });
+    return [
+        xmltv(
+            [
+                ['arena.one', 'Arena One'],
+                ['arena.two', 'Arena Two'],
+            ],
+            [
+                filler('arena.one', 'Morning Magazine', 0),
+                {
+                    channel: 'arena.one',
+                    start,
+                    stop,
+                    title: `Football. LIVE. ${GAME}`,
+                },
+                filler('arena.two', 'Studio Hour', 15),
+                {
+                    channel: 'arena.two',
+                    start: later,
+                    stop: later + 110 * MINUTE,
+                    title: `Football. ${LATER_GAME}`,
+                },
+            ]
+        ),
+        xmltv(
+            [['city.sport', 'City Sport']],
+            [
+                filler('city.sport', 'Local Report', 40),
+                {
+                    channel: 'city.sport',
+                    start: start + 5 * MINUTE,
+                    stop: stop + 5 * MINUTE,
+                    title: `Football: ${GAME}`,
+                },
+            ]
+        ),
+    ];
+}
+
+/**
+ * Settings → Labs → Sports: off by default; switched on, it finds games in
+ * the imported XMLTV guide, binds them to M3U channels by `tvg-id` and
+ * starts the channel that shows a game now.
+ */
+test('@sports @electron @epg the Sports lab finds a game in the guide and opens its channel', async ({
+    dataDir,
+}) => {
+    test.setTimeout(180_000);
+    const servers = await Promise.all(
+        guides(Date.now()).map((body) =>
+            createMutableTextServer(body, {
+                contentType: 'application/xml',
+                resourcePath: '/guide.xml',
+            })
+        )
+    );
+    const playlist = await createMutableTextServer(
+        buildM3uContent([
+            {
+                name: 'Arena One HD',
+                tvgId: 'arena.one',
+                url: 'https://media.example.test/arena-one.m3u8',
+            },
+            {
+                name: 'Arena Two HD',
+                tvgId: 'arena.two',
+                url: 'https://media.example.test/arena-two.m3u8',
+            },
+            {
+                name: 'Kitchen Channel',
+                url: 'https://media.example.test/kitchen.m3u8',
+            },
+        ]),
+        { resourcePath: '/sports-lab.m3u' }
+    );
+    const app = await launchElectronApp(dataDir);
+    try {
+        const page = app.mainWindow;
+        await importM3uPlaylistFromUrl(page, playlist.resourceUrl);
+        await waitForM3uCatalog(page);
+        for (const server of servers) {
+            const result = await page.evaluate(
+                (url) => window.electron.forceFetchEpg(url),
+                server.resourceUrl
+            );
+            expect(result.success).toBe(true);
+        }
+
+        // The lab is off: its route is closed and nothing is scanned.
+        await openSettings(page);
+        await openSettingsSection(page, 'labs');
+        const toggle = page
+            .getByTestId('labs-sports-toggle')
+            .getByRole('switch');
+        await expect(toggle).toHaveAttribute('aria-checked', 'false');
+        await setSwitch(toggle, true);
+        await page.getByTestId('labs-sports-open').click();
+        await page.waitForURL(/\/workspace\/sports/);
+
+        const matches = page.getByTestId('sports-match');
+        await expect(matches.filter({ hasText: SHOWN })).toBeVisible({
+            timeout: 30_000,
+        });
+        await expect(matches.filter({ hasText: SHOWN_LATER })).toBeVisible();
+
+        // The answer names channels by id only: no stream address.
+        const answer = await page.evaluate(async () => {
+            const from = new Date();
+            from.setHours(0, 0, 0, 0);
+            return JSON.stringify(
+                await window.electron.findSportsGuide?.({
+                    fromMs: from.getTime(),
+                    toMs: from.getTime() + 24 * 3_600_000,
+                    nowMs: Date.now(),
+                    selection: 'all',
+                })
+            );
+        });
+        expect(answer).toContain('North City');
+        expect(answer).not.toContain('media.example.test');
+        expect(answer).not.toContain('127.0.0.1');
+
+        await matches.filter({ hasText: SHOWN }).click();
+        const detail = page.getByTestId('sports-detail');
+        await expect(detail.getByTestId('sports-detail-title')).toContainText(
+            SHOWN
+        );
+        // Both schedules list the game; only Arena One is in the playlist.
+        await expect(detail.getByTestId('sports-show')).toHaveCount(2);
+        await expect(detail).toContainText('City Sport');
+
+        await page.getByTestId('sports-search').fill('harbour');
+        await expect(matches).toHaveCount(1);
+        await page.getByTestId('sports-search').fill('');
+        await matches.filter({ hasText: SHOWN }).click();
+
+        await detail.getByTestId('sports-watch').click();
+        await page.waitForURL(/\/workspace\/playlists\/.+\/all$/);
+        await expect(channelItemByTitle(page, 'Arena One HD')).toHaveClass(
+            /active/,
+            { timeout: 20_000 }
+        );
+    } finally {
+        await closeElectronApp(app);
+        await playlist.close();
+        await Promise.all(servers.map((server) => server.close()));
+    }
+});

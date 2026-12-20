@@ -1018,8 +1018,17 @@
                 "EPG": "XMLTV rehberi içe aktarıldı",
                 "EPG_HINT": "Önümüzdeki 48 saatte nelerin yayınlanacağını görmek için Ayarlar’da EPG kaynakları ekleyin ve yenileyin.",
                 "HISTORY": "İzleme geçmişi",
-                "HISTORY_HINT": "İzlediğiniz filmler ve diziler Keşfet başlangıç ekranında başlangıç noktası olur."
-            }
+                "HISTORY_HINT": "İzlediğiniz filmler ve diziler Keşfet başlangıç ekranında başlangıç noktası olur.",
+                "SPORTS_RUNTIME": "Masaüstü uygulaması",
+                "SPORTS_RUNTIME_HINT": "Maçlar, masaüstü uygulamasının sakladığı TV rehberinde aranır.",
+                "SPORTS_GUIDE": "URL ile eklenmiş XMLTV rehberi",
+                "SPORTS_GUIDE_HINT": "Rehberi açın, Ayarlar’da bir XMLTV adresi ekleyin ve yenileyin. Xtream ve Stalker kaynaklarının yerleşik rehberleri henüz okunmuyor.",
+                "SPORTS_CHANNELS": "Bir M3U veya Xtream oynatma listesi",
+                "SPORTS_CHANNELS_HINT": "Kanallar rehbere rehber kimliğiyle bağlanır, böylece bir maçtan izlemeye başlayabilirsiniz. Stalker kanalları henüz eşleştirilmiyor."
+            },
+            "SPORTS": "Spor",
+            "SPORTS_DESCRIPTION": "TV rehberinizde bulunan maçlar, kanallar arasında gruplanmış olarak: hangisi canlı, hangisi tekrar ve nereden izleyebilirsiniz. Yalnızca rehberle çalışır, spor servisi gerekmez.",
+            "OPEN_SPORTS": "Spor’u aç"
         },
         "EXPLORE": {
             "TITLE": "Keşfet",
@@ -2541,7 +2550,8 @@
             "XTREAM_REFRESH_PROGRESS": "İşlenen yerel kayıtlar: {{current}} / {{total}}",
             "RAIL_RADIO": "Canlı radyo",
             "MORE_ACTIONS": "Diğer işlemler",
-            "RAIL_EXPLORE": "Keşfet"
+            "RAIL_EXPLORE": "Keşfet",
+            "RAIL_SPORTS": "Spor"
         },
         "SOURCES": {
             "TITLE": "Kaynaklar",
@@ -3258,5 +3268,107 @@
             "IN_LIBRARY": "Kitaplığınızda",
             "CHECKING": "Kitaplığınız kontrol ediliyor…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Spor",
+        "LAB": "Laboratuvar",
+        "ALL_PLAYLISTS": "Tüm oynatma listeleri",
+        "ALL_SPORTS": "Tüm spor dalları",
+        "BACK": "Listeye dön",
+        "BINDING": {
+            "MANUAL": "Elle bağlandı",
+            "ID": "Kanal kimliği eşleşti",
+            "NAME": "Yalnızca ad eşleşiyor. İzlemeden önce kontrol edin."
+        },
+        "DAY": {
+            "YESTERDAY": "Dün",
+            "TODAY": "Bugün",
+            "TOMORROW": "Yarın"
+        },
+        "DISCLAIMER": "Etiketler TV rehberinden gelir. Yayınların kendisi kontrol edilmez.",
+        "DISPUTE": "Başlama saati şüpheli",
+        "DISPUTE_DESCRIPTION": "{{channels}} bu maçı {{early}} itibarıyla gösteriyor, diğer kanallar ise {{confirmed}} saatinde başlatıyor. Erken kuşak başka bir program olabilir.",
+        "ENDED": "Bitti",
+        "EPG_OFF": "TV rehberi kapalı",
+        "EPG_OFF_DESCRIPTION": "Spor, içe aktarılan TV rehberini okur. Maçları görmek için rehberi Ayarlar’dan açın.",
+        "ERROR": "Rehber okunamadı",
+        "ERROR_DESCRIPTION": "Maçlar aranırken bir sorun oluştu. Yenilemeyi deneyin.",
+        "FILTER": {
+            "ALL": "Tümü",
+            "LIVE": "Canlı",
+            "REPLAY": "Tekrarlar",
+            "UNKNOWN": "Belirsiz"
+        },
+        "INFERRED_STOP": "Rehber bitiş saati vermiyor. Tahmin edildi.",
+        "MINE_ONLY": "Kanallarımda",
+        "NOT_IN_PLAYLISTS": "Oynatma listelerinizin hiçbirinde bu kanal yok",
+        "NO_CHANNEL": "Kanallarınızda yok",
+        "NO_GUIDE": "Bu gün için rehber yok",
+        "NO_GUIDE_DESCRIPTION": "Ayarlar’da URL ile bir XMLTV rehberi ekleyin ve yenileyin. Xtream ve Stalker kaynaklarının yerleşik rehberleri henüz okunmuyor.",
+        "NO_MATCHES": "Bu gün için maç bulunamadı",
+        "NO_MATCHES_DESCRIPTION": "Rehberde bu gün için programlar var, ama hiçbiri iki taraf arasındaki bir maça benzemiyor.",
+        "NO_RESULTS": "Bu filtrelere uyan bir şey yok",
+        "NO_RESULTS_DESCRIPTION": "Başka bir takım adı deneyin veya filtreleri temizleyin.",
+        "ON_NOW": "Şimdi yayında",
+        "OPEN_EPG_SETTINGS": "Rehber ayarlarını aç",
+        "PLAYLIST": "Oynatma listesi",
+        "REASON": {
+            "MARKED_LIVE": "Rehber bu yayını canlı olarak işaretliyor.",
+            "MARKED_REPLAY": "Rehber bu yayını tekrar olarak işaretliyor.",
+            "OLDER_DATE": "Rehber kaydı daha eski bir tarih veriyor.",
+            "PARALLEL_LIVE": "Başka bir kanal bu maçı aynı anda canlı yayınlıyor.",
+            "SAME_TIME": "Birkaç bağımsız yayın akışı bu maçı aynı saatte başlatıyor.",
+            "EARLIER_LIVE": "Bu, maçın rehberdeki en erken yayını.",
+            "SHOWN_BEFORE": "Maç daha önce yayınlandı.",
+            "CHANNEL_HABIT": "Bu kanalın böyle maçları genelde nasıl programladığına göre.",
+            "TIME_DISPUTE": "Yayın akışları bu maçın başlama saatinde anlaşamıyor.",
+            "OTHER_GAME": "Bu kuşakta aynı tarafların başka bir maçı olabilir.",
+            "CONFLICT": "İşaretler çelişiyor, bu yüzden belirsiz kalıyor.",
+            "INSUFFICIENT": "Rehber, canlıyı tekrardan ayırmak için çok az bilgi veriyor."
+        },
+        "REFRESH": "Rehberi yeniden oku",
+        "REMAINING_ONLY": "Hâlâ izlenebilir",
+        "RESET_FILTERS": "Filtreleri temizle",
+        "SCHEDULE": "Bu maçın tüm yayınları",
+        "SEARCH": "Takım bul",
+        "SECTION": {
+            "NOW": "Şimdi yayında",
+            "LATER": "Daha sonra",
+            "PAST": "Daha önce",
+            "NONE": "Kanallarınızda yok"
+        },
+        "SHOWINGS": "Yayın sayısı: {{count}}",
+        "SHOW_ALL": "Doğrulanmamışları ekle ({{count}})",
+        "SPORT": {
+            "SOCCER": "Futbol",
+            "BASKETBALL": "Basketbol",
+            "HOCKEY": "Buz hokeyi",
+            "TENNIS": "Tenis",
+            "AMERICAN_FOOTBALL": "Amerikan futbolu",
+            "FUTSAL": "Futsal",
+            "TABLE_TENNIS": "Masa tenisi",
+            "BASEBALL": "Beyzbol",
+            "HANDBALL": "Hentbol",
+            "RUGBY": "Ragbi",
+            "WATER_POLO": "Su topu",
+            "VOLLEYBALL": "Voleybol",
+            "OTHER": "Diğer spor dalları"
+        },
+        "STATE": {
+            "LIVE": "Canlı yayın",
+            "LIKELY_LIVE": "Muhtemelen canlı",
+            "REPLAY": "Tekrar",
+            "LIKELY_REPLAY": "Muhtemelen tekrar",
+            "UNKNOWN": "Belirsiz"
+        },
+        "TRUNCATED": "İlk {{count}} maç gösteriliyor. Listeyi daraltmak için bir spor dalı veya oynatma listesi seçin.",
+        "UNAVAILABLE": "Spor için masaüstü uygulaması gerekir",
+        "UNAVAILABLE_DESCRIPTION": "Maçlar, masaüstü uygulamasının sakladığı TV rehberinde aranır.",
+        "UNNAMED_CHANNEL": "Adsız kanal",
+        "VARIANTS": "Şu adla da geçiyor",
+        "WATCH": "İzle",
+        "WATCH_CHANNEL": "{{channel}} kanalında izle",
+        "WATCH_ON": "{{title}} maçını {{channel}} kanalında izle",
+        "WIDENED": "Bu maçlar yalnızca tek bir yayın akışında yer alıyor, bu yüzden karşılaştırma yapılamadı. Canlı ve tekrar etiketleri daha az kesin."
     }
 }
