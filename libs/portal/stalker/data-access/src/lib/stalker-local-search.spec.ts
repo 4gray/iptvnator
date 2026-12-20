@@ -171,6 +171,42 @@ describe('searchStalkerCatalogPage', () => {
             expect(sendIpcEvent).not.toHaveBeenCalled();
         });
 
+        it('keeps a separate decision for each content type of one caller', async () => {
+            const typed = (type: 'vod' | 'series', number: number) =>
+                searchStalkerCatalogPage(
+                    deps,
+                    playlist,
+                    type,
+                    'Two types',
+                    number
+                );
+            dbSearchStalkerCatalog
+                .mockResolvedValueOnce(localPage)
+                .mockResolvedValueOnce(null);
+            await typed('vod', 1);
+            await typed('series', 1);
+            dbSearchStalkerCatalog.mockReset().mockResolvedValue(localPage);
+
+            await typed('vod', 2);
+            await typed('series', 2);
+
+            expect(dbSearchStalkerCatalog).toHaveBeenCalledTimes(1);
+            expect(dbSearchStalkerCatalog).toHaveBeenCalledWith(
+                'portal-a',
+                expect.objectContaining({ type: 'vod', page: 2 })
+            );
+            expect(sendIpcEvent).toHaveBeenCalledTimes(2);
+        });
+
+        it('leaves a blank term, the portal listing, to the portal', async () => {
+            dbSearchStalkerCatalog.mockResolvedValue(localPage);
+
+            await page(1, '  ');
+
+            expect(dbSearchStalkerCatalog).not.toHaveBeenCalled();
+            expect(sendIpcEvent).toHaveBeenCalledTimes(1);
+        });
+
         it('decides again on page 1 and for another search', async () => {
             dbSearchStalkerCatalog.mockResolvedValueOnce(null);
             await page(1, 'Decide again');

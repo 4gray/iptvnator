@@ -23,13 +23,20 @@ const MAX_PAGE_SIZE = 500;
 const MAX_TERM_LENGTH = 200;
 const MAX_WORDS = 8;
 
+/**
+ * What a word is looked for in: the stored title and, like the portal's own
+ * search, the original title (`o_name`), which only the payload keeps.
+ */
+const SEARCHED_TEXT = sql`(title || char(10) || COALESCE(json_extract(payload, '$.o_name'), ''))`;
+
 const boundedInt = (value: unknown, fallback: number, max: number): number =>
     Number.isSafeInteger(value) && (value as number) > 0
         ? Math.min(value as number, max)
         : fallback;
 
 /**
- * Every word has to occur in the title, in any letter case. Punctuation
+ * Every word has to occur in the title or the original title, in any
+ * letter case. Punctuation
  * separates words like a space does: `buildLikePatterns` would otherwise
  * offer the parts of "Star-Walk" as alternatives and match either of them.
  */
@@ -49,7 +56,8 @@ function titleCondition(term: string): SQL | null {
             (word) =>
                 sql`(${sql.join(
                     buildLikePatterns(word).map(
-                        (pattern) => sql`title LIKE ${pattern} ESCAPE '\\'`
+                        (pattern) =>
+                            sql`${SEARCHED_TEXT} LIKE ${pattern} ESCAPE '\\'`
                     ),
                     sql` OR `
                 )})`

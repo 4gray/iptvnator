@@ -1700,9 +1700,13 @@ library features over a whole catalog instead of one server page.
   state through `WorkspaceShellStalkerCatalogSyncService`, which loads the
   crawl code lazily and only for a routed Stalker source with the setting on.
 - **Search.** `searchStalkerCatalogPage` (`stalker-local-search.ts`) is the
-  one entry point of the source search page and of the Stalker part of the
-  global search. With the setting on it asks `DB_SEARCH_STALKER_CATALOG`
-  first: every word of the term has to occur in the title (punctuation
+  one entry point of the source search page, of the Stalker part of the
+  global search, of the "similar titles" matching (`StalkerSimilarService`)
+  and of the title search in the second-stream picker
+  (`StalkerSecondStreamService`). A blank term is the portal's own listing
+  and always goes to the portal. With the setting on it asks `DB_SEARCH_STALKER_CATALOG`
+  first: every word of the term has to occur in the title or, as in the
+  portal's own search, the original title `o_name` (punctuation
   separates words like a space), in any letter case, newest first, 100
   titles per page with the full match count. The copy
   answers for a content type only once one full pass has ended
@@ -1711,7 +1715,8 @@ library features over a whole catalog instead of one server page.
   setting switched off all fall back to the portal's own `search=` request.
   Rows come back as the portal's own rows, so parental lock and hidden
   categories filter them exactly as they filter portal pages. Page 1 decides
-  which side answers a search and later pages stay with it, because the two
+  which side answers a search and later pages stay with it (remembered per
+  caller and per playlist, type and term), because the two
   sides order and size their pages differently; a later page of a search the
   copy started fails (and is retried) when the copy has gone away.
 - **Connection edits.** Saving another portal URL, MAC or device identity
@@ -1719,8 +1724,8 @@ library features over a whole catalog instead of one server page.
   (`AppStalkerPlaylistConnectionEditorService`): the copy belongs to the
   connection that read it. An edit that arrives from another device through
   source sync does not remove it yet.
-- **Not yet.** Sorting, the dashboard, "similar" and second-stream lookups
-  still ask the portal; playback does not pause the crawl, and there is no
+- **Not yet.** Category pages (and so sorting), the dashboard and the
+  second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
   scheduled refresh, so a copy is as fresh as its last pass.
 
 ## VOD/Series Modes
