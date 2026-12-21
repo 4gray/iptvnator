@@ -35,7 +35,6 @@ import { DialogService } from '@iptvnator/ui/components';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     PlaylistDeleteActionService,
-    RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
@@ -135,7 +134,6 @@ export class WorkspaceDashboardRailsComponent {
     private readonly translate = inject(TranslateService);
     private readonly languageTick = injectTranslationTick();
     private readonly shellActions = inject(WORKSPACE_SHELL_ACTIONS);
-    private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly settingsStore = inject(SettingsStore);
     private readonly sourceExpiry = inject(DashboardSourceExpiryService);
     readonly trendingService = inject(DashboardTrendingService);
@@ -144,7 +142,6 @@ export class WorkspaceDashboardRailsComponent {
     readonly hasPlaylists = computed(() => this.data.playlists().length > 0);
     readonly ready = this.data.dashboardReady;
     readonly xtreamPlaylistCount = this.data.xtreamPlaylistCount;
-    readonly isElectron = this.runtime.isElectron;
 
     readonly skeletonRails = SKELETON_RAILS;
     readonly liveRailTitleKeyForSource = liveRailTitleKeyForSource;

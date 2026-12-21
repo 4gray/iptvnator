@@ -2077,8 +2077,12 @@ broken.
   a fixed playhead while cards fill their progress bars. A playlist scope
   that is empty while other sources hold items keeps the plain empty state
   with "All playlists".
-- Dashboard: the block sits on the bottom edge with the paste field, one
-  secondary action per source type and the feature list. Sources: the
+- Dashboard: the block sits on the bottom edge with the paste field and one
+  line of small buttons, one per source type ("Or choose a source type").
+  It carries no feature list: the description already says what the app
+  plays, and the screen has one task. Its mascot is a size smaller (420px
+  at most, through `--standby-mascot-max`, `-share` and `-rise`) and its
+  waves stop short of the copy. Sources: the
   block is centred, with the paste field and one filled card per source
   type; the page has no other heading, so the screen's is the `<h1>`.
 - The paste field (`app-welcome-paste`) takes a playlist link or the whole
