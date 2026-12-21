@@ -628,6 +628,24 @@ describe('CouchController', () => {
             expect(tune.mock.calls).toEqual([[{ number: 12 }]]);
         });
 
+        it('leaves the digits to the multiview stage, which selects a window', () => {
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<div data-multiview-stage><button id="window">Window</button></div>'
+            );
+
+            element('#window').focus();
+            expect(digit(1).defaultPrevented).toBe(false);
+            jest.advanceTimersByTime(CHANNEL_TIMINGS.digitTimeoutMs);
+            expect(tune).not.toHaveBeenCalled();
+
+            // Outside the stage the digits still tune a channel.
+            channel().focus();
+            expect(digit(1).defaultPrevented).toBe(true);
+            jest.advanceTimersByTime(CHANNEL_TIMINGS.digitTimeoutMs);
+            expect(tune.mock.calls).toEqual([[{ number: 1 }]]);
+        });
+
         it('counts a held digit once', () => {
             digit(4);
             press('4', { code: 'Digit4', repeat: true });

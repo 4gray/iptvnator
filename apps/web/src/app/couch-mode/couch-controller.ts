@@ -30,6 +30,7 @@ const RETRY_BUTTON =
     'app-embedded-mpv-player .embedded-mpv-player__retry:not([disabled])';
 const EMBEDDED_PLAYER = 'app-embedded-mpv-player';
 const EPG_GUIDE = 'app-epg-guide';
+const MULTIVIEW_STAGE = '[data-multiview-stage]';
 const PLAYER = `${EMBEDDED_PLAYER}, app-web-player-view`;
 export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
@@ -169,7 +170,12 @@ export class CouchController {
         if (event.ctrlKey) return;
         // By physical key: unshifted digits are symbols on some layouts.
         const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
-        if (digit !== undefined && this.takesChannelInput(target)) {
+        // Inside the multiview stage the digits select a window.
+        if (
+            digit !== undefined &&
+            this.takesChannelInput(target) &&
+            !target.closest(MULTIVIEW_STAGE)
+        ) {
             consume(event);
             if (!event.repeat) this.channels.addDigit(digit);
             return;
