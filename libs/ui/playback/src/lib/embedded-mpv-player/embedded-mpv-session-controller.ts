@@ -253,6 +253,9 @@ export class EmbeddedMpvSessionController {
                 void window.electron
                     ?.setEmbeddedMpvVolume(running.id, initialVolume)
                     ?.catch(() => undefined);
+                // The effect runs before the view shows the frame canvas.
+                await waitForStartupPaint();
+                if (disposed) return;
                 await attachFrames(running.id);
                 if (!disposed) scheduleBoundsSync();
                 return;

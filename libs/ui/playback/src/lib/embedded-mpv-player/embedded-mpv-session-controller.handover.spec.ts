@@ -178,6 +178,23 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
         );
     });
 
+    it('waits for the frame canvas, which the view shows after the session starts', async () => {
+        const { begin, handover, host } = await start();
+        host.innerHTML = '';
+        handover.park(
+            createPlayback().streamUrl,
+            createSession({ id: 'mpv-7' })
+        );
+
+        begin();
+        host.innerHTML = '<canvas data-embedded-mpv-frame></canvas>';
+        await waitFor(attached, 'frame view attachment');
+
+        expect(
+            host.querySelector('canvas')?.getAttribute('data-session-id')
+        ).toBe('mpv-7');
+    });
+
     it('in the mini player, ends the session when the window is closed', async () => {
         const { begin, handover } = await start(true);
         const teardown = begin();

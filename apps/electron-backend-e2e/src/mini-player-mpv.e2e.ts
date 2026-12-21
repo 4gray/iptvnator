@@ -144,11 +144,13 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
             '[data-test-id="mini-player"] canvas[data-embedded-mpv-frame]'
         );
         await expect(miniCanvas).toHaveAttribute('data-session-id', sessionId);
+        // The test stream loops, so "still running" is a position that
+        // moves, not one that only grows.
         const inWindow = (await snapshot())?.positionSeconds ?? 0;
-        expect(inWindow).toBeGreaterThan(2);
         await expect
             .poll(async () => (await snapshot())?.positionSeconds ?? 0)
-            .toBeGreaterThan(inWindow);
+            .not.toBe(inWindow);
+        expect((await snapshot())?.status).toBe('playing');
         expect(countsHelpers ? helperCount() : 1).toBe(1);
         // No second session was ever created for the window.
         expect(
@@ -170,10 +172,10 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         await expect(mini).toHaveCount(0);
         await expect(pageCanvas).toHaveAttribute('data-session-id', sessionId);
         const onPage = (await snapshot())?.positionSeconds ?? 0;
-        expect(onPage).toBeGreaterThanOrEqual(inWindow);
         await expect
             .poll(async () => (await snapshot())?.positionSeconds ?? 0)
-            .toBeGreaterThan(onPage);
+            .not.toBe(onPage);
+        expect((await snapshot())?.status).toBe('playing');
         expect(countsHelpers ? helperCount() : 1).toBe(1);
 
         // Closing the window ends the stream: nothing keeps playing unseen.
