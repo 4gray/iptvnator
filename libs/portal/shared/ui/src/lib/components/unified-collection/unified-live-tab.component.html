@@ -150,10 +150,10 @@
             <!-- Nothing to select: the list explains the empty search and
                  holds the way out, so this pane does not ask for a channel. -->
         } @else {
-            <app-portal-empty-state
+            <app-standby-panel
                 class="live-tab-select-prompt"
-                icon="live_tv"
-                [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+                [heading]="'CHANNELS.SELECT_CHANNEL_TITLE' | translate"
+                [description]="'CHANNELS.SELECT_CHANNEL_HINT' | translate"
             />
         }
     }

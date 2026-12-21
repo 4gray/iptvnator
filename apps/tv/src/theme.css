@@ -57,7 +57,7 @@ input,
 select {
     background: var(--tv-surface);
     color: var(--tv-text);
-    border: 2px solid #3e4657;
+    border: 2px solid var(--tv-field-line);
     border-radius: var(--tv-control-radius);
     min-height: var(--tv-control-height);
     padding: 12px 24px;
@@ -131,9 +131,10 @@ small {
 }
 /*
  * Icon rail: 120px, so the page keeps the width. While focus is in it (or the
- * pointer is over it) the labels fly out over the page. Only the icons take
- * the pointer; the labels and their plate never cover a control underneath.
- * The page never moves; only opacity animates (Chromium 68).
+ * pointer is over it) the labels fly out over the page. Under remote focus
+ * only the icons take the pointer, so the labels never cover a control; under
+ * a pointer the rail widens (below). The page never moves; only opacity
+ * animates (Chromium 68).
  */
 aside {
     position: absolute;
@@ -160,11 +161,11 @@ aside::before {
     background: linear-gradient(
         90deg,
         var(--tv-bg) 68%,
-        rgba(11, 16, 24, 0) 100%
+        rgba(var(--tv-bg-rgb), 0) 100%
     );
 }
 aside:focus-within::before,
-.tv-pointer aside:hover::before {
+.tv-pointer aside.rail-open::before {
     opacity: 1;
 }
 .wordmark {
@@ -195,8 +196,8 @@ aside:focus-within::before,
 }
 aside:focus-within .wordmark::after,
 aside:focus-within .nav-label,
-.tv-pointer aside:hover .wordmark::after,
-.tv-pointer aside:hover .nav-label {
+.tv-pointer aside.rail-open .wordmark::after,
+.tv-pointer aside.rail-open .nav-label {
     opacity: 1;
 }
 nav {
@@ -235,7 +236,7 @@ nav button::before {
     pointer-events: none;
 }
 aside:focus-within nav button::before,
-.tv-pointer aside:hover nav button::before {
+.tv-pointer aside.rail-open nav button::before {
     width: calc(var(--tv-rail-open) - 44px);
 }
 /* Sources and Settings sit apart, at the bottom of the rail. */
@@ -260,13 +261,21 @@ nav button[aria-current='page'] {
     margin-left: 22px;
     pointer-events: none;
 }
-/* With a pointer the rail opens under the cursor, not while focus rests in it. */
-.tv-pointer aside:not(:hover) nav button::before {
+/*
+ * With a pointer the rail opens under the cursor, not while focus rests in it,
+ * and takes its open width: the whole row is the target and the cursor can
+ * travel over a label without leaving the rail. `.rail-open` comes from
+ * MainRail, which also closes the rail once a section is chosen.
+ */
+.tv-pointer aside.rail-open {
+    width: var(--tv-rail-open);
+}
+.tv-pointer aside:not(.rail-open) nav button::before {
     width: 100%;
 }
-.tv-pointer aside:not(:hover)::before,
-.tv-pointer aside:not(:hover) .wordmark::after,
-.tv-pointer aside:not(:hover) .nav-label {
+.tv-pointer aside:not(.rail-open)::before,
+.tv-pointer aside:not(.rail-open) .wordmark::after,
+.tv-pointer aside:not(.rail-open) .nav-label {
     opacity: 0;
 }
 main {
@@ -343,7 +352,7 @@ header .tv-select {
     max-width: 400px;
     flex-shrink: 0;
     font-size: var(--tv-type-meta);
-    background: rgba(11, 16, 24, 0.8);
+    background: rgba(var(--tv-bg-rgb), 0.8);
 }
 .cinematic-page > * {
     position: relative;
@@ -357,7 +366,7 @@ header .tv-select {
     right: 0;
     height: 880px;
     pointer-events: none;
-    background: linear-gradient(135deg, #1a243a, var(--tv-bg) 80%);
+    background: linear-gradient(135deg, var(--tv-raised), var(--tv-bg) 80%);
 }
 .page-backdrop img,
 .backdrop-scrim {
@@ -376,14 +385,14 @@ header .tv-select {
         linear-gradient(
             0deg,
             var(--tv-bg) 0%,
-            rgba(11, 16, 24, 0.88) 12%,
-            rgba(11, 16, 24, 0) 64%
+            rgba(var(--tv-bg-rgb), 0.88) 12%,
+            rgba(var(--tv-bg-rgb), 0) 64%
         ),
         linear-gradient(
             90deg,
-            rgba(11, 16, 24, 0.96) 0%,
-            rgba(11, 16, 24, 0.78) 33%,
-            rgba(11, 16, 24, 0.18) 75%
+            rgba(var(--tv-bg-rgb), 0.96) 0%,
+            rgba(var(--tv-bg-rgb), 0.78) 33%,
+            rgba(var(--tv-bg-rgb), 0.18) 75%
         );
 }
 .shelf .home-page > .page-backdrop {
@@ -534,7 +543,11 @@ main.home-page {
     height: 0;
     padding-top: 150%;
     display: block;
-    background: linear-gradient(145deg, #242c40, #13171f);
+    background: linear-gradient(
+        145deg,
+        var(--tv-control-hover),
+        var(--tv-surface)
+    );
     position: relative;
     overflow: hidden;
     border-radius: 6px;
@@ -555,14 +568,14 @@ main.home-page {
     left: 20px;
     right: 15px;
     font: 600 26px var(--tv-font-display);
-    color: #b4bcd0;
+    color: var(--tv-muted);
 }
 .poster-art small {
     position: absolute;
     z-index: 2;
     bottom: 12px;
     left: 12px;
-    background: #0b1018e6;
+    background: rgba(var(--tv-bg-rgb), 0.9);
     padding: 2px 8px;
     font-size: var(--tv-type-eyebrow);
     letter-spacing: 0.08em;
@@ -874,7 +887,7 @@ summary {
     min-width: 240px;
     width: 240px;
     height: 360px;
-    background: #1c2231;
+    background: var(--tv-control);
     margin-right: 55px;
     display: flex;
     align-items: center;
@@ -1082,7 +1095,7 @@ main.live-page {
     background: var(--tv-surface);
 }
 .channel.is-playing {
-    background: #212c45;
+    background: var(--tv-raised);
 }
 .channel-logo {
     width: 48px;
@@ -1096,7 +1109,7 @@ main.live-page {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #262e40;
+    background: var(--tv-line);
     color: var(--tv-accent);
 }
 .channel-logo img {
@@ -1106,7 +1119,7 @@ main.live-page {
     width: 100%;
     height: 100%;
     object-fit: contain;
-    background: #262e40;
+    background: var(--tv-line);
 }
 .channel-number {
     font-size: var(--tv-type-eyebrow);
@@ -1156,7 +1169,7 @@ main.live-page {
     right: 18px;
     z-index: 5;
     font-size: var(--tv-type-meta);
-    background: #161b26e6;
+    background: var(--tv-surface);
 }
 .live-information .section-title h2 {
     font-family: var(--tv-font-display);
@@ -1316,7 +1329,7 @@ main.live-page {
         border-radius: 26px;
     }
     aside:focus-within nav button::before,
-    .tv-pointer aside:hover nav button::before {
+    .tv-pointer aside.rail-open nav button::before {
         width: calc(var(--tv-rail-open) - 28px);
     }
     .nav-icon,

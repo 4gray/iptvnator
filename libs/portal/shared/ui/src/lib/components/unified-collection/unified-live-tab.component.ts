@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import type { FavoriteFoldersView } from '../favorite-channel-folders/favorite-folders-view';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
@@ -38,7 +39,6 @@ import {
 import { GlobalFavoritesListComponent } from '../global-favorites-list/global-favorites-list.component';
 import { OpenInPlaylistChipComponent } from '../open-in-playlist-chip/open-in-playlist-chip.component';
 import { ChannelListHiddenStateComponent } from '../channel-list-hidden-state/channel-list-hidden-state.component';
-import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-state.component';
 import {
     AudioPlayerComponent,
     FULLSCREEN_CHANNEL_PANEL,
@@ -84,7 +84,7 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
         MatProgressSpinnerModule,
         ChannelListHiddenStateComponent,
         OpenInPlaylistChipComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         TranslatePipe,
         WebPlayerViewComponent,
