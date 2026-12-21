@@ -14,6 +14,7 @@ Press `?` or `Shift+/` in the workspace to open the in-app shortcuts list.
 | Navigation        | `Alt+←` / `Cmd+[` (macOS)   | Go back, like the top bar's Back and the mouse Back button |
 | Navigation        | `Ctrl/Cmd+B`                | Toggle the live sidebar                                    |
 | Navigation        | `0-9`                       | Select an M3U channel by number                            |
+| Navigation        | `Page Up` / `Page Down`     | Previous / next channel in M3U, Xtream and Stalker live TV |
 | Playback          | `Space` / `K`               | Play or pause playback                                     |
 | Playback          | `F`                         | Toggle player fullscreen                                   |
 | Playback          | `ArrowLeft` / `ArrowRight`  | Seek VOD playback by 5 seconds                             |

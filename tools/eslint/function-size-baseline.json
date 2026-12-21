@@ -364,7 +364,7 @@
     },
     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts": {
         "complexity": {
-            "Method 'handleKeyPress'": [28]
+            "Method 'handleKeyPress'": [24]
         },
         "max-lines-per-function": {
             "Constructor": [165]
