@@ -62,7 +62,7 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly searchTerm = signal('');
 
     readonly filteredCategories = computed(() => {
-        const term = foldSearchText(this.searchTerm());
+        const term = foldSearchText(this.searchTerm().trim());
         if (!term) return this.categories();
         return this.categories().filter((c) =>
             foldSearchText(c.name).includes(term)

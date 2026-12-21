@@ -56,6 +56,13 @@ describe('CategoryEditorComponent', () => {
         return result;
     }
 
+    it('ignores spaces around the search text', () => {
+        search('  studio ');
+        expect(editor.filteredCategories().map((c) => c.name)).toEqual([
+            'Studio',
+        ]);
+    });
+
     it('applies bulk visibility only to search matches and retains the draft when search is cleared', () => {
         const select = 'XTREAM.CATEGORY_MANAGEMENT.SELECT_FILTERED';
         const deselect = 'XTREAM.CATEGORY_MANAGEMENT.DESELECT_FILTERED';
