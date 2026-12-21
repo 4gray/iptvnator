@@ -86,6 +86,10 @@ export interface StalkerPortalDiscoveryOptions extends StalkerRequestOptions {
     onEndpointCandidate?: (candidate: string) => void | Promise<void>;
 }
 
+function isDiscoveryAborted(options: StalkerPortalDiscoveryOptions): boolean {
+    return options.signal?.aborted ?? false;
+}
+
 /** Per-request guard so a hanging host cannot stall discovery forever. */
 const PROBE_TIMEOUT_MS = 20_000;
 /**
@@ -173,16 +177,17 @@ export class StalkerPortalDiscoveryService {
 
         // Array iteration includes candidates appended from one landing page.
         for (const candidate of candidates) {
-            if (options.signal?.aborted) return { status: 'unreachable' };
+            if (isDiscoveryAborted(options)) return { status: 'unreachable' };
             if (options.onEndpointCandidate) {
                 await options.onEndpointCandidate(candidate);
             }
-            if (options.signal?.aborted) return { status: 'unreachable' };
+            if (isDiscoveryAborted(options)) return { status: 'unreachable' };
             let probeResponse: unknown;
             try {
                 probeResponse = await this.probeContent(candidate, macAddress);
             } catch (error) {
-                if (options.signal?.aborted) return { status: 'unreachable' };
+                if (isDiscoveryAborted(options))
+                    return { status: 'unreachable' };
                 const status = getStalkerRequestErrorStatus(error);
                 if (status === 401 || status === 403) {
                     // The endpoint exists but sits behind an HTTP auth gate —
@@ -234,7 +239,7 @@ export class StalkerPortalDiscoveryService {
                 return authRejection ?? { status: 'unreachable' };
             }
 
-            if (options.signal?.aborted) return { status: 'unreachable' };
+            if (isDiscoveryAborted(options)) return { status: 'unreachable' };
             switch (classifyStalkerProbeResponse(probeResponse)) {
                 case 'data':
                     return {
@@ -311,7 +316,7 @@ export class StalkerPortalDiscoveryService {
         const abandon = new AbortController();
         const cancel = () => abandon.abort();
         options.signal?.addEventListener('abort', cancel, { once: true });
-        if (options.signal?.aborted) cancel();
+        if (isDiscoveryAborted(options)) cancel();
         // Kept so a timed-out attempt can be drained rather than raced.
         const pending = this.stalkerSession.authenticate(
             candidate,
