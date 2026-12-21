@@ -17,6 +17,7 @@ import {
     RECONCILE_CACHED_EPG_PROGRAMME_KEYS,
 } from './epg-import-coverage';
 import {
+    EXCLUDE_UNCHANGED,
     EXPIRE_BY_ID,
     REMOVE_OVERLAPS_BY_ID,
     prepareEpgDelta,
@@ -362,9 +363,10 @@ export class EpgDatabase {
                            icon_url, rating, episode_num, @sourceUrl
                     FROM temp.epg_import_programmes NOT INDEXED
                     WHERE sequence BETWEEN @first AND @last
-                      ${delta ? 'AND sequence NOT IN (SELECT sequence FROM temp.epg_import_unchanged)' : ''}
+                      ${delta && prepared?.unchanged ? EXCLUDE_UNCHANGED : ''}
                       AND channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
-                    ORDER BY sequence`
+                    ORDER BY sequence`,
+                    !delta || prepared?.updateStop !== false
                 );
             },
             // Scanning playlist/catalog payloads can take time on large
@@ -390,11 +392,16 @@ export class EpgDatabase {
 
     private prepareProgramInsert(
         upsert: boolean,
-        values = 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        values = 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        updateStop = true
     ): BetterSqlite3.Statement {
+        // Naming stop in SET rewrites three time indexes even for a description-only edit.
+        const stopAssignment = updateStop
+            ? "stop = COALESCE(NULLIF(excluded.stop, ''), epg_programs.stop),"
+            : '';
         const conflict = upsert
             ? `ON CONFLICT(channel_id, start, title, source_url) DO UPDATE SET
-                       stop = COALESCE(NULLIF(excluded.stop, ''), epg_programs.stop),
+                       ${stopAssignment}
                        description = excluded.description,
                        category = excluded.category,
                        icon_url = excluded.icon_url,

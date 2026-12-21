@@ -2433,10 +2433,19 @@ between pages. Start-only listings do not extend coverage. The snapshot
 is dropped before acquiring the guide write lock.
 
 The cache writer reads the profile's archive settings through a temporary
-catalogue attachment. It detaches the catalogue before publication. On a
-source-aware cache the worker precomputes expired, overlapping and unchanged
-listings. Legacy timestamp spellings, ambiguous ends, an old index or an
-intervening cache commit select the full reconciliation path. If every
+catalogue attachment. It detaches the catalogue before publication. Both
+archive retention and metadata restoration seek each successive channel
+using the source and channel prefix of `idx_epg_programs_source_time_range`.
+Older databases without this index fall back to `SELECT DISTINCT`.
+
+On a source-aware cache the worker records expired, overlapping, unchanged
+and rescheduled listings in one file-backed temporary table keyed by action,
+staging sequence and cached ID. A zero sequence denotes a missing incoming
+row. When no matching programme changes its end, the upsert omits `stop`
+from the update clause so payload edits leave the three end-time indexes
+alone. New rows always include their end. Legacy timestamp spellings,
+ambiguous ends, an old index or an intervening cache commit select the full
+reconciliation path, including updates to `stop`. If every
 staged programme matches, the worker skips the programme upserts only
 after rechecking `main.data_version` under the write lock. Channel refresh,
 expiry, overlap removal, cancellation checks and progress still run.

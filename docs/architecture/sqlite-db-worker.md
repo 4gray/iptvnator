@@ -148,6 +148,11 @@ The search worker opens the file from the initialized main SQLite connection.
 It keeps that profile during disconnect, even after the profile selector is
 cleared for relaunch.
 
+When the final search result lacks an end time, the lookup for a timed copy
+keeps the lowest matching row ID. `ORDER BY +p.id` preserves integer order
+while allowing the planner to seek by source and channel. Plain rowid order
+can make SQLite scan all listings for a source to satisfy `LIMIT 1`.
+
 "Now playing" for a channel list (`GET_CURRENT_PROGRAMS_BATCH`) runs on a
 second read-only worker of the same kind, `epgReadWorkerClient`, as the
 operation `DB_GET_CURRENT_EPG_PROGRAMS`. It is separate from the search worker
@@ -965,14 +970,18 @@ Applied now in both the shared connection path and worker-owned connections:
    switch after 0.27.
 
 The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
-on its own connection. Other connections keep their independent read budgets.
+on its own connection. When rebuilding secondary indexes for a large first
+load, it temporarily lowers the cache to 4 MiB to bound sorter memory and
+restores it even on cancellation. Readers keep their independent budgets.
 `IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
 
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
 worker young generation and writer cache settings, uses SAX for all XML,
 stages one row per statement and uses SQL windows for interval merging.
-It disables compact date acceleration, timestamp memoization, HTTP revalidation
-and incremental publication. It keeps unmigrated profiles on the legacy file.
+It also restores full channel enumeration and plain rowid order for the
+search boundary lookup. It disables compact date acceleration, timestamp
+memoization, HTTP revalidation and incremental publication. It keeps
+unmigrated profiles on the legacy file.
 A started or completed move always uses the dedicated cache to avoid
 divergent data. Remove the switch after 0.27.
 

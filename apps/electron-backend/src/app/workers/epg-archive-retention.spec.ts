@@ -1,9 +1,10 @@
-import type BetterSqlite3 from 'better-sqlite3';
+import BetterSqlite3 from 'better-sqlite3';
 import {
     DEFAULT_EPG_ARCHIVE_RETENTION_DAYS,
     MAX_EPG_ARCHIVE_RETENTION_DAYS,
     resolveEpgArchiveRetentionDays,
 } from './epg-archive-retention';
+import { programmeChannelIdsSql } from './epg-source-metadata';
 
 type Row = Record<string, unknown>;
 
@@ -78,6 +79,42 @@ function sourceRow(): Row {
         displayName: 'Synthetic Channel',
     };
 }
+
+describe('programme channel directory', () => {
+    it('seeks each channel once on indexed caches and supports older archives', () => {
+        const db = new BetterSqlite3(':memory:');
+        try {
+            db.exec(`
+                CREATE TABLE epg_programs (source_url TEXT, channel_id TEXT NOT NULL, start TEXT, stop TEXT);
+                INSERT INTO epg_programs(source_url, channel_id) VALUES
+                    ('a','z'),('b','b'),('a','A'),('a','A'),('a','a'),('b','z');
+            `);
+            const ids = (sourceUrl: string) =>
+                db
+                    .prepare(programmeChannelIdsSql(db))
+                    .pluck()
+                    .all({ sourceUrl })
+                    .sort();
+            expect(ids('a')).toEqual(['A', 'a', 'z']);
+            db.exec(
+                'CREATE INDEX idx_epg_programs_source_time_range ON epg_programs(source_url,channel_id,start,stop)'
+            );
+            expect(ids('a')).toEqual(['A', 'a', 'z']);
+            expect(ids('b')).toEqual(['b', 'z']);
+            expect(ids('missing')).toEqual([]);
+            const plan = db
+                .prepare<unknown[], { detail: string }>(
+                    `EXPLAIN QUERY PLAN ${programmeChannelIdsSql(db)}`
+                )
+                .all({ sourceUrl: 'a' });
+            expect(
+                plan.some((row) => row.detail.includes('channel_id>?'))
+            ).toBe(true);
+        } finally {
+            db.close();
+        }
+    });
+});
 
 describe('resolveEpgArchiveRetentionDays', () => {
     it('uses the default when the source has no retained channel directory', () => {

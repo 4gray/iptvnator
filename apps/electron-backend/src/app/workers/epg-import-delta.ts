@@ -11,7 +11,7 @@ const canonical = (value: string) =>
 // and reinserting them would churn every index and change their row IDs.
 const classify = `
     INSERT INTO temp.epg_import_decisions (cached_id, sequence, action)
-    SELECT p.id, i.sequence,
+    SELECT p.id, COALESCE(i.sequence, 0),
         CASE
             WHEN i.start IS NOT p.start AND
                 (i.sequence IS NOT NULL OR NOT ${canonical('p.start')}) THEN 'legacy'
@@ -23,7 +23,8 @@ const classify = `
                 AND p.channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
                 AND ${overlapsIncomingCoverage('p.channel_id', "unixepoch(p.start, 'subsec')", "unixepoch(p.stop, 'subsec')")}
                 THEN 'overlap'
-            WHEN i.sequence IS NOT NULL AND (i.stop = '' OR i.stop = p.stop)
+            WHEN i.sequence IS NOT NULL AND i.stop <> '' AND i.stop IS NOT p.stop THEN 'retime'
+            WHEN i.sequence IS NOT NULL
                 AND i.description IS p.description AND i.category IS p.category
                 AND i.icon_url IS p.icon_url AND i.rating IS p.rating
                 AND i.episode_num IS p.episode_num THEN 'same'
@@ -42,37 +43,39 @@ export const REMOVE_OVERLAPS_BY_ID = `
         (SELECT cached_id FROM temp.epg_import_decisions WHERE action = 'overlap')
 `;
 
+export const EXCLUDE_UNCHANGED = `AND NOT EXISTS (
+    SELECT 1 FROM temp.epg_import_decisions AS decision
+    WHERE decision.action = 'same' AND decision.sequence = epg_import_programmes.sequence
+)`;
+
 export function prepareEpgDelta(
     db: BetterSqlite3.Database,
     sourceUrl: string,
     cutoff: string
-): { version: number; unchanged: number } | undefined {
+): { version: number; unchanged: number; updateStop: boolean } | undefined {
     const version = db.pragma('main.data_version', { simple: true }) as number;
+    // One file-backed key serves both deletion by action and matching by
+    // staging sequence. Ignore only the CASE's NULL (no action) rows.
     db.exec(`
         CREATE TEMP TABLE IF NOT EXISTS epg_import_decisions (
-            cached_id INTEGER PRIMARY KEY,
-            sequence INTEGER,
-            action TEXT
-        );
+            cached_id INTEGER NOT NULL,
+            sequence INTEGER NOT NULL,
+            action TEXT NOT NULL ON CONFLICT IGNORE,
+            PRIMARY KEY (action, sequence, cached_id)
+        ) WITHOUT ROWID;
         DELETE FROM temp.epg_import_decisions;
-        CREATE TEMP TABLE IF NOT EXISTS epg_import_unchanged (sequence INTEGER PRIMARY KEY);
-        DELETE FROM temp.epg_import_unchanged;
     `);
     db.prepare(classify).run({ sourceUrl, cutoff });
-    if (
+    const hasAction = db.prepare(
+        'SELECT 1 FROM temp.epg_import_decisions WHERE action = ? LIMIT 1'
+    );
+    if (hasAction.get('legacy')) return undefined;
+    const unchanged =
         db
-            .prepare(
-                "SELECT 1 FROM temp.epg_import_decisions WHERE action = 'legacy' LIMIT 1"
+            .prepare<[], number>(
+                "SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action = 'same'"
             )
-            .get()
-    ) {
-        return undefined;
-    }
-    const { changes: unchanged } = db
-        .prepare(
-            `INSERT INTO temp.epg_import_unchanged
-        SELECT sequence FROM temp.epg_import_decisions WHERE action = 'same'`
-        )
-        .run();
-    return { version, unchanged };
+            .pluck()
+            .get() ?? 0;
+    return { version, unchanged, updateStop: Boolean(hasAction.get('retime')) };
 }

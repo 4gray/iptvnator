@@ -4,6 +4,7 @@ import {
     normalizeEpgNameFlexibly,
 } from '@iptvnator/shared/interfaces';
 import { getM3uArchiveDays } from '@iptvnator/shared/m3u-utils';
+import { programmeChannelIdsSql } from './epg-source-metadata';
 
 /** Keep the fixed fallback small, but allow provider archives up to one month. */
 export const DEFAULT_EPG_ARCHIVE_RETENTION_DAYS = 7;
@@ -116,9 +117,8 @@ function sourceChannelDirectory(
         ...queryRows<SourceRow>(
             db,
             'epg_programs',
-            `SELECT DISTINCT channel_id AS channelId
-             FROM epg_programs WHERE source_url = ?`,
-            sourceUrl
+            programmeChannelIdsSql(db),
+            { sourceUrl }
         ),
         ...queryRows<SourceRow>(
             db,

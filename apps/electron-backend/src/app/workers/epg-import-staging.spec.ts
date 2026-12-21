@@ -406,6 +406,49 @@ describe('batched XMLTV publication', () => {
         expect(staging.countProgrammes()).toBe(1);
     });
 
+    it.each([
+        { end: 2, stopUpdates: 0 },
+        { end: 3, stopUpdates: 1 },
+    ])(
+        'only touches the end-time indexes when the end changes to minute $end',
+        ({ end, stopUpdates }) => {
+            const db = stagingDatabase();
+            __databaseConnectionTestHooks.createTables(db);
+            db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_epg_programs_dedup_v2
+                    ON epg_programs(channel_id,start,title,source_url);
+                 CREATE TABLE changed_ends (id INTEGER);
+                 CREATE TRIGGER watch_ends AFTER UPDATE OF stop ON epg_programs
+                    BEGIN INSERT INTO changed_ends VALUES (NEW.id); END;`);
+            const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
+            const epg = new EpgDatabase(open);
+            const source = 'https://guide.example/test.xml';
+            epg.insertChannels([channel], source);
+            epg.insertPrograms([slot(1), slot(4)], source, true);
+            const staging = epg.createImport(source);
+            staging.insertChannels([channel]);
+            staging.insertPrograms([
+                { ...slot(1, end), desc: [{ lang: '', value: 'Edited' }] },
+                slot(4),
+                slot(6),
+            ]);
+            staging.commit();
+            expect(
+                db.prepare('SELECT COUNT(*) FROM changed_ends').pluck().get()
+            ).toBe(stopUpdates);
+            expect(
+                db
+                    .prepare(
+                        'SELECT id, description, stop FROM epg_programs ORDER BY start'
+                    )
+                    .all()
+            ).toEqual([
+                { id: 1, description: 'Edited', stop: stamp(end) },
+                { id: 2, description: null, stop: stamp(5) },
+                { id: 4, description: null, stop: stamp(7) },
+            ]);
+        }
+    );
+
     it.each([false, true])(
         'skips unchanged programme writes only with a current snapshot (concurrent change %s)',
         (changed) => {
@@ -447,14 +490,14 @@ describe('batched XMLTV publication', () => {
                             !db.inTransaction &&
                             db
                                 .prepare(
-                                    "SELECT 1 FROM sqlite_temp_schema WHERE name='epg_import_unchanged'"
+                                    "SELECT 1 FROM sqlite_temp_schema WHERE name='epg_import_decisions'"
                                 )
                                 .get()
                         ) {
                             expect(
                                 db
                                     .prepare(
-                                        'SELECT COUNT(*) FROM temp.epg_import_unchanged'
+                                        "SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action='same'"
                                     )
                                     .pluck()
                                     .get()
@@ -462,13 +505,16 @@ describe('batched XMLTV publication', () => {
                             checked = true;
                             if (changed)
                                 other.exec(
-                                    "UPDATE epg_programs SET description='Intervening change'"
+                                    "UPDATE epg_programs SET description='Intervening change', stop='2099-01-01T00:07:00.000Z'"
                                 );
                         }
                         return false;
                     },
                 });
                 expect(checked).toBe(true);
+                expect(
+                    db.prepare('SELECT stop FROM epg_programs').pluck().get()
+                ).toBe(stamp(2));
                 expect(
                     prepare.mock.calls.some(([sql]) =>
                         sql.includes('INSERT INTO epg_programs (')
