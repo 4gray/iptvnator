@@ -142,11 +142,6 @@ the selected document.
 Backup export is unavailable in this runtime until a native document-save flow
 exists. Settings offers import only; a programmatic export cannot report success.
 
-The temporary player-loading rollback is
-`localStorage.setItem('iptvnator.eagerPlayerLoading', '1')`, followed by a reload:
-all engines load before Angular starts. Remove the key to restore deferred loading.
-Remove this rollback by release 0.27 (within two releases of 0.25).
-
 Returning from a deep catalog position synchronizes the TV grid before restoring
 card focus. Playback recovery keeps the actions and technical details in the
 video area. The diagnostics report uses allowlisted fields so stream URLs and
@@ -626,10 +621,6 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
   each of them costs a frame of work per screen refresh on a Stick. To compare,
   run `localStorage.setItem('tvshell.fullMotion', '1')` in the WebView console
   (`chrome://inspect`) and reload; `removeItem` turns them off again.
-- **An HLS channel misbehaves with the HTML5 or ArtPlayer engine only**: those
-  engines demux MPEG-TS in hls.js's worker. `localStorage.setItem(
-  'iptvnator.hlsInlineTransmux', '1')` and a reload keep it on the page's
-  thread, as before, to compare.
 
 ### Remote
 
