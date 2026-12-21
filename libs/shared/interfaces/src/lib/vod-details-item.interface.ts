@@ -31,7 +31,7 @@ export type VodDetailsItem = XtreamVodItem | StalkerVodItem;
 /**
  * Xtream Codes VOD item wrapper with context.
  */
-export interface XtreamVodItem {
+interface XtreamVodItem {
     /** Discriminator for Xtream Codes portals */
     readonly type: 'xtream';
     /** Full VOD details from Xtream API */
@@ -100,18 +100,4 @@ export interface NormalizedVodMeta {
     tmdbGenres?: TmdbGenreFacet[];
     /** Per-entry clickable country chips (Discover page) */
     tmdbCountries?: TmdbCountryFacet[];
-}
-
-/**
- * Type guard to check if item is Xtream VOD.
- */
-export function isXtreamVod(item: VodDetailsItem): item is XtreamVodItem {
-    return item.type === 'xtream';
-}
-
-/**
- * Type guard to check if item is Stalker VOD.
- */
-export function isStalkerVod(item: VodDetailsItem): item is StalkerVodItem {
-    return item.type === 'stalker';
 }

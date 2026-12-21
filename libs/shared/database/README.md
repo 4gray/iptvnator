@@ -5,11 +5,8 @@ Shared database library for IPTVnator providing Drizzle ORM schema and connectio
 ## Usage
 
 ```typescript
-// Full access (electron-backend)
+// Connection
 import { getDatabase, initDatabase } from '@iptvnator/shared/database';
-
-// Read-only access (agent-backend)
-import { getReadOnlyDatabase } from '@iptvnator/shared/database';
 
 // Schema and types
 import { content, categories, playlists, type Content } from '@iptvnator/shared/database';
@@ -22,9 +19,10 @@ import { content, categories, playlists, type Content } from '@iptvnator/shared/
 - **Types**: `Playlist`, `Category`, `Content`, `RecentlyViewed`, `Favorite` (and `New*` variants)
 
 ### Connection (`connection.ts`)
-- `getDatabase(options?)` - Full read-write access
-- `getReadOnlyDatabase()` - Read-only access for agent queries
-- `initDatabase(options?)` - Initialize with custom options
+- `getDatabase(options?)` and `initDatabase(options?)` share one connection.
+  The first call opens it for reading and writing by default. Pass
+  `{ readonly: true }` on that first call for read-only access. Later calls
+  reuse the existing connection and cannot change its access mode.
 - A failed initialization does not stick: the attempt closes any handle it
   opened and is forgotten, so every caller of that attempt sees its rejection
   and the next `getDatabase()`/`initDatabase()` call opens the file again.

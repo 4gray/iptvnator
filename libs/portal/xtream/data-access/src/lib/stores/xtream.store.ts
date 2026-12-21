@@ -428,6 +428,3 @@ export const XtreamStore = signalStore(
         },
     }))
 );
-
-// Type alias for the store
-export type XtreamStoreType = InstanceType<typeof XtreamStore>;

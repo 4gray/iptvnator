@@ -915,7 +915,6 @@ selectFavorites; // Favorite channel URLs
 selectAllPlaylistsMeta; // All playlists
 selectActivePlaylistId; // Selected playlist ID
 selectActivePlaylist; // Active playlist object
-selectPlaylistTitle; // Title with "Global favorites" fallback
 
 // EPG selectors
 selectIsEpgAvailable; // EPG data available flag

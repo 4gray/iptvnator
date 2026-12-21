@@ -56,10 +56,5 @@ export function generateCategories(
 /** Stable category ID base for use in item generators. */
 export { BASE_ID as CATEGORY_ID_BASE };
 
-/** Deterministic icon URL for a category */
-export function categoryIcon(type: string, id: string): string {
-    return `https://picsum.photos/seed/cat-${type}-${id}/64/64`;
-}
-
 // Re-export faker so generators share the same seeded instance.
 export { faker };

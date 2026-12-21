@@ -22,10 +22,6 @@ type NodeModuleApi = {
     _initPaths?: () => void;
 };
 
-export interface WorkerBootstrapData {
-    nativeModuleSearchPaths?: string[];
-}
-
 export interface ResolveWorkerRuntimeBootstrapOptions {
     isPackaged: boolean;
     workerFilename: string;
