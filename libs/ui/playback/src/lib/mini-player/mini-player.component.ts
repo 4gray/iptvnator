@@ -179,11 +179,12 @@ export class MiniPlayerComponent {
     togglePaused(): void {
         const mpv = this.mpvSession();
         if (mpv) {
+            // Set at once, so a second quick click asks for the opposite.
             const next = !this.paused();
+            this.paused.set(next);
             void window.electron
                 ?.setEmbeddedMpvPaused(mpv, next)
-                .then(() => this.paused.set(next))
-                .catch(() => undefined);
+                .catch(() => this.paused.set(!next));
             return;
         }
         const video = this.video();
@@ -201,10 +202,10 @@ export class MiniPlayerComponent {
             const level = next
                 ? 0
                 : this.volume() || readLastAudibleVolume() || 0.5;
+            this.muted.set(next);
             void window.electron
                 ?.setEmbeddedMpvVolume(mpv, level)
-                .then(() => this.muted.set(next))
-                .catch(() => undefined);
+                .catch(() => this.muted.set(!next));
             return;
         }
         const video = this.video();

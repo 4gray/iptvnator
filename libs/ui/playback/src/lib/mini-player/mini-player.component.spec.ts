@@ -262,6 +262,14 @@ describe('MiniPlayerComponent', () => {
                 false
             );
 
+            // Two clicks before the first answer still ask for both states.
+            query('mini-player-pause')?.click();
+            query('mini-player-pause')?.click();
+            expect(setEmbeddedMpvPaused.mock.calls.slice(-2)).toEqual([
+                ['mpv-7', true],
+                ['mpv-7', false],
+            ]);
+
             await click('mini-player-mute');
             expect(setEmbeddedMpvVolume).toHaveBeenLastCalledWith('mpv-7', 0);
             await click('mini-player-mute');
