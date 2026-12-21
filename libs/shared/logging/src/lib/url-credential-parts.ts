@@ -93,5 +93,23 @@ export function findXtreamAccount(
             }
         }
     }
+    // Markerless Xtream stream URL `/<user>/<password>/<streamId>`: no type
+    // marker precedes the account, so the loop above never finds it. The lone
+    // numeric stream id as the only trailing path segment is the signal, and
+    // the two segments before it are the account. Kept strict (exactly three
+    // path parts, a numeric id, and a first part that is not itself a marker)
+    // so ordinary three-segment paths and marked paths are left to the logic
+    // above.
+    const nonEmpty = whole.filter((part) => part.text !== '');
+    if (
+        nonEmpty.length === 3 &&
+        !XTREAM_CREDENTIAL_PATH_SEGMENTS.has(nonEmpty[0].text.toLowerCase()) &&
+        /^[0-9]+(\.[A-Za-z0-9]+)?$/.test(nonEmpty[2].text)
+    ) {
+        const [user, password] = nonEmpty;
+        segments.add(user.owner).add(password.owner);
+        accounts.push([user.text, password.text]);
+    }
+
     return { segments, accounts };
 }
