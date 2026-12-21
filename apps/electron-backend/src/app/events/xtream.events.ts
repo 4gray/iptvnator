@@ -312,14 +312,11 @@ ipcMain.handle(
             // Format error response
             if (axios.isAxiosError(error)) {
                 if (payload.probe) {
-                    if (typeof error.response?.status === 'number')
-                        throw new Error(`HTTP Error ${error.response.status}`, {
-                            cause: error,
-                        });
-                    throw new Error(
-                        error.message || 'Xtream network request failed',
-                        { cause: error }
-                    );
+                    const message =
+                        typeof error.response?.status === 'number'
+                            ? `HTTP Error ${error.response.status}`
+                            : error.message || 'Xtream network request failed';
+                    throw new Error(message, { cause: error });
                 }
                 const errorResponse = {
                     type: 'ERROR',
