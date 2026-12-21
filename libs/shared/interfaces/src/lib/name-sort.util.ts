@@ -10,11 +10,22 @@ function isNameSortMode(value: unknown): value is NameSortMode {
     return value === 'server' || value === 'name-asc' || value === 'name-desc';
 }
 
+// This lib also builds for Node (no DOM types); the helpers run in the renderer.
+const storage = () =>
+    (
+        globalThis as {
+            localStorage?: {
+                getItem(key: string): string | null;
+                setItem(key: string, value: string): void;
+            };
+        }
+    ).localStorage;
+
 export function restoreNameSortMode(
     storageKey: string,
     fallback: NameSortMode = 'server'
 ): NameSortMode {
-    const storedValue = localStorage.getItem(storageKey);
+    const storedValue = storage()?.getItem(storageKey);
     return isNameSortMode(storedValue) ? storedValue : fallback;
 }
 
@@ -22,7 +33,7 @@ export function persistNameSortMode(
     storageKey: string,
     mode: NameSortMode
 ): void {
-    localStorage.setItem(storageKey, mode);
+    storage()?.setItem(storageKey, mode);
 }
 
 /** Translation key of the mode's menu label; `server` names the source. */
