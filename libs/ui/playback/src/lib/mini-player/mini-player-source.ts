@@ -63,7 +63,7 @@ export function createMiniPlayerSource(
             }
             if (hasStream === open) return;
             open = hasStream;
-            if (open) service.pageStreamOpened();
+            if (open) service.pageStreamOpened(next ?? undefined);
             else service.pageStreamClosed(null);
         });
     });

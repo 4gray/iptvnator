@@ -16,6 +16,7 @@ import {
     NavigationStart,
     Router,
 } from '@angular/router';
+import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-session-handover';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
 import {
@@ -63,6 +64,7 @@ export class MiniPlayerService {
     private readonly router = inject(Router);
     private readonly settings = inject(SettingsStore);
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly handover = inject(EmbeddedMpvSessionHandover);
     private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
         optional: true,
     });
@@ -119,6 +121,7 @@ export class MiniPlayerService {
                     state: currentHistoryState(),
                 };
                 this.offered = null;
+                this.handover.expectTakeover(this.enabled());
                 // Kept across the page's own query changes (a list search):
                 // losing it would rebuild the playback without its start.
                 if (
@@ -141,6 +144,7 @@ export class MiniPlayerService {
             ) {
                 this.leaving = null;
                 this.offered = null;
+                this.handover.expectTakeover(false);
             }
         });
     }
@@ -152,12 +156,18 @@ export class MiniPlayerService {
         this.offered = null;
         this.resumeAt.set(null);
         this.returned = null;
+        this.handover.expectTakeover(false);
+        this.handover.endParked();
         this.close();
     }
 
     /** A page player got a stream: it replaces the mini player's. */
-    pageStreamOpened(): void {
+    pageStreamOpened(streamUrl?: string): void {
         this.pageStreams++;
+        // The page opens what the window plays: an Embedded MPV session
+        // moves over instead of starting again.
+        if (streamUrl && this.current()?.playback.streamUrl === streamUrl)
+            this.handover.keepHeldFor(streamUrl);
         this.resumeAt.set(null);
         this.close();
     }
@@ -235,13 +245,25 @@ export class MiniPlayerService {
         const offer = this.offered;
         this.leaving = null;
         this.offered = null;
+        this.handover.expectTakeover(false);
+        const session = await this.sessionFor(url, leaving, offer);
+        // Without a window, a stream the page left running has no taker.
+        if (session) this.current.set(session);
+        else this.handover.endParked();
+    }
+
+    private async sessionFor(
+        url: string,
+        leaving: { url: string; state: unknown } | null,
+        offer: MiniPlayerOffer | null
+    ): Promise<MiniPlayerSession | null> {
         if (!leaving || !offer || pagePath(url) === pagePath(leaving.url))
-            return;
+            return null;
         const sequence = ++this.sequence;
-        if (!(await this.canFloat(offer.player))) return;
+        if (!(await this.canFloat(offer.player))) return null;
         // A page player that mounted meanwhile owns playback now.
-        if (sequence !== this.sequence || this.pageStreams > 0) return;
-        this.current.set({
+        if (sequence !== this.sequence || this.pageStreams > 0) return null;
+        return {
             ...offer,
             // Embedded MPV takes its start from the descriptor itself.
             playback: offer.isLive
@@ -250,7 +272,7 @@ export class MiniPlayerService {
             key: `mini-player-${sequence}`,
             returnUrl: leaving.url,
             returnState: leaving.state,
-        });
+        };
     }
 
     /**
