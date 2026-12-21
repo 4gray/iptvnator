@@ -170,6 +170,41 @@ test.describe('@xtream mini player', () => {
         await expect.poll(() => currentTime(page, inline)).toBeGreaterThan(12);
     });
 
+    test('opens when the header Back leaves a playing movie', async ({
+        page,
+    }) => {
+        await routeMovieClip(page);
+        await setMiniPlayerLab(page, true);
+        await page.goto('/');
+        await addXtreamPortal(page);
+        await page.locator('.context-panel .category-item').nth(1).click();
+        await page.locator('app-grid-list mat-card').first().click();
+        await page.waitForURL(/\/vod\/[^/]+\/[^/]+$/);
+        const movieUrl = page.url();
+        await page.locator('[data-testid="vod-primary-action"]').click();
+        const inline = 'app-portal-inline-player app-web-player-view';
+        await page
+            .locator(`${inline} video`)
+            .evaluate((element: HTMLVideoElement) => {
+                element.currentTime = 10;
+                return element.play();
+            });
+        await expect.poll(() => currentTime(page, inline)).toBeGreaterThan(11);
+
+        await page.locator('[data-test-id="workspace-header-back"]').click();
+        await page.waitForURL(/\/vod\/[^/]+$/);
+        const mini = page.locator(miniPlayer);
+        await expect
+            .poll(() => currentTime(page, miniPlayer))
+            .toBeGreaterThan(11);
+
+        await mini.hover();
+        await mini.locator('[data-test-id="mini-player-expand"]').click();
+        await page.waitForURL(movieUrl);
+        await expect(mini).toHaveCount(0);
+        await expect.poll(() => currentTime(page, inline)).toBeGreaterThan(11);
+    });
+
     test('returns a live channel to its own category', async ({ page }) => {
         // A local HLS stream of the mock's clip stands in for the channel.
         const segment = readFileSync(

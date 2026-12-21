@@ -71,8 +71,11 @@ export class MiniPlayerComponent {
     readonly volume = computed(() => (this.session(), readStoredVolume()));
     /** 0..1 of a movie or episode; null for live and before the first report. */
     readonly progress = signal<number | null>(null);
-    /** Pause and mute act on the `<video>` of the web engines only. */
-    readonly hasVideoElement = signal(false);
+    /**
+     * Pause and mute need something to act on: the `<video>` of a web engine
+     * or the running Embedded MPV session.
+     */
+    readonly hasControls = signal(false);
 
     private readonly playback = computed<ResolvedPortalPlayback | null>(
         () => this.session()?.playback ?? null
@@ -125,7 +128,7 @@ export class MiniPlayerComponent {
                 this.paused.set(false);
                 // A stream muted on the page arrives silent.
                 this.muted.set(this.volume() === 0);
-                this.hasVideoElement.set(false);
+                this.hasControls.set(false);
             });
         });
     }
@@ -133,7 +136,9 @@ export class MiniPlayerComponent {
     onTimeUpdate(update: PlaybackPositionUpdate): void {
         const session = this.session();
         if (!session) return;
-        this.hasVideoElement.set(this.video() !== null);
+        this.hasControls.set(
+            this.video() !== null || this.mpvSession() !== null
+        );
         if (session.isLive) return;
         if (Number.isFinite(update.currentTime))
             this.reached = update.currentTime;
@@ -172,6 +177,16 @@ export class MiniPlayerComponent {
     }
 
     togglePaused(): void {
+        const mpv = this.mpvSession();
+        if (mpv) {
+            // Set at once, so a second quick click asks for the opposite.
+            const next = !this.paused();
+            this.paused.set(next);
+            void window.electron
+                ?.setEmbeddedMpvPaused(mpv, next)
+                .catch(() => this.paused.set(!next));
+            return;
+        }
         const video = this.video();
         if (!video) return;
         if (video.paused) void video.play().catch(() => undefined);
@@ -180,6 +195,19 @@ export class MiniPlayerComponent {
     }
 
     toggleMuted(): void {
+        const mpv = this.mpvSession();
+        if (mpv) {
+            // Only this session goes silent: the stored level is the page's.
+            const next = !this.muted();
+            const level = next
+                ? 0
+                : this.volume() || readLastAudibleVolume() || 0.5;
+            this.muted.set(next);
+            void window.electron
+                ?.setEmbeddedMpvVolume(mpv, level)
+                .catch(() => this.muted.set(!next));
+            return;
+        }
         const video = this.video();
         if (!video) return;
         const silent = video.muted || video.volume === 0;
@@ -188,6 +216,15 @@ export class MiniPlayerComponent {
         if (silent && video.volume === 0)
             video.volume = readLastAudibleVolume() || 0.5;
         this.muted.set(!silent);
+    }
+
+    /** Id of the Embedded MPV session whose picture the window shows. */
+    private mpvSession(): string | null {
+        return (
+            this.host
+                .querySelector('canvas[data-embedded-mpv-frame]')
+                ?.getAttribute('data-session-id') ?? null
+        );
     }
 
     private video(): HTMLVideoElement | null {

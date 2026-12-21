@@ -228,4 +228,55 @@ describe('MiniPlayerComponent', () => {
         query('mini-player-mute')?.click();
         expect(video.muted).toBe(false);
     });
+
+    it('pauses and mutes a running Embedded MPV session', async () => {
+        const setEmbeddedMpvPaused = jest.fn(async () => null);
+        const setEmbeddedMpvVolume = jest.fn(async () => null);
+        Object.defineProperty(window, 'electron', {
+            configurable: true,
+            value: { setEmbeddedMpvPaused, setEmbeddedMpvVolume },
+        });
+        try {
+            const { fixture, root, query, report } = setup();
+            root.querySelector('video')?.remove();
+            const canvas = document.createElement('canvas');
+            canvas.setAttribute('data-embedded-mpv-frame', '');
+            canvas.setAttribute('data-session-id', 'mpv-7');
+            root.querySelector('app-web-player-view')?.append(canvas);
+            report({ currentTime: 1, duration: 120 });
+            const click = async (id: string) => {
+                query(id)?.click();
+                await Promise.resolve();
+                await Promise.resolve();
+                fixture.detectChanges();
+            };
+
+            await click('mini-player-pause');
+            expect(setEmbeddedMpvPaused).toHaveBeenLastCalledWith(
+                'mpv-7',
+                true
+            );
+            await click('mini-player-pause');
+            expect(setEmbeddedMpvPaused).toHaveBeenLastCalledWith(
+                'mpv-7',
+                false
+            );
+
+            // Two clicks before the first answer still ask for both states.
+            query('mini-player-pause')?.click();
+            query('mini-player-pause')?.click();
+            expect(setEmbeddedMpvPaused.mock.calls.slice(-2)).toEqual([
+                ['mpv-7', true],
+                ['mpv-7', false],
+            ]);
+
+            await click('mini-player-mute');
+            expect(setEmbeddedMpvVolume).toHaveBeenLastCalledWith('mpv-7', 0);
+            await click('mini-player-mute');
+            const [, level] = setEmbeddedMpvVolume.mock.calls.at(-1) as never[];
+            expect(level).toBeGreaterThan(0);
+        } finally {
+            delete (window as unknown as { electron?: unknown }).electron;
+        }
+    });
 });

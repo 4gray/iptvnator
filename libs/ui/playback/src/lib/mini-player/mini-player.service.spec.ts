@@ -1,4 +1,9 @@
-import { signal } from '@angular/core';
+import {
+    createEnvironmentInjector,
+    EnvironmentInjector,
+    runInInjectionContext,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
@@ -18,6 +23,7 @@ import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-
 import {
     MiniPlayerService,
     resumeFromMiniPlayer,
+    returnStateForMiniPlayer,
     type MiniPlayerOffer,
 } from './mini-player.service';
 
@@ -265,6 +271,88 @@ describe('MiniPlayerService', () => {
         expect(service.returnPosition(offer.playback.streamUrl)).toBe(
             undefined
         );
+    });
+
+    it('returns with the history state of the left page after a browser Back', async () => {
+        const { service, router, events } = setup();
+        const original = window.history.state;
+        try {
+            window.history.replaceState({ page: 'movie' }, '');
+            events.next(new NavigationEnd(1, moviePage, moviePage));
+            await Promise.resolve();
+            service.pageStreamOpened();
+
+            // Back: the browser is already on the entry it went to.
+            window.history.replaceState({ page: 'list' }, '');
+            events.next(new NavigationStart(2, '/workspace/list', 'popstate'));
+            service.pageStreamClosed(offer);
+            router.url = '/workspace/list';
+            events.next(
+                new NavigationEnd(2, '/workspace/list', '/workspace/list')
+            );
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(service.session()?.returnState).toEqual({ page: 'movie' });
+        } finally {
+            window.history.replaceState(original, '');
+        }
+    });
+
+    it('returns with the state a page offers for the title it shows in place', async () => {
+        const { service, leave } = setup();
+        const item = { id: '7', name: 'Series' };
+        const withdraw = service.offerReturnState(() => ({
+            openStalkerItem: item,
+        }));
+        service.pageStreamOpened();
+
+        await leave('/workspace/dashboard', offer);
+
+        expect(service.session()?.returnState).toMatchObject({
+            openStalkerItem: item,
+        });
+        expect(service.returnTarget()?.state).toMatchObject({
+            openStalkerItem: item,
+        });
+
+        // A page that is gone adds nothing to the next hand-over.
+        withdraw();
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty(
+            'openStalkerItem'
+        );
+    });
+
+    it('adds a page state only while the page lives', async () => {
+        const { service, leave } = setup();
+        let item: Record<string, unknown> | null = null;
+        const page = TestBed.runInInjectionContext(() => {
+            const injector = createEnvironmentInjector(
+                [],
+                TestBed.inject(EnvironmentInjector)
+            );
+            runInInjectionContext(injector, () =>
+                returnStateForMiniPlayer(() => item)
+            );
+            return injector;
+        });
+
+        // Nothing to add: the left page's own state stays as it is.
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
+
+        item = { open: 1 };
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()?.returnState).toMatchObject({ open: 1 });
+
+        page.destroy();
+        service.pageStreamOpened();
+        await leave('/workspace/sources', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
     });
 
     describe('an Embedded MPV session that moves with the stream', () => {
