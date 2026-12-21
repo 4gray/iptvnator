@@ -285,4 +285,47 @@ describe('requestWithValidatedRedirects through a manual proxy', () => {
             }
         }
     });
+
+    it('does not take the native global env-proxy agent on a forced-direct unpinned hop', async () => {
+        const target = await listen(
+            http.createServer((_req, res) => res.end('ok'))
+        );
+        servers.push(target);
+
+        // Node's `--use-env-proxy` swaps `http.globalAgent` for an agent that
+        // tunnels every connection through the environment proxy. Simulate that
+        // by poisoning the global agent so any hop that falls through to it
+        // dials a dead port instead of the target. `proxy: false` disables only
+        // axios' own env handling, not this native global agent, so a
+        // forced-direct unpinned hop must carry its own explicit agent to stay
+        // direct (issue #153, point 6 — P2-A). PRIVATE exercises the unpinned
+        // path (no pinned lookup, no http factory agent) and off mode forces
+        // direct, so without the fix the hop takes the poisoned global agent.
+        const dead = await listen(http.createServer());
+        const deadPort = port(dead);
+        await close(dead);
+
+        // `http.globalAgent` is a getter-only property, so poison the agent it
+        // returns in place (swap its `createConnection`) rather than replacing
+        // the property, and restore it afterwards.
+        const globalAgent = http.globalAgent as unknown as {
+            createConnection: unknown;
+        };
+        const originalCreateConnection = globalAgent.createConnection;
+        globalAgent.createConnection = () =>
+            net.connect(deadPort, '127.0.0.1');
+        setProxyModeProvider(() => 'off');
+
+        try {
+            const response = await requestWithValidatedRedirects<string>(
+                `http://127.0.0.1:${port(target)}/`,
+                { method: 'GET' },
+                PRIVATE
+            );
+            expect(response.data).toBe('ok');
+        } finally {
+            setProxyModeProvider(undefined);
+            globalAgent.createConnection = originalCreateConnection;
+        }
+    });
 });

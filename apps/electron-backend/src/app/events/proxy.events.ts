@@ -64,6 +64,23 @@ ipcMain.handle(
                 overrideProxy = config.mode;
             }
 
+            // System mode must probe the environment-proxied route a
+            // system-mode playlist import takes, not a pinned-direct connection
+            // (issue #153, point 6 — P2-B). With the default policy the probe
+            // host is pinned and `pinRequestToValidatedAddresses` then sets
+            // `proxy: false`, which overrides the intended System selection and
+            // tests a direct hop — so the test can pass with an unreachable
+            // proxy or fail when a working proxy is required. `resolveThroughProxy`
+            // unpins the request (the same "go through the proxy, don't pin"
+            // signal the per-hop proxied path uses) so the probe honours
+            // `HTTPS_PROXY` exactly as the import would, while still rejecting
+            // private/local probe targets. Off (direct) and Manual (its own
+            // resolved proxy agent) keep the default policy and current behaviour.
+            const policy =
+                config.mode === 'system'
+                    ? { resolveThroughProxy: true }
+                    : {};
+
             const response = await requestWithValidatedRedirects(
                 PROXY_TEST_URL,
                 {
@@ -74,7 +91,8 @@ ipcMain.handle(
                     // below instead of thrown; redirects are followed by the
                     // request layer, so a success lands as 2xx.
                     validateStatus: () => true,
-                }
+                },
+                policy
             );
 
             // A 407 (and any other non-2xx/3xx) means the proxy rejected the

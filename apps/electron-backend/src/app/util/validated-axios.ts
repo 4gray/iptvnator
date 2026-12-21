@@ -269,6 +269,37 @@ function observeHopConnections(
     };
 }
 
+/**
+ * Give a forced-direct hop its own native agent when it has none, so the
+ * connection ignores Node's environment proxy (issue #153, point 6 — P2-A).
+ *
+ * `proxy: false` disables only axios' own `proxy-from-env` handling. Node's
+ * `--use-env-proxy` additionally replaces `http.globalAgent` / `https.globalAgent`
+ * with an environment-proxy agent, so a hop that carries no explicit agent still
+ * tunnels through `HTTP_PROXY` / `HTTPS_PROXY` via the global agent despite
+ * `proxy: false`. An agent the process constructs itself is never that global
+ * agent and connects directly, so filling the gap with a plain `http.Agent` /
+ * `https.Agent` makes the direct hop truly direct even under `--use-env-proxy`.
+ * Pinned hops and factory-built (HTTPS playlist) hops already carry their own
+ * explicit agent and are left untouched; only the unpinned path with no agent —
+ * an `allowPrivateNetworks` playlist fetch over plain HTTP, whose factory
+ * supplies no `createHttpAgent` — reaches this gap. Only the agent for the hop's
+ * protocol is filled, matching how pinning installs a single agent.
+ */
+function forceNativeDirectAgent(
+    config: AxiosRequestConfig,
+    url: URL
+): AxiosRequestConfig {
+    if (url.protocol === 'https:') {
+        return config.httpsAgent
+            ? config
+            : { ...config, httpsAgent: new HttpsAgent() };
+    }
+    return config.httpAgent
+        ? config
+        : { ...config, httpAgent: new HttpAgent() };
+}
+
 function getRedirectValidationPolicy(
     currentUrl: string,
     initialOrigin: string | undefined,
@@ -421,8 +452,15 @@ export async function requestWithValidatedRedirects<T = unknown>(
         // environment variable (issue #153, point 6). System mode with no
         // manual proxy keeps axios' environment-proxy handling.
         const forceDirect = offMode || Boolean(effectiveProxy);
+        // `proxy: false` turns off only axios' env-proxy handling; an unpinned
+        // forced-direct hop with no agent would still take Node's native
+        // environment proxy via the global agent under `--use-env-proxy`, so it
+        // is also given an explicit native agent (issue #153, point 6 — P2-A).
         const directHop = forceDirect
-            ? { ...pinnedHop, proxy: false as const }
+            ? forceNativeDirectAgent(
+                  { ...pinnedHop, proxy: false as const },
+                  validatedUrl
+              )
             : pinnedHop;
         const pinnedConfig = proxied
             ? { ...pinnedHop, proxy: false as const }
