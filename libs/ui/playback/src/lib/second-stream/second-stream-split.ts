@@ -1,8 +1,8 @@
 import { signal } from '@angular/core';
 
 /** Narrowest share of the stage either side-by-side tile may take, in %. */
-export const MULTIVIEW_SPLIT_MIN = 30;
-export const MULTIVIEW_SPLIT_MAX = 70;
+const MULTIVIEW_SPLIT_MIN = 30;
+const MULTIVIEW_SPLIT_MAX = 70;
 const CENTER = 50;
 const KEY_STEP = 2;
 

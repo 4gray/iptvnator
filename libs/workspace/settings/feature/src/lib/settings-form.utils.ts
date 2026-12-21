@@ -42,7 +42,7 @@ import {
  * Rejects malformed lines and the option keys the embed depends on, so a
  * value that the main process would have to drop never gets saved.
  */
-export function embeddedMpvExtraOptionsValidator(
+function embeddedMpvExtraOptionsValidator(
     control: AbstractControl
 ): ValidationErrors | null {
     // Only the embedded MPV player consumes these lines. While another player

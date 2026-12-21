@@ -13,7 +13,7 @@ export type PanelTimelineLoad = (
 ) => Promise<Map<string, EpgProgram[] | null>>;
 
 /** Rows per request; the M3U programme IPC caps a read at 100 keys. */
-export const PANEL_TIMELINE_LOAD_CHUNK = 100;
+const PANEL_TIMELINE_LOAD_CHUNK = 100;
 /** Quiet time after a scroll before the visible rows are requested. */
 export const PANEL_TIMELINE_LOAD_DEBOUNCE_MS = 150;
 

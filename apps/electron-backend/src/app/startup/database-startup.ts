@@ -13,7 +13,7 @@ const logger = createLogger('Database');
  * the downloads and recordings this process owns. If every attempt fails
  * the passes are left to the next launch.
  */
-export const DATABASE_STARTUP_RETRY_DELAYS_MS: readonly number[] = [
+const DATABASE_STARTUP_RETRY_DELAYS_MS: readonly number[] = [
     1_000, 3_000, 10_000,
 ];
 

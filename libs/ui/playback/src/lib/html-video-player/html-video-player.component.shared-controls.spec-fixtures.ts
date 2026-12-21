@@ -18,7 +18,7 @@ type HlsListener = (event: string, data: unknown) => void;
 export type SharedControlsFixture =
     ComponentFixture<HtmlVideoPlayerComponentInstance>;
 
-export interface ControlsSource {
+interface ControlsSource {
     kind: 'native' | 'mpegts' | 'hls' | 'shaka';
 }
 

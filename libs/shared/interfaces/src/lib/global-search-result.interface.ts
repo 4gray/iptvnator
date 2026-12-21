@@ -24,7 +24,7 @@ export const GLOBAL_SEARCH_CONTENT_TYPES = {
 export type GlobalSearchContentType =
     (typeof GLOBAL_SEARCH_CONTENT_TYPES)[keyof typeof GLOBAL_SEARCH_CONTENT_TYPES];
 
-export interface GlobalSearchBaseResult {
+interface GlobalSearchBaseResult {
     source_type: GlobalSearchResultSource;
     content_type: GlobalSearchContentType;
     id: number | string;

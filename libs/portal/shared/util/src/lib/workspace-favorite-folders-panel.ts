@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export interface WorkspaceFavoriteFolderEntry {
+interface WorkspaceFavoriteFolderEntry {
     id: string;
     name?: string;
     labelKey?: string;

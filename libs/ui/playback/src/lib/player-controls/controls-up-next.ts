@@ -13,9 +13,6 @@ import type {
  */
 export {
     UP_NEXT_MAX_CREDITS_LEAD_SECONDS,
-    UP_NEXT_MAX_THRESHOLD_SECONDS,
-    UP_NEXT_MIN_THRESHOLD_SECONDS,
-    UP_NEXT_THRESHOLD_RATIO,
     creditsStartSeconds,
     upNextThresholdSeconds,
 } from '@iptvnator/shared/interfaces';

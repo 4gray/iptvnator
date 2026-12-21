@@ -78,7 +78,7 @@ export interface Media {
     };
     raw: Record<string, unknown>;
 }
-export interface Category {
+interface Category {
     id: string;
     name: string;
 }

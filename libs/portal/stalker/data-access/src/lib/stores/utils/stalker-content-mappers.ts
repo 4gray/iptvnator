@@ -11,8 +11,6 @@ import {
 } from '../../models';
 
 import { makeAbsoluteUrl } from '../../stalker-artwork.utils';
-export { makeAbsoluteUrl } from '../../stalker-artwork.utils';
-
 /**
  * Post-process stalker items to convert relative URLs to absolute
  */

@@ -1,4 +1,4 @@
-export interface XtreamAccountInfoDialogPlaylist {
+interface XtreamAccountInfoDialogPlaylist {
     id: string;
     name?: string;
     title?: string;

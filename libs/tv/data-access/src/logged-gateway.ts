@@ -33,7 +33,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const apiName = (value: unknown) =>
     typeof value === 'string' && /^[a-z0-9_]{1,40}$/i.test(value) ? value : '';
 
-export function requestName(
+function requestName(
     route: ProviderRoute,
     params: Record<string, string | number>
 ) {

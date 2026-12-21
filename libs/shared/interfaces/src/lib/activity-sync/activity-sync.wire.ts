@@ -15,7 +15,7 @@ export interface ActivitySourceContext {
     sourceIncarnation: string;
     provider: 'xtream' | 'stalker';
 }
-export interface ActivityServerEntry {
+interface ActivityServerEntry {
     address: ActivityAddress;
     state: ActivityState;
 }

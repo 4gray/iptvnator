@@ -2,7 +2,7 @@ import { isHostConnectivityFastFailMessage } from './host-connectivity.util';
 import { isStalkerAuthFailureMessage } from './stalker-auth-failure.util';
 import type { PlaylistMeta } from './playlist-meta.type';
 
-export type SourceHealthState =
+type SourceHealthState =
     'unknown' | 'checking' | 'active' | 'inactive' | 'expired' | 'unavailable';
 export type SourceHealthReason =
     | 'available'

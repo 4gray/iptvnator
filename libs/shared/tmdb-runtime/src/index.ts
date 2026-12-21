@@ -12,7 +12,6 @@ export type {
 export * from './lib/tmdb-runtime.service';
 export * from './lib/tmdb-id-resolver.service';
 export * from './lib/tmdb-episode-merge';
-export type { SearchTitleVariant, ProviderIdVerdict } from './lib/tmdb-matcher';
 export * from './lib/tmdb-person';
 export * from './lib/tmdb.types';
 export * from './lib/tmdb-lazy-merge';

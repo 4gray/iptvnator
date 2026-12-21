@@ -1,5 +1,5 @@
 /** The server refuses a personal scope that is gone or switched off (HTTP 409). */
-export const SCOPE_REFUSALS = ['profile_missing', 'profiles_disabled'] as const;
+const SCOPE_REFUSALS = ['profile_missing', 'profiles_disabled'] as const;
 export type ScopeRefusal = (typeof SCOPE_REFUSALS)[number];
 
 /** The refusal in a failed response, or null for any other failure. */

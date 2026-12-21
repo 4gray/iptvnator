@@ -6,13 +6,13 @@ import {
     restoreFavoritesChannelSortMode,
 } from '@iptvnator/portal/shared/util';
 
-export interface FavoritesSortOption {
+interface FavoritesSortOption {
     readonly mode: FavoritesChannelSortMode;
     readonly translationKey: string;
     readonly icon: string;
 }
 
-export const FAVORITES_SORT_OPTIONS: readonly FavoritesSortOption[] = [
+const FAVORITES_SORT_OPTIONS: readonly FavoritesSortOption[] = [
     {
         mode: 'custom',
         translationKey: 'WORKSPACE.SORT_CUSTOM',

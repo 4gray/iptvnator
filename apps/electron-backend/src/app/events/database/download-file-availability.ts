@@ -171,7 +171,7 @@ export function getDownloadFileAvailability(
         : 'missing';
 }
 
-export async function getDownloadFileAvailabilityAsync(
+async function getDownloadFileAvailabilityAsync(
     download: DownloadFileRow,
     probe: DownloadFileAvailabilityProbe = probeDownloadFileAvailability
 ): Promise<ElectronDownloadFileAvailability> {

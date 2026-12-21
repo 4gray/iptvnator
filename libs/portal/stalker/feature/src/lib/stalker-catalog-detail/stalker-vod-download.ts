@@ -25,7 +25,7 @@ import { isStalkerStreamCredentialSafe } from '@iptvnator/shared/interfaces';
  */
 
 /** The provider payload carried on a Stalker VOD item. */
-export interface DownloadVodData {
+interface DownloadVodData {
     id?: string | number;
     has_files?: unknown;
     /** Temporary-link flags — see {@link StalkerLinkFlagSource}. */
@@ -50,7 +50,7 @@ export interface DownloadVodData {
     };
 }
 
-export interface StalkerVodDownloadPlaylist {
+interface StalkerVodDownloadPlaylist {
     id: string;
     portalUrl?: string;
     macAddress?: string;

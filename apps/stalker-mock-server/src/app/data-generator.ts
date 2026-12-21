@@ -30,7 +30,7 @@ export interface RawCategory {
  * portals send them on every ITV/radio row as `'0'`/`'1'` strings; a client
  * that honours them plays the static `cmd` when both are `'0'`.
  */
-export interface RawTemporaryLinkFlags {
+interface RawTemporaryLinkFlags {
     use_http_tmp_link: '0' | '1';
     use_load_balancing: '0' | '1';
 }

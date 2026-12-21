@@ -17,7 +17,7 @@
  */
 
 /** Outer cap; the worker client's own budgets normally end sooner. */
-export const QUIT_TEARDOWN_TIMEOUT_MS = 4000;
+const QUIT_TEARDOWN_TIMEOUT_MS = 4000;
 
 type QuitEvent = { preventDefault(): void };
 

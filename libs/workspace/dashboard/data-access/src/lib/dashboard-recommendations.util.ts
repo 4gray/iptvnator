@@ -138,7 +138,7 @@ function candidateKeySets(candidate: RecommendationCandidate): CandidateKeys[] {
  * `pickTitleMatch` folds aliases that normalize to one key, so passing
  * both unconditionally is safe.
  */
-export function candidateLookup(
+function candidateLookup(
     candidate: RecommendationCandidate
 ): CatalogTitleLookup {
     return {

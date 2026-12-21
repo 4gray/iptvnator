@@ -4,21 +4,21 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import type { WorkerPerformanceCaptureResult } from './worker-performance-capture';
 
-export interface PlaylistRefreshWorkerRequestMessage {
+interface PlaylistRefreshWorkerRequestMessage {
     type: 'request';
     payload: PlaylistRefreshPayload;
 }
 
-export interface PlaylistRefreshWorkerCancelMessage {
+interface PlaylistRefreshWorkerCancelMessage {
     type: 'cancel';
     operationId: string;
 }
 
-export interface PlaylistRefreshWorkerReadyMessage {
+interface PlaylistRefreshWorkerReadyMessage {
     type: 'ready';
 }
 
-export interface PlaylistRefreshWorkerEventMessage {
+interface PlaylistRefreshWorkerEventMessage {
     type: 'event';
     event: PlaylistRefreshEvent;
 }

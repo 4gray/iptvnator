@@ -22,14 +22,14 @@ export type {
 export type DownloadFilterId =
     'all' | 'movie' | 'series' | 'in-progress' | 'recording';
 
-export type DownloadAttentionReason = 'file-missing' | 'transfer';
+type DownloadAttentionReason = 'file-missing' | 'transfer';
 
 export interface DownloadListItemViewModel extends DownloadLibraryRow {
     readonly attentionReason: DownloadAttentionReason;
     readonly seriesTitle: string;
 }
 
-export interface DownloadManagerCounts {
+interface DownloadManagerCounts {
     readonly all: number;
     readonly movie: number;
     readonly series: number;
