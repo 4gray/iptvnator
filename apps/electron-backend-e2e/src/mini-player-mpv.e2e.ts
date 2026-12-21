@@ -38,7 +38,7 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         });
         const mainPid = app.electronApp.process().pid;
         const helperCount = () =>
-            execFileSync('ps', ['-axo', 'ppid=,comm='], { encoding: 'utf8' })
+            execFileSync('ps', ['-axo', 'ppid=,command='], { encoding: 'utf8' })
                 .split('\n')
                 .filter(
                     (line) =>

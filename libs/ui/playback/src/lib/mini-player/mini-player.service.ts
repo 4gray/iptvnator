@@ -162,11 +162,15 @@ export class MiniPlayerService {
     }
 
     /** A page player got a stream: it replaces the mini player's. */
-    pageStreamOpened(streamUrl?: string): void {
+    pageStreamOpened(streamUrl?: string, player?: VideoPlayer | null): void {
         this.pageStreams++;
-        // The page opens what the window plays: an Embedded MPV session
-        // moves over instead of starting again.
-        if (streamUrl && this.current()?.playback.streamUrl === streamUrl)
+        // The page opens what the window plays, with the engine that can
+        // take a running session: it moves over instead of starting again.
+        if (
+            streamUrl &&
+            player === VideoPlayer.EmbeddedMpv &&
+            this.current()?.playback.streamUrl === streamUrl
+        )
             this.handover.keepHeldFor(streamUrl);
         this.resumeAt.set(null);
         this.close();

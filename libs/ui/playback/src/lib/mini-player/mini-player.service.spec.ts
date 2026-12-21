@@ -9,7 +9,10 @@ import {
 } from '@angular/router';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    type ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
 import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-session-handover';
 import {
@@ -312,12 +315,33 @@ describe('MiniPlayerService', () => {
             service.pageStreamOpened();
             await leave('/workspace/dashboard', offer);
 
-            service.pageStreamOpened('http://provider.test/other.mp4');
+            service.pageStreamOpened(
+                'http://provider.test/other.mp4',
+                VideoPlayer.EmbeddedMpv
+            );
             expect(keep).not.toHaveBeenCalled();
 
             await leave('/workspace/settings', offer);
-            service.pageStreamOpened(offer.playback.streamUrl);
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.EmbeddedMpv
+            );
             expect(keep).toHaveBeenCalledWith(offer.playback.streamUrl);
+        });
+
+        it('ends with the window when the page plays with another engine', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const keep = jest.spyOn(handover, 'keepHeldFor');
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.Html5Player
+            );
+
+            expect(keep).not.toHaveBeenCalled();
         });
     });
 });
