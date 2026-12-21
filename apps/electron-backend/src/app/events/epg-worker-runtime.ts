@@ -64,8 +64,11 @@ export class EpgWorkerRuntime {
         armTimeout: () => void
     ): Promise<void> {
         return this.databaseOpen.run(async () => {
-            const shutdown = this.drainTerminations();
-            if (shutdown) await shutdown;
+            let shutdown = this.drainTerminations();
+            while (shutdown) {
+                await shutdown;
+                shutdown = this.drainTerminations();
+            }
             return new Promise<void>((resolve, reject) => {
                 if (worker.threadId === -1) return resolve();
                 const release = () => {
@@ -75,8 +78,7 @@ export class EpgWorkerRuntime {
                     resolve();
                 };
                 const onMessage = ({ type }: { type: string }) => {
-                    if (type === 'EPG_MIGRATION_PROGRESS') armTimeout();
-                    else release();
+                    if (type !== 'EPG_MIGRATION_PROGRESS') release();
                 };
                 this.releaseDatabase.set(worker, release);
                 worker.on('message', onMessage);

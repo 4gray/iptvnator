@@ -260,6 +260,53 @@ describe('EPG import queue', () => {
         await retry;
     });
 
+    it('rechecks failed shutdowns registered while a ready fetch waits on another clear', async () => {
+        const clear = service.clearEpgDataForSource(firstUrl);
+        await flush();
+        const clearing = mockWorkers[0];
+        clearing.emit('message', { type: 'READY' });
+        const fetch = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const importing = mockWorkers[1];
+        importing.emit('message', { type: 'READY' });
+        let finish!: () => void;
+        clearing.terminate.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    finish = resolve;
+                })
+        );
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await flush();
+        importing.terminate.mockRejectedValue(new Error('still running'));
+        await expect(service.clearEpgDataForSource(queuedUrl)).rejects.toThrow(
+            'still running'
+        );
+        finish();
+        await clear;
+        await flush();
+        expect(importing.postMessage).not.toHaveBeenCalled();
+        await expect(fetch).resolves.toBeUndefined();
+    });
+
+    it('keeps migration heartbeats active after a failed cancellation', async () => {
+        jest.useFakeTimers();
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const outcome = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[0];
+        importing.emit('message', { type: 'READY' });
+        importing.terminate.mockRejectedValueOnce(new Error('still running'));
+        await expect(service.cancelFetch(firstUrl)).rejects.toThrow(
+            'still running'
+        );
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+        jest.advanceTimersByTime(600);
+        importing.emit('message', { type: 'EPG_DATABASE_READY' });
+        importing.emit('message', { type: 'EPG_COMPLETE' });
+        await expect(outcome).resolves.toBeUndefined();
+        expect(service.hasFetchedUrl(firstUrl)).toBe(true);
+    });
+
     it('gives a fetch its full timeout after a pending clear releases the guide', async () => {
         jest.useFakeTimers({ doNotFake: ['setImmediate'] });
         const clear = service.clearEpgDataForSource(firstUrl);

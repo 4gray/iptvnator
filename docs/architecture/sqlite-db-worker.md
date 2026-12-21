@@ -1010,9 +1010,12 @@ Keep worker lifecycle state out of the IPC registration layer. Add new EPG DB
 lookup behavior to `epg-query.service.ts`; add new EPG worker/progress behavior
 to `epg-worker.service.ts`.
 
-EPG fetch workers use an inactivity watchdog, not a fixed maximum import
-duration. `EpgWorkerService` starts the watchdog when the worker is created,
-refreshes it when the worker becomes ready, and refreshes it again whenever an
+EPG fetch workers use an inactivity watchdog. `EpgWorkerService` starts it
+when the worker is created. Fetch and clear workers pause their deadlines
+while waiting for database admission. The runtime rechecks outstanding
+shutdowns after each wait. Sending the command starts a fresh deadline.
+The fetch handler refreshes it on migration checkpoints, even after a
+failed cancellation, and whenever an
 `EPG_PROGRESS` event increases the channel or program counters. This lets very
 large XMLTV imports continue for longer than the nominal timeout as long as the
 parser/database pipeline is still making progress, while still terminating a
