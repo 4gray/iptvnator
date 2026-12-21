@@ -20,6 +20,62 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
+    it('keeps the couch mode off by default and saves its settings', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        expect(form.get('couchMode')?.value).toBe(false);
+        expect(form.get('couchChannelOffset')?.value).toBe(-1);
+        expect(form.get('couchResumeLastChannel')?.value).toBe(true);
+        expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
+            expect.objectContaining({
+                couchMode: false,
+                couchChannelOffset: -1,
+                couchResumeLastChannel: true,
+            })
+        );
+
+        form.patchValue({
+            couchMode: true,
+            couchChannelOffset: 0,
+            couchResumeLastChannel: false,
+        });
+        expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
+            expect.objectContaining({
+                couchMode: true,
+                couchChannelOffset: 0,
+                couchResumeLastChannel: false,
+            })
+        );
+    });
+
+    it('falls back to the couch mode defaults for empty values', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        form.patchValue({
+            couchMode: null,
+            couchChannelOffset: null,
+            couchResumeLastChannel: null,
+        });
+
+        expect(createSettingsFromFormValue(form, {} as Settings)).toEqual(
+            expect.objectContaining({
+                couchMode: false,
+                couchChannelOffset: -1,
+                couchResumeLastChannel: true,
+            })
+        );
+    });
+
+    it('limits the couch mode channel offset to 1000 either way', () => {
+        const form = createSettingsForm(new FormBuilder(), true);
+        const offset = form.get('couchChannelOffset');
+
+        offset?.setValue(1001);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-1001);
+        expect(offset?.valid).toBe(false);
+        offset?.setValue(-1000);
+        expect(offset?.valid).toBe(true);
+    });
+
     it('keeps the Stalker local copy off by default and saves an opt-in', () => {
         const form = createSettingsForm(new FormBuilder(), true);
         expect(form.get('stalkerLocalCatalog')?.value).toBe(false);
