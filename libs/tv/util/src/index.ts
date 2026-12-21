@@ -9,6 +9,7 @@ import {
     normalizeCatalogSort,
 } from './catalog-sort';
 import type { CatalogSync } from './catalog-sync';
+import { normalizeTvTheme, type TvTheme } from './themes';
 export type Kind = 'live' | 'movie' | 'series' | 'episode';
 export type Provider = 'xtream' | 'stalker' | 'm3u';
 export interface Source {
@@ -183,6 +184,8 @@ export interface UserData {
     positions: Record<string, Progress>;
     catalogSort: CatalogSortPreferences;
     layout: 'cinema' | 'shelf';
+    /** Colour theme of this TV; not part of phone settings. */
+    theme: TvTheme;
     epg: boolean;
     tmdb: { enabled: boolean; apiKey: string; language: string };
     /** Play the next episode when one ends; same name and default as desktop. */
@@ -206,6 +209,7 @@ export const initialData = (): UserData => ({
     positions: {},
     catalogSort: { movie: 'recent', series: 'recent' },
     layout: 'cinema',
+    theme: 'graphite',
     epg: true,
     tmdb: { enabled: false, apiKey: '', language: 'en' },
     seriesAutoplay: true,
@@ -306,6 +310,7 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
         series: normalizeCatalogSort(saved.catalogSort?.series),
     };
     data.tmdb = { ...initialData().tmdb, ...saved.tmdb };
+    data.theme = normalizeTvTheme(saved.theme);
     data.seriesAutoplay = saved.seriesAutoplay !== false;
     data.playerUpNextCard = saved.playerUpNextCard !== false;
     if (!saved.positions) {
@@ -332,6 +337,7 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
 }
 export { parseSourceDraft, type SourceDraft } from './source-draft';
 export * from './settings-draft';
+export * from './themes';
 
 export * from './catalog-sort';
 export * from './catalog-query';

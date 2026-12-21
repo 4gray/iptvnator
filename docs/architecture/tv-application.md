@@ -1334,6 +1334,16 @@ them is a line: no focus ring and no side or bottom bar.
   Primary buttons are the heavier tonal fill at rest, so nothing but focus is
   light.
 
+Settings, Appearance offers colour themes (`libs/tv/util/src/themes.ts`):
+Graphite, the default in `tokens.css`, and dark presets of the main app
+(Catppuccin Mocha, Tokyo Night, Dracula, Nord, Gruvbox Dark, Rosé Pine). A
+theme is a set of colour tokens put on the root element by `applyTvTheme`;
+Graphite sets none. Styles therefore take every colour from a token, and
+scrims use `rgba(var(--tv-bg-rgb), a)`. The choice previews at once, is saved
+with the Appearance form as `UserData.theme` (an unknown value reads as
+Graphite) and is not part of phone settings. `themes.test.ts` holds each
+palette to the contrast the focus plate, text and accent need.
+
 A pointer (mouse, air mouse, Magic Remote) moves the same focus to the button
 under it. Moving it sets `.tv-pointer` on the root element, which reveals the
 pointer-only rail arrows; the next arrow key removes it.
