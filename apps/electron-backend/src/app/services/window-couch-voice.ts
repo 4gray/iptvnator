@@ -1,5 +1,8 @@
 import { COUCH_VOICE_PRESSED } from '@iptvnator/shared/interfaces';
 import { onCouchPageGone } from './couch-page-gone';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Couch mode');
 
 /**
  * A TV remote's voice button sends a HID "consumer control" usage that Windows
@@ -142,7 +145,7 @@ export function attachCouchVoiceButton(
         try {
             action();
         } catch (error) {
-            console.warn(`Couch mode could not ${what}.`, error);
+            logger.warn(`Could not ${what}.`, error);
         }
     };
     const setActive = (active: boolean) =>
@@ -151,9 +154,7 @@ export function attachCouchVoiceButton(
                 buttons ??= createButtons();
                 listening = buttons.listen(win.getNativeWindowHandle());
                 if (!listening) {
-                    console.warn(
-                        'Couch mode could not listen to the voice button.'
-                    );
+                    logger.warn('Could not listen to the voice button.');
                 }
             } else if (!active && listening) {
                 listening = false;

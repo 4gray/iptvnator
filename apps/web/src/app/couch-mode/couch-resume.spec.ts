@@ -202,7 +202,8 @@ describe('CouchResume', () => {
         await run();
 
         expect(info).toHaveBeenCalledWith(
-            'Couch mode did not resume: the channel is gone.'
+            '[Couch mode]',
+            'Did not resume: the channel is gone.'
         );
     });
 

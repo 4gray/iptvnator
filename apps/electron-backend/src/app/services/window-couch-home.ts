@@ -1,5 +1,8 @@
 import { COUCH_HOME_PRESSED } from '@iptvnator/shared/interfaces';
 import { onCouchPageGone } from './couch-page-gone';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Couch mode');
 
 /**
  * The Home key of a TV remote (`VK_BROWSER_HOME`) opens the default browser on
@@ -94,13 +97,13 @@ export function attachCouchHomeKey(
                 reservation ??= createReservation();
                 const handle = win.getNativeWindowHandle();
                 if (reservation.reserve(handle)) held = handle;
-                else console.warn('Couch mode could not reserve the Home key.');
+                else logger.warn('Could not reserve the Home key.');
             } else if (!(active && focused) && held) {
                 reservation?.release(held);
                 held = undefined;
             }
         } catch (error) {
-            console.warn('Couch mode could not reserve the Home key.', error);
+            logger.warn('Could not reserve the Home key.', error);
         }
     };
 

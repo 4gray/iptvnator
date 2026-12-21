@@ -1,5 +1,8 @@
 import { effect, Injector, untracked } from '@angular/core';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Couch mode');
 
 /**
  * Loads the couch mode the first time its setting is on, at start-up or once
@@ -17,9 +20,7 @@ export function startCouchMode(injector: Injector): void {
                     .then(({ CouchModeService }) =>
                         injector.get(CouchModeService).start()
                     )
-                    .catch(() =>
-                        console.warn('Couch mode could not be loaded.')
-                    );
+                    .catch(() => logger.warn('Could not be loaded.'));
             });
         },
         { injector }

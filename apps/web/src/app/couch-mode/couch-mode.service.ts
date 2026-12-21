@@ -12,6 +12,9 @@ import {
     COUCH_MODE_CLASS,
     DEFAULT_COUCH_CHANNEL_OFFSET,
 } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Couch mode');
 
 /** The TV shell's remote-control layer, copied into the web build. */
 export const TV_LAYER_SRC = 'tvshell/tv.js';
@@ -75,7 +78,7 @@ export class CouchModeService {
             // Saving the setting again tries once more.
             this.running = false;
             root.classList.remove(COUCH_MODE_CLASS);
-            console.warn('Couch mode could not load its navigation layer.');
+            logger.warn('Could not load its navigation layer.');
         }
     }
 

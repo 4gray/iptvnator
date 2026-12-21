@@ -5,6 +5,9 @@
  */
 import { BACK_REQUEST_EVENT } from '@iptvnator/shared/interfaces';
 import { sectionLink } from './couch-selection';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Couch mode');
 
 const STORAGE_KEY = 'iptvnator:couch-last-live';
 /** Set once per application window: a reload must not start over. */
@@ -88,7 +91,7 @@ export class CouchResume {
         return this.restore(saved).then((step) => {
             const free = !this.cancelled;
             this.release();
-            if (step) console.info(`Couch mode did not resume: ${step}.`);
+            if (step) logger.info(`Did not resume: ${step}.`);
             return free;
         });
     }
