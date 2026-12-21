@@ -2,26 +2,17 @@ import { TitleCasePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
-    computed,
     effect,
     inject,
     signal,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import {
-    MAT_DIALOG_DATA,
-    MatDialogModule,
-    MatDialogRef,
-} from '@angular/material/dialog';
-import { MatIconModule } from '@angular/material/icon';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { TranslatePipe } from '@ngx-translate/core';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { TranslateService } from '@ngx-translate/core';
 import { ParentalLockService } from '@iptvnator/services';
-import { foldSearchText } from '@iptvnator/shared/interfaces';
-import { DialogShellComponent } from '@iptvnator/ui/dialog';
-import { DialogFooterDirective } from '@iptvnator/ui/dialog';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import {
+    CategoryEditorComponent,
+    CategoryEditorRow,
+} from '../../../category-editor/category-editor.component';
 
 export interface GroupManagementDialogGroup {
     readonly count: number;
@@ -41,31 +32,24 @@ export interface GroupManagementDialogResult {
     readonly lockedGroupTitles?: string[];
 }
 
-interface GroupWithSelection extends GroupManagementDialogGroup {
-    readonly selected: boolean;
-    readonly locked: boolean;
-}
-
+/** M3U groups in the same editor Xtream and Stalker use for categories. */
 @Component({
     selector: 'app-group-management-dialog',
-    imports: [
-        StateViewComponent,
-        DialogFooterDirective,
-        DialogShellComponent,
-        MatDialogModule,
-        MatButtonModule,
-        MatCheckboxModule,
-        MatIconModule,
-        MatTooltipModule,
-        TitleCasePipe,
-        TranslatePipe,
-    ],
-    templateUrl: './group-management-dialog.component.html',
-    styleUrl: './group-management-dialog.component.scss',
+    imports: [CategoryEditorComponent],
+    template: `
+        <app-category-editor
+            [(categories)]="categories"
+            heading="CHANNELS.GROUP_MANAGEMENT.TITLE"
+            subtitle="DIALOGS.GROUPS"
+            [showLocks]="showLocks"
+            (saveRequested)="save()"
+            (cancelled)="dialogRef.close(undefined)"
+        />
+    `,
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupManagementDialogComponent {
-    private readonly dialogRef = inject(
+    readonly dialogRef = inject(
         MatDialogRef<
             GroupManagementDialogComponent,
             GroupManagementDialogResult | undefined
@@ -73,40 +57,22 @@ export class GroupManagementDialogComponent {
     );
     readonly data = inject<GroupManagementDialogData>(MAT_DIALOG_DATA);
     private readonly parentalLock = inject(ParentalLockService);
+    private readonly translate = inject(TranslateService);
 
     readonly showLocks = this.data.lockedGroupTitles !== undefined;
-    readonly searchTerm = signal('');
-    readonly groups = signal<GroupWithSelection[]>(
+    readonly categories = signal<CategoryEditorRow[]>(
         this.data.groups.map((group) => ({
-            ...group,
+            id: group.key,
+            providerId: group.key,
+            name: group.key
+                ? new TitleCasePipe().transform(group.key)
+                : this.translate.instant('CHANNELS.UNGROUPED'),
+            count: group.count,
             selected: !this.data.hiddenGroupTitles.includes(group.key),
-            locked: (this.data.lockedGroupTitles ?? []).includes(group.key),
+            lockedDraft: (this.data.lockedGroupTitles ?? []).includes(
+                group.key
+            ),
         }))
-    );
-    readonly lockedCount = computed(
-        () => this.groups().filter((group) => group.locked).length
-    );
-
-    readonly filteredGroups = computed(() => {
-        const term = foldSearchText(this.searchTerm().trim());
-
-        if (!term) {
-            return this.groups();
-        }
-
-        return this.groups().filter((group) =>
-            foldSearchText(group.key).includes(term)
-        );
-    });
-
-    readonly selectedCount = computed(
-        () => this.groups().filter((group) => group.selected).length
-    );
-    readonly totalCount = computed(() => this.groups().length);
-    readonly allSelected = computed(
-        () =>
-            this.groups().length > 0 &&
-            this.groups().every((group) => group.selected)
     );
 
     constructor() {
@@ -120,61 +86,17 @@ export class GroupManagementDialogComponent {
         });
     }
 
-    clearSearch(): void {
-        this.searchTerm.set('');
-    }
-
-    toggleGroup(group: GroupWithSelection): void {
-        this.groups.update((groups) =>
-            groups.map((current) =>
-                current.key === group.key
-                    ? { ...current, selected: !current.selected }
-                    : current
-            )
-        );
-    }
-
-    toggleLock(group: GroupWithSelection, event?: Event): void {
-        event?.stopPropagation();
-        this.groups.update((groups) =>
-            groups.map((current) =>
-                current.key === group.key
-                    ? { ...current, locked: !current.locked }
-                    : current
-            )
-        );
-    }
-
-    selectAll(): void {
-        this.groups.update((groups) =>
-            groups.map((group) => ({ ...group, selected: true }))
-        );
-    }
-
-    deselectAll(): void {
-        this.groups.update((groups) =>
-            groups.map((group) => ({ ...group, selected: false }))
-        );
-    }
-
     save(): void {
-        const hiddenGroupTitles = this.groups()
-            .filter((group) => !group.selected)
-            .map((group) => group.key);
+        const keys = (pick: (row: CategoryEditorRow) => boolean) =>
+            this.categories()
+                .filter(pick)
+                .map((row) => String(row.id));
 
         this.dialogRef.close({
-            hiddenGroupTitles,
+            hiddenGroupTitles: keys((row) => !row.selected),
             ...(this.showLocks
-                ? {
-                      lockedGroupTitles: this.groups()
-                          .filter((group) => group.locked)
-                          .map((group) => group.key),
-                  }
+                ? { lockedGroupTitles: keys((row) => row.lockedDraft) }
                 : {}),
         });
-    }
-
-    cancel(): void {
-        this.dialogRef.close(undefined);
     }
 }

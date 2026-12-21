@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} дн."
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Керування групами",
-            "SELECTED": "Обрано",
-            "SELECT_ALL": "Все",
-            "DESELECT_ALL": "Нічого",
-            "SEARCH_PLACEHOLDER": "Пошук груп…",
-            "NO_RESULTS": "Груп, які б відповідали критеріям пошуку, не знайдено",
-            "SAVE": "Зберегти"
+            "TITLE": "Керування групами"
         }
     },
     "TOP_MENU": {

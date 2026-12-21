@@ -17,7 +17,7 @@ import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
     DialogFooterDirective,
     DialogShellComponent,
-} from '@iptvnator/ui/components';
+} from '@iptvnator/ui/dialog';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
 export interface CategoryEditorRow {
@@ -49,6 +49,7 @@ export interface CategoryEditorRow {
 })
 export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly categories = model.required<T[]>();
+    readonly heading = input('XTREAM.CATEGORY_MANAGEMENT.TITLE');
     readonly subtitle = input.required<string>();
     readonly supportsVisibility = input(true);
     readonly showLocks = input(false);
@@ -61,7 +62,7 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly searchTerm = signal('');
 
     readonly filteredCategories = computed(() => {
-        const term = foldSearchText(this.searchTerm());
+        const term = foldSearchText(this.searchTerm().trim());
         if (!term) return this.categories();
         return this.categories().filter((c) =>
             foldSearchText(c.name).includes(term)

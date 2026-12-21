@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} дн."
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Управление группами",
-            "SELECTED": "Выбрано",
-            "SELECT_ALL": "Выбрать всё",
-            "DESELECT_ALL": "Снять выделение",
-            "SEARCH_PLACEHOLDER": "Поиск групп…",
-            "NO_RESULTS": "Подходящих групп не найдено",
-            "SAVE": "Сохранить"
+            "TITLE": "Управление группами"
         }
     },
     "TOP_MENU": {

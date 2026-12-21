@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} ديال الأيام"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "تدبير المجموعات",
-            "SELECTED": "متختار",
-            "SELECT_ALL": "اختار الكل",
-            "DESELECT_ALL": "حيد الاختيار من الكل",
-            "SEARCH_PLACEHOLDER": "قلب على مجموعات...",
-            "NO_RESULTS": "ما تلقاتش حتى مجموعة مطابقة",
-            "SAVE": "حفظ"
+            "TITLE": "تدبير المجموعات"
         }
     },
     "TOP_MENU": {

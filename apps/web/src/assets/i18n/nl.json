@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} dagen"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Groepen beheren",
-            "SELECTED": "Geselecteerd",
-            "SELECT_ALL": "Alles selecteren",
-            "DESELECT_ALL": "Alles deselecteren",
-            "SEARCH_PLACEHOLDER": "Zoek groepen...",
-            "NO_RESULTS": "Geen overeenkomende groepen gevonden",
-            "SAVE": "Opslaan"
+            "TITLE": "Groepen beheren"
         }
     },
     "TOP_MENU": {

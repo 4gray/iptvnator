@@ -46,14 +46,10 @@ import {
 import {
     createLivePanelsController,
     PORTAL_PLAYER,
-    PortalChannelSortMode,
-    getPortalChannelSortModeLabelKey,
     getAdjacentChannelItem,
     getChannelZapDirection,
     getChannelItemByNumber,
-    persistPortalChannelSortMode,
     queryParamSignal,
-    restorePortalChannelSortMode,
     isLiveSidebarShortcut,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -97,6 +93,10 @@ import {
     toRecordingProgramSnapshot,
     VideoPlayer,
     recordingStopPrograms,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalChannelsListComponent,
@@ -463,7 +463,7 @@ export class LiveStreamLayoutComponent
             this.activeCatchupProgram() !== null || !!this.archiveReturnSource()
     );
     readonly liveChannelSortLabelKey = computed(() =>
-        getPortalChannelSortModeLabelKey(this.liveChannelSortMode())
+        getNameSortModeLabelKey(this.liveChannelSortMode())
     );
     readonly liveRootItems = computed(
         () =>
@@ -970,7 +970,7 @@ export class LiveStreamLayoutComponent
         );
 
         this.liveChannelSortMode.set(
-            restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+            restoreNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
         );
     }
 
@@ -1234,9 +1234,9 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
-    setLiveChannelSortMode(mode: PortalChannelSortMode): void {
+    setLiveChannelSortMode(mode: NameSortMode): void {
         this.liveChannelSortMode.set(mode);
-        persistPortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onLiveRootLoadMore(): void {

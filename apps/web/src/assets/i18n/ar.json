@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} يوم"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "إدارة المجموعات",
-            "SELECTED": "محدد",
-            "SELECT_ALL": "تحديد الكل",
-            "DESELECT_ALL": "إلغاء تحديد الكل",
-            "SEARCH_PLACEHOLDER": "بحث في المجموعات...",
-            "NO_RESULTS": "لم يتم العثور على مجموعات مطابقة",
-            "SAVE": "حفظ"
+            "TITLE": "إدارة المجموعات"
         }
     },
     "TOP_MENU": {

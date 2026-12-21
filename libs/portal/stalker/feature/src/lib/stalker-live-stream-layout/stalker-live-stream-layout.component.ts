@@ -70,6 +70,11 @@ import {
     StalkerPortalItem,
     toRecordingProgramSnapshot,
     recordingStopPrograms,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import {
@@ -92,11 +97,6 @@ import {
     isLiveSidebarShortcut,
     connectRemoteControl,
     getChannelZapDirection,
-    getPortalChannelSortModeLabelKey,
-    persistPortalChannelSortMode,
-    PortalChannelSortMode,
-    restorePortalChannelSortMode,
-    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
@@ -256,7 +256,7 @@ export class StalkerLiveStreamLayoutComponent
             ? this.radioChannels()
             : this.itvChannels();
         return this.canSortChannels()
-            ? (sortPortalChannelItems(
+            ? (sortByName(
                   rows,
                   this.channelSortMode(),
                   (item) => item.o_name || item.name
@@ -287,18 +287,18 @@ export class StalkerLiveStreamLayoutComponent
     private readonly searchableChannels = computed(() =>
         this.showItvAllItems() ? this.itvFullChannelList() : this.channels()
     );
-    readonly channelSortMode = signal<PortalChannelSortMode>(
-        restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+    readonly channelSortMode = signal<NameSortMode>(
+        restoreNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
     );
     readonly channelSortLabelKey = computed(() =>
-        getPortalChannelSortModeLabelKey(this.channelSortMode())
+        getNameSortModeLabelKey(this.channelSortMode())
     );
-    readonly channelSortModes: readonly PortalChannelSortMode[] = [
+    readonly channelSortModes: readonly NameSortMode[] = [
         'server',
         'name-asc',
         'name-desc',
     ];
-    readonly sortModeLabelKey = getPortalChannelSortModeLabelKey;
+    readonly sortModeLabelKey = getNameSortModeLabelKey;
     readonly canSortChannels = computed(() => this.isCategoryFromCache());
     readonly filteredChannels = computed(() => {
         const term = this.searchTerm();
@@ -311,9 +311,9 @@ export class StalkerLiveStreamLayoutComponent
         );
     });
 
-    setChannelSortMode(mode: PortalChannelSortMode): void {
+    setChannelSortMode(mode: NameSortMode): void {
         this.channelSortMode.set(mode);
-        persistPortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
     }
     /**
      * The fullscreen panel's own search results, memoized and windowed like

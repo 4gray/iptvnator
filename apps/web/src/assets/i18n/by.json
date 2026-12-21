@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} дзён"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Кіраваць групамі",
-            "SELECTED": "Выбрана",
-            "SELECT_ALL": "Выбраць усе",
-            "DESELECT_ALL": "Зняць выбар",
-            "SEARCH_PLACEHOLDER": "Пошук груп...",
-            "NO_RESULTS": "Адпаведных груп не знойдзена",
-            "SAVE": "Захаваць"
+            "TITLE": "Кіраваць групамі"
         }
     },
     "TOP_MENU": {

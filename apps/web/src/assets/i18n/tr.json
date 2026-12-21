@@ -1441,13 +1441,7 @@
             "DAYS_OTHER": "{{count}} gün"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Grupları yönet",
-            "SELECTED": "Seçildi",
-            "SELECT_ALL": "Tümünü seç",
-            "DESELECT_ALL": "Tümünün seçimini kaldır",
-            "SEARCH_PLACEHOLDER": "Grupları ara...",
-            "NO_RESULTS": "Eşleşen grup bulunamadı",
-            "SAVE": "Kaydet"
+            "TITLE": "Grupları yönet"
         }
     },
     "TOP_MENU": {
