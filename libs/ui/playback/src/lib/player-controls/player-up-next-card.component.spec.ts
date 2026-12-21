@@ -40,7 +40,7 @@ describe('PlayerUpNextCardComponent', () => {
 
     afterEach(() => {
         fixture.destroy();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('renders the still, progress, countdown and title, and names itself', () => {
@@ -107,7 +107,7 @@ describe('PlayerUpNextCardComponent', () => {
     });
 
     it('emits on click', () => {
-        const selected = jest.fn();
+        const selected = vi.fn();
         fixture.componentInstance.selected.subscribe(selected);
 
         query('[data-test-id="player-controls-up-next"]')?.click();
@@ -157,7 +157,7 @@ describe('PlayerUpNextCardComponent', () => {
     });
 
     it('keeps the card when a popover already handled Escape', () => {
-        const dismissed = jest.fn();
+        const dismissed = vi.fn();
         fixture.componentInstance.dismissed.subscribe(dismissed);
         const escape = new KeyboardEvent('keydown', {
             key: 'Escape',
@@ -172,8 +172,8 @@ describe('PlayerUpNextCardComponent', () => {
     });
 
     it('dismisses from the close button and from Escape without reaching the player', () => {
-        const dismissed = jest.fn();
-        const selected = jest.fn();
+        const dismissed = vi.fn();
+        const selected = vi.fn();
         fixture.componentInstance.dismissed.subscribe(dismissed);
         fixture.componentInstance.selected.subscribe(selected);
 
@@ -183,7 +183,7 @@ describe('PlayerUpNextCardComponent', () => {
         expect(dismissed).toHaveBeenCalledTimes(1);
         expect(selected).not.toHaveBeenCalled();
 
-        const documentListener = jest.fn();
+        const documentListener = vi.fn();
         document.addEventListener('keydown', documentListener);
         const escape = new KeyboardEvent('keydown', {
             key: 'Escape',
@@ -200,7 +200,7 @@ describe('PlayerUpNextCardComponent', () => {
     });
 
     it('asks to collapse after a while, pausing the count while hovered', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         fixture.destroy();
         fixture = TestBed.createComponent(PlayerUpNextCardComponent);
         fixture.componentRef.setInput('item', {
@@ -211,21 +211,21 @@ describe('PlayerUpNextCardComponent', () => {
         });
         fixture.componentRef.setInput('remainingSeconds', 100);
         fixture.detectChanges();
-        const collapse = jest.fn();
+        const collapse = vi.fn();
         fixture.componentInstance.collapseRequested.subscribe(collapse);
 
-        jest.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS - 1000);
+        vi.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS - 1000);
         fixture.nativeElement.dispatchEvent(new MouseEvent('mouseenter'));
         fixture.detectChanges();
-        jest.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS * 2);
+        vi.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS * 2);
         expect(collapse).not.toHaveBeenCalled();
 
         // Leaving resumes the remaining second instead of a fresh delay.
         fixture.nativeElement.dispatchEvent(new MouseEvent('mouseleave'));
         fixture.detectChanges();
-        jest.advanceTimersByTime(999);
+        vi.advanceTimersByTime(999);
         expect(collapse).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(collapse).toHaveBeenCalledTimes(1);
     });
 
@@ -244,7 +244,7 @@ describe('PlayerUpNextCardComponent', () => {
     });
 
     it('gives a new next episode the full collapse delay', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         fixture.destroy();
         fixture = TestBed.createComponent(PlayerUpNextCardComponent);
         const item = {
@@ -256,10 +256,10 @@ describe('PlayerUpNextCardComponent', () => {
         fixture.componentRef.setInput('item', item);
         fixture.componentRef.setInput('remainingSeconds', 100);
         fixture.detectChanges();
-        const collapse = jest.fn();
+        const collapse = vi.fn();
         fixture.componentInstance.collapseRequested.subscribe(collapse);
 
-        jest.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS);
+        vi.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS);
         expect(collapse).toHaveBeenCalledTimes(1);
         fixture.componentRef.setInput('collapsed', true);
         fixture.detectChanges();
@@ -268,9 +268,9 @@ describe('PlayerUpNextCardComponent', () => {
         fixture.componentRef.setInput('item', { ...item, label: 'S01E04' });
         fixture.componentRef.setInput('collapsed', false);
         fixture.detectChanges();
-        jest.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS - 1);
+        vi.advanceTimersByTime(UP_NEXT_COLLAPSE_DELAY_MS - 1);
         expect(collapse).toHaveBeenCalledTimes(1);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(collapse).toHaveBeenCalledTimes(2);
     });
 });

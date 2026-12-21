@@ -23,7 +23,7 @@ function harness(enabled = true, startTime = 60) {
             activitySessionId: 'fixture-session',
         },
     };
-    const checkpoint = jest.fn(async () => undefined);
+    const checkpoint = vi.fn(async () => undefined);
     const events: PlaybackActivityEvents = {
         active: () => enabled,
         begin: async () => undefined,
@@ -32,8 +32,8 @@ function harness(enabled = true, startTime = 60) {
     };
     const activity = new WebPlayerActivity(events);
     activity.begin(playback);
-    const emit = jest.fn();
-    const recordHistory = jest.fn();
+    const emit = vi.fn();
+    const recordHistory = vi.fn();
     const recoverySession = new PlaybackRecoverySession();
     const token = Symbol();
     const playbackEvents = new WebPlayerPlaybackEvents({
@@ -52,12 +52,12 @@ function harness(enabled = true, startTime = 60) {
             record: recordHistory,
         } as unknown as PlaybackEventDeps['history'],
         timeUpdate: { emit } as unknown as PlaybackEventDeps['timeUpdate'],
-        started: { emit: jest.fn() } as unknown as PlaybackEventDeps['started'],
-        ended: { emit: jest.fn() } as unknown as PlaybackEventDeps['ended'],
+        started: { emit: vi.fn() } as unknown as PlaybackEventDeps['started'],
+        ended: { emit: vi.fn() } as unknown as PlaybackEventDeps['ended'],
         miniPlayer: {
-            position: jest.fn(),
-            started: jest.fn(),
-            ended: jest.fn(),
+            position: vi.fn(),
+            started: vi.fn(),
+            ended: vi.fn(),
         },
     });
     const ownership: PlaybackApplicationOwnership = {

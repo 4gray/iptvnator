@@ -43,7 +43,7 @@ it('keeps the controls above the floating video and yields the top layer to a mo
     const stackOrder = () => [...stack].map((layer) => layer.dataset['layer']);
     for (const layer of layers) {
         const matches = layer.matches.bind(layer);
-        jest.spyOn(layer, 'matches').mockImplementation((selector: string) =>
+        vi.spyOn(layer, 'matches').mockImplementation((selector: string) =>
             selector === ':popover-open' ? stack.has(layer) : matches(selector)
         );
         layer.showPopover = () => {

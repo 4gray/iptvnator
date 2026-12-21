@@ -4,10 +4,13 @@ describe('two-stream audio handoff', () => {
     it('waits for native mute completion before enabling the other stream', async () => {
         let muted!: () => void;
         const bridge = {
-            setEmbeddedMpvVolume: jest
+            setEmbeddedMpvVolume: vi
                 .fn<
-                    ReturnType<Window['electron']['setEmbeddedMpvVolume']>,
-                    Parameters<Window['electron']['setEmbeddedMpvVolume']>
+                    (
+                        ...args: Parameters<
+                            Window['electron']['setEmbeddedMpvVolume']
+                        >
+                    ) => ReturnType<Window['electron']['setEmbeddedMpvVolume']>
                 >()
                 .mockImplementationOnce(
                     () =>
@@ -35,10 +38,13 @@ describe('two-stream audio handoff', () => {
     it('never unmutes after a mute failure or teardown', async () => {
         const abort = new AbortController();
         const bridge = {
-            setEmbeddedMpvVolume: jest
+            setEmbeddedMpvVolume: vi
                 .fn<
-                    ReturnType<Window['electron']['setEmbeddedMpvVolume']>,
-                    Parameters<Window['electron']['setEmbeddedMpvVolume']>
+                    (
+                        ...args: Parameters<
+                            Window['electron']['setEmbeddedMpvVolume']
+                        >
+                    ) => ReturnType<Window['electron']['setEmbeddedMpvVolume']>
                 >()
                 .mockRejectedValueOnce(new Error('closed')),
         };

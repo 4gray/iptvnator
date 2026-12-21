@@ -2,11 +2,11 @@ import { ControlsFeedback } from './controls-feedback';
 
 describe('ControlsFeedback', () => {
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
     });
 
     afterEach(() => {
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('flashes feedback and clears the previous timeout when replaced', () => {
@@ -19,7 +19,7 @@ describe('ControlsFeedback', () => {
             key: 1,
         });
 
-        jest.advanceTimersByTime(500);
+        vi.advanceTimersByTime(500);
         feedback.flash('volume_down', '55%', 700);
         expect(feedback.current()).toEqual({
             icon: 'volume_down',
@@ -27,9 +27,9 @@ describe('ControlsFeedback', () => {
             key: 2,
         });
 
-        jest.advanceTimersByTime(699);
+        vi.advanceTimersByTime(699);
         expect(feedback.current()?.label).toBe('55%');
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
         expect(feedback.current()).toBeNull();
     });
 
@@ -38,7 +38,7 @@ describe('ControlsFeedback', () => {
 
         feedback.flash('volume_off', 'Muted', 700);
         feedback.dispose();
-        jest.advanceTimersByTime(700);
+        vi.advanceTimersByTime(700);
 
         expect(feedback.current()?.label).toBe('Muted');
     });

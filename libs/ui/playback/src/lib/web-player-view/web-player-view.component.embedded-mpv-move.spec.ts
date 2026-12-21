@@ -10,9 +10,9 @@ import {
     StubVjsPlayerComponent,
 } from './web-player-view.spec-stubs';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 type WebPlayerViewComponentInstance = InstanceType<
     typeof import('./web-player-view.component').WebPlayerViewComponent
@@ -21,8 +21,8 @@ type WebPlayerViewComponentInstance = InstanceType<
 describe('WebPlayerViewComponent silent-audio move to Embedded MPV', () => {
     let fixture: ComponentFixture<WebPlayerViewComponentInstance>;
     const storageMap = {
-        get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
-        set: jest.fn(() => of(undefined)),
+        get: vi.fn(() => of({ player: VideoPlayer.VideoJs })),
+        set: vi.fn(() => of(undefined)),
     };
 
     beforeEach(async () => {

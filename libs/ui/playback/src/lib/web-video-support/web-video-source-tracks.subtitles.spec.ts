@@ -38,10 +38,10 @@ function createFakeVideo() {
     return {
         textTracks: {
             length: 0,
-            addEventListener: jest.fn(),
-            removeEventListener: jest.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
         },
-        addTextTrack: jest.fn(
+        addTextTrack: vi.fn(
             (_kind: string, label: string) => new FakeTextTrack(label)
         ),
     } as unknown as HTMLVideoElement;

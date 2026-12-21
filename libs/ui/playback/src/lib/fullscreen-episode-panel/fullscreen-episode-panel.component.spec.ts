@@ -196,7 +196,7 @@ describe('FullscreenEpisodePanelComponent', () => {
         fixture.detectChanges();
         expect(selected).toEqual(['2']);
         expect(component.selectedSeasonKey()).toBe('2');
-        expect(rows().map((row) => row.dataset.episodeId)).toEqual(['21']);
+        expect(rows().map((row) => row.dataset['episodeId'])).toEqual(['21']);
 
         const back = fixture.nativeElement.querySelector(
             '[data-testid="back-to-playing"]'

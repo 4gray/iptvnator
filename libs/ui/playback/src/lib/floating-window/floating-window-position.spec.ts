@@ -3,13 +3,13 @@ describe('FloatingWindowPosition', () => {
     it('clamps pointer travel to the stage and preserves relative placement on resize', () => {
         const position = new FloatingWindowPosition();
         position.area.set({ width: 800, height: 450 });
-        const target = { setPointerCapture: jest.fn() };
+        const target = { setPointerCapture: vi.fn() };
         position.down({
             button: 0,
             pointerId: 7,
             clientX: 400,
             clientY: 200,
-            preventDefault: jest.fn(),
+            preventDefault: vi.fn(),
             currentTarget: target,
         } as unknown as PointerEvent);
         position.move({
@@ -37,8 +37,8 @@ describe('FloatingWindowPosition', () => {
         const before = position.geometry().left;
         const event = {
             key: 'ArrowLeft',
-            preventDefault: jest.fn(),
-            stopPropagation: jest.fn(),
+            preventDefault: vi.fn(),
+            stopPropagation: vi.fn(),
         };
         position.key(event as unknown as KeyboardEvent);
         expect(position.geometry().left).toBeCloseTo(before - 16);
@@ -85,8 +85,8 @@ describe('FloatingWindowPosition', () => {
             pointerId: id,
             clientX: x,
             clientY: y,
-            preventDefault: jest.fn(),
-            currentTarget: { setPointerCapture: jest.fn() },
+            preventDefault: vi.fn(),
+            currentTarget: { setPointerCapture: vi.fn() },
         } as unknown as PointerEvent;
     }
     it.each(['left', 'right'] as const)(
@@ -135,8 +135,8 @@ describe('FloatingWindowPosition', () => {
         position.measure(stage, { width: 1280, height: 720 }, false);
         const event = {
             key: 'ArrowRight',
-            preventDefault: jest.fn(),
-            stopPropagation: jest.fn(),
+            preventDefault: vi.fn(),
+            stopPropagation: vi.fn(),
         };
         position.resizeKey(event as unknown as KeyboardEvent, 'right');
         expect(position.geometry().width).toBe(336);
@@ -161,8 +161,8 @@ describe('FloatingWindowPosition', () => {
         position.resizeKey(
             {
                 key: 'Home',
-                preventDefault: jest.fn(),
-                stopPropagation: jest.fn(),
+                preventDefault: vi.fn(),
+                stopPropagation: vi.fn(),
             } as unknown as KeyboardEvent,
             'right'
         );

@@ -212,7 +212,7 @@ describe('HtmlVideoPlayerControlsBridge HLS listener lifecycle', () => {
     it('refreshes from every relevant HLS event with one callback reference', () => {
         const hls = new FakeHls();
         const adapter = new WebVideoControlsAdapter();
-        const refreshSpy = jest.spyOn(adapter, 'refresh');
+        const refreshSpy = vi.spyOn(adapter, 'refresh');
         const bridge = new HtmlVideoPlayerControlsBridge({
             video: createVideo(),
             adapter,

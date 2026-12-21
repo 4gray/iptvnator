@@ -26,6 +26,24 @@ export function buildCoverageNxArgs({
         );
     }
 
+    const args = [
+        'nx',
+        'run',
+        `${project.name}:test`,
+        '--output-style=static',
+        '--',
+        `--maxWorkers=${workers}`,
+    ];
+    if (target.metadata?.technologies?.includes('vitest')) {
+        return [
+            ...args,
+            '--coverage',
+            '--reporter=default',
+            '--reporter=junit',
+            `--outputFile.junit=${path.join(workspaceRoot, 'coverage', project.root, 'junit.xml')}`,
+        ];
+    }
+
     // The ESM wrapper uses the shared workspace Jest config; inferred Jest
     // targets and the web app use their project-local Jest configs.
     const mode =
@@ -47,12 +65,7 @@ export function buildCoverageNxArgs({
         .join('/');
 
     return [
-        'nx',
-        'run',
-        `${project.name}:test`,
-        '--output-style=static',
-        '--',
-        `--maxWorkers=${workers}`,
+        ...args,
         '--reporters=default',
         '--reporters=jest-junit',
         '--coverage',
