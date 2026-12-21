@@ -171,7 +171,12 @@ For unscoped current programmes the dedicated reader uses
 index before looking up the full row. Without planner statistics a newly
 migrated guide can otherwise use the deduplication index and visit every
 historical row in the start range. The reader checks the schema once per
-connection. Source-scoped reads and legacy catalogues keep planner selection.
+connection. The indexed query first excludes out-of-window canonical UTC
+strings. It still checks normalized instants, including offset and legacy
+timestamps. It ranks active rows by start and title within each channel,
+keeping the latest valid end and its metadata for duplicate slots before
+applying the channel limit. Source-scoped reads and legacy catalogues keep
+planner selection.
 `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` also restores planner selection here.
 
 EPG source settings read the oldest retained programme through

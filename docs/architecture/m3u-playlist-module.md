@@ -1551,6 +1551,9 @@ These URLs are playlist-scoped by default:
   (`EpgQueryService.isAiringAt`) at the same precision as the schedule. The
   returned timestamps are UTC, including for previously stored zone-less rows.
   The query filters on widened raw bounds before normalizing cached timestamps.
+  For unscoped reads in the separate guide, the time-index query ranks
+  matching slots by start and title per channel. For the same slot it takes
+  the row with the latest end, then source URL and row ID to break ties.
   After the scoped + legacy
   candidate queries, any candidate that resolved by id/display-name but still has
   no in-scope current programme is retried once **unscoped** (all sources),

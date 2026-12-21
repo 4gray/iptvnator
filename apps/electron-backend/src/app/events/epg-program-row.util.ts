@@ -4,23 +4,11 @@ import type { Database } from 'better-sqlite3';
 import { sql, type SQLWrapper } from 'drizzle-orm';
 import { epgPrograms } from '../database/schema';
 
-// Drizzle requires SQL projections when FROM includes SQLite's INDEXED BY.
-export const currentProgramColumns = {
-    id: sql<number>`${epgPrograms.id}`,
-    channelId: sql<string>`${epgPrograms.channelId}`,
-    title: sql<string>`${epgPrograms.title}`,
-    description: sql<string | null>`${epgPrograms.description}`,
-    category: sql<string | null>`${epgPrograms.category}`,
-    iconUrl: sql<string | null>`${epgPrograms.iconUrl}`,
-    rating: sql<string | null>`${epgPrograms.rating}`,
-    episodeNum: sql<string | null>`${epgPrograms.episodeNum}`,
-};
-
 const timeRangeReaders = new WeakMap<Database, boolean>();
 
 // A freshly moved guide lacks planner statistics. The deduplication index
 // omits stop, forcing a table lookup for every historical candidate.
-export function currentProgramTable(
+export function useCurrentTimeIndex(
     reader: Database | undefined,
     scoped: boolean
 ) {
@@ -29,7 +17,7 @@ export function currentProgramTable(
         scoped ||
         process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
     ) {
-        return epgPrograms;
+        return false;
     }
     let indexed = timeRangeReaders.get(reader);
     if (indexed === undefined) {
@@ -43,9 +31,34 @@ export function currentProgramTable(
             .get();
         timeRangeReaders.set(reader, indexed);
     }
-    return indexed
-        ? sql`${epgPrograms} INDEXED BY idx_epg_programs_time_range`
-        : epgPrograms;
+    return indexed;
+}
+
+/** Pick one airing per channel before limiting the batch. Rank equivalent
+ * slots by their normalized end so all fields come from the same listing. */
+export function rankedCurrentPrograms(where: SQLWrapper, now: string) {
+    // Canonical UTC strings sort by instant. Keep all other spellings for
+    // the exact comparison, including a stop at 24:00 on the preceding day.
+    return sql`${epgPrograms.id} IN (
+        WITH candidates AS (
+            SELECT id, channel_id, title, source_url,
+                   ${epgSlotInstant(epgPrograms.start)} AS starts_at,
+                   ${epgSlotInstant(epgPrograms.stop)} AS ends_at
+            FROM ${epgPrograms} INDEXED BY idx_epg_programs_time_range
+            WHERE ${where}
+              AND (start <= ${now} OR start NOT GLOB '????-??-??T??:??:??.???Z')
+              AND (stop >= ${now} OR stop NOT GLOB '????-??-??T??:??:??.???Z'
+                   OR substr(stop, 12, 2) = '24')
+        )
+        SELECT id FROM (
+            SELECT id, row_number() OVER (
+                PARTITION BY channel_id
+                ORDER BY starts_at, title, ends_at DESC, source_url, id
+            ) AS position
+            FROM candidates
+            WHERE julianday(${now}) BETWEEN starts_at AND ends_at AND ends_at > starts_at
+        ) WHERE position = 1
+    )`;
 }
 
 /**
