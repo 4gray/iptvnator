@@ -67,4 +67,27 @@ describe('name sort', () => {
             'WORKSPACE.SORT_NAME_ASC'
         );
     });
+
+    it('falls back and skips writes where no localStorage exists', () => {
+        const original = Object.getOwnPropertyDescriptor(
+            globalThis,
+            'localStorage'
+        );
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            value: undefined,
+        });
+        try {
+            expect(() =>
+                persistNameSortMode('name-sort-no-storage', 'name-asc')
+            ).not.toThrow();
+            expect(
+                restoreNameSortMode('name-sort-no-storage', 'name-desc')
+            ).toBe('name-desc');
+        } finally {
+            if (original) {
+                Object.defineProperty(globalThis, 'localStorage', original);
+            }
+        }
+    });
 });
