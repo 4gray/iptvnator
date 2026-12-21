@@ -104,15 +104,17 @@ async function readCopy(
 /**
  * One page of a category: from a finished local copy when the experiment
  * is on, otherwise from the portal as before. A later page of a list the
- * copy started restarts the list when the copy stops answering, because
- * the portal's page of the same number holds other titles.
+ * copy started restarts the list (if it is still the one on screen) when
+ * the copy stops answering, because the portal's page of the same number
+ * holds other titles.
  */
 export async function requestStalkerContentPage(
     runtime: StalkerContentRuntime,
     playlist: PlaylistMeta,
     params: StalkerContentParams,
     categoryId: string,
-    query: Record<string, string | number>
+    query: Record<string, string | number>,
+    isCurrentRequest: () => boolean
 ): Promise<StalkerOrderedListResponse> {
     const askPortal = () =>
         executeStalkerRequest<StalkerOrderedListResponse>(
@@ -134,7 +136,11 @@ export async function requestStalkerContentPage(
     }
     if (pinned === 'local') {
         runtime.catalogPageSources.delete(key);
-        runtime.store.setPage?.(0);
+        // Only the list on screen restarts: a late answer for a list the
+        // user has left must not reset the page of the one they are in.
+        if (isCurrentRequest()) {
+            runtime.store.setPage?.(0);
+        }
         throw new Error('The local catalog copy stopped answering.');
     }
     if (firstPage) remember(runtime, key, 'portal');

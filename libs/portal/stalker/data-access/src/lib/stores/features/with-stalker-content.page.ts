@@ -119,7 +119,8 @@ export async function loadStalkerContentPage(
             playlist,
             params,
             categoryParam,
-            buildContentQuery(params, categoryParam)
+            buildContentQuery(params, categoryParam),
+            isCurrentRequest
         );
 
         if (!isCurrentRequest()) {

@@ -26,6 +26,7 @@ type ElectronWindow = { electron?: { dbSearchStalkerCatalog?: jest.Mock } };
 describe('requestStalkerContentPage', () => {
     let copy: jest.Mock;
     let enabled: boolean;
+    let current: boolean;
     let runtime: StalkerContentRuntime;
     let setPage: jest.Mock;
 
@@ -49,12 +50,14 @@ describe('requestStalkerContentPage', () => {
             playlist,
             asked,
             asked.category || '*',
-            QUERY
+            QUERY,
+            () => current
         );
     };
 
     beforeEach(() => {
         enabled = true;
+        current = true;
         setPage = jest.fn();
         copy = jest.fn().mockResolvedValue({
             items: [{ id: 'c1' }, null, 'broken'],
@@ -152,6 +155,17 @@ describe('requestStalkerContentPage', () => {
         // The restarted list is the portal's from page 1 on.
         expect(await request()).toBe(PORTAL_PAGE);
         expect(await request({ pageIndex: 2 })).toBe(PORTAL_PAGE);
+    });
+
+    it('does not restart the list on screen for a list the user has left', async () => {
+        await request();
+        copy.mockResolvedValue(null);
+        current = false;
+
+        await expect(request({ pageIndex: 2 })).rejects.toThrow(
+            'stopped answering'
+        );
+        expect(setPage).not.toHaveBeenCalled();
     });
 
     it('remembers a bounded number of lists', async () => {

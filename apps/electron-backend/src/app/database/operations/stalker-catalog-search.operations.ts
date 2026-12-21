@@ -113,6 +113,13 @@ async function hasFinishedCopy(
     return !!state?.completed_at;
 }
 
+async function hasRows(db: AppDatabase, scope: SQL): Promise<boolean> {
+    const rows = await db.all(
+        sql`SELECT 1 FROM stalker_catalog_items WHERE ${scope} LIMIT 1`
+    );
+    return rows.length > 0;
+}
+
 async function readPage(
     db: AppDatabase,
     scope: SQL,
@@ -172,15 +179,24 @@ export async function searchStalkerCatalog(
     if (!term && !listing) {
         return { items: [], total: 0 };
     }
+    const source = sql`playlist_id = ${playlistId} AND type = ${type}`;
     const result = await readPage(
         db,
-        sql`playlist_id = ${playlistId} AND type = ${type} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`}`,
+        sql`${source} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`}`,
         listing?.order ?? DEFAULT_ORDER,
         query
     );
     // A category the copy knows nothing of is more likely a portal whose
-    // rows carry another category id than an empty category: let it answer.
-    const unknownCategory =
-        !!listing && !term && query.listing?.categoryId !== '*';
-    return unknownCategory && result.total === 0 ? null : result;
+    // rows carry another category id than an empty category: let the portal
+    // answer, with or without a search phrase. A known category in which
+    // nothing matches the phrase stays a real, empty answer.
+    if (
+        listing &&
+        result.total === 0 &&
+        query.listing?.categoryId !== '*' &&
+        !(await hasRows(db, sql`${source} AND ${listing.filter}`))
+    ) {
+        return null;
+    }
+    return result;
 }

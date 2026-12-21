@@ -133,6 +133,8 @@ describe('Stalker category pages from the local copy', () => {
     it('leaves a category it has no rows for to the portal', async () => {
         await store();
         expect(await list({ categoryId: '99' })).toBeNull();
+        // Also while searching in it: no match there is not an answer.
+        expect(await list({ categoryId: '99' }, { term: 'alien' })).toBeNull();
         // An empty copy is a real answer for the whole catalog.
         await store({ items: [], run: 2 });
         expect((await list({ categoryId: '*' }))?.total).toBe(0);

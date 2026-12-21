@@ -1769,7 +1769,8 @@ library features over a whole catalog instead of one server page.
     - The provider order (`sortBy` null), live TV and radio always ask the
       portal: the copy does not store the portal's own order.
     - The copy filters by the row's `category_id`. A category it has no rows
-      for answers `null` and the portal is asked, so a portal whose rows
+      for answers `null` (with or without a search phrase) and the portal is
+      asked, so a portal whose rows
       carry another id than its category list loses nothing.
     - Page 1 decides for the list (`runtime.catalogPageSources`, per list
       key of source, type, category, search and sort). When the copy stops
