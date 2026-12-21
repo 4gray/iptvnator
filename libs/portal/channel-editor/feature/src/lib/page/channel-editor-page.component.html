@@ -1,0 +1,135 @@
+<header class="channel-editor__header">
+    <h1 class="channel-editor__title">
+        {{ 'CHANNEL_VISIBILITY.EDIT_CHANNELS' | translate }}
+    </h1>
+    @if (store.catalog(); as open) {
+        <span class="channel-editor__source">{{ open.sourceName }}</span>
+        <span class="channel-editor__total" data-test-id="channel-editor-total">
+            {{
+                'CHANNEL_VISIBILITY.VISIBLE_OF'
+                    | translate
+                        : {
+                              visible: view.counts().visible,
+                              total: view.counts().all,
+                          }
+            }}
+        </span>
+    }
+    <button
+        mat-flat-button
+        type="button"
+        class="channel-editor__done"
+        data-test-id="channel-editor-done"
+        (click)="close()"
+    >
+        {{ 'WORKSPACE.FAVORITE_FOLDERS.DONE' | translate }}
+    </button>
+</header>
+@if (store.catalog()) {
+    <app-editor-toolbar
+        [categoriesOpen]="categoriesOpen()"
+        [detailsOpen]="detailsOpen()"
+        (categoriesToggled)="categoriesOpen.set(!categoriesOpen())"
+        (detailsToggled)="detailsOpen.set(!detailsOpen())"
+        (searchLeft)="focusChannels()"
+    />
+    <div class="channel-editor__body">
+        @if (categoriesOpen()) {
+            <button
+                type="button"
+                class="channel-editor__backdrop channel-editor__backdrop--categories"
+                tabindex="-1"
+                [attr.aria-label]="'CLOSE' | translate"
+                (click)="categoriesOpen.set(false)"
+            ></button>
+            <app-editor-rail
+                class="channel-editor__panel channel-editor__panel--categories"
+                (categoryOpened)="openCategory($event)"
+            />
+        }
+        <main class="channel-editor__main">
+            <div
+                #listbox
+                class="channel-editor__channels"
+                role="listbox"
+                tabindex="0"
+                aria-multiselectable="true"
+                data-test-id="channel-editor-channels"
+                [attr.aria-label]="
+                    'CHANNEL_VISIBILITY.EDIT_CHANNELS' | translate
+                "
+                [attr.aria-activedescendant]="activeRowId()"
+                (focusin)="onChannelsFocus($event)"
+            >
+                @if (hasNoMatches()) {
+                    <app-state-view
+                        variant="no-results"
+                        [heading]="'CHANNELS.NO_CHANNELS_FOUND' | translate"
+                        [description]="
+                            'CHANNEL_VISIBILITY.NO_MATCHES_HINT' | translate
+                        "
+                        [secondaryLabel]="
+                            'CHANNEL_VISIBILITY.SHOW_ALL' | translate
+                        "
+                        (secondaryAction)="view.clearNarrowing()"
+                    />
+                } @else if (view.layout() === 'board') {
+                    <app-editor-board />
+                } @else {
+                    <app-editor-list />
+                }
+            </div>
+        </main>
+        @if (detailsOpen()) {
+            <button
+                type="button"
+                class="channel-editor__backdrop channel-editor__backdrop--details"
+                tabindex="-1"
+                [attr.aria-label]="'CLOSE' | translate"
+                (click)="detailsOpen.set(false)"
+            ></button>
+            <app-editor-details
+                class="channel-editor__panel channel-editor__panel--details app-scrollbar"
+                (addToFolder)="addToFolder(view.targets())"
+            />
+        }
+    </div>
+    <app-editor-action-bar
+        (addToFolder)="addToFolder(view.selected())"
+        (undone)="focusChannels()"
+    />
+} @else if (catalog.error()) {
+    <app-state-view
+        variant="error"
+        [heading]="
+            (isUnsupported()
+                ? 'CHANNEL_VISIBILITY.UNSUPPORTED'
+                : 'CHANNEL_VISIBILITY.LOAD_FAILED'
+            ) | translate
+        "
+        [description]="
+            (isUnsupported()
+                ? 'CHANNEL_VISIBILITY.UNSUPPORTED_HINT'
+                : 'CHANNEL_VISIBILITY.LOAD_FAILED_HINT'
+            ) | translate
+        "
+        [retryable]="!isUnsupported()"
+        (retry)="catalog.reload()"
+    />
+} @else {
+    <div class="channel-editor__loading" role="status">
+        <p>{{ 'TWO_STREAMS.LOADING' | translate }}</p>
+        @if (progress(); as progress) {
+            <mat-progress-bar
+                mode="determinate"
+                [value]="
+                    progress.total
+                        ? (progress.loaded / progress.total) * 100
+                        : 0
+                "
+            />
+        } @else {
+            <mat-progress-bar mode="indeterminate" />
+        }
+    </div>
+}

@@ -1,0 +1,119 @@
+@use '@angular/material' as mat;
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    gap: var(--app-space-4);
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    padding: var(--app-space-4);
+}
+
+.editor-details__head {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-3);
+}
+
+.editor-details__logo {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--app-radius-md);
+    background: var(--app-neutral-tag-surface);
+    color: var(--app-muted-color);
+
+    img {
+        width: 40px;
+        height: 40px;
+        object-fit: contain;
+    }
+}
+
+.editor-details__titles {
+    min-width: 0;
+}
+
+.editor-details__name {
+    margin: 0;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-md);
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.editor-details__category {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}
+
+.editor-details__switch {
+    @include mat.slide-toggle-overrides(
+        (
+            track-width: 40px,
+            track-height: 24px,
+            selected-handle-size: 18px,
+            unselected-handle-size: 14px,
+            pressed-handle-size: 20px,
+            with-icon-handle-size: 18px,
+            label-text-size: var(--app-text-sm),
+            label-text-color: var(--app-heading-color),
+            label-text-tracking: 0,
+        )
+    );
+}
+
+.editor-details__switch ::ng-deep [mat-internal-form-field] {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+
+    > label {
+        margin: 0;
+        padding: 0;
+    }
+}
+
+.editor-details__section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--app-space-2);
+    padding-top: var(--app-space-4);
+    border-top: 1px solid var(--app-separator);
+
+    h3 {
+        margin: 0;
+        color: var(--app-heading-color);
+        font-size: var(--app-text-sm);
+        font-weight: 600;
+    }
+
+    p {
+        margin: 0;
+        color: var(--app-body-color);
+        font-size: var(--app-text-sm);
+        overflow-wrap: anywhere;
+    }
+
+    code {
+        font-family: var(--app-font-mono);
+        font-size: var(--app-text-xs);
+    }
+}
+
+.editor-details__button {
+    @include controls.secondary-button(sm);
+}
+
+.editor-details__empty {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-sm);
+}

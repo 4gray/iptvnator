@@ -784,7 +784,7 @@
     },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
-            "Function 'hasValidBackupEntryData'": [39]
+            "Function 'hasValidBackupEntryData'": [33]
         }
     },
     "libs/services/src/lib/playlist-backup.service.test-helpers.ts": {
@@ -1410,7 +1410,6 @@
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
-            "Function 'parseWorkspaceShellRoute'": [25],
             "Function 'resolvePortalSearchMode'": [22]
         }
     }

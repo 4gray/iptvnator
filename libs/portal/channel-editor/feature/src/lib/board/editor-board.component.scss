@@ -1,0 +1,62 @@
+:host {
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+.editor-board {
+    box-sizing: border-box;
+    height: 100%;
+    overflow: auto hidden;
+    padding: var(--app-space-3) 0;
+}
+
+.editor-board__track {
+    display: flex;
+    // Matches COLUMN_GAP, which positions the columns outside the window.
+    gap: var(--app-space-3);
+    box-sizing: border-box;
+    height: 100%;
+
+    > * {
+        flex: 0 0 auto;
+    }
+}
+
+.editor-board__spine {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--app-space-2);
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--app-space-3) 0;
+    overflow: hidden;
+    border: 1px solid var(--app-separator);
+    border-radius: var(--app-radius-lg);
+    background: transparent;
+    color: var(--app-muted-color);
+    font: inherit;
+    font-size: var(--app-text-xs);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--app-hover-overlay);
+        color: var(--app-heading-color);
+    }
+
+    mat-icon {
+        flex: 0 0 auto;
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+    }
+
+    span {
+        min-height: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        writing-mode: vertical-rl;
+    }
+}

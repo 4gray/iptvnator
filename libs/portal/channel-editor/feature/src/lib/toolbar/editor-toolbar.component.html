@@ -1,0 +1,155 @@
+<button
+    type="button"
+    mat-icon-button
+    class="editor-toolbar__icon"
+    data-test-id="channel-editor-categories"
+    [class.editor-toolbar__icon--on]="categoriesOpen()"
+    [attr.aria-pressed]="categoriesOpen()"
+    [attr.aria-label]="'WORKSPACE.CONTEXT.CATEGORIES' | translate"
+    [matTooltip]="'WORKSPACE.CONTEXT.CATEGORIES' | translate"
+    (click)="categoriesToggled.emit()"
+>
+    <mat-icon>category</mat-icon>
+</button>
+<label
+    class="editor-toolbar__search"
+    [matTooltip]="'CHANNEL_VISIBILITY.SEARCH_HINT' | translate"
+    matTooltipShowDelay="600"
+>
+    <mat-icon aria-hidden="true">search</mat-icon>
+    <input
+        #searchInput
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        data-test-id="channel-editor-search"
+        [value]="view.query()"
+        [placeholder]="'EMBEDDED_MPV.PLAYER.SEARCH_CHANNELS' | translate"
+        [attr.aria-label]="'EMBEDDED_MPV.PLAYER.SEARCH_CHANNELS' | translate"
+        (input)="view.search(searchInput.value)"
+        (keydown.enter)="searchLeft.emit()"
+        (keydown.arrowDown)="$event.preventDefault(); searchLeft.emit()"
+        (keydown.escape)="onEscape($event)"
+    />
+    @if (view.query()) {
+        <button
+            type="button"
+            mat-icon-button
+            class="editor-toolbar__clear"
+            [attr.aria-label]="'CLEAR_SEARCH' | translate"
+            (click)="clearSearch()"
+        >
+            <mat-icon>close</mat-icon>
+        </button>
+    }
+</label>
+<mat-button-toggle-group
+    class="editor-toolbar__filter"
+    hideSingleSelectionIndicator
+    [value]="view.filter()"
+    [attr.aria-label]="'EPG.FILTER_CHANNELS' | translate"
+    (change)="view.filter.set($event.value)"
+>
+    @for (filter of filters(); track filter.id) {
+        <mat-button-toggle
+            [value]="filter.id"
+            [attr.data-test-id]="'channel-editor-filter-' + filter.id"
+        >
+            {{ filter.labelKey | translate }}
+            <span class="editor-toolbar__count">{{ filter.count }}</span>
+        </mat-button-toggle>
+    }
+</mat-button-toggle-group>
+<button
+    type="button"
+    mat-button
+    class="editor-toolbar__menu"
+    data-test-id="channel-editor-select-menu"
+    [matMenuTriggerFor]="selectMenu"
+>
+    {{ 'CHANNEL_VISIBILITY.SELECT' | translate }}
+    <mat-icon iconPositionEnd>expand_more</mat-icon>
+</button>
+<mat-menu #selectMenu="matMenu">
+    @for (entry of quickSelections(); track entry.quick.id) {
+        <button
+            mat-menu-item
+            type="button"
+            [attr.data-test-id]="'channel-editor-select-' + entry.quick.id"
+            (click)="view.select(entry.quick)"
+        >
+            {{ entry.quick.labelKey | translate }}: {{ entry.count }}
+        </button>
+    } @empty {
+        <button mat-menu-item type="button" disabled>
+            {{ 'CHANNEL_VISIBILITY.SELECT_NOTHING' | translate }}
+        </button>
+    }
+</mat-menu>
+<span class="editor-toolbar__spacer"></span>
+<button
+    type="button"
+    mat-icon-button
+    class="editor-toolbar__icon"
+    [class.editor-toolbar__icon--on]="view.cleanNames()"
+    [attr.aria-pressed]="view.cleanNames()"
+    [attr.aria-label]="'CHANNEL_VISIBILITY.CLEAN_NAMES' | translate"
+    [matTooltip]="'CHANNEL_VISIBILITY.CLEAN_NAMES' | translate"
+    (click)="view.cleanNames.set(!view.cleanNames())"
+>
+    <mat-icon>title</mat-icon>
+</button>
+@if (view.layout() === 'board') {
+    <button
+        type="button"
+        mat-icon-button
+        class="editor-toolbar__icon"
+        data-test-id="channel-editor-hidden-categories"
+        [class.editor-toolbar__icon--on]="view.showsHiddenCategories()"
+        [attr.aria-pressed]="view.showsHiddenCategories()"
+        [attr.aria-label]="
+            'CHANNEL_VISIBILITY.SHOW_HIDDEN_CATEGORIES' | translate
+        "
+        [matTooltip]="'CHANNEL_VISIBILITY.SHOW_HIDDEN_CATEGORIES' | translate"
+        (click)="view.showsHiddenCategories.set(!view.showsHiddenCategories())"
+    >
+        <mat-icon>visibility_off</mat-icon>
+    </button>
+}
+<mat-button-toggle-group
+    class="editor-toolbar__layout"
+    hideSingleSelectionIndicator
+    [value]="view.layout()"
+    [attr.aria-label]="'TWO_STREAMS.LAYOUT' | translate"
+    (change)="view.layout.set($event.value)"
+>
+    <mat-button-toggle
+        value="board"
+        data-test-id="channel-editor-layout-board"
+        [aria-label]="'CHANNEL_VISIBILITY.LAYOUT_BOARD' | translate"
+        [matTooltip]="'CHANNEL_VISIBILITY.LAYOUT_BOARD' | translate"
+    >
+        <mat-icon>view_column</mat-icon>
+    </mat-button-toggle>
+    <mat-button-toggle
+        value="list"
+        data-test-id="channel-editor-layout-list"
+        [aria-label]="'PORTALS.LIST_VIEW' | translate"
+        [matTooltip]="'PORTALS.LIST_VIEW' | translate"
+    >
+        <mat-icon>view_list</mat-icon>
+    </mat-button-toggle>
+</mat-button-toggle-group>
+<button
+    type="button"
+    mat-icon-button
+    class="editor-toolbar__icon"
+    data-test-id="channel-editor-details"
+    [class.editor-toolbar__icon--on]="detailsOpen()"
+    [attr.aria-pressed]="detailsOpen()"
+    [attr.aria-label]="'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate"
+    [matTooltip]="'WORKSPACE.DASHBOARD.HERO_DETAILS' | translate"
+    (click)="detailsToggled.emit()"
+>
+    <mat-icon>info</mat-icon>
+</button>

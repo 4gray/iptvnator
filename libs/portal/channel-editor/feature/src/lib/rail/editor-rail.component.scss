@@ -1,0 +1,144 @@
+@use '@angular/material' as mat;
+@use '../../../../../../ui/styles/app-controls' as controls;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--app-space-3) var(--app-space-2) 0;
+}
+
+.editor-rail__bulk {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    padding-bottom: var(--app-space-1);
+
+    button {
+        @include controls.ghost-button(sm);
+    }
+}
+
+.editor-rail__list {
+    flex: 1 1 auto;
+    min-height: 108px;
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
+.editor-rail__row {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding-inline-end: var(--app-space-2);
+    border-radius: var(--app-radius-md);
+
+    &:hover {
+        background: var(--app-hover-overlay);
+    }
+}
+
+.editor-rail__name,
+.editor-rail__pattern {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: var(--app-heading-color);
+    font: inherit;
+    font-size: var(--app-text-sm);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:disabled {
+        color: var(--app-muted-color);
+        cursor: default;
+    }
+}
+
+.editor-rail__name {
+    align-self: stretch;
+}
+
+.editor-rail__count {
+    flex: 0 0 auto;
+    padding-inline-start: var(--app-space-2);
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    font-variant-numeric: tabular-nums;
+}
+
+.editor-rail__source {
+    flex: 0 1 auto;
+    max-height: 40%;
+    overflow-y: auto;
+    padding: var(--app-space-3) var(--app-space-1-5);
+    border-top: 1px solid var(--app-separator);
+}
+
+.editor-rail__switch {
+    display: block;
+    @include mat.slide-toggle-overrides(
+        (
+            track-width: 40px,
+            track-height: 24px,
+            selected-handle-size: 18px,
+            unselected-handle-size: 14px,
+            pressed-handle-size: 20px,
+            with-icon-handle-size: 18px,
+            label-text-size: var(--app-text-sm),
+            label-text-color: var(--app-heading-color),
+            label-text-tracking: 0,
+        )
+    );
+}
+
+.editor-rail__switch ::ng-deep [mat-internal-form-field] {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+
+    > label {
+        margin: 0;
+        padding: 0;
+    }
+}
+
+.editor-rail__heading {
+    margin: var(--app-space-3) 0 var(--app-space-1);
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+}
+
+.editor-rail__rule {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-1);
+}
+
+.editor-rail__pattern {
+    font-family: var(--app-font-mono);
+    font-size: var(--app-text-xs);
+}
+
+.editor-rail__remove {
+    flex: 0 0 auto;
+    @include controls.ghost-icon-button(28px, 16px);
+}
+
+.editor-rail__hint {
+    margin: 0;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+    line-height: 1.4;
+}

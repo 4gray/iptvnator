@@ -102,6 +102,17 @@ describe('workspace-shell-route.utils', () => {
             })
         );
 
+        expect(
+            parseWorkspaceShellRoute('/workspace/sources/pl-1/channels')
+        ).toEqual(
+            expect.objectContaining({
+                kind: 'sources',
+                contextPanel: 'none',
+                searchMode: 'none',
+                usesQuerySearch: false,
+            })
+        );
+
         // The bare recording segment without an id is NOT a focused detail.
         expect(
             parseWorkspaceShellRoute('/workspace/downloads/recording')

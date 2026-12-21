@@ -15,17 +15,7 @@ const isStringList = (value: unknown): value is string[] =>
 const isRecordList = (value: unknown): boolean =>
     Array.isArray(value) && value.every(isRecord);
 
-/** Validate destructive inputs for every entry before the first storage write.
- * Xtream's historical ID-less records still go through its compatibility normalizer.
- */
-export function hasValidBackupEntryData(entry: unknown): boolean {
-    if (
-        !isRecord(entry) ||
-        !isText(entry['exportedId']) ||
-        !isText(entry['title'])
-    ) {
-        return false;
-    }
+function hasValidOptionalFields(entry: Record<string, unknown>): boolean {
     if (
         entry['autoRefresh'] !== undefined &&
         typeof entry['autoRefresh'] !== 'boolean'
@@ -42,11 +32,24 @@ export function hasValidBackupEntryData(entry: unknown): boolean {
         typeof entry['autoImportEpg'] !== 'boolean'
     )
         return false;
+    return (
+        entry['channelVisibility'] === undefined ||
+        isChannelVisibilityState(entry['channelVisibility'])
+    );
+}
+
+/** Validate destructive inputs for every entry before the first storage write.
+ * Xtream's historical ID-less records still go through its compatibility normalizer.
+ */
+export function hasValidBackupEntryData(entry: unknown): boolean {
     if (
-        entry['channelVisibility'] !== undefined &&
-        !isChannelVisibilityState(entry['channelVisibility'])
-    )
+        !isRecord(entry) ||
+        !isText(entry['exportedId']) ||
+        !isText(entry['title'])
+    ) {
         return false;
+    }
+    if (!hasValidOptionalFields(entry)) return false;
     if (!isRecord(entry['userState'])) return false;
     const state = entry['userState'];
     const metadata =

@@ -181,6 +181,13 @@
                 "e2eTags": ["@xtream", "@stalker"]
             },
             {
+                "name": "portal-channel-editor-feature",
+                "root": "libs/portal/channel-editor/feature",
+                "sourceRoot": "libs/portal/channel-editor/feature/src",
+                "validationCommand": "pnpm nx test portal-channel-editor-feature",
+                "e2eTags": ["@m3u", "@xtream", "@stalker"]
+            },
+            {
                 "name": "portal-downloads-feature",
                 "root": "libs/portal/downloads/feature",
                 "sourceRoot": "libs/portal/downloads/feature/src",

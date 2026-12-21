@@ -1,0 +1,41 @@
+:host {
+    display: block;
+    height: 100%;
+    min-height: 0;
+}
+
+.editor-list {
+    height: 100%;
+
+    ::ng-deep .cdk-virtual-scroll-content-wrapper {
+        width: 100%;
+        max-width: 100%;
+    }
+}
+
+.editor-list__heading {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--app-space-2);
+    box-sizing: border-box;
+    // One row of the window, like every channel.
+    height: 44px;
+    padding: 0 var(--app-space-2) var(--app-space-2);
+    border-bottom: 1px solid var(--app-separator);
+}
+
+.editor-list__name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--app-heading-color);
+    font-size: var(--app-text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-list__count {
+    flex: 0 0 auto;
+    color: var(--app-muted-color);
+    font-size: var(--app-text-xs);
+}

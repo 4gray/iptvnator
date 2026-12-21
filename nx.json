@@ -149,6 +149,7 @@
                 "libs/playlist/shared/ui/**/*",
                 "libs/playlist/shared/util/**/*",
                 "libs/portal/catalog/feature/**/*",
+                "libs/portal/channel-editor/feature/**/*",
                 "libs/portal/downloads/feature/**/*",
                 "libs/portal/shared/data-access/**/*",
                 "libs/portal/shared/ui/**/*",

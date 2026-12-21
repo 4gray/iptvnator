@@ -329,6 +329,7 @@ export class WorkspaceShellFacade {
             this.search.openPlaylistSearchFromPalette(query),
         refreshCurrentPlaylist: () => this.refreshCurrentPlaylist(),
         openPlaylistInfo: () => this.openPlaylistInfo(),
+        openChannelEditor: () => this.header.openChannelEditor(),
         openAccountInfo: () => this.openAccountInfo(),
         openGlobalSearch: (query) => this.openGlobalSearch(query),
         navigateToGlobalFavorites: () => this.navigateToGlobalFavorites(),

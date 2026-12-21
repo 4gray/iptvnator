@@ -7,15 +7,11 @@ import {
     withMethods,
     withState,
 } from '@ngrx/signals';
-import { injectChannelVisibility } from '@iptvnator/m3u-state';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import type { PortalWatchStateFilter } from '@iptvnator/portal/shared/util/tokens';
 import type { PlaybackPositionsState } from './with-playback-positions.feature';
 import { filterXtreamVodByWatchState } from './xtream-vod-watch-filter';
-import {
-    visibleXtreamLiveCategories,
-    visibleXtreamLiveStreams,
-} from './xtream-channel-visibility';
+import { injectVisibleXtreamLive } from './xtream-visible-live';
 import { ContentType } from '../../xtream-state';
 import {
     CATALOG_INITIAL_WINDOW,
@@ -73,18 +69,7 @@ export function withSelection() {
 
         withComputed((store) => {
             const runtime = inject(RuntimeCapabilitiesService);
-            const channelVisibility = injectChannelVisibility(
-                () => store.currentPlaylist()?.id
-            );
-            /** Live streams the user did not hide, before category visibility. */
-            const visibleLiveStreams = computed(() => {
-                const parent = store as ParentSelectionStoreLike;
-                return visibleXtreamLiveStreams(
-                    parent.liveStreams?.() || [],
-                    parent.liveCategories?.() || [],
-                    channelVisibility()
-                );
-            });
+            const visibleLive = injectVisibleXtreamLive(store);
 
             const getVisibleContentForType = (
                 contentType: ContentType
@@ -92,7 +77,7 @@ export function withSelection() {
                 const storeAny = store as ParentSelectionStoreLike;
                 const content =
                     contentType === 'live'
-                        ? visibleLiveStreams()
+                        ? visibleLive.streams()
                         : contentType === 'vod'
                           ? storeAny.vodStreams?.() || []
                           : storeAny.serialStreams?.() || [];
@@ -145,7 +130,7 @@ export function withSelection() {
             // switching content tabs no longer triggers an O(n) full scan.
             // ---------------------------------------------------------------------------
             const liveItemCounts = computed(() =>
-                buildCountMap(visibleLiveStreams())
+                buildCountMap(visibleLive.streams())
             );
             const vodItemCounts = computed(() =>
                 buildCountMap(
@@ -234,7 +219,7 @@ export function withSelection() {
             });
 
             return {
-                visibleLiveStreams,
+                visibleLiveStreams: visibleLive.streams,
 
                 /**
                  * Get the selected category from the parent store's categories
@@ -360,10 +345,7 @@ export function withSelection() {
                     // Access parent store categories (from withContent)
                     const storeAny = store as ParentSelectionStoreLike;
                     return type === 'live'
-                        ? visibleXtreamLiveCategories(
-                              storeAny.liveCategories?.() || [],
-                              channelVisibility()
-                          )
+                        ? visibleLive.categories()
                         : type === 'vod'
                           ? storeAny.vodCategories?.() || []
                           : storeAny.serialCategories?.() || [];
