@@ -30,6 +30,7 @@ import {
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import {
     CatalogSyncIndicatorComponent,
+    type CatalogSyncAction,
     type CatalogSyncView,
     ImeInputDirective,
 } from '@iptvnator/ui/components';
@@ -233,7 +234,7 @@ export class WorkspaceShellHeaderComponent {
     readonly headerSidebarToggleRequested = output<void>();
     readonly parentalLockToggleRequested = output<void>();
     readonly downloadsRequested = output<void>();
-    readonly catalogSyncActionRequested = output<void>();
+    readonly catalogSyncActionRequested = output<CatalogSyncAction>();
     readonly contextDrawerToggleRequested = output<void>();
     readonly accountInfoForPlaylistRequested = output<PlaylistMeta>();
     readonly clearCategoryScopeRequested = output<void>();

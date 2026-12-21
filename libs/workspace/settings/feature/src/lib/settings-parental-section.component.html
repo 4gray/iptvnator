@@ -12,11 +12,16 @@
                         {{ 'SETTINGS.PARENTAL_LOCK.ENABLE' | translate }}
                     </div>
                     <p>
-                        {{ 'SETTINGS.PARENTAL_LOCK.ENABLE_DESCRIPTION' | translate }}
+                        {{
+                            'SETTINGS.PARENTAL_LOCK.ENABLE_DESCRIPTION'
+                                | translate
+                        }}
                     </p>
                     @if (forced()) {
                         <p data-test-id="parental-lock-forced">
-                            {{ 'SETTINGS.PARENTAL_LOCK.FORCED_NOTE' | translate }}
+                            {{
+                                'SETTINGS.PARENTAL_LOCK.FORCED_NOTE' | translate
+                            }}
                         </p>
                     }
                 </div>
@@ -34,7 +39,10 @@
             </div>
 
             @if (enabled()) {
-                <div class="setting-item" data-setting-id="parental-lock-status">
+                <div
+                    class="setting-item"
+                    data-setting-id="parental-lock-status"
+                >
                     <div class="setting-item__meta">
                         <div class="setting-item__title">
                             {{ 'SETTINGS.PARENTAL_LOCK.STATUS' | translate }}
@@ -58,7 +66,10 @@
                                 (click)="lockNow.emit()"
                             >
                                 <mat-icon>lock</mat-icon>
-                                {{ 'SETTINGS.PARENTAL_LOCK.LOCK_NOW' | translate }}
+                                {{
+                                    'SETTINGS.PARENTAL_LOCK.LOCK_NOW'
+                                        | translate
+                                }}
                             </button>
                         } @else {
                             <button
@@ -69,13 +80,18 @@
                                 (click)="unlock.emit()"
                             >
                                 <mat-icon>lock_open</mat-icon>
-                                {{ 'SETTINGS.PARENTAL_LOCK.UNLOCK' | translate }}
+                                {{
+                                    'SETTINGS.PARENTAL_LOCK.UNLOCK' | translate
+                                }}
                             </button>
                         }
                     </div>
                 </div>
 
-                <div class="setting-item" data-setting-id="parental-lock-relock">
+                <div
+                    class="setting-item"
+                    data-setting-id="parental-lock-relock"
+                >
                     <div class="setting-item__meta">
                         <div
                             class="setting-item__title"
@@ -91,34 +107,48 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
                             class="settings-select"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            labelHidden
+                            #parentalLockRelockField="appField"
+                            [label]="
+                                'SETTINGS.PARENTAL_LOCK.RELOCK' | translate
+                            "
                         >
-                            <mat-select
-                                data-test-id="parental-lock-relock"
-                                aria-labelledby="parental-lock-relock-label"
-                                [value]="relockMinutes()"
-                                [disabled]="busy() || !unlocked()"
-                                (selectionChange)="
-                                    relockMinutesChanged.emit($event.value)
-                                "
-                            >
-                                @for (option of relockOptions(); track option) {
-                                    <mat-option [value]="option">
-                                        {{
-                                            relockLabelKey(option)
-                                                | translate: { minutes: option }
-                                        }}
-                                    </mat-option>
-                                }
-                            </mat-select>
-                        </mat-form-field>
+                            <mat-form-field appearance="outline">
+                                <mat-select
+                                    data-test-id="parental-lock-relock"
+                                    [aria-labelledby]="
+                                        parentalLockRelockField.labelId
+                                    "
+                                    [value]="relockMinutes()"
+                                    [disabled]="busy() || !unlocked()"
+                                    (selectionChange)="
+                                        relockMinutesChanged.emit($event.value)
+                                    "
+                                >
+                                    @for (
+                                        option of relockOptions();
+                                        track option
+                                    ) {
+                                        <mat-option [value]="option">
+                                            {{
+                                                relockLabelKey(option)
+                                                    | translate
+                                                        : { minutes: option }
+                                            }}
+                                        </mat-option>
+                                    }
+                                </mat-select>
+                            </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
 
-                <div class="setting-item" data-setting-id="parental-lock-change-pin">
+                <div
+                    class="setting-item"
+                    data-setting-id="parental-lock-change-pin"
+                >
                     <div class="setting-item__meta">
                         <div class="setting-item__title">
                             {{
@@ -141,12 +171,17 @@
                             (click)="changePin.emit()"
                         >
                             <mat-icon>password</mat-icon>
-                            {{ 'SETTINGS.PARENTAL_LOCK.CHANGE_PIN' | translate }}
+                            {{
+                                'SETTINGS.PARENTAL_LOCK.CHANGE_PIN' | translate
+                            }}
                         </button>
                     </div>
                 </div>
 
-                <div class="setting-item" data-setting-id="parental-lock-how-to">
+                <div
+                    class="setting-item"
+                    data-setting-id="parental-lock-how-to"
+                >
                     <div class="setting-item__meta">
                         <div class="setting-item__title">
                             {{

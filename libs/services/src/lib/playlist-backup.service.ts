@@ -1,3 +1,4 @@
+import { m3uUrlIdentity } from '@iptvnator/shared/interfaces/source-definition';
 import { localBackupPosition } from './playlist-backup-playback-position';
 import { resolvePlaylistEpgSourceState } from '@iptvnator/shared/m3u-utils';
 import {
@@ -926,15 +927,12 @@ export class PlaylistBackupService {
     }
 
     private buildM3uUrlFingerprint(url: string): string {
-        return ['m3u', 'url', this.normalizeUrlIdentity(url)].join('|');
+        return `m3u|url|${m3uUrlIdentity(url)}`;
     }
 
     private buildM3uRawFingerprint(rawM3u: string): string {
-        return [
-            'm3u',
-            'raw',
-            this.hashString(this.canonicalizeM3u(rawM3u)),
-        ].join('|');
+        // The text itself is the equality key. A short hash can alias another list.
+        return 'm3u|raw|' + rawM3u.replace(/\r\n?/g, '\n').trim();
     }
 
     private resolveTargetPlaylistId(
@@ -1643,21 +1641,6 @@ export class PlaylistBackupService {
     private normalizeIdentityValue(value: string, toLowerCase = false): string {
         const trimmed = value.trim();
         return toLowerCase ? trimmed.toLowerCase() : trimmed;
-    }
-
-    private canonicalizeM3u(rawM3u: string): string {
-        return rawM3u.replace(/\r\n?/g, '\n').trim();
-    }
-
-    private hashString(value: string): string {
-        let hash = 0x811c9dc5;
-
-        for (let index = 0; index < value.length; index += 1) {
-            hash ^= value.charCodeAt(index);
-            hash = Math.imul(hash, 0x01000193);
-        }
-
-        return (hash >>> 0).toString(16);
     }
 
     private getErrorMessage(error: unknown): string {

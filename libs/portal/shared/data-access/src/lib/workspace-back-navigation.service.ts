@@ -123,6 +123,29 @@ export class WorkspaceBackNavigationService {
         void this.openParent(resolveParent);
     }
 
+    /** History index of the current entry; -1 without the Navigation API. */
+    currentIndex(): number {
+        return this.history?.currentEntry?.index ?? -1;
+    }
+
+    /**
+     * Back out of a page that pushes an entry for each of its own steps: to
+     * the entry before `firstIndex` (where the page opened) while that one is
+     * in-app, otherwise the parent replaces the page.
+     */
+    backBefore(
+        firstIndex: number,
+        resolveParent: () => WorkspaceBackParent | Promise<WorkspaceBackParent>
+    ): void {
+        const index = this.currentIndex();
+        const previous = this.history?.entries()[firstIndex - 1];
+        if (firstIndex > 0 && index >= firstIndex && previous?.sameDocument) {
+            this.location.historyGo(firstIndex - 1 - index);
+            return;
+        }
+        void this.openParent(resolveParent);
+    }
+
     /**
      * Returns the release function. It removes only this target: when one
      * page replaces another (a loading shell by the loaded one), creation and

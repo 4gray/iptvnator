@@ -47,22 +47,19 @@
                     <div
                         class="setting-item__control setting-item__control--stack"
                     >
-                        <mat-form-field
+                        <app-field
+                            labelHidden
                             class="settings-text-field"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            [label]="'SETTINGS.TMDB_API_KEY' | translate"
                         >
-                            <mat-label>{{
-                                'SETTINGS.TMDB_API_KEY' | translate
-                            }}</mat-label>
                             <input
-                                matInput
+                                appFieldControl
                                 type="password"
                                 autocomplete="off"
                                 formControlName="apiKey"
                                 data-test-id="tmdb-api-key"
                             />
-                        </mat-form-field>
+                        </app-field>
                         <div class="tmdb-key-test">
                             <button
                                 mat-flat-button
@@ -228,40 +225,45 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
+                            labelHidden
                             class="settings-text-field"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
-                        >
-                            <mat-label>{{
+                            #ageRatingCountryField="appField"
+                            [label]="
                                 'SETTINGS.AGE_RATING_COUNTRY_LABEL' | translate
-                            }}</mat-label>
-                            <mat-select
-                                [formControl]="countryControl"
-                                data-test-id="age-rating-country"
-                            >
-                                <mat-option value="auto">{{
-                                    'SETTINGS.AGE_RATING_COUNTRY_AUTO'
-                                        | translate
-                                            : {
-                                                  country:
-                                                      ageRatings.countryName(
-                                                          ageRatings.automaticCountry()
-                                                      ),
-                                              }
-                                }}</mat-option>
-                                @for (
-                                    country of ageRatings.countryOptions();
-                                    track country.code
-                                ) {
-                                    <mat-option [value]="country.code"
-                                        >{{ country.label }} ({{
-                                            country.code
-                                        }})</mat-option
-                                    >
-                                }
-                            </mat-select>
-                        </mat-form-field>
+                            "
+                        >
+                            <mat-form-field appearance="outline">
+                                <mat-select
+                                    [aria-labelledby]="
+                                        ageRatingCountryField.labelId
+                                    "
+                                    [formControl]="countryControl"
+                                    data-test-id="age-rating-country"
+                                >
+                                    <mat-option value="auto">{{
+                                        'SETTINGS.AGE_RATING_COUNTRY_AUTO'
+                                            | translate
+                                                : {
+                                                      country:
+                                                          ageRatings.countryName(
+                                                              ageRatings.automaticCountry()
+                                                          ),
+                                                  }
+                                    }}</mat-option>
+                                    @for (
+                                        country of ageRatings.countryOptions();
+                                        track country.code
+                                    ) {
+                                        <mat-option [value]="country.code"
+                                            >{{ country.label }} ({{
+                                                country.code
+                                            }})</mat-option
+                                        >
+                                    }
+                                </mat-select>
+                            </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
             </div>

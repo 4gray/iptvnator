@@ -3,14 +3,6 @@
 @use '@angular/material' as mat;
 @use 'editor-themes' as editor;
 
-$settings-select-density: mat.define-theme(
-    (
-        density: (
-            scale: -5,
-        ),
-    )
-);
-
 // Settings surfaces: rows in titled cards on the page background. Light
 // keeps white cards with hairline borders; dark uses the widget surface with
 // a faint light border, per the UI guidelines' theme split.
@@ -27,11 +19,6 @@ $settings-select-density: mat.define-theme(
             with-icon-handle-size: 18px,
         )
     );
-
-    // Compact select without a floating label (the row title names it).
-    .settings-select.mat-mdc-form-field {
-        @include mat.form-field-density($settings-select-density);
-    }
 
     // Save is the page's one solid call to action: the app CTA pair (light
     // on dark, dark on light), not the theme primary. Set through the button

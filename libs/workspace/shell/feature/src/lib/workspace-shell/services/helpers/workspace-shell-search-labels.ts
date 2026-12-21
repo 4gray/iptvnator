@@ -12,6 +12,7 @@ import {
     SEARCH_PLAYLIST_PLACEHOLDER,
     SEARCH_SECTION_PLACEHOLDER,
     SEARCH_SOURCES_PLACEHOLDER,
+    SEARCH_SPORTS_PLACEHOLDER,
 } from './workspace-shell-constants';
 
 export type TranslateFn = (
@@ -29,7 +30,7 @@ export interface SearchScopeContext {
     stalkerCategoryName: string;
 }
 
-export function getRailTooltipKey(
+function getRailTooltipKey(
     provider: WorkspacePortalContext['provider'],
     section?: PortalRailSection
 ): string {
@@ -43,7 +44,7 @@ export function getRailTooltipKey(
     );
 }
 
-export function translateRailSection(
+function translateRailSection(
     section: PortalRailSection,
     translate: TranslateFn
 ): string {
@@ -70,6 +71,10 @@ export function resolveSearchPlaceholderKey(
         return SEARCH_SOURCES_PLACEHOLDER;
     }
 
+    if (kind === 'sports') {
+        return SEARCH_SPORTS_PLACEHOLDER;
+    }
+
     if (kind === 'dashboard' || section === 'search') {
         return SEARCH_PLAYLIST_PLACEHOLDER;
     }
@@ -88,7 +93,7 @@ export function resolveSearchPlaceholderKey(
     return FILTER_SECTION_PLACEHOLDER;
 }
 
-export function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
+function resolveActiveCategoryLabel(ctx: SearchScopeContext): string {
     const { context, section, translate, xtreamCategory, stalkerCategoryName } =
         ctx;
     if (!context || !section) {
@@ -134,6 +139,10 @@ export function resolveSearchScopeLabel(ctx: SearchScopeContext): string {
 
     if (kind === 'downloads') {
         return translate('WORKSPACE.SHELL.RAIL_DOWNLOADS');
+    }
+
+    if (kind === 'sports') {
+        return translate('SPORTS.TITLE');
     }
 
     if (kind === 'dashboard' || section === 'search') {

@@ -216,34 +216,29 @@
                                         let i = $index
                                     ) {
                                         <div class="epg-source-row">
-                                            <mat-form-field
-                                                appearance="outline"
-                                                subscriptSizing="dynamic"
-                                                class="w-full"
+                                            <app-field
+                                                class="epg-source-field"
+                                                labelHidden
+                                                [label]="
+                                                    'SETTINGS.EPG_URL_LABEL'
+                                                        | translate
+                                                "
+                                                [error]="
+                                                    'SETTINGS.EPG_URL_ERROR'
+                                                        | translate
+                                                "
                                             >
                                                 <input
-                                                    matInput
+                                                    appFieldControl
                                                     type="text"
                                                     spellcheck="false"
                                                     [formControlName]="i"
                                                     [readonly]="
                                                         sourceActionsUnavailable()
                                                     "
-                                                    [placeholder]="
-                                                        'SETTINGS.EPG_URL_PLACEHOLDER'
-                                                            | translate
-                                                    "
-                                                    [attr.aria-label]="
-                                                        'SETTINGS.EPG_URL_LABEL'
-                                                            | translate
-                                                    "
                                                     #epgField
                                                 />
-                                                <mat-error>{{
-                                                    'SETTINGS.EPG_URL_ERROR'
-                                                        | translate
-                                                }}</mat-error>
-                                            </mat-form-field>
+                                            </app-field>
                                             @if (epgField.value) {
                                                 <app-epg-source-status
                                                     [url]="epgField.value"

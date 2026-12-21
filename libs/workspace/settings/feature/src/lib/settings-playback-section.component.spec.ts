@@ -44,6 +44,8 @@ describe('SettingsPlaybackSectionComponent', () => {
                     VLC_PLAYER_PATH_DESCRIPTION: VLC_PATH_DESCRIPTION,
                     WEB_PLAYER_SHARED_CONTROLS:
                         WEB_PLAYER_SHARED_CONTROLS_LABEL,
+                    PLAYER_PATH_PLACEHOLDER: 'Detected automatically',
+                    RECORDING_FOLDER_PLACEHOLDER: 'System Downloads folder',
                 },
             },
             true
@@ -571,6 +573,22 @@ describe('SettingsPlaybackSectionComponent', () => {
         fixture.detectChanges();
 
         expect(queryByTestId('recording-folder-setting')).toBeNull();
+    });
+
+    it('says what an empty player path or recording folder falls back to', () => {
+        fixture.componentRef.setInput('form', createForm(VideoPlayer.MPV));
+        fixture.componentRef.setInput('isDesktop', true);
+        fixture.componentRef.setInput(
+            'supportsExternalPlayerPathSettings',
+            true
+        );
+        fixture.detectChanges();
+
+        const placeholder = (selector: string) =>
+            (fixture.nativeElement.querySelector(selector) as HTMLInputElement)
+                .placeholder;
+        expect(placeholder('#mpvPlayerPath')).toBe('Detected automatically');
+        expect(placeholder('#recordingFolder')).toBe('System Downloads folder');
     });
 
     it('shows MPV bundle guidance and the IINA executable tip for desktop MPV playback', () => {

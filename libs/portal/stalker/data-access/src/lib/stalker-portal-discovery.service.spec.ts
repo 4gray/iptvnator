@@ -92,6 +92,37 @@ describe('StalkerPortalDiscoveryService', () => {
         expect(authenticate).not.toHaveBeenCalled();
     });
 
+    it('waits for endpoint candidate coordination before probing it', async () => {
+        let releaseCandidate: () => void = () => undefined;
+        const candidateGate = new Promise<void>((resolve) => {
+            releaseCandidate = resolve;
+        });
+        const onEndpointCandidate = jest.fn(() => candidateGate);
+        mockProbes({
+            'http://panel.example/portal.php': {
+                resolve: { js: [{ id: '1', title: 'News' }] },
+            },
+        });
+
+        const pending = service.discover(
+            'http://panel.example/c',
+            MAC,
+            {},
+            {
+                onEndpointCandidate,
+            }
+        );
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(onEndpointCandidate).toHaveBeenCalledWith(
+            'http://panel.example/portal.php'
+        );
+        expect(probeCalls()).toHaveLength(0);
+
+        releaseCandidate();
+        await pending;
+        expect(probeCalls()).toHaveLength(1);
+    });
+
     it('resolves a tolerant portal.php panel as a simple portal without authenticating', async () => {
         mockProbes({
             'http://panel.example/portal.php': {

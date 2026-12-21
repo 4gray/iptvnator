@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
-import { getDatabase } from '../database/connection';
+import { getGuideDatabase } from '../database/epg-reader';
 import * as schema from '../database/schema';
 import { epgLogger } from '../util/epg-logger';
 import {
@@ -146,7 +146,7 @@ export class EpgGuideQueryService {
             if (epgIds.length === 0) {
                 return result;
             }
-            const db = await getDatabase();
+            const db = await getGuideDatabase();
             const { channelId, start, stop, title } = schema.epgPrograms;
             const startTime = epgSlotInstant(start);
             const stopTime = epgSlotInstant(stop);
@@ -187,8 +187,8 @@ export class EpgGuideQueryService {
     /**
      * Response keys are exactly the trimmed, de-duplicated, cap-respecting
      * requested keys (`window.channelIds`) — never the raw request. A key cut
-     * by the per-request cap is absent from the result. An invalid window,
-     * or any failure while querying, returns `[]`.
+     * by the per-request cap is absent from the result. An invalid window
+     * returns `[]`. A failed query rejects so coverage remains unknown.
      */
     async getProgramCoverage(
         request: EpgGuideWindowRequest
@@ -207,7 +207,7 @@ export class EpgGuideQueryService {
             if (epgIds.length === 0) {
                 return [];
             }
-            const db = await getDatabase();
+            const db = await getGuideDatabase();
             const channel = schema.epgChannels.id;
             const start = schema.epgPrograms.start;
             const overlapping = guideWindowOverlap(window);

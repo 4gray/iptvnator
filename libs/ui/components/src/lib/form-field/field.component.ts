@@ -1,4 +1,5 @@
 import {
+    booleanAttribute,
     ChangeDetectionStrategy,
     Component,
     computed,
@@ -44,9 +45,16 @@ let nextId = 0;
 })
 export class FieldComponent {
     readonly label = input.required<string>();
+    /**
+     * Keeps the label for assistive technology but hides it, where the
+     * control's row already shows the same text (a Settings row title).
+     */
+    readonly labelHidden = input(false, { transform: booleanAttribute });
     readonly hint = input<string | null | undefined>();
     /** Shown instead of the hint while the control shows its error. */
     readonly error = input<string | null | undefined>();
+    /** `data-test-id` of the error message, for E2E specs that read it. */
+    readonly errorTestId = input<string | null>(null);
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     protected readonly control = contentChild(FieldControlDirective);

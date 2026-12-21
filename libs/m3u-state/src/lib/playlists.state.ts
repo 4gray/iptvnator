@@ -20,8 +20,6 @@ export const initialPlaylistMetaState: PlaylistMetaState =
     });
 
 export const {
-    selectIds,
     selectEntities: getPlaylistMetaEntities,
     selectAll: getAllPlaylistsMeta,
-    selectTotal,
 } = playlistsAdapter.getSelectors();

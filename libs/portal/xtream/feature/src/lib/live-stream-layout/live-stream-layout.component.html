@@ -67,7 +67,14 @@
                     </span>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
-                            sidebarItemCount()
+                            listedCountDiffers()
+                                ? ('CHANNELS.COUNT_OF_TOTAL'
+                                  | translate
+                                      : {
+                                            shown: listedChannelCount(),
+                                            total: sidebarItemCount(),
+                                        })
+                                : sidebarItemCount()
                         }}</span>
                     }
                     <mat-icon class="category-dropdown__caret"
@@ -81,7 +88,14 @@
                     </h1>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
-                            sidebarItemCount()
+                            listedCountDiffers()
+                                ? ('CHANNELS.COUNT_OF_TOTAL'
+                                  | translate
+                                      : {
+                                            shown: listedChannelCount(),
+                                            total: sidebarItemCount(),
+                                        })
+                                : sidebarItemCount()
                         }}</span>
                     }
                 </div>
@@ -150,6 +164,9 @@
             [revealRequest]="channelNavigation.revealRequest()"
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
+            [searchClearable]="true"
+            (clearSearchRequested)="clearSearch()"
+            (visibleCountChange)="listedChannelCount.set($event)"
             (playClicked)="playLive($event)"
             (playbackRequested)="playLive($event, true)"
         />
@@ -295,10 +312,13 @@
         }
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
+    } @else if (searchMatchedNothing()) {
+        <!-- Nothing to select: the list explains the empty search and holds
+             the way out, so this pane does not ask for a channel. -->
     } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+        <app-standby-panel
+            [heading]="'CHANNELS.SELECT_CHANNEL_TITLE' | translate"
+            [description]="'CHANNELS.SELECT_CHANNEL_HINT' | translate"
         />
     }
 </div>

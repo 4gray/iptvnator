@@ -10,14 +10,7 @@ export const PRELOAD_PERFORMANCE_METHOD = {
 export type PreloadPerformanceMethod =
     (typeof PRELOAD_PERFORMANCE_METHOD)[keyof typeof PRELOAD_PERFORMANCE_METHOD];
 
-export const PRELOAD_PERFORMANCE_PHASE = {
-    ERROR: 'error',
-    START: 'start',
-    SUCCESS: 'success',
-} as const;
-
-export type PreloadPerformancePhase =
-    (typeof PRELOAD_PERFORMANCE_PHASE)[keyof typeof PRELOAD_PERFORMANCE_PHASE];
+export type PreloadPerformancePhase = 'error' | 'start' | 'success';
 
 export const PRELOAD_PERFORMANCE_CORRELATION_STATE = {
     COMPLETE: 'complete',

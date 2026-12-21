@@ -79,6 +79,12 @@ export class WorkspaceShellContextSidebarComponent {
     readonly context = input<WorkspacePortalContext | null>(null);
     readonly section = input<PortalRailSection | null>(null);
     readonly hasPlaylists = input(true);
+    /**
+     * The category list is being replaced (Xtream refresh): it keeps its
+     * place, dimmed and inert. Only the list freezes, so the phone drawer's
+     * close button stays reachable.
+     */
+    readonly frozen = input(false);
 
     readonly isLiveCategoryRoute = computed(() => {
         const section = this.section();
@@ -115,7 +121,9 @@ export class WorkspaceShellContextSidebarComponent {
      * whose stylesheet ignores the folded state.
      */
     readonly isContextPanelInert = computed(
-        () => this.isContextPanelCollapsed() && !this.contextDrawer?.isOpen()
+        () =>
+            this.frozen() ||
+            (this.isContextPanelCollapsed() && !this.contextDrawer?.isOpen())
     );
 
     private readonly contextPanelOutlet = viewChild(NgComponentOutlet);

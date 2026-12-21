@@ -21,7 +21,7 @@ describe('isBrowserMediaTypeSupported', () => {
     });
 
     it.each([undefined, null, true, {}])(
-        'returns undefined when isTypeSupported is not callable: %p',
+        'returns undefined when isTypeSupported is not callable: %o',
         (isTypeSupported) => {
             setMediaSource({ isTypeSupported });
 
@@ -44,7 +44,7 @@ describe('isBrowserMediaTypeSupported', () => {
     it.each([true, false])(
         'returns the browser capability result %s',
         (supportResult) => {
-            const isTypeSupported = jest.fn(() => supportResult);
+            const isTypeSupported = vi.fn(() => supportResult);
             setMediaSource({ isTypeSupported });
 
             expect(isBrowserMediaTypeSupported('video/mp4')).toBe(

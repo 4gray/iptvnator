@@ -13,7 +13,7 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/ui/components';
 import { StalkerCategoryItem } from '@iptvnator/portal/stalker/data-access';
 import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
 import { ParentalLockStalkerCategoryType } from '@iptvnator/shared/interfaces';

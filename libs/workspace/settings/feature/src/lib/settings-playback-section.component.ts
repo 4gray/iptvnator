@@ -14,7 +14,6 @@ import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -35,16 +34,21 @@ import { SettingsPlayerOption } from './settings.models';
 import { markSectionForCheckOnFormEvents } from './settings-section-form-render';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { merge } from 'rxjs';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 @Component({
     selector: 'app-settings-playback-section',
     providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         CommonModule,
         MatButtonModule,
         MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         MatSelectModule,
         MatSlideToggleModule,
         MatTooltipModule,

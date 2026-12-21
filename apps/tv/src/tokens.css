@@ -1,27 +1,38 @@
 /*
  * TV design tokens for a 1920×1080 canvas viewed from about three metres.
- * Type: nothing below 22px; serif only for content and channel titles.
+ * Type: nothing below 22px; Atkinson Hyperlegible Next for text, Archivo for
+ * content and channel titles. Both are bundled, so every TV renders the same.
  * Spacing: 8px base, 64×48 safe area, one left content edge.
- * Colour: mint marks focus and progress only (see focus.css).
+ * Colour: the main app's graphite with its selection blue for brand and
+ * progress; focus is a light plate (see focus.css).
  */
 :root {
     /* Colour */
-    --tv-bg: #0b0f0e;
-    --tv-surface: #141c19;
-    --tv-control: #202c28;
-    --tv-control-hover: #2a3a34;
-    --tv-text: #eef3f1;
-    --tv-muted: #b9c6c1;
-    --tv-accent: #8fe3c4;
-    --tv-on-accent: #0b2117;
+    --tv-bg: #0b1018;
+    /* The same colour as channels, for scrims: rgba(var(--tv-bg-rgb), a). */
+    --tv-bg-rgb: 11, 16, 24;
+    --tv-surface: #141a26;
+    --tv-control: #1e2533;
+    --tv-control-hover: #283142;
+    --tv-raised: #212c45;
+    --tv-field-line: #3e4657;
+    --tv-text: #f2f5fa;
+    --tv-muted: #a9b4c8;
+    --tv-accent: #78adff;
+    --tv-on-accent: #0b1018;
     --tv-live: #e5484d;
-    --tv-line: #2a3832;
-    --tv-scroll-thumb: #526b5c;
-    --app-focus-ring-color: var(--tv-accent);
+    --tv-line: #262e3d;
+    --tv-scroll-thumb: #55617a;
+    --tv-selected: #303b52;
+    --tv-focus-bg: #f2f5fa;
+    --tv-focus-rgb: 242, 245, 250;
+    --tv-on-focus: #0b1018;
+    --tv-on-focus-muted: #3d4658;
 
     /* Type families */
-    --tv-font-sans: 'Trebuchet MS', sans-serif;
-    --tv-font-serif: Georgia, serif;
+    /* Bundled (Latin); other scripts fall back to the TV's system sans. */
+    --tv-font-sans: 'Atkinson Hyperlegible Next Variable', sans-serif;
+    --tv-font-display: 'Archivo Variable', sans-serif;
 
     /* Type scale */
     --tv-type-display: 88px;
@@ -46,17 +57,19 @@
     --tv-row-gap: 56px;
     --tv-card-gap: 32px;
 
+    /* Icon rail: at rest, and open over the page */
+    --tv-rail: 120px;
+    --tv-rail-open: 380px;
+
     /* Controls */
     --tv-control-height: 72px;
     --tv-control-radius: 14px;
     --tv-list-row: 96px;
 
     /* Focus */
-    --tv-focus-width: 5px;
-    --tv-focus-offset: 5px;
     --tv-focus-reach: 10px;
-    --tv-focus-scale: 1.06;
-    --tv-selected-bar: 5px;
+    --tv-focus-scale: 1.08;
+    --tv-unfocused-opacity: 0.5;
 }
 
 /*
@@ -73,12 +86,12 @@
         --tv-type-eyebrow: 16px;
         --tv-safe-x: 35px;
         --tv-safe-y: 28px;
+        --tv-rail: 88px;
+        --tv-rail-open: 280px;
         --tv-control-height: 52px;
         --tv-control-radius: 10px;
         --tv-list-row: 72px;
         --tv-row-gap: 40px;
         --tv-card-gap: 24px;
-        --tv-focus-width: 3px;
-        --tv-focus-offset: 4px;
     }
 }

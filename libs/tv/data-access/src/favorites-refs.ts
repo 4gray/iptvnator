@@ -1,6 +1,5 @@
 import { isLikelyM3uVod } from '@iptvnator/shared/m3u-utils';
 import {
-    favoriteReferenceKey,
     m3uFavoriteReference,
     parseFavoriteReference,
     parseFavoriteSnapshot,
@@ -230,5 +229,3 @@ export function resolveM3uFavoriteMedia(
         raw,
     };
 }
-
-export { favoriteReferenceKey };

@@ -1,5 +1,5 @@
 @use '../../../../styles/app-controls' as controls;
-@use './floating-surface';
+@use '../floating-window/floating-window';
 
 :host {
     position: absolute;
@@ -29,10 +29,10 @@ button,
 }
 .second-stream__video[popover],
 .second-stream__tile[popover] {
-    @include floating-surface.surface;
+    @include floating-window.surface;
 }
 .second-stream__video[popover] {
-    @include floating-surface.frame;
+    @include floating-window.frame;
 }
 .second-stream__tile[popover] {
     background: transparent;
@@ -107,63 +107,10 @@ button,
 }
 .second-stream__tile {
     z-index: 5;
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
+    @include floating-window.handle;
 }
-.second-stream__tile--dragging {
-    cursor: grabbing;
-}
-.second-stream__tile:focus-visible {
-    outline: 2px solid var(--app-focus-ring);
-    outline-offset: 2px;
-}
-// Controls over moving video use a fixed contrast pair in both themes.
 .second-stream__chrome {
-    position: absolute;
-    left: 0;
-    right: 0;
-    display: flex;
-    align-items: center;
-    height: 40px;
-    box-sizing: border-box;
-    padding: 0 var(--app-space-2);
-    gap: var(--app-space-1);
-    background: transparent;
-    color: #fff;
-    opacity: 0;
-    pointer-events: none;
-}
-.second-stream__chrome button {
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-    flex: 0 0 32px;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    cursor: pointer;
-    color: #fff;
-    background: rgb(0 0 0 / 76%);
-
-    mat-icon {
-        width: 18px;
-        height: 18px;
-        font-size: 18px;
-    }
-    &:hover:not(:disabled) {
-        background: #15171b;
-    }
-    &:disabled {
-        cursor: default;
-        color: rgb(255 255 255 / 50%);
-    }
-    &:focus-visible {
-        outline: 2px solid var(--app-focus-ring);
-        outline-offset: -3px;
-    }
+    @include floating-window.chrome('.second-stream__tile');
 }
 .second-stream__bottom button:first-child:not(:disabled) {
     background: #183c80;
@@ -176,34 +123,12 @@ button,
 .second-stream__bottom button:last-child {
     margin-inline-start: auto;
 }
-.second-stream__tile:hover .second-stream__chrome,
-.second-stream__tile:focus-within .second-stream__chrome,
-.second-stream__tile--dragging .second-stream__chrome,
-.second-stream__tile--resizing .second-stream__chrome {
-    opacity: 1;
-    pointer-events: auto;
-    button {
-        pointer-events: auto;
-    }
-}
 .second-stream__top {
     top: 4px;
 }
 .second-stream__bottom {
     bottom: 4px;
     padding-inline: var(--app-space-6);
-}
-.second-stream__chrome > span {
-    flex: 0 1 auto;
-    padding: var(--app-space-1) 7px;
-    border-radius: 4px;
-    background: rgb(0 0 0 / 76%);
-    color: #fff;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--app-text-xs);
 }
 .second-stream__top > span {
     font-weight: 500;
@@ -218,30 +143,8 @@ button,
     background: var(--app-widget-bg);
     color: var(--app-danger-text);
 }
-@media (hover: none) {
-    .second-stream__chrome {
-        opacity: 1;
-        pointer-events: auto;
-        button {
-            pointer-events: auto;
-        }
-    }
-}
-
 .second-stream__resize {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 24px;
-    height: 24px;
-    pointer-events: auto;
-    cursor: nwse-resize;
-    touch-action: none;
-    app-region: no-drag;
-    &:focus-visible {
-        outline: 2px solid var(--app-focus-ring);
-        outline-offset: -3px;
-    }
+    @include floating-window.resize-corner;
 }
 .second-stream__split {
     position: absolute;
@@ -283,12 +186,6 @@ button,
         outline: 2px solid var(--app-focus-ring);
         outline-offset: -3px;
     }
-}
-
-.second-stream__resize--left {
-    right: auto;
-    left: 0;
-    cursor: nesw-resize;
 }
 
 .second-stream__strip {

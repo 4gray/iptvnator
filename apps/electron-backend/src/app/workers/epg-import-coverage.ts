@@ -1,7 +1,8 @@
+import type BetterSqlite3 from 'better-sqlite3';
 import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
 
 /** File-backed coverage contains only unions of actual incoming programme intervals. */
-export const PREPARE_EPG_COVERAGE = `
+const PREPARE_EPG_COVERAGE = `
     CREATE INDEX IF NOT EXISTS temp.epg_import_programme_times
         ON epg_import_programmes (channel_id, start_at, stop_at);
 
@@ -28,6 +29,62 @@ export const PREPARE_EPG_COVERAGE = `
     FROM grouped
     GROUP BY channel_id, coverage_group;
 `;
+
+type Interval = [channel: string, start: number, stop: number];
+
+export function prepareEpgCoverage(
+    db: BetterSqlite3.Database,
+    checkCancellation: () => void
+): void {
+    if (process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1') {
+        db.exec(PREPARE_EPG_COVERAGE);
+        return;
+    }
+
+    // Read only final, deduplicated intervals. The existing unique key
+    // orders them by channel and start. A narrow, file-backed snapshot
+    // lets us close each page's cursor before writing the merged ranges.
+    db.transaction(() => {
+        db.exec(`
+            DELETE FROM temp.epg_import_coverage;
+            CREATE TEMP TABLE epg_import_intervals AS
+                SELECT channel_id, start_at, stop_at
+                FROM temp.epg_import_programmes
+                WHERE stop_at IS NOT NULL
+                ORDER BY channel_id, start_at;
+        `);
+        const page = db
+            .prepare<[number], Interval>(
+                `
+            SELECT channel_id, start_at, stop_at FROM temp.epg_import_intervals
+            WHERE rowid > ? ORDER BY rowid LIMIT 1000
+        `
+            )
+            .raw();
+        const insert = db.prepare<Interval>(
+            'INSERT INTO temp.epg_import_coverage (channel_id, start_at, stop_at) VALUES (?, ?, ?)'
+        );
+        let current: Interval | undefined;
+        // CREATE TABLE AS assigns consecutive rowids in result order.
+        let cursor = 0;
+        for (;;) {
+            checkCancellation();
+            const rows = page.all(cursor);
+            if (!rows.length) break;
+            cursor += rows.length;
+            for (const row of rows) {
+                if (!current || row[0] !== current[0] || row[1] > current[2]) {
+                    if (current) insert.run(...current);
+                    current = row;
+                } else {
+                    current[2] = Math.max(current[2], row[2]);
+                }
+            }
+        }
+        if (current) insert.run(...current);
+        db.exec('DROP TABLE temp.epg_import_intervals');
+    })();
+}
 
 function programmeEpoch(value: string): string {
     return epgSqlTimestamp(
@@ -79,7 +136,7 @@ export const DELETE_DUPLICATE_EPG_PROGRAMMES = `
  * For disjoint windows, only the last window starting before the cached end
  * can overlap it. With no valid end, the listing represents its start alone.
  */
-function overlapsIncomingCoverage(
+export function overlapsIncomingCoverage(
     channelId: string,
     startAt: string,
     endAt: string

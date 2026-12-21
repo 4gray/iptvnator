@@ -51,6 +51,8 @@ import type {
     ElectronBridgeAppUpdateStatus,
     ElectronBridgeDbOperationEvent,
     ElectronBridgeCurrentProgramsOptions,
+    ElectronBridgeEpgAiringsRequest,
+    ElectronBridgeSportsGuideRequest,
     ElectronBridgeEpgLookupOptions,
     ElectronBridgeEpgProgress,
     ElectronBridgePlayerError,
@@ -730,8 +732,20 @@ const electronApi: ElectronBridgeApi = {
         }),
     clearEpgDataForSource: (sourceUrl: string) =>
         ipcRenderer.invoke('EPG_CLEAR_SOURCE', { sourceUrl }),
-    checkEpgFreshness: (urls: string[], maxAgeHours?: number) =>
-        ipcRenderer.invoke('EPG_CHECK_FRESHNESS', { urls, maxAgeHours }),
+    checkEpgFreshness: (
+        urls: string[],
+        maxAgeHours?: number,
+        includeOldestProgrammeStart?: boolean
+    ) =>
+        ipcRenderer.invoke('EPG_CHECK_FRESHNESS', {
+            urls,
+            maxAgeHours,
+            includeOldestProgrammeStart,
+        }),
+    findEpgAirings: (request: ElectronBridgeEpgAiringsRequest) =>
+        ipcRenderer.invoke('EPG_DB_FIND_AIRINGS', request),
+    findSportsGuide: (request: ElectronBridgeSportsGuideRequest) =>
+        ipcRenderer.invoke('EPG_DB_FIND_SPORTS_GUIDE', request),
     getEpgMapping: (channelKey: string) =>
         ipcRenderer.invoke('EPG_MAPPING_GET', { channelKey }),
     getEpgMappingsBatch: (channelKeys: string[]) =>

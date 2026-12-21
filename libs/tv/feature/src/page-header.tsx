@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { TvSelect } from '@iptvnator/tv/ui';
 import { TvModel } from './use-tv';
 import { FavoriteSources, favoritesFor } from './favorites';
@@ -5,9 +6,12 @@ import { useCatalogSync } from './use-catalog-sync';
 export function PageHeader({
     tv,
     cancelOpening,
+    children,
 }: {
     tv: TvModel;
     cancelOpening: () => void;
+    /** Page actions, placed between the title and the source picker. */
+    children?: ComponentChildren;
 }) {
     const view = tv.route.view;
     const sync = useCatalogSync(
@@ -35,6 +39,8 @@ export function PageHeader({
             : ['movies', 'series', 'search', 'live'].includes(view)
               ? tv.catalog.total
               : undefined;
+    // Settings renders its own header, with its phone setup as `children`.
+    if (view === 'settings' && !children) return null;
     return (
         <header class={`page-header${sync ? ' has-sync' : ''}`}>
             {view === 'detail' || view === 'person' ? (
@@ -74,6 +80,7 @@ export function PageHeader({
                     </button>
                 </div>
             ) : null}
+            {children}
             {view === 'home' || view === 'history' ? (
                 <span class="home-scope">All sources</span>
             ) : view === 'favorites' ? (

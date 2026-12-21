@@ -22,9 +22,6 @@ import type { PlayerPreset } from './player-controls.model';
 
 export {
     DEFAULT_SUBTITLE_STYLE,
-    SUBTITLE_DELAY_LIMIT_SECONDS,
-    SUBTITLE_SIZE_MAX_PERCENT,
-    SUBTITLE_SIZE_MIN_PERCENT,
     clampSubtitleDelay,
     isDefaultSubtitleStyle,
     normalizeSubtitleStyle,

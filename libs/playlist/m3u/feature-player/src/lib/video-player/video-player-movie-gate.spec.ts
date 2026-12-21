@@ -31,6 +31,7 @@ import {
     Settings,
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import type { VideoPlayerComponent as VideoPlayerComponentInstance } from './video-player.component';
 import { translateServiceProvider } from './video-player.spec-harness';
 
@@ -308,6 +309,24 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         expect(component.showMovieDetail()).toBe(true);
     });
 
+    it('starts a movie where the mini player left it', () => {
+        jest.spyOn(
+            TestBed.inject(MiniPlayerService),
+            'returnPosition'
+        ).mockImplementation((url) =>
+            url === movieChannel.url ? 410 : undefined
+        );
+        syncStoreState(movieChannel);
+        fixture.detectChanges();
+
+        // An M3U movie has no saved position of its own.
+        expect(component.embeddedPlayback()?.startTime).toBe(410);
+
+        syncStoreState(liveChannel);
+        fixture.detectChanges();
+        expect(component.embeddedPlayback()?.startTime).toBeUndefined();
+    });
+
     describe('playback mode is independent of movie metadata', () => {
         it.each([
             [false, true],
@@ -445,8 +464,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         });
 
         it('re-reads even when the next entry shares the previous id', () => {
-            // `createChannel` falls back to the URL for the id, so one stream
-            // listed under two groups yields two entries with the same id.
+            // One stream listed under two groups can share the same id.
             // Pins the user-visible guarantee independently of what the
             // linkedSignal source happens to derive.
             localStorage.setItem('volume', '0.8');

@@ -131,6 +131,11 @@ body.frameless-platform .workspace-header {
     padding-right: 196px;
 }
 
+// The first render can precede the saved window preference.
+body:not(.frameless-platform) app-window-controls {
+    display: none;
+}
+
 // ─── Base ─────────────────────────────────────────────────────────────────────
 // Native UI (scrollbars, form controls, popups) must follow the app theme,
 // not the OS preference. Chromium colors unstyled/native scrollbars from the

@@ -42,6 +42,25 @@ function available(element: HTMLElement): boolean {
     return true;
 }
 
+/** Above the first category sits the header's phone setup. */
+function focusCategoryNeighbour(
+    root: HTMLElement | null,
+    current: SettingsCategory,
+    step: -1 | 1
+) {
+    const index = settingsCategories.findIndex(([id]) => id === current);
+    const next = settingsCategories[index + step];
+    const focusKey = next
+        ? `settings:${next[0]}`
+        : step < 0
+          ? 'phone-start'
+          : undefined;
+    const target = focusKey
+        ? root?.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`)
+        : undefined;
+    if (target && available(target)) target.focus();
+}
+
 export function useSettingsNavigation(memory: SettingsMemory) {
     const [category, setCategory] = useState(memory.category);
     const root = useRef<HTMLDivElement>(null);
@@ -166,17 +185,11 @@ export function useSettingsNavigation(memory: SettingsMemory) {
         ) {
             event.preventDefault();
             event.stopPropagation();
-            const index = settingsCategories.findIndex(
-                ([id]) => id === memory.category
+            focusCategoryNeighbour(
+                root.current,
+                memory.category,
+                key === 'ArrowUp' ? -1 : 1
             );
-            const next =
-                settingsCategories[index + (key === 'ArrowUp' ? -1 : 1)];
-            if (next)
-                root.current
-                    ?.querySelector<HTMLElement>(
-                        `[data-focus="settings:${next[0]}"]`
-                    )
-                    ?.focus();
         } else if (
             target.closest('.settings-categories') &&
             (key === 'ArrowRight' || key === 'Enter')

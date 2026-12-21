@@ -1,11 +1,15 @@
 import {
-    Channel,
     createRandomId,
     isRemoteEpgSourceUrl,
     ParsedPlaylist,
     ParsedPlaylistItem,
     Playlist,
 } from '@iptvnator/shared/interfaces';
+import {
+    applyM3uHeaderCatchup,
+    extractM3uHeaderCatchup,
+    type M3uHeaderCatchup,
+} from './header-catchup.util';
 import { extractDrmFromRaw } from './kodiprop.utils';
 
 /**
@@ -26,7 +30,7 @@ const M3U_EPG_HEADER_ATTRS = ['x-tvg-url', 'url-tvg', 'tvg-url'] as const;
 // but only when the user types the path in Settings or the playlist dialog.
 const M3U_EPG_URL_PATTERN = /\bhttps?:\/\/[^\s,"']+/gi;
 export const M3U_AUTO_IMPORT_EPG_URL_LIMIT = 5;
-export const M3U_RECOMMENDED_EPG_URL_LIMIT = 12;
+const M3U_RECOMMENDED_EPG_URL_LIMIT = 12;
 
 export interface M3uEpgUrlSelection {
     detectedEpgUrls: string[];
@@ -133,7 +137,7 @@ export function extractM3uEpgUrls(
     return Array.from(new Set(urls));
 }
 
-export function resolveM3uEpgUrlSelection(
+function resolveM3uEpgUrlSelection(
     playlist: Pick<ParsedPlaylist, 'header' | 'items'> | null | undefined
 ): M3uEpgUrlSelection {
     const detectedEpgUrls = extractM3uEpgUrls(playlist);
@@ -392,6 +396,7 @@ export const createPlaylistObject = (
     urlOrPath?: string,
     uploadType?: 'URL' | 'FILE' | 'TEXT'
 ): Playlist => {
+    const headerCatchup = extractM3uHeaderCatchup(playlist.header?.raw);
     return {
         _id: createRandomId(),
         filename: name,
@@ -400,7 +405,7 @@ export const createPlaylistObject = (
         playlist: {
             ...playlist,
             items: playlist.items.map((item: ParsedPlaylistItem) =>
-                createPlaylistItem(item, createRandomId())
+                createPlaylistItem(item, createRandomId(), headerCatchup)
             ),
         },
         importDate: new Date().toISOString(),
@@ -413,11 +418,16 @@ export const createPlaylistObject = (
     };
 };
 
-/** A parsed item as a playlist stores it: with its id and any KODIPROP DRM. */
-export function createPlaylistItem(item: ParsedPlaylistItem, id: string) {
-    const drm = extractDrmFromRaw(item.raw);
+/** A parsed item as a playlist stores it: with its id, inherited header catch-up, and any KODIPROP DRM. */
+export function createPlaylistItem(
+    item: ParsedPlaylistItem,
+    id: string,
+    headerCatchup?: M3uHeaderCatchup
+) {
+    const normalized = applyM3uHeaderCatchup(item, headerCatchup);
+    const drm = extractDrmFromRaw(normalized.raw);
     return {
-        ...item,
+        ...normalized,
         id,
         ...(drm ? { drm } : {}),
     };

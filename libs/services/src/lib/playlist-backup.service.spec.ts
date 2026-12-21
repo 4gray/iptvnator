@@ -134,7 +134,7 @@ describe('PlaylistBackupService', () => {
             importDate: '2026-04-20T00:00:00.000Z',
             lastUsage: '2026-04-20T00:00:00.000Z',
             autoRefresh: false,
-            url: 'https://example.com/playlist.m3u',
+            url: 'https://EXAMPLE.com:443/playlist.m3u/',
             favorites: ['https://example.com/original'],
             recentlyViewed: [],
             hiddenGroupTitles: ['News'],

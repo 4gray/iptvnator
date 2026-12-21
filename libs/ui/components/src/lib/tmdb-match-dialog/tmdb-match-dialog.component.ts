@@ -10,8 +10,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -29,7 +27,7 @@ import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import { cleanTitleForSearch } from '@iptvnator/shared/interfaces';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { DialogFooterDirective } from '@iptvnator/ui/dialog';
-import { provideFormFieldDefaults } from '../form-field-defaults/form-field-defaults';
+import { FieldComponent, FieldControlDirective } from '../form-field';
 import { ImeInputDirective } from '../ime-input.directive';
 import { StateViewComponent } from '@iptvnator/ui/state';
 
@@ -46,14 +44,13 @@ type Mode = 'auto' | 'manual' | 'provider';
 
 @Component({
     selector: 'app-tmdb-match-dialog',
-    providers: [provideFormFieldDefaults()],
     imports: [
         StateViewComponent,
         ImeInputDirective,
+        FieldComponent,
+        FieldControlDirective,
         FormsModule,
         MatButtonModule,
-        MatFormFieldModule,
-        MatInputModule,
         MatIcon,
         TranslatePipe,
         DialogShellComponent,

@@ -85,22 +85,29 @@ export class WorkspaceShellHeaderService {
             (this.portalStores.xtream()?.isSourceSignalBlocked() ?? false)
     );
     /**
-     * Refresh preparation deletes the saved catalog. Its categories are
-     * about to disappear and their ids will not survive the re-import, so
-     * the column goes away until the import publishes the new ones.
+     * A refresh replaces the saved catalog: preparation deletes it, and
+     * the re-import keeps every section closed until the parked user data
+     * is replayed. For that whole time the category column is frozen
+     * (dimmed, inert). It keeps its place: hiding it for a preparation that
+     * often lasts under a second shifted the whole content pane twice.
      */
-    private readonly isCatalogBeingReplaced = computed(() => {
+    readonly isCategoryColumnFrozen = computed(() => {
         const context = this.routeState.currentContext();
+        if (
+            context?.provider !== 'xtreams' ||
+            this.routeState.contextPanel() !== 'category'
+        ) {
+            return false;
+        }
+        const store = this.portalStores.xtream();
         return (
-            context?.provider === 'xtreams' &&
-            this.routeState.contextPanel() === 'category' &&
             this.playlistRefreshAction.refreshPreparation()?.playlistId ===
-                context.playlistId
+                context.playlistId ||
+            (store?.playlistId() === context.playlistId &&
+                store.isAwaitingRestoreImport())
         );
     });
-    readonly isCategoryColumnHidden = computed(
-        () => this.isSourceSignalBlocked() || this.isCatalogBeingReplaced()
-    );
+    readonly isCategoryColumnHidden = this.isSourceSignalBlocked;
     private readonly liveSidebarSurface = computed(() =>
         resolveRouteLiveSidebarSurface(
             this.routeState.currentContext()?.provider,

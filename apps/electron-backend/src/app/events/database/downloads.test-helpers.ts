@@ -8,7 +8,7 @@ type IpcHandler = (_event: unknown, ...args: unknown[]) => Promise<unknown>;
  * just calls `setupDownloadsEventsHarness()` from its own `beforeEach`.
  */
 
-export const mockRegisteredHandlers = new Map<string, IpcHandler>();
+const mockRegisteredHandlers = new Map<string, IpcHandler>();
 export const mockGetDatabase = jest.fn();
 export const mockRemoveDownloadFromRuntime = jest.fn();
 export const mockIsDownloadCommitting = jest.fn();

@@ -19,7 +19,6 @@ import {
     CatalogScrollState,
     SelectionState,
     XtreamCategorySortMode,
-    XtreamSelectionCategory,
     XtreamSelectionItem,
     ParentSelectionStoreLike,
     initialSelectionState,
@@ -38,7 +37,6 @@ export {
 } from './with-selection.models';
 export type {
     SelectionState,
-    CatalogScrollState,
     XtreamCategorySortMode,
 } from './with-selection.models';
 export {

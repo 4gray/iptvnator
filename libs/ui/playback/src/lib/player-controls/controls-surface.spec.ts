@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ControlsSurface } from './controls-surface';
 
 /** jsdom has no PointerEvent; a MouseEvent with a pointerType matches how the
@@ -9,11 +10,11 @@ function pointerTypedEvent(type: string, pointerType: string): MouseEvent {
 }
 
 describe('ControlsSurface', () => {
-    let reveal: jest.Mock;
-    let toggleFullscreen: jest.Mock;
-    let closePopovers: jest.Mock;
-    let togglePlay: jest.Mock;
-    let hideControls: jest.Mock;
+    let reveal: Mock;
+    let toggleFullscreen: Mock;
+    let closePopovers: Mock;
+    let togglePlay: Mock;
+    let hideControls: Mock;
     let canTogglePlay: boolean;
     let menuOpen: boolean;
     let controlsVisible: boolean;
@@ -21,11 +22,11 @@ describe('ControlsSurface', () => {
     let element: HTMLElement;
 
     beforeEach(() => {
-        reveal = jest.fn();
-        toggleFullscreen = jest.fn();
-        closePopovers = jest.fn();
-        togglePlay = jest.fn();
-        hideControls = jest.fn();
+        reveal = vi.fn();
+        toggleFullscreen = vi.fn();
+        closePopovers = vi.fn();
+        togglePlay = vi.fn();
+        hideControls = vi.fn();
         canTogglePlay = true;
         menuOpen = false;
         controlsVisible = true;
@@ -46,7 +47,7 @@ describe('ControlsSurface', () => {
     afterEach(() => {
         surface.dispose();
         element.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('reveals on pointer activity over the surface', () => {
@@ -71,48 +72,48 @@ describe('ControlsSurface', () => {
     });
 
     it('toggles play on a single click after the defer delay', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         surface.attachSurface(element);
         element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         expect(togglePlay).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         expect(togglePlay).toHaveBeenCalledTimes(1);
     });
 
     it('does not queue play while toggling is unavailable', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         canTogglePlay = false;
         surface.attachSurface(element);
         element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
         canTogglePlay = true;
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
 
         expect(togglePlay).not.toHaveBeenCalled();
     });
 
     it('does not toggle play on a double-click, only fullscreens', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         surface.attachSurface(element);
         element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
         expect(toggleFullscreen).toHaveBeenCalledTimes(1);
     });
 
     it('does not toggle play on a click on a button', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const button = document.createElement('button');
         element.appendChild(button);
         surface.attachSurface(element);
         button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
     });
 
     it('ignores clicks and double-clicks from the controls root', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         surface.dispose();
         const controlsRoot = document.createElement('div');
         const timeLabel = document.createElement('span');
@@ -132,7 +133,7 @@ describe('ControlsSurface', () => {
         surface.attachSurface(element);
 
         timeLabel.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
 
         timeLabel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -140,11 +141,11 @@ describe('ControlsSurface', () => {
     });
 
     it('closes an open menu on click instead of toggling play', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         menuOpen = true;
         surface.attachSurface(element);
         element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
         expect(togglePlay).not.toHaveBeenCalled();
         expect(closePopovers).toHaveBeenCalledTimes(1);
     });
@@ -173,13 +174,13 @@ describe('ControlsSurface', () => {
     });
 
     it('cancels a pending click-to-play action when rebinding', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         const first = document.createElement('div');
         surface.attachSurface(first);
         first.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
         surface.attachSurface(element);
-        jest.advanceTimersByTime(300);
+        vi.advanceTimersByTime(300);
 
         expect(togglePlay).not.toHaveBeenCalled();
     });
@@ -200,21 +201,21 @@ describe('ControlsSurface', () => {
         });
 
         it('reveals on a tap while hidden and never queues play', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             controlsVisible = false;
             surface.attachSurface(element);
             element.dispatchEvent(pointerTypedEvent('click', 'touch'));
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(reveal).toHaveBeenCalledTimes(1);
             expect(togglePlay).not.toHaveBeenCalled();
             expect(hideControls).not.toHaveBeenCalled();
         });
 
         it('hides on a viewport tap while visible instead of pausing', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             surface.attachSurface(element);
             element.dispatchEvent(pointerTypedEvent('click', 'touch'));
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(hideControls).toHaveBeenCalledTimes(1);
             expect(reveal).not.toHaveBeenCalled();
             expect(togglePlay).not.toHaveBeenCalled();
@@ -229,12 +230,12 @@ describe('ControlsSurface', () => {
         });
 
         it('re-reveals on taps landing on interactive elements', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             const button = document.createElement('button');
             element.appendChild(button);
             surface.attachSurface(element);
             button.dispatchEvent(pointerTypedEvent('click', 'touch'));
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(reveal).toHaveBeenCalledTimes(1);
             expect(togglePlay).not.toHaveBeenCalled();
         });
@@ -300,12 +301,12 @@ describe('ControlsSurface', () => {
             });
 
             it('keeps a mouse hover once the touch press is old', () => {
-                jest.useFakeTimers();
+                vi.useFakeTimers();
                 setAnyHover(true);
                 document.dispatchEvent(
                     pointerTypedEvent('pointerdown', 'touch')
                 );
-                jest.advanceTimersByTime(1500);
+                vi.advanceTimersByTime(1500);
                 expect(
                     surface.isEmulatedHover(
                         pointerTypedEvent('pointerenter', 'mouse')
@@ -403,7 +404,7 @@ describe('ControlsSurface', () => {
         });
 
         it('removes its capture-phase keydown listener on dispose', () => {
-            const remove = jest.spyOn(document, 'removeEventListener');
+            const remove = vi.spyOn(document, 'removeEventListener');
             surface.dispose();
             expect(remove).toHaveBeenCalledWith(
                 'keydown',
@@ -414,10 +415,10 @@ describe('ControlsSurface', () => {
         });
 
         it('forgets a press after the attribution window', () => {
-            jest.useFakeTimers();
-            jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
             icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
-            jest.setSystemTime(new Date('2026-01-01T00:00:01.500Z'));
+            vi.setSystemTime(new Date('2026-01-01T00:00:01.500Z'));
             expect(surface.wasPointerInteraction(focusOn(button))).toBe(false);
         });
 
@@ -503,10 +504,10 @@ describe('ControlsSurface', () => {
         });
 
         it('forgets a press after the attribution window', () => {
-            jest.useFakeTimers();
-            jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+            vi.useFakeTimers();
+            vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
             icon.dispatchEvent(pointerTypedEvent('pointerdown', 'mouse'));
-            jest.setSystemTime(new Date('2026-01-01T00:00:01.500Z'));
+            vi.setSystemTime(new Date('2026-01-01T00:00:01.500Z'));
             expect(surface.wasPointerClick(clickOn(button))).toBe(false);
         });
     });

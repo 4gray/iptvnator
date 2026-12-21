@@ -4,7 +4,7 @@ import {
     summarizeAutoUpdateOutcomes,
 } from '@iptvnator/shared/interfaces';
 
-export const AUTO_UPDATE_PLAYLISTS_MESSAGE_KEYS = {
+const AUTO_UPDATE_PLAYLISTS_MESSAGE_KEYS = {
     failed: 'HOME.PLAYLISTS.AUTO_REFRESH_UPDATE_FAILED',
     partial: 'HOME.PLAYLISTS.AUTO_REFRESH_UPDATE_PARTIAL',
     partialWithSkipped:

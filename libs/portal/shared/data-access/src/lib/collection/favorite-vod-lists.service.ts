@@ -21,7 +21,6 @@ import {
     changedTitleKey,
     isChangedFavoriteTitle,
     EMPTY_VOD_LISTS,
-    type FavoriteVodList,
     parseVodListDocument,
     setMembership,
     VOD_LISTS_STORAGE_KEY,
@@ -29,7 +28,7 @@ import {
     type VodListItem,
     vodListKey,
 } from './favorite-vod-lists.document';
-export type { FavoriteVodList, VodListItem };
+export type { VodListItem };
 
 /**
  * Named lists of favorite movies and series, one document per profile, kept

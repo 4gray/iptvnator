@@ -5,6 +5,7 @@ import { reservePlaylistAuthority } from './playlist-cross-context-lock';
 import { PlaylistWriteConflict } from './playlist-storage-backend';
 import { PlaylistsService, resolvePlaylistParser } from './playlists.service';
 import { mutateIndexedDbPlaylist } from './source-sync/indexeddb-playlist-mutation';
+import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 
 jest.mock('./source-sync/indexeddb-playlist-mutation');
 const mutateBrowserPlaylist = jest.mocked(mutateIndexedDbPlaylist);
@@ -856,26 +857,39 @@ describe('PlaylistsService', () => {
             importDate: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             lastUsage: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             autoRefresh: false,
+            portalUrl: 'https://portal.example.com/server/load.php',
+            macAddress: '00:1A:79:AA:BB:CC',
+            isFullStalkerPortal: true,
             stalkerToken: 'OLD',
             stalkerWatchdogTimeout: 45,
             stalkerTimeslot: 7,
         } as Playlist;
+        const update = jest.fn((_storeName: string, playlist: Playlist) =>
+            of(playlist)
+        );
+        const cursorUpdate = jest.fn();
         const dbService = {
             getAll: jest.fn(() => of([])),
             getByID: jest.fn(() => of(existingPlaylist)),
-            update: jest.fn((_storeName: string, playlist: Playlist) =>
-                of(playlist)
+            update,
+            openCursor: jest.fn(() =>
+                of({ value: existingPlaylist, update: cursorUpdate })
             ),
         };
         testWindow.electron = undefined;
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
 
         const service = createService(dbService);
 
         await firstValueFrom(
-            service.updateStalkerSession('stalker-1', { stalkerToken: 'NEW' })
+            service.updateStalkerSession('stalker-1', {
+                stalkerToken: 'NEW',
+                stalkerSessionIdentity:
+                    stalkerSessionFingerprint(existingPlaylist),
+            })
         );
 
-        const written = dbService.update.mock.calls[0][1] as Playlist;
+        const written = cursorUpdate.mock.calls[0][0] as Playlist;
         expect(written.stalkerToken).toBe('NEW');
         expect(written.stalkerWatchdogTimeout).toBeUndefined();
         expect(written.stalkerTimeslot).toBeUndefined();
@@ -889,34 +903,85 @@ describe('PlaylistsService', () => {
             importDate: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             lastUsage: new Date('2026-08-02T00:00:00.000Z').toISOString(),
             autoRefresh: false,
+            portalUrl: 'https://portal.example.com/server/load.php',
+            macAddress: '00:1A:79:AA:BB:CC',
+            isFullStalkerPortal: true,
         } as Playlist;
+        const cursorUpdate = jest.fn();
         const dbService = {
             getAll: jest.fn(() => of([])),
             getByID: jest.fn(() => of(existingPlaylist)),
             update: jest.fn((_storeName: string, playlist: Playlist) =>
                 of(playlist)
             ),
+            openCursor: jest.fn(() =>
+                of({ value: existingPlaylist, update: cursorUpdate })
+            ),
         };
         testWindow.electron = undefined;
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
 
         const service = createService(dbService);
 
         await firstValueFrom(
             service.updateStalkerSession('stalker-1', {
                 stalkerToken: 'TOKEN',
+                stalkerSessionIdentity:
+                    stalkerSessionFingerprint(existingPlaylist),
                 stalkerWatchdogTimeout: 90,
                 stalkerTimeslot: 12,
             })
         );
 
-        expect(dbService.update).toHaveBeenCalledWith(
-            DbStores.Playlists,
+        expect(cursorUpdate).toHaveBeenCalledWith(
             expect.objectContaining({
                 stalkerToken: 'TOKEN',
                 stalkerWatchdogTimeout: 90,
                 stalkerTimeslot: 12,
             })
         );
+    });
+
+    it('does not write a Stalker session superseded by a connection change', async () => {
+        const existingPlaylist: Playlist = {
+            _id: 'stalker-1',
+            title: 'Stalker',
+            count: 0,
+            importDate: new Date('2026-08-02T00:00:00.000Z').toISOString(),
+            lastUsage: new Date('2026-08-02T00:00:00.000Z').toISOString(),
+            autoRefresh: false,
+            portalUrl: 'https://synced.example.com/server/load.php',
+            macAddress: '00:1A:79:AA:BB:CC',
+            isFullStalkerPortal: true,
+        } as Playlist;
+        const cursorUpdate = jest.fn();
+        const dbService = {
+            getAll: jest.fn(() => of([])),
+            getByID: jest.fn(() => of(existingPlaylist)),
+            update: jest.fn((_storeName: string, playlist: Playlist) =>
+                of(playlist)
+            ),
+            openCursor: jest.fn(() =>
+                of({ value: existingPlaylist, update: cursorUpdate })
+            ),
+        };
+        testWindow.electron = undefined;
+        localStorage.setItem(STALKER_PLAYLIST_METADATA_MIGRATION_FLAG, '1');
+        const service = createService(dbService);
+
+        const result = await firstValueFrom(
+            service.updateStalkerSession('stalker-1', {
+                stalkerToken: 'STALE',
+                stalkerSessionIdentity: stalkerSessionFingerprint({
+                    ...existingPlaylist,
+                    portalUrl: 'https://old.example.com/server/load.php',
+                }),
+                stalkerWatchdogTimeout: 3600,
+            })
+        );
+
+        expect(result).toBeNull();
+        expect(cursorUpdate).not.toHaveBeenCalled();
     });
 
     it('persists hiddenGroupTitles in playlist meta updates', async () => {

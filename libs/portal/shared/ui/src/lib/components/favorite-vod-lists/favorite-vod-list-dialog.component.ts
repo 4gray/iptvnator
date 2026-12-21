@@ -16,8 +16,6 @@ import {
     MatDialogRef,
     MatDialogState,
 } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import {
     FavoriteFolderNameError,
     FavoriteVodListsService,
@@ -26,7 +24,10 @@ import {
     DialogFooterDirective,
     DialogShellComponent,
 } from '@iptvnator/ui/dialog';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { FavoriteVodListDialogData } from './favorite-vod-list-dialogs.service';
 
@@ -38,13 +39,12 @@ const NAME_ERRORS = {
 } as const;
 
 @Component({
-    providers: [provideFormFieldDefaults()],
     imports: [
         DialogFooterDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         MatButtonModule,
-        MatFormFieldModule,
-        MatInputModule,
         ReactiveFormsModule,
         TranslatePipe,
     ],
@@ -52,8 +52,7 @@ const NAME_ERRORS = {
     host: { '(window:iptvnator-profile-switched)': 'closeForProfileSwitch()' },
     templateUrl: './favorite-vod-list-dialog.component.html',
     styles: `
-        :host,
-        mat-form-field {
+        :host {
             display: block;
         }
         p {

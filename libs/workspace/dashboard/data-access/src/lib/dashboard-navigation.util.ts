@@ -114,7 +114,7 @@ export function getRecentItemResumeNavigation(
     };
 }
 
-export function buildRecentSeriesResumeTarget(
+function buildRecentSeriesResumeTarget(
     item: PortalRecentItem,
     playbackPosition?: PlaybackPositionData | null
 ): SeriesResumeTarget | null {

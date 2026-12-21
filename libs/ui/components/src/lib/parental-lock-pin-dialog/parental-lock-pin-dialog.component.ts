@@ -16,8 +16,6 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     createParentalLockPinThrottle,
@@ -26,12 +24,12 @@ import {
     PARENTAL_LOCK_PIN_MAX_LENGTH,
     PARENTAL_LOCK_PIN_MIN_LENGTH,
 } from '@iptvnator/shared/interfaces';
-import { provideFormFieldDefaults } from '../form-field-defaults/form-field-defaults';
+import { FieldComponent, FieldControlDirective } from '../form-field';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import { DialogFooterDirective } from '@iptvnator/ui/dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
 
-export type ParentalLockPinDialogMode = 'unlock' | 'set';
+type ParentalLockPinDialogMode = 'unlock' | 'set';
 
 type PinDialogField = 'pin' | 'confirmation';
 
@@ -62,18 +60,17 @@ export interface ParentalLockPinDialogData {
  */
 @Component({
     selector: 'app-parental-lock-pin-dialog',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './parental-lock-pin-dialog.component.html',
     styleUrl: './parental-lock-pin-dialog.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         DialogFooterDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         FormsModule,
         MatButtonModule,
         MatDialogModule,
-        MatFormFieldModule,
-        MatInputModule,
         TranslatePipe,
     ],
 })
@@ -280,7 +277,7 @@ export class ParentalLockPinDialogComponent {
             // Same field again: its class stays on, so the running shake
             // would only finish. Rewind it (none under reduced motion).
             this.fieldInput(field)
-                ?.closest('mat-form-field')
+                ?.closest('app-field')
                 ?.getAnimations?.()
                 .filter((animation) =>
                     (animation as CSSAnimation).animationName?.includes(

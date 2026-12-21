@@ -113,6 +113,7 @@ describe('LiveStreamLayoutComponent', () => {
         resolveCatchupUrl: jest
             .fn()
             .mockResolvedValue('https://example.com/timeshift.ts'),
+        getCatchupPlaybackExtras: jest.fn(() => ({ archiveTsUrl: 'a.ts' })),
     };
     const portalPlayer = {
         isEmbeddedPlayer: jest.fn().mockReturnValue(true),
@@ -437,7 +438,7 @@ describe('LiveStreamLayoutComponent', () => {
             )
         ).not.toBeNull();
         expect(
-            fixture.nativeElement.querySelector('app-portal-empty-state')
+            fixture.nativeElement.querySelector('app-standby-panel')
         ).toBeNull();
     });
 
@@ -502,7 +503,7 @@ describe('LiveStreamLayoutComponent', () => {
             )
         ).toBeNull();
         expect(
-            fixture.nativeElement.querySelector('app-portal-empty-state')
+            fixture.nativeElement.querySelector('app-standby-panel')
         ).toBeNull();
     });
 
@@ -793,6 +794,7 @@ describe('LiveStreamLayoutComponent', () => {
         expect(component.activePlayback()).toEqual(
             expect.objectContaining({
                 streamUrl: 'https://example.com/timeshift.ts',
+                archiveTsUrl: 'a.ts',
                 isLive: false,
             })
         );

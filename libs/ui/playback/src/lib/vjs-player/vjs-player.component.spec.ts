@@ -7,18 +7,18 @@ import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls/web-player-contro
 import type { VjsPlayerComponent as VjsPlayerComponentInstance } from './vjs-player.component';
 import type { VideoJsPlayer } from './vjs-player.types';
 
-const videoJsMock = jest.fn();
-const mpegTsIsSupportedMock = jest.fn(() => false);
+const videoJsMock = vi.fn();
+const mpegTsIsSupportedMock = vi.fn(() => false);
 
-jest.unstable_mockModule('video.js', () => ({
+vi.doMock('video.js', () => ({
     default: videoJsMock,
 }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
-        createPlayer: jest.fn(),
+        createPlayer: vi.fn(),
         isSupported: mpegTsIsSupportedMock,
     },
 }));
@@ -446,21 +446,21 @@ function createPlayerHarness() {
         paused: true,
         pauseCompletesImmediately: true,
         ready: (): void => undefined,
-        play: jest.fn(() => Promise.resolve()),
-        pause: jest.fn(() => {
+        play: vi.fn(() => Promise.resolve()),
+        pause: vi.fn(() => {
             if (harness.pauseCompletesImmediately) {
                 harness.paused = true;
             }
         }),
-        reset: jest.fn(),
-        src: jest.fn(),
-        volume: jest.fn((value?: number) => {
+        reset: vi.fn(),
+        src: vi.fn(),
+        volume: vi.fn((value?: number) => {
             if (value !== undefined) {
                 volumeValue = value;
             }
             return volumeValue;
         }),
-        muted: jest.fn((value?: boolean) => {
+        muted: vi.fn((value?: boolean) => {
             if (value !== undefined) {
                 mutedValue = value;
             }
@@ -474,37 +474,37 @@ function createPlayerHarness() {
         player: null as unknown as VideoJsPlayer,
     };
     harness.player = {
-        audioTracks: jest.fn(() => null),
-        textTracks: jest.fn(() => null),
-        currentTime: jest.fn(() => 0),
-        duration: jest.fn(() => 0),
-        error: jest.fn(() => harness.currentError),
-        getChild: jest.fn(() => null),
-        on: jest.fn((event: string, listener: () => void) => {
+        audioTracks: vi.fn(() => null),
+        textTracks: vi.fn(() => null),
+        currentTime: vi.fn(() => 0),
+        duration: vi.fn(() => 0),
+        error: vi.fn(() => harness.currentError),
+        getChild: vi.fn(() => null),
+        on: vi.fn((event: string, listener: () => void) => {
             const eventListeners =
                 listeners.get(event) ?? new Set<() => void>();
             eventListeners.add(listener);
             listeners.set(event, eventListeners);
         }),
-        off: jest.fn((event: string, listener: () => void) => {
+        off: vi.fn((event: string, listener: () => void) => {
             listeners.get(event)?.delete(listener);
         }),
         pause: harness.pause,
-        paused: jest.fn(() => harness.paused),
+        paused: vi.fn(() => harness.paused),
         play: harness.play,
         muted: harness.muted,
-        isFullscreen: jest.fn(() => false),
-        requestFullscreen: jest.fn(),
-        exitFullscreen: jest.fn(),
+        isFullscreen: vi.fn(() => false),
+        requestFullscreen: vi.fn(),
+        exitFullscreen: vi.fn(),
         reset: harness.reset,
         src: harness.src,
-        tech: jest.fn(() => ({
+        tech: vi.fn(() => ({
             el: () => harness.currentVideo,
             ...(harness.vhsActive ? { vhs: {} } : {}),
         })),
         volume: harness.volume,
-        dispose: jest.fn(),
-        qualitySelectorHls: jest.fn(),
+        dispose: vi.fn(),
+        qualitySelectorHls: vi.fn(),
     } as unknown as VideoJsPlayer;
     return harness;
 }

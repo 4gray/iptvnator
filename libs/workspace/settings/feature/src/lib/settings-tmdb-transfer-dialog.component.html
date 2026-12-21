@@ -28,12 +28,9 @@
         }
         @case ('send') {
             <p>{{ 'SETTINGS.TMDB_TRANSFER.SEND_HINT' | translate }}</p>
-            <mat-form-field appearance="outline">
-                <mat-label>{{
-                    'SETTINGS.TMDB_TRANSFER.CODE' | translate
-                }}</mat-label>
+            <app-field [label]="'SETTINGS.TMDB_TRANSFER.CODE' | translate">
                 <input
-                    matInput
+                    appFieldControl
                     dir="ltr"
                     [formControl]="codeInput"
                     autocomplete="off"
@@ -41,7 +38,7 @@
                     spellcheck="false"
                     maxlength="40"
                 />
-            </mat-form-field>
+            </app-field>
         }
         @case ('waiting') {
             <p role="status">

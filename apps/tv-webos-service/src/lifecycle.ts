@@ -28,7 +28,7 @@ export interface LifecycleOptions {
 }
 
 /** Version of the `start` reply: `{ port, token }` for the backend provider routes. */
-export const DEVICE_SERVICE_PROTOCOL = 1;
+const DEVICE_SERVICE_PROTOCOL = 1;
 
 /**
  * `start` answers with the loopback port and token. Subscribed callers keep

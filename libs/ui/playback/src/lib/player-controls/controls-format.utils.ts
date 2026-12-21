@@ -81,12 +81,6 @@ export function formatBitrate(
     return `${Math.round(value / 1000)} kbps`;
 }
 
-/** Rounds and formats a playback rate as e.g. `1.5×` for tooltips. */
-export function speedLabel(speed: number): string {
-    const value = Math.round(speed * 100) / 100;
-    return `${value}×`;
-}
-
 export function readStoredVolume(): number {
     const rawValue = Number(localStorage.getItem('volume') ?? '1');
     if (Number.isNaN(rawValue)) {

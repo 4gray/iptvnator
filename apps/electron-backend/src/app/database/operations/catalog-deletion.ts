@@ -28,7 +28,7 @@ import {
  * responsiveness E2E suites slow the worker down and need enough commits in
  * a few-thousand-row mock catalog to observe progress mid-import.
  */
-export const DEFAULT_CONTENT_ROWS_PER_TRANSACTION = 5000;
+const DEFAULT_CONTENT_ROWS_PER_TRANSACTION = 5000;
 
 /** The budget behind `CONTENT_ROWS_PER_TRANSACTION`, parsed from one raw env value. */
 export function resolveContentRowsPerTransaction(

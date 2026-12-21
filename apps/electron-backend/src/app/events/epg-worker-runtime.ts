@@ -1,4 +1,5 @@
 import { epgLogger } from '../util/epg-logger';
+import { EpgFetchQueue } from './epg-fetch-queue';
 import { app } from 'electron';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
@@ -12,6 +13,8 @@ interface ClearWorkerMessage {
 
 /** Worker bootstrap, shutdown and one-shot cache-clear protocol. */
 export class EpgWorkerRuntime {
+    private readonly databaseOpen = new EpgFetchQueue();
+    private readonly releaseDatabase = new WeakMap<Worker, () => void>();
     private readonly terminations = new Map<Worker, Promise<void>>();
     private readonly unterminatedWorkers = new Set<Worker>();
 
@@ -38,7 +41,12 @@ export class EpgWorkerRuntime {
         const operation = (async () => {
             await worker.terminate();
             this.unterminatedWorkers.delete(worker);
-        })().finally(() => this.terminations.delete(worker));
+        })().finally(() => {
+            this.terminations.delete(worker);
+            // Failed termination need not emit exit. Wake the next waiter
+            // so it can check the shutdown barrier before sending anything.
+            this.releaseDatabase.get(worker)?.();
+        });
         this.terminations.set(worker, operation);
         return operation;
     }
@@ -47,6 +55,44 @@ export class EpgWorkerRuntime {
         private readonly loggerLabel: string,
         private readonly fetchTimeoutMs: number
     ) {}
+
+    // A source clear can discard a pending copy. Serialize only the handoff
+    // with clears, releasing the slot before network and parsing work starts.
+    postDatabaseCommand(
+        worker: Worker,
+        message: object,
+        armTimeout: () => void
+    ): Promise<void> {
+        return this.databaseOpen.run(async () => {
+            let shutdown = this.drainTerminations();
+            while (shutdown) {
+                await shutdown;
+                shutdown = this.drainTerminations();
+            }
+            return new Promise<void>((resolve, reject) => {
+                if (worker.threadId === -1) return resolve();
+                const release = () => {
+                    this.releaseDatabase.delete(worker);
+                    worker.off('message', onMessage);
+                    worker.off('exit', release);
+                    resolve();
+                };
+                const onMessage = ({ type }: { type: string }) => {
+                    if (type !== 'EPG_MIGRATION_PROGRESS') release();
+                };
+                this.releaseDatabase.set(worker, release);
+                worker.on('message', onMessage);
+                worker.once('exit', release);
+                try {
+                    armTimeout();
+                    worker.postMessage(message);
+                } catch (error) {
+                    reject(error);
+                    release();
+                }
+            });
+        });
+    }
 
     runClearWorker(options: {
         timeoutLabel: string;
@@ -79,7 +125,7 @@ export class EpgWorkerRuntime {
                 fn();
             };
 
-            const timeoutId = setTimeout(() => {
+            const onTimeout = () => {
                 const errorMessage = `${options.timeoutLabel} timed out after ${
                     this.fetchTimeoutMs / 1000
                 }s`;
@@ -90,13 +136,32 @@ export class EpgWorkerRuntime {
                         `timed out ${options.timeoutLabel}`
                     ).then(() => reject(new Error(errorMessage)));
                 });
-            }, this.fetchTimeoutMs);
+            };
+            let timeoutId = setTimeout(onTimeout, this.fetchTimeoutMs);
 
             worker.on(
                 'message',
                 (message: { type: string; error?: string }) => {
                     if (message.type === 'READY') {
-                        worker.postMessage(options.readyMessage);
+                        clearTimeout(timeoutId);
+                        void this.postDatabaseCommand(
+                            worker,
+                            options.readyMessage,
+                            () => {
+                                clearTimeout(timeoutId);
+                                timeoutId = setTimeout(
+                                    onTimeout,
+                                    this.fetchTimeoutMs
+                                );
+                            }
+                        ).catch((error) =>
+                            settle(() => {
+                                void this.terminateWorker(
+                                    worker,
+                                    options.failedWorkerLabel
+                                ).then(() => reject(error));
+                            })
+                        );
                     } else if (message.type === 'CLEAR_COMPLETE') {
                         settle(() => {
                             void options
@@ -178,7 +243,11 @@ export class EpgWorkerRuntime {
         return new Worker(workerURL, {
             resourceLimits: {
                 maxOldGenerationSizeMb: 4096,
-                maxYoungGenerationSizeMb: 512,
+                // Most XML objects live only until the next batch flush.
+                maxYoungGenerationSizeMb:
+                    process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+                        ? 512
+                        : 16,
             },
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,

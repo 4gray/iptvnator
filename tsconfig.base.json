@@ -111,6 +111,12 @@
             "@iptvnator/ui/playback/embedded-mpv-player": [
                 "libs/ui/playback/src/lib/embedded-mpv-player/index.ts"
             ],
+            "@iptvnator/ui/playback/mini-player": [
+                "libs/ui/playback/src/lib/mini-player/mini-player.service.ts"
+            ],
+            "@iptvnator/ui/playback/mini-player-window": [
+                "libs/ui/playback/src/lib/mini-player/mini-player.component.ts"
+            ],
             "@iptvnator/ui/playback/web-engines": [
                 "libs/ui/playback/src/lib/web-player-view/load-web-engines.ts"
             ],
@@ -239,6 +245,9 @@
                 "libs/shared/host-health/src/index.ts"
             ],
             "@iptvnator/services": ["libs/services/src/index.ts"],
+            "@iptvnator/services/player-video-fit": [
+                "libs/services/src/lib/player-video-fit.store.ts"
+            ],
             "@iptvnator/services/player-picture": [
                 "libs/services/src/lib/player-picture.store.ts"
             ],
@@ -341,6 +350,9 @@
             ],
             "@iptvnator/shared/database/path-utils": [
                 "libs/shared/database/src/lib/path-utils.ts"
+            ],
+            "@iptvnator/shared/database/epg-cache": [
+                "libs/shared/database/src/lib/epg-cache.ts"
             ],
             "@iptvnator/shared/database/epg-time": [
                 "libs/shared/database/src/lib/epg-time.ts"

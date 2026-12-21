@@ -19,9 +19,8 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyMascot, StandbyViewComponent } from '@iptvnator/ui/state';
 import { TranslatePipe } from '@ngx-translate/core';
-import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
 import { PortalDetailShellComponent } from '@iptvnator/ui/components';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
@@ -61,15 +60,15 @@ interface CollectionDetailInstance {
 
 const EMPTY_STATE_BY_MODE: Record<
     CollectionMode,
-    { icon: string; titleKey: string; descriptionKey: string }
+    { mascot: StandbyMascot; titleKey: string; descriptionKey: string }
 > = {
     favorites: {
-        icon: APP_ICONS.favoriteOutline,
+        mascot: 'favorites',
         titleKey: 'WORKSPACE.GLOBAL_FAVORITES.NO_PLAYLISTS_TITLE',
         descriptionKey: 'WORKSPACE.GLOBAL_FAVORITES.NO_PLAYLISTS_BODY',
     },
     recent: {
-        icon: 'history_toggle_off',
+        mascot: 'history',
         titleKey: 'WORKSPACE.GLOBAL_RECENT.NO_PLAYLISTS_TITLE',
         descriptionKey: 'WORKSPACE.GLOBAL_RECENT.NO_PLAYLISTS_BODY',
     },
@@ -212,7 +211,7 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
 @Component({
     selector: 'app-global-collection-route',
     imports: [
-        StateViewComponent,
+        StandbyViewComponent,
         TranslatePipe,
         GlobalCollectionDetailHostComponent,
         UnifiedCollectionDetailDirective,
@@ -221,14 +220,17 @@ export class GlobalCollectionDetailHostComponent implements OnDestroy {
     ],
     template: `
         @if (hasNoPlaylists()) {
-            <app-state-view
-                [icon]="emptyState().icon"
+            <app-standby-view
+                data-test-id="collection-no-sources"
+                [mascot]="emptyState().mascot"
+                [plate]="'HOME.PLAYLISTS.SOURCES_WELCOME_PLATE' | translate"
                 [headingLevel]="1"
                 [heading]="emptyState().titleKey | translate"
                 [description]="emptyState().descriptionKey | translate"
                 [actionLabel]="'WORKSPACE.SOURCES.ADD_SOURCE' | translate"
                 actionIcon="add"
                 [secondaryLabel]="'WORKSPACE.SHELL.GO_TO_DASHBOARD' | translate"
+                secondaryIcon="space_dashboard"
                 (action)="addPlaylist()"
                 (secondaryAction)="goToDashboard()"
             />

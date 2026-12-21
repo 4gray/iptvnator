@@ -99,7 +99,7 @@ describe('Video.js player setup', () => {
         });
 
         it('skips the control-bar quality button', () => {
-            const qualitySelectorHls = jest.fn();
+            const qualitySelectorHls = vi.fn();
             const player = { qualitySelectorHls } as unknown as VideoJsPlayer;
 
             initializeVjsQualitySelector(player, true);
@@ -184,7 +184,7 @@ describe('Video.js player setup', () => {
     });
 
     it('combines source identity and raw MPEG-TS live-mode changes', () => {
-        const isMpegTsSource = jest.fn(() => true);
+        const isMpegTsSource = vi.fn(() => true);
 
         expect(
             shouldChangeVjsSource(
@@ -205,10 +205,12 @@ describe('Video.js player setup', () => {
     });
 
     it('contains a failure from the optional quality selector', () => {
-        const qualitySelectorHls = jest.fn(() => {
+        const qualitySelectorHls = vi.fn(() => {
             throw new Error('quality failed');
         });
-        const warn = jest.spyOn(console, 'warn').mockImplementation();
+        const warn = vi
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
 
         initializeVjsQualitySelector({
             qualitySelectorHls,
@@ -236,8 +238,8 @@ describe('Video.js player setup', () => {
         );
         const surface = document.createElement('div');
         let fullscreenElement: Element | null = document.createElement('div');
-        const exitFullscreen = jest.fn().mockResolvedValue(undefined);
-        const reportError = jest.fn();
+        const exitFullscreen = vi.fn().mockResolvedValue(undefined);
+        const reportError = vi.fn();
 
         Object.defineProperty(document, 'fullscreenElement', {
             configurable: true,

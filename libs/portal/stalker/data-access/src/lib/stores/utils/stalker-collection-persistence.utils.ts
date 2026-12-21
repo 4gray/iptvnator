@@ -23,7 +23,7 @@ export function resolveStalkerCategoryId(
     return normalized || fallback;
 }
 
-export function getStalkerSeriesRecentMetadata(
+function getStalkerSeriesRecentMetadata(
     selectedContentType: StalkerContentType
 ): {
     category_id?: 'series';

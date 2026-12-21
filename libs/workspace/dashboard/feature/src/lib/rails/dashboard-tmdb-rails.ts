@@ -33,7 +33,7 @@ export interface DashboardTmdbRailsHost {
  * positions queues them behind it and keeps both skeletons up for as long
  * as the match runs.
  */
-export function shouldLoadTmdbRail(
+function shouldLoadTmdbRail(
     enabled: boolean,
     host: Pick<DashboardTmdbRailsHost, 'data'>
 ): boolean {

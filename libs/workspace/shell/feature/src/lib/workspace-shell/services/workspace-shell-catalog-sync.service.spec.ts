@@ -11,6 +11,7 @@ import {
 } from './workspace-shell-catalog-sync.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
 import { WorkspaceShellRouteStateService } from './workspace-shell-route-state.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 
 const SYNCING_VIEW: CatalogSyncView = {
@@ -27,6 +28,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
     const isContentInitialized = signal(true);
     const isContentBlocked = signal(false);
     const canRefreshPlaylist = signal(true);
+    const isAwaitingRestoreImport = signal(false);
     const context = signal<{ provider: string; playlistId: string }>({
         provider: 'xtreams',
         playlistId: 'portal-1',
@@ -39,6 +41,8 @@ describe('WorkspaceShellCatalogSyncService', () => {
     };
     const activePlaylist = signal(defaultPlaylist);
     const runtime = { supportsXtreamSqliteDataSource: true };
+    const stalkerView = signal<CatalogSyncView | null>(null);
+    const runStalkerAction = jest.fn();
     const cancelXtreamImport = jest.fn();
     const refreshCurrentPlaylist = jest.fn();
     let service: WorkspaceShellCatalogSyncService;
@@ -55,9 +59,12 @@ describe('WorkspaceShellCatalogSyncService', () => {
         isContentInitialized.set(true);
         isContentBlocked.set(false);
         canRefreshPlaylist.set(true);
+        isAwaitingRestoreImport.set(false);
         activePlaylist.set(defaultPlaylist);
         context.set({ provider: 'xtreams', playlistId: 'portal-1' });
         runtime.supportsXtreamSqliteDataSource = true;
+        stalkerView.set(null);
+        runStalkerAction.mockClear();
         cancelXtreamImport.mockClear();
         refreshCurrentPlaylist.mockClear();
         TestBed.configureTestingModule({
@@ -70,7 +77,7 @@ describe('WorkspaceShellCatalogSyncService', () => {
                         playlistId: signal('portal-1'),
                         isContentInitialized,
                         isContentBlocked,
-                        isAwaitingRestoreImport: signal(false),
+                        isAwaitingRestoreImport,
                         liveStreams: signal(new Array(1200)),
                         vodStreams: signal(new Array(34)),
                         serialStreams: signal(new Array(5)),
@@ -89,6 +96,13 @@ describe('WorkspaceShellCatalogSyncService', () => {
                     useValue: { canRefreshPlaylist, refreshCurrentPlaylist },
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
+                {
+                    provide: WorkspaceShellStalkerCatalogSyncService,
+                    useValue: {
+                        view: stalkerView,
+                        runAction: runStalkerAction,
+                    },
+                },
                 {
                     provide: WorkspaceShellRouteStateService,
                     useValue: {
@@ -209,6 +223,18 @@ describe('WorkspaceShellCatalogSyncService', () => {
         expect(view?.state).toBeUndefined();
         expect(view?.percent).toBeNull();
         expect(view?.actionLabel).toBeUndefined();
+        // The panel is not left with a bare title while it waits.
+        expect(view?.status).toBe(
+            'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+        );
+
+        // Between preparation and the first counted type of the re-import.
+        refreshPreparation.set(null);
+        isAwaitingRestoreImport.set(true);
+        expect(service.view()?.status).toBe(
+            'WORKSPACE.SHELL.CATALOG_SYNC_STATUS_REFRESH'
+        );
+        isAwaitingRestoreImport.set(false);
 
         // Another source being refreshed does not concern this header.
         refreshPreparation.set({ playlistId: 'portal-2' });
@@ -236,5 +262,22 @@ describe('WorkspaceShellCatalogSyncService', () => {
         arrange();
 
         expect(service.view()).toBeNull();
+    });
+
+    it('hands the button to a Stalker source with the local-copy experiment', () => {
+        const view: CatalogSyncView = { ...SYNCING_VIEW, title: 'Stalker' };
+        stalkerView.set(view);
+
+        expect(service.view()).toBe(view);
+        service.runAction('secondary');
+        expect(runStalkerAction).toHaveBeenCalledWith('secondary');
+        expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
+    });
+
+    it('ignores a secondary action on an Xtream source', () => {
+        service.runAction('secondary');
+
+        expect(refreshCurrentPlaylist).not.toHaveBeenCalled();
+        expect(cancelXtreamImport).not.toHaveBeenCalled();
     });
 });

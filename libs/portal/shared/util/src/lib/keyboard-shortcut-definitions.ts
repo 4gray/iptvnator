@@ -1,7 +1,7 @@
 export type KeyboardShortcutGroupId =
     'global' | 'navigation' | 'playback' | 'dialogs';
 
-export interface PlatformShortcutChord {
+interface PlatformShortcutChord {
     mac: readonly string[];
     other: readonly string[];
 }

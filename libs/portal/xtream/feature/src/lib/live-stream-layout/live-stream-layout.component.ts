@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { createXtreamPanelTimeline, lazyInject } from './xtream-panel-timeline';
 import {
     activateXtreamArchiveAction,
@@ -40,19 +41,15 @@ import {
     GridListComponent,
     InfiniteScrollDirective,
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
     createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     createLivePanelsController,
     PORTAL_PLAYER,
-    PortalChannelSortMode,
-    getPortalChannelSortModeLabelKey,
     getAdjacentChannelItem,
+    getChannelZapDirection,
     getChannelItemByNumber,
-    persistPortalChannelSortMode,
     queryParamSignal,
-    restorePortalChannelSortMode,
     isLiveSidebarShortcut,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -96,6 +93,10 @@ import {
     toRecordingProgramSnapshot,
     VideoPlayer,
     recordingStopPrograms,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalChannelsListComponent,
@@ -183,7 +184,7 @@ interface LiveTune {
         InfiniteScrollDirective,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         TranslatePipe,
         WebPlayerViewComponent,
@@ -462,7 +463,7 @@ export class LiveStreamLayoutComponent
             this.activeCatchupProgram() !== null || !!this.archiveReturnSource()
     );
     readonly liveChannelSortLabelKey = computed(() =>
-        getPortalChannelSortModeLabelKey(this.liveChannelSortMode())
+        getNameSortModeLabelKey(this.liveChannelSortMode())
     );
     readonly liveRootItems = computed(
         () =>
@@ -500,6 +501,33 @@ export class LiveStreamLayoutComponent
     readonly sidebarItemCount = computed(
         () => this.selectedCategoryInfo()?.count ?? this.liveRootItemCount()
     );
+    /** Rows the sidebar list shows now; null until it has reported. */
+    readonly listedChannelCount = signal<number | null>(null);
+    /** A search narrows the list: the header says "3 of 40". */
+    readonly listedCountDiffers = computed(() => {
+        const listed = this.listedChannelCount();
+        return (
+            !!this.workspaceSearchTerm() &&
+            listed !== null &&
+            listed !== this.sidebarItemCount()
+        );
+    });
+    /** The search matched nothing here, so there is no channel to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.workspaceSearchTerm() &&
+            this.listedChannelCount() === 0 &&
+            !this.isSelectedTypeContentLoading()
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router.navigate([], {
+            relativeTo: this.route,
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
 
     private disconnectRemoteControl?: () => void;
     private readonly tuneRequests = inject(XtreamTuneRequests);
@@ -942,7 +970,7 @@ export class LiveStreamLayoutComponent
         );
 
         this.liveChannelSortMode.set(
-            restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+            restoreNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
         );
     }
 
@@ -1206,9 +1234,9 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
-    setLiveChannelSortMode(mode: PortalChannelSortMode): void {
+    setLiveChannelSortMode(mode: NameSortMode): void {
         this.liveChannelSortMode.set(mode);
-        persistPortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onLiveRootLoadMore(): void {
@@ -1227,6 +1255,15 @@ export class LiveStreamLayoutComponent
     handleSidebarShortcut(event: KeyboardEvent): void {
         this.guide.handleKey(event);
         if (event.defaultPrevented || this.guide.isOpen()) return;
+
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
+            if (this.handleRemoteChannelChange(zap)) event.preventDefault();
+            return;
+        }
 
         if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
@@ -1248,7 +1285,8 @@ export class LiveStreamLayoutComponent
         this.disconnectRemoteControl?.();
     }
 
-    private handleRemoteChannelChange(direction: 'up' | 'down'): void {
+    /** False when no channel is playing or tuning, so there is nothing to step from. */
+    private handleRemoteChannelChange(direction: 'up' | 'down'): boolean {
         const selectionBased = this.usesSelectionForRemote();
         const tuning = selectionBased
             ? undefined
@@ -1256,7 +1294,7 @@ export class LiveStreamLayoutComponent
         const anchor = this.remoteAnchor();
         const activeItem = tuning ?? this.remoteLiveItem() ?? anchor;
         if (!activeItem?.xtream_id) {
-            return;
+            return false;
         }
 
         const channels = this.getVisibleChannels();
@@ -1275,11 +1313,11 @@ export class LiveStreamLayoutComponent
             : selectionBased
               ? this.activeCatchupProgram()
               : this.guideArchiveProgram();
-        if (!nextItem) return;
+        if (!nextItem) return true;
         if (nextItem.xtream_id === activeItem.xtream_id) {
-            if (tuning) return;
+            if (tuning) return true;
             if (!archive && !anchor) {
-                if (!this.usesEmbeddedPlayer()) return;
+                if (!this.usesEmbeddedPlayer()) return true;
                 const playback = this.activePlayback();
                 if (
                     playback?.isLive &&
@@ -1287,12 +1325,13 @@ export class LiveStreamLayoutComponent
                 ) {
                     if (this.retryInlinePlayback())
                         this.tuneRequests.invalidate();
-                    return;
+                    return true;
                 }
             }
         }
 
         this.playLive(nextItem, true, undefined, true);
+        return true;
     }
 
     private handleRemoteControlCommand(command: {
@@ -1618,17 +1657,18 @@ export class LiveStreamLayoutComponent
                 this.sourceActivity.liveCatalogRevision(playlist.id) &&
             !this.isLiveCategoryWithheld(playlist.id, resolved);
         if (!playbackAllowed()) return;
+        const credentials = {
+            allowedOutputFormats: playlist.allowedOutputFormats,
+            serverUrl: playlist.serverUrl,
+            username: playlist.username,
+            password: playlist.password,
+            userAgent: playlist.userAgent?.trim() || undefined,
+            referrer: playlist.referrer,
+            origin: playlist.origin,
+        };
         const catchupUrl = await this.xtreamUrlService.resolveCatchupUrl(
             playlist.id,
-            {
-                allowedOutputFormats: playlist.allowedOutputFormats,
-                serverUrl: playlist.serverUrl,
-                username: playlist.username,
-                password: playlist.password,
-                userAgent: playlist.userAgent?.trim() || undefined,
-                referrer: playlist.referrer,
-                origin: playlist.origin,
-            },
+            credentials,
             channel.xtream_id,
             startTimestamp,
             stopTimestamp,
@@ -1642,6 +1682,14 @@ export class LiveStreamLayoutComponent
         // the same header requirements.
         const playback: ResolvedPortalPlayback = {
             streamUrl: catchupUrl,
+            ...this.xtreamUrlService.getCatchupPlaybackExtras(
+                catchupUrl,
+                credentials,
+                channel.xtream_id,
+                startTimestamp,
+                stopTimestamp,
+                playlist.serverTimezone
+            ),
             title: this.getCatchupPlaybackTitle(channel, program),
             thumbnail: channel.poster_url ?? channel.stream_icon ?? null,
             isLive: false,

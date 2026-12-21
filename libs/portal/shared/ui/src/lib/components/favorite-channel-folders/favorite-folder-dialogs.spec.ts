@@ -1,11 +1,11 @@
 import { setActivePersonalScope } from '@iptvnator/services/profiles/active-scope';
+import { ComponentHarness } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatDialogHarness } from '@angular/material/dialog/testing';
-import { MatInputHarness } from '@angular/material/input/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import {
@@ -31,6 +31,31 @@ const channel: UnifiedCollectionItem = {
 const currentFolder = { id: 'current', name: 'News' };
 const otherFolder = { id: 'other', name: 'Weather' };
 const prefix = 'WORKSPACE.FAVORITE_FOLDERS.';
+
+/** The dialog's native name field (`app-field`), as MatInputHarness was. */
+class NameFieldHarness extends ComponentHarness {
+    static hostSelector = 'input[appFieldControl]';
+
+    async getValue(): Promise<string> {
+        return (await this.host()).getProperty<string>('value');
+    }
+
+    async getPlaceholder(): Promise<string | null> {
+        return (await this.host()).getAttribute('placeholder');
+    }
+
+    async setValue(value: string): Promise<void> {
+        const input = await this.host();
+        await input.clear();
+        await input.sendKeys(value);
+    }
+
+    async isInvalid(): Promise<boolean> {
+        return (
+            (await (await this.host()).getAttribute('aria-invalid')) === 'true'
+        );
+    }
+}
 
 describe('FavoriteFolderDialogs', () => {
     const folders = {
@@ -72,7 +97,10 @@ describe('FavoriteFolderDialogs', () => {
             .mockResolvedValueOnce('new-id');
         const result = service.create();
         const panel = await dialog();
-        const field = await panel.getHarness(MatInputHarness);
+        const field = await panel.getHarness(NameFieldHarness);
+        expect(await field.getPlaceholder()).toBe(
+            prefix + 'FOLDER_NAME_PLACEHOLDER'
+        );
         const create = await panel.getHarness(
             MatButtonHarness.with({ text: prefix + 'CREATE_CONFIRM' })
         );
@@ -81,8 +109,10 @@ describe('FavoriteFolderDialogs', () => {
         await create.click();
         expect(await panel.getText()).toContain(prefix + 'NAME_DUPLICATE');
         expect(await field.getValue()).toBe(currentFolder.name);
+        expect(await field.isInvalid()).toBe(true);
 
         await field.setValue('Morning News');
+        expect(await field.isInvalid()).toBe(false);
         await create.click();
         await expect(result).resolves.toBe('new-id');
         expect(folders.create).toHaveBeenLastCalledWith('Morning News');
@@ -98,7 +128,7 @@ describe('FavoriteFolderDialogs', () => {
         expect(await current.isDisabled()).toBe(true);
         await picker.clickOptions({ text: prefix + 'NEW_FOLDER' });
 
-        const field = await panel.getHarness(MatInputHarness);
+        const field = await panel.getHarness(NameFieldHarness);
         await field.setValue('Morning News');
         await (
             await panel.getHarness(
@@ -153,7 +183,7 @@ describe('FavoriteFolderDialogs', () => {
         folders.rename.mockResolvedValueOnce(undefined);
         const result = service.rename(currentFolder);
         const panel = await dialog();
-        const field = await panel.getHarness(MatInputHarness);
+        const field = await panel.getHarness(NameFieldHarness);
         expect(await field.getValue()).toBe(currentFolder.name);
 
         await field.setValue('Morning bulletins');

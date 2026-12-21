@@ -50,6 +50,7 @@ import {
     DashboardTrendingItem,
     DashboardTrendingService,
     GlobalRecentItem,
+    getRecentLivePlaylistNavigation,
     resolveSourceExpiryBadge,
 } from '@iptvnator/workspace/dashboard/data-access';
 import { createDashboardRailSkeletons } from './dashboard-rail-skeletons';
@@ -63,6 +64,7 @@ import type {
 } from './dashboard-rail.component';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DashboardPortalLiveEpgPresenter } from './dashboard-portal-live-epg.presenter';
+import { DashboardFavoritesStandbyComponent } from './dashboard-favorites-standby.component';
 import { DashboardHeroComponent } from './dashboard-hero.component';
 import { buildLiveEpgCardsForEnabledRails } from './dashboard-live-epg.utils';
 import { DashboardLiveEpgPresenter } from './dashboard-live-epg.presenter';
@@ -78,23 +80,27 @@ import {
 import {
     buildDashboardCollectionViewState,
     buildDashboardContinueWatchingActions,
+    buildDashboardRecentLiveActions,
     buildDashboardRailSeeAllState,
     buildDashboardSourceActions,
     liveRailTitleKeyForSource,
     RAIL_ITEM_LIMIT,
     recentContentSkeletonLayout,
+    shouldShowFavoritesStandby,
     shouldShowLiveFavoritesSkeleton,
     shouldShowRecentContentSkeleton,
     SKELETON_RAILS,
 } from './dashboard-rail.utils';
 import type {
     DashboardContinueWatchingActionId,
+    DashboardRecentLiveActionId,
     DashboardSourceActionId,
 } from './dashboard-rail.utils';
 
 @Component({
     selector: 'lib-workspace-dashboard-rails',
     imports: [
+        DashboardFavoritesStandbyComponent,
         DashboardHeroComponent,
         DashboardRailComponent,
         DashboardRailSkeletonComponent,
@@ -230,6 +236,14 @@ export class WorkspaceDashboardRailsComponent {
 
     private readonly playbackPositionReloadKey = computed(() =>
         buildPlaybackPositionReloadKey(this.data.globalRecentVodItems())
+    );
+
+    /** Neither favorites rail has anything yet: show the standby strip. */
+    readonly showFavoritesStandby = computed(() =>
+        shouldShowFavoritesStandby(this.dashboardRails(), {
+            dashboardReady: this.ready(),
+            favoriteCount: this.data.globalFavoriteItems().length,
+        })
     );
 
     readonly liveFavoriteCardsEnriched = computed<DashboardRailCard[]>(() =>
@@ -398,6 +412,10 @@ export class WorkspaceDashboardRailsComponent {
         this.shellActions.openAddPlaylistDialog(type);
     }
 
+    onPaste(text: string): void {
+        this.shellActions.openAddPlaylistDialog('auto', text);
+    }
+
     onSourceActionSelected(selection: DashboardRailActionSelection): void {
         const playlist = this.data
             .playlists()
@@ -452,6 +470,53 @@ export class WorkspaceDashboardRailsComponent {
                 );
                 break;
         }
+    }
+
+    onRecentLiveActionSelected(selection: DashboardRailActionSelection): void {
+        const item = this.data
+            .globalRecentLiveItems()
+            .find(
+                (candidate) =>
+                    this.recentCardId(candidate) === selection.card.id
+            );
+        if (!item) {
+            return;
+        }
+
+        switch (selection.action.id as DashboardRecentLiveActionId) {
+            case 'open-in-source': {
+                const target = getRecentLivePlaylistNavigation(item);
+                if (target) {
+                    void this.router.navigate(target.link, {
+                        state: target.state,
+                    });
+                }
+                break;
+            }
+            case 'toggle-favorite':
+                this.runContinueWatchingMutation(() =>
+                    this.data.toggleRecentLiveFavorite(item)
+                );
+                break;
+            case 'remove-from-history':
+                this.runContinueWatchingMutation(() =>
+                    this.data.removeGlobalRecentItem(item)
+                );
+                break;
+        }
+    }
+
+    private recentLiveActions(item: GlobalRecentItem) {
+        return buildDashboardRecentLiveActions({
+            openInSourceName:
+                getRecentLivePlaylistNavigation(item) === null
+                    ? null
+                    : playlistDisplayLabel(
+                          item.playlist_name,
+                          this.translate.instant('WORKSPACE.DASHBOARD.M3U')
+                      ),
+            isFavorite: this.data.isRecentLiveItemFavorite(item),
+        });
     }
 
     private resumeRecentItem(item: GlobalRecentItem): void {
@@ -526,7 +591,9 @@ export class WorkspaceDashboardRailsComponent {
                               !isPortalPlaybackWatched(position),
                       }),
                   }
-                : {}),
+                : item.type === 'live'
+                  ? { actions: this.recentLiveActions(item) }
+                  : {}),
         };
     }
 

@@ -15,7 +15,7 @@ export interface SyntheticEpgProgramme {
 }
 
 /** Invented shows and teams; durations are in minutes. */
-export const SYNTHETIC_EPG_TEMPLATES: readonly SyntheticEpgTemplate[] = [
+const SYNTHETIC_EPG_TEMPLATES: readonly SyntheticEpgTemplate[] = [
     { title: 'News in Brief', category: 'News', durations: [10, 15, 20] },
     { title: 'City Desk', category: 'News', durations: [25, 40, 55] },
     { title: 'Ocean Notes', category: 'Documentary', durations: [45, 60, 75] },

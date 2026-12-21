@@ -8,7 +8,7 @@ import type { DownloadsDatabase } from './download-task';
 
 type DownloadRow = typeof schema.downloads.$inferSelect;
 
-export const DOWNLOAD_IDENTITY_KIND = {
+const DOWNLOAD_IDENTITY_KIND = {
     CONFLICT: 'conflict',
     MATCH: 'match',
     NONE: 'none',

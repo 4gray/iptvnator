@@ -18,7 +18,7 @@ import {
     XTREAM_DATA_SOURCE,
 } from '../../data-sources/xtream-data-source.interface';
 
-export type PositionsLoadState = 'idle' | 'loading' | 'ready' | 'error';
+type PositionsLoadState = 'idle' | 'loading' | 'ready' | 'error';
 export interface PlaybackPositionsState {
     playbackPositions: Map<string, PlaybackPositionData>;
     seriesPositions: Map<number, PlaybackPositionData[]>;

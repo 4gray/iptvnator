@@ -48,6 +48,8 @@ import {
     playlistDisplayLabel,
     XtreamCategory,
     XtreamItem,
+    NameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import {
     ChannelListItemComponent,
@@ -59,8 +61,6 @@ import {
     createLogger,
     getXtreamCatchupDays,
     isXtreamCatchupAvailable,
-    PortalChannelSortMode,
-    sortPortalChannelItems,
 } from '@iptvnator/portal/shared/util';
 import { EpgQueueService } from '@iptvnator/portal/xtream/data-access';
 import { EpgChannelLogoService } from '@iptvnator/epg/data-access';
@@ -129,9 +129,20 @@ interface XtreamCategoryLike {
 export class PortalChannelsListComponent implements OnDestroy {
     readonly playClicked = output<XtreamChannelListItem>();
     readonly playbackRequested = output<XtreamChannelListItem>();
-    readonly sortMode = input<PortalChannelSortMode>('server');
+    readonly sortMode = input<NameSortMode>('server');
     readonly channelsOverride = input<XtreamChannelListItem[] | null>(null);
     readonly searchTermInput = input('');
+    /**
+     * How many rows the list shows now. The layout words its header count
+     * ("0 of 40") and its content-area prompt from it.
+     */
+    readonly visibleCountChange = output<number>();
+    /**
+     * The host owns the search (the shell's header box): an empty result then
+     * names the term and offers to clear it through `clearSearchRequested`.
+     */
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     /**
      * The fullscreen channel panel stamps a second instance of this list
      * beside the sidebar's. Only the sidebar's pane may carry the
@@ -189,11 +200,7 @@ export class PortalChannelsListComponent implements OnDestroy {
     readonly sortedChannels = computed(() => {
         const mode = this.sortMode();
         const channels = this.channels();
-        return sortPortalChannelItems(
-            channels,
-            mode,
-            (item) => item.title ?? item.name
-        );
+        return sortByName(channels, mode, (item) => item.title ?? item.name);
     });
     readonly filteredChannels = computed(() => {
         const term = foldSearchText(this.searchTermInput().trim());
@@ -239,6 +246,9 @@ export class PortalChannelsListComponent implements OnDestroy {
     private readonly settingsStore = inject(SettingsStore);
 
     constructor(private cdr: ChangeDetectorRef) {
+        effect(() =>
+            this.visibleCountChange.emit(this.filteredChannels().length)
+        );
         void this.folderStore.load().catch(() => undefined);
         this.watchVisibleRowsForEpg();
         this.subscriptions.add(

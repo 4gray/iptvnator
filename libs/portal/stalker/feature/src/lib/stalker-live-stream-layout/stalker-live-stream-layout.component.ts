@@ -1,9 +1,12 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { personalScopeGeneration } from '@iptvnator/services/profiles';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
     ChannelContextMenuComponent,
     ChannelScrollFocusDirective,
     type FavoriteFolderMenuAction,
+    MenuItemRadioCheckDirective,
+    MenuItemRadioDirective,
 } from '@iptvnator/ui/components';
 import { NgTemplateOutlet } from '@angular/common';
 import {
@@ -33,6 +36,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NotificationService } from '@iptvnator/services/notifications';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -66,6 +70,11 @@ import {
     StalkerPortalItem,
     toRecordingProgramSnapshot,
     recordingStopPrograms,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
+    sortByName,
 } from '@iptvnator/shared/interfaces';
 import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import {
@@ -87,6 +96,7 @@ import {
     createLogger,
     isLiveSidebarShortcut,
     connectRemoteControl,
+    getChannelZapDirection,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
@@ -140,6 +150,7 @@ interface StalkerPlaybackResolutionOwner {
 
 /** Channels rendered per "page" when the full list is served from the cache. */
 const FULL_LIST_RENDER_CHUNK = 100;
+const LIVE_CHANNEL_SORT_STORAGE_KEY = 'stalker-live-channel-sort-mode';
 
 function matchesStalkerChannelTerm(
     item: StalkerItvChannel,
@@ -167,11 +178,15 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         LiveEpgPanelComponent,
         MatButtonModule,
         MatIconModule,
+        MatMenuModule,
         MatProgressSpinnerModule,
         MatTooltipModule,
+        MenuItemRadioCheckDirective,
+        MenuItemRadioDirective,
         NgTemplateOutlet,
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         StalkerItvAllItemsComponent,
         TranslatePipe,
@@ -191,6 +206,7 @@ export class StalkerLiveStreamLayoutComponent
     implements OnDestroy, FullscreenChannelPanelHost
 {
     readonly stalkerStore = inject(StalkerStore);
+    private readonly router = inject(Router, { optional: true });
     private readonly parentalLock = inject(ParentalLockService);
     private readonly playlistService = inject(PlaylistsService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
@@ -229,9 +245,24 @@ export class StalkerLiveStreamLayoutComponent
     );
     readonly itvChannels = this.stalkerStore.itvChannels;
     readonly radioChannels = this.stalkerStore.radioChannels;
-    readonly channels = computed(() =>
-        this.isRadioMode() ? this.radioChannels() : this.itvChannels()
-    );
+    /**
+     * The category in the chosen order. Sorting here, not on one view, keeps
+     * the sidebar, the fullscreen panel and remote navigation in one order.
+     * A paged category (radio, censored genres) only holds the pages loaded
+     * so far and would reshuffle on every append, so it keeps portal order.
+     */
+    readonly channels = computed(() => {
+        const rows = this.isRadioMode()
+            ? this.radioChannels()
+            : this.itvChannels();
+        return this.canSortChannels()
+            ? (sortByName(
+                  rows,
+                  this.channelSortMode(),
+                  (item) => item.o_name || item.name
+              ) as typeof rows)
+            : rows;
+    });
     readonly searchTerm = computed(() =>
         foldSearchText(this.stalkerStore.searchPhrase().trim())
     );
@@ -256,6 +287,19 @@ export class StalkerLiveStreamLayoutComponent
     private readonly searchableChannels = computed(() =>
         this.showItvAllItems() ? this.itvFullChannelList() : this.channels()
     );
+    readonly channelSortMode = signal<NameSortMode>(
+        restoreNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+    );
+    readonly channelSortLabelKey = computed(() =>
+        getNameSortModeLabelKey(this.channelSortMode())
+    );
+    readonly channelSortModes: readonly NameSortMode[] = [
+        'server',
+        'name-asc',
+        'name-desc',
+    ];
+    readonly sortModeLabelKey = getNameSortModeLabelKey;
+    readonly canSortChannels = computed(() => this.isCategoryFromCache());
     readonly filteredChannels = computed(() => {
         const term = this.searchTerm();
         if (!term) {
@@ -266,6 +310,11 @@ export class StalkerLiveStreamLayoutComponent
             matchesStalkerChannelTerm(item, term)
         );
     });
+
+    setChannelSortMode(mode: NameSortMode): void {
+        this.channelSortMode.set(mode);
+        persistNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+    }
     /**
      * The fullscreen panel's own search results, memoized and windowed like
      * the sidebar's rows: in full-list mode a broad term matches most of a
@@ -1326,6 +1375,35 @@ export class StalkerLiveStreamLayoutComponent
         return this.panelSearch.rows(term, this.searchableChannels());
     }
 
+    /**
+     * A search has no rows yet, but channels are still arriving (an uncached
+     * category, the full list, a further page): too early to call it empty.
+     */
+    readonly isSearchResultPending = computed(
+        () =>
+            !!this.searchTerm() &&
+            this.visibleChannels().length === 0 &&
+            (this.isFullListLoading() ||
+                this.isLoadingMore() ||
+                this.stalkerStore.isPaginatedContentLoading())
+    );
+
+    /** The sidebar's search matched nothing: there is no channel to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.searchTerm() &&
+            !this.isSearchResultPending() &&
+            this.visibleChannels().length === 0
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router?.navigate([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
+
     /** Whether the given stamped copy is showing search results. */
     hasSearchTerm(panelSearchTerm?: Signal<string>): boolean {
         return panelSearchTerm
@@ -1381,6 +1459,17 @@ export class StalkerLiveStreamLayoutComponent
 
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
+            // Nothing to step from until a channel is selected.
+            if (!this.navigation.activeItem()) return;
+            event.preventDefault();
+            this.handleAdjacentChannelChange(zap);
+            return;
+        }
         if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();

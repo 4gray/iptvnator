@@ -65,6 +65,32 @@ describe('requestWithValidatedRedirects', () => {
         axiosMock.mockReset();
     });
 
+    it('applies a conditional tag only at its validated redirect hop', async () => {
+        axiosMock
+            .mockResolvedValueOnce({
+                status: 302,
+                headers: { location: 'https://feed.example/tv' },
+            })
+            .mockResolvedValueOnce({
+                status: 302,
+                headers: { location: '/moved' },
+            })
+            .mockResolvedValueOnce({ status: 200, headers: {} });
+        await requestWithValidatedRedirects(
+            'https://playlist.example/go',
+            {
+                ifNoneMatch: (url) =>
+                    url === 'https://feed.example/tv' ? '"guide"' : undefined,
+            },
+            { resolveHostname: publicResolver }
+        );
+        expect(
+            axiosMock.mock.calls.map(
+                ([config]) => config.headers?.['If-None-Match']
+            )
+        ).toEqual([undefined, '"guide"', undefined]);
+    });
+
     it('closes intermediate response streams before requesting the next hop', async () => {
         const intermediate = new PassThrough();
         const final = new PassThrough();

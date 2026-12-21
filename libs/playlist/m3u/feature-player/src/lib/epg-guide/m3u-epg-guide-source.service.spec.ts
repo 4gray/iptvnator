@@ -275,8 +275,7 @@ describe('M3uEpgGuideSourceService', () => {
     });
 
     it('keeps duplicate channel ids apart and activates the row that was clicked', () => {
-        // `createChannel` falls back to the URL as the id, so one stream
-        // listed twice yields two channels sharing an id. A real id can also
+        // Two entries for one stream can share an id. A real id can also
         // look like a generated suffix (`x#1`), so suffixing the repeats made
         // the third row collide with the second; the position prefix cannot.
         const duplicated = signal<Channel[]>([

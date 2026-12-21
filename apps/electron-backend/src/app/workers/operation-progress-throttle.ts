@@ -17,7 +17,7 @@
  * Coalescing keeps the latest `phase`/`current`/`total` and sums `increment`,
  * so a consumer adding increments together still arrives at the same count.
  */
-export interface ThrottledProgressUpdate {
+interface ThrottledProgressUpdate {
     readonly phase: string;
     readonly current?: number;
     readonly total?: number;

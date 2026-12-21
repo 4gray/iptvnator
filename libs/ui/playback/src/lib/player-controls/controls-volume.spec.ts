@@ -25,7 +25,7 @@ describe('ControlsVolume', () => {
 
     afterEach(() => {
         volume.dispose();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('set updates the signal, persists, and applies', () => {
@@ -122,19 +122,19 @@ describe('ControlsVolume', () => {
     });
 
     it('hoverEnter opens the popover and cancels any pending close', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         volume.hoverLeave();
         volume.hoverEnter();
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(openCount).toBe(1);
         expect(closeCount).toBe(0);
     });
 
     it('hoverLeave closes the popover after a delay', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         volume.hoverLeave();
         expect(closeCount).toBe(0);
-        jest.runAllTimers();
+        vi.runAllTimers();
         expect(closeCount).toBe(1);
     });
 });

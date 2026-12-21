@@ -40,9 +40,6 @@ export const LIVE_SIDEBAR_SURFACES: readonly LiveSidebarSurface[] = [
  * removes it once, so the update itself restores the list for everyone.
  */
 export const LEGACY_LIVE_SIDEBAR_STATE_STORAGE_KEY = 'live-sidebar-state';
-/** @deprecated The legacy shared key; use `liveSidebarStateStorageKey()`. */
-export const LIVE_SIDEBAR_STATE_STORAGE_KEY =
-    LEGACY_LIVE_SIDEBAR_STATE_STORAGE_KEY;
 export const DEFAULT_LIVE_SIDEBAR_STATE: LiveSidebarState = 'expanded';
 
 export function liveSidebarStateStorageKey(

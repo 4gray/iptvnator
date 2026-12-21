@@ -37,7 +37,7 @@ async function awaitSchemaReady(): Promise<void> {
     await getDatabase();
 }
 
-export function forwardWorkerEvent(
+function forwardWorkerEvent(
     event: Electron.IpcMainInvokeEvent,
     workerEvent: DbOperationEvent
 ): void {

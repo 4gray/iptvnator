@@ -1,5 +1,6 @@
 <label
     class="app-field__label"
+    [class.app-field__label--hidden]="labelHidden()"
     [id]="labelId"
     [attr.for]="control()?.id ?? null"
     (click)="focusProjectedSelect()"
@@ -20,6 +21,7 @@
             [id]="message.id"
             [class.app-field__error]="message.isError"
             [class.app-field__hint]="!message.isError"
+            [attr.data-test-id]="message.isError ? errorTestId() : null"
         >
             {{ message.text }}
         </p>

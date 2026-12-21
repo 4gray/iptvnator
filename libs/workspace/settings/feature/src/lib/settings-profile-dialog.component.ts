@@ -15,9 +15,7 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { ErrorStateMatcher } from '@angular/material/core';
-import { MatInputModule } from '@angular/material/input';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     isValidParentalLockPin,
@@ -30,7 +28,6 @@ import {
     type ServerProfile,
 } from '@iptvnator/shared/interfaces/profiles';
 import { ImeInputDirective } from '@iptvnator/ui/components';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import {
     DialogFooterDirective,
     DialogShellComponent,
@@ -46,6 +43,10 @@ import {
     type ProfileErrorMessage,
 } from '@iptvnator/workspace/profiles/ui';
 import { ProfileAvatarComponent } from '@iptvnator/workspace/profiles/ui';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 
 export interface SettingsProfileDialogData {
     /** Absent when adding. */
@@ -76,11 +77,12 @@ type FieldError = 'name' | 'emoji' | 'pin';
 /** The add and edit form of one profile. Talks to no server: the caller saves. */
 @Component({
     selector: 'app-settings-profile-dialog',
-    providers: [provideFormFieldDefaults()],
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './settings-profile-dialog.component.html',
     styleUrl: './settings-profile-dialog.component.scss',
     imports: [
+        FieldComponent,
+        FieldControlDirective,
         DialogFooterDirective,
         DialogShellComponent,
         FormsModule,
@@ -88,8 +90,6 @@ type FieldError = 'name' | 'emoji' | 'pin';
         MatButtonModule,
         MatCheckboxModule,
         MatDialogModule,
-        MatFormFieldModule,
-        MatInputModule,
         ProfileAvatarComponent,
         TranslatePipe,
     ],

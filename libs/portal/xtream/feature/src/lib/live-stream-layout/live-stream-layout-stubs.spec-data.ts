@@ -32,6 +32,8 @@ export class StubPortalChannelsListComponent {
     readonly sortMode = input<'server' | 'name-asc' | 'name-desc'>('server');
     readonly channelsOverride = input<unknown[] | null>(null);
     readonly searchTermInput = input('');
+    readonly searchClearable = input(false);
+    readonly clearSearchRequested = output<void>();
     readonly revealRequest = input<unknown>(null);
     readonly filteredChannels = signal<unknown[]>([]);
     readonly playClicked = output<unknown>();

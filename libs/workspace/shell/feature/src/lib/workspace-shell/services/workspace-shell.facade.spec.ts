@@ -38,6 +38,7 @@ import { WorkspacePlayerCommandsContributor } from '../../workspace-player-comma
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
 import { WorkspaceShellCatalogSyncService } from './workspace-shell-catalog-sync.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
@@ -269,6 +270,7 @@ describe('WorkspaceShellFacade', () => {
                 WorkspaceShellHeaderService,
                 WorkspaceShellXtreamImportService,
                 WorkspaceShellCatalogSyncService,
+                WorkspaceShellStalkerCatalogSyncService,
                 WorkspaceShellCommandPaletteService,
                 {
                     provide: WorkspaceKeyboardShortcutsService,
@@ -278,10 +280,7 @@ describe('WorkspaceShellFacade', () => {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: contextDrawer,
                 },
-                {
-                    provide: Router,
-                    useValue: router,
-                },
+                { provide: Router, useValue: router },
                 {
                     provide: Store,
                     useValue: {
@@ -519,8 +518,9 @@ describe('WorkspaceShellFacade', () => {
         });
 
         expect(facade.showXtreamImportOverlay()).toBe(true);
-        // Its categories are being deleted, so the column steps aside.
-        expect(facade.showContextPanel()).toBe(false);
+        // Its categories are being deleted: the column stays, frozen.
+        expect(facade.showContextPanel()).toBe(true);
+        expect(facade.isContextPanelFrozen()).toBe(true);
     });
 
     it('keeps a slow cache-only Xtream import session blocking and cancellable', () => {

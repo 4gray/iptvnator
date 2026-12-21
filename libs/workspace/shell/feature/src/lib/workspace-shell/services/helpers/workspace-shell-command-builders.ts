@@ -57,7 +57,7 @@ export function buildCommandPaletteItems(
         .sort(comparePaletteCommands);
 }
 
-export function getViewCommandDefinitions(
+function getViewCommandDefinitions(
     ctx: CommandBuilderContext
 ): WorkspaceCommandContribution[] {
     const { context, section } = ctx;
@@ -77,7 +77,7 @@ export function getViewCommandDefinitions(
     return [];
 }
 
-export function getPlaylistCommandDefinitions(
+function getPlaylistCommandDefinitions(
     ctx: CommandBuilderContext
 ): WorkspaceCommandContribution[] {
     const { context } = ctx.route;
@@ -146,7 +146,7 @@ export function getPlaylistCommandDefinitions(
     ];
 }
 
-export function getGlobalCommandDefinitions(
+function getGlobalCommandDefinitions(
     ctx: CommandBuilderContext
 ): WorkspaceCommandContribution[] {
     const {
@@ -458,7 +458,7 @@ function createNavigationCommand(
     };
 }
 
-export function resolveCommand(
+function resolveCommand(
     command: WorkspaceCommandContribution,
     translate: TranslateFn
 ): WorkspaceResolvedCommandItem {
@@ -481,7 +481,7 @@ export function resolveCommand(
     };
 }
 
-export function comparePaletteCommands(
+function comparePaletteCommands(
     left: WorkspaceResolvedCommandItem,
     right: WorkspaceResolvedCommandItem
 ): number {
@@ -499,7 +499,7 @@ export function comparePaletteCommands(
     return left.label.localeCompare(right.label);
 }
 
-export function getCommandGroupOrder(
+function getCommandGroupOrder(
     group: WorkspaceResolvedCommandItem['group']
 ): number {
     switch (group) {
@@ -514,7 +514,7 @@ export function getCommandGroupOrder(
     }
 }
 
-export function resolveCommandValue<T>(
+function resolveCommandValue<T>(
     value: T | (() => T | undefined) | undefined
 ): T | undefined {
     if (typeof value === 'function') {

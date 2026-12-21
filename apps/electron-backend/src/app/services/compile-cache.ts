@@ -16,7 +16,7 @@ import { join } from 'node:path';
 
 export const COMPILE_CACHE_DISABLE_ENV = 'IPTVNATOR_DISABLE_COMPILE_CACHE';
 export const COMPILE_CACHE_DIR_ENV = 'IPTVNATOR_COMPILE_CACHE_DIR';
-export const COMPILE_CACHE_DIR_NAME = 'v8-compile-cache';
+const COMPILE_CACHE_DIR_NAME = 'v8-compile-cache';
 
 const TRUE_VALUES = new Set(['1', 'true', 'yes', 'on']);
 const OUTCOME_KEY = Symbol.for('iptvnator.compileCacheOutcome');
@@ -29,7 +29,7 @@ const NODE_STATUS = {
     DISABLED: 3,
 } as const;
 
-export type CompileCacheStatus =
+type CompileCacheStatus =
     'enabled' | 'already-enabled' | 'disabled' | 'unavailable' | 'failed';
 
 export interface CompileCacheOutcome {

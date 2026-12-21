@@ -46,7 +46,7 @@ async function watch(page: Page, index: number, episode = false) {
     return title;
 }
 
-test('home features three unfinished titles with manual wrap, remote focus, details and resume', async ({
+test('home features the title in focus, with remote focus, details and resume', async ({
     page,
 }) => {
     test.setTimeout(90000);
@@ -59,27 +59,22 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
     await expect(page.locator('[data-focus="hero"]')).toHaveText(
         'Explore title →'
     );
-    await expect(page.locator('.hero-switcher')).toHaveCount(0);
     const titles: string[] = [];
     for (let i = 0; i < 4; i++) titles.push(await watch(page, i));
     const heading = page.locator('.hero h1');
-    const next = page.getByRole('button', { name: 'Next unfinished title' });
-    const previous = page.getByRole('button', {
-        name: 'Previous unfinished title',
-    });
     await expect(heading).toHaveText(titles[3]);
     await expect(page.locator('.resume-card')).toHaveCount(4);
-    await expect(page.locator('.hero-switcher')).toContainText('1 / 3');
-    await previous.focus();
-    await expect(previous).toBeFocused();
-    await page.keyboard.press('ArrowRight');
-    await expect(next).toBeFocused();
-    for (const index of [2, 1, 3]) {
-        await page.keyboard.press('Enter');
+    // The hero follows the card in focus; the newest title comes first.
+    await page.locator('.rail .resume-card').first().focus();
+    for (const index of [2, 1, 0]) {
+        await page.keyboard.press('ArrowRight');
         await expect(heading).toHaveText(titles[index]);
-        await expect(next).toBeFocused();
     }
-    await previous.click();
+    await page.keyboard.press('ArrowLeft');
+    await expect(heading).toHaveText(titles[1]);
+    // Its own buttons act on that title and keep it featured.
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.hero button:focus')).toHaveCount(1);
     await expect(heading).toHaveText(titles[1]);
     await page.locator('[data-focus="hero"]').click();
     await expect(page.locator('.detail-hero h1')).toHaveText(titles[1]);
@@ -91,7 +86,7 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
         await page.setViewportSize({ width, height: 1080 });
         const geometry = await page.locator('.hero').evaluate((hero) => {
             const switcher = hero
-                .querySelector('.hero-switcher')!
+                .querySelector('.actions')!
                 .getBoundingClientRect();
             const rail = document
                 .querySelector('.resume-card')!
@@ -122,7 +117,6 @@ test('home features three unfinished titles with manual wrap, remote focus, deta
     await expect(heading).toHaveText(titles[1]);
     await page.reload();
     await expect(heading).toHaveText(titles[1]);
-    await expect(page.locator('.hero-switcher')).toContainText('1 / 3');
     await expect(page.locator('.resume-card')).toHaveCount(4);
     await addSource(page, 'm3u');
     await nav(page, 'Home');
@@ -160,7 +154,6 @@ for (const provider of ['xtream', 'stalker'] as const)
         );
         await page.reload();
         await expect(page.locator('.hero-position')).toContainText('S1 · E1');
-        await expect(page.locator('.hero-switcher')).toHaveCount(0);
         const title = await page.locator('.hero h1').innerText();
         expect(title).toBe(seriesTitle);
         await expect(page.locator('.resume-card strong').first()).toHaveText(

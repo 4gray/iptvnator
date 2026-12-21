@@ -1,33 +1,12 @@
-/** Existing conservative key used by name recovery. */
-export function normalizeEpgName(value: string): string {
-    return value
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase()
-        .replace(/\b(?:hd|fhd|uhd|4k)\b/gi, ' ')
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
-        .trim()
-        .replace(/\s+/g, ' ');
-}
+import {
+    normalizeEpgName,
+    normalizeEpgNameFlexibly,
+} from '@iptvnator/shared/interfaces';
 
-/**
- * More permissive fallback key. Strip only a recognized terminal quality
- * marker, then remove separators while retaining letters and channel numbers.
- */
-export function normalizeEpgNameFlexibly(value: string): string {
-    const withoutQualitySuffix = value.replace(
-        /(?:[\s._:/-]*)(?:full[\s._-]*hd|fhd|uhd|4k|hd\+?|sd)$/i,
-        ''
-    );
-    return withoutQualitySuffix
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, '');
-}
+export { normalizeEpgName, normalizeEpgNameFlexibly };
 
 /** Similarity key that removes separators but keeps quality suffixes. */
-export function normalizeEpgNameForSimilarity(value: string): string {
+function normalizeEpgNameForSimilarity(value: string): string {
     return value
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -85,20 +64,22 @@ export function isPlausibleEpgNameCandidate(
 
     const left = normalizeEpgNameForSimilarity(requested).replace(/\+/g, '');
     const right = normalizeEpgNameForSimilarity(candidate).replace(/\+/g, '');
-    const leftWords = requested
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase()
-        .replace(/([\p{L}])([\p{N}])/gu, '$1 $2')
-        .replace(/([\p{N}])([\p{L}])/gu, '$1 $2')
-        .match(/[\p{L}\p{N}]+/gu) ?? [];
-    const rightWords = candidate
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLocaleLowerCase()
-        .replace(/([\p{L}])([\p{N}])/gu, '$1 $2')
-        .replace(/([\p{N}])([\p{L}])/gu, '$1 $2')
-        .match(/[\p{L}\p{N}]+/gu) ?? [];
+    const leftWords =
+        requested
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLocaleLowerCase()
+            .replace(/([\p{L}])([\p{N}])/gu, '$1 $2')
+            .replace(/([\p{N}])([\p{L}])/gu, '$1 $2')
+            .match(/[\p{L}\p{N}]+/gu) ?? [];
+    const rightWords =
+        candidate
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLocaleLowerCase()
+            .replace(/([\p{L}])([\p{N}])/gu, '$1 $2')
+            .replace(/([\p{N}])([\p{L}])/gu, '$1 $2')
+            .match(/[\p{L}\p{N}]+/gu) ?? [];
     const meaningfulLeft = leftWords.filter((word) => !isQualityWord(word));
     const meaningfulRight = rightWords.filter((word) => !isQualityWord(word));
     const sharedToken = meaningfulLeft.some((leftWord) =>
@@ -109,7 +90,9 @@ export function isPlausibleEpgNameCandidate(
                 (rightWord.length >= 4 && leftWord.startsWith(rightWord)) ||
                 (leftWord.length >= 7 && rightWord.includes(leftWord)) ||
                 (rightWord.length >= 7 && leftWord.includes(rightWord)) ||
-                (leftWord.length >= 7 && rightWord.length >= 7 && scoreEpgNameSimilarity(leftWord, rightWord) >= 0.7)
+                (leftWord.length >= 7 &&
+                    rightWord.length >= 7 &&
+                    scoreEpgNameSimilarity(leftWord, rightWord) >= 0.7)
         )
     );
     const compactPrefix =
@@ -149,12 +132,19 @@ export function scoreEpgNameTokenSimilarity(
             });
         }
     }
-    pairs.sort((a, b) => b.score - a.score || a.left - b.left || a.right - b.right);
+    pairs.sort(
+        (a, b) => b.score - a.score || a.left - b.left || a.right - b.right
+    );
     const usedLeft = new Set<number>();
     const usedRight = new Set<number>();
     let total = 0;
     for (const pair of pairs) {
-        if (pair.score < 0.45 || usedLeft.has(pair.left) || usedRight.has(pair.right)) continue;
+        if (
+            pair.score < 0.45 ||
+            usedLeft.has(pair.left) ||
+            usedRight.has(pair.right)
+        )
+            continue;
         usedLeft.add(pair.left);
         usedRight.add(pair.right);
         total += pair.score;

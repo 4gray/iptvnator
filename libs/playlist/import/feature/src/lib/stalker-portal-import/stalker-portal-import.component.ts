@@ -19,9 +19,7 @@ import {
 } from '@angular/forms';
 import { MatIconButton } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -32,6 +30,7 @@ import {
     parseStalkerDate,
     STALKER_WATCHDOG_DEFAULT_PERIOD_SECONDS,
     StalkerPortalDiscoveryService,
+    StalkerSessionService,
     normalizeStalkerPortalIdentity,
     stalkerSessionFingerprint,
 } from '@iptvnator/portal/stalker/data-access';
@@ -53,7 +52,10 @@ import {
 } from './stalker-import-identity';
 import { StalkerSerialPrefill } from './stalker-serial-prefill';
 import { RevealDetailsDirective } from '@iptvnator/ui/components/reveal-details';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('StalkerImport');
@@ -74,16 +76,15 @@ interface StalkerSettledIdentity {
         RevealDetailsDirective,
         FormsModule,
         MatCheckboxModule,
-        MatFormFieldModule,
+        FieldComponent,
+        FieldControlDirective,
         MatIcon,
         MatIconButton,
-        MatInputModule,
         PasswordVisibilityToggleDirective,
         ReactiveFormsModule,
         TranslatePipe,
     ],
     selector: 'app-stalker-portal-import',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './stalker-portal-import.component.html',
     changeDetection: ChangeDetectionStrategy.OnPush,
     styleUrl: './stalker-portal-import.component.scss',
@@ -115,6 +116,7 @@ export class StalkerPortalImportComponent {
     });
 
     private readonly portalDiscovery = inject(StalkerPortalDiscoveryService);
+    private readonly stalkerSession = inject(StalkerSessionService);
     private readonly destroyRef = inject(DestroyRef);
     private importController: AbortController | null = null;
     private readonly store = inject(Store);
@@ -576,6 +578,11 @@ export class StalkerPortalImportComponent {
                 stalkerAccountInfo,
                 ...toStalkerPlaylistIdentityFields(stalkerIdentity),
             } as Playlist;
+
+            // Publish before the row can be used: otherwise a duplicate's
+            // older shared cache entry wins even though this import may have
+            // invalidated it on a strict portal.
+            this.stalkerSession.publishImportedSession(playlist);
 
             this.store.dispatch(PlaylistActions.addPlaylist({ playlist }));
             this.addClicked.emit();

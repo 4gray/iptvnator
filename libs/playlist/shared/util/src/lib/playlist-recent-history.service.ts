@@ -3,7 +3,7 @@ import { Injectable, signal } from '@angular/core';
 export const PLAYLIST_RECENT_HISTORY_STORAGE_KEY =
     'playlist-switcher:recent:v1';
 /** The switcher's "Recent" group shows this many. */
-export const PLAYLIST_RECENT_HISTORY_SIZE = 3;
+const PLAYLIST_RECENT_HISTORY_SIZE = 3;
 
 function readIds(): string[] {
     try {

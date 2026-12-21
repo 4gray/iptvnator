@@ -134,6 +134,7 @@ export class WorkspaceShellFacade {
             !this.header.headerShortcut()?.hidesContextPanel?.() &&
             !this.header.isCategoryColumnHidden()
     );
+    readonly isContextPanelFrozen = this.header.isCategoryColumnFrozen;
     readonly contextDrawerLabelKeys = this.routeState.contextDrawerLabelKeys;
     readonly showXtreamImportOverlay =
         this.xtreamImport.showXtreamImportOverlay;
@@ -260,8 +261,8 @@ export class WorkspaceShellFacade {
         this.header.navigateToGlobalFavorites();
     }
 
-    runCatalogSyncAction(): void {
-        this.catalogSync.runAction();
+    runCatalogSyncAction(action?: 'primary' | 'secondary'): void {
+        this.catalogSync.runAction(action);
     }
 
     openDownloadsShortcut(): void {

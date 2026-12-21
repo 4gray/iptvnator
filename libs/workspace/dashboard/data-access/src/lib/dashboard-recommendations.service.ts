@@ -62,7 +62,7 @@ interface SeedRecommendations {
  * Fewer confident matches than this hides the rail entirely — a rail of
  * two cards reads worse than no rail.
  */
-export const MIN_RECOMMENDATION_MATCHES = 5;
+const MIN_RECOMMENDATION_MATCHES = 5;
 const MAX_SEEDS = 3;
 const MAX_ITEMS = 18;
 

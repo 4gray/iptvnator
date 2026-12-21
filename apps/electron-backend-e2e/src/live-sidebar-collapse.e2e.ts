@@ -228,8 +228,8 @@ test.describe('Live channel rail collapse (#1458)', () => {
                 hiddenStateRestoreButton(app.mainWindow)
             ).toBeVisible();
             await expect(
-                app.mainWindow.locator('app-portal-empty-state', {
-                    hasText: 'select a channel',
+                app.mainWindow.locator('app-standby-panel', {
+                    hasText: 'Select a channel',
                 })
             ).toHaveCount(0);
             expect(await readStorage(app.mainWindow, M3U_STATE_KEY)).toBe(

@@ -10,11 +10,13 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { ParentalLockRelockMinutes } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { FieldComponent } from '@iptvnator/ui/components/form-field';
 
 @Component({
     selector: 'app-settings-parental-lock-section',
     providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
         MatButtonModule,
         MatFormFieldModule,
         MatIconModule,

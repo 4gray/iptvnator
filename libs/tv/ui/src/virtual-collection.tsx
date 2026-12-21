@@ -70,7 +70,7 @@ export function VirtualCollection<T extends { id: string }>({
         const element = outer.current!;
         const root =
             layout === 'channels'
-                ? element.closest<HTMLElement>('.channels')!
+                ? element.closest<HTMLElement>('.channels, .category-list')!
                 : document.querySelector('main')!;
         if (restoreScroll !== undefined) root.scrollTop = restoreScroll;
         let frame = 0;

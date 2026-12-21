@@ -144,9 +144,13 @@ describe('hosted server settings', () => {
     it('sets the certificate and key independently from the file pickers', () => {
         component.selectMode('https');
         fixture.detectChanges();
-        const files = root.querySelectorAll<HTMLInputElement>('input[type="file"]');
+        const files =
+            root.querySelectorAll<HTMLInputElement>('input[type="file"]');
         expect(files).toHaveLength(2);
-        for (const [index, path] of [tls.certificatePath, tls.keyPath].entries()) {
+        for (const [index, path] of [
+            tls.certificatePath,
+            tls.keyPath,
+        ].entries()) {
             Object.defineProperty(files[index], 'files', {
                 value: [new File([], 'selected.pem')],
                 configurable: true,
@@ -161,19 +165,53 @@ describe('hosted server settings', () => {
         expect(component.key()).toBe(tls.keyPath);
     });
 
+    it('shows example PEM paths in the empty certificate and key fields', () => {
+        component.selectMode('https');
+        fixture.detectChanges();
+        const placeholder = (id: string) =>
+            root
+                .querySelector(`[data-test-id="${id}"]`)
+                ?.getAttribute('placeholder');
+        expect(placeholder('hosted-certificate-path')).toBe(
+            '/etc/ssl/library.example/fullchain.pem'
+        );
+        expect(placeholder('hosted-key-path')).toBe(
+            '/etc/ssl/library.example/privkey.pem'
+        );
+    });
+
+    it('shows the network address label, since the row title names the mode', () => {
+        const select = root.querySelector(
+            '[data-test-id="hosted-network-address"]'
+        )!;
+        const label = select
+            .closest('app-field')!
+            .querySelector('.app-field__label')!;
+        expect(select.getAttribute('aria-labelledby')).toContain(label.id);
+        expect(label.textContent?.trim()).toBe('HOSTED_SERVER.NETWORK_ADDRESS');
+        expect(label.classList).not.toContain('app-field__label--hidden');
+    });
+
     it('selects a server mode from the cards', () => {
-        const picker = root.querySelector('[data-test-id="hosted-access-method"]')!;
-        const cards = picker.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+        const picker = root.querySelector(
+            '[data-test-id="hosted-access-method"]'
+        )!;
+        const cards =
+            picker.querySelectorAll<HTMLButtonElement>('[role="radio"]');
         expect(cards).toHaveLength(3);
         expect(cards[0].getAttribute('aria-checked')).toBe('true');
         cards[2].click();
         fixture.detectChanges();
         expect(component.mode()).toBe('cloudflare');
-        expect(root.querySelector('[data-test-id="hosted-certificate-path"]')).toBeNull();
+        expect(
+            root.querySelector('[data-test-id="hosted-certificate-path"]')
+        ).toBeNull();
         cards[1].click();
         fixture.detectChanges();
         expect(component.mode()).toBe('https');
-        expect(root.querySelector('[data-test-id="hosted-certificate-path"]')).not.toBeNull();
+        expect(
+            root.querySelector('[data-test-id="hosted-certificate-path"]')
+        ).not.toBeNull();
     });
 
     it('offers the saved Custom HTTPS profile when the previous mode was the retired proxy', async () => {
@@ -192,7 +230,9 @@ describe('hosted server settings', () => {
                 certificatePath: '',
                 keyPath: '',
             },
-            savedConfigurations: { https: { mode: 'https', address, origin, ...tls } },
+            savedConfigurations: {
+                https: { mode: 'https', address, origin, ...tls },
+            },
         } satisfies HostedServerStatus);
         fixture = TestBed.createComponent(SettingsHostedServerComponent);
         component = fixture.componentInstance;
@@ -232,26 +272,34 @@ describe('hosted server settings', () => {
     it.each([
         { state: 'unavailable', secureStorage: true },
         { state: 'stopped', secureStorage: false },
-    ] as const)('can disable a saved managed connector when its requirements are unavailable', async (capability) => {
-        setStatus({ state: 'stopped', savedConfigurations: { cloudflare: tunnel } });
-        component.connector.set({ ...capability, savedToken: true });
-        component.selectMode('cloudflare');
-        fixture.detectChanges();
-        const checkbox = root.querySelector<HTMLInputElement>('mat-checkbox input');
-        if (!checkbox) throw new Error('Missing managed connector checkbox');
-        expect(checkbox.checked).toBe(true);
-        expect(checkbox.disabled).toBe(false);
-        expect(component.canSubmit()).toBe(false);
-        checkbox.click();
-        fixture.detectChanges();
-        expect(checkbox.checked).toBe(false);
-        expect(checkbox.disabled).toBe(true);
-        await component.start();
-        expect(control).toHaveBeenCalledWith({
-            start: true,
-            configuration: { ...tunnel, managed: false },
-        });
-    });
+    ] as const)(
+        'can disable a saved managed connector when its requirements are unavailable',
+        async (capability) => {
+            setStatus({
+                state: 'stopped',
+                savedConfigurations: { cloudflare: tunnel },
+            });
+            component.connector.set({ ...capability, savedToken: true });
+            component.selectMode('cloudflare');
+            fixture.detectChanges();
+            const checkbox =
+                root.querySelector<HTMLInputElement>('mat-checkbox input');
+            if (!checkbox)
+                throw new Error('Missing managed connector checkbox');
+            expect(checkbox.checked).toBe(true);
+            expect(checkbox.disabled).toBe(false);
+            expect(component.canSubmit()).toBe(false);
+            checkbox.click();
+            fixture.detectChanges();
+            expect(checkbox.checked).toBe(false);
+            expect(checkbox.disabled).toBe(true);
+            await component.start();
+            expect(control).toHaveBeenCalledWith({
+                start: true,
+                configuration: { ...tunnel, managed: false },
+            });
+        }
+    );
 
     it('passes managed tunnel settings with the token in the start action and clears the input', async () => {
         component.mode.set(tunnel.mode);
@@ -281,12 +329,14 @@ describe('hosted server settings', () => {
             endpoint: origin,
             publicRoute: 'unverified',
         });
-        const pair = () => root.querySelector<HTMLButtonElement>(
-            '[data-test-id="hosted-device-pair"]'
-        );
+        const pair = () =>
+            root.querySelector<HTMLButtonElement>(
+                '[data-test-id="hosted-device-pair"]'
+            );
         expect(pair()?.disabled).toBe(true);
-        expect(root.querySelector('#hosted-pairing-unavailable')?.textContent)
-            .toContain('HOSTED_SERVER.ROUTE_unverified');
+        expect(
+            root.querySelector('#hosted-pairing-unavailable')?.textContent
+        ).toContain('HOSTED_SERVER.ROUTE_unverified');
         pair()?.click();
         expect(devices).not.toHaveBeenCalled();
         expect(

@@ -20,7 +20,7 @@ export function settingsForm(
     document.querySelector('h1')!.textContent = 'Your TV. Your preferences.';
     document.querySelector('.intro')!.textContent =
         'Adjust settings here, then confirm on your television.';
-    form.innerHTML = `<label>Home layout<select name="layout"><option value="cinema">Кинозал · Cinema</option><option value="shelf">Витрина · Showcase</option></select></label>
+    form.innerHTML = `<label>Home layout<select name="layout"><option value="cinema">Cinema</option><option value="shelf">Showcase</option></select></label>
         <label class="check"><input type="checkbox" name="epg"> Show programme guide</label>
         <div id="playback" hidden><h2>Playback</h2>
         <label class="check"><input type="checkbox" name="seriesAutoplay"> Autoplay next episode</label>
