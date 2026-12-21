@@ -20,15 +20,6 @@ describe('settings form utils — strip country prefix', () => {
         ).toBe(false);
     });
 
-    it('keeps web catch-up off by default and saves an explicit opt-in', () => {
-        const form = createSettingsForm(new FormBuilder(), true);
-        expect(form.get('webXtreamCatchUp')?.value).toBe(false);
-        form.patchValue({ webXtreamCatchUp: true });
-        expect(
-            createSettingsFromFormValue(form, {} as Settings).webXtreamCatchUp
-        ).toBe(true);
-    });
-
     it('defaults the form control to false', () => {
         const form = createSettingsForm(formBuilder, true);
 
