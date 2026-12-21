@@ -306,7 +306,10 @@ export default class EpgEvents {
         channelId: string,
         options?: ElectronBridgeEpgLookupOptions
     ): Promise<EpgProgram[]> {
-        return readGuide(() => epgQueryService.getChannelPrograms(channelId, options));
+        return readGuide(
+            () => epgQueryService.getChannelPrograms(channelId, options),
+            options?.rejectOnError
+        );
     }
 
     private static async handleGetCurrentProgramsBatch(
@@ -401,10 +404,13 @@ export default class EpgEvents {
         const mapping = await resolveChannelIdsStrict(requested);
         const resolvedIds = requested.map((id) => mapping.get(id) ?? id);
         const covered = new Set(
-            await readGuide(() => epgGuideQueryService.getProgramCoverage({
-                ...args,
-                channelIds: resolvedIds,
-            }))
+            await readGuide(
+                () => epgGuideQueryService.getProgramCoverage({
+                    ...args,
+                    channelIds: resolvedIds,
+                }),
+                true
+            )
         );
         const seen = new Set<string>();
         const answer: string[] = [];

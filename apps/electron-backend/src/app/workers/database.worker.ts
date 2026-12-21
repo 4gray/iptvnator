@@ -325,7 +325,7 @@ async function executeWorkerRequest(
     }
     const execute = () => executeRequest(message, preRegisteredState, performanceCapture);
     return isEpgSearchWorker
-        ? readAcrossGuideMove(getWorkerDatabase, execute)
+        ? readAcrossGuideMove(getWorkerDatabase, execute, true)
         : execute();
 }
 

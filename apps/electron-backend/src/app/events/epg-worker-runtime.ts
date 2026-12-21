@@ -14,6 +14,7 @@ interface ClearWorkerMessage {
 /** Worker bootstrap, shutdown and one-shot cache-clear protocol. */
 export class EpgWorkerRuntime {
     private readonly databaseOpen = new EpgFetchQueue();
+    private readonly releaseDatabase = new WeakMap<Worker, () => void>();
     private readonly terminations = new Map<Worker, Promise<void>>();
     private readonly unterminatedWorkers = new Set<Worker>();
 
@@ -40,7 +41,12 @@ export class EpgWorkerRuntime {
         const operation = (async () => {
             await worker.terminate();
             this.unterminatedWorkers.delete(worker);
-        })().finally(() => this.terminations.delete(worker));
+        })().finally(() => {
+            this.terminations.delete(worker);
+            // Failed termination need not emit exit. Wake the next waiter
+            // so it can check the shutdown barrier before sending anything.
+            this.releaseDatabase.get(worker)?.();
+        });
         this.terminations.set(worker, operation);
         return operation;
     }
@@ -57,30 +63,33 @@ export class EpgWorkerRuntime {
         message: object,
         armTimeout: () => void
     ): Promise<void> {
-        return this.databaseOpen.run(
-            () =>
-                new Promise<void>((resolve, reject) => {
-                    if (worker.threadId === -1) return resolve();
-                    const release = () => {
-                        worker.off('message', onMessage);
-                        worker.off('exit', release);
-                        resolve();
-                    };
-                    const onMessage = ({ type }: { type: string }) => {
-                        if (type === 'EPG_MIGRATION_PROGRESS') armTimeout();
-                        else release();
-                    };
-                    worker.on('message', onMessage);
-                    worker.once('exit', release);
-                    try {
-                        armTimeout();
-                        worker.postMessage(message);
-                    } catch (error) {
-                        reject(error);
-                        release();
-                    }
-                })
-        );
+        return this.databaseOpen.run(async () => {
+            const shutdown = this.drainTerminations();
+            if (shutdown) await shutdown;
+            return new Promise<void>((resolve, reject) => {
+                if (worker.threadId === -1) return resolve();
+                const release = () => {
+                    this.releaseDatabase.delete(worker);
+                    worker.off('message', onMessage);
+                    worker.off('exit', release);
+                    resolve();
+                };
+                const onMessage = ({ type }: { type: string }) => {
+                    if (type === 'EPG_MIGRATION_PROGRESS') armTimeout();
+                    else release();
+                };
+                this.releaseDatabase.set(worker, release);
+                worker.on('message', onMessage);
+                worker.once('exit', release);
+                try {
+                    armTimeout();
+                    worker.postMessage(message);
+                } catch (error) {
+                    reject(error);
+                    release();
+                }
+            });
+        });
     }
 
     runClearWorker(options: {
@@ -143,7 +152,14 @@ export class EpgWorkerRuntime {
                                     this.fetchTimeoutMs
                                 );
                             }
-                        ).catch((error) => settle(() => reject(error)));
+                        ).catch((error) =>
+                            settle(() => {
+                                void this.terminateWorker(
+                                    worker,
+                                    options.failedWorkerLabel
+                                ).then(() => reject(error));
+                            })
+                        );
                     } else if (message.type === 'CLEAR_COMPLETE') {
                         settle(() => {
                             void options

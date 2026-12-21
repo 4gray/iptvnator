@@ -9,6 +9,9 @@ export const epgQueryService = new EpgQueryService(
     getGuideDatabase
 );
 
-export function readGuide<T>(read: () => Promise<T>): Promise<T> {
-    return readAcrossGuideMove(getGuideDatabase, read);
+export function readGuide<T>(
+    read: () => Promise<T>,
+    rejectOnError = false
+): Promise<T> {
+    return readAcrossGuideMove(getGuideDatabase, read, rejectOnError);
 }

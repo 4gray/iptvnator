@@ -231,6 +231,35 @@ describe('EPG import queue', () => {
         await fetch;
     });
 
+    it('fails an admitted waiter if migration shutdown fails and allows a later retry', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const timedOut = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[0];
+        importing.terminate.mockRejectedValue(new Error('still running'));
+        importing.emit('message', { type: 'READY' });
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        const outcome = jest.fn();
+        void clear.then(
+            () => outcome('completed'),
+            (error: Error) => outcome(error.message)
+        );
+        await flush();
+        const clearing = mockWorkers[1];
+        clearing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(1000);
+        await expect(timedOut).resolves.toContain('timed out');
+        await flush();
+        expect(outcome).toHaveBeenCalledWith('still running');
+        expect(clearing.postMessage).not.toHaveBeenCalled();
+        expect(clearing.terminate).toHaveBeenCalledTimes(1);
+        importing.terminate.mockResolvedValue(0);
+        const retry = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+        complete(mockWorkers[2]);
+        await retry;
+    });
+
     it('gives a fetch its full timeout after a pending clear releases the guide', async () => {
         jest.useFakeTimers({ doNotFake: ['setImmediate'] });
         const clear = service.clearEpgDataForSource(firstUrl);

@@ -187,8 +187,8 @@ export class EpgGuideQueryService {
     /**
      * Response keys are exactly the trimmed, de-duplicated, cap-respecting
      * requested keys (`window.channelIds`) — never the raw request. A key cut
-     * by the per-request cap is absent from the result. An invalid window,
-     * or any failure while querying, returns `[]`.
+     * by the per-request cap is absent from the result. An invalid window
+     * returns `[]`. A failed query rejects so coverage remains unknown.
      */
     async getProgramCoverage(
         request: EpgGuideWindowRequest

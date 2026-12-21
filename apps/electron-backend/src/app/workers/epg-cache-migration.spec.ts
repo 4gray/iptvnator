@@ -250,6 +250,16 @@ describe('profile-local XMLTV cache', () => {
         ).rejects.toThrow('XMLTV schedule unavailable');
     });
 
+    it('rejects strict coverage when the new guide cannot open after activation', async () => {
+        await initDatabase();
+        const coverage = readGuide(async () => {
+            const path = ensureEpgCache(Database, file);
+            writeFileSync(path, 'damaged');
+            return [];
+        }, true);
+        await expect(coverage).rejects.toThrow();
+    });
+
     it('retains a successful lookup when the final guide probe fails', async () => {
         const db = await initDatabase();
         const probe = jest
