@@ -245,10 +245,10 @@
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
         "complexity": {
-            "Arrow function": [29, 22]
+            "Arrow function": [29]
         },
         "max-lines-per-function": {
-            "Method 'setupParser'": [179]
+            "Method 'setupParser'": [165]
         }
     },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
@@ -271,7 +271,7 @@
     },
     "apps/electron-backend/src/app/workers/testing/epg-scenario-worker.ts": {
         "max-lines-per-function": {
-            "Async function 'runScenarioWorker'": [155]
+            "Async function 'runScenarioWorker'": [152]
         }
     },
     "apps/stalker-mock-server/src/app/handlers/get-ordered-list.handler.ts": {

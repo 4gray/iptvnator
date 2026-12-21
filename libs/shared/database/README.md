@@ -98,6 +98,43 @@ Electron selects a separate database when connected to a source server:
 The main process chooses this profile before opening a database or starting
 its worker. Disconnecting returns to the retained standalone database.
 
+## Desktop XMLTV cache
+
+The Electron parser worker moves the four guide tables to `epg-<id>.db`
+beside the selected profile's `iptvnator.db`. The main database retains
+manual bindings, playlists, history, favorites and settings. Its normal
+startup migrations still run first, including the legacy source backfill.
+A profile without a published cache continues to read its existing guide.
+
+`epg-cache-migration.ts` reserves a random file ID in `app_state` under
+`epg-cache:pending:v1`. A deferred transaction writes only to the new file,
+copying the guide rows, programme IDs, channel ownership and alias metadata
+before building indexes. The file also owns `epg_http_cache` for HTTP
+validators. A fresh file uses its rollback journal with FULL synchronization
+during the initial bulk copy to avoid writing the new archive twice. The
+version marker commits with the data. The worker verifies WAL mode on the
+guide file before switching the key to `epg-cache:v1` and clearing all four
+old tables in one catalogue transaction. The original remains authoritative
+until commit. Other catalogue writers may briefly wait during this handoff.
+The bulk copy uses an 8 MiB page cache to limit index sorting memory.
+The private catalogue connection keeps memory mapping off during cleanup
+because truncation visits the old archive's pages in a single pass.
+
+An incomplete legacy source backfill keeps the catalogue authoritative
+until startup retries it successfully. A failed copy rolls back. A failed
+switch can reuse the completed copy on retry. The worker reports progress
+while copying programmes in ID order and building indexes. A clear of one
+source or the whole guide discards an unpublished file before editing the
+catalogue, so cleanup does not require space for a second archive. The first move still needs room for the guide, its indexes,
+temporary sorting files and journals alongside the existing catalogue.
+Freed catalogue pages are reusable and can be reclaimed through Compact.
+
+Keep both database files together when moving a closed desktop profile.
+Playlist backups continue to omit guide data. If the cache file is missing,
+the next import recreates it. The programme reader uses a separate read-only
+connection with the catalogue attached for bindings and access checks. The
+writable catalogue connection never attaches the guide.
+
 ## Upgrade Compatibility And Migrations
 
 Xtream Date added sorting uses a nullable `content.catalog_added` timestamp

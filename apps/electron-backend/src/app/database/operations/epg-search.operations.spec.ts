@@ -191,6 +191,53 @@ describe('programme search on an unindexed SQLite cache', () => {
         ]);
         expect(candidatePages).toBe(1);
     });
+    it('seeks by channel for a missing end and keeps the earliest matching row ID', () => {
+        sqlite.exec(`
+            CREATE INDEX IF NOT EXISTS idx_epg_programs_source ON epg_programs(source_url);
+            CREATE INDEX IF NOT EXISTS idx_epg_programs_source_time_range ON epg_programs(source_url, channel_id, start, stop);
+        `);
+        insert('Synthetic Bulletin', '2026-06-21T10:00:00Z');
+        insert(
+            'Synthetic Bulletin',
+            '20260621110000 +0100',
+            '2026-06-21T10:50:00Z'
+        );
+        insert(
+            'Synthetic Bulletin',
+            '2026-06-21T10:00:00.000Z',
+            '2026-06-21T10:25:00Z'
+        );
+        const prepare = jest.spyOn(sqlite, 'prepare');
+        const results = searchEpgPrograms(sqlite, {
+            term: 'bulletin',
+            limit: 1,
+        });
+        expect(results[0].stop).toBe('2026-06-21T10:50:00.000Z');
+
+        const lookup = prepare.mock.calls.find(([sql]) =>
+            sql.includes('p.title = @title')
+        )?.[0];
+        expect(lookup).toBeDefined();
+        const plan = sqlite
+            .prepare<unknown[], { detail: string }>(
+                `EXPLAIN QUERY PLAN ${lookup}`
+            )
+            .all({
+                pattern: '%bulletin%',
+                channel: 'synthetic',
+                sourceUrl: SOURCE,
+                title: 'Synthetic Bulletin',
+                startAt: 0,
+            });
+        expect(
+            plan.some(
+                ({ detail }) =>
+                    detail.startsWith('SEARCH p ') &&
+                    detail.includes('channel_id=?')
+            )
+        ).toBe(true);
+    });
+
     it('streams the remaining range once when duplicates consume the first page', () => {
         for (let i = 0; i < 1_000; i++) {
             insert('Duplicated Bulletin', '2026-06-21T10:00:00Z');

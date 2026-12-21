@@ -1,5 +1,6 @@
 import { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
 import { SaxesParser, SaxesTagPlain } from 'saxes';
+import { readSimpleProgrammes } from './epg-simple-programme';
 
 export { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
 
@@ -48,6 +49,8 @@ export function epgProgrammeTitle(programme: ParsedProgram): string {
     return programme.title?.[0]?.value || 'Unknown';
 }
 
+const PROGRAMME_END = '</programme>';
+
 /**
  * Streaming EPG parser using SAX
  */
@@ -57,6 +60,9 @@ export class StreamingEpgParser {
     private programs: ParsedProgram[] = [];
     private totalChannels = 0;
     private totalPrograms = 0;
+    // Only count code units actually sent to SAX, including partial chunks.
+    private saxLength = 0;
+    private programmeEnd = -1;
 
     // Current element being parsed
     private currentChannel: Partial<ParsedChannel> | null = null;
@@ -79,6 +85,24 @@ export class StreamingEpgParser {
     ) {
         this.parser = new SaxesParser();
         this.setupParser();
+    }
+
+    // Bound both the number and size of provider-controlled timestamp keys.
+    private readonly timestamps = new Map<string, string>();
+    private readonly fastImport =
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] !== '1';
+
+    private timestamp(raw: string): string {
+        if (!this.fastImport || raw.length > 64) return parseXmltvDate(raw);
+        const cached = this.timestamps.get(raw);
+        if (cached !== undefined) return cached;
+        const value = parseXmltvDate(raw, this.fastImport);
+        if (this.timestamps.size >= 4096) this.timestamps.clear();
+        // A SAX attribute can be a slice that retains its whole XML chunk.
+        // Copy only on a cache miss, preserving the original UTF-16 code units.
+        const key = Buffer.from(raw, 'utf16le').toString('utf16le');
+        this.timestamps.set(key, value);
+        return value;
     }
 
     private setupParser(): void {
@@ -106,10 +130,10 @@ export class StreamingEpgParser {
                     const stop =
                         typeof rawStop === 'string' ? rawStop.trim() : '';
                     this.currentProgram = {
-                        start: parseXmltvDate(
+                        start: this.timestamp(
                             (tag.attributes['start'] as string) || ''
                         ),
-                        stop: stop ? parseXmltvDate(stop) || undefined : '',
+                        stop: stop ? this.timestamp(stop) || undefined : '',
                         channel: (tag.attributes['channel'] as string) || '',
                         title: [],
                         desc: [],
@@ -247,27 +271,12 @@ export class StreamingEpgParser {
                         }
                         break;
                     case 'programme':
+                        this.acceptProgramme(this.currentProgram);
                         if (
-                            this.currentProgram.start &&
-                            this.currentProgram.stop !== undefined
-                        ) {
-                            this.programs.push(
-                                this.currentProgram as ParsedProgram
-                            );
-                        }
-                        this.totalPrograms++;
-
-                        if (this.totalPrograms % this.programBatchSize === 0) {
-                            this.flushChannels();
-                            if (this.programs.length > 0) {
-                                this.flushPrograms();
-                            } else {
-                                this.onProgress(
-                                    this.totalChannels,
-                                    this.totalPrograms
-                                );
-                            }
-                        }
+                            this.elementStack.length === 2 &&
+                            this.elementStack[0] === 'tv'
+                        )
+                            this.programmeEnd = this.parser.position;
                         this.currentProgram = null;
                         break;
                 }
@@ -276,6 +285,22 @@ export class StreamingEpgParser {
             this.elementStack.pop();
             this.currentTextContent = '';
         });
+    }
+
+    private acceptProgramme(program: Partial<ParsedProgram>): void {
+        if (program.start && program.stop !== undefined) {
+            this.programs.push(program as ParsedProgram);
+        }
+        this.totalPrograms++;
+
+        if (this.totalPrograms % this.programBatchSize === 0) {
+            this.flushChannels();
+            if (this.programs.length > 0) {
+                this.flushPrograms();
+            } else {
+                this.onProgress(this.totalChannels, this.totalPrograms);
+            }
+        }
     }
 
     private flushChannels(): void {
@@ -294,8 +319,49 @@ export class StreamingEpgParser {
         }
     }
 
+    // SAX reports errors relative to its own input. Skipped records contain
+    // no surrogate pairs, so each UTF-16 unit advances the column by one.
+    private advanceLocation(skipped: string): void {
+        const breaks = /\r\n?|\n/g;
+        let lastBreak = 0;
+        while (breaks.test(skipped)) {
+            this.parser.line++;
+            lastBreak = breaks.lastIndex;
+        }
+        if (lastBreak) this.parser.column = 0;
+        this.parser.column += skipped.length - lastBreak;
+    }
+
     write(chunk: string): void {
-        this.parser.write(chunk);
+        if (!this.fastImport) {
+            this.parser.write(chunk);
+            return;
+        }
+        let from = 0;
+        let end: number;
+        while ((end = chunk.indexOf(PROGRAMME_END, from)) !== -1) {
+            end += PROGRAMME_END.length;
+            this.parser.write(chunk.slice(from, end));
+            this.saxLength += end - from;
+            from = end;
+            // The closing text may itself be inside a comment, CDATA or PI.
+            if (
+                this.programmeEnd !== this.saxLength ||
+                (this.parser.xmlDecl.version ?? '1.0') !== '1.0'
+            )
+                continue;
+            from = readSimpleProgrammes(
+                chunk,
+                from,
+                (raw) => this.timestamp(raw),
+                (program) => this.acceptProgramme(program)
+            );
+            if (from > end) this.advanceLocation(chunk.slice(end, from));
+        }
+        if (from < chunk.length) {
+            this.parser.write(chunk.slice(from));
+            this.saxLength += chunk.length - from;
+        }
     }
 
     finish(): { totalChannels: number; totalPrograms: number } {

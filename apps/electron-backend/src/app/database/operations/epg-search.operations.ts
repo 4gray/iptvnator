@@ -211,12 +211,16 @@ const programmeProjection = `
 
 const programmeDetails = `${programmeProjection} WHERE p.id = @id`;
 
+// A plain rowid order can make SQLite scan the entire source for LIMIT 1.
+// Unary + preserves integer order while allowing a source and channel seek.
+const boundaryOrder =
+    process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' ? 'p.id' : '+p.id';
 const timedCopy = `${programmeProjection}
     WHERE p.channel_id = @channel AND p.source_url IS @sourceUrl AND p.title = @title
       AND p.stop <> '' AND (${matches})
       AND ${unindexedStart} = @startAt
       AND ${stop} > @startAt
-    ORDER BY p.id
+    ORDER BY ${boundaryOrder}
     LIMIT 1
 `;
 

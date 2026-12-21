@@ -351,6 +351,9 @@
             "@iptvnator/shared/database/path-utils": [
                 "libs/shared/database/src/lib/path-utils.ts"
             ],
+            "@iptvnator/shared/database/epg-cache": [
+                "libs/shared/database/src/lib/epg-cache.ts"
+            ],
             "@iptvnator/shared/database/epg-time": [
                 "libs/shared/database/src/lib/epg-time.ts"
             ],

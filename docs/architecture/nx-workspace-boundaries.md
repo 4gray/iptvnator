@@ -335,6 +335,11 @@ the lazy workspace shell feature into the initial bundle.
 
 ## Import Aliases and Public APIs
 
+`@iptvnator/shared/database/epg-cache` shares the guide schema, cache
+selection and read-only connection lifecycle with the Electron workers.
+The sub-entry avoids loading the main database module and its native binding
+before worker bootstrap.
+
 `@iptvnator/shared/testing/runtime-coverage` is a Node-only test entry. It keeps
 Istanbul, esbuild hooks and temporary coverage files out of the browser-safe
 `shared-testing` barrel. Its build target lets buildable database tests consume

@@ -1,3 +1,4 @@
+import { guideDatabase } from '../database/epg-reader';
 import { getDatabase } from '../database/connection';
 import {
     deleteEpgMapping,
@@ -133,7 +134,7 @@ export async function handleSearchEpgChannels(
 
     try {
         const db = await getDatabase();
-        return await searchEpgChannels(db, searchTerm, limit);
+        return await searchEpgChannels(guideDatabase(db), searchTerm, limit);
     } catch {
         return [];
     }

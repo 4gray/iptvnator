@@ -4,6 +4,7 @@ import {
     normalizeEpgNameFlexibly,
 } from '@iptvnator/shared/interfaces';
 import { getM3uArchiveDays } from '@iptvnator/shared/m3u-utils';
+import { programmeChannelIdsSql } from './epg-source-metadata';
 
 /** Keep the fixed fallback small, but allow provider archives up to one month. */
 export const DEFAULT_EPG_ARCHIVE_RETENTION_DAYS = 7;
@@ -41,7 +42,7 @@ function tableExists(db: BetterSqlite3.Database, name: string): boolean {
     return Boolean(
         db
             .prepare(
-                `SELECT 1 FROM sqlite_master
+                `SELECT 1 FROM pragma_table_list
                  WHERE type = 'table' AND name = ?`
             )
             .get(name)
@@ -116,9 +117,8 @@ function sourceChannelDirectory(
         ...queryRows<SourceRow>(
             db,
             'epg_programs',
-            `SELECT DISTINCT channel_id AS channelId
-             FROM epg_programs WHERE source_url = ?`,
-            sourceUrl
+            programmeChannelIdsSql(db),
+            { sourceUrl }
         ),
         ...queryRows<SourceRow>(
             db,
@@ -383,8 +383,18 @@ function m3uArchiveDays(
  */
 export function resolveEpgArchiveRetentionDays(
     db: BetterSqlite3.Database,
-    sourceUrl: string
+    sourceUrl: string,
+    catalogPath?: string
 ): number {
+    if (catalogPath) {
+        db.prepare('ATTACH DATABASE ? AS catalog').run(catalogPath);
+        try {
+            return resolveEpgArchiveRetentionDays(db, sourceUrl);
+        } finally {
+            // BEGIN IMMEDIATE must never take the catalogue's writer lock.
+            db.exec('DETACH DATABASE catalog');
+        }
+    }
     const directory = sourceChannelDirectory(db, sourceUrl);
     if (directory.ids.length === 0) return DEFAULT_EPG_ARCHIVE_RETENTION_DAYS;
 

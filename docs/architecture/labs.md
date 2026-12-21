@@ -308,7 +308,8 @@ rules. The app never contacts Wikidata.
 4. `DB_FIND_SPORTS_GUIDE` runs on the read-only EPG search worker
    (`database/operations/sports-guide.operations.ts`). One scan per window
    and catalog scope is cached for five minutes and keyed by the newest
-   programme row and by SQLite's `data_version`, so a guide refresh and
+   programme row and by SQLite's `data_version` for both the guide and the
+   attached catalogue, so a guide refresh and
    any commit of another connection (a category lock, a channel edit, a
    manual guide binding) invalidate it; Refresh bypasses it.
 5. The engine is `database/operations/sports/`: `scan` (programmes to

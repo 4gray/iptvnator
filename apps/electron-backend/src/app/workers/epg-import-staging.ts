@@ -1,18 +1,104 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import {
+    CREATE_EPG_START_INSTANT_INDEX,
+    EPG_CACHE_SCHEMA,
+    EPG_CACHE_SOURCE_INDEXES,
+    epgCacheReady,
+} from '@iptvnator/shared/database/epg-cache';
 import { EpgImportCancelledError } from './epg-cancel-signal';
-import { PREPARE_EPG_COVERAGE } from './epg-import-coverage';
+import { prepareEpgCoverage } from './epg-import-coverage';
 import {
     epgProgrammeTitle,
     type ParsedChannel,
     type ParsedProgram,
 } from './epg-streaming-parser';
 
-type StagingTable = 'epg_import_channels' | 'epg_import_programmes';
 type StagedRow = { sequence: number; payload: string };
 
 export interface EpgCommitCancelHooks {
     shouldAbort?: () => boolean;
     onBeforeCommit?: () => boolean;
+}
+
+function canStreamPublication(
+    db: BetterSqlite3.Database,
+    total: number
+): boolean {
+    if (
+        total <= 1000 ||
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+    )
+        return false;
+    // With triggers SQLite can buffer the SELECT before writing the first row.
+    // Keep bounded statements so progress and cancellation follow actual writes.
+    return !db
+        .prepare(
+            `
+        SELECT 1 FROM main.sqlite_schema WHERE type='trigger' AND tbl_name='epg_programs' COLLATE NOCASE
+        UNION ALL
+        SELECT 1 FROM temp.sqlite_schema WHERE type='trigger' AND tbl_name='epg_programs' COLLATE NOCASE
+        LIMIT 1
+    `
+        )
+        .get();
+}
+
+// Build secondary indexes once for a large first load. Use only our
+// definitions, keeping the unique key, optional indexes and rollback intact.
+function deferEmptyGuideIndexes(
+    db: BetterSqlite3.Database,
+    total: number
+): string[] {
+    if (
+        total < 10_000 ||
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' ||
+        !epgCacheReady(db) ||
+        db.prepare('SELECT 1 FROM epg_programs LIMIT 1').get()
+    )
+        return [];
+
+    const exists = db.prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'index' AND name = ?"
+    );
+    const restore: string[] = [];
+    for (const ddl of [
+        ...EPG_CACHE_SCHEMA,
+        ...EPG_CACHE_SOURCE_INDEXES,
+        CREATE_EPG_START_INSTANT_INDEX,
+    ]) {
+        const name =
+            /^CREATE INDEX IF NOT EXISTS (idx_epg_programs_\w+) ON epg_programs\(/.exec(
+                ddl
+            )?.[1];
+        if (!name || !exists.get(name)) continue;
+        db.exec(`DROP INDEX ${name}`);
+        restore.push(ddl);
+    }
+    return restore;
+}
+
+// Only the placeholder count varies. Every provider value stays bound.
+function prepareProgrammeBatch(db: BetterSqlite3.Database, size: number) {
+    const values = Array(size).fill('(?,?,?,?,?,?,?,?,?)').join(',');
+    return db.prepare(`
+        WITH incoming(channel_id, start, stop, title, description, category, icon_url, rating, episode_num)
+            AS (VALUES ${values})
+        INSERT INTO epg_import_programmes
+            (channel_id, start, stop, title, description, category, icon_url, rating, episode_num, start_at, stop_at)
+        SELECT *, unixepoch(start, 'subsec'), unixepoch(stop, 'subsec')
+        FROM incoming
+        WHERE unixepoch(start, 'subsec') IS NOT NULL
+          AND (stop = '' OR unixepoch(start, 'subsec') < unixepoch(stop, 'subsec'))
+        ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
+            start = excluded.start,
+            stop = COALESCE(NULLIF(excluded.stop, ''), epg_import_programmes.stop),
+            stop_at = COALESCE(excluded.stop_at, epg_import_programmes.stop_at),
+            description = excluded.description,
+            category = excluded.category,
+            icon_url = excluded.icon_url,
+            rating = excluded.rating,
+            episode_num = excluded.episode_num
+    `);
 }
 
 /** Keeps streamed batches off the live guide until the entire XML is valid. */
@@ -27,8 +113,11 @@ export class EpgImportStaging {
             rows: ParsedChannel[],
             clear: boolean
         ) => void,
-        private readonly applyProgrammes: (rows: ParsedProgram[]) => void,
-        private readonly replaceCoveredProgrammes: () => void,
+        private readonly applyProgrammes: (first: number, last: number) => void,
+        private readonly replaceCoveredProgrammes: (
+            total: number,
+            checkpointSql: string
+        ) => void,
         private readonly preparePublication?: () => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
@@ -45,12 +134,17 @@ export class EpgImportStaging {
                 ON epg_import_channels(channel_id);
             CREATE TEMP TABLE epg_import_programmes (
                 sequence INTEGER PRIMARY KEY,
-                payload TEXT NOT NULL,
                 channel_id TEXT NOT NULL,
                 start TEXT NOT NULL,
                 title TEXT NOT NULL,
                 start_at REAL NOT NULL,
                 stop_at REAL,
+                stop TEXT NOT NULL,
+                description TEXT,
+                category TEXT,
+                icon_url TEXT,
+                rating TEXT,
+                episode_num TEXT,
                 UNIQUE (channel_id, start_at, title)
             );
             CREATE TEMP TABLE epg_import_matches (
@@ -79,29 +173,31 @@ export class EpgImportStaging {
                 });
         });
 
-        const stageProgramme = db.prepare(`
-            INSERT INTO epg_import_programmes
-                (payload, channel_id, start, title, start_at, stop_at)
-            SELECT @payload, @channel, @start, @title,
-                   unixepoch(@start, 'subsec'), unixepoch(@stop, 'subsec')
-            WHERE unixepoch(@start, 'subsec') IS NOT NULL
-              AND (@stop = '' OR unixepoch(@start, 'subsec') < unixepoch(@stop, 'subsec'))
-            ON CONFLICT (channel_id, start_at, title) DO UPDATE SET
-                payload = CASE WHEN excluded.stop_at IS NULL AND epg_import_programmes.stop_at IS NOT NULL
-                    THEN json_set(excluded.payload, '$.stop', json_extract(epg_import_programmes.payload, '$.stop'))
-                    ELSE excluded.payload END,
-                start = excluded.start,
-                stop_at = COALESCE(excluded.stop_at, epg_import_programmes.stop_at)
-        `);
+        const batchSize =
+            process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1' ? 1 : 250;
+        const batch = prepareProgrammeBatch(db, batchSize);
+        const single = batchSize === 1 ? batch : prepareProgrammeBatch(db, 1);
         this.stageProgrammes = db.transaction((rows: ParsedProgram[]) => {
-            for (const row of rows) {
-                stageProgramme.run({
-                    payload: JSON.stringify(row),
-                    channel: row.channel,
-                    start: row.start,
-                    stop: row.stop,
-                    title: epgProgrammeTitle(row),
-                });
+            const args: (string | null)[] = [];
+            for (let offset = 0; offset < rows.length;) {
+                const full = offset + batchSize <= rows.length;
+                const end = offset + (full ? batchSize : 1);
+                args.length = 0;
+                while (offset < end) {
+                    const row = rows[offset++];
+                    args.push(
+                        row.channel,
+                        row.start,
+                        row.stop,
+                        epgProgrammeTitle(row),
+                        row.desc?.[0]?.value || null,
+                        row.category?.[0]?.value || null,
+                        row.icon?.[0]?.src || null,
+                        row.rating?.[0]?.value || null,
+                        row.episodeNum?.[0]?.value || null
+                    );
+                }
+                (full ? batch : single).run(args);
             }
         });
     }
@@ -121,7 +217,7 @@ export class EpgImportStaging {
         return (
             this.db
                 .prepare<[], number>(
-                    'SELECT COUNT(*) FROM temp.epg_import_programmes'
+                    'SELECT MAX(sequence) FROM temp.epg_import_programmes'
                 )
                 .pluck()
                 .get() ?? 0
@@ -134,37 +230,56 @@ export class EpgImportStaging {
     ): void {
         this.assertPending();
         this.assertNotCancelled(cancelHooks);
+        const total = this.countProgrammes();
+        prepareEpgCoverage(this.db, () => this.assertNotCancelled(cancelHooks));
         this.preparePublication?.();
-        this.db.exec(PREPARE_EPG_COVERAGE);
         this.assertNotCancelled(cancelHooks);
+        let reported = 0;
+        const checkpoint = (done: number) => {
+            // A wholly unchanged source skips the INSERT and its SQL callbacks.
+            while (reported + 10_000 <= done) {
+                reported += 10_000;
+                onCommitProgress?.(reported);
+            }
+            this.assertNotCancelled(cancelHooks);
+            return 1;
+        };
         const publish = this.db.transaction(() => {
             let clear = true;
-            this.readBatches<ParsedChannel>(
-                'epg_import_channels',
-                100,
-                (rows) => {
-                    this.assertNotCancelled(cancelHooks);
-                    this.applyChannels(rows, clear);
-                    clear = false;
-                }
-            );
+            this.readChannels((rows) => {
+                this.assertNotCancelled(cancelHooks);
+                this.applyChannels(rows, clear);
+                clear = false;
+            });
             this.assertNotCancelled(cancelHooks);
-            this.replaceCoveredProgrammes();
-            let committedPrograms = 0;
-            let nextReportAt = 10_000;
-            this.readBatches<ParsedProgram>(
-                'epg_import_programmes',
-                1000,
-                (rows) => {
-                    this.assertNotCancelled(cancelHooks);
-                    this.applyProgrammes(rows);
-                    committedPrograms += rows.length;
-                    if (onCommitProgress && committedPrograms >= nextReportAt) {
-                        onCommitProgress(committedPrograms);
-                        nextReportAt = committedPrograms + 10_000;
-                    }
-                }
+            const bulk = canStreamPublication(this.db, total);
+            if (bulk)
+                this.db.function(
+                    'epg_import_checkpoint',
+                    { directOnly: true },
+                    checkpoint
+                );
+            // The staging key is dense. Poll before processing each next thousand
+            // while SQLite streams the entire source through one statement.
+            this.replaceCoveredProgrammes(
+                total,
+                bulk
+                    ? `AND CASE WHEN sequence > 1 AND sequence % 1000 = 1
+                        THEN epg_import_checkpoint(sequence - 1) ELSE 1 END`
+                    : ''
             );
+            const indexes = deferEmptyGuideIndexes(this.db, total);
+            const step = bulk ? total : 1000;
+            for (let first = 1; first <= total; first += step) {
+                this.assertNotCancelled(cancelHooks);
+                const last = Math.min(first + step - 1, total);
+                this.applyProgrammes(first, last);
+                checkpoint(last);
+            }
+            for (const ddl of indexes) {
+                this.assertNotCancelled(cancelHooks);
+                this.db.exec(ddl);
+            }
             if (cancelHooks?.onBeforeCommit && !cancelHooks.onBeforeCommit()) {
                 throw new EpgImportCancelledError();
             }
@@ -183,20 +298,16 @@ export class EpgImportStaging {
         }
     }
 
-    private readBatches<T>(
-        table: StagingTable,
-        limit: number,
-        apply: (rows: T[]) => void
-    ): void {
+    private readChannels(apply: (rows: ParsedChannel[]) => void): void {
         const select = this.db.prepare(`
-            SELECT sequence, payload FROM ${table}
-            WHERE sequence > ? ORDER BY sequence LIMIT ?
+            SELECT sequence, payload FROM epg_import_channels
+            WHERE sequence > ? ORDER BY sequence LIMIT 100
         `);
         let sequence = 0;
         for (;;) {
-            const rows = select.all(sequence, limit) as StagedRow[];
+            const rows = select.all(sequence) as StagedRow[];
             if (rows.length === 0) return;
-            apply(rows.map((row) => JSON.parse(row.payload) as T));
+            apply(rows.map((row) => JSON.parse(row.payload) as ParsedChannel));
             sequence = rows[rows.length - 1].sequence;
         }
     }

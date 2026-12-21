@@ -26,6 +26,7 @@ jest.mock('./worker-runtime-paths', () => ({
 }));
 jest.mock('./epg-database', () => ({
     EpgDatabase: jest.fn().mockImplementation(() => ({
+        revalidation: jest.fn(),
         createImport: () => ({
             insertChannels,
             insertPrograms,
