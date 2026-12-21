@@ -33,7 +33,7 @@ function memoryUse() {
 }
 
 /** Both logs are oldest first; merging keeps equal times in their order. */
-export function newestFirst(a: TvLogEntry[], b: TvLogEntry[]) {
+function newestFirst(a: TvLogEntry[], b: TvLogEntry[]) {
     const merged: TvLogEntry[] = [];
     let i = 0;
     let j = 0;

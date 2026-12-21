@@ -2,9 +2,11 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    inject,
     input,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
+import { LiveLayoutSidebarStateService } from '@iptvnator/portal/shared/util';
 import { ChannelListSkeletonComponent } from '../channel-list-container/channel-list-skeleton/channel-list-skeleton.component';
 
 /**
@@ -26,6 +28,13 @@ export class ChannelListLoadingStateComponent {
     readonly showHeader = input(true);
 
     readonly isGroupsView = computed(() => this.view() === 'groups');
+    private readonly groupsFolded = inject(
+        LiveLayoutSidebarStateService
+    ).areCategoriesHiddenFor('m3u');
+    /** The groups view folds its rail only where it has a header. */
+    readonly groupsRailHidden = computed(
+        () => this.showHeader() && this.groupsFolded()
+    );
     /** Only the "All channels" header carries the sort and hide actions. */
     readonly hasHeaderActions = computed(() => this.view() === 'all');
     readonly headerActionSlots = [0, 1] as const;

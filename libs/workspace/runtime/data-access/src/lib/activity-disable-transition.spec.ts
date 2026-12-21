@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
 import { PwaXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import { activityDataSourceFactory } from './activity-sync.providers';
-import { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
 import type {

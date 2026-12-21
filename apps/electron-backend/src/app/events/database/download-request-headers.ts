@@ -5,7 +5,7 @@ import type { DownloadsDatabase } from './download-task';
 
 const STORED_HEADER_ALLOWLIST = ['User-Agent', 'Origin', 'Referer'] as const;
 
-export function parseStoredHeaders(
+function parseStoredHeaders(
     value: string | null | undefined
 ): Record<string, string> | undefined {
     if (!value) {

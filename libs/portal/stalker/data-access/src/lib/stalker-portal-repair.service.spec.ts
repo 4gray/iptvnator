@@ -51,6 +51,7 @@ describe('StalkerPortalRepairService', () => {
     let clearCachedToken: jest.Mock;
     let refreshActiveWatchdogPlaylist: jest.Mock;
     let beginPortalRepairDiscovery: jest.Mock;
+    let includePortalRepairEndpoint: jest.Mock;
     let completePortalRepairDiscovery: jest.Mock;
 
     beforeEach(() => {
@@ -97,11 +98,12 @@ describe('StalkerPortalRepairService', () => {
         adoptDiscoveredSimplePortal = jest.fn();
         clearCachedToken = jest.fn();
         refreshActiveWatchdogPlaylist = jest.fn();
-        beginPortalRepairDiscovery = jest.fn((playlistId: string) => ({
-            playlistId,
+        beginPortalRepairDiscovery = jest.fn((playlist: PlaylistMeta) => ({
+            playlistId: playlist._id,
             owner: Symbol('portal-repair'),
             drained: Promise.resolve(),
         }));
+        includePortalRepairEndpoint = jest.fn(() => Promise.resolve());
         completePortalRepairDiscovery = jest.fn();
 
         TestBed.configureTestingModule({
@@ -126,6 +128,7 @@ describe('StalkerPortalRepairService', () => {
                         clearCachedToken,
                         refreshActiveWatchdogPlaylist,
                         beginPortalRepairDiscovery,
+                        includePortalRepairEndpoint,
                         completePortalRepairDiscovery,
                     },
                 },
@@ -460,6 +463,36 @@ describe('StalkerPortalRepairService', () => {
             );
         });
 
+        it('extends the repair fence to every discovered endpoint candidate', async () => {
+            const wrongEndpoint = {
+                ...MISCLASSIFIED,
+                portalUrl: 'http://ministra.example/portal.php',
+            } as PlaylistMeta;
+            persistedRow = wrongEndpoint as Playlist;
+            discover.mockImplementation(
+                async (_url, _mac, _identity, options) => {
+                    await options.onEndpointCandidate(
+                        'http://ministra.example/server/load.php'
+                    );
+                    return {
+                        status: 'resolved',
+                        portalUrl: 'http://ministra.example/server/load.php',
+                        isFullStalkerPortal: true,
+                        token: 'TOKEN2',
+                    };
+                }
+            );
+
+            await service.repairPortal(wrongEndpoint);
+
+            expect(includePortalRepairEndpoint).toHaveBeenCalledWith(
+                expect.objectContaining({ playlistId: wrongEndpoint._id }),
+                expect.objectContaining({
+                    portalUrl: 'http://ministra.example/server/load.php',
+                })
+            );
+        });
+
         it('changes nothing when probing confirms the stored configuration', async () => {
             discover.mockResolvedValue({
                 status: 'resolved',
@@ -520,7 +553,7 @@ describe('StalkerPortalRepairService', () => {
 
             expect(repairSettled).toBe(false);
             expect(beginPortalRepairDiscovery).toHaveBeenCalledWith(
-                MISCLASSIFIED._id
+                MISCLASSIFIED
             );
             expect(completePortalRepairDiscovery).not.toHaveBeenCalled();
 
@@ -609,7 +642,9 @@ describe('StalkerPortalRepairService', () => {
                 expect.any(String),
                 expect.any(String),
                 expect.any(Object),
-                { credentials: { username: 'user', password: 'secret' } }
+                expect.objectContaining({
+                    credentials: { username: 'user', password: 'secret' },
+                })
             );
         });
 

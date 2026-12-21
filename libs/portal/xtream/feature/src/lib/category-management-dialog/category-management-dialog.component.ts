@@ -26,7 +26,7 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     CategoryEditorComponent,
     CategoryEditorRow,
-} from '@iptvnator/portal/shared/ui';
+} from '@iptvnator/ui/components';
 
 export interface CategoryManagementDialogData {
     playlistId: string;

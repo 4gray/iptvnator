@@ -39,9 +39,9 @@ const SYNTHETIC_ACCOUNT = { username: 'marketing', password: 'marketing' };
 // ring on `:focus-visible`, and a component with an indicator of its own
 // keeps it. Every Tab stop below must show exactly one ring, on itself or on
 // the ancestor or sibling that draws it for it (a content card, a checkbox,
-// a select's form-field outline), in both themes, at 3:1 against what it
-// sits on where that is a flat colour, and not cut by an ancestor's
-// `overflow: hidden`. A mouse click leaves no ring.
+// a select's form-field outline, a compact field's box), in both themes, at
+// 3:1 against what it sits on where that is a flat colour, and not cut by an
+// ancestor's `overflow: hidden`. A mouse click leaves no ring.
 // ---------------------------------------------------------------------------
 
 type Ring = {
@@ -249,6 +249,11 @@ async function installProbe(page: Page): Promise<void> {
                     .closest('.mat-mdc-form-field')
                     ?.querySelector('.mdc-notched-outline__leading');
                 if (fieldOutline) candidates.push(fieldOutline);
+                // A compact field (`app-field`) rings its box, which sits
+                // further up than a select's own form field.
+                const fieldBox = el.closest('.app-field__box');
+                if (fieldBox && !candidates.includes(fieldBox))
+                    candidates.push(fieldBox);
                 // Geometry is read while focused: moving on may scroll.
                 pending = {
                     candidates,
@@ -648,18 +653,18 @@ test.describe('Keyboard focus ring', () => {
                 report['sources list (dark)'].map((stop) => stop.label)
             ).toContain('Source actions');
 
-            // The live EPG list: its rows are Tab stops (`role="button"`)
-            // with their own inset ring, then the row's info button.
+            // The live EPG list: each row's main button is a Tab stop whose
+            // inset ring the row draws, then the row's info button.
             const guide = await openLiveEpgList(page, request);
             await walk(
                 'epg list',
                 guide,
-                guide.locator('app-epg-list-view-row').first(),
+                guide.locator('app-epg-list-view-row .main').first(),
                 4
             );
             expect(
                 report['epg list (dark)'].map((stop) => stop.element)
-            ).toContainEqual(expect.stringMatching(/^app-epg-list-view-row\b/));
+            ).toContainEqual(expect.stringMatching(/^button\.main$/));
 
             // Settings: the section navigation, then the first page's
             // controls (selects, switches, the theme switcher).

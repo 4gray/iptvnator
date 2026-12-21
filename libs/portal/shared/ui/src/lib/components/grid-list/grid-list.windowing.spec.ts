@@ -67,13 +67,17 @@ const movies = (count: number) =>
         name: `Movie ${index}`,
     }));
 
+/** The visible title: cards carry no aria-label, their content names them. */
+const cardName = (card: Element): string | undefined =>
+    card.querySelector('.title')?.textContent?.trim();
+
 describe('GridListComponent row windowing', () => {
     let fixture: ComponentFixture<GridListComponent>;
     let host: HTMLElement;
 
     const cards = () =>
         Array.from(host.querySelectorAll<HTMLElement>('mat-card'));
-    const labels = () => cards().map((card) => card.getAttribute('aria-label'));
+    const labels = () => cards().map(cardName);
     const grid = () =>
         host.querySelector<HTMLElement>('.grid-list__grid') as HTMLElement;
     const render = async () => {
@@ -193,7 +197,7 @@ describe('GridListComponent row windowing', () => {
         await create(movies(200));
         await scrollTo(GRID_OFFSET + 20 * PITCH);
         const focused = cards().find(
-            (card) => card.getAttribute('aria-label') === 'Movie 84'
+            (card) => cardName(card) === 'Movie 84'
         ) as HTMLElement;
         focused.focus();
 
@@ -201,7 +205,7 @@ describe('GridListComponent row windowing', () => {
 
         expect(labels()[0]).toBe(`Movie ${18 * COLUMNS}`);
         expect(cards()).toContain(focused);
-        expect(focused.getAttribute('aria-label')).toBe('Movie 84');
+        expect(cardName(focused)).toBe('Movie 84');
         expect(document.activeElement).toBe(focused);
     });
 
@@ -209,7 +213,7 @@ describe('GridListComponent row windowing', () => {
         await create(movies(200));
         await scrollTo(GRID_OFFSET + 20 * PITCH);
         const focused = cards().find(
-            (card) => card.getAttribute('aria-label') === 'Movie 92'
+            (card) => cardName(card) === 'Movie 92'
         ) as HTMLElement;
 
         // A held key scrolled 4 rows; the scroll event waits for a frame.
@@ -247,9 +251,7 @@ describe('GridListComponent row windowing', () => {
             GRID_OFFSET + 40 * PITCH
         );
 
-        const card = cards().find(
-            (item) => item.getAttribute('aria-label') === 'Movie 160'
-        );
+        const card = cards().find((item) => cardName(item) === 'Movie 160');
         expect(card).toBeDefined();
         card?.focus({ preventScroll: true });
         expect(document.activeElement).toBe(card);

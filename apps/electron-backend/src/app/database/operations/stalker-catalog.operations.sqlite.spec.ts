@@ -1,0 +1,216 @@
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import {
+    STALKER_CATALOG_ITEMS_TABLE_SQL,
+    STALKER_CATALOG_STATE_TABLE_SQL,
+} from '@iptvnator/shared/database';
+import * as schema from '@iptvnator/shared/database/schema';
+import type { StalkerCatalogPageWrite } from '@iptvnator/shared/interfaces';
+import type { AppDatabase } from '../database.types';
+import {
+    clearStalkerCatalog,
+    getStalkerCatalogState,
+    saveStalkerCatalogPage,
+} from './stalker-catalog.operations';
+
+const item = (id: string, title = `Title ${id}`) => ({
+    providerId: id,
+    title,
+    categoryId: '7',
+    added: '2026-01-01 00:00:00',
+    payload: { id, name: title },
+});
+
+const page = (
+    overrides: Partial<StalkerCatalogPageWrite> = {}
+): StalkerCatalogPageWrite => ({
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 4,
+    items: [item('1'), item('2')],
+    ...overrides,
+});
+
+describe('Stalker catalog copy against SQLite', () => {
+    let sqlite: Database.Database;
+    let db: AppDatabase;
+
+    beforeEach(() => {
+        sqlite = new Database(':memory:');
+        sqlite.pragma('foreign_keys = ON');
+        sqlite.exec(`
+            CREATE TABLE playlists (id TEXT PRIMARY KEY);
+            INSERT INTO playlists (id) VALUES ('portal'), ('other');
+        `);
+        sqlite.exec(STALKER_CATALOG_ITEMS_TABLE_SQL);
+        sqlite.exec(STALKER_CATALOG_STATE_TABLE_SQL);
+        db = drizzle(sqlite, { schema });
+    });
+
+    afterEach(() => sqlite.close());
+
+    it('reports no state for a source without a local copy', async () => {
+        expect(await getStalkerCatalogState(db, 'portal')).toEqual([]);
+        expect(await getStalkerCatalogState(db, '')).toEqual([]);
+    });
+
+    it('stores a page with the position reached after it', async () => {
+        await saveStalkerCatalogPage(db, 'portal', page());
+
+        expect(await getStalkerCatalogState(db, 'portal')).toEqual([
+            {
+                type: 'vod',
+                status: 'running',
+                run: 1,
+                nextPage: 2,
+                total: 4,
+                loaded: 2,
+                stored: 2,
+                completedAt: null,
+            },
+        ]);
+        expect(await getStalkerCatalogState(db, 'other')).toEqual([]);
+    });
+
+    it('updates a title the portal serves again instead of duplicating it', async () => {
+        await saveStalkerCatalogPage(db, 'portal', page());
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ nextPage: 3, items: [item('2', 'Renamed'), item('3')] })
+        );
+
+        const rows = sqlite
+            .prepare(
+                'SELECT provider_id, title, payload FROM stalker_catalog_items ORDER BY provider_id'
+            )
+            .all() as { provider_id: string; title: string; payload: string }[];
+        expect(rows.map((row) => row.provider_id)).toEqual(['1', '2', '3']);
+        expect(rows[1].title).toBe('Renamed');
+        expect(JSON.parse(rows[1].payload)).toEqual({
+            id: '2',
+            name: 'Renamed',
+        });
+    });
+
+    it('drops titles a finished pass did not see', async () => {
+        await saveStalkerCatalogPage(db, 'portal', page());
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ run: 2, nextPage: 2, items: [item('2')] })
+        );
+        // The pass is still running: nothing may be removed yet.
+        expect((await getStalkerCatalogState(db, 'portal'))[0]).toMatchObject({
+            loaded: 1,
+            stored: 2,
+        });
+
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ run: 2, status: 'complete', nextPage: 1, items: [] })
+        );
+
+        const [state] = await getStalkerCatalogState(db, 'portal');
+        expect(state).toMatchObject({
+            status: 'complete',
+            run: 2,
+            loaded: 1,
+            stored: 1,
+        });
+        expect(state.completedAt).not.toBeNull();
+    });
+
+    it('keeps the last known total and completion time on a bare status write', async () => {
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ status: 'complete', items: [item('1')] })
+        );
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ status: 'queued', total: null, items: [] })
+        );
+
+        const [state] = await getStalkerCatalogState(db, 'portal');
+        expect(state.status).toBe('queued');
+        expect(state.total).toBe(4);
+        expect(state.completedAt).not.toBeNull();
+    });
+
+    it('keeps movies and series apart and orders them', async () => {
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({ type: 'series', items: [item('1')] })
+        );
+        await saveStalkerCatalogPage(db, 'portal', page());
+
+        const states = await getStalkerCatalogState(db, 'portal');
+        expect(states.map((state) => [state.type, state.loaded])).toEqual([
+            ['vod', 2],
+            ['series', 1],
+        ]);
+    });
+
+    it('rejects a malformed write and skips rows without an id', async () => {
+        expect(
+            await saveStalkerCatalogPage(
+                db,
+                'portal',
+                page({ type: 'itv' as never })
+            )
+        ).toEqual({ success: false });
+        expect(
+            await saveStalkerCatalogPage(
+                db,
+                'portal',
+                page({ status: 'nope' as never })
+            )
+        ).toEqual({ success: false });
+        expect(await saveStalkerCatalogPage(db, '', page())).toEqual({
+            success: false,
+        });
+
+        await saveStalkerCatalogPage(
+            db,
+            'portal',
+            page({
+                run: 0,
+                nextPage: -3,
+                total: -1,
+                items: [item(''), item('9')],
+            })
+        );
+        expect(await getStalkerCatalogState(db, 'portal')).toEqual([
+            expect.objectContaining({
+                run: 1,
+                nextPage: 1,
+                total: null,
+                loaded: 1,
+            }),
+        ]);
+    });
+
+    it('clears one source and follows a deleted playlist', async () => {
+        await saveStalkerCatalogPage(db, 'portal', page());
+        await saveStalkerCatalogPage(db, 'other', page());
+
+        expect(await clearStalkerCatalog(db, '')).toEqual({ success: false });
+        await clearStalkerCatalog(db, 'portal');
+        expect(await getStalkerCatalogState(db, 'portal')).toEqual([]);
+        expect((await getStalkerCatalogState(db, 'other'))[0].loaded).toBe(2);
+
+        sqlite.exec(`DELETE FROM playlists WHERE id = 'other'`);
+        expect(
+            sqlite
+                .prepare('SELECT COUNT(*) AS n FROM stalker_catalog_items')
+                .get()
+        ).toEqual({ n: 0 });
+        expect(await getStalkerCatalogState(db, 'other')).toEqual([]);
+    });
+});

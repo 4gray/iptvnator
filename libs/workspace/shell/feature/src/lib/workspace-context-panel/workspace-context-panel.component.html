@@ -1,147 +1,28 @@
 <div class="context-column">
-    <header class="context-header">
-        <div class="context-header__top">
-            <h2>{{ title() | translate }}</h2>
-            <div class="context-header__actions">
-                <!-- Rendered disabled while the categories load, so the
-                     row has its final width before they arrive. -->
-                @if (showCategoryListActions()) {
-                    <button
-                        #firstHeaderAction
-                        type="button"
-                        mat-icon-button
-                        class="context-header__action"
-                        [disabled]="!canSearchCategories()"
-                        [class.context-header__action--active]="isSearchOpen()"
-                        (click)="toggleCategorySearch()"
-                        [matTooltip]="'WORKSPACE.CONTEXT.SEARCH' | translate"
-                        [attr.aria-label]="
-                            'WORKSPACE.CONTEXT.SEARCH' | translate
-                        "
-                    >
-                        <mat-icon>search</mat-icon>
-                    </button>
-                }
-                @if (showCategoryListActions()) {
-                    <button
-                        type="button"
-                        mat-icon-button
-                        class="context-header__action"
-                        [disabled]="!canSearchCategories()"
-                        [class.context-header__action--active]="
-                            categorySortMode() !== 'server'
-                        "
-                        [matMenuTriggerFor]="categorySortMenu"
-                        [matTooltip]="
-                            ('WORKSPACE.SORT_LABEL' | translate) +
-                            (categorySortLabelKey() | translate)
-                        "
-                        [attr.aria-label]="
-                            'WORKSPACE.CATEGORY_SORT_ARIA' | translate
-                        "
-                    >
-                        <mat-icon>{{ categorySortIcon() }}</mat-icon>
-                    </button>
-                    <mat-menu #categorySortMenu="matMenu">
-                        @for (
-                            option of categorySortOptions;
-                            track option.mode
-                        ) {
-                            <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    categorySortMode() === option.mode
-                                "
-                                (click)="setCategorySortMode(option.mode)"
-                            >
-                                <mat-icon appMenuItemRadioCheck>check</mat-icon>
-                                <mat-icon>{{ option.icon }}</mat-icon>
-                                <span>{{
-                                    option.translationKey | translate
-                                }}</span>
-                            </button>
-                        }
-                    </mat-menu>
-                }
-                @if (isXtreamCategories() || isStalkerCategories()) {
-                    <button
-                        type="button"
-                        mat-icon-button
-                        class="context-header__action"
-                        data-test-id="context-manage-categories"
-                        (click)="
-                            isStalkerCategories()
-                                ? openManageStalkerCategories()
-                                : openManageCategories()
-                        "
-                        [disabled]="
-                            !canManageXtreamCategories() &&
-                            !canManageStalkerCategories()
-                        "
-                        [matTooltip]="
-                            'WORKSPACE.CONTEXT.MANAGE_CATEGORIES' | translate
-                        "
-                        [attr.aria-label]="
-                            'WORKSPACE.CONTEXT.MANAGE_CATEGORIES' | translate
-                        "
-                    >
-                        <mat-icon>tune</mat-icon>
-                    </button>
-                }
-                @if (canHideCategories()) {
-                    <button
-                        #hideCategoriesButton
-                        type="button"
-                        mat-icon-button
-                        class="context-header__action"
-                        data-test-id="context-hide-categories"
-                        (click)="hideCategories()"
-                        [matTooltip]="'LAYOUT.HIDE_CATEGORIES' | translate"
-                        [attr.aria-label]="'LAYOUT.HIDE_CATEGORIES' | translate"
-                    >
-                        <mat-icon>chevron_left</mat-icon>
-                    </button>
-                }
-            </div>
-        </div>
-        <!-- @if (subtitle(); as text) {
-            <span class="context-header__badge">{{ text }}</span>
-        } -->
-    </header>
-
-    @if (isSearchOpen()) {
-        <label class="context-search">
-            <mat-icon class="context-search__icon">search</mat-icon>
-            <input
-                #searchInput
-                type="search"
-                spellcheck="false"
-                [value]="categorySearchTerm()"
-                (input)="onSearchInput($event)"
-                [placeholder]="
-                    'WORKSPACE.CONTEXT.SEARCH_CATEGORIES' | translate
-                "
-                [attr.aria-label]="
-                    'WORKSPACE.CONTEXT.SEARCH_CATEGORIES' | translate
-                "
-            />
-            @if (categorySearchTerm()) {
-                <button
-                    type="button"
-                    mat-icon-button
-                    class="context-search__clear"
-                    [attr.aria-label]="
-                        'EMBEDDED_MPV.PLAYER.CLEAR_SEARCH' | translate
-                    "
-                    (click)="clearCategorySearch()"
-                >
-                    <mat-icon>close</mat-icon>
-                </button>
-            }
-        </label>
-    } @else {
-        <div class="context-divider"></div>
-    }
+    <app-category-rail-header
+        #railHeader
+        [heading]="title()"
+        [showSearch]="showCategoryListActions()"
+        [showSort]="showCategoryListActions()"
+        [actionsDisabled]="!canSearchCategories()"
+        [(searchOpen)]="isSearchOpen"
+        [(searchTerm)]="categorySearchTerm"
+        [sortMode]="categorySortMode()"
+        (sortModeChange)="setCategorySortMode($event)"
+        [showManage]="isXtreamCategories() || isStalkerCategories()"
+        [manageDisabled]="
+            !canManageXtreamCategories() && !canManageStalkerCategories()
+        "
+        manageTestId="context-manage-categories"
+        (manageRequested)="
+            isStalkerCategories()
+                ? openManageStalkerCategories()
+                : openManageCategories()
+        "
+        [showHide]="canHideCategories()"
+        hideTestId="context-hide-categories"
+        (hideRequested)="hideCategories()"
+    />
 
     @if (isXtreamCategories()) {
         @if (isXtreamCategoryLoading()) {
@@ -191,6 +72,7 @@
             <app-state-view
                 variant="error"
                 size="panel"
+                [headingLevel]="3"
                 [heading]="
                     'WORKSPACE.CONTEXT.LOAD_CATEGORIES_ERROR' | translate
                 "

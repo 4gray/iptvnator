@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test';
+import { addSource, nav, start } from './helpers';
+import { playLive } from './live-media';
+
+test('TV player puts both times on the seek bar and drops decorative captions', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await nav(page, 'Movies');
+    await page.locator('.poster-card').first().click();
+    await page.locator('[data-focus="detail-play"]').click();
+    const controls = page.locator('.player-controls');
+    await expect(page.locator('[data-focus="player-toggle"]')).toBeFocused();
+    await expect(controls).not.toContainText('NOW WATCHING');
+    await expect(controls).not.toContainText('IPTVNATOR TV');
+    await expect(controls.locator('.player-top > span')).toHaveCount(0);
+    await expect(controls.locator('.actions > span')).toHaveCount(0);
+
+    const seek = controls.locator('.seek');
+    const slider = seek.getByRole('slider', { name: 'Playback position' });
+    const times = seek.locator('.seek-time');
+    await expect(times).toHaveCount(2);
+    await expect(times.first()).toHaveText(/^\d+:\d\d$/);
+    await expect(times.last()).toHaveText(/^\d+:\d\d$/);
+    const [left, bar, right] = await Promise.all([
+        times.first().boundingBox(),
+        slider.boundingBox(),
+        times.last().boundingBox(),
+    ]);
+    expect(left!.x + left!.width).toBeLessThanOrEqual(bar!.x);
+    expect(bar!.x + bar!.width).toBeLessThanOrEqual(right!.x);
+    // One row: the bar's centre falls inside the height of both times.
+    const middle = bar!.y + bar!.height / 2;
+    for (const box of [left!, right!]) {
+        expect(box.y).toBeLessThan(middle);
+        expect(box.y + box.height).toBeGreaterThan(middle);
+    }
+    // The caption stays for screen readers only.
+    const caption = await seek.locator('.filter-label').boundingBox();
+    expect(caption!.width).toBeLessThanOrEqual(1);
+});
+
+test('TV live player marks the stream as live without a decorative caption', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    await playLive(page);
+    const controls = page.locator('.player-controls');
+    await expect(controls.locator('.player-live')).toHaveText('LIVE');
+    await expect(controls).not.toContainText('LIVE TELEVISION');
+    await expect(controls.locator('.player-top > span')).toHaveCount(0);
+    await expect(controls.locator('.seek')).toHaveCount(0);
+});

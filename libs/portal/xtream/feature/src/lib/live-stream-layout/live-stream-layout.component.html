@@ -1,6 +1,27 @@
 @let isEmbeddedPlayer = usesEmbeddedPlayer();
 @let streamUrl = activeStreamUrl();
 @let showRestoreHandle = isSidebarCollapsed() && !guide.isOpen();
+@let showPlayerPane =
+    streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available());
+@let categoryTitle =
+    selectedCategoryInfo()?.name?.trim() ||
+    ((selectedCategoryInfo() ? 'HOME.PLAYLISTS.CHANNELS' : 'PORTALS.ALL_ITEMS')
+        | translate);
+<!-- The channels header or the all-items header shows the page's h1. -->
+@let showsTitle =
+    showLiveChannelSidebar()
+        ? !isSidebarCollapsed() &&
+          !guide.isOpen() &&
+          !livePanels.canOpenCategoriesPopover()
+        : !showPlayerPane && !isSelectedTypeContentLoading();
+
+@if (!showsTitle) {
+    <!-- The title is folded into the category dropdown, its panel is hidden,
+         or the list is still loading. -->
+    <h1 class="visually-hidden">
+        {{ guide.isOpen() ? ('EPG.GUIDE.TITLE' | translate) : categoryTitle }}
+    </h1>
+}
 
 @if (showLiveChannelSidebar()) {
     <div
@@ -42,17 +63,18 @@
                     (click)="livePanels.openCategoriesPopover(categoryDropdown)"
                 >
                     <span class="category-title">
-                        {{
-                            selectedCategoryInfo()?.name ??
-                                ((selectedCategoryInfo()
-                                    ? 'HOME.PLAYLISTS.CHANNELS'
-                                    : 'PORTALS.ALL_ITEMS'
-                                ) | translate)
-                        }}
+                        {{ categoryTitle }}
                     </span>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
-                            sidebarItemCount()
+                            listedCountDiffers()
+                                ? ('CHANNELS.COUNT_OF_TOTAL'
+                                  | translate
+                                      : {
+                                            shown: listedChannelCount(),
+                                            total: sidebarItemCount(),
+                                        })
+                                : sidebarItemCount()
                         }}</span>
                     }
                     <mat-icon class="category-dropdown__caret"
@@ -61,18 +83,19 @@
                 </button>
             } @else {
                 <div class="category-heading">
-                    <h2 class="category-title">
-                        {{
-                            selectedCategoryInfo()?.name ??
-                                ((selectedCategoryInfo()
-                                    ? 'HOME.PLAYLISTS.CHANNELS'
-                                    : 'PORTALS.ALL_ITEMS'
-                                ) | translate)
-                        }}
-                    </h2>
+                    <h1 class="category-title">
+                        {{ categoryTitle }}
+                    </h1>
                     @if (sidebarItemCount()) {
                         <span class="category-count">{{
-                            sidebarItemCount()
+                            listedCountDiffers()
+                                ? ('CHANNELS.COUNT_OF_TOTAL'
+                                  | translate
+                                      : {
+                                            shown: listedChannelCount(),
+                                            total: sidebarItemCount(),
+                                        })
+                                : sidebarItemCount()
                         }}</span>
                     }
                 </div>
@@ -141,6 +164,9 @@
             [revealRequest]="channelNavigation.revealRequest()"
             [sortMode]="liveChannelSortMode()"
             [searchTermInput]="workspaceSearchTerm()"
+            [searchClearable]="true"
+            (clearSearchRequested)="clearSearch()"
+            (visibleCountChange)="listedChannelCount.set($event)"
             (playClicked)="playLive($event)"
             (playbackRequested)="playLive($event, true)"
         />
@@ -164,9 +190,7 @@
             <mat-icon>chevron_right</mat-icon>
         </button>
     }
-    @if (
-        streamUrl || (!isEmbeddedPlayer && guide.isOpen() && guide.available())
-    ) {
+    @if (showPlayerPane) {
         @if (isEmbeddedPlayer) {
             <div
                 class="video-player"
@@ -208,9 +232,9 @@
             <div
                 class="epg"
                 [class.epg--inline]="isEmbeddedPlayer"
-                [class.epg--list]="epgViewMode() === 'list'"
+                [class.epg--list]="epgPanel.viewMode() === 'list'"
                 [class.epg-collapsed]="
-                    isEmbeddedPlayer && isLiveEpgPanelCollapsed()
+                    isEmbeddedPlayer && epgPanel.isCollapsed()
                 "
             >
                 <ng-container *ngTemplateOutlet="epgPanelContent" />
@@ -257,9 +281,9 @@
                     "
                 >
                     <div class="category-meta">
-                        <h2 class="category-title">
+                        <h1 class="category-title">
                             {{ 'PORTALS.ALL_ITEMS' | translate }}
-                        </h2>
+                        </h1>
                         <div class="category-subtitle">
                             {{
                                 (liveRootItemCount() === 1
@@ -288,67 +312,45 @@
         }
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="livePanels.toggleSidebar()" />
+    } @else if (searchMatchedNothing()) {
+        <!-- Nothing to select: the list explains the empty search and holds
+             the way out, so this pane does not ask for a channel. -->
     } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+        <app-standby-panel
+            [heading]="'CHANNELS.SELECT_CHANNEL_TITLE' | translate"
+            [description]="'CHANNELS.SELECT_CHANNEL_HINT' | translate"
         />
     }
 </div>
 
 <ng-template #epgPanelContent>
     <div class="epg-content">
-        @if (epgViewMode() === 'list') {
-            <app-epg-list-view
-                [guideAvailable]="guide.available()"
-                (openGuide)="guide.open()"
-                [programs]="controlledEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="activePlayback()?.title ?? ''"
-                [channelLogo]="activePlayback()?.thumbnail ?? ''"
-                [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
-                [archiveContextKey]="archiveContextKey()"
-                [archiveDownloadAvailable]="archiveDownloadsAvailable()"
-                [archivePlaybackAvailable]="archivePlaybackAvailable()"
-                [archiveDays]="controlledArchiveDays()"
-                [activeProgram]="activeCatchupProgram()"
-                [isLivePlayback]="!showReturnToLive()"
-                [loading]="isLoadingEpg()"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="usesEmbeddedPlayer() && isLiveEpgPanelCollapsed()"
-                [summary]="liveEpgPanelSummary()"
-                [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                (programActivated)="onProgramActivated($event)"
-                (returnToLive)="returnToLivePlayback()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        } @else {
-            <app-epg-timeline
-                [guideAvailable]="guide.available()"
-                (openGuide)="guide.open()"
-                [programs]="controlledEpgPrograms()"
-                [offsetMinutes]="epgOffsetMinutes()"
-                [channelName]="activePlayback()?.title ?? ''"
-                [channelLogo]="activePlayback()?.thumbnail ?? ''"
-                [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
-                [archiveContextKey]="archiveContextKey()"
-                [archiveDownloadAvailable]="archiveDownloadsAvailable()"
-                [archivePlaybackAvailable]="archivePlaybackAvailable()"
-                [archiveDays]="controlledArchiveDays()"
-                [activeProgram]="activeCatchupProgram()"
-                [isLivePlayback]="!showReturnToLive()"
-                [loading]="isLoadingEpg()"
-                [selectedDate]="selectedLiveEpgDate()"
-                [collapsed]="usesEmbeddedPlayer() && isLiveEpgPanelCollapsed()"
-                [summary]="liveEpgPanelSummary()"
-                [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
-                (programActivated)="onProgramActivated($event)"
-                (returnToLive)="returnToLivePlayback()"
-                (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
-                (collapsedChange)="onLiveEpgPanelCollapsedChange($event)"
-            />
-        }
+        <app-live-epg-panel
+            [viewMode]="epgPanel.viewMode()"
+            [guideAvailable]="guide.available()"
+            (openGuide)="guide.open()"
+            [programs]="controlledEpgPrograms()"
+            [offsetMinutes]="epgOffsetMinutes()"
+            [channelName]="activePlayback()?.title ?? ''"
+            [channelLogo]="activePlayback()?.thumbnail ?? ''"
+            [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
+            [archiveContextKey]="archiveContextKey()"
+            [archiveDownloadAvailable]="archiveDownloadsAvailable()"
+            [archivePlaybackAvailable]="archivePlaybackAvailable()"
+            [archiveNoticeKey]="archiveNoticeKey()"
+            [archiveDays]="controlledArchiveDays()"
+            [activeProgram]="activeCatchupProgram()"
+            [isLivePlayback]="!showReturnToLive()"
+            [loading]="isLoadingEpg()"
+            [selectedDate]="epgPanel.selectedDate()"
+            [collapsed]="usesEmbeddedPlayer() && epgPanel.isCollapsed()"
+            [summary]="liveEpgPanelSummary()"
+            [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+            (programActivated)="onProgramActivated($event)"
+            (returnToLive)="returnToLivePlayback()"
+            (selectedDateChange)="epgPanel.selectDate($event)"
+            (collapsedChange)="epgPanel.setCollapsed($event)"
+        />
     </div>
 </ng-template>
 

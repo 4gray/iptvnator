@@ -1,9 +1,9 @@
 import {
     TmdbEnrichmentService,
-    extractYear,
     loadTmdbMergers,
     type TmdbMatchIdentity,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { extractYear } from '@iptvnator/shared/interfaces';
 import {
     stalkerVodMediaType,
     StalkerVodInfo,

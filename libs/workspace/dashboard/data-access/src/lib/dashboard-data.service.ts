@@ -4,7 +4,10 @@ import {
     FavoriteChannelMembershipEvents,
 } from '@iptvnator/services/favorites-events';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
-import { UnifiedRecentDataService } from '@iptvnator/portal/shared/data-access';
+import {
+    UnifiedFavoritesDataService,
+    UnifiedRecentDataService,
+} from '@iptvnator/portal/shared/data-access';
 import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
@@ -85,6 +88,11 @@ import {
     seriesPlaybackPositionMapKey,
 } from './dashboard-playback-positions';
 import { createLogger } from '@iptvnator/shared/logging';
+import {
+    buildLiveFavoriteIdentitySet,
+    isRecentLiveItemFavorite,
+    recentLiveCollectionItem,
+} from './dashboard-recent-live.util';
 
 const logger = createLogger('DashboardData');
 
@@ -102,6 +110,7 @@ export type DashboardRecentlyAddedFilterKind = GlobalRecentlyAddedKind;
 export class DashboardDataService {
     private readonly history = inject(HISTORY_PLAYLIST_BRIDGE);
     private readonly collectionHistory = inject(UnifiedRecentDataService);
+    private readonly collectionFavorites = inject(UnifiedFavoritesDataService);
     private readonly stalkerMetadata = inject(StalkerCollectionMetadataService);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
     private readonly store = inject(Store);
@@ -275,6 +284,35 @@ export class DashboardDataService {
     readonly globalFavoriteLiveItems = computed<DashboardFavoriteItem[]>(() =>
         this.globalFavoriteItems().filter((item) => item.type === 'live')
     );
+
+    private readonly liveFavoriteIdentities = computed(() =>
+        buildLiveFavoriteIdentitySet(this.globalFavoriteLiveItems())
+    );
+
+    /** Whether a recently watched channel is also a live favorite. */
+    isRecentLiveItemFavorite(item: GlobalRecentItem): boolean {
+        return isRecentLiveItemFavorite(item, this.liveFavoriteIdentities());
+    }
+
+    /**
+     * Adds a recently watched channel to its source's favorites, or removes
+     * it, through the same service the collection pages use, then reloads
+     * the dashboard favorites so both rails show the change. Rejects when
+     * the row cannot be identified or the write did not happen.
+     */
+    async toggleRecentLiveFavorite(item: GlobalRecentItem): Promise<void> {
+        const row = recentLiveCollectionItem(item);
+        if (!row) {
+            throw new Error('Recent channel has no favorite identity');
+        }
+        const saved = this.isRecentLiveItemFavorite(item)
+            ? await this.collectionFavorites.removeFavorite(row)
+            : await this.collectionFavorites.addFavorite(row);
+        if (saved === false) {
+            throw new Error('Favorite was not saved');
+        }
+        await this.reloadGlobalFavorites();
+    }
 
     // Playback positions, keyed by `${playlist_id}::${contentXtreamId}::${type}`.
     // Loaded lazily on dashboard mount (and refreshed when recent items

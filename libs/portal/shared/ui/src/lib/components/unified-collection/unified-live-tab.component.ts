@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import type { FavoriteFoldersView } from '../favorite-channel-folders/favorite-folders-view';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import {
@@ -32,15 +33,12 @@ import {
 import { setupUnifiedLiveTabRemoteControl } from './unified-live-tab-remote-control';
 import { ResolvedLiveCollectionDetail } from '@iptvnator/portal/shared/data-access';
 import {
-    EpgDateNavigationDirection,
-    EpgListViewComponent,
     EpgProgramActivationEvent,
-    EpgTimelineComponent,
+    LiveEpgPanelComponent,
 } from '@iptvnator/ui/epg';
 import { GlobalFavoritesListComponent } from '../global-favorites-list/global-favorites-list.component';
 import { OpenInPlaylistChipComponent } from '../open-in-playlist-chip/open-in-playlist-chip.component';
 import { ChannelListHiddenStateComponent } from '../channel-list-hidden-state/channel-list-hidden-state.component';
-import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-state.component';
 import {
     AudioPlayerComponent,
     FULLSCREEN_CHANNEL_PANEL,
@@ -66,6 +64,7 @@ import {
     createUnifiedLiveEpgVisibility,
 } from './unified-live-epg-map';
 import { createUnifiedLiveEpgView } from './unified-live-epg-view';
+import { createLiveEpgPanelState } from '../../live-epg-panel/live-epg-panel-state';
 import { createUnifiedLiveRecording } from './unified-live-recording-metadata';
 import { createUnifiedLiveSelection } from './unified-live-selection';
 import { createUnifiedLiveSelectionGeneration } from './unified-live-selection-generation';
@@ -78,15 +77,14 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         AudioPlayerComponent,
-        EpgListViewComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         GlobalFavoritesListComponent,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
         ChannelListHiddenStateComponent,
         OpenInPlaylistChipComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         TranslatePipe,
         WebPlayerViewComponent,
@@ -209,16 +207,15 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
         currentPortalEpgItems: this.view.currentPortalEpgItems,
         progressTick: this.progressTick,
     });
-    readonly epgViewMode = this.epgView.viewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.epgView.offsetMinutes;
-    readonly selectedLiveEpgDate = this.epgView.selectedDate;
-    readonly isLiveEpgPanelCollapsed = this.epgView.isPanelCollapsed;
     readonly liveEpgPanelSummary = this.epgView.panelSummary;
     readonly liveEpgPanelSummaryLabelKey = this.epgView.panelSummaryLabelKey;
     readonly timelinePrograms = this.epgView.timelinePrograms;
     readonly timelineChannelName = this.epgView.timelineChannelName;
     readonly timelineChannelLogo = this.epgView.timelineChannelLogo;
     readonly timelineArchiveAvailable = this.epgView.timelineArchiveAvailable;
+    readonly timelineArchiveNoticeKey = this.epgView.timelineArchiveNoticeKey;
     readonly timelineArchiveDays = this.epgView.timelineArchiveDays;
     readonly catchupTimelineSegments = this.epgView.catchupTimelineSegments;
 
@@ -264,6 +261,21 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     readonly channelsForList = this.channelRows.all;
     readonly visibleChannels = this.channelRows.visible;
     readonly fullscreenPanelChannels = this.channelRows.fullscreenPanel;
+    /** The search matched none of the channels here: nothing to select. */
+    readonly searchMatchedNothing = computed(
+        () =>
+            !!this.searchTerm().trim() &&
+            this.channelsForList().length > 0 &&
+            this.visibleChannels().length === 0
+    );
+
+    /** Drops the header search (`q`); the shell's box follows the URL. */
+    clearSearch(): void {
+        void this.router.navigate([], {
+            queryParams: { q: null },
+            queryParamsHandling: 'merge',
+        });
+    }
 
     constructor() {
         effect(() => {
@@ -397,18 +409,6 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
             .map((channel) => this.itemFor(channel))
             .filter((item) => item !== undefined);
         this.reorderItems.emit(reordered);
-    }
-
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        this.epgView.setPanelCollapsed(collapsed);
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.epgView.navigateDate(direction);
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.epgView.selectDate(selectedDate);
     }
 
     onTimelineProgramActivated(event: EpgProgramActivationEvent): void {

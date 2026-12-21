@@ -39,11 +39,11 @@ import {
     CollectionScope,
     clearNavigationStateKeys,
     CollectionContentType,
-    isTypingInInput,
     LiveLayoutSidebarStateService,
     OPEN_LIVE_COLLECTION_ITEM_STATE_KEY,
     queryParamSignal,
     UnifiedCollectionItem,
+    isLiveSidebarShortcut,
 } from '@iptvnator/portal/shared/util';
 import {
     CollectionMode,
@@ -84,7 +84,7 @@ import { createCollectionScrollState } from './unified-collection-scroll';
 import { collectionSkeletonShowsEpg } from './unified-collection-skeleton';
 import { UnifiedCollectionDetailDirective } from './unified-collection-detail.directive';
 import { createFavoriteFoldersView } from '../favorite-channel-folders/favorite-folders-view';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent, StateViewComponent } from '@iptvnator/ui/state';
 
 @Component({
     selector: 'app-unified-collection-page',
@@ -93,6 +93,7 @@ import { StateViewComponent } from '@iptvnator/ui/state';
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [UnifiedCollectionDataService],
     imports: [
+        StandbyViewComponent,
         StateViewComponent,
         ChannelListSkeletonComponent,
         NgTemplateOutlet,
@@ -218,6 +219,18 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly emptyStateIcon = this.labels.emptyStateIcon;
     readonly emptyStateTitleKey = this.labels.emptyStateTitleKey;
     readonly emptyStateBodyKey = this.labels.emptyStateBodyKey;
+    /**
+     * Nothing saved anywhere yet (no items, folders or search, and no
+     * narrower scope to widen): the page is one standby screen. The
+     * watched list (`alternateContent`) is checked before it.
+     */
+    readonly nothingSaved = computed(
+        () =>
+            !this.allItems().length &&
+            !this.folderView.folders().length &&
+            !this.workspaceSearchTerm() &&
+            !(this.showScopeToggle() && this.scope() === 'playlist')
+    );
 
     private readonly favoritesSort = createFavoritesSortState();
     readonly favSortMode = this.favoritesSort.mode;
@@ -229,6 +242,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     readonly showSidebarToggle = computed(
         () =>
             !this.alternateContent() &&
+            !this.nothingSaved() &&
             this.selectedContentType() === 'live' &&
             (this.hasLive() || this.enableFavoriteFolders())
     );
@@ -352,13 +366,7 @@ export class UnifiedCollectionPageComponent implements AfterContentInit {
     handleSidebarShortcut(event: KeyboardEvent): void {
         if (
             this.showSidebarToggle() &&
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === 'b' &&
-            !isTypingInInput(event) &&
-            // Behind the workspace's phone context drawer the route content
-            // is inert; this document-level listener still fires, so it
-            // opts out itself instead of toggling an obscured rail.
-            !this.hostElement.nativeElement.closest('[inert]')
+            isLiveSidebarShortcut(event, this.hostElement.nativeElement)
         ) {
             event.preventDefault();
             this.toggleSidebar();

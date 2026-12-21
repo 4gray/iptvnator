@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 
-export const HIDE_CONTROLS_DELAY_MS = 2500;
+const HIDE_CONTROLS_DELAY_MS = 2500;
 
 export interface RevealOptions {
     /** When false, reveals and clears any pending auto-hide without rescheduling. */

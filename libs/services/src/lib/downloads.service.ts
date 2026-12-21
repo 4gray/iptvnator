@@ -11,11 +11,7 @@ import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('DownloadsService');
 
-export type {
-    DownloadItem,
-    DownloadStartInput,
-    DownloadStatus,
-} from './downloads.models';
+export type { DownloadItem, DownloadStartInput } from './downloads.models';
 
 @Injectable({ providedIn: 'root' })
 export class DownloadsService implements OnDestroy {

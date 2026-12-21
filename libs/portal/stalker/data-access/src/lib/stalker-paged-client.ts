@@ -1,4 +1,4 @@
-export type StalkerWireRow = Record<string, unknown>;
+type StalkerWireRow = Record<string, unknown>;
 export interface StalkerWirePage {
     data: StalkerWireRow[];
     total: number;

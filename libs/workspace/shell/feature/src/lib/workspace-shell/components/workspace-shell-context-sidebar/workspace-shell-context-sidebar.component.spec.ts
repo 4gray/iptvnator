@@ -163,6 +163,27 @@ describe('WorkspaceShellContextSidebarComponent', () => {
         expect(drawer.close).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['settings', 'category', 'collection', 'sources'] as const)(
+        'names the %s panel landmark',
+        (variant) => {
+            fixture.componentRef.setInput('variant', variant);
+            fixture.componentRef.setInput('panelLabel', 'Panel name');
+            fixture.componentRef.setInput('context', {
+                provider: 'xtreams',
+                playlistId: 'pl-1',
+            });
+            fixture.componentRef.setInput('section', 'vod');
+            fixture.detectChanges();
+
+            const panels: HTMLElement[] = [
+                ...fixture.nativeElement.querySelectorAll('aside'),
+            ];
+            expect(
+                panels.map((panel) => panel.getAttribute('aria-label'))
+            ).toEqual(['Panel name']);
+        }
+    );
+
     it('renders the settings panel for the settings variant', async () => {
         fixture.componentRef.setInput('variant', 'settings');
         fixture.detectChanges();
@@ -413,6 +434,27 @@ describe('WorkspaceShellContextSidebarComponent', () => {
             liveSidebarService.setState('portal', 'expanded');
             fixture.detectChanges();
             expect(aside.hasAttribute('inert')).toBe(false);
+        });
+
+        it('freezes only the category list while a refresh replaces it', () => {
+            setupLiveCategory('live');
+            const host: HTMLElement = fixture.nativeElement;
+            const aside = host.querySelector('aside.context-panel--route');
+
+            fixture.componentRef.setInput('frozen', true);
+            drawerOpen.set(true);
+            fixture.detectChanges();
+
+            expect(aside?.hasAttribute('inert')).toBe(true);
+            expect(aside?.classList).toContain('context-panel--frozen');
+            // The phone drawer must stay dismissible.
+            expect(
+                host.querySelector('.context-drawer-close')?.closest('[inert]')
+            ).toBeNull();
+
+            fixture.componentRef.setInput('frozen', false);
+            fixture.detectChanges();
+            expect(aside?.hasAttribute('inert')).toBe(false);
         });
 
         it('hands focus to the panel whenever the rail actually unfolds, including from player-only on the live root', async () => {

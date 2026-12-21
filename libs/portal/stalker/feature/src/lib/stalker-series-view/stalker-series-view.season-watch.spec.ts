@@ -21,8 +21,8 @@ import {
     CrossPortalSimilarService,
     DownloadsService,
     PlaybackPositionRuntimeBridgeService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { EMPTY, of } from 'rxjs';
 import { setActivePersonalScope } from '@iptvnator/services/profiles';
 import { StalkerCatalogFacadeService } from '../stalker-catalog-facade.service';

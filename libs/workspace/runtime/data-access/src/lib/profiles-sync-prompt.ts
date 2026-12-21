@@ -9,7 +9,7 @@ import { onProfileStateRefused } from '@iptvnator/services/profiles/active-scope
 import { ProfileSeparationService } from './profiles-separation';
 
 /** One prompt per this long, however many writes are refused. */
-export const SYNC_PROMPT_INTERVAL_MS = 15_000;
+const SYNC_PROMPT_INTERVAL_MS = 15_000;
 
 /**
  * A write refused because its sync is off (`ProfileStateUnavailableError`)

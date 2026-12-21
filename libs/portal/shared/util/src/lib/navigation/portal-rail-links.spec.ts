@@ -1,4 +1,4 @@
-import { buildPortalRailLinks } from './portal-rail-links';
+import { buildPortalRailLinks, PORTAL_SEARCH_ICON } from './portal-rail-links';
 
 describe('buildPortalRailLinks', () => {
     it('builds Xtream links with scoped tooltip labels when downloads are supported', () => {
@@ -96,4 +96,22 @@ describe('buildPortalRailLinks', () => {
         ]);
         expect(links.secondary).toEqual([]);
     });
+
+    it.each(['xtreams', 'stalker'] as const)(
+        'gives %s source search its own icon, not the global search magnifier',
+        (provider) => {
+            const links = buildPortalRailLinks({
+                provider,
+                playlistId: 'source-1',
+                supportsDownloads: false,
+                workspace: true,
+            });
+            const search = links.secondary.find(
+                (link) => link.section === 'search'
+            );
+
+            expect(search?.icon).toBe(PORTAL_SEARCH_ICON);
+            expect(search?.icon).not.toBe('search');
+        }
+    );
 });

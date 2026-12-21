@@ -31,12 +31,13 @@ import {
     SettingsServerAboutDialogComponent,
 } from './settings-server-about-dialog.component';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
-import { MatInputModule } from '@angular/material/input';
 import { TranslateModule } from '@ngx-translate/core';
-import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import {
+    FieldComponent,
+    FieldControlDirective,
+} from '@iptvnator/ui/components/form-field';
 import { SettingsActivitySectionComponent } from './settings-activity-section.component';
 import { createRandomId, type Playlist } from '@iptvnator/shared/interfaces';
 import {
@@ -56,7 +57,6 @@ import {
 @Component({
     selector: 'app-settings-server-section',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    providers: [provideFormFieldDefaults()],
     imports: [
         NgTemplateOutlet,
         SettingsActivitySectionComponent,
@@ -68,8 +68,8 @@ import {
         FormsModule,
         ReactiveFormsModule,
         MatButtonModule,
-        MatFormFieldModule,
-        MatInputModule,
+        FieldComponent,
+        FieldControlDirective,
         TranslateModule,
     ],
     templateUrl: './settings-server-section.component.html',

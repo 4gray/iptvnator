@@ -74,9 +74,11 @@ this toolchain migration.
 
 ## Angular 22 Toolchain Compatibility
 
-Angular 22 and CLI/build 22.2.5 use Nx 24.0.4 and TypeScript
-6.0. Framework and CLI patch numbers may differ; keep framework packages aligned
+The workspace uses Angular 22.3.4, CLI/build 22.3.2, Nx 24.1.1 and TypeScript
+6.0. Framework and CLI patch numbers may differ. Keep framework packages aligned
 in both dependency sections and all official Nx packages on one exact version.
+When updating the [patched service worker](pwa-self-hosted.md#application-updates-and-offline-recovery),
+also update the patch path in the `web-e2e:test-service-worker` inputs.
 Use `.nvmrc` for development/CI (Node 24.22.1); supported LTS Node ranges are
 `^22.23.4 || ^24.22.1`. These security floors include the October 2026
 Brotli, TLS, DNS and HTTP fixes. All Docker build/native/runtime stages use
@@ -142,7 +144,7 @@ runtimes.
 
 ## Vite Dev-Server Patch
 
-Angular's development builder (`@angular/build` 22.3.1) resolves Vite `8.3.8`.
+Angular's development builder (`@angular/build` 22.3.2) resolves Vite `8.3.8`.
 It contains upstream precise asset/worker URL matchers, but also uses them as
 raw-code prefilters. Those prefilters reject valid expressions containing
 comments before the handlers can strip the comments and apply the precise matchers.
@@ -310,6 +312,20 @@ see [TV architecture](tv-application.md). `shared-tmdb` exposes
 `@iptvnator/shared/tmdb` with `scope:shared`, `domain:tmdb`, `type:data-access`.
 Its domain constraint permits only TMDB and shared contracts; the core has no
 Angular dependencies. Angular services retain injectable compatibility wrappers.
+`shared-tmdb-runtime` (`@iptvnator/shared/tmdb-runtime`, `scope:shared`,
+`domain:shared-runtime`, `type:data-access`) holds those Angular TMDB services
+(API, cache, enrichment, matching, discover, person, trending). It depends on
+`@iptvnator/services` for the settings store, never the other way round, so a
+TMDB change does not mark every `services` consumer as affected.
+`shared-server-storage` (`@iptvnator/shared/server-storage`, same tags) is the
+self-hosted server storage client (API client, user-data sync, playlist
+documents, migration). Only the web app imports it; it reaches `services`
+internals through `@iptvnator/services/server-storage-support`, and `services`
+never imports it back.
+`shared-sync` (`@iptvnator/shared/sync/activity` and `/history`, same tags)
+holds the activity and history sync clients and stores; only
+`workspace-runtime-data-access` imports them. It builds on
+`@iptvnator/services/sync-support`, and `services` never imports it back.
 
 `workspace-shell-util` is a deliberate path/tag exception:
 `libs/workspace/shell/util` is tagged `type:data-access` because it exports
@@ -318,6 +334,11 @@ those services eagerly from `apps/web/src/app/app.routes.ts` without pulling
 the lazy workspace shell feature into the initial bundle.
 
 ## Import Aliases and Public APIs
+
+`@iptvnator/shared/database/epg-cache` shares the guide schema, cache
+selection and read-only connection lifecycle with the Electron workers.
+The sub-entry avoids loading the main database module and its native binding
+before worker bootstrap.
 
 `@iptvnator/shared/testing/runtime-coverage` is a Node-only test entry. It keeps
 Istanbul, esbuild hooks and temporary coverage files out of the browser-safe
@@ -429,15 +450,15 @@ selection, and `@iptvnator/shared/tmdb/certifications` exposes TMDB extraction.
 Their runtime exports stay out of the eager barrels; classification types remain
 type-only exports of shared interfaces. Provider parsing stays with the existing
 provider metadata readers so ordinary normalization does not import ISO countries
-or UI selection helpers. `@iptvnator/services/tmdb-merge` is the public pure merge
+or UI selection helpers. `@iptvnator/shared/tmdb-runtime/merge` is the public pure merge
 entry for lazy consumers. Eager provider data access calls `loadTmdbMergers`, whose
 local dynamic import defers that implementation until metadata enrichment, then
 checks the current selection again before applying it. This keeps age metadata
 off the launch path without changing the module-boundary rules.
 `@iptvnator/shared/tmdb/season` exposes the season client separately so optional
 season requests do not pull their response handling into eager metadata imports.
-The shared root barrel retains its type only; Angular and TV consumers use the
-explicit entry for construction.
+Angular and TV consumers import the season client from that entry. The
+shared root barrel no longer re-exports its type.
 
 `@iptvnator/shared/tmdb/matcher` likewise exposes the pure confidence matcher
 without re-exporting its runtime functions from the eager shared/services

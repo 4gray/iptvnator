@@ -16,6 +16,7 @@ import {
     shouldGunzipEpgResponse,
 } from './epg-response-utils';
 import { createDecodedEpgStream } from './epg-stream-decoder';
+import type { EpgRevalidation } from './epg-revalidation';
 
 const loggerLabel = '[EPG Worker]';
 
@@ -45,11 +46,22 @@ export type EpgWorkerFetchOptions = ElectronBridgeTrustOptions & {
  * (`allowLocalFile`), so neither a downloaded playlist nor a compromised
  * renderer can name an arbitrary file.
  */
+export function openEpgSourceStream(
+    url: string,
+    options?: EpgWorkerFetchOptions
+): Promise<Readable>;
+export function openEpgSourceStream(
+    url: string,
+    options: EpgWorkerFetchOptions,
+    validation: EpgRevalidation | undefined,
+    manualProxy?: ResolvedProxy
+): Promise<Readable | undefined>;
 export async function openEpgSourceStream(
     url: string,
     options: EpgWorkerFetchOptions = {},
+    validation?: EpgRevalidation,
     manualProxy?: ResolvedProxy
-): Promise<Readable> {
+): Promise<Readable | undefined> {
     const localPath = resolveLocalEpgSourcePath(url);
     if (localPath) {
         if (options.allowLocalFile !== true) {
@@ -57,7 +69,7 @@ export async function openEpgSourceStream(
         }
         return openLocalEpgSource(localPath);
     }
-    return openRemoteEpgSource(url, options, manualProxy);
+    return openRemoteEpgSource(url, options, validation, undefined, manualProxy);
 }
 
 async function openLocalEpgSource(filePath: string): Promise<Readable> {
@@ -91,8 +103,10 @@ async function openLocalEpgSource(filePath: string): Promise<Readable> {
 async function openRemoteEpgSource(
     url: string,
     options: ElectronBridgeTrustOptions,
+    validation?: EpgRevalidation,
+    conditional = !!validation,
     manualProxy?: ResolvedProxy
-): Promise<Readable> {
+): Promise<Readable | undefined> {
     // EPG URLs can originate from an untrusted M3U `url-tvg` attribute.
     // Validate every redirect and require an explicit operator opt-in for
     // private/LAN sources.
@@ -104,6 +118,12 @@ async function openRemoteEpgSource(
             }),
             decompress: false,
             method: 'GET',
+            ifNoneMatch: conditional
+                ? (hop) => validation?.ifNoneMatch(hop)
+                : undefined,
+            validateStatus: (status) =>
+                (status >= 200 && status < 300) ||
+                (conditional && status === 304),
             responseType: 'stream',
             // Handed in from workerData; the worker cannot resolve it (#153).
             manualProxy,
@@ -114,6 +134,14 @@ async function openRemoteEpgSource(
                 isTrustedPrivateNetworkEpgSource(url, options),
         }
     );
+    if (response.status === 304 && conditional && validation) {
+        response.data.destroy();
+        if (validation.canReuse(response.finalUrl, response.headers.etag))
+            return undefined;
+        return openRemoteEpgSource(url, options, validation, false, manualProxy);
+    }
+    if (response.status === 200)
+        validation?.receive(response.finalUrl, response.headers.etag);
     const responseUrl = response.config.url;
     const isGzipped = shouldGunzipEpgResponse(url, {
         headers: response.headers,

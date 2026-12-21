@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { seriesMenuRow } from './e2e-helpers';
+import { catalogCardByTitle, seriesMenuRow } from './e2e-helpers';
 import { expect, test } from './fixtures';
 import { configureMockProviderBackend } from './provider-target-route';
 import {
@@ -441,8 +441,9 @@ test('@web @pwa @stalker @persistence hides manually watched movies after detail
     });
     const cards = page.locator('app-grid-list mat-card');
     await expect(cards.first()).toBeVisible();
-    await expect(cards.first()).toHaveAttribute('aria-label', /\S/);
-    const title = (await cards.first().getAttribute('aria-label')) as string;
+    const firstTitle = cards.first().locator('.title');
+    await expect(firstTitle).toHaveText(/\S/);
+    const title = (await firstTitle.innerText()).trim();
     await toggleFilter(page);
     await cards.first().click();
     const watched = page.getByTestId('vod-watched-toggle');
@@ -452,11 +453,7 @@ test('@web @pwa @stalker @persistence hides manually watched movies after detail
     await expect(page.locator('app-grid-list')).toHaveCount(0);
     await page.locator('[data-test-id="workspace-header-back"]').click();
     await expect(cards.first()).toBeVisible();
-    await expect(
-        page
-            .locator('app-grid-list')
-            .getByRole('button', { name: title, exact: true })
-    ).toHaveCount(0);
+    await expect(catalogCardByTitle(page, title)).toHaveCount(0);
     let catalogRequests = 0;
     page.on('request', (request) => {
         const url = new URL(request.url());
@@ -469,11 +466,7 @@ test('@web @pwa @stalker @persistence hides manually watched movies after detail
     await page
         .getByRole('button', { name: 'Clear hide watched filter', exact: true })
         .click();
-    await expect(
-        page
-            .locator('app-grid-list')
-            .getByRole('button', { name: title, exact: true })
-    ).toHaveCount(1);
+    await expect(catalogCardByTitle(page, title)).toHaveCount(1);
     expect(catalogRequests).toBe(0);
 });
 

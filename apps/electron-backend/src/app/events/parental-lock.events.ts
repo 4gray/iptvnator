@@ -39,7 +39,7 @@ export async function applyParentalLockState(active: boolean): Promise<void> {
 }
 
 /** The state a renderer that has not announced itself yet must get. */
-export function defaultParentalLockState(): boolean {
+function defaultParentalLockState(): boolean {
     return store.get(PARENTAL_LOCK_ENABLED, false) === true;
 }
 

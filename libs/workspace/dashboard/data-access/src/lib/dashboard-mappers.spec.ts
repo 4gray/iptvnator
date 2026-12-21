@@ -1,5 +1,37 @@
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
-import { buildStalkerFavoriteItems } from './dashboard-mappers';
+import {
+    buildStalkerFavoriteItems,
+    mapDbRecentlyAddedToItem,
+} from './dashboard-mappers';
+
+describe('mapDbRecentlyAddedToItem', () => {
+    it('keeps the detail backdrop and normalized TMDB hints for the hero', () => {
+        const row = {
+            id: 11,
+            category_id: 7,
+            title: 'Synthetic Movie',
+            type: 'movie',
+            rating: '',
+            added: '1774298340',
+            added_at: '1774298340',
+            xtream_id: 501,
+            playlist_id: 'synthetic-source',
+            playlist_name: 'Synthetic portal',
+            poster_url: '',
+            backdrop_url: 'https://images.example.test/wide.jpg',
+            tmdb_id: 900101,
+            release_year: 2025,
+            original_title: '  Synthetic Original  ',
+        };
+
+        expect(mapDbRecentlyAddedToItem(row)).toMatchObject({
+            backdrop_url: row.backdrop_url,
+            tmdb_id: row.tmdb_id,
+            release_year: row.release_year,
+            original_title: 'Synthetic Original',
+        });
+    });
+});
 
 describe('buildStalkerFavoriteItems', () => {
     function favoritesOf(favorite: unknown) {

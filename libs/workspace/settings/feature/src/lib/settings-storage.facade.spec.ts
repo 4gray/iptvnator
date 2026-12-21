@@ -10,8 +10,8 @@ import {
     RecordingsService,
     RuntimeCapabilitiesService,
     SourceActivityService,
-    TmdbCacheService,
 } from '@iptvnator/services';
+import { TmdbCacheService } from '@iptvnator/shared/tmdb-runtime';
 import { NotificationService } from '@iptvnator/services/notifications';
 import type {
     CompactDatabaseResult,

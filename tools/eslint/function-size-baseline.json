@@ -95,7 +95,7 @@
     },
     "apps/electron-backend/src/app/events/epg.events.ts": {
         "max-lines-per-function": {
-            "Static method 'bootstrapEpgEvents'": [195]
+            "Static method 'bootstrapEpgEvents'": [189]
         }
     },
     "apps/electron-backend/src/app/events/external-player-availability.ts": {
@@ -144,7 +144,7 @@
             "Async function 'sourceServerRequest'": [32]
         },
         "max-lines-per-function": {
-            "Function 'registerSourceSyncEvents'": [199]
+            "Function 'registerSourceSyncEvents'": [195]
         }
     },
     "apps/electron-backend/src/app/events/stalker.events.ts": {
@@ -245,10 +245,10 @@
     },
     "apps/electron-backend/src/app/workers/epg-streaming-parser.ts": {
         "complexity": {
-            "Arrow function": [29, 22]
+            "Arrow function": [29]
         },
         "max-lines-per-function": {
-            "Method 'setupParser'": [179]
+            "Method 'setupParser'": [165]
         }
     },
     "apps/electron-backend/src/app/workers/test-stubs/epg-coverage-replacement-scenario.ts": {
@@ -271,7 +271,7 @@
     },
     "apps/electron-backend/src/app/workers/testing/epg-scenario-worker.ts": {
         "max-lines-per-function": {
-            "Async function 'runScenarioWorker'": [155]
+            "Async function 'runScenarioWorker'": [152]
         }
     },
     "apps/stalker-mock-server/src/app/handlers/get-ordered-list.handler.ts": {
@@ -364,7 +364,7 @@
     },
     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts": {
         "complexity": {
-            "Method 'handleKeyPress'": [28]
+            "Method 'handleKeyPress'": [24]
         },
         "max-lines-per-function": {
             "Constructor": [165]
@@ -401,7 +401,7 @@
     },
     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts": {
         "complexity": {
-            "Async method 'addStalkerFavorite'": [27]
+            "Async method 'addStalkerFavorite'": [25]
         }
     },
     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts": {
@@ -484,7 +484,7 @@
     },
     "libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.service.ts": {
         "complexity": {
-            "Async method 'discover'": [37]
+            "Async method 'discover'": [36]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stalker-search-page.ts": {
@@ -494,7 +494,6 @@
     },
     "libs/portal/stalker/data-access/src/lib/stalker-second-stream.service.ts": {
         "complexity": {
-            "Async method 'episodes'": [24],
             "Async method 'resolve'": [29]
         }
     },
@@ -511,16 +510,6 @@
     "libs/portal/stalker/data-access/src/lib/stalker-source-health.service.ts": {
         "complexity": {
             "Async method 'check'": [21]
-        }
-    },
-    "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-content.feature.ts": {
-        "complexity": {
-            "Async method 'loader'": [64]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [672, 178],
-            "Async method 'loader'": [414],
-            "Function 'withStalkerContent'": [949]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stores/features/with-stalker-epg.feature.ts": {
@@ -574,7 +563,7 @@
             "Async method 'playChannel'": [23]
         },
         "max-lines-per-function": {
-            "Constructor": [225]
+            "Constructor": [212]
         }
     },
     "libs/portal/stalker/feature/src/lib/stalker-live-stream-layout/testing/stalker-live-overview-cases.ts": {
@@ -663,16 +652,6 @@
             "Async method 'resolveCurrentEpg'": [39]
         }
     },
-    "libs/portal/xtream/data-access/src/lib/stores/features/with-content.feature.ts": {
-        "complexity": {
-            "Async arrow function": [30]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [1297],
-            "Async arrow function": [207],
-            "Function 'withContent'": [1349]
-        }
-    },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-epg.feature.ts": {
         "complexity": {
             "Async method 'loadEpg'": [25]
@@ -689,8 +668,8 @@
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-portal.feature.ts": {
         "max-lines-per-function": {
-            "Arrow function": [159],
-            "Function 'withPortal'": [165]
+            "Arrow function": [156],
+            "Function 'withPortal'": [162]
         }
     },
     "libs/portal/xtream/data-access/src/lib/stores/features/with-selection.feature.ts": {
@@ -734,7 +713,7 @@
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout-native.test-fixture.ts": {
         "max-lines-per-function": {
-            "Function 'setupLiveStreamLayoutNativeFixture'": [269]
+            "Function 'setupLiveStreamLayoutNativeFixture'": [263]
         }
     },
     "libs/portal/xtream/feature/src/lib/live-stream-layout/live-stream-layout.component.ts": {
@@ -803,34 +782,6 @@
             "Async method 'syncRouteContext'": [47]
         }
     },
-    "libs/services/src/lib/activity-sync/activity-sync-delivery.ts": {
-        "complexity": {
-            "Async function 'sendPendingActivity'": [27]
-        }
-    },
-    "libs/services/src/lib/activity-sync/activity-sync-refresh.ts": {
-        "complexity": {
-            "Async function 'refreshActivity'": [21]
-        }
-    },
-    "libs/services/src/lib/activity-sync/activity-sync-resolution.ts": {
-        "complexity": {
-            "Arrow function": [32]
-        },
-        "max-lines-per-function": {
-            "Arrow function": [153],
-            "Async function 'resolveActivity'": [194]
-        }
-    },
-    "libs/services/src/lib/activity-sync/activity-sync-sessions.ts": {
-        "complexity": {
-            "Arrow function": [39],
-            "Async function 'saveActivity'": [43]
-        },
-        "max-lines-per-function": {
-            "Async function 'saveActivity'": [195]
-        }
-    },
     "libs/services/src/lib/playlist-backup-validation.ts": {
         "complexity": {
             "Function 'hasValidBackupEntryData'": [39]
@@ -866,22 +817,12 @@
             "Function 'parseServerProfile'": [21]
         }
     },
-    "libs/services/src/lib/server-storage/server-migration.service.ts": {
-        "complexity": {
-            "Async method 'copyXtreamUserData'": [21]
-        }
-    },
-    "libs/services/src/lib/server-storage/server-user-data-edit.ts": {
-        "complexity": {
-            "Function 'applyEdit'": [27]
-        }
-    },
     "libs/services/src/lib/settings-store.service.ts": {
         "complexity": {
             "Async method 'updateSettings'": [23]
         },
         "max-lines-per-function": {
-            "Arrow function": [248]
+            "Arrow function": [225]
         }
     },
     "libs/services/src/lib/source-sync/legacy-playlist-activity.ts": {
@@ -1003,6 +944,44 @@
             "Function 'redactSensitiveData'": [187]
         }
     },
+    "libs/shared/server-storage/src/lib/server-migration.service.ts": {
+        "complexity": {
+            "Async method 'copyXtreamUserData'": [21]
+        }
+    },
+    "libs/shared/server-storage/src/lib/server-user-data-edit.ts": {
+        "complexity": {
+            "Function 'applyEdit'": [27]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-delivery.ts": {
+        "complexity": {
+            "Async function 'sendPendingActivity'": [27]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-refresh.ts": {
+        "complexity": {
+            "Async function 'refreshActivity'": [21]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-resolution.ts": {
+        "complexity": {
+            "Arrow function": [32]
+        },
+        "max-lines-per-function": {
+            "Arrow function": [153],
+            "Async function 'resolveActivity'": [194]
+        }
+    },
+    "libs/shared/sync/src/lib/activity/activity-sync-sessions.ts": {
+        "complexity": {
+            "Arrow function": [39],
+            "Async function 'saveActivity'": [43]
+        },
+        "max-lines-per-function": {
+            "Async function 'saveActivity'": [195]
+        }
+    },
     "libs/shared/tmdb/src/lib/tmdb-certifications.ts": {
         "complexity": {
             "Function 'extractTmdbCertifications'": [24]
@@ -1059,15 +1038,15 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [277]
+            "Function 'TvApp'": [242]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [35]
+            "Function 'Detail'": [34]
         },
         "max-lines-per-function": {
-            "Function 'Detail'": [203]
+            "Function 'Detail'": [197]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
@@ -1095,10 +1074,10 @@
     },
     "libs/tv/feature/src/native-player-view.tsx": {
         "complexity": {
-            "Function 'NativePlayerView'": [70]
+            "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [293]
+            "Function 'NativePlayerView'": [263]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1119,14 +1098,9 @@
             "Function 'ProgrammeSchedule'": [217]
         }
     },
-    "libs/tv/feature/src/screens.tsx": {
-        "max-lines-per-function": {
-            "Function 'Home'": [166]
-        }
-    },
     "libs/tv/feature/src/settings-navigation.ts": {
         "complexity": {
-            "Arrow function": [44]
+            "Arrow function": [41]
         }
     },
     "libs/tv/feature/src/up-next-card.tsx": {
@@ -1206,7 +1180,7 @@
     },
     "libs/tv/ui/src/hero.tsx": {
         "complexity": {
-            "Function 'Hero'": [29]
+            "Function 'Hero'": [28]
         }
     },
     "libs/tv/ui/src/select.tsx": {
@@ -1249,12 +1223,7 @@
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-player.component.ts": {
         "max-lines-per-function": {
-            "Constructor": [225]
-        }
-    },
-    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts": {
-        "max-lines-per-function": {
-            "Method 'startSession'": [157]
+            "Constructor": [215]
         }
     },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {
@@ -1274,7 +1243,7 @@
     },
     "libs/ui/playback/src/lib/player-controls/web-video-controls.adapter.ts": {
         "complexity": {
-            "Arrow function": [28]
+            "Arrow function": [23]
         }
     },
     "libs/ui/playback/src/lib/player-controls/web-video-stream-stats.ts": {
@@ -1323,7 +1292,7 @@
     },
     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts": {
         "complexity": {
-            "Method 'toSlide'": [48]
+            "Method 'toSlide'": [47]
         }
     },
     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts": {
@@ -1358,7 +1327,6 @@
     },
     "libs/workspace/runtime/data-access/src/lib/favorites-reference-adapters.ts": {
         "complexity": {
-            "Async function 'playlistFavorite'": [31],
             "Function 'stalkerFavorite'": [21]
         }
     },
@@ -1442,7 +1410,7 @@
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
-            "Function 'parseWorkspaceShellRoute'": [31],
+            "Function 'parseWorkspaceShellRoute'": [25],
             "Function 'resolvePortalSearchMode'": [22]
         }
     }

@@ -1,5 +1,5 @@
 import type { WritableSignal } from '@angular/core';
-import type { ActivitySyncClient } from '@iptvnator/services/activity-sync';
+import type { ActivitySyncClient } from '@iptvnator/shared/sync/activity';
 import {
     createRandomId,
     type ServerInstanceInfo,

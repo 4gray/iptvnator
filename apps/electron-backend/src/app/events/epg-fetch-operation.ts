@@ -154,9 +154,7 @@ export function runEpgFetch(
 
         const scheduleFetchTimeout = () => {
             clearFetchTimeout();
-            timeoutId = setTimeout(() => {
-                handleFetchTimeout();
-            }, context.fetchTimeoutMs);
+            timeoutId = setTimeout(handleFetchTimeout, context.fetchTimeoutMs);
         };
         rearmTimeout = scheduleFetchTimeout;
 
@@ -215,25 +213,28 @@ export function runEpgFetch(
             if (settled || isExternallyRetired()) return;
             if (
                 cancelRequested &&
-                message.type !== 'EPG_COMPLETE' &&
-                message.type !== 'EPG_CANCELLED'
+                !['EPG_COMPLETE', 'EPG_CANCELLED'].includes(message.type)
             ) {
                 return;
             }
             try {
                 switch (message.type) {
                     case 'READY':
-                        scheduleFetchTimeout();
+                        clearFetchTimeout();
                         emitProgress(
                             'loading',
                             { totalChannels: 0, totalPrograms: 0 },
                             { phase: 'parsing' }
                         );
-                        activeWorker.postMessage({
-                            type: 'FETCH_EPG',
-                            url,
-                            options,
-                        });
+                        await context.runtime.postDatabaseCommand(
+                            activeWorker,
+                            { type: 'FETCH_EPG', url, options },
+                            scheduleFetchTimeout
+                        );
+                        break;
+
+                    case 'EPG_MIGRATION_PROGRESS':
+                        scheduleFetchTimeout();
                         break;
 
                     case 'EPG_PROGRESS':

@@ -6,7 +6,7 @@ import { DEFAULT_PERSONAL_SCOPE } from '@iptvnator/shared/interfaces/profiles';
 import {
     ActivitySupersededError,
     type ActivitySyncClient,
-} from '@iptvnator/services/activity-sync';
+} from '@iptvnator/shared/sync/activity';
 import {
     ActivityLocalOnlyPositions,
     type LocalActivitySnapshot,

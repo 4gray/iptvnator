@@ -1,0 +1,194 @@
+<section class="settings-group" id="labs">
+    <header class="settings-group__header">
+        <h1>{{ 'SETTINGS.LABS.TITLE' | translate }}</h1>
+        <p>{{ 'SETTINGS.LABS.DESCRIPTION' | translate }}</p>
+    </header>
+
+    <section class="settings-section">
+        <div class="settings-card">
+            @for (lab of labs; track lab.id) {
+                @let on = facade.isEnabled(lab.id);
+                @let open = isExpanded(lab.id);
+                @let state = readiness(lab.id);
+                @let detailsId = 'labs-' + lab.id + '-details';
+                <div class="lab-card" [class.lab-card--open]="open">
+                    <div
+                        class="setting-item lab-item"
+                        [attr.data-setting-id]="'labs-' + lab.id"
+                        [attr.data-test-id]="'labs-' + lab.id"
+                    >
+                        <span class="lab-item__glyph" aria-hidden="true">
+                            <mat-icon>{{ lab.icon }}</mat-icon>
+                        </span>
+                        <div class="setting-item__meta">
+                            <div class="setting-item__title">
+                                {{ lab.titleKey | translate }}
+                                @if (state.total) {
+                                    <span
+                                        class="lab-item__readiness"
+                                        [class.lab-item__readiness--blocked]="
+                                            state.blocker
+                                        "
+                                        [attr.data-test-id]="
+                                            'labs-' + lab.id + '-readiness'
+                                        "
+                                    >
+                                        @if (state.unavailable) {
+                                            {{
+                                                'SETTINGS.LABS.REQUIREMENTS.STATUS_UNAVAILABLE'
+                                                    | translate
+                                            }}
+                                        } @else {
+                                            {{
+                                                'SETTINGS.LABS.REQUIREMENTS.SUMMARY'
+                                                    | translate
+                                                        : {
+                                                              ready: state.ready,
+                                                              total: state.total,
+                                                          }
+                                            }}
+                                        }
+                                    </span>
+                                }
+                            </div>
+                            <p>{{ lab.descriptionKey | translate }}</p>
+                            @if (on && state.blocker; as blocker) {
+                                <p
+                                    class="lab-item__blocker"
+                                    [attr.data-test-id]="
+                                        'labs-' + lab.id + '-blocker'
+                                    "
+                                >
+                                    <mat-icon aria-hidden="true"
+                                        >error_outline</mat-icon
+                                    >
+                                    <span>
+                                        {{
+                                            blocker.definition.labelKey
+                                                | translate
+                                        }}
+                                        ·
+                                        {{ statusKey(blocker) | translate }}
+                                    </span>
+                                    @if (
+                                        blocker.definition.link &&
+                                        blocker.status !== 'unavailable'
+                                    ) {
+                                        <a
+                                            class="lab-item__blocker-link"
+                                            [routerLink]="
+                                                blocker.definition.link
+                                            "
+                                        >
+                                            {{
+                                                'SETTINGS.LABS.REQUIREMENTS.OPEN'
+                                                    | translate
+                                            }}
+                                        </a>
+                                    }
+                                </p>
+                            }
+                            @if (on && (lab.route || lab.optionsSection)) {
+                                <div class="lab-item__actions">
+                                    @if (lab.route) {
+                                        <a
+                                            mat-flat-button
+                                            [routerLink]="lab.route"
+                                            [attr.data-test-id]="
+                                                'labs-' + lab.id + '-open'
+                                            "
+                                        >
+                                            {{
+                                                lab.openLabelKey ?? lab.titleKey
+                                                    | translate
+                                            }}
+                                        </a>
+                                    }
+                                    @if (lab.optionsSection) {
+                                        <a
+                                            mat-button
+                                            [routerLink]="[
+                                                '/workspace/settings',
+                                                lab.optionsSection,
+                                            ]"
+                                            [attr.data-test-id]="
+                                                'labs-' + lab.id + '-options'
+                                            "
+                                        >
+                                            {{
+                                                'SETTINGS.LABS.OPTIONS'
+                                                    | translate
+                                            }}
+                                        </a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="setting-item__control lab-item__controls">
+                            <mat-slide-toggle
+                                [attr.data-test-id]="
+                                    'labs-' + lab.id + '-toggle'
+                                "
+                                [checked]="on"
+                                [disabled]="
+                                    facade.busy() || (!on && state.unavailable)
+                                "
+                                disabledInteractive
+                                [matTooltip]="
+                                    !on && state.unavailable
+                                        ? ('SETTINGS.LABS.REQUIREMENTS.STATUS_UNAVAILABLE'
+                                          | translate)
+                                        : ''
+                                "
+                                (change)="onToggle(lab, $event)"
+                                [aria-label]="lab.titleKey | translate"
+                            ></mat-slide-toggle>
+                            @if (state.total) {
+                                @let detailsLabel =
+                                    (open
+                                        ? 'SETTINGS.LABS.HIDE_DETAILS'
+                                        : 'SETTINGS.LABS.SHOW_DETAILS'
+                                    ) | translate;
+                                <button
+                                    mat-icon-button
+                                    type="button"
+                                    class="lab-item__disclosure"
+                                    [attr.data-test-id]="
+                                        'labs-' + lab.id + '-details-toggle'
+                                    "
+                                    [attr.aria-expanded]="open"
+                                    [attr.aria-controls]="detailsId"
+                                    [attr.aria-label]="
+                                        detailsLabel +
+                                        ': ' +
+                                        (lab.titleKey | translate)
+                                    "
+                                    [matTooltip]="detailsLabel"
+                                    (click)="toggleDetails(lab.id)"
+                                >
+                                    <mat-icon>expand_more</mat-icon>
+                                </button>
+                            } @else {
+                                <span
+                                    class="lab-item__disclosure-gap"
+                                    aria-hidden="true"
+                                ></span>
+                            }
+                        </div>
+                    </div>
+                    @if (state.total && open) {
+                        <div class="lab-card__requirements" [id]="detailsId">
+                            <app-lab-requirements
+                                [lab]="lab"
+                                [states]="requirements.get(lab.id)"
+                            />
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        <p class="settings-section__desc lab-note">
+            {{ 'SETTINGS.LABS.NOTE' | translate }}
+        </p>
+    </section>
+</section>

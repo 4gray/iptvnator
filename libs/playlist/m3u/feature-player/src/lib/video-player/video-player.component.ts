@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import {
     Component,
@@ -41,18 +42,14 @@ import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgArchiveCopyService,
     EPG_GUIDE_SOURCE,
-    EpgDateNavigationDirection,
     EpgGuideComponent,
     EpgGuideNowPlayingComponent,
-    EpgListViewComponent,
     EpgProgramActivationEvent,
     EpgPanelTimelineComponent,
-    EpgTimelineComponent,
+    LiveEpgPanelComponent,
     EpgTimelineEmptyReason,
-    getTodayEpgDateKey,
     persistEpgGuideDockCollapsed,
     restoreEpgGuideDockCollapsed,
-    shiftEpgDateKey,
 } from '@iptvnator/ui/epg';
 import { EpgService, pickChannelLogo } from '@iptvnator/epg/data-access';
 import {
@@ -86,20 +83,22 @@ import {
 } from 'rxjs';
 import {
     getAdjacentChannelItem,
+    getChannelZapDirection,
+    isInsideOverlaySurface,
     getChannelItemByNumber,
     isTypingInInput,
-    LiveEpgPanelState,
     LiveLayoutSidebarStateService,
-    persistLiveEpgPanelState,
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
-    restoreLiveEpgPanelState,
+    isOpenM3uChannelTarget,
+    resolveOpenM3uChannelUrl,
     WorkspaceHeaderContextService,
+    connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
+    createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     AudioPlayerComponent,
@@ -111,6 +110,7 @@ import {
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
@@ -126,8 +126,8 @@ import {
     RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     Channel,
@@ -135,7 +135,6 @@ import {
     EpgProgram,
     epgProviderClockMs,
     ExternalPlayerSession,
-    filterRecordingProgramsOverlap,
     OPEN_MPV_PLAYER,
     OPEN_VLC_PLAYER,
     PLAYLIST_PARSE_BY_URL,
@@ -149,6 +148,7 @@ import {
     STORE_KEY,
     Settings,
     VideoPlayer,
+    recordingStopPrograms,
 } from '@iptvnator/shared/interfaces';
 import { M3uEpgGuideSourceService } from '../epg-guide/m3u-epg-guide-source.service';
 import { M3uVodDetailComponent } from '../m3u-vod-detail/m3u-vod-detail.component';
@@ -165,6 +165,11 @@ const M3U_GROUPS_SIDEBAR_STORAGE_KEY = 'm3u-groups-sidebar-width';
 const M3U_SIDEBAR_MIN_WIDTH = 200;
 const M3U_SIDEBAR_MAX_WIDTH = 600;
 const M3U_SIDEBAR_DEFAULT_WIDTH = 460;
+/**
+ * Groups view: the groups rail (232px) plus a channel pane about as wide as
+ * the one the Xtream/Stalker layouts open with once their rail is folded.
+ */
+const M3U_GROUPS_SIDEBAR_DEFAULT_WIDTH = 520;
 
 /**
  * Shared `volume` bus the player engines and the audio player persist to.
@@ -183,29 +188,6 @@ function readStoredVolume(): number {
     return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 1;
 }
 
-/**
- * PageUp/PageDown switch channels unless the key would scroll something the
- * user is focused in (the sidebar's virtual list, a menu): a focused row in a
- * scrollable list keeps the browser's native paging.
- */
-function isInsideScrollableRegion(
-    target: EventTarget | null,
-    boundary: HTMLElement
-): boolean {
-    let element = target instanceof HTMLElement ? target : null;
-    while (element && element !== boundary && element !== document.body) {
-        const { overflowY } = getComputedStyle(element);
-        if (
-            (overflowY === 'auto' || overflowY === 'scroll') &&
-            element.scrollHeight > element.clientHeight
-        ) {
-            return true;
-        }
-        element = element.parentElement;
-    }
-    return false;
-}
-
 @Component({
     selector: 'app-video-player',
     imports: [
@@ -215,16 +197,15 @@ function isInsideScrollableRegion(
         CommonModule,
         EpgGuideComponent,
         EpgGuideNowPlayingComponent,
-        EpgListViewComponent,
         EpgPanelTimelineComponent,
-        EpgTimelineComponent,
+        LiveEpgPanelComponent,
         M3uFullscreenChannelListComponent,
         M3uVodDetailComponent,
         MatButtonModule,
         MatIconModule,
         MatTooltipModule,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         SidebarComponent,
         TranslatePipe,
@@ -252,6 +233,7 @@ export class VideoPlayerComponent
     implements OnInit, OnDestroy, FullscreenChannelPanelHost
 {
     private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly dataService = inject(DataService);
     private readonly playlistsService = inject(PlaylistsService);
@@ -599,8 +581,11 @@ export class VideoPlayerComponent
             headers['Origin'] = effective.origin;
         }
 
+        const streamUrl = `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`;
         return {
-            streamUrl: `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`,
+            streamUrl,
+            // Back from the mini player: an M3U movie has no saved position.
+            startTime: this.miniPlayer.returnPosition(streamUrl),
             title:
                 activeChannel.name?.trim() ||
                 activeChannel.tvg?.name ||
@@ -633,16 +618,8 @@ export class VideoPlayerComponent
     readonly sidebarWidth = signal(M3U_SIDEBAR_DEFAULT_WIDTH);
     readonly sidebarMinWidth = M3U_SIDEBAR_MIN_WIDTH;
     readonly sidebarMaxWidth = M3U_SIDEBAR_MAX_WIDTH;
-    readonly liveEpgPanelState = signal<LiveEpgPanelState>(
-        restoreLiveEpgPanelState()
-    );
-    readonly selectedLiveEpgDate = signal(getTodayEpgDateKey());
-    /** Live EPG panel layout chosen in settings; hosts swap timeline ↔ list. */
-    readonly epgViewMode = this.settingsStore.resolvedEpgViewMode;
+    readonly epgPanel = createLiveEpgPanelState();
     readonly epgOffsetMinutes = this.settingsStore.resolvedEpgOffsetMinutes;
-    readonly isLiveEpgPanelCollapsed = computed(
-        () => this.liveEpgPanelState() === 'collapsed'
-    );
     /** Shared with the workspace header toggle; persisted per surface. */
     readonly isSidebarCollapsed =
         this.liveSidebarStateService.isCollapsedFor('m3u');
@@ -714,28 +691,10 @@ export class VideoPlayerComponent
      * boundary). Fire-and-forget — a failed update leaves the start snapshot.
      */
     onRecordingStopped(event: RecordingStoppedEvent): void {
-        // A channel switch auto-stops the recording, and by now this host
-        // already describes the new channel — enriching then would attach the
-        // wrong schedule (and could promote an unrelated program to the
-        // recording's title).
-        if (
-            event.epgChannelId &&
-            event.epgChannelId !== this.recordingMetadata()?.epgChannelId
-        ) {
-            return;
-        }
-        // The EPG key alone cannot tell two same-keyed channels apart —
-        // the channel id must also match the exact recorded selection.
-        if (
-            event.sourceItemKey &&
-            event.sourceItemKey !== this.recordingMetadata()?.sourceItemKey
-        ) {
-            return;
-        }
-        const programs = filterRecordingProgramsOverlap(
-            this.epgPrograms().map(toRecordingProgramSnapshot),
-            event.startedAt,
-            event.endedAt,
+        const programs = recordingStopPrograms(
+            event,
+            this.recordingMetadata(),
+            this.epgPrograms(),
             this.epgOffsetMinutes()
         );
         if (programs.length === 0) {
@@ -791,8 +750,7 @@ export class VideoPlayerComponent
         return this.epgPreferences.enabled() && this.runtime.supportsEpg;
     }
 
-    private unsubscribeRemoteChannelChange?: () => void;
-    private unsubscribeRemoteCommand?: () => void;
+    private disconnectRemoteControl?: () => void;
     private statusSubscription?: Subscription;
     private lastKnownVolume = 1;
     private lastRecordedRecentKey = '';
@@ -823,9 +781,9 @@ export class VideoPlayerComponent
      * the derived value's equality does not gate it (`producerRecomputeValue`
      * calls `computation()` right after re-evaluating `source()`). Selecting
      * the channel is therefore the trigger, which is exactly the intent, and
-     * nothing here depends on ids being distinct — `createChannel` falls back
-     * to the URL, so one stream listed in two groups shares an id. A re-read
-     * is one idempotent localStorage hit, so an extra one costs nothing.
+     * nothing here depends on ids being distinct. One stream listed in two
+     * groups can share the same id. A re-read is one idempotent localStorage
+     * hit, so an extra one costs nothing.
      */
     readonly volume = linkedSignal({
         source: () => this.activeChannel(),
@@ -965,10 +923,10 @@ export class VideoPlayerComponent
                 typeof state?.openRecentChannelUrl === 'string'
                     ? state.openRecentChannelUrl.trim()
                     : '';
-            const globalSearchTargetUrl =
-                typeof state?.openM3uChannelUrl === 'string'
-                    ? state.openM3uChannelUrl.trim()
-                    : '';
+            const globalSearchTargetUrl = resolveOpenM3uChannelUrl(
+                state,
+                channels
+            );
             const targetUrl = globalSearchTargetUrl || recentTargetUrl;
             const canOpenGlobalSearchTarget =
                 !!globalSearchTargetUrl && currentView === 'all';
@@ -983,14 +941,15 @@ export class VideoPlayerComponent
                 return;
             }
 
-            if (activeChannel?.url === targetUrl) {
+            // An id target is that very row: another may share its URL.
+            const isTarget = (channel: Channel) =>
+                isOpenM3uChannelTarget(state, channel, targetUrl);
+            if (activeChannel && isTarget(activeChannel)) {
                 this.clearConsumedChannelOpenState();
                 return;
             }
 
-            const matchedChannel = channels.find(
-                (channel) => channel.url === targetUrl
-            );
+            const matchedChannel = channels.find(isTarget);
             if (!matchedChannel) {
                 return;
             }
@@ -1062,27 +1021,14 @@ export class VideoPlayerComponent
         this.registerHeaderShortcut();
 
         // Setup remote control channel change listener (Electron only)
-        const remoteControl = this.remoteControlBridge;
-        if (remoteControl?.onChannelChange) {
-            const unsubscribe = remoteControl.onChannelChange(
-                (data: { direction: 'up' | 'down' }) => {
-                    this.handleRemoteChannelChange(data.direction);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteChannelChange = unsubscribe;
+        this.disconnectRemoteControl = connectRemoteControl(
+            this.remoteControlBridge,
+            {
+                channelChange: (direction) =>
+                    this.handleRemoteChannelChange(direction),
+                command: (command) => this.handleRemoteControlCommand(command),
             }
-        }
-        if (remoteControl?.onRemoteControlCommand) {
-            const unsubscribe = remoteControl.onRemoteControlCommand(
-                (command) => {
-                    this.handleRemoteControlCommand(command);
-                }
-            );
-            if (typeof unsubscribe === 'function') {
-                this.unsubscribeRemoteCommand = unsubscribe;
-            }
-        }
+        );
 
         this.statusSubscription = combineLatest([
             this.channels$,
@@ -1183,14 +1129,8 @@ export class VideoPlayerComponent
 
     ngOnDestroy(): void {
         this.workspaceHeaderContext.clearAction(M3U_EPG_GUIDE_HEADER_ACTION_ID);
-        this.unsubscribeRemoteChannelChange?.();
-        this.unsubscribeRemoteCommand?.();
         this.statusSubscription?.unsubscribe();
-        // Leaving the player would otherwise keep the last channel advertised
-        // as live on the remote forever.
-        this.remoteControlBridge?.updateRemoteControlStatus?.(
-            REMOTE_CONTROL_RESET_STATUS
-        );
+        this.disconnectRemoteControl?.();
     }
 
     onSidebarWidthChange(width: number): void {
@@ -1209,24 +1149,8 @@ export class VideoPlayerComponent
         this.persistSidebarWidth(this.sidebarStorageKey(), width);
     }
 
-    onLiveEpgPanelCollapsedChange(collapsed: boolean): void {
-        const state: LiveEpgPanelState = collapsed ? 'collapsed' : 'expanded';
-        this.liveEpgPanelState.set(state);
-        persistLiveEpgPanelState(state);
-    }
-
     toggleSidebar(): void {
         this.liveSidebarStateService.toggle('m3u');
-    }
-
-    onLiveEpgDateNavigation(direction: EpgDateNavigationDirection): void {
-        this.selectedLiveEpgDate.set(
-            shiftEpgDateKey(this.selectedLiveEpgDate(), direction)
-        );
-    }
-
-    onLiveEpgSelectedDateChange(selectedDate: string): void {
-        this.selectedLiveEpgDate.set(selectedDate);
     }
 
     returnToLivePlayback(): void {
@@ -1298,8 +1222,12 @@ export class VideoPlayerComponent
             10
         );
 
+        const defaultWidth =
+            storageKey === M3U_GROUPS_SIDEBAR_STORAGE_KEY
+                ? M3U_GROUPS_SIDEBAR_DEFAULT_WIDTH
+                : M3U_SIDEBAR_DEFAULT_WIDTH;
         return this.clampSidebarWidth(
-            Number.isNaN(storedWidth) ? M3U_SIDEBAR_DEFAULT_WIDTH : storedWidth
+            Number.isNaN(storedWidth) ? defaultWidth : storedWidth
         );
     }
 
@@ -1388,7 +1316,8 @@ export class VideoPlayerComponent
         >;
         if (
             !historyState['openRecentChannelUrl'] &&
-            !historyState['openM3uChannelUrl']
+            !historyState['openM3uChannelUrl'] &&
+            !historyState['openM3uChannelId']
         ) {
             return;
         }
@@ -1397,6 +1326,7 @@ export class VideoPlayerComponent
             const nextState = { ...historyState };
             delete nextState['openRecentChannelUrl'];
             delete nextState['openM3uChannelUrl'];
+            delete nextState['openM3uChannelId'];
             window.history.replaceState(nextState, document.title);
         } catch {
             // no-op
@@ -1432,18 +1362,6 @@ export class VideoPlayerComponent
     }
 
     /** Whether the event was raised inside a menu, dialog or CDK overlay. */
-    private isInsideOverlaySurface(event: KeyboardEvent): boolean {
-        return event
-            .composedPath()
-            .some(
-                (target) =>
-                    target instanceof Element &&
-                    target.matches(
-                        '.cdk-overlay-pane, [role="menu"], [role="dialog"]'
-                    )
-            );
-    }
-
     closeGuide(): void {
         this.guideOpen.set(false);
     }
@@ -1493,7 +1411,7 @@ export class VideoPlayerComponent
         if (this.guideOpen()) {
             // The guide owns the keyboard while open; only G toggles it off,
             // and never from a dialog or menu that owns the keystroke.
-            if (isGuideKey && !this.isInsideOverlaySurface(event)) {
+            if (isGuideKey && !isInsideOverlaySurface(event)) {
                 event.preventDefault();
                 this.closeGuide();
             }
@@ -1502,7 +1420,7 @@ export class VideoPlayerComponent
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!this.isInsideOverlaySurface(event)) {
+            if (!isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1523,16 +1441,11 @@ export class VideoPlayerComponent
         }
         // PageUp/PageDown zap through the list like a remote's channel keys —
         // the one way to change channels from the keyboard in fullscreen.
-        if (event.key === 'PageUp' || event.key === 'PageDown') {
-            if (
-                this.isInsideOverlaySurface(event) ||
-                isInsideScrollableRegion(
-                    event.target,
-                    this.hostElement.nativeElement
-                )
-            ) {
-                return;
-            }
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
             // There is nothing to zap from until a channel is playing, and
             // handleRemoteChannelChange would park the press on a pending
             // subscription that fires the moment the user picks their first
@@ -1541,9 +1454,7 @@ export class VideoPlayerComponent
                 return;
             }
             event.preventDefault();
-            this.handleRemoteChannelChange(
-                event.key === 'PageUp' ? 'up' : 'down'
-            );
+            this.handleRemoteChannelChange(zap);
             return;
         }
         // Only handle digit keys (0-9)

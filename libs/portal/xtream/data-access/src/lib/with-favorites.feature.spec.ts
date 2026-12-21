@@ -3,14 +3,14 @@ import {
     CONNECTION_KEY,
     prepareSourceConnection,
 } from '@iptvnator/services/source-sync/connection';
-import { TmdbMatchService } from '@iptvnator/services/tmdb-match';
+import { TmdbMatchService } from '@iptvnator/shared/tmdb-runtime/match';
 import { FavoriteChannelMembershipEvents } from '@iptvnator/services/favorites-events';
 import {
     DatabaseService,
     RuntimeCapabilitiesService,
     SourceActivityService,
-    type TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { type TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     enrichSerialSelectionWithTmdb,
     enrichVodSelectionWithTmdb,

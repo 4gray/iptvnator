@@ -73,6 +73,10 @@
     &:hover:not(.selected):not(.active):not(.is-active) {
         background: var(--app-hover-overlay);
         color: var(--mat-sys-on-surface);
+
+        .nav-item-meta {
+            color: var(--app-muted-on-tint-color);
+        }
     }
 
     &:focus-visible {
@@ -103,6 +107,16 @@
         .nav-item-meta {
             color: var(--app-selection-text-color) !important;
             opacity: 1;
+        }
+
+        // An inset pill: another layer of the selection tint would push the
+        // selection text under 4.5:1.
+        .app-count-badge {
+            background: color-mix(
+                in srgb,
+                var(--app-content-bg) 40%,
+                transparent
+            );
         }
     }
 }

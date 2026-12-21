@@ -3,13 +3,17 @@ import { addDays, startOfDay } from 'date-fns';
 import { parseEpgDateKey } from '../epg-date';
 import { getProgramDateKey, getProgramTimeMs } from '../epg-program.utils';
 import type { TimelineAxis } from '@iptvnator/shared/epg';
+import {
+    resolveTimelineLane,
+    type TimelineLaneEntry,
+} from './epg-timeline-lane.util';
 export type { TimelineAxis } from '@iptvnator/shared/epg';
 
 export const TIMELINE_MINUTE_MS = 60_000;
 /** Pixels per minute on the ribbon (matches the prototype's SCALE). */
 export const TIMELINE_DEFAULT_SCALE = 1.75;
 /** Hour grid spacing in minutes (a tick every two hours). */
-export const TIMELINE_TICK_STEP_MIN = 120;
+const TIMELINE_TICK_STEP_MIN = 120;
 
 export type TimelineWhen = 'past' | 'now' | 'future';
 
@@ -42,7 +46,6 @@ export function currentProgrammeFocusMs(
         ? midpoint
         : nowMs;
 }
-
 
 export interface TimelineTick {
     readonly ms: number;
@@ -110,13 +113,18 @@ export function classifyTimelineWhen(
     return 'future';
 }
 
+/**
+ * Blocks for one channel's ribbon, start-sorted and reduced to a single lane:
+ * overlapping programmes (a second schedule merged into the listing, or a
+ * small overrun) never reach the renderer. See `resolveTimelineLane`.
+ */
 export function buildTimelineBlocks(
     programs: readonly EpgProgram[],
     axis: TimelineAxis,
     nowMs: number,
     offsetMinutes = 0
 ): TimelineBlock[] {
-    const blocks: TimelineBlock[] = [];
+    const entries: (TimelineLaneEntry & { readonly key: string })[] = [];
 
     programs.forEach((program, index) => {
         const startMs = getProgramTimeMs(
@@ -137,18 +145,27 @@ export function buildTimelineBlocks(
             return;
         }
 
-        blocks.push({
+        entries.push({
             program,
             key: `${startMs}-${stopMs}-${index}`,
+            startMs,
+            stopMs,
+        });
+    });
+
+    entries.sort((left, right) => left.startMs - right.startMs);
+
+    return resolveTimelineLane(entries).map(
+        ({ program, key, startMs, stopMs }) => ({
+            program,
+            key,
             startMs,
             stopMs,
             when: classifyTimelineWhen(startMs, stopMs, nowMs),
             offsetMin: minutesBetween(axis.startMs, startMs),
             durationMin: minutesBetween(startMs, stopMs),
-        });
-    });
-
-    return blocks.sort((left, right) => left.startMs - right.startMs);
+        })
+    );
 }
 
 /**

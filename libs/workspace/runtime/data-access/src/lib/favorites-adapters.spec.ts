@@ -55,7 +55,6 @@ beforeAll(() =>
 describe('favorite provider references and projections', () => {
     it.each([
         { series: ['x'] },
-        { series: 'invalid-series' },
         { series: Array.from({ length: 2001 }, (_, n) => n + 1) },
     ])(
         'retains unsupported embedded episode archives as unresolved (%#)',

@@ -189,7 +189,7 @@ test.describe('Dashboard Activation', () => {
                     app.mainWindow,
                     'dashboard-live-favorites-rail',
                     liveTitle
-                ).locator('.rail__channel-now')
+                ).locator('.live-channel-card__now')
             ).toContainText(liveNowTitle(), { timeout: 30000 });
             await startAndConfirmPlayback(app.mainWindow, () =>
                 dashboardRailCardByTitle(
@@ -227,7 +227,7 @@ test.describe('Dashboard Activation', () => {
                     app.mainWindow,
                     'dashboard-recent-live-rail',
                     liveTitle
-                ).locator('.rail__channel-now')
+                ).locator('.live-channel-card__now')
             ).toContainText(liveNowTitle(), { timeout: 30000 });
             await dashboardRailCardByTitle(
                 app.mainWindow,

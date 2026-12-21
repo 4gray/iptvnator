@@ -260,8 +260,8 @@ Docker serves `/ngsw.json` and `/ngsw-worker.js` without HTTP caching or the
 SPA fallback. A missing manifest returns 503 so a temporary deployment
 problem preserves Angular's existing worker and cache.
 
-Angular service worker 22.2.2 is pinned with
-`patches/@angular__service-worker@22.2.2.patch`. A failed candidate download
+Angular service worker 22.3.4 is pinned with
+`patches/@angular__service-worker@22.3.4.patch`. A failed candidate download
 previously moved the driver to `EXISTING_CLIENTS_ONLY`, making a subsequent
 offline navigation return an empty 504 even though the installed version was
 healthy. The patch retains the previous driver state after a failed candidate;
@@ -361,7 +361,10 @@ storage: 'server' | 'none', auth: 'none' | 'token' }`
   M3U bodies; collection `ETag` and conditional `304` reads
 - `GET /v1/sources/:id`: complete definition, including uploaded M3U text
 - `PUT /v1/sources/:id`: create with `If-None-Match: *`; matching source
-  fingerprints return the existing source and its ID
+  fingerprints return the existing source and its ID. M3U URL imports preserve
+  path slashes and fragments. Clients reject an older server's remap to a
+  different M3U URL before merging local activity. Persisted activity
+  fingerprints retain their original format.
 - `PATCH|DELETE /v1/sources/:id`: require the current `If-Match` revision;
   stale edits return `412`, missing revisions `428`
 - `DELETE /v1/sources`: requires the collection revision
@@ -761,7 +764,7 @@ an empty browser library. Until that reload it sends no writes
 is null for an unverified instance): the address may lead to another
 server or database by then, which the reload's probe finds out. An answer without server storage, or a 404 from
 an older backend, forgets it (`server-storage-start.ts`). Everything else of the
-client lives behind the `@iptvnator/services/server-storage` sub-entry, so
+client lives behind the `@iptvnator/shared/server-storage` sub-entry, so
 other builds never load it; `ServerStorageStatusService` and the token
 helpers stay in the main `@iptvnator/services` barrel because the rail,
 settings and guards read them in every build.
@@ -1282,7 +1285,7 @@ The implementation uses narrow entry points, outside the eager main barrels:
   session/reset rules and local transactions;
 - `@iptvnator/shared/database/activity-sync`: SQLite local state/outbox and
   server state/idempotency receipts;
-- `@iptvnator/services/activity-sync`: client delivery, IndexedDB and Electron
+- `@iptvnator/shared/sync/activity`: client delivery, IndexedDB and Electron
   local-store adapters;
 - `@iptvnator/services/activity-events`: explicit playback begin/checkpoint and
   Stalker alias registration; a no-op without consent.

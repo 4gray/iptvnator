@@ -1,12 +1,12 @@
 <section class="settings-group" id="appearance" [formGroup]="form()">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.CARD_APPEARANCE' | translate }}</h2>
+        <h1>{{ 'SETTINGS.CARD_APPEARANCE' | translate }}</h1>
         <p>{{ 'SETTINGS.APPEARANCE_SUBTITLE' | translate }}</p>
     </header>
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.THEME' | translate }}</h3>
+            <h2>{{ 'SETTINGS.THEME' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div
@@ -14,7 +14,9 @@
                 data-setting-id="theme"
             >
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.THEME' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.THEME' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.THEME_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -159,46 +161,85 @@
                                     <div class="system-pair__row">
                                         <span
                                             class="system-pair__label"
-                                            [id]="'system-pair-' + row.mode"
+                                            aria-hidden="true"
                                             >{{
                                                 row.labelKey | translate
                                             }}</span
                                         >
-                                        <mat-form-field
+                                        <app-field
                                             class="settings-select system-pair__select"
-                                            appearance="outline"
-                                            subscriptSizing="dynamic"
+                                            labelHidden
+                                            #systemPairField="appField"
+                                            [label]="row.labelKey | translate"
                                         >
-                                            <mat-select
-                                                [value]="
-                                                    form().value[row.control]
-                                                "
-                                                [attr.aria-labelledby]="
-                                                    'system-pair-' + row.mode
-                                                "
-                                                [attr.data-test-id]="
-                                                    'system-' +
-                                                    row.mode +
-                                                    '-theme'
-                                                "
-                                                (selectionChange)="
-                                                    selectSystemTheme.emit({
-                                                        mode: row.mode,
-                                                        theme: $event.value,
-                                                    })
-                                                "
+                                            <mat-form-field
+                                                appearance="outline"
                                             >
-                                                <mat-select-trigger>
+                                                <mat-select
+                                                    [value]="
+                                                        form().value[
+                                                            row.control
+                                                        ]
+                                                    "
+                                                    [aria-labelledby]="
+                                                        systemPairField.labelId
+                                                    "
+                                                    [attr.data-test-id]="
+                                                        'system-' +
+                                                        row.mode +
+                                                        '-theme'
+                                                    "
+                                                    (selectionChange)="
+                                                        selectSystemTheme.emit({
+                                                            mode: row.mode,
+                                                            theme: $event.value,
+                                                        })
+                                                    "
+                                                >
+                                                    <mat-select-trigger>
+                                                        @for (
+                                                            option of row.options;
+                                                            track option.value
+                                                        ) {
+                                                            @if (
+                                                                option.value ===
+                                                                form().value[
+                                                                    row.control
+                                                                ]
+                                                            ) {
+                                                                <span
+                                                                    class="system-pair__value"
+                                                                >
+                                                                    <span
+                                                                        class="system-pair__swatch"
+                                                                        [attr.data-theme-preview]="
+                                                                            option.presetId
+                                                                        "
+                                                                        aria-hidden="true"
+                                                                    ></span>
+                                                                    {{
+                                                                        option.labelKey
+                                                                            | translate
+                                                                    }}
+                                                                </span>
+                                                            }
+                                                        }
+                                                    </mat-select-trigger>
                                                     @for (
                                                         option of row.options;
                                                         track option.value
                                                     ) {
-                                                        @if (
-                                                            option.value ===
-                                                            form().value[
-                                                                row.control
-                                                            ]
-                                                        ) {
+                                                        <mat-option
+                                                            [value]="
+                                                                option.value
+                                                            "
+                                                            [attr.data-test-id]="
+                                                                'system-' +
+                                                                row.mode +
+                                                                '-' +
+                                                                option.presetId
+                                                            "
+                                                        >
                                                             <span
                                                                 class="system-pair__value"
                                                             >
@@ -214,41 +255,11 @@
                                                                         | translate
                                                                 }}
                                                             </span>
-                                                        }
+                                                        </mat-option>
                                                     }
-                                                </mat-select-trigger>
-                                                @for (
-                                                    option of row.options;
-                                                    track option.value
-                                                ) {
-                                                    <mat-option
-                                                        [value]="option.value"
-                                                        [attr.data-test-id]="
-                                                            'system-' +
-                                                            row.mode +
-                                                            '-' +
-                                                            option.presetId
-                                                        "
-                                                    >
-                                                        <span
-                                                            class="system-pair__value"
-                                                        >
-                                                            <span
-                                                                class="system-pair__swatch"
-                                                                [attr.data-theme-preview]="
-                                                                    option.presetId
-                                                                "
-                                                                aria-hidden="true"
-                                                            ></span>
-                                                            {{
-                                                                option.labelKey
-                                                                    | translate
-                                                            }}
-                                                        </span>
-                                                    </mat-option>
-                                                }
-                                            </mat-select>
-                                        </mat-form-field>
+                                                </mat-select>
+                                            </mat-form-field>
+                                        </app-field>
                                     </div>
                                 }
                             </div>
@@ -258,7 +269,9 @@
             </div>
             <div class="setting-item" data-setting-id="theme-accent">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.THEME_ACCENT' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.THEME_ACCENT' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.THEME_ACCENT_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -320,12 +333,14 @@
 
     <section class="settings-section">
         <div class="settings-section__header">
-            <h3>{{ 'SETTINGS.COVERS' | translate }}</h3>
+            <h2>{{ 'SETTINGS.COVERS' | translate }}</h2>
         </div>
         <div class="settings-card">
             <div class="setting-item" data-setting-id="cover-size">
                 <div class="setting-item__meta">
-                    <h4>{{ 'SETTINGS.COVER_SIZE' | translate }}</h4>
+                    <div class="setting-item__title">
+                        {{ 'SETTINGS.COVER_SIZE' | translate }}
+                    </div>
                     <p>{{ 'SETTINGS.COVER_SIZE_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
@@ -363,9 +378,9 @@
 
             <div class="setting-item" data-setting-id="cover-titles">
                 <div class="setting-item__meta">
-                    <h4 id="cover-titles-label">
+                    <div class="setting-item__title" id="cover-titles-label">
                         {{ 'SETTINGS.COVER_TITLES' | translate }}
-                    </h4>
+                    </div>
                     <p id="cover-titles-description">
                         {{ 'SETTINGS.COVER_TITLES_DESCRIPTION' | translate }}
                     </p>

@@ -105,7 +105,7 @@ the site from needing a consent banner.
 and `/download/docker/` (the self-hosted browser version: quick start, variables,
 tags, FAQ, with `docker/README.md` as the reference behind it) are landing pages (`apps/website/src/pages/download/`). They exist for
 search visibility on "IPTVnator <OS> download" style queries and to spare users
-the 27-asset GitHub release page; each carries OS-specific install steps,
+the 28-asset GitHub release page; each carries OS-specific install steps,
 requirements, an FAQ and `SoftwareApplication` / `FAQPage` / `BreadcrumbList`
 structured data. Shared pieces live in `src/components/download/` and reuse the
 blog components (`StepRail`, `Alert`, `FaqAccordion`, `CopyCommand`).
@@ -114,6 +114,17 @@ The download hub also links to the build and installation guides for the
 experimental TV apps. The blog links directly to `/download/#tv`. The Android
 shell, LG webOS and Samsung Tizen packages have their own installation paths
 outside the desktop release resolver.
+
+### Homebrew Channel repositories
+
+After the Astro build, the Pages workflow runs
+`node tools/release/webos-repository.mjs` on Ubuntu with authenticated
+`gh`, `ar` and `tar`. It adds the [Stable catalog](https://4gray.github.io/iptvnator/webos/repo.json)
+and icon to `dist/apps/website/webos/` and the [Nightly catalog](https://4gray.github.io/iptvnator/webos/nightly/repo.json)
+and icon to its `nightly/` subdirectory. Each links to its own verified IPK
+on GitHub Releases. Offline site builds skip this network step. See the
+[release pipeline](../../docs/architecture/release-pipeline.md#nightly-homebrew-channel-repository)
+for triggers and retries.
 
 ### Latest-release resolution
 
@@ -247,7 +258,13 @@ to a lane from its tags; a post whose tags name the technology rather than the
 topic gets an entry in `LANE_BY_POST`. The filter is CSS only; search matches
 titles, descriptions and tags in the browser.
 
-Posts with four or more `##` sections get an "On this page" list automatically.
+Posts with four or more `##` sections get an "On this page" schedule
+automatically (`src/components/blog/PostSchedule.astro`, timing in
+`src/lib/reading-schedule.ts`): each section carries the clock time the reader
+gets to it, the current one fills up to a red line, and the post ends at a time
+that follows the reader's pace. The total is the word count at 220 words per
+minute. On narrow screens it is a bar under the site header; without JavaScript
+a plain table of contents.
 
 ## Blog Tags
 

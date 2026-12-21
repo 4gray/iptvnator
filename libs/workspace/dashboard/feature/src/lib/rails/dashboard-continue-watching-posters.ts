@@ -1,5 +1,5 @@
 import { effect, inject, signal, untracked } from '@angular/core';
-import { TMDB_IMAGE_BASE_URL } from '@iptvnator/services';
+import { TMDB_IMAGE_BASE_URL } from '@iptvnator/shared/tmdb-runtime';
 import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import type { GlobalRecentItem } from '@iptvnator/workspace/dashboard/data-access';
 import { DashboardHeroTmdbService } from './dashboard-hero-tmdb.service';

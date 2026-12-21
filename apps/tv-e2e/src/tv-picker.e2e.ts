@@ -25,7 +25,7 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
     await expect(dialog.getByRole('option', { selected: true })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(
-        dialog.getByRole('option', { name: 'Витрина · Showcase' })
+        dialog.getByRole('option', { name: 'Showcase' })
     ).toBeFocused();
     await expect(trigger).toHaveAttribute('data-value', 'cinema');
     await page.keyboard.press('Tab');
@@ -49,7 +49,12 @@ test('TV picker separates remote focus, confirmation and Back cancellation', asy
     await expect(trigger).toHaveAttribute('data-value', 'shelf');
     await expect(trigger).toBeFocused();
     await expect(page.locator('.tv-app')).toHaveClass(/cinema/);
+    // Past the Theme select to Save.
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowRight');
+    await expect(
+        page.getByRole('button', { name: 'Save settings', exact: true })
+    ).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('.tv-app')).toHaveClass(/shelf/);
 });

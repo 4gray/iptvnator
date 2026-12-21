@@ -1,3 +1,4 @@
+import { type NameSortMode, sortByName } from '@iptvnator/shared/interfaces';
 import {
     computed,
     inject,
@@ -5,10 +6,7 @@ import {
     type ProviderToken,
     type Signal,
 } from '@angular/core';
-import {
-    type PortalChannelSortMode,
-    sortPortalChannelItems,
-} from '@iptvnator/portal/shared/util';
+
 import {
     EpgQueueService,
     type XtreamCredentials,
@@ -41,7 +39,7 @@ type Playlist = Parameters<typeof xtreamCredentialsOf>[0] & { id: string };
 
 export interface XtreamPanelTimelineDeps {
     readonly items: Signal<readonly XtreamLiveChannelItem[]>;
-    readonly sortMode: Signal<PortalChannelSortMode>;
+    readonly sortMode: Signal<NameSortMode>;
     readonly activeItem: Signal<XtreamLiveChannelItem | null>;
     readonly stripCountryPrefix: Signal<boolean | undefined>;
     readonly playlist: Signal<Playlist | null | undefined>;
@@ -81,7 +79,7 @@ export function lazyInject<T>(token: ProviderToken<T>): () => T {
  */
 export function createXtreamPanelTimeline(deps: XtreamPanelTimelineDeps) {
     const sorted = computed(() =>
-        sortPortalChannelItems(deps.items(), deps.sortMode(), displayName)
+        sortByName(deps.items(), deps.sortMode(), displayName)
     );
     const byId = computed(
         () => new Map(sorted().map((item) => [String(item.xtream_id), item]))

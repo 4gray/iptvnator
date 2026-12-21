@@ -110,7 +110,7 @@ test.describe('Electron Sources View', () => {
             await expect(
                 dialog.getByRole('button', { name: 'Save', exact: true })
             ).toBeDisabled();
-            await expect(dialog.locator('mat-error')).toHaveText(
+            await expect(dialog.locator('.app-field__error')).toHaveText(
                 'Enter a password.'
             );
             await dialog

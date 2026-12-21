@@ -87,7 +87,7 @@ export async function readPin(
  * (1984) before its year arrives, and it would start the 2021 source. That
  * alias stays readable, for genuinely pre-enrichment pins, and unwritten.
  */
-export async function writePin(
+async function writePin(
     pins: Pick<VodSourcePinService, 'set' | 'clear'>,
     keys: PinKeySets,
     candidate: VodSourceCandidate
@@ -120,7 +120,7 @@ export async function writePin(
 }
 
 /** Clears every alias, so unpinning is not undone by a stale row. */
-export async function erasePin(
+async function erasePin(
     pins: Pick<VodSourcePinService, 'clear'>,
     matchKeys: readonly string[]
 ): Promise<boolean> {
@@ -136,7 +136,7 @@ export async function erasePin(
  * saved. A pin the database refused is worse than no pin: the icon promises
  * the preference will be there next time, and it will not be.
  */
-export async function togglePinnedSource(
+async function togglePinnedSource(
     pins: Pick<VodSourcePinService, 'set' | 'clear'>,
     keys: PinKeySets,
     candidate: VodSourceCandidate | null,
@@ -281,7 +281,7 @@ export type PinnedPlayOutcome = 'played' | 'superseded' | 'unavailable';
  * row, which for this source is stale or missing entirely — resuming from it
  * would restart the film or jump to where a different copy was left.
  */
-export async function playPinned(
+async function playPinned(
     deps: PinnedPlayDeps
 ): Promise<PinnedPlayOutcome> {
     const pinned = deps.controller.findSource(deps.pinnedSourceId ?? '');

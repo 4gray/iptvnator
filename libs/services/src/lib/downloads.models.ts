@@ -7,7 +7,7 @@ import type {
     ElectronDownloadFileAvailability,
 } from '@iptvnator/shared/interfaces';
 
-export type DownloadStatus = ElectronBridgeDownloadStatus;
+type DownloadStatus = ElectronBridgeDownloadStatus;
 
 export type DownloadStartInput = Omit<
     ElectronBridgeDownloadStartPayload,

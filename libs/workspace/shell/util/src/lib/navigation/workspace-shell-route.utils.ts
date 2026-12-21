@@ -12,6 +12,7 @@ export type WorkspaceShellPageKind =
     | 'portal'
     | 'settings'
     | 'sources'
+    | 'sports'
     | 'unknown';
 
 export type WorkspaceShellContextPanel =
@@ -85,6 +86,18 @@ const STALKER_CATEGORY_CONTEXT_SECTIONS = new Set<PortalRailSection>([
     'series',
     'itv',
     'radio',
+]);
+
+/** `/workspace/<page>` pages that are not a portal. */
+const PAGE_KINDS: ReadonlyMap<string, WorkspaceShellPageKind> = new Map([
+    ['dashboard', 'dashboard'],
+    ['sources', 'sources'],
+    ['settings', 'settings'],
+    ['global-favorites', 'global-favorites'],
+    ['global-recent', 'global-recent'],
+    ['search', 'global-search'],
+    ['downloads', 'downloads'],
+    ['sports', 'sports'],
 ]);
 
 function normalizePath(url: string): {
@@ -189,6 +202,7 @@ function resolveRouteSearchMode(
         kind === 'sources' ||
         kind === 'settings' ||
         kind === 'downloads' ||
+        kind === 'sports' ||
         kind === 'global-favorites' ||
         kind === 'global-recent'
     ) {
@@ -293,22 +307,9 @@ export function parseWorkspaceShellRoute(url: string): WorkspaceShellRoute {
     }
 
     const page = segments[1];
-    const kind: WorkspaceShellPageKind =
-        !page || page === 'dashboard'
-            ? 'dashboard'
-            : page === 'sources'
-              ? 'sources'
-              : page === 'settings'
-                ? 'settings'
-                : page === 'global-favorites'
-                  ? 'global-favorites'
-                  : page === 'global-recent'
-                    ? 'global-recent'
-                    : page === 'search'
-                      ? 'global-search'
-                      : page === 'downloads'
-                        ? 'downloads'
-                        : 'unknown';
+    const kind: WorkspaceShellPageKind = page
+        ? (PAGE_KINDS.get(page) ?? 'unknown')
+        : 'dashboard';
     // Focused detail pages hide the context panel and route search:
     // /workspace/downloads/:downloadId (3 segments) and the recording detail
     // /workspace/downloads/recording/:recordingId (4 segments).

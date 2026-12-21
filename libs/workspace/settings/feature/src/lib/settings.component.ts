@@ -63,7 +63,6 @@ import { SettingsGeneralSectionComponent } from './settings-general-section.comp
 import { SETTINGS_DEFAULT_SECTION, SettingsSection } from './settings.models';
 import {
     buildSettingsPlayerOptions,
-    buildSettingsSectionNavItems,
     SETTINGS_COVER_SIZE_OPTIONS,
     SETTINGS_EPG_VIEW_MODE_OPTIONS,
     SETTINGS_STARTUP_BEHAVIOR_OPTIONS,
@@ -73,6 +72,10 @@ import {
 } from './settings-options';
 import { SettingsParentalLockFacade } from './settings-parental-lock.facade';
 import { SettingsProfilesSectionComponent } from './settings-profiles-section.component';
+import {
+    injectSettingsSectionNav,
+    SETTINGS_LAB_SECTIONS,
+} from './settings-section-nav';
 import { SettingsParentalLockSectionComponent } from './settings-parental-section.component';
 import { SettingsPlaybackSectionComponent } from './settings-playback-section.component';
 import { SettingsProxySectionComponent } from './settings-proxy-section.component';
@@ -129,6 +132,7 @@ import { SettingsSnackbarService } from './settings-snackbar.service';
         SettingsRemoteControlSectionComponent,
         SettingsSearchResultsComponent,
         SettingsProfilesSectionComponent,
+        SETTINGS_LAB_SECTIONS,
         SettingsTmdbSectionComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -173,7 +177,7 @@ export class SettingsComponent
     private readonly settingsSnackbar = inject(SettingsSnackbarService);
     private readonly unloadGuard = inject(SettingsUnloadGuardService);
     readonly confirmLeaveWithUnsavedChanges = this.unloadGuard.confirmLeave;
-    private readonly runtime = inject(RuntimeCapabilitiesService);
+    protected readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly matDialog = inject(MatDialog);
     private readonly route = inject(ActivatedRoute);
@@ -263,17 +267,12 @@ export class SettingsComponent
     readonly epgViewModeOptions = SETTINGS_EPG_VIEW_MODE_OPTIONS;
 
     readonly profilesState = inject(SETTINGS_PROFILES_STATE);
-    readonly sectionNavItems = computed<SettingsSection[]>(() =>
-        buildSettingsSectionNavItems({
-            supportsEpg: this.form.supportsEpgDisplay,
-            supportsRemoteControl: this.supportsRemoteControl,
-            supportsServerStorage: this.supportsServerStorage,
-            supportsAndroidSettings: !!this.androidSettingsControls,
-            supportsProfiles: this.profilesState() !== 'unsupported',
-            supportsStorageUsage: this.runtime.supportsStorageUsage,
-            supportsDesktop: this.isDesktop,
-        })
-    );
+    readonly sectionNavItems = injectSettingsSectionNav(() => ({
+        supportsEpg: this.form.supportsEpgDisplay,
+        supportsRemoteControl: this.supportsRemoteControl,
+        supportsServerStorage: this.supportsServerStorage,
+        supportsAndroidSettings: !!this.androidSettingsControls,
+    }));
     get sectionNav(): SettingsSection[] {
         return this.sectionNavItems().filter((section) => section.visible);
     }

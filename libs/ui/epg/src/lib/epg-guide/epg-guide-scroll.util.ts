@@ -1,3 +1,4 @@
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 /**
  * Pure scroll geometry for the guide viewport, extracted from the shell so the
  * component stays small and the maths can be unit-tested without a DOM.
@@ -70,7 +71,7 @@ export function scrollElementTo(
         element.scrollTo({
             left,
             ...(top === undefined ? {} : { top }),
-            behavior: animate ? 'smooth' : 'auto',
+            behavior: animate ? smoothScrollBehavior() : 'auto',
         });
         return;
     }

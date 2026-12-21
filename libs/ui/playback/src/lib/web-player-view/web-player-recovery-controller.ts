@@ -76,6 +76,10 @@ export class WebPlayerRecoveryController {
         void this.deps.reloadToken();
         return Symbol();
     });
+    /** The engine playing now: the saved one, a pinned one or a recovery's. */
+    get selectedPlayer(): Signal<VideoPlayer> {
+        return this.deps.selectedPlayer;
+    }
     private readonly diagnosticOwnerToken =
         signal<WebPlayerApplicationToken | null>(null);
     private playbackState?: {

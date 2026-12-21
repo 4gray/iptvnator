@@ -523,6 +523,25 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(activity.isBusy(PLAYLIST_ID)).toBe(false);
     });
 
+    it('applies a section navigation made while the import is still awaited', async () => {
+        xtreamStore.checkPortalStatus.mockResolvedValue('active');
+        portalStatus.set('active');
+        xtreamStore.initializeContent.mockReturnValueOnce(
+            createDeferred<void>().promise
+        );
+        TestBed.inject(XtreamWorkspaceRouteSession);
+        await flushEffects();
+        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
+
+        router.url = `/workspace/xtreams/${PLAYLIST_ID}/live/7`;
+        routerEvents.next(new NavigationEnd(1, router.url, router.url));
+
+        // The shell uncovers Live once its type is saved, long before the
+        // awaited import returns, so the store must already point at it.
+        expect(selectedContentType()).toBe('live');
+        expect(selectedCategoryId()).toBe(7);
+    });
+
     it('applies an idle section navigation before its categories can be opened', async () => {
         currentPlaylist.set(XTREAM_PLAYLIST);
         playlistId.set(PLAYLIST_ID);

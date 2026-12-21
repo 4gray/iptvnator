@@ -25,6 +25,10 @@ import {
     clearCurrentUnifiedCollection,
 } from './electron-test-fixtures';
 import { applyTheme } from './theme-contrast';
+
+// Nothing saved is the standby screen ("No favorites yet"); with folders or
+// another tab holding items the live list says "No live TV favorites yet".
+const EMPTY_FAVORITES_HEADING = /^No (live TV )?favorites yet$/;
 const frontendUrl = `http://localhost:${process.env['SOURCE_SYNC_WEB_PORT'] ?? '4317'}`;
 test.skip(
     process.env['IPTVNATOR_E2E_SOURCE_SYNC'] !== '1',
@@ -63,7 +67,7 @@ async function detail(page: Page, provider: 'xtream' | 'stalker') {
         .locator('.content-card__activation, app-grid-list mat-card')
         .first();
     await expect(card).toBeVisible();
-    const title = await card.getAttribute('aria-label');
+    const title = (await card.locator('.title, h3').innerText()).trim();
     await card.click();
     await expect(
         page
@@ -101,7 +105,7 @@ async function verifyReceiverCategoryLock(page: Page, title: string) {
     await page.getByTestId('header-parental-lock').click();
     await openGlobalFavorites(page);
     await expect(
-        page.getByRole('heading', { name: 'No live TV favorites yet' })
+        page.getByRole('heading', { name: EMPTY_FAVORITES_HEADING })
     ).toBeVisible();
     await expect(
         page.locator('.content-toggle').getByText('Movies', { exact: true })
@@ -211,8 +215,7 @@ for (const provider of ['xtream', 'stalker'] as const)
             await openGlobalFavorites(desktop.mainWindow);
             await expect(
                 desktop.mainWindow.getByRole('heading', {
-                    name: 'No live TV favorites yet',
-                    exact: true,
+                    name: EMPTY_FAVORITES_HEADING,
                 })
             ).toBeVisible();
             await page.getByTestId('favorites-import-preview').click();
@@ -974,7 +977,7 @@ test('syncs duplicate-URL M3U membership, offline conflicts and independent adds
                         (
                             await page
                                 .getByTestId('favorites-sync-settings')
-                                .locator('h3')
+                                .locator('h2')
                                 .boundingBox()
                         )?.x ?? -1
                 )

@@ -477,19 +477,121 @@ describe('XtreamUrlService', () => {
         );
     });
 
-    it('falls back to REST MPEG-TS without a probe bridge and remembers nothing', async () => {
-        window.electron = {} as unknown as typeof window.electron;
+    describe('in the web version (no probe bridge)', () => {
+        const originalFetch = globalThis.fetch;
+        let fetchMock: jest.Mock;
 
-        const catchupUrl = await service.resolveCatchupUrl(
-            'playlist-pwa',
+        beforeEach(() => {
+            window.electron = {} as unknown as typeof window.electron;
+            fetchMock = jest.fn();
+            globalThis.fetch = fetchMock as unknown as typeof fetch;
+        });
+
+        afterEach(() => {
+            globalThis.fetch = originalFetch;
+        });
+
+        it('plays the REST MPEG-TS archive without probing or remembering anything', async () => {
+            const catchupUrl = await service.resolveCatchupUrl(
+                'playlist-pwa',
+                credentials,
+                101,
+                1775296800,
+                1775300400
+            );
+
+            expect(catchupUrl).toMatch(/\/timeshift\/.*\/101\.ts$/);
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(databaseService.setAppState).not.toHaveBeenCalled();
+        });
+
+        it('offers the TS archive as a playback fallback for an HLS archive', () => {
+            const hls =
+                'http://demo.example/timeshift/demo/secret/60/2026-04-04:10-00/101.m3u8';
+            const extras = (url: string) =>
+                service.getCatchupPlaybackExtras(
+                    url,
+                    credentials,
+                    101,
+                    1775296800,
+                    1775300400
+                );
+            expect(extras(hls).archiveTsUrl).toBe(
+                hls.replace(/\.m3u8$/, '.ts')
+            );
+            expect(
+                extras(hls.replace(/\.m3u8$/, '.ts')).archiveTsUrl
+            ).toBeUndefined();
+        });
+
+        it('ignores an HLS choice stored by an earlier web build', async () => {
+            databaseService.getAppState.mockResolvedValue('rest:m3u8');
+
+            const catchupUrl = await service.resolveCatchupUrl(
+                'playlist-pwa-stored',
+                credentials,
+                101,
+                1775296800,
+                1775300400
+            );
+
+            expect(catchupUrl).toMatch(/\/timeshift\/.*\/101\.ts$/);
+            expect(databaseService.getAppState).not.toHaveBeenCalled();
+        });
+    });
+
+    it('gives the desktop no HLS fallback but TS seek URLs for every minute', () => {
+        window.electron = {
+            probeStreamUrl: jest.fn(),
+        } as unknown as typeof window.electron;
+        const extras = service.getCatchupPlaybackExtras(
+            'http://demo.example/timeshift/demo/secret/60/2026-04-04:10-00/101.m3u8',
             credentials,
             101,
             1775296800,
-            1775300400
+            1775296800 + 180
         );
 
-        expect(catchupUrl).toContain('/timeshift/');
-        expect(databaseService.setAppState).not.toHaveBeenCalled();
+        expect(extras.archiveTsUrl).toBeUndefined();
+        expect(extras.archiveSeek?.durationSeconds).toBe(180);
+        expect(extras.archiveSeek?.stepSeconds).toBe(60);
+        expect(extras.archiveSeek?.urls).toHaveLength(3);
+        expect(extras.archiveSeek?.urls[0]).toMatch(
+            /\/timeshift\/[^/]+\/[^/]+\/3\/[^/]+\/101\.ts$/
+        );
+        expect(extras.archiveSeek?.urls[2]).toMatch(
+            /\/timeshift\/[^/]+\/[^/]+\/1\/[^/]+\/101\.ts$/
+        );
+    });
+
+    it('builds legacy TS seek URLs for a legacy archive', () => {
+        const extras = service.getCatchupPlaybackExtras(
+            'http://demo.example/streaming/timeshift.php?stream=101&extension=ts',
+            credentials,
+            101,
+            1775296800,
+            1775296800 + 60
+        );
+
+        expect(extras.archiveSeek?.urls).toEqual([
+            expect.stringContaining('/streaming/timeshift.php?'),
+        ]);
+        expect(extras.archiveSeek?.urls[0]).toContain('extension=ts');
+    });
+
+    it('keeps the extensionless legacy form a panel played', () => {
+        const extras = service.getCatchupPlaybackExtras(
+            'http://demo.example/streaming/timeshift.php?stream=101&start=x',
+            credentials,
+            101,
+            1775296800,
+            1775296800 + 60
+        );
+
+        expect(extras.archiveSeek?.urls[0]).toContain(
+            '/streaming/timeshift.php?'
+        );
+        expect(extras.archiveSeek?.urls[0]).not.toContain('extension=');
     });
 
     it("probes catchup URLs with the playlist's User-Agent, Referer and Origin", async () => {

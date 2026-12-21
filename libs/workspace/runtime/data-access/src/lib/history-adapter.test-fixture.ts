@@ -1,4 +1,4 @@
-import { HistorySyncClient } from '@iptvnator/services/history-sync';
+import { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {

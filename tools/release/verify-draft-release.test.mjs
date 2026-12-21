@@ -10,7 +10,7 @@ import {
     verifyReleaseAssets,
 } from './verify-draft-release.mjs';
 
-/** The asset list of a real, complete v0.23.0 matrix build. */
+/** The asset list of a complete matrix build (v0.23.0 shape plus the webOS IPK). */
 function completeAssets(version) {
     return [
         `iptvnator-${version}-linux-amd64.deb`,
@@ -34,6 +34,7 @@ function completeAssets(version) {
         `iptvnator-${version}-mac-x64.zip.blockmap`,
         `iptvnator-${version}-windows-x64-setup.exe`,
         `iptvnator-${version}-windows-x64-setup.exe.blockmap`,
+        `iptvnator-tv-webos-${version}.ipk`,
         'latest-linux-arm.yml',
         'latest-linux-arm64.yml',
         'latest-linux.yml',
@@ -198,7 +199,7 @@ describe('runVerification', () => {
         assert.match(result.lines[0], /Draft release v0\.24\.0 found\./);
         assert.match(
             result.lines.at(-2),
-            /All 27 required assets present \(27 attached\)\./
+            /All 28 required assets present \(28 attached\)\./
         );
         assert.match(result.lines.at(-1), /publish the release manually/);
     });
@@ -341,7 +342,7 @@ describe('runVerification', () => {
         // pre-publication gate must not pass after publication.
         assert.equal(result.exitCode, 1);
         assert.match(result.lines[0], /already published/);
-        assert.match(result.lines.at(-1), /All 27 required assets present/);
+        assert.match(result.lines.at(-1), /All 28 required assets present/);
         assert.ok(
             !result.lines.some((line) => /publish the release manually/.test(line))
         );

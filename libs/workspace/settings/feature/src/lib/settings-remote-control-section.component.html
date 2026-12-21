@@ -1,6 +1,6 @@
 <section class="settings-group" id="remote-control" [formGroup]="form()">
     <header class="settings-group__header">
-        <h2>{{ 'SETTINGS.REMOTE_CONTROL' | translate }}</h2>
+        <h1>{{ 'SETTINGS.REMOTE_CONTROL' | translate }}</h1>
         <p>{{ 'SETTINGS.REMOTE_CONTROL_DESCRIPTION' | translate }}</p>
     </header>
 
@@ -8,10 +8,12 @@
         <div class="settings-card">
             <div class="setting-item" data-setting-id="remote-control">
                 <div class="setting-item__meta">
-                    <h4 id="remote-control-label">
+                    <div class="setting-item__title" id="remote-control-label">
                         {{ 'SETTINGS.REMOTE_CONTROL' | translate }}
-                    </h4>
-                    <p>{{ 'SETTINGS.REMOTE_CONTROL_DESCRIPTION' | translate }}</p>
+                    </div>
+                    <p>
+                        {{ 'SETTINGS.REMOTE_CONTROL_DESCRIPTION' | translate }}
+                    </p>
                 </div>
                 <div class="setting-item__control setting-item__toggle">
                     <mat-slide-toggle
@@ -25,7 +27,9 @@
             @if (form().value.remoteControl === true) {
                 <div class="setting-item" data-setting-id="remote-control-port">
                     <div class="setting-item__meta">
-                        <h4>{{ 'SETTINGS.REMOTE_CONTROL_PORT' | translate }}</h4>
+                        <div class="setting-item__title">
+                            {{ 'SETTINGS.REMOTE_CONTROL_PORT' | translate }}
+                        </div>
                         <p>
                             {{
                                 'SETTINGS.REMOTE_CONTROL_PORT_DESCRIPTION'
@@ -34,16 +38,29 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        @let portErrors =
+                            form().get('remoteControlPort')?.errors;
+                        @let portErrorKey =
+                            portErrors?.['required']
+                                ? 'SETTINGS.PORT_REQUIRED'
+                                : portErrors?.['min']
+                                  ? 'SETTINGS.PORT_MIN'
+                                  : portErrors?.['max']
+                                    ? 'SETTINGS.PORT_MAX'
+                                    : portErrors?.['pattern']
+                                      ? 'SETTINGS.PORT_PATTERN'
+                                      : null;
+                        <app-field
+                            labelHidden
                             class="settings-select"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            [label]="'SETTINGS.REMOTE_CONTROL_PORT' | translate"
+                            [hint]="'SETTINGS.PORT_RANGE_LABEL' | translate"
+                            [error]="
+                                portErrorKey ? (portErrorKey | translate) : null
+                            "
                         >
-                            <mat-label>{{
-                                'SETTINGS.PORT_RANGE_LABEL' | translate
-                            }}</mat-label>
                             <input
-                                matInput
+                                appFieldControl
                                 type="number"
                                 id="remoteControlPort"
                                 data-test-id="remote-control-port"
@@ -52,42 +69,19 @@
                                 max="65535"
                                 step="1"
                             />
-                            @if (
-                                form()
-                                    .get('remoteControlPort')
-                                    ?.hasError('required')
-                            ) {
-                                <mat-error>{{
-                                    'SETTINGS.PORT_REQUIRED' | translate
-                                }}</mat-error>
-                            }
-                            @if (form().get('remoteControlPort')?.hasError('min')) {
-                                <mat-error>{{
-                                    'SETTINGS.PORT_MIN' | translate
-                                }}</mat-error>
-                            }
-                            @if (form().get('remoteControlPort')?.hasError('max')) {
-                                <mat-error>{{
-                                    'SETTINGS.PORT_MAX' | translate
-                                }}</mat-error>
-                            }
-                            @if (
-                                form()
-                                    .get('remoteControlPort')
-                                    ?.hasError('pattern')
-                            ) {
-                                <mat-error>{{
-                                    'SETTINGS.PORT_PATTERN' | translate
-                                }}</mat-error>
-                            }
-                        </mat-form-field>
+                        </app-field>
                     </div>
                 </div>
 
                 @if (localIpAddresses().length > 0) {
-                    <div class="setting-item" data-setting-id="remote-control-url">
+                    <div
+                        class="setting-item"
+                        data-setting-id="remote-control-url"
+                    >
                         <div class="setting-item__meta">
-                            <h4>{{ 'SETTINGS.REMOTE_CONTROL_URL' | translate }}</h4>
+                            <div class="setting-item__title">
+                                {{ 'SETTINGS.REMOTE_CONTROL_URL' | translate }}
+                            </div>
                             <p>
                                 {{
                                     'SETTINGS.REMOTE_CONTROL_URL_DESCRIPTION'
@@ -118,10 +112,12 @@
                                             type="button"
                                             (click)="toggleQrCode.emit(ip)"
                                             [matTooltip]="
-                                                'SETTINGS.SHOW_QR_CODE' | translate
+                                                'SETTINGS.SHOW_QR_CODE'
+                                                    | translate
                                             "
                                             [attr.aria-label]="
-                                                'SETTINGS.SHOW_QR_CODE' | translate
+                                                'SETTINGS.SHOW_QR_CODE'
+                                                    | translate
                                             "
                                         >
                                             <mat-icon>qr_code_2</mat-icon>

@@ -1,6 +1,6 @@
 .grid-overlay .live-overlay-panel {
     padding: 0;
-    background: rgba(11, 16, 15, 0.98);
+    background: rgba(var(--tv-bg-rgb), 0.98);
 }
 .grid-guide {
     height: 100%;
@@ -112,7 +112,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-weight: 600;
     font-size: var(--tv-type-meta);
 }
@@ -123,7 +123,7 @@
     margin-top: 2px;
 }
 .grid-channel.is-playing {
-    background: #234334;
+    background: var(--tv-raised);
 }
 .grid-channel.is-playing small {
     color: var(--tv-text);
@@ -140,13 +140,13 @@
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    background: #1b2722;
+    background: var(--tv-surface);
     border: 3px solid var(--tv-bg);
     border-radius: 0;
     line-height: 1.2;
 }
 .grid-program.on-air {
-    background: #2b4034;
+    background: var(--tv-control-hover);
 }
 .grid-program:focus {
     z-index: 3;
@@ -198,7 +198,7 @@
     font-size: var(--tv-type-eyebrow);
 }
 .grid-details h2 {
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-weight: 600;
     font-size: var(--tv-type-heading);
     margin: 8px 0;

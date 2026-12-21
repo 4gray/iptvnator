@@ -17,9 +17,8 @@
                 </button>
             </div>
         }
-        <!-- Page-level "Settings" h1 intentionally removed: the left rail
-             already labels the page "Settings" (sg-nav-title), and each
-             section below provides its own h3 + subtitle. -->
+        <!-- Not a heading: the routed section's title is the page's h1 and
+             the navigation panel carries the visible "Settings". -->
         <span class="visually-hidden" data-test-id="settings-page-header">
             {{ 'SETTINGS.TITLE' | translate }}
         </span>
@@ -69,11 +68,12 @@
                             [coverSizeOptions]="coverSizeOptions"
                             (selectTheme)="form.selectTheme($event)"
                             (selectSystemTheme)="
-                                form.selectSystemTheme($event.mode, $event.theme)
+                                form.selectSystemTheme(
+                                    $event.mode,
+                                    $event.theme
+                                )
                             "
-                            (selectThemeAccent)="
-                                form.selectThemeAccent($event)
-                            "
+                            (selectThemeAccent)="form.selectThemeAccent($event)"
                             (selectCoverSize)="form.selectCoverSize($event)"
                         />
                     }
@@ -108,6 +108,7 @@
                             [sourceActionsUnavailable]="!libraryReady()"
                             [canBrowseFiles]="epg.supportsFilePicker"
                             [showsXmltvSources]="supportsEpg"
+                            [showsWebCatchUp]="isPwa"
                             [epgViewModeOptions]="epgViewModeOptions"
                             (refreshEpg)="epg.refresh($event)"
                             (browseEpgSource)="epg.browse($event)"
@@ -157,6 +158,12 @@
                     }
                     @case ('profiles') {
                         <app-settings-profiles-section />
+                    }
+                    @case ('labs') {
+                        <app-settings-labs-section />
+                    }
+                    @case ('explore') {
+                        <app-settings-explore-section />
                     }
                     @case ('server') {
                         <app-settings-server-section />
@@ -247,6 +254,9 @@
                             "
                             [supportsStartupWindowMode]="
                                 supportsStartupWindowMode
+                            "
+                            [usesCustomWindowControls]="
+                                runtime.usesCustomWindowControls
                             "
                         />
                     }

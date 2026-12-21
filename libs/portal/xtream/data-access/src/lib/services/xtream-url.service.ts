@@ -8,6 +8,11 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { DatabaseService, SettingsStore } from '@iptvnator/services';
 import { XtreamCredentials } from './xtream-api.service';
+import { toXtreamCatchupTsUrl } from './xtream-catchup-hls-url';
+import {
+    buildXtreamArchiveSeek,
+    type XtreamCatchupPlaybackExtras,
+} from './xtream-catchup-playback-extras';
 import { resolveXtreamVodPlaybackSource } from './xtream-vod-playback-source';
 
 const XTREAM_CATCHUP_SCHEME = {
@@ -243,6 +248,15 @@ export class XtreamUrlService {
         stopTimestamp: number,
         serverTimezone?: string
     ): Promise<XtreamCatchupVariant> {
+        // The web version always plays the MPEG-TS archive, which seeks
+        // across the programme by reopening it (#2629). Its HLS archive is
+        // unreliable in a browser: panels serve segments without CORS, or
+        // redirect to one-time tokens that fail on the playlist reload
+        // (#2048), and probing it costs provider connections.
+        if (!this.hasProbeBridge()) {
+            return XTREAM_CATCHUP_VARIANT.REST_TS;
+        }
+
         const cacheKey = this.getCatchupVariantCacheKey(
             playlistId,
             credentials
@@ -315,9 +329,8 @@ export class XtreamUrlService {
             }
         }
 
-        // Nothing proved playable: a network failure, a programme without
-        // archive, or no probe at all (PWA). Use the REST MPEG-TS fallback,
-        // but never persist it: that would pin every later catch-up of the
+        // Nothing proved playable: a network failure or a programme without
+        // archive. Use the REST MPEG-TS fallback, but never persist it: that would pin every later catch-up of the
         // playlist to a URL the panel may not serve. A short in-memory hold
         // keeps replaying the same programme from costing every probe again;
         // it is per programme, as one without archive says nothing about
@@ -354,6 +367,53 @@ export class XtreamUrlService {
         }
     }
 
+    /**
+     * What catch-up playback carries besides its URL:
+     * - web version only, `archiveTsUrl`: the MPEG-TS archive the player
+     *   switches to when the chosen HLS archive does not start. A browser
+     *   probe can pass while the player still fails (#2048); the desktop
+     *   probes with the playlist's headers, so it gets none.
+     * - `archiveSeek`: MPEG-TS seek URLs from every minute of a finished
+     *   programme, because mpegts.js can't seek raw TS past its buffer.
+     */
+    getCatchupPlaybackExtras(
+        catchupUrl: string,
+        credentials: XtreamCredentials,
+        streamId: number,
+        startTimestamp: number,
+        stopTimestamp: number,
+        serverTimezone?: string
+    ): XtreamCatchupPlaybackExtras {
+        const archiveTsUrl = this.hasProbeBridge()
+            ? undefined
+            : toXtreamCatchupTsUrl(catchupUrl);
+        const tsVariant = archiveSeekVariant(catchupUrl);
+        const archiveSeek = buildXtreamArchiveSeek(
+            startTimestamp,
+            stopTimestamp,
+            (from) =>
+                this.constructCatchupUrl(
+                    credentials,
+                    streamId,
+                    from,
+                    stopTimestamp,
+                    tsVariant,
+                    serverTimezone
+                )
+        );
+        return {
+            ...(archiveTsUrl ? { archiveTsUrl } : {}),
+            ...(archiveSeek ? { archiveSeek } : {}),
+        };
+    }
+
+    private hasProbeBridge(): boolean {
+        return (
+            typeof (window.electron as XtreamProbeApi | undefined)
+                ?.probeStreamUrl === 'function'
+        );
+    }
+
     private async probeCatchupUrl(
         url: string,
         credentials: XtreamCredentials
@@ -361,9 +421,7 @@ export class XtreamUrlService {
         const probeUrl = (window.electron as XtreamProbeApi | undefined)
             ?.probeStreamUrl;
 
-        if (typeof probeUrl !== 'function') {
-            return 0;
-        }
+        if (typeof probeUrl !== 'function') return 0;
 
         try {
             // Probe the way playback requests: a panel that requires the
@@ -572,4 +630,18 @@ export class XtreamUrlService {
     ): string {
         return formatXtreamCatchupStart(timestamp, timezone);
     }
+}
+
+/**
+ * The MPEG-TS form of a playing archive URL for its seek URLs. A legacy
+ * archive that plays without an `extension` keeps that form: some panels
+ * reject `extension=ts`.
+ */
+function archiveSeekVariant(catchupUrl: string): XtreamCatchupVariant {
+    if (!catchupUrl.includes('/streaming/timeshift.php')) {
+        return XTREAM_CATCHUP_VARIANT.REST_TS;
+    }
+    return /[?&]extension=/.test(catchupUrl)
+        ? XTREAM_CATCHUP_VARIANT.LEGACY_TS
+        : XTREAM_CATCHUP_VARIANT.LEGACY;
 }

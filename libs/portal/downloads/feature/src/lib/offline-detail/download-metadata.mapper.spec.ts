@@ -1,4 +1,7 @@
-import type { TmdbMovieDetails, TmdbTvDetails } from '@iptvnator/services';
+import type {
+    TmdbMovieDetails,
+    TmdbTvDetails,
+} from '@iptvnator/shared/tmdb-runtime';
 import type { DownloadMetadataSnapshot } from '@iptvnator/shared/interfaces';
 import {
     mapProviderToDownloadSnapshot,

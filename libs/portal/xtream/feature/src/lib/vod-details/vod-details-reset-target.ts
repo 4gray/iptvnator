@@ -5,7 +5,7 @@ export interface VodResetTarget {
 }
 
 /** Whether two targets name the same copy; nothing matches a missing one. */
-export function sameVodResetTarget(
+function sameVodResetTarget(
     a: VodResetTarget | null | undefined,
     b: VodResetTarget | null | undefined
 ): boolean {

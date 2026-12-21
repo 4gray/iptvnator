@@ -1,16 +1,21 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
+    inject,
     input,
     output,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { registerWorkspaceBack } from '@iptvnator/portal/shared/data-access';
 import {
     ActorFilmographyCredit,
     ActorProfile,
-} from '@iptvnator/services';
+} from '@iptvnator/shared/tmdb-runtime';
+import { SettingsStore } from '@iptvnator/services';
 import {
     TitleResultsComponent,
     TitleResultsScope,
@@ -32,7 +37,9 @@ export type ActorViewScope = TitleResultsScope;
 @Component({
     selector: 'app-actor-view',
     imports: [
+        MatIconModule,
         MatProgressSpinnerModule,
+        RouterLink,
         TranslatePipe,
         TitleResultsComponent,
     ],
@@ -56,6 +63,16 @@ export class ActorViewComponent {
     /** The workspace header's Back on this page. */
     readonly backClicked = output<void>();
     readonly scopeChanged = output<ActorViewScope>();
+
+    private readonly settingsStore = inject(SettingsStore, { optional: true });
+    /** Settings → Labs → Explore: the person as a starting point there. */
+    readonly exploreQuery = computed(() => {
+        const person = this.profile();
+        if (!person?.tmdbId) return null;
+        if (this.settingsStore?.resolvedLabs?.().explore !== true) return null;
+        const node = `person:${person.tmdbId}`;
+        return { node, path: node };
+    });
 
     constructor() {
         registerWorkspaceBack({ run: () => this.backClicked.emit() });

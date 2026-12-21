@@ -1,3 +1,4 @@
+import { LAB_DEFINITIONS, labCapability } from '@iptvnator/shared/interfaces';
 import {
     SettingsNavGroup,
     SettingsSectionDefinition,
@@ -11,6 +12,7 @@ export const SETTINGS_NAV_GROUPS: readonly {
     { id: 'app', labelKey: 'SETTINGS.NAV_GROUP_APP' },
     { id: 'library', labelKey: 'SETTINGS.NAV_GROUP_LIBRARY' },
     { id: 'devices', labelKey: 'SETTINGS.NAV_GROUP_DEVICES' },
+    { id: 'labs', labelKey: 'SETTINGS.NAV_GROUP_LABS' },
     { id: 'data', labelKey: 'SETTINGS.NAV_DATA' },
 ];
 
@@ -92,6 +94,22 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             requires: ['profiles'],
             group: 'devices',
         },
+        {
+            id: 'labs',
+            navLabelKey: 'SETTINGS.NAV_LABS',
+            icon: 'science',
+            group: 'labs',
+        },
+        // A lab's own options page joins the navigation while it is on.
+        ...LAB_DEFINITIONS.filter((lab) => !!lab.optionsSection).map(
+            (lab): SettingsSectionDefinition => ({
+                id: lab.optionsSection ?? lab.id,
+                navLabelKey: lab.optionsNavLabelKey ?? lab.titleKey,
+                icon: lab.icon,
+                requires: [labCapability(lab.id)],
+                group: 'labs',
+            })
+        ),
         {
             id: 'server',
             navLabelKey: 'SOURCE_SYNC.TITLE',

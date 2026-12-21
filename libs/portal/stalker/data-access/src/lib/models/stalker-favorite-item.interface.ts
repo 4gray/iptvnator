@@ -15,7 +15,8 @@ export interface StalkerVodSource {
     movie_id?: string | number;
     series_id?: string | number;
     cmd?: string;
-    series?: unknown[];
+    /** Embedded episode numbers, or a scalar series marker on some panels. */
+    series?: unknown;
     has_files?: number;
     /**
      * Temporary-link flags the portal sets on a row. Carried through every

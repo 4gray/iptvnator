@@ -122,6 +122,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         player: () => this.player,
         isLive: () => this.options().isLive !== false,
         emitPlaybackIssue: (issue) => this.playbackIssue.emit(issue),
+        archiveSeek: () => this.options().archiveSeek,
     });
     private readonly resetCoordinator = new VjsPlayerResetCoordinator({
         player: () => this.player,
@@ -146,7 +147,6 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
             this.controlsAdapter.setContext({
-                fitOwner: this.fullscreenTarget,
                 seriesNavigation: this.seriesNavigationSignal,
             });
         }
@@ -264,9 +264,9 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
 
     private readonly handleLoadedMetadata = () => {
         this.bindCurrentTechVideo();
-        if (this.startTime() > 0) {
-            this.player.currentTime(this.startTime());
-        }
+        this.mpegTsSession.resumeAt(this.startTime(), (seconds) =>
+            this.player.currentTime(seconds)
+        );
         this.playbackIssue.emit(null);
         this.legacyTracks?.bind();
         logVjsAudioTracks(this.player);
@@ -287,17 +287,16 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     };
 
     private readonly handleVolumeChange = () => {
-        if (this.resetCoordinator.shouldSuppressVolumeChange()) {
-            return;
-        }
+        if (this.resetCoordinator.shouldSuppressVolumeChange()) return;
         const currentVolume = this.player.volume() ?? this.volume();
         localStorage.setItem('volume', currentVolume.toString());
     };
 
     private readonly handleTimeUpdate = () => {
+        const archive = this.mpegTsSession.timeline();
         this.timeUpdate.emit({
-            currentTime: this.player.currentTime() ?? 0,
-            duration: this.player.duration() ?? 0,
+            currentTime: archive?.position() ?? this.player.currentTime() ?? 0,
+            duration: archive?.duration() ?? this.player.duration() ?? 0,
             playing: !this.player.paused() && !this.player.seeking(),
         });
     };
@@ -328,9 +327,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
             return;
         }
 
-        if (this.resetCoordinator.cancelPendingReset()) {
-            return;
-        }
+        if (this.resetCoordinator.cancelPendingReset()) return;
         this.player.src(source);
         const video = this.videoSession.video();
         if (video) this.hlsWait.bind(video, source);
@@ -398,6 +395,7 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
                     adapter: this.controlsAdapter,
                     isLive: () => this.options().isLive !== false,
                     showCaptions: () => this.showCaptions(),
+                    timeline: () => this.mpegTsSession.timeline(),
                 });
                 this.controlsBridge.attach(video);
             } else {

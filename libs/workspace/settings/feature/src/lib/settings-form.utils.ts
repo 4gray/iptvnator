@@ -21,6 +21,7 @@ import {
     normalizeEmbeddedMpvExtraOptions,
     normalizeExternalPlayerArguments,
     normalizeEpgOffsetMinutes,
+    normalizeLabsSettings,
     normalizeParentalLockRelockMinutes,
     normalizeStartupWindowMode,
     normalizeSystemTheme,
@@ -41,7 +42,7 @@ import {
  * Rejects malformed lines and the option keys the embed depends on, so a
  * value that the main process would have to drop never gets saved.
  */
-export function embeddedMpvExtraOptionsValidator(
+function embeddedMpvExtraOptionsValidator(
     control: AbstractControl
 ): ValidationErrors | null {
     // Only the embedded MPV player consumes these lines. While another player
@@ -104,6 +105,7 @@ export function createSettingsForm(
         }),
         startupBehavior: StartupBehavior.FirstView,
         startupWindowMode: 'normal' as StartupWindowMode,
+        hideWindowControls: false,
         updateChannel: DEFAULT_APP_UPDATE_CHANNEL as AppUpdateChannel,
         checkForUpdatesOnStartup: true,
         showExternalPlaybackBar: true,
@@ -134,6 +136,7 @@ export function createSettingsForm(
         embeddedMpvScreenResolution: false,
         embeddedMpvAutoReconnect: true,
         portalConnectivityGuard: true,
+        webXtreamCatchUp: false,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
         collectionScope: 'switch' as CollectionScopeSetting,
@@ -295,6 +298,7 @@ export function createSettingsFromFormValue(
         dashboardRails: normalizeDashboardRailsSettings(value.dashboardRails),
         startupBehavior: value.startupBehavior ?? StartupBehavior.FirstView,
         startupWindowMode: normalizeStartupWindowMode(value.startupWindowMode),
+        hideWindowControls: value.hideWindowControls === true,
         updateChannel: normalizeAppUpdateChannel(value.updateChannel),
         checkForUpdatesOnStartup: value.checkForUpdatesOnStartup !== false,
         showExternalPlaybackBar: value.showExternalPlaybackBar ?? true,
@@ -323,6 +327,7 @@ export function createSettingsFromFormValue(
         embeddedMpvScreenResolution: value.embeddedMpvScreenResolution === true,
         embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
+        webXtreamCatchUp: value.webXtreamCatchUp === true,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,
         collectionScope: value.collectionScope === 'all' ? 'all' : 'switch',
@@ -347,6 +352,8 @@ export function createSettingsFromFormValue(
         parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
             currentSettings.parentalLockRelockMinutes
         ),
+        // Not on the form either: Settings → Labs switches apply at once.
+        labs: normalizeLabsSettings(currentSettings.labs),
     };
 }
 

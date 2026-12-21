@@ -38,6 +38,7 @@ import {
 import { PlaylistWriteAuthorizer } from './playlist-write-authorization';
 import { createM3uImportPerformanceCapture } from './playlist-import-performance';
 import { isPerformanceCaptureEnabled } from '../services/debug-trace';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 const logger = createLogger('Playlists');
 
@@ -101,8 +102,9 @@ function createPlaylistRefreshError(error: {
     return workerError;
 }
 
-ipcMain.handle(
-    'fetch-playlist-by-url',
+handleBridgeInvoke(
+    ipcMain,
+    'fetchPlaylistByUrl',
     async (
         event,
         url,
@@ -132,8 +134,9 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle(
-    'update-playlist-from-file-path',
+handleBridgeInvoke(
+    ipcMain,
+    'updatePlaylistFromFilePath',
     async (event, filePath, title) => {
         try {
             return await fetchPlaylistFromFile(filePath, title);
@@ -144,7 +147,7 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('open-playlist-from-file', async () => {
+handleBridgeInvoke(ipcMain, 'openPlaylistFromFile', async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog({
         properties: ['openFile'],
         filters: [
@@ -170,8 +173,9 @@ ipcMain.handle('open-playlist-from-file', async () => {
     }
 });
 
-ipcMain.handle(
-    AUTO_UPDATE_PLAYLISTS,
+handleBridgeInvoke(
+    ipcMain,
+    'autoUpdatePlaylists',
     async (
         event,
         playlists: Playlist[],
@@ -333,26 +337,30 @@ ipcMain.handle(
     }
 );
 
-ipcMain.handle('save-file-dialog', async (event, defaultPath, filters) => {
-    try {
-        const { canceled, filePath } = await dialog.showSaveDialog({
-            defaultPath,
-            filters: filters || [{ name: 'All Files', extensions: ['*'] }],
-        });
+handleBridgeInvoke(
+    ipcMain,
+    'saveFileDialog',
+    async (event, defaultPath, filters) => {
+        try {
+            const { canceled, filePath } = await dialog.showSaveDialog({
+                defaultPath,
+                filters: filters || [{ name: 'All Files', extensions: ['*'] }],
+            });
 
-        if (canceled || !filePath) {
-            return null;
+            if (canceled || !filePath) {
+                return null;
+            }
+
+            playlistWriteAuthorizer.authorize(event.sender.id, filePath);
+            return filePath;
+        } catch (error) {
+            logger.error('Error showing save dialog:', error);
+            throw error;
         }
-
-        playlistWriteAuthorizer.authorize(event.sender.id, filePath);
-        return filePath;
-    } catch (error) {
-        logger.error('Error showing save dialog:', error);
-        throw error;
     }
-});
+);
 
-ipcMain.handle('write-file', async (event, filePath, content) => {
+handleBridgeInvoke(ipcMain, 'writeFile', async (event, filePath, content) => {
     let normalizedPath: string;
     try {
         normalizedPath = playlistWriteAuthorizer.consume(

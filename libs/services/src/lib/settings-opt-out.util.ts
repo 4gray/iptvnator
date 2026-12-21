@@ -7,7 +7,7 @@ import { Settings } from '@iptvnator/shared/interfaces';
  * those users get the default; only an explicit `false` opts out, so junk
  * such as the string `'false'` falls back to the default too.
  */
-export const DEFAULT_ON_SETTINGS = [
+const DEFAULT_ON_SETTINGS = [
     'epgEnabled',
     'webPlayerSharedControls',
     'portalConnectivityGuard',

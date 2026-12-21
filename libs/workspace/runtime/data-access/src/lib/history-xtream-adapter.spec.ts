@@ -1,5 +1,5 @@
 import type { IXtreamDataSource } from '@iptvnator/portal/xtream/data-access';
-import type { HistorySyncClient } from '@iptvnator/services/history-sync';
+import type { HistorySyncClient } from '@iptvnator/shared/sync/history';
 import { HistoryXtreamAdapter } from './history-xtream-adapter';
 
 describe('Xtream confirmations in portable history', () => {

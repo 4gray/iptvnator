@@ -5,24 +5,23 @@
             (selectedChange)="form.controls.xtreamContentTypes.setValue($event)"
         />
     }
-    <mat-form-field class="w-full">
-        <mat-label for="title">{{
-            'HOME.XTREAM_PLAYLIST.TITLE' | translate
-        }}</mat-label>
+    <app-field [label]="'HOME.XTREAM_PLAYLIST.TITLE' | translate">
         <input
             #titleInput
-            matInput
+            appFieldControl
             type="text"
             id="title"
             formControlName="title"
+            [placeholder]="'HOME.XTREAM_PLAYLIST.TITLE_PLACEHOLDER' | translate"
         />
-    </mat-form-field>
-    <mat-form-field class="w-full" subscriptSizing="dynamic">
-        <mat-label for="serverUrl">{{
-            'HOME.XTREAM_PLAYLIST.SERVER_URL' | translate
-        }}</mat-label>
+    </app-field>
+    <app-field
+        [label]="'HOME.XTREAM_PLAYLIST.SERVER_URL' | translate"
+        [hint]="'HOME.XTREAM_PLAYLIST.URL_HINT' | translate"
+        [error]="'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR' | translate"
+    >
         <input
-            matInput
+            appFieldControl
             type="url"
             inputmode="url"
             autocomplete="url"
@@ -30,11 +29,7 @@
             formControlName="serverUrl"
             (input)="extractParams(form.value.serverUrl ?? '')"
         />
-        <mat-hint>{{ 'HOME.XTREAM_PLAYLIST.URL_HINT' | translate }}</mat-hint>
-        <mat-error>{{
-            'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR' | translate
-        }}</mat-error>
-    </mat-form-field>
+    </app-field>
     @if (connectionTest.messageKey()) {
         <p #testStatus role="status" aria-live="polite">
             {{
@@ -43,41 +38,37 @@
             }}
         </p>
     }
-    <mat-form-field class="w-full">
-        <mat-label for="username">{{
-            'HOME.XTREAM_PLAYLIST.USERNAME' | translate
-        }}</mat-label>
-        <input
-            matInput
-            type="text"
-            id="username"
-            formControlName="username"
-            autocomplete="username"
-            autocapitalize="none"
-            spellcheck="false"
-        />
-    </mat-form-field>
-    <mat-form-field class="w-full">
-        <mat-label for="password">{{
-            'HOME.XTREAM_PLAYLIST.PASSWORD' | translate
-        }}</mat-label>
-        <input
-            matInput
-            [type]="passwordToggle.inputType()"
-            id="password"
-            formControlName="password"
-            autocomplete="current-password"
-        />
-        <button
-            mat-icon-button
-            matSuffix
-            appPasswordVisibilityToggle
-            #passwordToggle="appPasswordVisibilityToggle"
-            [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
-        >
-            <mat-icon>{{ passwordToggle.icon() }}</mat-icon>
-        </button>
-    </mat-form-field>
+    <div class="app-field-row">
+        <app-field [label]="'HOME.XTREAM_PLAYLIST.USERNAME' | translate">
+            <input
+                appFieldControl
+                type="text"
+                id="username"
+                formControlName="username"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+            />
+        </app-field>
+        <app-field [label]="'HOME.XTREAM_PLAYLIST.PASSWORD' | translate">
+            <input
+                appFieldControl
+                [type]="passwordToggle.inputType()"
+                id="password"
+                formControlName="password"
+                autocomplete="current-password"
+            />
+            <button
+                mat-icon-button
+                appFieldSuffix
+                appPasswordVisibilityToggle
+                #passwordToggle="appPasswordVisibilityToggle"
+                [attr.aria-label]="'HOME.SHOW_PASSWORD' | translate"
+            >
+                <mat-icon>{{ passwordToggle.icon() }}</mat-icon>
+            </button>
+        </app-field>
+    </div>
     <details
         class="app-dialog-disclosure"
         data-test-id="xtream-advanced-settings"
@@ -87,15 +78,19 @@
             {{ 'HOME.ADD_PLAYLIST.ADDITIONAL_SETTINGS' | translate }}
         </summary>
         <div class="app-dialog-disclosure__fields">
-            <mat-form-field class="w-full">
-                <mat-label>{{
-                    'HOME.PLAYLISTS.INFO_DIALOG.USER_AGENT' | translate
-                }}</mat-label>
-                <input matInput type="text" formControlName="userAgent" />
-                <mat-hint>{{
+            <app-field
+                [label]="'HOME.PLAYLISTS.INFO_DIALOG.USER_AGENT' | translate"
+                [hint]="
                     'HOME.PLAYLISTS.INFO_DIALOG.CUSTOM_USER_AGENT' | translate
-                }}</mat-hint>
-            </mat-form-field>
+                "
+            >
+                <input
+                    appFieldControl
+                    type="text"
+                    formControlName="userAgent"
+                    placeholder="VLC/3.0.20 LibVLC/3.0.20"
+                />
+            </app-field>
         </div>
     </details>
 </form>

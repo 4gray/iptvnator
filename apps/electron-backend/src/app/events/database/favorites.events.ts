@@ -10,9 +10,9 @@ import type {
  */
 
 import type { XtreamBackupFavoriteItem } from '@iptvnator/shared/interfaces';
-import { handleWorkerRequest } from './worker-events.utils';
+import { handleBridgeWorkerRequest } from './worker-events.utils';
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_ADD_FAVORITE',
     (contentId: number, playlistId: string, backdropUrl?: string) => ({
         contentId,
@@ -21,7 +21,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REMOVE_FAVORITE',
     (contentId: XtreamFavoriteRemovalRef, playlistId: string) => ({
         contentId,
@@ -29,7 +29,7 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_IS_FAVORITE',
     (contentId: number, playlistId: string) => ({
         contentId,
@@ -37,21 +37,21 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest('DB_GET_FAVORITES', (playlistId: string) => ({
+handleBridgeWorkerRequest('DB_GET_FAVORITES', (playlistId: string) => ({
     playlistId,
 }));
 
-handleWorkerRequest('DB_GET_GLOBAL_FAVORITES', () => ({}));
-handleWorkerRequest('DB_GET_ALL_GLOBAL_FAVORITES', () => ({}));
+handleBridgeWorkerRequest('DB_GET_GLOBAL_FAVORITES', () => ({}));
+handleBridgeWorkerRequest('DB_GET_ALL_GLOBAL_FAVORITES', () => ({}));
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_REORDER_GLOBAL_FAVORITES',
     (updates: ElectronBridgeFavoriteReorderUpdate[]) => ({
         updates,
     })
 );
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_RESTORE_XTREAM_FAVORITES',
     (
         playlistId: string,
@@ -60,18 +60,24 @@ handleWorkerRequest(
     ) => ({ playlistId, favorites, restoreId })
 );
 
-handleWorkerRequest('DB_GET_FAVORITES_FOR_BACKUP', (playlistId: string) => ({
-    playlistId,
-}));
+handleBridgeWorkerRequest(
+    'DB_GET_FAVORITES_FOR_BACKUP',
+    (playlistId: string) => ({
+        playlistId,
+    })
+);
 
-handleWorkerRequest('DB_FAVORITES_LOCAL', (request: FavoriteLocalRequest) => {
-    const selected = readSourceServerConfig();
-    if (!selected || request?.instanceId !== selected.instanceId)
-        throw new Error('Favorite profile mismatch');
-    return request;
-});
+handleBridgeWorkerRequest(
+    'DB_FAVORITES_LOCAL',
+    (request: FavoriteLocalRequest) => {
+        const selected = readSourceServerConfig();
+        if (!selected || request?.instanceId !== selected.instanceId)
+            throw new Error('Favorite profile mismatch');
+        return request;
+    }
+);
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_HISTORY_LOCAL',
     (
         request: import('@iptvnator/shared/interfaces/history-sync').HistoryLocalRequest

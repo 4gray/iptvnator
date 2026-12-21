@@ -1,4 +1,5 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import { programsFocusKey } from '../epg-timeline/epg-timeline-scroll.controller';
 
 export interface EpgListScrollDeps {
@@ -108,7 +109,7 @@ export class EpgListScrollController {
             const top = list.scrollTop + (rowRect.top - listRect.top) - 8;
             list.scrollTo({
                 top: Math.max(0, top),
-                behavior: animate ? 'smooth' : 'auto',
+                behavior: animate ? smoothScrollBehavior() : 'auto',
             });
         }
     }
@@ -148,9 +149,7 @@ export class EpgListScrollController {
         this.deps.setNowStripVisible(visible / rowRect.height < 0.5);
     }
 
-    private nowRowElement(
-        list: HTMLElement | undefined
-    ): HTMLElement | null {
+    private nowRowElement(list: HTMLElement | undefined): HTMLElement | null {
         return (
             list?.querySelector<HTMLElement>('.g-row[data-when="now"]') ?? null
         );

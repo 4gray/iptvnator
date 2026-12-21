@@ -383,18 +383,18 @@ test.describe('Parental lock UI', () => {
         await enableParentalLock(page);
         await page.goto(groupsUrl);
 
-        const manage = page.locator('.groups-nav-action--manage');
+        const manage = page.locator('[data-test-id="m3u-manage-groups"]');
         await expect(manage).toBeVisible({ timeout: 15_000 });
         await manage.click();
         await enterPin(page);
 
         const dialog = await openedDialog(page, 'app-group-management-dialog');
-        const toggle = dialog.locator('[data-test-id="group-lock-News"]');
+        const toggle = dialog.locator('[data-test-id="category-lock-News"]');
         await toggle.click();
         await expect(toggle).toHaveAttribute('aria-pressed', 'true');
         expect(await toggleLook(toggle)).not.toBe(
             await toggleLook(
-                dialog.locator('[data-test-id="group-lock-Sport"]')
+                dialog.locator('[data-test-id="category-lock-Sport"]')
             )
         );
         await dialog.getByRole('button', { name: 'Save' }).click();

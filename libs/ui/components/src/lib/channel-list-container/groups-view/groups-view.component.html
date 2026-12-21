@@ -1,4 +1,7 @@
 @if (!hasAnyGroups() && withheldGroupCount() === 0) {
+    @if (showHeader() && pageHeading()) {
+        <h1 class="visually-hidden">{{ 'CHANNELS.GROUPS' | translate }}</h1>
+    }
     <app-state-view
         class="groups-view-empty-state"
         size="panel"
@@ -19,269 +22,60 @@
     />
 } @else {
     <div class="groups-view-layout">
-        <aside
-            class="groups-nav-panel"
-            [class.groups-nav-panel--compact]="compact()"
-            appResizable
-            [minWidth]="navMinWidth()"
-            [maxWidth]="navMaxWidth()"
-            [defaultWidth]="navDefaultWidth()"
-            [storageKey]="navStorageKey()"
-            (resizeStart)="onGroupsNavResizeStart()"
-            (widthChange)="onGroupsNavWidthChange($event)"
-            (resizeEnd)="onGroupsNavResizeEnd($event)"
-            (resizeCancel)="onGroupsNavResizeCancel()"
-        >
-            <div class="groups-nav-shell">
-                <header class="groups-nav-header">
-                    <div class="groups-nav-header__content">
-                        <h2 class="groups-nav-title">
-                            {{ 'CHANNELS.GROUPS' | translate }}
-                        </h2>
-                        <div class="groups-nav-actions">
-                            <button
-                                type="button"
-                                mat-icon-button
-                                class="groups-nav-action groups-nav-action--search"
-                                [matTooltip]="
-                                    'CHANNELS.SEARCH_GROUPS' | translate
-                                "
-                                [attr.aria-pressed]="
-                                    isGroupSearchOpen() ? 'true' : 'false'
-                                "
-                                [attr.aria-label]="
-                                    'CHANNELS.SEARCH_GROUPS' | translate
-                                "
-                                (click)="toggleGroupSearch()"
-                            >
-                                <mat-icon>search</mat-icon>
-                            </button>
-                            @if (!compact()) {
-                                <button
-                                    type="button"
-                                    mat-icon-button
-                                    class="groups-nav-action groups-nav-action--sort"
-                                    [class.groups-nav-action--active]="
-                                        groupSortMode() !== 'server'
-                                    "
-                                    [matMenuTriggerFor]="groupSortMenu"
-                                    [matTooltip]="
-                                        ('WORKSPACE.SORT_LABEL' | translate) +
-                                        (groupSortLabelKey() | translate)
-                                    "
-                                    [attr.aria-label]="
-                                        'WORKSPACE.CATEGORY_SORT_ARIA'
-                                            | translate
-                                    "
-                                >
-                                    <mat-icon>sort_by_alpha</mat-icon>
-                                </button>
-                                <mat-menu #groupSortMenu="matMenu">
-                                    <button
-                                        mat-menu-item
-                                        [appMenuItemRadio]="
-                                            groupSortMode() === 'server'
-                                        "
-                                        (click)="setGroupSortMode('server')"
-                                    >
-                                        <mat-icon appMenuItemRadioCheck>
-                                            check
-                                        </mat-icon>
-                                        <mat-icon>drag_indicator</mat-icon>
-                                        <span>{{
-                                            'CHANNELS.SORT_PLAYLIST_ORDER'
-                                                | translate
-                                        }}</span>
-                                    </button>
-                                    <button
-                                        mat-menu-item
-                                        [appMenuItemRadio]="
-                                            groupSortMode() === 'name-asc'
-                                        "
-                                        (click)="setGroupSortMode('name-asc')"
-                                    >
-                                        <mat-icon appMenuItemRadioCheck>
-                                            check
-                                        </mat-icon>
-                                        <mat-icon>sort_by_alpha</mat-icon>
-                                        <span>{{
-                                            'WORKSPACE.SORT_NAME_ASC'
-                                                | translate
-                                        }}</span>
-                                    </button>
-                                    <button
-                                        mat-menu-item
-                                        [appMenuItemRadio]="
-                                            groupSortMode() === 'name-desc'
-                                        "
-                                        (click)="setGroupSortMode('name-desc')"
-                                    >
-                                        <mat-icon appMenuItemRadioCheck>
-                                            check
-                                        </mat-icon>
-                                        <mat-icon>sort_by_alpha</mat-icon>
-                                        <span>{{
-                                            'WORKSPACE.SORT_NAME_DESC'
-                                                | translate
-                                        }}</span>
-                                    </button>
-                                </mat-menu>
-                            }
-                            <button
-                                type="button"
-                                mat-icon-button
-                                class="groups-nav-action groups-nav-action--manage"
-                                [matTooltip]="
-                                    'CHANNELS.MANAGE_GROUPS' | translate
-                                "
-                                [attr.aria-label]="
-                                    'CHANNELS.MANAGE_GROUPS' | translate
-                                "
-                                (click)="openGroupManagement()"
-                            >
-                                <mat-icon>tune</mat-icon>
-                            </button>
-                        </div>
-                    </div>
-
-                    @if (isGroupSearchOpen()) {
-                        <label class="groups-nav-search">
-                            <mat-icon class="groups-nav-search__icon">
-                                search
-                            </mat-icon>
-                            <input
-                                #groupSearchInput
-                                type="search"
-                                spellcheck="false"
-                                [value]="localGroupSearchTerm()"
-                                [placeholder]="
-                                    'CHANNELS.SEARCH_GROUPS' | translate
-                                "
-                                (input)="
-                                    updateGroupSearchTerm(
-                                        $any($event.target).value
-                                    )
-                                "
-                                (keydown.escape)="closeGroupSearch()"
-                            />
-                            <button
-                                type="button"
-                                mat-icon-button
-                                class="groups-nav-search__close"
-                                [attr.aria-label]="'CLOSE' | translate"
-                                (click)="closeGroupSearch()"
-                            >
-                                <mat-icon>close</mat-icon>
-                            </button>
-                        </label>
-                    }
-                </header>
-
-                <div class="groups-nav-list nav-list">
-                    @if (filteredGroups().length > 0) {
-                        @for (
-                            group of filteredGroups();
-                            track trackByGroupKey($index, group)
-                        ) {
-                            <button
-                                type="button"
-                                class="nav-item group-nav-item"
-                                [attr.data-group-key]="group.key"
-                                [class.selected]="
-                                    selectedGroupKey() === group.key
-                                "
-                                [attr.aria-current]="
-                                    selectedGroupKey() === group.key
-                                        ? 'true'
-                                        : null
-                                "
-                                (click)="selectGroup(group.key)"
-                                (contextmenu)="
-                                    onGroupContextMenu(group.key, $event)
-                                "
-                            >
-                                <span class="nav-item-label">
-                                    @if (group.key) {
-                                        {{ group.key | titlecase }}
-                                    } @else {
-                                        {{ 'CHANNELS.UNGROUPED' | translate }}
-                                    }
-                                </span>
-                                <span class="nav-item-meta">
-                                    {{ group.count }}
-                                </span>
-                            </button>
-                        }
-                    } @else {
-                        <app-state-view
-                            class="groups-nav-empty"
-                            size="panel"
-                            [variant]="
-                                hasSearchQuery() ? 'no-results' : 'empty'
-                            "
-                            icon="folder_off"
-                            [heading]="
-                                (hasSearchQuery()
-                                    ? 'CHANNELS.NO_GROUPS_FOUND'
-                                    : 'CHANNELS.NO_VISIBLE_GROUPS'
-                                ) | translate
-                            "
-                            [description]="
-                                hasSearchQuery()
-                                    ? ('CHANNELS.TRY_DIFFERENT_SEARCH'
-                                      | translate)
-                                    : null
-                            "
-                        />
-                    }
-                    @if (withheldGroupCount() > 0) {
-                        <button
-                            type="button"
-                            class="groups-locked-row"
-                            data-test-id="groups-locked-row"
-                            (click)="requestParentalUnlock()"
-                            [attr.aria-label]="
-                                'PARENTAL_LOCK.UNLOCK_TO_SHOW' | translate
-                            "
-                        >
-                            <mat-icon>lock</mat-icon>
-                            <span class="groups-locked-row__label">
-                                {{
-                                    'PARENTAL_LOCK.LOCKED_CATEGORIES_ROW'
-                                        | translate
-                                            : { count: withheldGroupCount() }
-                                }}
-                            </span>
-                            <span class="groups-locked-row__hint">
-                                {{ 'PARENTAL_LOCK.UNLOCK_TO_SHOW' | translate }}
-                            </span>
-                        </button>
-                    }
-                </div>
-            </div>
-        </aside>
+        @if (!groupsRailHidden()) {
+            <aside
+                class="groups-nav-panel"
+                [attr.aria-label]="'CHANNELS.GROUPS' | translate"
+                [class.groups-nav-panel--compact]="compact()"
+                appResizable
+                [minWidth]="navMinWidth()"
+                [maxWidth]="navMaxWidth()"
+                [defaultWidth]="navDefaultWidth()"
+                [storageKey]="navStorageKey()"
+                (resizeStart)="onGroupsNavResizeStart()"
+                (widthChange)="onGroupsNavWidthChange($event)"
+                (resizeEnd)="onGroupsNavResizeEnd($event)"
+                (resizeCancel)="onGroupsNavResizeCancel()"
+            >
+                <ng-container
+                    [ngTemplateOutlet]="groupsNav"
+                    [ngTemplateOutletContext]="{ popover: false }"
+                />
+            </aside>
+        }
 
         <section class="sidebar groups-content-panel">
             @if (selectedGroup(); as group) {
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
-                        <div class="category-meta category-meta--stacked">
-                            <h2 class="category-title">
-                                @if (group.key) {
-                                    {{ group.key | titlecase }}
+                        @let groupTitle =
+                            group.key.trim()
+                                ? (group.key | titlecase)
+                                : ('CHANNELS.UNGROUPED' | translate);
+                        @if (groupsRailHidden()) {
+                            <ng-container
+                                [ngTemplateOutlet]="foldedGroupsHeader"
+                                [ngTemplateOutletContext]="{
+                                    title: groupTitle,
+                                    count: group.count,
+                                }"
+                            />
+                        } @else {
+                            <div class="category-heading">
+                                @if (pageHeading()) {
+                                    <h1 class="category-title">
+                                        {{ groupTitle }}
+                                    </h1>
                                 } @else {
-                                    {{ 'CHANNELS.UNGROUPED' | translate }}
+                                    <h2 class="category-title">
+                                        {{ groupTitle }}
+                                    </h2>
                                 }
-                            </h2>
-                            <span class="category-subtitle">
-                                {{
-                                    (group.count === 1
-                                        ? 'WORKSPACE.CONTEXT.ITEM_COUNT_ONE'
-                                        : 'WORKSPACE.CONTEXT.ITEM_COUNT_OTHER'
-                                    ) | translate: { count: group.count }
-                                }}
-                            </span>
-                        </div>
+                                <span class="category-count">{{
+                                    group.count
+                                }}</span>
+                            </div>
+                        }
                         @if (canRevealPlayingChannel()) {
                             <button
                                 mat-icon-button
@@ -428,11 +222,27 @@
             } @else {
                 @if (showHeader()) {
                     <header class="sidebar-header groups-content-header">
-                        <div class="category-meta">
-                            <h2 class="category-title">
-                                {{ 'CHANNELS.GROUPS' | translate }}
-                            </h2>
-                        </div>
+                        @if (groupsRailHidden()) {
+                            <ng-container
+                                [ngTemplateOutlet]="foldedGroupsHeader"
+                                [ngTemplateOutletContext]="{
+                                    title: 'CHANNELS.GROUPS' | translate,
+                                    count: null,
+                                }"
+                            />
+                        } @else {
+                            <div class="category-meta">
+                                @if (pageHeading()) {
+                                    <h1 class="category-title">
+                                        {{ 'CHANNELS.GROUPS' | translate }}
+                                    </h1>
+                                } @else {
+                                    <h2 class="category-title">
+                                        {{ 'CHANNELS.GROUPS' | translate }}
+                                    </h2>
+                                }
+                            </div>
+                        }
                         @if (canRevealPlayingChannel()) {
                             <button
                                 mat-icon-button
@@ -452,9 +262,11 @@
                     </header>
                 }
 
+                <!-- Below the group title, an h2 beside a movie detail. -->
                 <app-state-view
                     class="groups-content-empty-state"
                     size="panel"
+                    [headingLevel]="showHeader() && !pageHeading() ? 3 : 2"
                     [variant]="hasSearchQuery() ? 'no-results' : 'empty'"
                     icon="visibility_off"
                     [heading]="
@@ -490,3 +302,193 @@
     unlockLabelKey="PARENTAL_LOCK.UNLOCK_GROUP"
     (toggleRequested)="onGroupLockToggle($event)"
 />
+
+<ng-template #groupsNav let-popover="popover">
+    <div class="groups-nav-shell">
+        <app-category-rail-header
+            heading="CHANNELS.GROUPS"
+            searchLabelKey="CHANNELS.SEARCH_GROUPS"
+            searchPlaceholderKey="CHANNELS.SEARCH_GROUPS"
+            [(searchOpen)]="isGroupSearchOpen"
+            [(searchTerm)]="localGroupSearchTerm"
+            [showSort]="!compact()"
+            [sortMode]="groupSortMode()"
+            serverSortLabelKey="CHANNELS.SORT_PLAYLIST_ORDER"
+            serverSortIcon="format_list_numbered"
+            (sortModeChange)="setGroupSortMode($event)"
+            [showManage]="true"
+            manageLabelKey="CHANNELS.MANAGE_GROUPS"
+            manageTestId="m3u-manage-groups"
+            (manageRequested)="openGroupManagement()"
+            [showHide]="!popover && canHideGroupsRail()"
+            hideLabelKey="LAYOUT.HIDE_GROUPS"
+            hideTestId="m3u-hide-groups"
+            (hideRequested)="hideGroupsRail()"
+        />
+
+        <div class="groups-nav-list nav-list">
+            @if (filteredGroups().length > 0) {
+                @for (
+                    group of filteredGroups();
+                    track trackByGroupKey($index, group)
+                ) {
+                    <button
+                        type="button"
+                        class="nav-item group-nav-item"
+                        [attr.data-group-key]="group.key"
+                        [class.selected]="selectedGroupKey() === group.key"
+                        [attr.aria-current]="
+                            selectedGroupKey() === group.key ? 'true' : null
+                        "
+                        (click)="onGroupPicked(group.key)"
+                        (contextmenu)="onGroupContextMenu(group.key, $event)"
+                    >
+                        <span class="nav-item-label">
+                            @if (group.key) {
+                                {{ group.key | titlecase }}
+                            } @else {
+                                {{ 'CHANNELS.UNGROUPED' | translate }}
+                            }
+                        </span>
+                        <span class="group-nav-count app-count-badge">
+                            {{ group.count }}
+                        </span>
+                    </button>
+                }
+            } @else {
+                <app-state-view
+                    class="groups-nav-empty"
+                    size="panel"
+                    [headingLevel]="3"
+                    [variant]="hasSearchQuery() ? 'no-results' : 'empty'"
+                    icon="folder_off"
+                    [heading]="
+                        (hasSearchQuery()
+                            ? 'CHANNELS.NO_GROUPS_FOUND'
+                            : 'CHANNELS.NO_VISIBLE_GROUPS'
+                        ) | translate
+                    "
+                    [description]="
+                        hasSearchQuery()
+                            ? ('CHANNELS.TRY_DIFFERENT_SEARCH' | translate)
+                            : null
+                    "
+                />
+            }
+            @if (withheldGroupCount() > 0) {
+                <button
+                    type="button"
+                    class="groups-locked-row"
+                    data-test-id="groups-locked-row"
+                    (click)="requestParentalUnlock()"
+                    [attr.aria-label]="
+                        'PARENTAL_LOCK.UNLOCK_TO_SHOW' | translate
+                    "
+                >
+                    <mat-icon>lock</mat-icon>
+                    <span class="groups-locked-row__label">
+                        {{
+                            'PARENTAL_LOCK.LOCKED_CATEGORIES_ROW'
+                                | translate: { count: withheldGroupCount() }
+                        }}
+                    </span>
+                    <span class="groups-locked-row__hint">
+                        {{ 'PARENTAL_LOCK.UNLOCK_TO_SHOW' | translate }}
+                    </span>
+                </button>
+            }
+        </div>
+        @if (popover) {
+            <div class="groups-popover-footer">
+                <button
+                    type="button"
+                    class="groups-popover-footer__action"
+                    data-test-id="m3u-groups-popover-show-panel"
+                    (click)="showGroupsRail()"
+                >
+                    <mat-icon>chevron_right</mat-icon>
+                    <span>{{ 'LAYOUT.SHOW_GROUPS_PANEL' | translate }}</span>
+                </button>
+            </div>
+        }
+    </div>
+</ng-template>
+
+<!-- The folded rail's header controls; also shown with no group selected
+     (a search without matches), so the way back to the groups stays. -->
+<ng-template #foldedGroupsHeader let-title="title" let-count="count">
+    <!-- The groups rail is folded: the title becomes
+         the way back to it (a dropdown of the same
+         list), like the Xtream/Stalker channels
+         header. -->
+    @if (pageHeading()) {
+        <h1 class="visually-hidden">
+            {{ title }}
+        </h1>
+    }
+    <button
+        #showGroupsButton
+        mat-icon-button
+        type="button"
+        class="groups-content-header__action sidebar-show-categories"
+        data-test-id="m3u-show-groups"
+        [attr.aria-label]="'LAYOUT.SHOW_GROUPS' | translate"
+        [matTooltip]="'LAYOUT.SHOW_GROUPS' | translate"
+        (click)="showGroupsRail()"
+    >
+        <mat-icon>chevron_right</mat-icon>
+    </button>
+    <button
+        type="button"
+        class="category-dropdown"
+        data-test-id="m3u-group-dropdown"
+        cdkOverlayOrigin
+        #groupDropdown="cdkOverlayOrigin"
+        aria-haspopup="dialog"
+        [attr.aria-expanded]="isGroupsPopoverOpen()"
+        [attr.aria-label]="'LAYOUT.CHOOSE_GROUP' | translate"
+        (click)="toggleGroupsPopover()"
+    >
+        <span class="category-title">
+            {{ title }}
+        </span>
+        @if (count !== null) {
+            <span class="category-count">{{ count }}</span>
+        }
+        <mat-icon class="category-dropdown__caret">expand_more</mat-icon>
+    </button>
+    <ng-template
+        cdkConnectedOverlay
+        [cdkConnectedOverlayOrigin]="groupDropdown"
+        [cdkConnectedOverlayOpen]="isGroupsPopoverOpen()"
+        [cdkConnectedOverlayPositions]="groupsPopoverPositions"
+        [cdkConnectedOverlayHasBackdrop]="true"
+        cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+        cdkConnectedOverlayPanelClass="groups-popover-pane"
+        [cdkConnectedOverlayFlexibleDimensions]="true"
+        [cdkConnectedOverlayGrowAfterOpen]="true"
+        [cdkConnectedOverlayPush]="true"
+        [cdkConnectedOverlayViewportMargin]="8"
+        (backdropClick)="closeGroupsPopover()"
+        (overlayKeydown)="onGroupsPopoverKeydown($event)"
+        (detach)="closeGroupsPopover()"
+    >
+        <div
+            #groupsPopover
+            class="groups-popover"
+            role="dialog"
+            aria-modal="true"
+            [attr.aria-label]="'LAYOUT.CHOOSE_GROUP' | translate"
+            cdkTrapFocus
+            [cdkTrapFocusAutoCapture]="true"
+            (keydown)="onGroupsPopoverKeydown($event)"
+        >
+            <ng-container
+                [ngTemplateOutlet]="groupsNav"
+                [ngTemplateOutletContext]="{
+                    popover: true,
+                }"
+            />
+        </div>
+    </ng-template>
+</ng-template>

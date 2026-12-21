@@ -3,6 +3,10 @@
 // carry the parser.
 import parser from 'iptv-playlist-parser';
 import {
+    extractM3uHeaderCatchup,
+    type M3uHeaderCatchup,
+} from './lib/header-catchup.util';
+import {
     addM3uEpgRegionHints,
     createM3uEpgRegionHints,
     createPlaylistItem,
@@ -85,6 +89,7 @@ export function createUrlPlaylistImportStream(
 ): UrlPlaylistImportStream {
     let rest = '';
     let header: ReturnType<typeof parser.parse>['header'] | undefined;
+    let headerCatchup: M3uHeaderCatchup | undefined;
     let detectedEpgUrls: string[] = [];
     const hints = createM3uEpgRegionHints();
     let beforeHeader = '';
@@ -111,7 +116,11 @@ export function createUrlPlaylistImportStream(
             item.line += shift;
             if (detectedEpgUrls.length > M3U_AUTO_IMPORT_EPG_URL_LIMIT)
                 addM3uEpgRegionHints(hints, item);
-            const entry = createPlaylistItem(item, options.guid());
+            const entry = createPlaylistItem(
+                item,
+                options.guid(),
+                headerCatchup
+            );
             json += `${count++ ? ',' : ''}${JSON.stringify(entry)}`;
         }
         return json;
@@ -119,6 +128,7 @@ export function createUrlPlaylistImportStream(
 
     function acceptHeader(): string {
         header = parser.parse(beforeHeader).header;
+        headerCatchup = extractM3uHeaderCatchup(header?.raw);
         beforeHeader = '';
         detectedEpgUrls = extractM3uEpgUrls({ header });
         timestamp = options.now().toISOString();

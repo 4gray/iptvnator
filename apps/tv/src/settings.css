@@ -3,26 +3,27 @@
     flex-direction: column;
     overflow: hidden;
 }
-.settings-page > .page-header,
 .settings-page > .error,
 .settings-page > [role='status'] {
     flex-shrink: 0;
 }
+/*
+ * The settings root owns the page header (its phone setup belongs to this
+ * screen's focus order) and lays out as part of the page column, so the header
+ * stays above any connection alert.
+ */
 .settings-screen {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
+    display: contents;
 }
-.settings-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 24px;
+.settings-screen > .page-header {
+    order: -1;
     flex-shrink: 0;
 }
-.settings-toolbar p {
-    margin: 0;
+.settings-screen > .page-header .phone-setup {
+    margin: 0 var(--tv-space-3) 0 auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
 }
 .settings-workspace {
     display: flex;
@@ -55,7 +56,12 @@
     min-width: 0;
     overflow-y: auto;
     background: var(--tv-surface);
+    border-radius: 24px;
     padding: var(--tv-space-5);
+}
+.settings-workspace > [role='tabpanel'] > :first-child,
+.settings-workspace > [role='tabpanel'] > :first-child > :first-child {
+    margin-top: 0;
 }
 .settings-workspace .source-form,
 .settings-workspace .backend-connection {
@@ -66,13 +72,13 @@
 }
 .settings-workspace .source-form {
     margin: 0;
+    border-top: 0;
+    padding-top: 0;
 }
 .settings-workspace .backend-connection {
-    margin-bottom: 44px;
-}
-.settings-toolbar .phone-setup {
-    margin: 0;
+    margin: 0 0 44px;
     padding: 0;
+    border: 0;
     background: transparent;
 }
 .compact-phone-setup > .muted {
@@ -106,9 +112,6 @@
     .settings-workspace > [role='tabpanel'] {
         padding: 24px;
     }
-}
-.settings-toolbar .phone-setup {
-    border: 0;
 }
 .diagnostics h2 {
     margin-top: 0;
@@ -158,10 +161,6 @@
 .log-error .log-area {
     color: var(--tv-text);
     font-weight: 600;
-}
-.settings-workspace > [role='tabpanel']:focus {
-    outline: var(--tv-focus-width) solid var(--app-focus-ring-color);
-    outline-offset: -5px;
 }
 .phone-modal-backdrop {
     position: fixed;

@@ -1,47 +1,7 @@
-// The theme declares no Material system colours, so the error colour is a
-// local token with a value per theme (>= 6:1 on the dialog surface in both).
-// The fields' error state (message, outline, label, caret) takes it too.
-:host {
-    --pin-dialog-error-color: #b3261e;
-    --mat-form-field-error-text-color: var(--pin-dialog-error-color);
-    --mat-form-field-outlined-error-outline-color: var(
-        --pin-dialog-error-color
-    );
-    --mat-form-field-outlined-error-hover-outline-color: var(
-        --pin-dialog-error-color
-    );
-    --mat-form-field-outlined-error-focus-outline-color: var(
-        --pin-dialog-error-color
-    );
-    --mat-form-field-outlined-error-label-text-color: var(
-        --pin-dialog-error-color
-    );
-    --mat-form-field-outlined-error-hover-label-text-color: var(
-        --pin-dialog-error-color
-    );
-    --mat-form-field-outlined-error-focus-label-text-color: var(
-        --pin-dialog-error-color
-    );
-    --mat-form-field-outlined-error-caret-color: var(--pin-dialog-error-color);
-}
-
-:host-context(.dark-theme) {
-    --pin-dialog-error-color: #ffb4ab;
-}
-
 .pin-dialog__content {
     display: flex;
     flex-direction: column;
     gap: 12px;
-}
-
-.pin-dialog__field {
-    width: 100%;
-
-    input {
-        letter-spacing: 0.3em;
-        font-size: var(--app-text-xl);
-    }
 }
 
 .pin-dialog__field--shake {
