@@ -4,23 +4,23 @@ import { readSimpleProgrammes } from './epg-simple-programme';
 
 export { parseXmltvDate } from '@iptvnator/shared/database/epg-time';
 
-export interface ParsedTextValue {
+interface ParsedTextValue {
     lang: string;
     value: string;
 }
 
-export interface ParsedIcon {
+interface ParsedIcon {
     src: string;
     width?: number;
     height?: number;
 }
 
-export interface ParsedRating {
+interface ParsedRating {
     system: string;
     value: string;
 }
 
-export interface ParsedEpisodeNum {
+interface ParsedEpisodeNum {
     system: string;
     value: string;
 }

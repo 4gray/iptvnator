@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "拖动分隔线或使用方向键调整两个窗口的宽度。",
         "RESIZE_RIGHT": "拖动右下角或使用方向键调整大小。"
     },
+    "MINI_PLAYER": {
+        "LABEL": "迷你播放器",
+        "RETURN": "返回播放器",
+        "CLOSE": "关闭迷你播放器",
+        "MUTE": "静音",
+        "UNMUTE": "取消静音"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "搜索剧集",
         "SEARCH_MOVIE": "搜索电影",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "仅在您信任此播放列表主机时继续。IPTVnator 将允许此主机使用无效 TLS 证书，但其他主机仍需要有效证书。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "从文本导入播放列表(m3u, m3u8)"
+            "LABEL": "从文本导入播放列表(m3u, m3u8)",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,频道名称\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "要加载的内容",
             "CONTENT_TO_LOAD_HINT": "仅导入和刷新选中的类型。取消全部选择可暂停目录加载；已保存的项目和下载文件会保留。",
             "TITLE": "源标题",
+            "TITLE_PLACEHOLDER": "例如：家庭电视",
             "SERVER_URL": "服务器 URL",
             "USERNAME": "用户名",
             "PASSWORD": "密码",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
+            "MINI_PLAYER": "迷你播放器",
+            "MINI_PLAYER_DESCRIPTION": "在播放频道、电影或剧集时离开页面，播放器会缩小为一个小窗口并继续播放。点击它即可回到原来的位置。",
             "EXPERIMENTAL": "实验性",
             "OPEN_EXPLORE": "打开探索",
             "OPTIONS": "选项",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "显示分类",
         "SHOW_CATEGORIES_PANEL": "显示分类面板",
         "CHOOSE_CATEGORY": "选择分类",
+        "HIDE_GROUPS": "隐藏分组",
+        "SHOW_GROUPS": "显示分组",
+        "SHOW_GROUPS_PANEL": "显示分组面板",
+        "CHOOSE_GROUP": "选择分组",
         "HIDE_PANELS": "隐藏分类和频道",
         "HIDE_PANELS_TOOLTIP": "隐藏面板 (⌘/Ctrl+B)",
         "SHOW_PANELS": "显示分类和频道",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "显示频道详情",
         "MAP_EPG": "映射 EPG 频道",
         "FAVORITES_UPDATED": "收藏夹已更新！",
-        "SELECT_CHANNEL_PLAYBACK": "请选择一个频道开始播放",
+        "SELECT_CHANNEL_TITLE": "选择频道",
+        "SELECT_CHANNEL_HINT": "将在此处开始播放。",
         "COUNT_OF_TOTAL": "{{shown}} / {{total}}",
         "NO_MATCHES_FOR": "没有与“{{term}}”匹配的频道",
         "NO_MATCHES_HINT": "请检查拼写，或清除搜索以查看全部频道。",
@@ -1578,6 +1594,7 @@
         "TITLE": "映射 EPG 频道",
         "SUBTITLE": "为“{{channelName}}”手动选择 EPG 频道",
         "SEARCH_LABEL": "搜索 EPG 频道",
+        "SEARCH_PLACEHOLDER": "频道名称或 ID",
         "CURRENT_MAPPING": "当前映射",
         "NO_MAPPING": "未设置 EPG 映射",
         "SAVE": "保存映射",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "删除文件夹",
             "DELETE_CONFIRMATION": "其中的频道仍会保留在收藏中，并归为无文件夹。",
             "FOLDER_NAME": "文件夹名称",
+            "FOLDER_NAME_PLACEHOLDER": "例如：体育",
             "DESTINATION": "目标文件夹",
             "SELECTED_CHANNELS": "已选频道：{{count}}",
             "NAME_REQUIRED": "请输入文件夹名称。",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "此列表中的作品：{{count}}。它们会保留在收藏和其他列表中。",
             "DELETE_EMPTY_CONFIRMATION": "此列表为空。",
             "LIST_NAME": "列表名称",
+            "LIST_NAME_PLACEHOLDER": "例如：周末电影",
             "NAME_REQUIRED": "请输入列表名称。",
             "NAME_DUPLICATE": "已存在同名列表。",
             "NAME_TOO_LONG": "列表名称最多 100 个字符。",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "无法完成该操作。请重试。",
             "CONTINUE_WATCHING": "继续观看",
             "LIVE_FAVORITES": "收藏频道正在播放",
+            "FAVORITES_EMPTY_HINT": "点按任意卡片上的心形，它就会出现在这一行。",
             "LIVE_RECENT": "继续观看直播",
             "REMAINING_SECONDS": "剩余 {{seconds}} 秒",
             "REMAINING_MINUTES": "剩余 {{minutes}} 分钟",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "添加源后，即可开始收集直播频道、电影和剧集中的收藏。",
             "NO_ITEMS_TITLE": "还没有收藏",
             "NO_ITEMS_BODY": "点击任意频道、电影或剧集上的爱心图标，即可保存到这里。",
+            "EMPTY_PLATE": "收藏：0",
             "PLAYLIST_EMPTY_TITLE": "此源中没有收藏",
             "PLAYLIST_EMPTY_BODY": "其他源中可能有。切换到“所有源”即可查看。",
             "UNKNOWN_CHANNEL": "未知频道",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "添加源后，您的观看历史会显示在这里。",
             "NO_ITEMS_TITLE": "还没有观看记录",
             "NO_ITEMS_BODY": "开始观看媒体库中的任意内容后，它会显示在这里。",
+            "EMPTY_PLATE": "00:00:00 · 暂无历史",
             "PLAYLIST_EMPTY_TITLE": "此源中还没有观看记录",
             "PLAYLIST_EMPTY_BODY": "其他源中可能有记录。切换到“所有源”即可查看。"
         },

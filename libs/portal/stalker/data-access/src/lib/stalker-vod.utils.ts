@@ -417,7 +417,7 @@ export function createPortalFavoritesResource(
     );
 }
 
-export function createPortalCollectionResource<T>(
+function createPortalCollectionResource<T>(
     playlistService: PlaylistsService,
     getPortalId: () => string | undefined,
     getRefreshVersion: () => number,

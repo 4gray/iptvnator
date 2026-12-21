@@ -111,6 +111,12 @@
             "@iptvnator/ui/playback/embedded-mpv-player": [
                 "libs/ui/playback/src/lib/embedded-mpv-player/index.ts"
             ],
+            "@iptvnator/ui/playback/mini-player": [
+                "libs/ui/playback/src/lib/mini-player/mini-player.service.ts"
+            ],
+            "@iptvnator/ui/playback/mini-player-window": [
+                "libs/ui/playback/src/lib/mini-player/mini-player.component.ts"
+            ],
             "@iptvnator/ui/playback/web-engines": [
                 "libs/ui/playback/src/lib/web-player-view/load-web-engines.ts"
             ],

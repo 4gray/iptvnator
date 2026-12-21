@@ -16,7 +16,7 @@ export const GRID_WINDOW_OVERSCAN_ROWS = 3;
 /** Cards rendered before the first measurement (one screen, two rows). */
 export const GRID_WINDOW_INITIAL_ITEMS = 60;
 /** Class the TV shell sets on `<html>`; windowing is gated on it. */
-export const GRID_WINDOW_SHELL_CLASS = 'tv-shell';
+const GRID_WINDOW_SHELL_CLASS = 'tv-shell';
 export const GRID_WINDOW_KILL_SWITCH_KEY = 'grid-list:windowing';
 
 export interface GridGeometry {

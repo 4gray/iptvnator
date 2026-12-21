@@ -5,7 +5,7 @@ import type { LabId } from '@iptvnator/shared/interfaces';
  * index must hide rows the settings page itself never renders on this
  * runtime, otherwise search would "find" settings the user cannot reach.
  */
-export type SettingsSearchRequirement =
+type SettingsSearchRequirement =
     | 'desktop'
     /** XMLTV sources: import and data management (desktop today). */
     | 'epg'

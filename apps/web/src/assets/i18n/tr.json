@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "İki pencerenin genişliğini ayırıcıyı sürükleyerek veya ok tuşlarıyla değiştirin.",
         "RESIZE_RIGHT": "Sağ alt köşeden veya ok tuşlarıyla boyutlandırın."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Mini oynatıcı",
+        "RETURN": "Oynatıcıya dön",
+        "CLOSE": "Mini oynatıcıyı kapat",
+        "MUTE": "Sesi kapat",
+        "UNMUTE": "Sesi aç"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Dizi ara",
         "SEARCH_MOVIE": "Film ara",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Yalnızca bu oynatma listesi ana bilgisayarına güveniyorsanız devam edin. IPTVnator bu ana bilgisayar için geçersiz TLS sertifikalarına izin verir, ancak diğer ana bilgisayarlar için geçerli sertifika gerekmeye devam eder."
         },
         "TEXT_IMPORT": {
-            "LABEL": "m3u(8) oynatma listesini metin olarak girin"
+            "LABEL": "m3u(8) oynatma listesini metin olarak girin",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Kanal adı\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Yüklenecek içerik",
             "CONTENT_TO_LOAD_HINT": "Yalnızca seçili türler içe aktarılır ve yenilenir. Katalog yüklemeyi durdurmak için tüm seçimleri kaldırın; kayıtlı öğeler ve indirmeler korunur.",
             "TITLE": "Kaynak başlığı",
+            "TITLE_PLACEHOLDER": "Örneğin, Ev TV'si",
             "SERVER_URL": "Sunucu URL'si",
             "USERNAME": "Kullanıcı Adı",
             "PASSWORD": "Parola",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "Hâlâ denediğimiz özellikler. Siz açana kadar kapalı kalırlar ve değişebilir ya da kaldırılabilirler.",
             "EXPLORE": "Keşfet",
             "EXPLORE_DESCRIPTION": "Filmlerin, dizilerin ve kişilerin nasıl bağlandığını, kaynaklarınızda neler olduğunu işaretleyerek gösteren bir harita. Herhangi bir yapımdan başlayıp oyuncuları, yönetmenleri ve benzer yapımları takip edin.",
+            "MINI_PLAYER": "Mini oynatıcı",
+            "MINI_PLAYER_DESCRIPTION": "Bir kanal, film veya bölüm oynarken sayfadan ayrıldığınızda oynatıcı küçük bir pencereye küçülür ve oynatmaya devam eder. Kaldığınız yere dönmek için pencereye tıklayın.",
             "EXPERIMENTAL": "Deneysel",
             "OPEN_EXPLORE": "Keşfet’i aç",
             "OPTIONS": "Seçenekler",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "Kategorileri göster",
         "SHOW_CATEGORIES_PANEL": "Kategoriler panelini göster",
         "CHOOSE_CATEGORY": "Kategori seç",
+        "HIDE_GROUPS": "Grupları gizle",
+        "SHOW_GROUPS": "Grupları göster",
+        "SHOW_GROUPS_PANEL": "Grup panelini göster",
+        "CHOOSE_GROUP": "Grup seç",
         "HIDE_PANELS": "Kategorileri ve kanalları gizle",
         "HIDE_PANELS_TOOLTIP": "Panelleri gizle (⌘/Ctrl+B)",
         "SHOW_PANELS": "Kategorileri ve kanalları göster",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "Kanal ayrıntılarını göster",
         "MAP_EPG": "EPG kanalı eşle",
         "FAVORITES_UPDATED": "Favoriler güncellendi!",
-        "SELECT_CHANNEL_PLAYBACK": "Lütfen oynatmaya başlamak için bir kanal seçin",
+        "SELECT_CHANNEL_TITLE": "Bir kanal seçin",
+        "SELECT_CHANNEL_HINT": "Oynatma burada başlar.",
         "COUNT_OF_TOTAL": "{{shown}} / {{total}}",
         "NO_MATCHES_FOR": "“{{term}}” ile eşleşen kanal yok",
         "NO_MATCHES_HINT": "Yazımı kontrol edin veya tüm kanalları görmek için aramayı temizleyin.",
@@ -1578,6 +1594,7 @@
         "TITLE": "EPG kanalı eşle",
         "SUBTITLE": "\"{{channelName}}\" için EPG kanalını elle seçin",
         "SEARCH_LABEL": "EPG kanallarında ara",
+        "SEARCH_PLACEHOLDER": "Kanal adı veya kimliği",
         "CURRENT_MAPPING": "Geçerli eşleme",
         "NO_MAPPING": "EPG eşlemesi ayarlanmadı",
         "SAVE": "Eşlemeyi kaydet",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "Klasörü sil",
             "DELETE_CONFIRMATION": "Kanalları favorilerde klasörsüz kalacak.",
             "FOLDER_NAME": "Klasör adı",
+            "FOLDER_NAME_PLACEHOLDER": "Örneğin, Spor",
             "DESTINATION": "Hedef klasör",
             "SELECTED_CHANNELS": "Seçili kanallar: {{count}}",
             "NAME_REQUIRED": "Bir klasör adı girin.",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "Bu listedeki başlıklar: {{count}}. Favorilerde ve diğer listelerinizde kalırlar.",
             "DELETE_EMPTY_CONFIRMATION": "Bu liste boş.",
             "LIST_NAME": "Liste adı",
+            "LIST_NAME_PLACEHOLDER": "Örneğin, Hafta sonu filmleri",
             "NAME_REQUIRED": "Bir liste adı girin.",
             "NAME_DUPLICATE": "Bu adda bir liste zaten var.",
             "NAME_TOO_LONG": "Liste adı en fazla 100 karakter olabilir.",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "İşlem tamamlanamadı. Lütfen tekrar deneyin.",
             "CONTINUE_WATCHING": "İzlemeye devam et",
             "LIVE_FAVORITES": "Favorilerinizde şu an canlı",
+            "FAVORITES_EMPTY_HINT": "Herhangi bir karttaki kalbe dokunun, bu satırda görünsün.",
             "LIVE_RECENT": "Canlı TV ile devam et",
             "REMAINING_SECONDS": "{{seconds}} sn kaldı",
             "REMAINING_MINUTES": "{{minutes}} dk kaldı",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "Canlı kanallardan, filmlerden ve dizilerden favoriler toplamaya başlamak için bir kaynak ekleyin.",
             "NO_ITEMS_TITLE": "Henüz favori yok",
             "NO_ITEMS_BODY": "Buraya kaydetmek için herhangi bir kanal, film veya dizideki kalp simgesine dokunun.",
+            "EMPTY_PLATE": "Favoriler: 0",
             "PLAYLIST_EMPTY_TITLE": "Bu kaynakta favori yok",
             "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda olabilir. Görmek için Tüm kaynaklar seçeneğine geçin.",
             "UNKNOWN_CHANNEL": "Bilinmiyor",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "Bir kaynak ekleyin; izleme geçmişiniz burada görünecek.",
             "NO_ITEMS_TITLE": "Henüz hiçbir şey izlenmedi",
             "NO_ITEMS_BODY": "Kitaplığınızdaki herhangi bir şeyi izlemeye başlayın, burada görünecek.",
+            "EMPTY_PLATE": "00:00:00 · Geçmiş boş",
             "PLAYLIST_EMPTY_TITLE": "Bu kaynakta izlenen bir şey yok",
             "PLAYLIST_EMPTY_BODY": "Diğer kaynaklarınızda geçmiş olabilir. Görmek için Tüm kaynaklar seçeneğine geçin."
         },

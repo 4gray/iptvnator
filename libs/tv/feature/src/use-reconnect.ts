@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { tvLog } from '@iptvnator/tv/data-access';
 
-export const RECONNECT_DELAYS = [2000, 5000, 10000, 30000];
+const RECONNECT_DELAYS = [2000, 5000, 10000, 30000];
 
 /** Bounded retries only in the foreground and outside a playback session. */
 export function useReconnect(options: {

@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Przeciągnij separator lub użyj strzałek, aby zmienić szerokość obu okien.",
         "RESIZE_RIGHT": "Zmień rozmiar prawym dolnym rogiem lub klawiszami strzałek."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Miniodtwarzacz",
+        "RETURN": "Wróć do odtwarzacza",
+        "CLOSE": "Zamknij miniodtwarzacz",
+        "MUTE": "Wycisz",
+        "UNMUTE": "Wyłącz wyciszenie"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Szukaj seriali",
         "SEARCH_MOVIE": "Szukaj filmów",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Kontynuuj tylko wtedy, gdy ufasz temu hostowi listy odtwarzania. IPTVnator dopuści nieprawidłowe certyfikaty TLS dla tego hosta, ale inne hosty nadal będą wymagały prawidłowych certyfikatów."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Wklej listę odtwarzania m3u(8) jako tekst"
+            "LABEL": "Wklej listę odtwarzania m3u(8) jako tekst",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Nazwa kanału\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Treści do wczytania",
             "CONTENT_TO_LOAD_HINT": "Importowane i odświeżane są tylko wybrane typy. Odznacz wszystkie, aby zatrzymać wczytywanie katalogów; zapisane elementy i pobrane pliki zostaną zachowane.",
             "TITLE": "Tytuł źródła",
+            "TITLE_PLACEHOLDER": "Na przykład: Domowa TV",
             "SERVER_URL": "URL serwera",
             "USERNAME": "Nazwa użytkownika",
             "PASSWORD": "Hasło",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "Funkcje, które wciąż testujemy. Są wyłączone, dopóki ich nie włączysz, i mogą się zmienić lub zniknąć.",
             "EXPLORE": "Odkrywaj",
             "EXPLORE_DESCRIPTION": "Mapa powiązań między filmami, serialami i ludźmi, z zaznaczeniem tego, co mają twoje źródła. Zacznij od dowolnego tytułu i podążaj za aktorami, reżyserami i podobnymi tytułami.",
+            "MINI_PLAYER": "Miniodtwarzacz",
+            "MINI_PLAYER_DESCRIPTION": "Gdy opuszczasz stronę podczas odtwarzania kanału, filmu lub odcinka, odtwarzacz zmniejsza się do małego okna i gra dalej. Kliknij je, aby wrócić w to samo miejsce.",
             "EXPERIMENTAL": "Eksperymentalne",
             "OPEN_EXPLORE": "Otwórz Odkrywaj",
             "OPTIONS": "Opcje",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "Pokaż kategorie",
         "SHOW_CATEGORIES_PANEL": "Pokaż panel kategorii",
         "CHOOSE_CATEGORY": "Wybierz kategorię",
+        "HIDE_GROUPS": "Ukryj grupy",
+        "SHOW_GROUPS": "Pokaż grupy",
+        "SHOW_GROUPS_PANEL": "Pokaż panel grup",
+        "CHOOSE_GROUP": "Wybierz grupę",
         "HIDE_PANELS": "Ukryj kategorie i kanały",
         "HIDE_PANELS_TOOLTIP": "Ukryj panele (⌘/Ctrl+B)",
         "SHOW_PANELS": "Pokaż kategorie i kanały",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "Pokaż szczegóły kanału",
         "MAP_EPG": "Przypisz kanał EPG",
         "FAVORITES_UPDATED": "Ulubione zostały zaktualizowane!",
-        "SELECT_CHANNEL_PLAYBACK": "Wybierz kanał, aby rozpocząć odtwarzanie",
+        "SELECT_CHANNEL_TITLE": "Wybierz kanał",
+        "SELECT_CHANNEL_HINT": "Odtwarzanie zacznie się tutaj.",
         "COUNT_OF_TOTAL": "{{shown}} z {{total}}",
         "NO_MATCHES_FOR": "Brak kanałów pasujących do „{{term}}”",
         "NO_MATCHES_HINT": "Sprawdź pisownię lub wyczyść wyszukiwanie, aby zobaczyć wszystkie kanały.",
@@ -1578,6 +1594,7 @@
         "TITLE": "Przypisz kanał EPG",
         "SUBTITLE": "Ręcznie wybierz kanał EPG dla \"{{channelName}}\"",
         "SEARCH_LABEL": "Szukaj kanałów EPG",
+        "SEARCH_PLACEHOLDER": "Nazwa lub ID kanału",
         "CURRENT_MAPPING": "Bieżące przypisanie",
         "NO_MAPPING": "Brak przypisania EPG",
         "SAVE": "Zapisz przypisanie",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "Usuń folder",
             "DELETE_CONFIRMATION": "Jego kanały pozostaną w ulubionych bez folderu.",
             "FOLDER_NAME": "Nazwa folderu",
+            "FOLDER_NAME_PLACEHOLDER": "Na przykład: Sport",
             "DESTINATION": "Folder docelowy",
             "SELECTED_CHANNELS": "Wybrane kanały: {{count}}",
             "NAME_REQUIRED": "Wpisz nazwę folderu.",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "Tytuły na tej liście: {{count}}. Zostaną w ulubionych i na pozostałych listach.",
             "DELETE_EMPTY_CONFIRMATION": "Ta lista jest pusta.",
             "LIST_NAME": "Nazwa listy",
+            "LIST_NAME_PLACEHOLDER": "Na przykład: Filmy na weekend",
             "NAME_REQUIRED": "Wpisz nazwę listy.",
             "NAME_DUPLICATE": "Lista o tej nazwie już istnieje.",
             "NAME_TOO_LONG": "Nazwa listy może mieć najwyżej 100 znaków.",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "Nie udało się wykonać akcji. Spróbuj ponownie.",
             "CONTINUE_WATCHING": "Kontynuuj oglądanie",
             "LIVE_FAVORITES": "Na żywo w Twoich ulubionych",
+            "FAVORITES_EMPTY_HINT": "Stuknij serce na dowolnej karcie, a pojawi się w tym rzędzie.",
             "LIVE_RECENT": "Kontynuuj oglądanie na żywo",
             "REMAINING_SECONDS": "Pozostało {{seconds}} s",
             "REMAINING_MINUTES": "Pozostało {{minutes}} min",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, aby zacząć zbierać ulubione z kanałów na żywo, filmów i seriali.",
             "NO_ITEMS_TITLE": "Brak ulubionych",
             "NO_ITEMS_BODY": "Dotknij ikony serca przy dowolnym kanale, filmie lub serialu, aby zapisać go tutaj.",
+            "EMPTY_PLATE": "Ulubione: 0",
             "PLAYLIST_EMPTY_TITLE": "Brak ulubionych w tym źródle",
             "PLAYLIST_EMPTY_BODY": "Inne źródła mogą je mieć. Przełącz na Wszystkie źródła, aby je zobaczyć.",
             "UNKNOWN_CHANNEL": "Nieznany kanał",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "Dodaj źródło, a historia oglądania pojawi się tutaj.",
             "NO_ITEMS_TITLE": "Jeszcze nic nie oglądano",
             "NO_ITEMS_BODY": "Zacznij oglądać cokolwiek ze swojej biblioteki, a pojawi się tutaj.",
+            "EMPTY_PLATE": "00:00:00 · Historia pusta",
             "PLAYLIST_EMPTY_TITLE": "Nic nie obejrzano w tym źródle",
             "PLAYLIST_EMPTY_BODY": "Inne źródła mogą mieć historię. Przełącz na Wszystkie źródła, aby ją zobaczyć."
         },

@@ -159,6 +159,22 @@ describe('UrlUploadComponent form', () => {
         }
     });
 
+    it('shows an example value in every empty field instead of repeating its label', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const placeholder = (controlName: string) =>
+            root
+                .querySelector(`[formcontrolname="${controlName}"]`)
+                ?.getAttribute('placeholder');
+
+        expect(placeholder('playlistUrl')).toBe(
+            'https://provider.example/playlist.m3u8'
+        );
+        expect(placeholder('playlistName')).toBe(
+            'HOME.XTREAM_PLAYLIST.TITLE_PLACEHOLDER'
+        );
+        expect(placeholder('userAgent')).toBe('VLC/3.0.20 LibVLC/3.0.20');
+    });
+
     it('labels the name field like the other add-source forms', () => {
         expect(fieldText('playlistName')).toContain(
             'HOME.XTREAM_PLAYLIST.TITLE'

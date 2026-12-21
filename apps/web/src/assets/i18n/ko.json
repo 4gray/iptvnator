@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "구분선을 끌거나 화살표 키로 두 창의 너비를 조절하세요.",
         "RESIZE_RIGHT": "오른쪽 아래 모서리나 화살표 키로 크기를 조절하세요."
     },
+    "MINI_PLAYER": {
+        "LABEL": "미니 플레이어",
+        "RETURN": "플레이어로 돌아가기",
+        "CLOSE": "미니 플레이어 닫기",
+        "MUTE": "음소거",
+        "UNMUTE": "음소거 해제"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "시리즈 검색",
         "SEARCH_MOVIE": "영화 검색",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "이 플레이리스트 호스트를 신뢰하는 경우에만 계속하세요. IPTVnator는 이 호스트의 유효하지 않은 TLS 인증서를 허용하지만, 다른 호스트에는 계속 유효한 인증서가 필요합니다."
         },
         "TEXT_IMPORT": {
-            "LABEL": "m3u(8) 재생목록을 텍스트로 붙여넣기"
+            "LABEL": "m3u(8) 재생목록을 텍스트로 붙여넣기",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,채널 이름\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "불러올 콘텐츠",
             "CONTENT_TO_LOAD_HINT": "선택한 유형만 가져오고 새로 고칩니다. 모두 선택 해제하면 목록 불러오기가 중지되며 저장된 항목과 다운로드는 유지됩니다.",
             "TITLE": "소스 제목",
+            "TITLE_PLACEHOLDER": "예: 우리 집 TV",
             "SERVER_URL": "서버 URL",
             "USERNAME": "사용자 이름",
             "PASSWORD": "비밀번호",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "아직 시험 중인 기능입니다. 직접 켜기 전까지는 꺼져 있으며, 바뀌거나 사라질 수 있습니다.",
             "EXPLORE": "탐색",
             "EXPLORE_DESCRIPTION": "영화, 시리즈, 인물이 어떻게 연결되는지 보여주고 내 소스에 있는 것을 표시하는 지도입니다. 아무 작품에서 시작해 배우, 감독, 비슷한 작품을 따라가 보세요.",
+            "MINI_PLAYER": "미니 플레이어",
+            "MINI_PLAYER_DESCRIPTION": "채널, 영화 또는 에피소드를 재생하는 중에 페이지를 떠나면 플레이어가 작은 창으로 줄어들어 계속 재생됩니다. 창을 클릭하면 보던 곳으로 돌아갑니다.",
             "EXPERIMENTAL": "실험적",
             "OPEN_EXPLORE": "탐색 열기",
             "OPTIONS": "옵션",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "카테고리 표시",
         "SHOW_CATEGORIES_PANEL": "카테고리 패널 표시",
         "CHOOSE_CATEGORY": "카테고리 선택",
+        "HIDE_GROUPS": "그룹 숨기기",
+        "SHOW_GROUPS": "그룹 표시",
+        "SHOW_GROUPS_PANEL": "그룹 패널 표시",
+        "CHOOSE_GROUP": "그룹 선택",
         "HIDE_PANELS": "카테고리 및 채널 숨기기",
         "HIDE_PANELS_TOOLTIP": "패널 숨기기 (⌘/Ctrl+B)",
         "SHOW_PANELS": "카테고리 및 채널 표시",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "채널 세부정보 표시",
         "MAP_EPG": "EPG 채널 매핑",
         "FAVORITES_UPDATED": "즐겨찾기가 업데이트되었습니다!",
-        "SELECT_CHANNEL_PLAYBACK": "재생을 시작할 채널을 선택하세요",
+        "SELECT_CHANNEL_TITLE": "채널을 선택하세요",
+        "SELECT_CHANNEL_HINT": "여기에서 재생이 시작됩니다.",
         "COUNT_OF_TOTAL": "{{total}}개 중 {{shown}}개",
         "NO_MATCHES_FOR": "“{{term}}”와 일치하는 채널이 없습니다",
         "NO_MATCHES_HINT": "철자를 확인하거나 검색을 지워 모든 채널을 표시하세요.",
@@ -1578,6 +1594,7 @@
         "TITLE": "EPG 채널 매핑",
         "SUBTITLE": "\"{{channelName}}\"의 EPG 채널을 직접 선택하세요",
         "SEARCH_LABEL": "EPG 채널 검색",
+        "SEARCH_PLACEHOLDER": "채널 이름 또는 ID",
         "CURRENT_MAPPING": "현재 매핑",
         "NO_MAPPING": "설정된 EPG 매핑 없음",
         "SAVE": "매핑 저장",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "폴더 삭제",
             "DELETE_CONFIRMATION": "이 폴더의 채널은 폴더 없이 즐겨찾기에 남습니다.",
             "FOLDER_NAME": "폴더 이름",
+            "FOLDER_NAME_PLACEHOLDER": "예: 스포츠",
             "DESTINATION": "대상 폴더",
             "SELECTED_CHANNELS": "선택한 채널: {{count}}개",
             "NAME_REQUIRED": "폴더 이름을 입력하세요.",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "이 목록의 작품: {{count}}개. 즐겨찾기와 다른 목록에는 그대로 남습니다.",
             "DELETE_EMPTY_CONFIRMATION": "이 목록은 비어 있습니다.",
             "LIST_NAME": "목록 이름",
+            "LIST_NAME_PLACEHOLDER": "예: 주말 영화",
             "NAME_REQUIRED": "목록 이름을 입력하세요.",
             "NAME_DUPLICATE": "같은 이름의 목록이 이미 있습니다.",
             "NAME_TOO_LONG": "목록 이름은 최대 100자까지 입력할 수 있습니다.",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "작업을 완료할 수 없습니다. 다시 시도해 주세요.",
             "CONTINUE_WATCHING": "이어서 시청",
             "LIVE_FAVORITES": "즐겨찾기에서 지금 라이브 중인 채널입니다",
+            "FAVORITES_EMPTY_HINT": "카드의 하트를 누르면 이 줄에 표시됩니다.",
             "LIVE_RECENT": "라이브 TV 이어서 시청",
             "REMAINING_SECONDS": "{{seconds}}초 남음",
             "REMAINING_MINUTES": "{{minutes}}분 남음",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "소스를 추가하면 라이브 채널, 영화, 시리즈에서 즐겨찾기를 모을 수 있습니다.",
             "NO_ITEMS_TITLE": "아직 즐겨찾기가 없습니다",
             "NO_ITEMS_BODY": "채널, 영화 또는 시리즈의 하트 아이콘을 누르면 여기에 저장됩니다.",
+            "EMPTY_PLATE": "즐겨찾기: 0",
             "PLAYLIST_EMPTY_TITLE": "이 소스에 즐겨찾기가 없습니다",
             "PLAYLIST_EMPTY_BODY": "다른 소스에 있을 수 있습니다. 모든 소스로 전환해 확인하세요.",
             "UNKNOWN_CHANNEL": "알 수 없는 채널",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "소스를 추가하면 시청 기록이 여기에 표시됩니다.",
             "NO_ITEMS_TITLE": "아직 시청 기록이 없습니다",
             "NO_ITEMS_BODY": "라이브러리의 콘텐츠를 시청하기 시작하면 여기에 표시됩니다.",
+            "EMPTY_PLATE": "00:00:00 · 기록 없음",
             "PLAYLIST_EMPTY_TITLE": "이 소스에서 시청한 항목이 없습니다",
             "PLAYLIST_EMPTY_BODY": "다른 소스에 기록이 있을 수 있습니다. 모든 소스로 전환해 확인하세요."
         },

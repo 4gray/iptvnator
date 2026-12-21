@@ -1,6 +1,12 @@
 <form [formGroup]="form">
     <app-field [label]="'HOME.XTREAM_PLAYLIST.TITLE' | translate">
-        <input appFieldControl type="text" id="title" formControlName="title" />
+        <input
+            appFieldControl
+            type="text"
+            id="title"
+            formControlName="title"
+            [placeholder]="'HOME.XTREAM_PLAYLIST.TITLE_PLACEHOLDER' | translate"
+        />
     </app-field>
     <app-field
         [label]="'HOME.STALKER_PORTAL.SERVER_URL' | translate"
@@ -12,6 +18,7 @@
             type="text"
             id="portalUrl"
             formControlName="portalUrl"
+            placeholder="http://portal.example/c/"
         />
     </app-field>
     @if (feedback(); as message) {

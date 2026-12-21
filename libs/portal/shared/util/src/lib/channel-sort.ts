@@ -5,9 +5,9 @@ const CHANNEL_SORT_COLLATOR = new Intl.Collator(undefined, {
 
 export type PortalChannelSortMode = 'server' | 'name-asc' | 'name-desc';
 
-export const DEFAULT_PORTAL_CHANNEL_SORT_MODE: PortalChannelSortMode = 'server';
+const DEFAULT_PORTAL_CHANNEL_SORT_MODE: PortalChannelSortMode = 'server';
 
-export function isPortalChannelSortMode(
+function isPortalChannelSortMode(
     value: unknown
 ): value is PortalChannelSortMode {
     return value === 'server' || value === 'name-asc' || value === 'name-desc';

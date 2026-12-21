@@ -26,16 +26,13 @@ export const DOWNLOAD_ARTWORK_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 /** Whole-cache ceiling; new artwork is skipped (not evicted for) above it. */
 export const DOWNLOAD_ARTWORK_MAX_CACHE_BYTES = 512 * 1024 * 1024;
 
-export const DOWNLOAD_ARTWORK_EXTENSIONS = [
-    'avif',
-    'bmp',
-    'gif',
-    'jpg',
-    'png',
-    'webp',
-] as const;
 export type DownloadArtworkExtension =
-    (typeof DOWNLOAD_ARTWORK_EXTENSIONS)[number];
+    | 'avif'
+    | 'bmp'
+    | 'gif'
+    | 'jpg'
+    | 'png'
+    | 'webp';
 
 export const DOWNLOAD_ARTWORK_CONTENT_TYPES: Record<
     DownloadArtworkExtension,

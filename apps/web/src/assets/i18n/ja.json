@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "区切り線をドラッグするか矢印キーで2つのウィンドウの幅を変更します。",
         "RESIZE_RIGHT": "右下隅または矢印キーでサイズを変更します。"
     },
+    "MINI_PLAYER": {
+        "LABEL": "ミニプレーヤー",
+        "RETURN": "プレーヤーに戻る",
+        "CLOSE": "ミニプレーヤーを閉じる",
+        "MUTE": "ミュート",
+        "UNMUTE": "ミュート解除"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "シリーズを検索",
         "SEARCH_MOVIE": "映画を検索",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "このプレイリストホストを信頼できる場合のみ続行してください。IPTVnator はこのホストの無効な TLS 証明書を許可しますが、他のホストには引き続き有効な証明書が必要です。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "m3u(8)プレイリストをテキストとして挿入"
+            "LABEL": "m3u(8)プレイリストをテキストとして挿入",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,チャンネル名\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "読み込むコンテンツ",
             "CONTENT_TO_LOAD_HINT": "選択した種類のみをインポート・更新します。すべての選択を解除するとカタログの読み込みを停止します。保存済みの項目とダウンロードは保持されます。",
             "TITLE": "ソースのタイトル",
+            "TITLE_PLACEHOLDER": "例: 自宅のテレビ",
             "SERVER_URL": "サーバーURL",
             "USERNAME": "ユーザー名",
             "PASSWORD": "パスワード",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "試験中の機能です。オンにするまでオフのままで、変更や廃止の可能性があります。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "映画・シリーズ・人物のつながりを、あなたのソースにあるものと合わせて示すマップです。好きな作品から始めて、出演者・監督・似た作品をたどれます。",
+            "MINI_PLAYER": "ミニプレーヤー",
+            "MINI_PLAYER_DESCRIPTION": "チャンネル、映画、エピソードの再生中にページを離れると、プレーヤーが小さなウィンドウになって再生を続けます。クリックすると元の場所に戻ります。",
             "EXPERIMENTAL": "試験運用",
             "OPEN_EXPLORE": "探索を開く",
             "OPTIONS": "オプション",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "カテゴリーを表示",
         "SHOW_CATEGORIES_PANEL": "カテゴリーパネルを表示",
         "CHOOSE_CATEGORY": "カテゴリーを選択",
+        "HIDE_GROUPS": "グループを隠す",
+        "SHOW_GROUPS": "グループを表示",
+        "SHOW_GROUPS_PANEL": "グループパネルを表示",
+        "CHOOSE_GROUP": "グループを選択",
         "HIDE_PANELS": "カテゴリーとチャンネルを非表示",
         "HIDE_PANELS_TOOLTIP": "パネルを非表示 (⌘/Ctrl+B)",
         "SHOW_PANELS": "カテゴリーとチャンネルを表示",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "チャンネルの詳細を表示",
         "MAP_EPG": "EPGチャンネルを割り当て",
         "FAVORITES_UPDATED": "お気に入りが更新されました！",
-        "SELECT_CHANNEL_PLAYBACK": "再生を開始するチャンネルを選択してください",
+        "SELECT_CHANNEL_TITLE": "チャンネルを選択",
+        "SELECT_CHANNEL_HINT": "ここで再生が始まります。",
         "COUNT_OF_TOTAL": "{{total}}件中{{shown}}件",
         "NO_MATCHES_FOR": "「{{term}}」に一致するチャンネルはありません",
         "NO_MATCHES_HINT": "入力を確認するか、検索をクリアしてすべてのチャンネルを表示してください。",
@@ -1578,6 +1594,7 @@
         "TITLE": "EPGチャンネルの割り当て",
         "SUBTITLE": "「{{channelName}}」のEPGチャンネルを手動で選択します",
         "SEARCH_LABEL": "EPGチャンネルを検索",
+        "SEARCH_PLACEHOLDER": "チャンネル名または ID",
         "CURRENT_MAPPING": "現在の割り当て",
         "NO_MAPPING": "EPGの割り当てはありません",
         "SAVE": "割り当てを保存",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "フォルダーを削除",
             "DELETE_CONFIRMATION": "チャンネルはフォルダーに入っていない状態でお気に入りに残ります。",
             "FOLDER_NAME": "フォルダー名",
+            "FOLDER_NAME_PLACEHOLDER": "例: スポーツ",
             "DESTINATION": "移動先のフォルダー",
             "SELECTED_CHANNELS": "選択したチャンネル数：{{count}}",
             "NAME_REQUIRED": "フォルダー名を入力してください。",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "このリストのタイトル: {{count}}。お気に入りと他のリストにはそのまま残ります。",
             "DELETE_EMPTY_CONFIRMATION": "このリストは空です。",
             "LIST_NAME": "リスト名",
+            "LIST_NAME_PLACEHOLDER": "例: 週末の映画",
             "NAME_REQUIRED": "リスト名を入力してください。",
             "NAME_DUPLICATE": "同じ名前のリストがすでにあります。",
             "NAME_TOO_LONG": "リスト名は100文字以内で入力してください。",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "操作を完了できませんでした。もう一度お試しください。",
             "CONTINUE_WATCHING": "視聴を再開",
             "LIVE_FAVORITES": "お気に入りで現在放送中",
+            "FAVORITES_EMPTY_HINT": "カードのハートをタップすると、この列に表示されます。",
             "LIVE_RECENT": "ライブTVの視聴を再開",
             "REMAINING_SECONDS": "残り{{seconds}}秒",
             "REMAINING_MINUTES": "残り{{minutes}}分",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、ライブチャンネル、映画、シリーズのお気に入りを集め始められます。",
             "NO_ITEMS_TITLE": "お気に入りはまだありません",
             "NO_ITEMS_BODY": "チャンネル、映画、シリーズのハートアイコンをタップすると、ここに保存できます。",
+            "EMPTY_PLATE": "お気に入り: 0",
             "PLAYLIST_EMPTY_TITLE": "このソースにお気に入りはありません",
             "PLAYLIST_EMPTY_BODY": "ほかのソースにあるかもしれません。「すべてのソース」に切り替えて確認してください。",
             "UNKNOWN_CHANNEL": "不明なチャンネル",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "ソースを追加すると、視聴履歴がここに表示されます。",
             "NO_ITEMS_TITLE": "視聴履歴はまだありません",
             "NO_ITEMS_BODY": "ライブラリ内のコンテンツを視聴し始めると、ここに表示されます。",
+            "EMPTY_PLATE": "00:00:00 · 履歴なし",
             "PLAYLIST_EMPTY_TITLE": "このソースの視聴履歴はありません",
             "PLAYLIST_EMPTY_BODY": "ほかのソースに履歴があるかもしれません。「すべてのソース」に切り替えて確認してください。"
         },

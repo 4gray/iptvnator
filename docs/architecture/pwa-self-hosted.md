@@ -260,8 +260,8 @@ Docker serves `/ngsw.json` and `/ngsw-worker.js` without HTTP caching or the
 SPA fallback. A missing manifest returns 503 so a temporary deployment
 problem preserves Angular's existing worker and cache.
 
-Angular service worker 22.2.2 is pinned with
-`patches/@angular__service-worker@22.2.2.patch`. A failed candidate download
+Angular service worker 22.3.4 is pinned with
+`patches/@angular__service-worker@22.3.4.patch`. A failed candidate download
 previously moved the driver to `EXISTING_CLIENTS_ONLY`, making a subsequent
 offline navigation return an empty 504 even though the installed version was
 healthy. The patch retains the previous driver state after a failed candidate;

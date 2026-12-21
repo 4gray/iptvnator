@@ -12,7 +12,7 @@
  * Turning off the `UseDnsHttpsSvcb` feature makes Chromium honour the scheme
  * the playlist gave. An explicit `--enable-features=UseDnsHttpsSvcb` wins.
  */
-export const DNS_HTTPS_SVCB_FEATURE = 'UseDnsHttpsSvcb';
+const DNS_HTTPS_SVCB_FEATURE = 'UseDnsHttpsSvcb';
 
 export interface FeatureSwitches {
     hasSwitch(name: string): boolean;

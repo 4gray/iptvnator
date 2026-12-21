@@ -24,7 +24,7 @@ export const APP_ICONS = {
     support: 'favorite',
 } as const;
 
-export type AppIconKey = keyof typeof APP_ICONS;
+type AppIconKey = keyof typeof APP_ICONS;
 export type AppIcon = (typeof APP_ICONS)[AppIconKey];
 
 /** Filled heart when the item is a favourite, outline when it is not. */

@@ -1,0 +1,327 @@
+import {
+    computed,
+    DestroyRef,
+    effect,
+    inject,
+    Injectable,
+    signal,
+    untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+    NavigationCancel,
+    NavigationEnd,
+    NavigationError,
+    NavigationSkipped,
+    NavigationStart,
+    Router,
+} from '@angular/router';
+import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-session-handover';
+import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
+import { ParentalLockService, SettingsStore } from '@iptvnator/services';
+import {
+    isLabEnabled,
+    VideoPlayer,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import {
+    miniPlayerReturnTarget,
+    pagePath,
+    type MiniPlayerReturnTarget,
+} from './mini-player-return';
+
+/** What a page player hands over when its page is left while it plays. */
+export interface MiniPlayerOffer {
+    readonly playback: ResolvedPortalPlayback;
+    readonly isLive: boolean;
+    /** Seconds reached on the page; where the mini player resumes a title. */
+    readonly position: number;
+    /** Engine the page played it with (HTML5 for a DASH channel, say). */
+    readonly player?: VideoPlayer | null;
+}
+
+/** The stream playing in the mini player, and the page it came from. */
+export interface MiniPlayerSession extends MiniPlayerOffer {
+    /** Distinguishes two hand-overs of the same stream. */
+    readonly key: string;
+    readonly returnUrl: string;
+    readonly returnState: unknown;
+}
+
+/**
+ * Owner of the mini player (Settings → Labs → Mini player).
+ *
+ * A page player lives and dies with its page. When the page is left while
+ * its stream plays, the player offers the stream here on its way out, and
+ * the workspace shell opens it again in a small floating window at the same
+ * second. The window returns the user to the page, where the page's own
+ * player takes over.
+ *
+ * Contract: docs/architecture/mini-player.md.
+ */
+@Injectable({ providedIn: 'root' })
+export class MiniPlayerService {
+    private readonly router = inject(Router);
+    private readonly settings = inject(SettingsStore);
+    private readonly parentalLock = inject(ParentalLockService);
+    private readonly handover = inject(EmbeddedMpvSessionHandover);
+    private readonly externalPlayback = inject(PORTAL_EXTERNAL_PLAYBACK, {
+        optional: true,
+    });
+
+    readonly enabled = computed(() =>
+        isLabEnabled(this.settings.labs?.(), 'miniPlayer')
+    );
+    private readonly current = signal<MiniPlayerSession | null>(null);
+    /** The stream the shell shows in the floating window, if any. */
+    readonly session = computed(() => (this.enabled() ? this.current() : null));
+
+    /** The page being left, between NavigationStart and its outcome. */
+    private leaving: { url: string; state: unknown } | null = null;
+    private offered: MiniPlayerOffer | null = null;
+    private pageStreams = 0;
+    private sequence = 0;
+    /** Page the user returned to and whose title should start again. */
+    private readonly resumeAt = signal<string | null>(null);
+    readonly resumePending = computed(() => this.resumeAt() !== null);
+    /** Second the window reached when the user went back to the page. */
+    private returned: { url: string; position: number } | null = null;
+    private expanding = false;
+
+    constructor() {
+        // The stream belongs to the profile that started it: a switch (to a
+        // child's profile, say) must not leave it playing.
+        const profileSwitched = () => this.retire();
+        window.addEventListener('iptvnator-profile-switched', profileSwitched);
+        inject(DestroyRef).onDestroy(() =>
+            window.removeEventListener(
+                'iptvnator-profile-switched',
+                profileSwitched
+            )
+        );
+        // Turning the lab off ends the session; it is not kept for later.
+        effect(() => {
+            if (!this.enabled()) untracked(() => this.retire());
+        });
+        // So does the parental lock coming back on: the window cannot tell
+        // whether its title is one of the locked ones.
+        effect(() => {
+            if (this.parentalLock.active()) untracked(() => this.retire());
+        });
+        // MPV or VLC started from another page takes playback over.
+        effect(() => {
+            if (this.externalPlayback?.activeSession())
+                untracked(() => this.close());
+        });
+        // Optional for the partial Router stubs of host specs.
+        this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {
+            if (event instanceof NavigationStart) {
+                this.leaving = {
+                    url: this.router.url,
+                    state: currentHistoryState(),
+                };
+                this.offered = null;
+                this.handover.expectTakeover(this.enabled());
+                // Kept across the page's own query changes (a list search):
+                // losing it would rebuild the playback without its start.
+                if (
+                    !this.expanding &&
+                    pagePath(event.url) !== pagePath(this.router.url)
+                )
+                    this.returned = null;
+                // A resume request is only for the page it was made for.
+                if (
+                    this.resumeAt() !== null &&
+                    pagePath(event.url) !== this.resumeAt()
+                )
+                    this.resumeAt.set(null);
+            } else if (event instanceof NavigationEnd) {
+                void this.settle(event.urlAfterRedirects);
+            } else if (
+                event instanceof NavigationCancel ||
+                event instanceof NavigationError ||
+                event instanceof NavigationSkipped
+            ) {
+                this.leaving = null;
+                this.offered = null;
+                this.handover.expectTakeover(false);
+            }
+        });
+    }
+
+    /** Nothing playing, nothing pending: the stream's owner is gone. */
+    private retire(): void {
+        this.sequence++;
+        this.leaving = null;
+        this.offered = null;
+        this.resumeAt.set(null);
+        this.returned = null;
+        this.handover.expectTakeover(false);
+        this.close();
+    }
+
+    /** A page player got a stream: it replaces the mini player's. */
+    pageStreamOpened(streamUrl?: string, player?: VideoPlayer | null): void {
+        this.pageStreams++;
+        // The page opens what the window plays, with the engine that can
+        // take a running session: it moves over instead of starting again.
+        const moves =
+            !!streamUrl &&
+            player === VideoPlayer.EmbeddedMpv &&
+            this.current()?.playback.streamUrl === streamUrl;
+        if (moves) this.handover.keepHeldFor(streamUrl);
+        else this.handover.endParked();
+        this.dismiss();
+    }
+
+    /**
+     * A page player lost its stream or is going away. `offer` is the stream
+     * while it was playing; it is taken only when the page is being left.
+     */
+    pageStreamClosed(offer: MiniPlayerOffer | null): void {
+        this.pageStreams = Math.max(0, this.pageStreams - 1);
+        if (offer && this.enabled() && this.leaving) this.offered = offer;
+    }
+
+    /** Closed by the user or taken over: nothing may go on playing. */
+    close(): void {
+        // A session the window has not picked up yet has no other owner.
+        this.handover.endParked();
+        this.dismiss();
+    }
+
+    private dismiss(): void {
+        this.current.set(null);
+        // A page still loading must not start what was just dismissed.
+        this.resumeAt.set(null);
+    }
+
+    /** Where "back to the page" leads for the current stream. */
+    returnTarget(): MiniPlayerReturnTarget | null {
+        const session = this.current();
+        return session ? miniPlayerReturnTarget(session) : null;
+    }
+
+    /**
+     * Back to the page the stream came from. The window keeps playing until
+     * the page's own player mounts, so a page that cannot start it again
+     * leaves the user with the mini player rather than with nothing.
+     */
+    async expand(position?: number): Promise<boolean> {
+        const session = this.current();
+        const target = this.returnTarget();
+        if (!session || !target) return false;
+        this.resumeAt.set(target.resume ? pagePath(target.url) : null);
+        this.returned = session.isLive
+            ? null
+            : {
+                  url: session.playback.streamUrl,
+                  position: position ?? session.position,
+              };
+        this.expanding = true;
+        try {
+            return await this.router.navigateByUrl(target.url, {
+                state: target.state,
+            });
+        } finally {
+            this.expanding = false;
+        }
+    }
+
+    /**
+     * For a page without saved positions (an M3U movie): the second the
+     * window reached for `streamUrl`, while the user stays on the page the
+     * window returned them to. Plain data, so reading it re-renders nothing.
+     */
+    returnPosition(streamUrl: string): number | undefined {
+        return this.returned?.url === streamUrl
+            ? this.returned.position
+            : undefined;
+    }
+
+    /**
+     * For a page host: true once, when the user came back to this page from
+     * the mini player and the page should start its title again.
+     */
+    consumeResume(): boolean {
+        if (this.resumeAt() !== pagePath(this.router.url)) return false;
+        this.resumeAt.set(null);
+        return true;
+    }
+
+    private async settle(url: string): Promise<void> {
+        const leaving = this.leaving;
+        const offer = this.offered;
+        this.leaving = null;
+        this.offered = null;
+        this.handover.expectTakeover(false);
+        const session = await this.sessionFor(url, leaving, offer);
+        // Without a window, a stream the page left running has no taker.
+        if (session) this.current.set(session);
+        else this.handover.endParked();
+    }
+
+    private async sessionFor(
+        url: string,
+        leaving: { url: string; state: unknown } | null,
+        offer: MiniPlayerOffer | null
+    ): Promise<MiniPlayerSession | null> {
+        if (!leaving || !offer || pagePath(url) === pagePath(leaving.url))
+            return null;
+        const sequence = ++this.sequence;
+        if (!(await this.canFloat(offer.player))) return null;
+        // A page player that mounted meanwhile owns playback now.
+        if (sequence !== this.sequence || this.pageStreams > 0) return null;
+        return {
+            ...offer,
+            // Embedded MPV takes its start from the descriptor itself.
+            playback: offer.isLive
+                ? offer.playback
+                : { ...offer.playback, startTime: offer.position },
+            key: `mini-player-${sequence}`,
+            returnUrl: leaving.url,
+            returnState: leaving.state,
+        };
+    }
+
+    /**
+     * The native-view Embedded MPV engine draws in a platform window under
+     * the page, which cannot follow a floating element yet.
+     */
+    private async canFloat(engine?: VideoPlayer | null): Promise<boolean> {
+        const player = engine ?? this.settings.player?.();
+        if (player !== VideoPlayer.EmbeddedMpv) return true;
+        try {
+            const support = await window.electron?.getEmbeddedMpvSupport?.();
+            return !support?.supported || support.engine === 'frame-copy';
+        } catch {
+            return true;
+        }
+    }
+}
+
+function currentHistoryState(): unknown {
+    return typeof window === 'undefined' ? null : window.history.state;
+}
+
+/**
+ * For the page of a movie or a series, in its injection context: when the
+ * user comes back from the mini player, `start` runs once `ready` says the
+ * page can play (its title and saved position are loaded). `start` gets the
+ * stream the window is playing, so a series page can pick that very episode;
+ * it then uses the page's own play action, which resumes from the saved
+ * second.
+ */
+export function resumeFromMiniPlayer(
+    ready: () => boolean,
+    start: (playing: ResolvedPortalPlayback | null) => void
+): void {
+    const service = inject(MiniPlayerService);
+    effect(() => {
+        if (!service.resumePending() || !ready()) return;
+        untracked(() => {
+            if (service.consumeResume())
+                start(service.session()?.playback ?? null);
+        });
+    });
+}

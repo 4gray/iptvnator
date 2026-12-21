@@ -71,7 +71,7 @@ export interface PlaybackSourceMetadata {
     readonly videoCodecs: readonly string[];
 }
 
-export interface NativePlaybackErrorMetadataInput {
+interface NativePlaybackErrorMetadataInput {
     readonly errorType?: unknown;
 }
 
@@ -246,7 +246,7 @@ export type ShakaPlaybackFailure =
 
 export const ShakaPlaybackUnknownCode = 'unknown' as const;
 
-export type ShakaPlaybackEngineCode = number | typeof ShakaPlaybackUnknownCode;
+type ShakaPlaybackEngineCode = number | typeof ShakaPlaybackUnknownCode;
 
 export interface ShakaPlaybackEvidence {
     readonly severity: ShakaPlaybackSeverity;

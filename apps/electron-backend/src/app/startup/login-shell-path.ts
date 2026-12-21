@@ -39,7 +39,7 @@ const loginShellPathSettled: Promise<void> =
  * so a broken profile cannot delay every launch by the full budget, while a
  * launch retried within the budget still waits for the PATH.
  */
-export const LOGIN_SHELL_PATH_WAIT_LIMIT_MS = 10_000;
+const LOGIN_SHELL_PATH_WAIT_LIMIT_MS = 10_000;
 let loginShellPathDeadline: number | null = null;
 
 let loginShellPathHasSettled = process.platform === 'win32';
@@ -90,7 +90,7 @@ const readLoginShellPath: ReadLoginShellPath = async () => {
     return shellPath();
 };
 
-export async function hydratePathFromLoginShell(
+async function hydratePathFromLoginShell(
     readPath: ReadLoginShellPath = readLoginShellPath
 ): Promise<void> {
     const shellPath = await readPath();

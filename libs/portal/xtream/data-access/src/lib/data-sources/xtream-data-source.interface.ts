@@ -21,10 +21,7 @@ import {
 // Re-export for backward compatibility
 export type { PlaybackPositionData };
 
-export {
-    XTREAM_CONTENT_TYPES,
-    type XtreamContentType,
-} from '@iptvnator/shared/interfaces';
+export { XTREAM_CONTENT_TYPES } from '@iptvnator/shared/interfaces';
 
 /** Captured from the content that actually starts playback, not a later catalog lookup. */
 export interface XtreamPlayedContent extends ContentMetadataPatch {
@@ -167,7 +164,7 @@ export function mapCategoryTypeToDbType(type: CategoryType): DbCategoryType {
 /**
  * Progress callback for bulk operations
  */
-export type ProgressCallback = (count: number) => void;
+type ProgressCallback = (count: number) => void;
 
 export interface XtreamOperationOptions {
     /** Renderer-local cancellation; never serialized across IPC. */

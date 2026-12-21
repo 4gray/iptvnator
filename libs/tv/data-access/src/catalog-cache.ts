@@ -127,7 +127,7 @@ export function catalogFingerprint(source: Source): string {
 }
 
 /** Sources whose whole lists are kept on the TV. */
-export function storesCatalogs(source: Source) {
+function storesCatalogs(source: Source) {
     return (
         source.provider === 'xtream' ||
         (source.provider === 'm3u' && !source.m3uItems)

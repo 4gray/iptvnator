@@ -16,7 +16,7 @@
  * v1 only ever produces `probe` for reachability and latency: reading real
  * codecs would need ffprobe, which this app does not ship.
  */
-export type VodSourceProvenance = 'api' | 'parsed' | 'probe';
+type VodSourceProvenance = 'api' | 'parsed' | 'probe';
 
 /**
  * A metadata value tagged with its origin. Absent (`undefined`) means "we do
@@ -29,7 +29,7 @@ export interface VodSourceField<T = string> {
 }
 
 /** How confidently this source was matched to the movie being viewed. */
-export type VodSourceMatchConfidence = 'exact' | 'fuzzy';
+type VodSourceMatchConfidence = 'exact' | 'fuzzy';
 
 /** How the whole source list was matched — drives the popover header text. */
 export type VodSourceMatchKind = 'tmdb' | 'title-year';
@@ -37,7 +37,7 @@ export type VodSourceMatchKind = 'tmdb' | 'title-year';
 export type VodSourcePortalType = 'xtream' | 'stalker' | 'm3u';
 
 /** Outcome of an on-demand availability probe. */
-export type VodSourceProbeStatus =
+type VodSourceProbeStatus =
     | 'idle'
     | 'probing'
     /** Reachable: HEAD (or the Range-GET fallback) returned a success status */

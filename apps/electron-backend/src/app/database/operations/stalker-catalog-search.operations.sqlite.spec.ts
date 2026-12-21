@@ -146,6 +146,25 @@ describe('Stalker catalog search against SQLite', () => {
         expect(await titles('Cafe\u0301')).toContain('Caf\u00e9 Fixture');
     });
 
+    it('finds a title by its original title, like the portal search does', async () => {
+        await store({
+            items: [
+                {
+                    ...item('1', 'Fixture harbour'),
+                    payload: {
+                        id: '1',
+                        name: 'Fixture harbour',
+                        o_name: 'Puerto de prueba',
+                    },
+                },
+                item('2', 'Fixture quarry'),
+            ],
+        });
+
+        expect(await titles('puerto prueba')).toEqual(['Fixture harbour']);
+        expect(await titles('fixture puerto')).toEqual(['Fixture harbour']);
+    });
+
     it('pages the matches and reports their total', async () => {
         await store();
 

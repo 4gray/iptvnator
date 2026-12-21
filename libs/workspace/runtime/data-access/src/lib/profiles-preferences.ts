@@ -19,7 +19,7 @@ export function activeProfileKey(instanceId: string | null | undefined) {
 }
 
 /** Whether this device's last profile was a kids profile (per server instance, never synced). */
-export function kidsLastKey(instanceId: string | null | undefined) {
+function kidsLastKey(instanceId: string | null | undefined) {
     return instanceId ? `iptvnator-server:${instanceId}:kids-last-v1` : null;
 }
 
@@ -43,7 +43,7 @@ export function writeKidsLast(
 }
 
 /** TV asks who is watching, since the remote is shared; desktop and web carry on as the last profile. */
-export function defaultProfilesStart(): ProfilesStartPreference {
+function defaultProfilesStart(): ProfilesStartPreference {
     return isAndroidShellRuntime() ? 'ask' : 'last';
 }
 

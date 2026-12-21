@@ -18,7 +18,7 @@ import {
  * is imported on first use.
  */
 @Injectable({ providedIn: 'root' })
-export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private readonly lazyDialog = inject(LazyMatDialog);
     private readonly router = inject(Router);
 

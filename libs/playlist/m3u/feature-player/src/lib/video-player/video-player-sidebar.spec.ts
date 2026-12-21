@@ -292,7 +292,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             false
         );
         expect(query('.sidebar-restore')).toBeNull();
-        expect(query('app-portal-empty-state')).not.toBeNull();
+        expect(query('app-standby-panel')).not.toBeNull();
         expect(hiddenState()).toBeNull();
     });
 
@@ -307,7 +307,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             true
         );
         expect(query('.sidebar-restore')).not.toBeNull();
-        expect(query('app-portal-empty-state')).toBeNull();
+        expect(query('app-standby-panel')).toBeNull();
         expect(hiddenState()).not.toBeNull();
         expect(localStorage.getItem(liveSidebarStateStorageKey('m3u'))).toBe(
             'collapsed'
@@ -319,7 +319,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         expect(component.isSidebarCollapsed()).toBe(false);
         expect(query('.sidebar-restore')).toBeNull();
         expect(hiddenState()).toBeNull();
-        expect(query('app-portal-empty-state')).not.toBeNull();
+        expect(query('app-standby-panel')).not.toBeNull();
         expect(localStorage.getItem(liveSidebarStateStorageKey('m3u'))).toBe(
             'expanded'
         );

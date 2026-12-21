@@ -110,7 +110,7 @@
 }
 
 .groups-loading-nav {
-    width: 208px;
+    width: 232px;
     min-width: 164px;
     max-width: 320px;
     flex-shrink: 0;
@@ -138,8 +138,11 @@
 
 // The rail's own `.nav-list` / `.nav-item` boxes, without their hover and
 // pointer states.
+.groups-loading-nav__divider {
+    @include layout.list-divider;
+}
+
 .groups-loading-nav__list {
-    padding-inline: 0 2px;
     overflow: hidden;
     pointer-events: none;
 }
@@ -181,7 +184,7 @@
 
 .groups-loading-content__meta {
     @include panel.standard-panel-meta();
-    @include layout.groups-content-meta-stacked;
+    align-items: center;
 }
 
 .groups-loading-content__title {
@@ -199,7 +202,7 @@
 .groups-loading-content__subtitle {
     @include panel.standard-panel-subtitle($background: transparent);
     @extend %line-placeholder;
-    width: 64px;
+    width: 32px;
 
     > .grid-skeleton-line {
         inset: 0;

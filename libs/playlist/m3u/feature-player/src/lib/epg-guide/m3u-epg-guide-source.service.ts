@@ -146,9 +146,8 @@ export class M3uEpgGuideSourceService implements EpgGuideSource {
 
     /**
      * Rows the guide renders, each with an id that is unique within the scope.
-     * `createChannel` falls back to the stream URL for an M3U entry without an
-     * explicit id, so one stream listed in two groups — or simply repeated —
-     * yields two channels sharing an id. The guide keys its programme, status
+     * A stream listed twice can have the same id in both groups, for
+     * example when its URL is the id. The guide keys its programme, status
      * and selection maps by row id, so duplicates used to collide: both rows
      * lit up as playing and activating either one played the first.
      * Every row is therefore prefixed with its position in the scope: two rows

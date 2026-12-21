@@ -90,6 +90,11 @@ Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
 
 Removing a lab is the reverse; its stored keys disappear on the next write.
 
+## Labs that exist
+
+- Explore and Sports: described below.
+- Mini player: [mini-player.md](mini-player.md).
+
 ## The Explore lab
 
 Explore (`/workspace/explore`) is a map of how movies, series and people

@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Sleep de scheidingslijn of gebruik de pijltjestoetsen om de twee vensters te verbreden of te versmallen.",
         "RESIZE_RIGHT": "Pas het formaat aan rechtsonder of gebruik de pijltjestoetsen."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Minispeler",
+        "RETURN": "Terug naar de speler",
+        "CLOSE": "Minispeler sluiten",
+        "MUTE": "Dempen",
+        "UNMUTE": "Dempen opheffen"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Series zoeken",
         "SEARCH_MOVIE": "Films zoeken",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Ga alleen verder als u deze afspeellijsthost vertrouwt. IPTVnator staat ongeldige TLS-certificaten voor deze host toe, maar andere hosts moeten nog steeds geldige certificaten gebruiken."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Voer een m3u(8)-afspeellijst in als tekst"
+            "LABEL": "Voer een m3u(8)-afspeellijst in als tekst",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Zendernaam\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Te laden inhoud",
             "CONTENT_TO_LOAD_HINT": "Alleen geselecteerde typen worden geïmporteerd en vernieuwd. Zonder selectie worden geen catalogi geladen; opgeslagen items en downloads blijven bewaard.",
             "TITLE": "Brontitel",
+            "TITLE_PLACEHOLDER": "Bijvoorbeeld: Tv thuis",
             "SERVER_URL": "Server URL",
             "USERNAME": "Gebruikersnaam",
             "PASSWORD": "Wachtwoord",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
             "EXPLORE": "Verkennen",
             "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
+            "MINI_PLAYER": "Minispeler",
+            "MINI_PLAYER_DESCRIPTION": "Als je een pagina verlaat terwijl een zender, film of aflevering speelt, krimpt de speler tot een klein venster en speelt hij door. Klik erop om terug te gaan naar waar je was.",
             "EXPERIMENTAL": "Experimenteel",
             "OPEN_EXPLORE": "Verkennen openen",
             "OPTIONS": "Opties",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "Categorieën tonen",
         "SHOW_CATEGORIES_PANEL": "Categorieënpaneel tonen",
         "CHOOSE_CATEGORY": "Categorie kiezen",
+        "HIDE_GROUPS": "Groepen verbergen",
+        "SHOW_GROUPS": "Groepen tonen",
+        "SHOW_GROUPS_PANEL": "Groepenpaneel tonen",
+        "CHOOSE_GROUP": "Groep kiezen",
         "HIDE_PANELS": "Categorieën en kanalen verbergen",
         "HIDE_PANELS_TOOLTIP": "Panelen verbergen (⌘/Ctrl+B)",
         "SHOW_PANELS": "Categorieën en kanalen tonen",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "Toon kanaaldetails",
         "MAP_EPG": "EPG-kanaal koppelen",
         "FAVORITES_UPDATED": "Favorieten zijn bijgewerkt!",
-        "SELECT_CHANNEL_PLAYBACK": "Selecteer een kanaal om af te spelen",
+        "SELECT_CHANNEL_TITLE": "Kies een zender",
+        "SELECT_CHANNEL_HINT": "Het afspelen begint hier.",
         "COUNT_OF_TOTAL": "{{shown}} van {{total}}",
         "NO_MATCHES_FOR": "Geen zenders voor ‘{{term}}’",
         "NO_MATCHES_HINT": "Controleer de spelling of wis de zoekopdracht om alle zenders te zien.",
@@ -1578,6 +1594,7 @@
         "TITLE": "EPG-kanaal koppelen",
         "SUBTITLE": "Selecteer handmatig een EPG-kanaal voor \"{{channelName}}\"",
         "SEARCH_LABEL": "EPG-kanalen zoeken",
+        "SEARCH_PLACEHOLDER": "Zendernaam of ID",
         "CURRENT_MAPPING": "Huidige koppeling",
         "NO_MAPPING": "Geen EPG-koppeling ingesteld",
         "SAVE": "Koppeling opslaan",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "Map verwijderen",
             "DELETE_CONFIRMATION": "De zenders blijven zonder map in je favorieten.",
             "FOLDER_NAME": "Mapnaam",
+            "FOLDER_NAME_PLACEHOLDER": "Bijvoorbeeld: Sport",
             "DESTINATION": "Doelmap",
             "SELECTED_CHANNELS": "Geselecteerde zenders: {{count}}",
             "NAME_REQUIRED": "Voer een mapnaam in.",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "Titels in deze lijst: {{count}}. Ze blijven in je favorieten en in je andere lijsten.",
             "DELETE_EMPTY_CONFIRMATION": "Deze lijst is leeg.",
             "LIST_NAME": "Lijstnaam",
+            "LIST_NAME_PLACEHOLDER": "Bijvoorbeeld: Weekendfilms",
             "NAME_REQUIRED": "Voer een lijstnaam in.",
             "NAME_DUPLICATE": "Er bestaat al een lijst met deze naam.",
             "NAME_TOO_LONG": "Een lijstnaam mag maximaal 100 tekens lang zijn.",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "De actie kon niet worden voltooid. Probeer het opnieuw.",
             "CONTINUE_WATCHING": "Verder kijken",
             "LIVE_FAVORITES": "Nu live op je favorieten",
+            "FAVORITES_EMPTY_HINT": "Tik op het hartje van een kaart en die verschijnt in deze rij.",
             "LIVE_RECENT": "Verder kijken met live tv",
             "REMAINING_SECONDS": "Nog {{seconds}} sec",
             "REMAINING_MINUTES": "Nog {{minutes}} min",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "Voeg een bron toe om favorieten uit livekanalen, films en reeksen te verzamelen.",
             "NO_ITEMS_TITLE": "Nog geen favorieten",
             "NO_ITEMS_BODY": "Tik op het hartpictogram bij een kanaal, film of reeks om deze hier op te slaan.",
+            "EMPTY_PLATE": "Favorieten: 0",
             "PLAYLIST_EMPTY_TITLE": "Geen favorieten in deze bron",
             "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben er misschien wel. Schakel over naar Alle bronnen om ze te zien.",
             "UNKNOWN_CHANNEL": "Onbekend kanaal",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "Voeg een bron toe en uw kijkgeschiedenis verschijnt hier.",
             "NO_ITEMS_TITLE": "Nog niets bekeken",
             "NO_ITEMS_BODY": "Begin iets uit uw bibliotheek te kijken en het verschijnt hier.",
+            "EMPTY_PLATE": "00:00:00 · Geschiedenis leeg",
             "PLAYLIST_EMPTY_TITLE": "Niets bekeken in deze bron",
             "PLAYLIST_EMPTY_BODY": "Je andere bronnen hebben misschien een geschiedenis. Schakel over naar Alle bronnen om die te zien."
         },

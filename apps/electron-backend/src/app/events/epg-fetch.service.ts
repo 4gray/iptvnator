@@ -17,7 +17,7 @@ import { epgWorkerService } from './epg-worker.service';
 const loggerLabel = '[EPG Events]';
 
 /** Age after which stored EPG data is refetched. */
-export const EPG_FRESHNESS_MAX_AGE_HOURS = 12;
+const EPG_FRESHNESS_MAX_AGE_HOURS = 12;
 
 export interface EpgFreshnessResult {
     staleUrls: string[];

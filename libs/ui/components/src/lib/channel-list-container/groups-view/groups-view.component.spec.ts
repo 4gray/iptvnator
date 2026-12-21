@@ -157,8 +157,7 @@ describe('GroupsViewComponent', () => {
             activeChannelUrl: string | undefined;
             favoriteIds: Set<string>;
             groupedChannels:
-                | ReadonlyMap<string, Channel[]>
-                | Record<string, Channel[]>;
+                ReadonlyMap<string, Channel[]> | Record<string, Channel[]>;
             hiddenGroupTitles: string[];
             progressTick: number;
             searchTerm: string;
@@ -176,8 +175,7 @@ describe('GroupsViewComponent', () => {
             activeChannelUrl: string | undefined;
             favoriteIds: Set<string>;
             groupedChannels:
-                | ReadonlyMap<string, Channel[]>
-                | Record<string, Channel[]>;
+                ReadonlyMap<string, Channel[]> | Record<string, Channel[]>;
             hiddenGroupTitles: string[];
             progressTick: number;
             searchTerm: string;

@@ -1,10 +1,10 @@
-export type PlaylistRefreshPhase =
+type PlaylistRefreshPhase =
     | 'fetching'
     | 'reading-file'
     | 'parsing'
     | 'saving';
 
-export type PlaylistRefreshStatus =
+type PlaylistRefreshStatus =
     | 'started'
     | 'progress'
     | 'completed'

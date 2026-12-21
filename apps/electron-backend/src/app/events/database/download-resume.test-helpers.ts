@@ -11,7 +11,7 @@ export interface ResumeHarness {
     runtime: typeof import('./download-runtime');
 }
 
-export type ResumeHarnessResponse =
+type ResumeHarnessResponse =
     | {
           data: Readable;
           headers: Record<string, string>;

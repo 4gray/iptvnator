@@ -1,0 +1,114 @@
+@if (session(); as current) {
+    <section
+        class="mini-player"
+        data-test-id="mini-player"
+        tabindex="0"
+        role="group"
+        [attr.aria-label]="'MINI_PLAYER.LABEL' | translate"
+        [attr.aria-description]="'TWO_STREAMS.MOVE' | translate"
+        [style.left.px]="placement.geometry().left"
+        [style.top.px]="placement.geometry().top"
+        [style.width.px]="placement.geometry().width"
+        [style.height.px]="placement.geometry().height"
+        [appFloatingWindowMove]="placement"
+        (pointerdown)="onPointerDown($event)"
+        (click)="onSurfaceClick($event)"
+        (keydown.enter)="$event.target === $event.currentTarget && expand()"
+    >
+        <app-web-player-view
+            class="mini-player__video"
+            inert
+            [streamUrl]="current.playback.streamUrl"
+            [playbackSessionKey]="current.key"
+            [title]="current.playback.title"
+            [playback]="current.playback"
+            [volume]="volume()"
+            [playerOverride]="current.player ?? null"
+            [startTime]="current.isLive ? 0 : current.position"
+            (timeUpdate)="onTimeUpdate($event)"
+            (playbackEnded)="close()"
+        />
+        <div class="mini-player__chrome mini-player__top">
+            <span>{{ current.playback.title }}</span>
+            <button
+                type="button"
+                data-test-id="mini-player-expand"
+                (click)="expand()"
+                [matTooltip]="'MINI_PLAYER.RETURN' | translate"
+                [attr.aria-label]="'MINI_PLAYER.RETURN' | translate"
+            >
+                <mat-icon>open_in_full</mat-icon>
+            </button>
+            <button
+                type="button"
+                data-test-id="mini-player-close"
+                (click)="close()"
+                [matTooltip]="'MINI_PLAYER.CLOSE' | translate"
+                [attr.aria-label]="'MINI_PLAYER.CLOSE' | translate"
+            >
+                <mat-icon>close</mat-icon>
+            </button>
+        </div>
+        @if (hasVideoElement()) {
+            <div class="mini-player__chrome mini-player__bottom">
+                <button
+                    type="button"
+                    data-test-id="mini-player-pause"
+                    (click)="togglePaused()"
+                    [matTooltip]="
+                        (paused() ? 'TWO_STREAMS.RESUME' : 'TWO_STREAMS.PAUSE')
+                            | translate
+                    "
+                    [attr.aria-label]="
+                        (paused() ? 'TWO_STREAMS.RESUME' : 'TWO_STREAMS.PAUSE')
+                            | translate
+                    "
+                >
+                    <mat-icon>{{ paused() ? 'play_arrow' : 'pause' }}</mat-icon>
+                </button>
+                <button
+                    type="button"
+                    data-test-id="mini-player-mute"
+                    (click)="toggleMuted()"
+                    [matTooltip]="
+                        (muted() ? 'MINI_PLAYER.UNMUTE' : 'MINI_PLAYER.MUTE')
+                            | translate
+                    "
+                    [attr.aria-label]="
+                        (muted() ? 'MINI_PLAYER.UNMUTE' : 'MINI_PLAYER.MUTE')
+                            | translate
+                    "
+                >
+                    <mat-icon>{{
+                        muted() ? 'volume_off' : 'volume_up'
+                    }}</mat-icon>
+                </button>
+            </div>
+        }
+        @if (progress(); as value) {
+            <div
+                class="mini-player__progress"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="(value * 100).toFixed(0)"
+                [attr.aria-label]="current.playback.title"
+            >
+                <span [style.width.%]="value * 100"></span>
+            </div>
+        }
+        @for (corner of ['left', 'right']; track corner) {
+            <div
+                class="mini-player__resize"
+                [appFloatingWindowResize]="$any(corner)"
+                [floatingWindowPosition]="placement"
+                [attr.aria-label]="
+                    (corner === 'left'
+                        ? 'TWO_STREAMS.RESIZE_LEFT'
+                        : 'TWO_STREAMS.RESIZE_RIGHT'
+                    ) | translate
+                "
+            ></div>
+        }
+    </section>
+}

@@ -2,7 +2,7 @@ import type { RecordingItem } from '@iptvnator/services';
 import { normalizeDownloadFilter } from './download-manager.viewmodel';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 
-export type RecordingAttentionReason = 'file-missing' | 'failed';
+type RecordingAttentionReason = 'file-missing' | 'failed';
 
 export interface RecordingRowViewModel {
     readonly item: RecordingItem;

@@ -186,7 +186,7 @@ export function enrichPwaContentMetadata(
 }
 
 /** Duplicate provider IDs can have distinct category rows; fill metadata in each row. */
-export function enrichPwaCatalogMetadata(
+function enrichPwaCatalogMetadata(
     current: XtreamContentItem,
     patch: ContentMetadataPatch
 ): XtreamContentItem {

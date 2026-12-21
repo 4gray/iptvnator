@@ -6,7 +6,7 @@ import {
     type TrailerDialogData,
 } from './trailer-dialog.component';
 
-export const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
+const TRAILER_DIALOG_PANEL_CLASS = 'app-trailer-dialog-panel';
 
 /** Opens the trailer modal at one width for every details page. */
 @Injectable({ providedIn: 'root' })

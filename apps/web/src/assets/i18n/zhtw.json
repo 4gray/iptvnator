@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "拖曳分隔線或使用方向鍵調整兩個視窗的寬度。",
         "RESIZE_RIGHT": "拖曳右下角或使用方向鍵調整大小。"
     },
+    "MINI_PLAYER": {
+        "LABEL": "迷你播放器",
+        "RETURN": "返回播放器",
+        "CLOSE": "關閉迷你播放器",
+        "MUTE": "靜音",
+        "UNMUTE": "取消靜音"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "搜尋影集",
         "SEARCH_MOVIE": "搜尋電影",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "僅在您信任此播放清單主機時繼續。IPTVnator 將允許此主機使用無效 TLS 憑證，但其他主機仍需要有效憑證。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "將 m3u（8）播放清單以純文字的方式插入"
+            "LABEL": "將 m3u（8）播放清單以純文字的方式插入",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,頻道名稱\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "要載入的內容",
             "CONTENT_TO_LOAD_HINT": "僅匯入和重新整理選取的類型。取消全部選取可暫停目錄載入；已儲存的項目和下載檔案會保留。",
             "TITLE": "來源標題",
+            "TITLE_PLACEHOLDER": "例如：家庭電視",
             "SERVER_URL": "伺服器網址",
             "USERNAME": "使用者名稱",
             "PASSWORD": "密碼",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "MINI_PLAYER": "迷你播放器",
+            "MINI_PLAYER_DESCRIPTION": "在播放頻道、電影或劇集時離開頁面，播放器會縮小成一個小視窗並繼續播放。點擊它即可回到原來的位置。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",
@@ -1348,6 +1359,10 @@
         "SHOW_CATEGORIES": "顯示類別",
         "SHOW_CATEGORIES_PANEL": "顯示類別面板",
         "CHOOSE_CATEGORY": "選擇類別",
+        "HIDE_GROUPS": "隱藏群組",
+        "SHOW_GROUPS": "顯示群組",
+        "SHOW_GROUPS_PANEL": "顯示群組面板",
+        "CHOOSE_GROUP": "選擇群組",
         "HIDE_PANELS": "隱藏類別和頻道",
         "HIDE_PANELS_TOOLTIP": "隱藏面板 (⌘/Ctrl+B)",
         "SHOW_PANELS": "顯示類別和頻道",
@@ -1372,7 +1387,8 @@
         "SHOW_DETAILS": "顯示頻道詳細資訊",
         "MAP_EPG": "對應 EPG 頻道",
         "FAVORITES_UPDATED": "我的最愛已更新！",
-        "SELECT_CHANNEL_PLAYBACK": "請選擇一個頻道以開始播放",
+        "SELECT_CHANNEL_TITLE": "選擇頻道",
+        "SELECT_CHANNEL_HINT": "將在此處開始播放。",
         "COUNT_OF_TOTAL": "{{shown}} / {{total}}",
         "NO_MATCHES_FOR": "沒有符合「{{term}}」的頻道",
         "NO_MATCHES_HINT": "請檢查拼字，或清除搜尋以查看全部頻道。",
@@ -1578,6 +1594,7 @@
         "TITLE": "對應 EPG 頻道",
         "SUBTITLE": "為「{{channelName}}」手動選擇 EPG 頻道",
         "SEARCH_LABEL": "搜尋 EPG 頻道",
+        "SEARCH_PLACEHOLDER": "頻道名稱或 ID",
         "CURRENT_MAPPING": "目前對應",
         "NO_MAPPING": "尚未設定 EPG 對應",
         "SAVE": "儲存對應",
@@ -2259,6 +2276,7 @@
             "DELETE_TITLE": "刪除資料夾",
             "DELETE_CONFIRMATION": "其中的頻道會留在我的最愛，並歸為無資料夾。",
             "FOLDER_NAME": "資料夾名稱",
+            "FOLDER_NAME_PLACEHOLDER": "例如：體育",
             "DESTINATION": "目的地資料夾",
             "SELECTED_CHANNELS": "已選取頻道：{{count}}",
             "NAME_REQUIRED": "請輸入資料夾名稱。",
@@ -2288,6 +2306,7 @@
             "DELETE_CONFIRMATION": "此清單中的作品：{{count}}。它們會保留在最愛和其他清單中。",
             "DELETE_EMPTY_CONFIRMATION": "此清單是空的。",
             "LIST_NAME": "清單名稱",
+            "LIST_NAME_PLACEHOLDER": "例如：週末電影",
             "NAME_REQUIRED": "請輸入清單名稱。",
             "NAME_DUPLICATE": "已有同名的清單。",
             "NAME_TOO_LONG": "清單名稱最多 100 個字元。",
@@ -2344,6 +2363,7 @@
             "ACTION_FAILED": "無法完成該操作。請重試。",
             "CONTINUE_WATCHING": "繼續觀看",
             "LIVE_FAVORITES": "我的最愛正在直播",
+            "FAVORITES_EMPTY_HINT": "點按任一卡片上的愛心，它就會出現在這一列。",
             "LIVE_RECENT": "繼續觀看直播電視",
             "REMAINING_SECONDS": "剩餘 {{seconds}} 秒",
             "REMAINING_MINUTES": "剩餘 {{minutes}} 分鐘",
@@ -2678,6 +2698,7 @@
             "NO_PLAYLISTS_BODY": "新增來源後，即可開始收集直播頻道、電影和影集中的收藏。",
             "NO_ITEMS_TITLE": "還沒有收藏",
             "NO_ITEMS_BODY": "點選任意頻道、電影或影集上的愛心圖示，即可儲存到這裡。",
+            "EMPTY_PLATE": "收藏：0",
             "PLAYLIST_EMPTY_TITLE": "此來源中沒有收藏",
             "PLAYLIST_EMPTY_BODY": "其他來源中可能有。切換到「所有來源」即可查看。",
             "UNKNOWN_CHANNEL": "未知",
@@ -2699,6 +2720,7 @@
             "NO_PLAYLISTS_BODY": "新增來源後，您的觀看歷史會顯示在這裡。",
             "NO_ITEMS_TITLE": "還沒有觀看記錄",
             "NO_ITEMS_BODY": "開始觀看媒體庫中的任意內容後，它會顯示在這裡。",
+            "EMPTY_PLATE": "00:00:00 · 尚無紀錄",
             "PLAYLIST_EMPTY_TITLE": "此來源中還沒有觀看紀錄",
             "PLAYLIST_EMPTY_BODY": "其他來源中可能有紀錄。切換到「所有來源」即可查看。"
         },

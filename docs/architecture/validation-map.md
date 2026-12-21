@@ -183,12 +183,12 @@ Three ratchets run in the CI checks job next to the style guards:
   (the update never raises one), so the room it freed cannot be reused. A
   function that cannot be split takes
   `eslint-disable-next-line complexity -- <why>`.
-- `pnpm run code:unused:validate` runs knip (`knip.json`, entry points listed
-  explicitly because knip's Nx plugin cannot read command-array targets). An
-  unused file fails; unused exports, types and enum members that predate the
-  guard are listed in `tools/knip/unused-code-baseline.json` and only go down:
-  a fixed entry fails until `pnpm run code:unused:update` drops it. A file loaded by path rather than imported
-  goes into `entry` in `knip.json`.
+- `pnpm run code:unused:validate` runs Knip with explicit entry points because
+  its Nx plugin cannot read command-array targets. The baseline in
+  `tools/knip/unused-code-baseline.json` is empty. Unused files, exports,
+  exported types, enum members and duplicate exports all fail the check.
+  List files loaded by path in `entry` in `knip.json` and explain how they
+  are loaded. This check does not cover unused dependencies.
 - `pnpm run code:console:validate` holds production code to `no-console`
   (`tools/eslint/check-console-usage.mjs`, scope in
   `tools/eslint/console-usage-config.mjs`). New code logs through

@@ -12,5 +12,3 @@ export const SPINNER_DIAMETERS = {
     md: 24,
     lg: 40,
 } as const;
-
-export type SpinnerSize = keyof typeof SPINNER_DIAMETERS;

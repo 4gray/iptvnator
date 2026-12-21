@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { AsyncPipe, CommonModule } from '@angular/common';
 import {
     Component,
@@ -82,6 +83,8 @@ import {
 } from 'rxjs';
 import {
     getAdjacentChannelItem,
+    getChannelZapDirection,
+    isInsideOverlaySurface,
     getChannelItemByNumber,
     isTypingInInput,
     LiveLayoutSidebarStateService,
@@ -95,7 +98,6 @@ import {
 } from '@iptvnator/portal/shared/util';
 import {
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
     createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
@@ -108,6 +110,7 @@ import {
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
@@ -162,6 +165,11 @@ const M3U_GROUPS_SIDEBAR_STORAGE_KEY = 'm3u-groups-sidebar-width';
 const M3U_SIDEBAR_MIN_WIDTH = 200;
 const M3U_SIDEBAR_MAX_WIDTH = 600;
 const M3U_SIDEBAR_DEFAULT_WIDTH = 460;
+/**
+ * Groups view: the groups rail (232px) plus a channel pane about as wide as
+ * the one the Xtream/Stalker layouts open with once their rail is folded.
+ */
+const M3U_GROUPS_SIDEBAR_DEFAULT_WIDTH = 520;
 
 /**
  * Shared `volume` bus the player engines and the audio player persist to.
@@ -178,29 +186,6 @@ function readStoredVolume(): number {
 
     const parsed = Number(stored);
     return Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 1;
-}
-
-/**
- * PageUp/PageDown switch channels unless the key would scroll something the
- * user is focused in (the sidebar's virtual list, a menu): a focused row in a
- * scrollable list keeps the browser's native paging.
- */
-function isInsideScrollableRegion(
-    target: EventTarget | null,
-    boundary: HTMLElement
-): boolean {
-    let element = target instanceof HTMLElement ? target : null;
-    while (element && element !== boundary && element !== document.body) {
-        const { overflowY } = getComputedStyle(element);
-        if (
-            (overflowY === 'auto' || overflowY === 'scroll') &&
-            element.scrollHeight > element.clientHeight
-        ) {
-            return true;
-        }
-        element = element.parentElement;
-    }
-    return false;
 }
 
 @Component({
@@ -220,7 +205,7 @@ function isInsideScrollableRegion(
         MatIconModule,
         MatTooltipModule,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         SidebarComponent,
         TranslatePipe,
@@ -248,6 +233,7 @@ export class VideoPlayerComponent
     implements OnInit, OnDestroy, FullscreenChannelPanelHost
 {
     private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly dataService = inject(DataService);
     private readonly playlistsService = inject(PlaylistsService);
@@ -595,8 +581,11 @@ export class VideoPlayerComponent
             headers['Origin'] = effective.origin;
         }
 
+        const streamUrl = `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`;
         return {
-            streamUrl: `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`,
+            streamUrl,
+            // Back from the mini player: an M3U movie has no saved position.
+            startTime: this.miniPlayer.returnPosition(streamUrl),
             title:
                 activeChannel.name?.trim() ||
                 activeChannel.tvg?.name ||
@@ -792,9 +781,9 @@ export class VideoPlayerComponent
      * the derived value's equality does not gate it (`producerRecomputeValue`
      * calls `computation()` right after re-evaluating `source()`). Selecting
      * the channel is therefore the trigger, which is exactly the intent, and
-     * nothing here depends on ids being distinct — `createChannel` falls back
-     * to the URL, so one stream listed in two groups shares an id. A re-read
-     * is one idempotent localStorage hit, so an extra one costs nothing.
+     * nothing here depends on ids being distinct. One stream listed in two
+     * groups can share the same id. A re-read is one idempotent localStorage
+     * hit, so an extra one costs nothing.
      */
     readonly volume = linkedSignal({
         source: () => this.activeChannel(),
@@ -1233,8 +1222,12 @@ export class VideoPlayerComponent
             10
         );
 
+        const defaultWidth =
+            storageKey === M3U_GROUPS_SIDEBAR_STORAGE_KEY
+                ? M3U_GROUPS_SIDEBAR_DEFAULT_WIDTH
+                : M3U_SIDEBAR_DEFAULT_WIDTH;
         return this.clampSidebarWidth(
-            Number.isNaN(storedWidth) ? M3U_SIDEBAR_DEFAULT_WIDTH : storedWidth
+            Number.isNaN(storedWidth) ? defaultWidth : storedWidth
         );
     }
 
@@ -1369,18 +1362,6 @@ export class VideoPlayerComponent
     }
 
     /** Whether the event was raised inside a menu, dialog or CDK overlay. */
-    private isInsideOverlaySurface(event: KeyboardEvent): boolean {
-        return event
-            .composedPath()
-            .some(
-                (target) =>
-                    target instanceof Element &&
-                    target.matches(
-                        '.cdk-overlay-pane, [role="menu"], [role="dialog"]'
-                    )
-            );
-    }
-
     closeGuide(): void {
         this.guideOpen.set(false);
     }
@@ -1430,7 +1411,7 @@ export class VideoPlayerComponent
         if (this.guideOpen()) {
             // The guide owns the keyboard while open; only G toggles it off,
             // and never from a dialog or menu that owns the keystroke.
-            if (isGuideKey && !this.isInsideOverlaySurface(event)) {
+            if (isGuideKey && !isInsideOverlaySurface(event)) {
                 event.preventDefault();
                 this.closeGuide();
             }
@@ -1439,7 +1420,7 @@ export class VideoPlayerComponent
         if (isGuideKey && this.canOpenGuide()) {
             // A G from a focused control inside a dialog or menu belongs to
             // that surface, not to the page behind it.
-            if (!this.isInsideOverlaySurface(event)) {
+            if (!isInsideOverlaySurface(event)) {
                 this.openGuide();
             }
             if (this.guideOpen()) {
@@ -1460,16 +1441,11 @@ export class VideoPlayerComponent
         }
         // PageUp/PageDown zap through the list like a remote's channel keys —
         // the one way to change channels from the keyboard in fullscreen.
-        if (event.key === 'PageUp' || event.key === 'PageDown') {
-            if (
-                this.isInsideOverlaySurface(event) ||
-                isInsideScrollableRegion(
-                    event.target,
-                    this.hostElement.nativeElement
-                )
-            ) {
-                return;
-            }
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
             // There is nothing to zap from until a channel is playing, and
             // handleRemoteChannelChange would park the press on a pending
             // subscription that fires the moment the user picks their first
@@ -1478,9 +1454,7 @@ export class VideoPlayerComponent
                 return;
             }
             event.preventDefault();
-            this.handleRemoteChannelChange(
-                event.key === 'PageUp' ? 'up' : 'down'
-            );
+            this.handleRemoteChannelChange(zap);
             return;
         }
         // Only handle digit keys (0-9)

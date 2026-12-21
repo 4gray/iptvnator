@@ -1,7 +1,6 @@
 export {
     limitCast,
     topCast,
-    pickAggregateRole,
     unifiedTvCast,
     castNames,
     enrichedCast,

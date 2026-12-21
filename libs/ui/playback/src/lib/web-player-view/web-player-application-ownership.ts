@@ -15,7 +15,7 @@ export interface PlaybackApplicationOwnership {
     readonly token: WebPlayerApplicationToken;
 }
 
-export function ownsPlaybackApplication(options: {
+function ownsPlaybackApplication(options: {
     readonly ownership: PlaybackApplicationOwnership;
     readonly currentToken: WebPlayerApplicationToken;
     readonly currentSourceRevision: WebPlayerSourceRevisionToken;

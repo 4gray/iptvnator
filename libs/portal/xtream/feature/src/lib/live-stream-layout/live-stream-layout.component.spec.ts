@@ -438,7 +438,7 @@ describe('LiveStreamLayoutComponent', () => {
             )
         ).not.toBeNull();
         expect(
-            fixture.nativeElement.querySelector('app-portal-empty-state')
+            fixture.nativeElement.querySelector('app-standby-panel')
         ).toBeNull();
     });
 
@@ -503,7 +503,7 @@ describe('LiveStreamLayoutComponent', () => {
             )
         ).toBeNull();
         expect(
-            fixture.nativeElement.querySelector('app-portal-empty-state')
+            fixture.nativeElement.querySelector('app-standby-panel')
         ).toBeNull();
     });
 

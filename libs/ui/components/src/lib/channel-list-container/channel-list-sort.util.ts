@@ -5,7 +5,7 @@ const CHANNEL_LIST_SORT_COLLATOR = new Intl.Collator(undefined, {
 
 export type PlaylistChannelSortMode = 'server' | 'name-asc' | 'name-desc';
 
-export function isPlaylistChannelSortMode(
+function isPlaylistChannelSortMode(
     value: unknown
 ): value is PlaylistChannelSortMode {
     return value === 'server' || value === 'name-asc' || value === 'name-desc';

@@ -63,7 +63,7 @@ export function createUnifiedLiveChannelRows(options: {
  * renders. The two differ because a collection row also carries VOD fields
  * the live rail has no use for.
  */
-export function toUnifiedFavoriteChannel(
+function toUnifiedFavoriteChannel(
     item: UnifiedCollectionItem
 ): UnifiedFavoriteChannel {
     return {

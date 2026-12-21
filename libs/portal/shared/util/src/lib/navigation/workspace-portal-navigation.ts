@@ -8,7 +8,6 @@ import {
 import {
     buildCollectionUid,
     buildXtreamCollectionUid,
-    CollectionContentType,
     CollectionSourceType,
     UnifiedCollectionItem,
 } from '../collection/unified-collection-item.interface';
@@ -237,7 +236,7 @@ export function buildStalkerLiveNavigationTarget(params: {
     };
 }
 
-export function buildLiveCollectionNavigationTarget(params: {
+function buildLiveCollectionNavigationTarget(params: {
     mode: 'favorites' | 'recent';
     sourceType: CollectionSourceType;
     playlistId: string;
@@ -315,7 +314,7 @@ export function getOpenCollectionDetailItemState(
         : null;
 }
 
-export function buildOpenLiveCollectionItemState(params: {
+function buildOpenLiveCollectionItemState(params: {
     sourceType: CollectionSourceType;
     playlistId: string;
     itemId?: string | number | null;
@@ -694,7 +693,7 @@ export function buildStalkerStateItem(
     };
 }
 
-export function toXtreamRouteType(
+function toXtreamRouteType(
     type: PortalActivityType
 ): 'live' | 'vod' | 'series' {
     return type === 'movie' ? 'vod' : type;

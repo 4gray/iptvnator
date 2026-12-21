@@ -12,14 +12,10 @@ import {
     getStalkerPortalIdentityFromPlaylist,
     LEGACY_DEFAULT_STALKER_SERIAL,
     normalizeStalkerPortalIdentity,
-    stalkerIdentityFingerprint,
-    type StalkerPortalIdentity,
 } from './stalker-identity.utils';
 import {
     StalkerAuthApi,
-    type StalkerAuthenticateOptions,
     type StalkerAuthenticationResult,
-    type StalkerHandshakeResponse,
     type StalkerPortalCredentials,
     type StalkerProfileResponse,
 } from './stalker-auth.api';
@@ -38,18 +34,11 @@ import {
 import { StalkerTokenCache } from './stalker-token-cache';
 import { StalkerWatchdogController } from './stalker-watchdog.controller';
 
-export {
-    getStalkerPortalIdentityFromPlaylist,
-    normalizeStalkerPortalIdentity,
-    stalkerIdentityFingerprint,
-};
-export type { StalkerPortalIdentity };
+export { getStalkerPortalIdentityFromPlaylist, normalizeStalkerPortalIdentity };
 export type { StalkerEditFence };
 export type { StalkerPortalRepairDiscoveryFence };
 export type {
-    StalkerAuthenticateOptions,
     StalkerAuthenticationResult,
-    StalkerHandshakeResponse,
     StalkerPortalCredentials,
     StalkerProfileResponse,
 };

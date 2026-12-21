@@ -12,7 +12,7 @@ const MIN_COMPOUND_WORD_LENGTH = 3;
 const WORD_EDGE_PUNCTUATION_REGEXP = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 const INNER_PUNCTUATION_REGEXP = /[^\p{L}\p{N}]/u;
 
-export function escapeLikePattern(term: string): string {
+function escapeLikePattern(term: string): string {
     return term.replace(/[%_\\]/g, '\\$&');
 }
 
