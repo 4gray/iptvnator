@@ -1288,7 +1288,7 @@ export class LiveStreamLayoutComponent
     /** False when no channel is playing or tuning, so there is nothing to step from. */
     private handleRemoteChannelChange(
         direction: 'up' | 'down',
-        steps = 1
+        steps?: number
     ): boolean {
         const selectionBased = this.usesSelectionForRemote();
         const tuning = selectionBased

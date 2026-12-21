@@ -158,28 +158,45 @@ export class CouchController {
             return;
         }
         this.releasePicture();
-        // Ctrl+Home is the keyboard's Home button, except in a text field.
-        if (
-            event.key === 'BrowserHome' ||
-            (event.ctrlKey && event.key === 'Home' && !isTextField(target))
-        ) {
-            consume(event);
-            if (!event.repeat) this.goHome();
-            return;
-        }
+        if (this.onHomeKey(event, target)) return;
         if (event.ctrlKey) return;
-        // By physical key: unshifted digits are symbols on some layouts.
-        const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
-        // Inside the multiview stage the digits select a window.
+        if (this.onDigitKey(event, target)) return;
+        this.onRemoteKey(event, target);
+    }
+
+    /** Ctrl+Home is the keyboard's Home button, except in a text field. */
+    private onHomeKey(event: KeyboardEvent, target: Element): boolean {
         if (
-            digit !== undefined &&
-            this.takesChannelInput(target) &&
-            !target.closest(MULTIVIEW_STAGE)
+            event.key !== 'BrowserHome' &&
+            !(event.ctrlKey && event.key === 'Home' && !isTextField(target))
         ) {
-            consume(event);
-            if (!event.repeat) this.channels.addDigit(digit);
-            return;
+            return false;
         }
+        consume(event);
+        if (!event.repeat) this.goHome();
+        return true;
+    }
+
+    /**
+     * A digit of a channel number, by physical key: unshifted digits are
+     * symbols on some layouts. Inside the multiview stage they select a window.
+     */
+    private onDigitKey(event: KeyboardEvent, target: Element): boolean {
+        const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
+        if (
+            digit === undefined ||
+            !this.takesChannelInput(target) ||
+            target.closest(MULTIVIEW_STAGE)
+        ) {
+            return false;
+        }
+        consume(event);
+        if (!event.repeat) this.channels.addDigit(digit);
+        return true;
+    }
+
+    /** The media keys, the menu key, the horizontal arrows and OK. */
+    private onRemoteKey(event: KeyboardEvent, target: Element): void {
         switch (event.key) {
             case 'MediaTrackNext':
             case 'MediaTrackPrevious':

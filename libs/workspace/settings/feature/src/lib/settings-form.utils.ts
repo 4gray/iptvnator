@@ -277,6 +277,23 @@ function epgPreferenceFlags(
     };
 }
 
+/** The couch mode settings of the form value (a function of its own to keep
+ * `createSettingsFromFormValue` within the size limit). */
+function couchSettings(
+    value: ReturnType<SettingsForm['getRawValue']>
+): Pick<
+    Settings,
+    'couchMode' | 'couchChannelOffset' | 'couchResumeLastChannel'
+> {
+    return {
+        couchMode: value.couchMode ?? false,
+        couchChannelOffset: Number(
+            value.couchChannelOffset ?? DEFAULT_COUCH_CHANNEL_OFFSET
+        ),
+        couchResumeLastChannel: value.couchResumeLastChannel ?? true,
+    };
+}
+
 export function createSettingsFromFormValue(
     settingsForm: SettingsForm,
     currentSettings: Settings
@@ -326,11 +343,7 @@ export function createSettingsFromFormValue(
         ),
         vlcReuseInstance: value.vlcReuseInstance ?? false,
         remoteControl: value.remoteControl ?? false,
-        couchMode: value.couchMode ?? false,
-        couchChannelOffset: Number(
-            value.couchChannelOffset ?? DEFAULT_COUCH_CHANNEL_OFFSET
-        ),
-        couchResumeLastChannel: value.couchResumeLastChannel ?? true,
+        ...couchSettings(value),
         remoteControlPort: Number(value.remoteControlPort ?? 8765),
         recordingFolder: value.recordingFolder ?? '',
         embeddedMpvFrameCopy: value.embeddedMpvFrameCopy ?? false,
