@@ -15,7 +15,7 @@ import {
     EpgProgram,
 } from '@iptvnator/shared/interfaces';
 import { readCurrentProgramsBatch } from './epg-current-programs-read';
-import { epgQueryService } from './epg-query.main';
+import { epgQueryService, readGuide } from './epg-query.main';
 import { epgLogger } from '../util/epg-logger';
 import { epgGuideQueryService } from './epg-guide-query.service';
 import { epgWorkerService } from './epg-worker.service';
@@ -306,7 +306,7 @@ export default class EpgEvents {
         channelId: string,
         options?: ElectronBridgeEpgLookupOptions
     ): Promise<EpgProgram[]> {
-        return epgQueryService.getChannelPrograms(channelId, options);
+        return readGuide(() => epgQueryService.getChannelPrograms(channelId, options));
     }
 
     private static async handleGetCurrentProgramsBatch(
@@ -314,12 +314,12 @@ export default class EpgEvents {
         options?: ElectronBridgeCurrentProgramsOptions
     ): Promise<Record<string, EpgProgram | null>> {
         return queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-            readCurrentProgramsBatch(resolvedIds, options)
+            readGuide(() => readCurrentProgramsBatch(resolvedIds, options))
         );
     }
 
     private static async handleGetAllChannels(): Promise<ElectronBridgeEpgChannelListResult> {
-        return epgQueryService.getAllChannels();
+        return readGuide(() => epgQueryService.getAllChannels());
     }
 
     private static async handleGetChannelMetadata(
@@ -331,7 +331,7 @@ export default class EpgEvents {
         // caches could not tell it from a guide without those channels.
         try {
             return await queryByResolvedChannelIds(channelIds, (resolvedIds) =>
-                epgQueryService.resolveChannelMetadata(resolvedIds, options)
+                readGuide(() => epgQueryService.resolveChannelMetadata(resolvedIds, options))
             );
         } catch (error) {
             epgLogger.error(
@@ -373,10 +373,10 @@ export default class EpgEvents {
             : [];
         const mapping = await resolveChannelIds(requested);
         const resolvedIds = requested.map((id) => mapping.get(id) ?? id);
-        const programs = await epgGuideQueryService.getProgramsForChannels({
+        const programs = await readGuide(() => epgGuideQueryService.getProgramsForChannels({
             ...args,
             channelIds: resolvedIds,
-        });
+        }));
         const answer: Record<string, EpgProgram[]> = Object.create(null);
         for (const id of requested) {
             const key = this.resolvedGuideKey(mapping, id);
@@ -401,10 +401,10 @@ export default class EpgEvents {
         const mapping = await resolveChannelIdsStrict(requested);
         const resolvedIds = requested.map((id) => mapping.get(id) ?? id);
         const covered = new Set(
-            await epgGuideQueryService.getProgramCoverage({
+            await readGuide(() => epgGuideQueryService.getProgramCoverage({
                 ...args,
                 channelIds: resolvedIds,
-            })
+            }))
         );
         const seen = new Set<string>();
         const answer: string[] = [];

@@ -50,10 +50,10 @@ export class EpgDatabase {
     private readonly deleteExpiredChannelSourcesStmt: BetterSqlite3.Statement;
     private readonly deleteOrphanChannelsForSourceStmt: BetterSqlite3.Statement;
 
-    constructor(Database: typeof BetterSqlite3, isolated = false) {
+    constructor(Database: typeof BetterSqlite3, isolated = false, progress?: () => void) {
         const file = getIptvnatorDatabasePath();
         this.db = new Database(
-            isolated ? ensureEpgCache(Database, file) : file
+            isolated ? ensureEpgCache(Database, file, 'import', progress) : file
         );
         if (isolated && this.db.name !== file) this.catalogPath = file;
         this.db.pragma('foreign_keys = ON');

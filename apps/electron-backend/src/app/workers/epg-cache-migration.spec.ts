@@ -15,6 +15,8 @@ import {
     getDatabaseStorageUsage,
     compactDatabase,
 } from '../database/operations/storage-usage.operations';
+import { readAcrossGuideMove } from '../database/epg-read-consistency';
+import { getCurrentEpgPrograms } from '../database/operations/epg-current-programs.operations';
 import { EpgRevalidation } from './epg-revalidation';
 import { ensureEpgCache } from './epg-cache-migration';
 import type { ParsedProgram } from './epg-streaming-parser';
@@ -162,6 +164,110 @@ describe('profile-local XMLTV cache', () => {
             ).toBe('manual');
         }
     );
+
+    it('retries a now-playing lookup spanning activation exactly once', async () => {
+        const { $client: catalog } = await initDatabase();
+        catalog.exec(`INSERT INTO epg_channels(id,display_name,source_url) VALUES('a','Test','owner');
+            INSERT INTO epg_programs(channel_id,title,start,stop,source_url)
+            VALUES('a','Show','2099-01-01T10:00:00.000Z','2099-01-01T11:00:00.000Z','owner')`);
+        const lookup = jest.fn(async () => {
+            const db = await getGuideDatabase();
+            const pending = getCurrentEpgPrograms(db, {
+                channelIds: ['a'],
+                options: { nowMs: Date.parse('2099-01-01T10:30:00Z') },
+            });
+            if (db.$client === catalog) ensureEpgCache(Database, file);
+            return pending;
+        });
+        const answer = await readAcrossGuideMove(getGuideDatabase, lookup);
+        expect(answer.a?.title).toBe('Show');
+        expect(lookup).toHaveBeenCalledTimes(2);
+        await readAcrossGuideMove(getGuideDatabase, lookup);
+        expect(lookup).toHaveBeenCalledTimes(3);
+    });
+
+    it('reports progress while copying sparse IDs without exposing a partial guide', async () => {
+        const { $client: db } = await initDatabase();
+        db.exec(`INSERT INTO epg_channels(id,display_name,source_url) VALUES('a','Test','owner');
+            WITH RECURSIVE rows(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM rows WHERE n<50001)
+            INSERT INTO epg_programs(id,channel_id,title,start,stop,source_url)
+            SELECT n*3,'a','Test',n,n+1,'owner' FROM rows`);
+        const progress = jest.fn(() =>
+            expect(activeEpgPath(db)).toBeUndefined()
+        );
+        ensureEpgCache(Database, file, 'import', progress);
+        expect(progress.mock.calls.length).toBeGreaterThan(4);
+        expect(
+            epgReader(db)
+                .prepare('SELECT count(*),max(id) FROM epg_programs')
+                .raw()
+                .get()
+        ).toEqual([50001, 150003]);
+    });
+
+    it('leaves a failed source backfill retryable before activation', async () => {
+        const { $client: db } = await initDatabase();
+        db.exec(`DELETE FROM app_state WHERE key='migration:epg-program-source-url-backfill:v1';
+            INSERT INTO epg_channels(id, display_name, source_url) VALUES('a','Test','owner');
+            INSERT INTO epg_programs(channel_id,title,start,stop) VALUES('a','Show','1','2')`);
+        expect(ensureEpgCache(Database, file)).toBe(file);
+        expect(activeEpgPath(db)).toBeUndefined();
+        closeDatabase();
+        const { $client: reopened } = await initDatabase();
+        expect(ensureEpgCache(Database, file)).not.toBe(file);
+        expect(
+            epgReader(reopened)
+                .prepare('SELECT source_url FROM epg_programs')
+                .pluck()
+                .get()
+        ).toBe('owner');
+    });
+
+    it('retries optional search indexing on the active guide at startup', async () => {
+        await initDatabase();
+        const path = ensureEpgCache(Database, file);
+        const guide = new Database(path);
+        guide.exec('DROP INDEX idx_epg_programs_start_instant_v1');
+        guide.close();
+        closeDatabase();
+        const { $client: reopened } = await initDatabase();
+        expect(hasEpgStartSearchIndex(epgReader(reopened))).toBe(true);
+        expect(activeEpgPath(reopened)).toBe(path);
+    });
+
+    it('clears only the retired source without moving or reviving the legacy guide', async () => {
+        const { $client: db } = await initDatabase();
+        db.exec(`INSERT INTO epg_channels(id,display_name,source_url) VALUES('a','A','old'), ('b','B','kept');
+            INSERT INTO epg_programs(channel_id,title,start,stop,source_url) VALUES('a','A','1','2','old'), ('b','B','1','2','kept');
+            CREATE TRIGGER interrupt BEFORE UPDATE OF key ON app_state
+            BEGIN SELECT RAISE(ABORT,'switch failed'); END`);
+        expect(() => ensureEpgCache(Database, file)).toThrow('switch failed');
+        db.exec('DROP TRIGGER interrupt');
+        const clear = new EpgDatabaseSourceClearOperation(Database, true);
+        try {
+            clear.run('old');
+        } finally {
+            clear.close();
+        }
+        expect(activeEpgPath(db)).toBeUndefined();
+        expect(
+            db
+                .prepare(
+                    "SELECT value FROM app_state WHERE key='epg-cache:pending:v1'"
+                )
+                .get()
+        ).toBeUndefined();
+        expect(
+            db.prepare('SELECT source_url FROM epg_programs').pluck().all()
+        ).toEqual(['kept']);
+        ensureEpgCache(Database, file);
+        expect(
+            epgReader(db)
+                .prepare('SELECT source_url FROM epg_programs')
+                .pluck()
+                .all()
+        ).toEqual(['kept']);
+    });
 
     it('finds each programme source once, skipping legacy NULLs', async () => {
         const { $client: catalog } = await initDatabase();

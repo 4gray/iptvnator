@@ -52,8 +52,13 @@ import {
     summarizeSqlStatementForTrace,
 } from '@iptvnator/shared/logging';
 import * as schema from './schema';
-import { EPG_CACHE_SCHEMA, EPG_CACHE_SOURCE_INDEXES, closeEpgReader } from './epg-cache';
-import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
+import {
+    EPG_CACHE_SCHEMA,
+    EPG_CACHE_SOURCE_INDEXES,
+    EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY,
+    closeEpgReader,
+    prepareGuideSearchIndex,
+} from './epg-cache';
 import { RECENTLY_VIEWED_CHRONOLOGY } from './recent-history-order';
 import { getIptvnatorDatabasePath } from './path-utils';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
@@ -77,8 +82,6 @@ let initPromise: Promise<DatabaseInstance> | null = null;
 const XTREAM_ADDED_EPOCH_MILLISECONDS_THRESHOLD = 10_000_000_000;
 const XTREAM_ADDED_EPOCH_SECONDS_MIGRATION_KEY =
     'migration:xtream-content-added-epoch-seconds:v1';
-const EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY =
-    'migration:epg-program-source-url-backfill:v1';
 const TMDB_SEARCH_LOOKUP_V2_CACHE_CLEANUP_MIGRATION_KEY =
     'migration:tmdb-search-lookup-v2-cache-cleanup:v1';
 const TMDB_SEARCH_LOOKUP_V3_CACHE_CLEANUP_MIGRATION_KEY =
@@ -1089,7 +1092,7 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
-            prepareSmallEpgStartSearchIndex(sqlite);
+            prepareGuideSearchIndex(sqlite);
         }
 
         const database = drizzle(sqlite, { schema });

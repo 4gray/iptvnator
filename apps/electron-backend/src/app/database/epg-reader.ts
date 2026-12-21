@@ -1,7 +1,7 @@
 import { isSqlTraceEnabled, traceSqlStatement } from '../services/debug-trace';
 import { sql } from 'drizzle-orm';
 import { epgReader } from '@iptvnator/shared/database/epg-cache';
-import type { DatabaseInstance } from './connection';
+import type { DatabaseInstance } from '@iptvnator/shared/database';
 import { getDatabase } from './connection';
 import * as schema from '@iptvnator/shared/database/schema';
 import { drizzle } from 'drizzle-orm/better-sqlite3';

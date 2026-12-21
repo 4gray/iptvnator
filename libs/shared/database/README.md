@@ -120,10 +120,12 @@ The bulk copy uses an 8 MiB page cache to limit index sorting memory.
 The private catalogue connection keeps memory mapping off during cleanup
 because truncation visits the old archive's pages in a single pass.
 
-A failed copy rolls back. A failed switch can reuse the completed copy on
-retry. Clearing the entire guide waits for the workers and discards an
-unpublished file, so cleanup can proceed even when a new copy would exhaust
-disk space. The first move still needs room for the guide, its indexes,
+An incomplete legacy source backfill keeps the catalogue authoritative
+until startup retries it successfully. A failed copy rolls back. A failed
+switch can reuse the completed copy on retry. The worker reports progress
+while copying programmes in ID order and building indexes. A clear of one
+source or the whole guide discards an unpublished file before editing the
+catalogue, so cleanup does not require space for a second archive. The first move still needs room for the guide, its indexes,
 temporary sorting files and journals alongside the existing catalogue.
 Freed catalogue pages are reusable and can be reclaimed through Compact.
 

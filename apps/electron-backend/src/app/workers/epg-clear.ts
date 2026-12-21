@@ -10,7 +10,7 @@ export class EpgDatabaseClearOperation {
     constructor(Database: typeof BetterSqlite3, isolated = false) {
         const file = getIptvnatorDatabasePath();
         this.db = new Database(
-            isolated ? ensureEpgCache(Database, file, 'clear-all') : file
+            isolated ? ensureEpgCache(Database, file, 'clear') : file
         );
         this.hasValidators = isolated && this.db.name !== file;
         // All child tables are cleared first. Let SQLite release their
@@ -49,7 +49,7 @@ export class EpgDatabaseSourceClearOperation {
     constructor(Database: typeof BetterSqlite3, isolated = false) {
         const file = getIptvnatorDatabasePath();
         this.db = new Database(
-            isolated ? ensureEpgCache(Database, file) : file
+            isolated ? ensureEpgCache(Database, file, 'clear') : file
         );
         this.db.pragma('foreign_keys = ON');
         this.hasValidators = isolated && this.db.name !== file;

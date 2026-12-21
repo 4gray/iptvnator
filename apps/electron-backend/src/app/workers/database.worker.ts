@@ -5,6 +5,7 @@ import {
     getWorkerSqlite,
     isEpgSearchWorker,
 } from './database.worker-connection';
+import { readAcrossGuideMove } from '../database/epg-read-consistency';
 import { startContentTitleFtsBuild } from './content-title-fts-build';
 import {
     executeM3uDocumentOperation,
@@ -322,7 +323,10 @@ async function executeWorkerRequest(
         await getWorkerDatabase();
         return storageOperation(getWorkerSqlite(), getIptvnatorDatabasePath());
     }
-    return executeRequest(message, preRegisteredState, performanceCapture);
+    const execute = () => executeRequest(message, preRegisteredState, performanceCapture);
+    return isEpgSearchWorker
+        ? readAcrossGuideMove(getWorkerDatabase, execute)
+        : execute();
 }
 
 async function executeRequest(

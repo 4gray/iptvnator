@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import {
     EPG_CACHE_KEY,
+    EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY,
     EPG_CACHE_SCHEMA,
     EPG_CACHE_SOURCE_INDEXES,
     activeEpgPath,
@@ -26,7 +27,8 @@ const tables = {
 
 function copyGuide(
     cache: BetterSqlite3.Database,
-    catalog: BetterSqlite3.Database
+    catalog: BetterSqlite3.Database,
+    progress?: () => void
 ): void {
     // New files start in rollback-journal mode. The initial bulk insert
     // only appends pages, so no second copy of the archive goes into a WAL.
@@ -51,16 +53,35 @@ function copyGuide(
             if (sql.startsWith('CREATE TABLE')) cache.exec(sql);
         }
         for (const [table, columns] of Object.entries(tables)) {
-            cache.exec(
-                `INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM catalog.${table}`
-            );
+            const copy = `INSERT INTO main.${table} (${columns}) SELECT ${columns} FROM catalog.${table}`;
+            if (table === 'epg_programs') {
+                // Keep a single transaction. Seek past the last copied ID so
+                // even sparse archives report progress without rereading rows.
+                const batch = 50_000;
+                const more = cache.prepare(
+                    `${copy} WHERE id > (SELECT max(id) FROM main.epg_programs) ORDER BY id LIMIT ${batch}`
+                );
+                let rows = cache
+                    .prepare(`${copy} ORDER BY id LIMIT ${batch}`)
+                    .run();
+                while (rows.changes === batch) {
+                    progress?.();
+                    rows = more.run();
+                }
+            } else {
+                cache.exec(copy);
+            }
+            progress?.();
         }
         // Preserve the high-water mark even after the newest listing expired.
         cache.exec(`DELETE FROM main.sqlite_sequence WHERE name = 'epg_programs';
             INSERT INTO main.sqlite_sequence(name, seq)
                 SELECT name, seq FROM catalog.sqlite_sequence WHERE name = 'epg_programs'`);
         for (const sql of [...EPG_CACHE_SCHEMA, ...EPG_CACHE_SOURCE_INDEXES]) {
-            if (sql.startsWith('CREATE INDEX')) cache.exec(sql);
+            if (sql.startsWith('CREATE INDEX')) {
+                cache.exec(sql);
+                progress?.();
+            }
         }
         if (
             catalog
@@ -85,7 +106,8 @@ function copyGuide(
 export function ensureEpgCache(
     Database: typeof BetterSqlite3,
     file: string,
-    operation: 'import' | 'clear-all' = 'import'
+    operation: 'import' | 'clear' = 'import',
+    progress?: () => void
 ): string {
     const catalog = new Database(file, { fileMustExist: true });
     try {
@@ -107,10 +129,9 @@ export function ensureEpgCache(
                 .get()
         )
             return file;
-        // A global clear waits for all import and source-clear workers.
-        // Discard a private, unpublished copy before clearing the live guide.
-        // Repeating the copy here can make cleanup impossible on a full disk.
-        if (!current && operation === 'clear-all') {
+        // Worker admission excludes a concurrent handoff. A clear invalidates
+        // any unpublished snapshot, even when only one source is removed.
+        if (!current && operation === 'clear') {
             const id = catalog
                 .prepare<[string], string>(
                     'SELECT value FROM app_state WHERE key = ?'
@@ -136,6 +157,17 @@ export function ensureEpgCache(
                 .get(PENDING)
         )
             return file;
+        // Startup tolerates a failed backfill and retries it next time.
+        // Moving those rows now would leave that retry an empty catalogue.
+        if (
+            !current &&
+            !catalog
+                .prepare(
+                    "SELECT 1 FROM app_state WHERE key = ? AND value = 'done'"
+                )
+                .get(EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY)
+        )
+            return file;
         const path =
             current ??
             catalog
@@ -159,7 +191,7 @@ export function ensureEpgCache(
                 .immediate();
         const cache = new Database(path, { timeout: 60000 });
         try {
-            copyGuide(cache, catalog);
+            copyGuide(cache, catalog, progress);
         } finally {
             cache.close();
         }

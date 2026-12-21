@@ -202,6 +202,29 @@ describe('EPG import queue', () => {
         expect(mockWorkers).toHaveLength(2);
     });
 
+    it('holds a source clear only until another import has opened its guide', async () => {
+        const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
+        const importing = mockWorkers[0];
+        importing.emit('message', { type: 'READY' });
+        const clear = service.clearEpgDataForSource(queuedUrl);
+        await flush();
+        const clearing = mockWorkers[1];
+        clearing.emit('message', { type: 'READY' });
+        importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
+        await flush();
+        expect(clearing.postMessage).not.toHaveBeenCalled();
+        importing.emit('message', { type: 'EPG_DATABASE_READY' });
+        await flush();
+        expect(clearing.postMessage).toHaveBeenCalledWith({
+            type: 'CLEAR_EPG_SOURCE',
+            sourceUrl: queuedUrl,
+        });
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        importing.emit('message', { type: 'EPG_COMPLETE' });
+        await fetch;
+    });
+
     it('emits cancelled immediately for a queued in-flight source when cleared while another import is active', async () => {
         const progress = jest.spyOn(service, 'sendProgressToRenderer');
         const first = service.fetchEpgFromUrl(firstUrl, {}, true);

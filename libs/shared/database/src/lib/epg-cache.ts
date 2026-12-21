@@ -1,5 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { notifyDatabaseConnectionOpened } from './connection-observer';
+import { prepareSmallEpgStartSearchIndex } from './epg-start-index';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
@@ -76,6 +77,8 @@ export {
     hasEpgStartSearchIndex,
 } from './epg-start-index';
 
+export const EPG_PROGRAM_SOURCE_URL_BACKFILL_MIGRATION_KEY =
+    'migration:epg-program-source-url-backfill:v1';
 export const EPG_CACHE_KEY = 'epg-cache:v1';
 
 export function epgCacheReady(cache: BetterSqlite3.Database): boolean {
@@ -113,6 +116,20 @@ export function activeEpgPath(catalog: Sqlite): string | undefined {
         .pluck()
         .get(EPG_CACHE_KEY);
     return id ? epgCachePath(catalog, id) : undefined;
+}
+
+// Retry optional startup indexing on the file that actually serves searches.
+export function prepareGuideSearchIndex(catalog: Sqlite): void {
+    const path = activeEpgPath(catalog);
+    if (!path) return prepareSmallEpgStartSearchIndex(catalog);
+    if (!existsSync(path)) return;
+    const Database = catalog.constructor as typeof BetterSqlite3;
+    const cache = new Database(path, { fileMustExist: true, timeout: 0 });
+    try {
+        if (epgCacheReady(cache)) prepareSmallEpgStartSearchIndex(cache);
+    } finally {
+        cache.close();
+    }
 }
 
 // A read-only connection can join the catalogue for mappings, parental

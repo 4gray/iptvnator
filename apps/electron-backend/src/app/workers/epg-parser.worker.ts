@@ -110,7 +110,10 @@ async function fetchAndParseEpgStreaming(
     epgLogger.log(loggerLabel, 'Fetching EPG source');
 
     // Create database connection in worker
-    const epgDb = new EpgDatabase(Database, true);
+    const epgDb = new EpgDatabase(Database, true, () =>
+        parentPort?.postMessage({ type: 'EPG_MIGRATION_PROGRESS' })
+    );
+    parentPort?.postMessage({ type: 'EPG_DATABASE_READY' });
 
     let decodedStream: Readable | undefined;
     let stats: ReturnType<StreamingEpgParser['finish']>;

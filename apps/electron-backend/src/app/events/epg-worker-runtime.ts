@@ -1,4 +1,5 @@
 import { epgLogger } from '../util/epg-logger';
+import { EpgFetchQueue } from './epg-fetch-queue';
 import { app } from 'electron';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
@@ -12,6 +13,7 @@ interface ClearWorkerMessage {
 
 /** Worker bootstrap, shutdown and one-shot cache-clear protocol. */
 export class EpgWorkerRuntime {
+    private readonly databaseOpen = new EpgFetchQueue();
     private readonly terminations = new Map<Worker, Promise<void>>();
     private readonly unterminatedWorkers = new Set<Worker>();
 
@@ -47,6 +49,38 @@ export class EpgWorkerRuntime {
         private readonly loggerLabel: string,
         private readonly fetchTimeoutMs: number
     ) {}
+
+    // A source clear can discard a pending copy. Serialize only the handoff
+    // with clears, releasing the slot before network and parsing work starts.
+    postDatabaseCommand(
+        worker: Worker,
+        message: object,
+        progress?: () => void
+    ): Promise<void> {
+        return this.databaseOpen.run(
+            () =>
+                new Promise<void>((resolve, reject) => {
+                    if (worker.threadId === -1) return resolve();
+                    const release = () => {
+                        worker.off('message', onMessage);
+                        worker.off('exit', release);
+                        resolve();
+                    };
+                    const onMessage = ({ type }: { type: string }) => {
+                        if (type === 'EPG_MIGRATION_PROGRESS') progress?.();
+                        else release();
+                    };
+                    worker.on('message', onMessage);
+                    worker.once('exit', release);
+                    try {
+                        worker.postMessage(message);
+                    } catch (error) {
+                        reject(error);
+                        release();
+                    }
+                })
+        );
+    }
 
     runClearWorker(options: {
         timeoutLabel: string;
@@ -96,7 +130,10 @@ export class EpgWorkerRuntime {
                 'message',
                 (message: { type: string; error?: string }) => {
                     if (message.type === 'READY') {
-                        worker.postMessage(options.readyMessage);
+                        void this.postDatabaseCommand(
+                            worker,
+                            options.readyMessage
+                        ).catch((error) => settle(() => reject(error)));
                     } else if (message.type === 'CLEAR_COMPLETE') {
                         settle(() => {
                             void options

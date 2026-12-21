@@ -1,3 +1,4 @@
+import { readAcrossGuideMove } from '../database/epg-read-consistency';
 import { getGuideDatabase } from '../database/epg-reader';
 import { EpgQueryService } from './epg-query.service';
 
@@ -7,3 +8,7 @@ export const epgQueryService = new EpgQueryService(
     undefined,
     getGuideDatabase
 );
+
+export function readGuide<T>(read: () => Promise<T>): Promise<T> {
+    return readAcrossGuideMove(getGuideDatabase, read);
+}

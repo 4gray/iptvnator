@@ -961,8 +961,10 @@ Applied now in both the shared connection path and worker-owned connections:
    legacy single-file operation. The normal XMLTV writer uses a separate
    [guide file](../../libs/shared/database/README.md#desktop-xmltv-cache).
    Only the initial reservation and handoff write to the catalogue. Publication
-   uses IMMEDIATE on the guide alone. Opening a guide reader before the handoff
-   is safe because subsequent requests check for the published file.
+   uses IMMEDIATE on the guide alone. A guide lookup retries once if the
+   active connection changes during the read. Worker admission serializes
+   clears with the initial handoff, then releases the slot before downloads.
+   The optional small-guide search index is retried on the active file.
    The M3U favorites and watch history mutations use BEGIN IMMEDIATE before
    reading. This lets SQLite wait for a concurrent handoff before taking a
    snapshot that would otherwise be stale at the first UPDATE.

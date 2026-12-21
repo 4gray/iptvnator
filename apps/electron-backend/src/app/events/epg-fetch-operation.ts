@@ -229,11 +229,11 @@ export function runEpgFetch(
                             { totalChannels: 0, totalPrograms: 0 },
                             { phase: 'parsing' }
                         );
-                        activeWorker.postMessage({
-                            type: 'FETCH_EPG',
-                            url,
-                            options,
-                        });
+                        await context.runtime.postDatabaseCommand(
+                            activeWorker,
+                            { type: 'FETCH_EPG', url, options },
+                            scheduleFetchTimeout
+                        );
                         break;
 
                     case 'EPG_PROGRESS':
