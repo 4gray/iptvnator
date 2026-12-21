@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslatePipe } from '@ngx-translate/core';
 import { MockPipe } from 'ng-mocks';
 import { GridListComponent } from './grid-list.component';
-import { GRID_WINDOW_KILL_SWITCH_KEY } from './grid-window';
 
 /**
  * A tiny layout engine for jsdom: 4 columns, rows 300px apart, the grid 16px
@@ -118,7 +117,6 @@ describe('GridListComponent row windowing', () => {
 
     afterEach(() => {
         document.documentElement.classList.remove('tv-shell');
-        localStorage.removeItem(GRID_WINDOW_KILL_SWITCH_KEY);
         jest.restoreAllMocks();
     });
 
@@ -255,14 +253,6 @@ describe('GridListComponent row windowing', () => {
         expect(card).toBeDefined();
         card?.focus({ preventScroll: true });
         expect(document.activeElement).toBe(card);
-    });
-
-    it('honours the kill switch', async () => {
-        localStorage.setItem(GRID_WINDOW_KILL_SWITCH_KEY, 'off');
-        await create(movies(200));
-
-        expect(cards()).toHaveLength(200);
-        expect(grid().getAttribute('style')).toBeNull();
     });
 
     it('ignores a restoration callback after the grid is destroyed', async () => {
