@@ -493,7 +493,14 @@ test('keeps non-Linux builds independent from the Linux runtime prerequisite', (
         'nightly-version',
         'build-cross-platform',
         'build-linux',
+        'build-tv-webos',
     ]);
+    // The LG webOS package is built by the same events as the installers
+    // and never waits for the Linux runtime.
+    const tvWebosJob = buildWorkflowConfig.jobs['build-tv-webos'];
+    assert.ok(tvWebosJob);
+    assert.deepEqual(tvWebosJob.needs, crossPlatformJob.needs);
+    assert.equal(tvWebosJob.if, crossPlatformJob.if);
     assert.match(buildWorkflow, /steps:\s+&electron-build-steps/);
     assert.match(buildWorkflow, /steps:\s+\*electron-build-steps/);
 });

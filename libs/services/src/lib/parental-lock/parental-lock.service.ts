@@ -40,6 +40,7 @@ import {
     storeParentalLockPin,
 } from './parental-lock-pin-read';
 import { ParentalLockStorageService } from './parental-lock-storage';
+import { parentalLockLogger as logger } from './parental-lock-logger';
 
 /**
  * Parental lock: hides locked categories everywhere until the PIN is
@@ -219,7 +220,7 @@ export class ParentalLockService {
                 this.versionState.update((value) => value + 1);
                 this.settingsReady.set(true);
             })().catch((error) => {
-                console.error('Failed to load the parental lock state.', error);
+                logger.error('Failed to load the parental lock state.', error);
                 this.settingsReady.set(true);
             });
         }

@@ -25,7 +25,7 @@ describe('EmbeddedMpvCommandRunner video fit IPC', () => {
     it.each(['original', 'crop', 'stretch'] as const)(
         'forwards %s fit command for active session',
         async (mode) => {
-            const setEmbeddedMpvVideoFit = jest.fn().mockResolvedValue(null);
+            const setEmbeddedMpvVideoFit = vi.fn().mockResolvedValue(null);
             Object.defineProperty(window, 'electron', {
                 configurable: true,
                 value: { setEmbeddedMpvVideoFit },
@@ -43,7 +43,7 @@ describe('EmbeddedMpvCommandRunner video fit IPC', () => {
     );
 
     it('keeps Crop distinct from Original on the IPC boundary', async () => {
-        const setEmbeddedMpvVideoFit = jest.fn().mockResolvedValue(null);
+        const setEmbeddedMpvVideoFit = vi.fn().mockResolvedValue(null);
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: { setEmbeddedMpvVideoFit },
@@ -67,7 +67,7 @@ describe('EmbeddedMpvCommandRunner video fit IPC', () => {
     });
 
     it('swallows rejected fit IPC commands and leaves session snapshot unchanged', async () => {
-        const setEmbeddedMpvVideoFit = jest
+        const setEmbeddedMpvVideoFit = vi
             .fn()
             .mockRejectedValue(new Error('fit command failed'));
         Object.defineProperty(window, 'electron', {

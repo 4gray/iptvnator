@@ -190,7 +190,6 @@ export async function nav(page: Page, label: string, openAllChannels = true) {
     await expect(page.locator('.loading')).toBeHidden();
     if (label === 'TV' && openAllChannels) {
         await page.locator('[data-focus="live-category:"]').click();
-        await expect(page.locator('.channel-pane-header button')).toBeVisible();
         await expect(page.locator('.channel').first()).toBeFocused();
     }
 }

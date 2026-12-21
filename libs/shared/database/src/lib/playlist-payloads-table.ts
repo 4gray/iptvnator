@@ -1,5 +1,8 @@
 import type Database from 'better-sqlite3';
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('DB');
 
 /**
  * An M3U playlist's document (its channels, up to tens of MB) lives here on
@@ -127,13 +130,13 @@ export function reconcilePlaylistPayloadTable(
                 )
                 .run();
         })();
-        console.log('[DB] Reconciled M3U playlist documents');
+        logger.info('Reconciled M3U playlist documents');
         return 'moved';
     } catch (error) {
         // The message only: it names no path, statement or bound value.
         const message = (error as { message?: unknown } | null)?.message;
-        console.warn(
-            '[DB] playlist document reconcile failed:',
+        logger.warn(
+            'playlist document reconcile failed:',
             typeof message === 'string' ? message : 'unknown error'
         );
         return 'failed';

@@ -24,11 +24,8 @@ import {
     type StalkerSimilarMatch,
     type StalkerVodSource,
 } from '@iptvnator/portal/stalker/data-access';
-import {
-    ParentalLockService,
-    PlaylistsService,
-    TmdbEnrichmentService,
-} from '@iptvnator/services';
+import { ParentalLockService, PlaylistsService } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import { isStalkerSeriesItem } from '@iptvnator/shared/interfaces';
 import {
     DETAIL_SIMILAR_SOURCE,

@@ -148,9 +148,11 @@ describe('runMigrations error tolerance', () => {
         runMigrations(sqlite);
 
         expect(warnSpy).toHaveBeenCalledWith(
+            '[DB]',
             expect.stringContaining('Migration failed (continuing)')
         );
         expect(warnSpy).toHaveBeenCalledWith(
+            '[DB]',
             expect.stringContaining('disk I/O error')
         );
         expect(exec).toHaveBeenCalledTimes(
@@ -563,6 +565,7 @@ describe('ensurePlaylistsPayloadLast', () => {
         expect(transaction).not.toHaveBeenCalled();
         expect(pragma).not.toHaveBeenCalled();
         expect(warnSpy).toHaveBeenCalledWith(
+            '[DB]',
             expect.stringContaining('columns missing: disabled_epg_urls')
         );
     });

@@ -124,7 +124,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     verdict="Kodi fits a living-room setup that combines IPTV with a local media library and add-ons. IPTVnator fits an IPTV-only setup and connects directly to Xtream Codes and Stalker portals."
   />
 
-  <DownloadSection id="setup" eyebrow="Getting the source in" title="Where IPTV" accent="comes from" lead="Kodi treats IPTV as one kind of PVR backend among many; IPTVnator treats it as the whole application.">
+  <DownloadSection id="setup" title="Where IPTV" accent="comes from" lead="Kodi treats IPTV as one kind of PVR backend among many; IPTVnator treats it as the whole application.">
     <ComparisonTable
       columns={columns}
       rows={setupRows}
@@ -133,7 +133,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="shape" eyebrow="What each is for" title="Two different" accent="shapes" lead="Neither list is a scoreboard. They describe two programs built for different rooms.">
+  <DownloadSection id="shape" title="Two different" accent="shapes" lead="Neither list is a scoreboard. They describe two programs built for different rooms.">
     <ComparisonTable
       columns={columns}
       rows={shapeRows}
@@ -142,22 +142,22 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="practical" eyebrow="In practice" title="Platforms" accent="and price">
+  <DownloadSection id="practical" title="Platforms" accent="and price">
     <ComparisonTable columns={columns} rows={practicalRows} rowHeader="Detail" />
   </DownloadSection>
 
-  <DownloadSection id="guidance" eyebrow="Choosing" title="A rule of" accent="thumb">
+  <DownloadSection id="guidance" title="A rule of" accent="thumb">
     <FeatureList items={guidance} />
     <ThirdPartyNote names={['Kodi']} checked="September 2026" />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="Kodi and IPTV">
+  <DownloadSection id="faq" title="Questions about" accent="Kodi and IPTV">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'epg-wrong-program-fix']} />
     <div class="mt-10">
       <OfficialSourcesNote />

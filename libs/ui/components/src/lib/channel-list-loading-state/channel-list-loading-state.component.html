@@ -5,35 +5,38 @@
 
     @if (isGroupsView()) {
         <div class="groups-loading-layout" aria-hidden="true">
-            <aside class="groups-loading-nav">
-                <header class="groups-loading-nav__header">
-                    <div class="groups-loading-nav__header-row">
-                        <h2 class="groups-loading-nav__title">
-                            {{ 'CHANNELS.GROUPS' | translate }}
-                        </h2>
-                    </div>
-                </header>
-
-                <div class="nav-list groups-loading-nav__list">
-                    @for (row of groupRows; track row) {
-                        <div class="nav-item groups-loading-nav__item">
-                            <span
-                                class="nav-item-label groups-loading-nav__label"
-                            >
-                                <span
-                                    class="grid-skeleton-line"
-                                    [style.width.%]="groupLabelWidths[row]"
-                                ></span>
-                            </span>
-                            <span
-                                class="nav-item-meta groups-loading-nav__count"
-                            >
-                                <span class="grid-skeleton-line"></span>
-                            </span>
+            @if (!groupsRailHidden()) {
+                <aside class="groups-loading-nav">
+                    <header class="groups-loading-nav__header">
+                        <div class="groups-loading-nav__header-row">
+                            <h2 class="groups-loading-nav__title">
+                                {{ 'CHANNELS.GROUPS' | translate }}
+                            </h2>
                         </div>
-                    }
-                </div>
-            </aside>
+                    </header>
+                    <div class="groups-loading-nav__divider"></div>
+
+                    <div class="nav-list groups-loading-nav__list">
+                        @for (row of groupRows; track row) {
+                            <div class="nav-item groups-loading-nav__item">
+                                <span
+                                    class="nav-item-label groups-loading-nav__label"
+                                >
+                                    <span
+                                        class="grid-skeleton-line"
+                                        [style.width.%]="groupLabelWidths[row]"
+                                    ></span>
+                                </span>
+                                <span
+                                    class="nav-item-meta groups-loading-nav__count"
+                                >
+                                    <span class="grid-skeleton-line"></span>
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </aside>
+            }
 
             <section class="groups-loading-content">
                 @if (showHeader()) {

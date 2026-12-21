@@ -16,6 +16,7 @@ import {
 } from '@iptvnator/portal/shared/util';
 import { observeActivityChanges } from '@iptvnator/services/activity-changes';
 import {
+    isStalkerInlineSeriesFlag,
     isStalkerSeriesFlag,
     isStalkerSeriesItem,
     type PlaybackPositionData,
@@ -68,7 +69,10 @@ function stalkerSeriesMode(item: UnifiedCollectionItem): StalkerSeriesMode {
                 !isStalkerSeriesItem(raw ?? {})))
     )
         return 'regular';
-    return isStalkerSeriesFlag(raw?.is_series) ? 'lazy' : 'embedded';
+    return isStalkerSeriesFlag(raw?.is_series) ||
+        isStalkerInlineSeriesFlag(raw?.series)
+        ? 'lazy'
+        : 'embedded';
 }
 
 export function indexPlaylistPositions(

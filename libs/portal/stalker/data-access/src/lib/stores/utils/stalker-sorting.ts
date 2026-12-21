@@ -4,7 +4,7 @@ import {
     StalkerVodSeriesSeason,
 } from '../../models';
 
-export function extractNumericValue(str: string): number {
+function extractNumericValue(str: string): number {
     const matches = str.match(/\d+/);
     if (matches) {
         return parseInt(matches[0], 10);

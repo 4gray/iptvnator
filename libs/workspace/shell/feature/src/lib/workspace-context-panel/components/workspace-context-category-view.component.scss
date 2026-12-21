@@ -76,12 +76,6 @@
     }
 }
 
-// Selected row: tint badge surface with selection accent. Text colour comes
-// from the parent `.nav-item.selected *` rule in nav-list.scss.
-.category-item--selected .item-count.app-count-badge {
-    background: color-mix(in srgb, var(--app-selection-color) 18%, transparent);
-}
-
 mat-card-content {
     overflow-wrap: break-word;
     padding: 12px;

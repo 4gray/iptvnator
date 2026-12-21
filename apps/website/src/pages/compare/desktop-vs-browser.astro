@@ -102,7 +102,7 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     verdict="Install the desktop app unless you need to reach IPTVnator from other devices or cannot install software. The browser version plays all three source types, but it cannot launch MPV or VLC, download files, store an XMLTV guide or serve the phone remote."
   />
 
-  <DownloadSection id="matrix" eyebrow="Side by side" title="What the browser version" accent="leaves out" lead="Everything that needs to reach outside a browser tab is a desktop feature. Everything else is identical, because it is the same application.">
+  <DownloadSection id="matrix" title="What the browser version" accent="leaves out" lead="Everything that needs to reach outside a browser tab is a desktop feature. Everything else is identical, because it is the same application.">
     <ComparisonTable
       columns={columns}
       rows={rows}
@@ -111,26 +111,26 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     />
   </DownloadSection>
 
-  <DownloadSection id="browser-for" eyebrow="When the browser wins" title="Reasons to run" accent="the container">
+  <DownloadSection id="browser-for" title="Reasons to run" accent="the container">
     <FeatureList items={browserFor} />
   </DownloadSection>
 
-  <DownloadSection id="run" eyebrow="Running it" title="One container," accent="one command" lead="The image serves the web app and the backend that fetches playlists and proxies portal requests.">
+  <DownloadSection id="run" title="One container," accent="one command" lead="The image serves the web app and the backend that fetches playlists and proxies portal requests.">
     <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
       <div>
         <CopyCommand title="Docker Compose" command="docker compose -f docker/docker-compose.yml up --build -d" />
-        <p class="mt-4 text-sm leading-relaxed text-surface-500">
+        <p class="mt-4 text-sm leading-relaxed text-surface-300">
           The application is then available on port 4333. Ports, variables, reverse-proxy notes and image tags are on
           the{' '}
-          <a href="/iptvnator/download/docker/" class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 transition-colors hover:text-accent-300">
+          <a href="/iptvnator/download/docker/" class="text-link">
             Docker page
           </a>, and every detail in{' '}
-          <a href={`${REPO_URL}/blob/master/docker/README.md`} class="text-accent-400 underline decoration-accent-500/30 underline-offset-4 transition-colors hover:text-accent-300" rel="noopener">
+          <a href={`${REPO_URL}/blob/master/docker/README.md`} class="text-link" rel="noopener">
             the docker README
           </a>.
         </p>
       </div>
-      <div class="space-y-4 text-base leading-relaxed text-surface-400">
+      <div class="space-y-4 text-base leading-relaxed text-surface-300">
         <p>
           If inline playback fails in the browser, there is no external player to fall back to. Copy the stream URL and
           open it in MPV, VLC or IINA yourself; the desktop app is the version that automates that step.
@@ -143,13 +143,13 @@ const jsonLd = buildComparisonPageSchema({ comparison, pageUrl, description, faq
     </div>
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="the two editions">
+  <DownloadSection id="faq" title="Questions about" accent="the two editions">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'why-external-players-help', 'beware-unofficial-iptvnator-websites']} />
     <div class="mt-10">
       <OfficialSourcesNote />

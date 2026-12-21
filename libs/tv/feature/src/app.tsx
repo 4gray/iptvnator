@@ -12,7 +12,7 @@ import { History } from './history';
 import { usePlayerControls } from './player-controls';
 import { useEffect, useRef } from 'preact/hooks';
 import { useTv } from './use-tv';
-import { mainNavigation } from './navigation';
+import { MainRail } from './main-rail';
 import { Sources } from './forms';
 import { Settings } from './settings';
 import type { TvBuildInfo } from './about';
@@ -21,7 +21,7 @@ import { Home, CatalogScreen } from './screens';
 import { Detail } from './detail';
 import { useDetailSeason } from './use-detail-season';
 import { Live } from './live';
-import { Backdrop, TvIcon } from '@iptvnator/tv/ui';
+import { Backdrop, pointerMoved } from '@iptvnator/tv/ui';
 import { useMetadata } from './use-metadata';
 import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
@@ -96,12 +96,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
     });
     const r = tv.route;
     const vod = useVodSequence(tv);
-    const feature = useHomeFeature(
-        tv,
-        homeActions.leave,
-        vod.lists,
-        vod.revision
-    );
+    const feature = useHomeFeature(tv, vod.lists, vod.revision);
     const cinematic = r.view === 'home' || r.view === 'detail';
     const metadata = useMetadata(
         r.view === 'detail'
@@ -131,19 +126,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
         tv.navigate('sources');
     };
     return (
-        <div
-            class={`tv-app ${tv.data.layout}`}
-            onMouseMove={(event) => {
-                if (!event.movementX && !event.movementY) return;
-                const button = (event.target as HTMLElement).closest('button');
-                if (
-                    button &&
-                    !button.hasAttribute('data-tv-pointer-only') &&
-                    button !== document.activeElement
-                )
-                    button.focus({ preventScroll: true });
-            }}
-        >
+        <div class={`tv-app ${tv.data.layout}`} onMouseMove={pointerMoved}>
             {!tv.storageReady ? (
                 <section
                     class="source-form storage-recovery"
@@ -165,33 +148,14 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                     )}
                 </section>
             ) : null}
-            <aside hidden={tv.fullscreen || !tv.storageReady}>
-                <div class="wordmark">
-                    ip<span>tv</span>nator<small>TV EDITION</small>
-                </div>
-                <nav aria-label="Main navigation">
-                    {mainNavigation.map(([view, label]) => (
-                        <button
-                            data-focus={`nav:${view}`}
-                            aria-current={r.view === view ? 'page' : undefined}
-                            onClick={() => {
-                                homeActions.leave();
-                                tv.navigate(view);
-                            }}
-                        >
-                            <span class="nav-icon" aria-hidden="true">
-                                <TvIcon name={view} />
-                            </span>
-                            {label}
-                        </button>
-                    ))}
-                </nav>
-                <div class="side-caption">
-                    YOUR SOURCES.
-                    <br />
-                    YOUR SCREEN.
-                </div>
-            </aside>
+            <MainRail
+                current={r.view}
+                hidden={tv.fullscreen || !tv.storageReady}
+                open={(view) => {
+                    homeActions.leave();
+                    tv.navigate(view);
+                }}
+            />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
                 class={
@@ -251,6 +215,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                         tv={tv}
                         memory={settingsMemory.current}
                         buildInfo={buildInfo}
+                        cancelOpening={homeActions.leave}
                     />
                 ) : r.view === 'live' ? (
                     <Live

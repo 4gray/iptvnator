@@ -14,11 +14,8 @@ import {
 } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
-import {
-    tmdbBackdropUrl,
-    tmdbPosterUrl,
-    injectTranslationTick,
-} from '@iptvnator/services';
+import { tmdbBackdropUrl, tmdbPosterUrl } from '@iptvnator/shared/tmdb-runtime';
+import { injectTranslationTick } from '@iptvnator/services';
 import {
     Channel,
     ResolvedPortalPlayback,
@@ -38,6 +35,7 @@ import {
 } from '@iptvnator/ui/components';
 import { formatDurationLabel } from '@iptvnator/portal/shared/util';
 import { PortalInlinePlayerComponent } from '@iptvnator/ui/playback';
+import { smoothScrollBehavior } from '@iptvnator/ui/motion';
 import {
     M3uVodMetadataService,
     m3uVodEntryKey,
@@ -194,7 +192,10 @@ export class M3uVodDetailComponent {
     scrollToCast(): void {
         document
             .getElementById('detail-cast-crew')
-            ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            ?.scrollIntoView({
+                behavior: smoothScrollBehavior(),
+                block: 'start',
+            });
     }
 
     /**

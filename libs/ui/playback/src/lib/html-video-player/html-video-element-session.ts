@@ -6,6 +6,7 @@ import {
     createPlaybackSourceMetadata,
 } from '@iptvnator/playback/util';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 
 const debugHtmlPlayer = createDevLogger('HtmlVideoPlayer');
 
@@ -13,6 +14,13 @@ export interface HtmlVideoElementSessionConfig {
     video: HTMLVideoElement;
     getChannelUrl: () => string | undefined;
     getStartTime: () => number;
+    /** A catch-up archive's timeline: positions and resume on its clock. */
+    timeline?: () => WebVideoTimeline | null;
+    /** Applies the resume point; defaults to seeking the element. */
+    resumeAt?: (
+        seconds: number,
+        seekElement: (seconds: number) => void
+    ) => void;
     emitPlaybackIssue: (issue: PlaybackDiagnostic | null) => void;
     emitTimeUpdate: (value: PlayerTimeUpdate) => void;
     emitPlaybackEnded: () => void;
@@ -52,17 +60,23 @@ export class HtmlVideoElementSession {
     };
 
     private readonly handleLoadedMetadata = (): void => {
+        const seekElement = (seconds: number) => {
+            this.config.video.currentTime = seconds;
+        };
         const startTime = this.config.getStartTime();
-        if (startTime > 0) {
-            this.config.video.currentTime = startTime;
+        if (this.config.resumeAt) {
+            this.config.resumeAt(startTime, seekElement);
+        } else if (startTime > 0) {
+            seekElement(startTime);
         }
     };
 
     private readonly handleTimeUpdate = (): void => {
         const video = this.config.video;
+        const archive = this.config.timeline?.();
         this.config.emitTimeUpdate({
-            currentTime: video.currentTime,
-            duration: video.duration,
+            currentTime: archive?.position() ?? video.currentTime,
+            duration: archive?.duration() ?? video.duration,
             playing: !video.paused && !video.seeking,
         });
     };

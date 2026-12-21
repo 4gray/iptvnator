@@ -12,7 +12,7 @@ test.use({ serviceWorkers: 'block' });
 
 function headerGeometry(element: HTMLElement) {
     const button = element.querySelector('.overview-restore');
-    const title = element.querySelector('h2');
+    const title = element.querySelector('.category-title');
     if (!button || !title)
         throw new Error('Overview header controls are missing');
     const b = button.getBoundingClientRect();
@@ -144,8 +144,16 @@ test('@stalker @epg overview loads programmes before category selection and shar
         const background = await card.evaluate(
             (e) => getComputedStyle(e).backgroundColor
         );
-        await card.hover();
-        await expect(card).not.toHaveCSS('background-color', background);
+        // The grid can still reflow after the resize above, moving the card
+        // out from under a pointer placed on its old box; hover again until
+        // the pointer is really inside the first card.
+        await expect(async () => {
+            await card.hover();
+            expect(await card.evaluate((e) => e.matches(':hover'))).toBe(true);
+            await expect(card).not.toHaveCSS('background-color', background, {
+                timeout: 1_000,
+            });
+        }).toPass({ timeout: 10_000 });
         await expect(card).toHaveCSS('transform', 'none');
         await expect(card).toHaveCSS('box-shadow', 'none');
         await card.focus();

@@ -1,0 +1,79 @@
+<form class="welcome-paste" (submit)="$event.preventDefault(); submit()">
+    <label class="welcome-paste__label" [for]="fieldId">
+        {{ 'HOME.PLAYLISTS.PASTE_LABEL' | translate }}
+    </label>
+    <div class="welcome-paste__row">
+        <div class="welcome-paste__field">
+            <mat-icon class="welcome-paste__icon" aria-hidden="true"
+                >content_paste</mat-icon
+            >
+            <textarea
+                class="welcome-paste__input"
+                rows="1"
+                autocomplete="off"
+                spellcheck="false"
+                data-test-id="welcome-paste-input"
+                [id]="fieldId"
+                [value]="text()"
+                [placeholder]="'HOME.PLAYLISTS.PASTE_PLACEHOLDER' | translate"
+                [attr.aria-describedby]="fieldId + '-hint'"
+                (input)="onInput($event)"
+                (keydown.enter)="onEnter($event)"
+            ></textarea>
+        </div>
+        <button
+            mat-flat-button
+            type="submit"
+            class="welcome__add"
+            data-state-action="action"
+            data-test-id="welcome-paste-submit"
+        >
+            <!-- One node per block, so Material projects each icon into its
+                 slot (NG8011). -->
+            @if (!trimmed()) {
+                <mat-icon aria-hidden="true">add</mat-icon>
+            }
+            {{
+                (trimmed()
+                    ? 'HOME.PLAYLISTS.PASTE_CONTINUE'
+                    : 'WORKSPACE.SOURCES.ADD_SOURCE'
+                ) | translate
+            }}
+            @if (trimmed()) {
+                <mat-icon iconPositionEnd aria-hidden="true"
+                    >arrow_forward</mat-icon
+                >
+            }
+        </button>
+    </div>
+    <p
+        class="welcome-paste__hint"
+        aria-live="polite"
+        data-test-id="welcome-paste-hint"
+        [id]="fieldId + '-hint'"
+        [class.welcome-paste__hint--found]="state() === 'found'"
+    >
+        @switch (state()) {
+            @case ('found') {
+                @let match = found()!;
+                <mat-icon class="welcome-paste__hint-icon" aria-hidden="true">{{
+                    match.icon
+                }}</mat-icon>
+                <span>
+                    {{
+                        (match.several
+                            ? 'HOME.PLAYLISTS.PASTE_FOUND_SEVERAL'
+                            : 'HOME.PLAYLISTS.PASTE_FOUND'
+                        ) | translate: { type: (match.labelKey | translate) }
+                    }}
+                </span>
+            }
+            @case ('none') {
+                {{ 'HOME.PLAYLISTS.PASTE_NOT_FOUND' | translate }}
+            }
+            @default {
+                {{ 'HOME.AUTO_DETECT.PRIVACY_HINT' | translate }}
+            }
+        }
+    </p>
+</form>

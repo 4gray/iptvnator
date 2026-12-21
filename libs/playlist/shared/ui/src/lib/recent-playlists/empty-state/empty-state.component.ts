@@ -8,12 +8,14 @@ import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
 import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
-import { StateViewComponent } from '@iptvnator/ui/state';
+import { StandbyViewComponent } from '@iptvnator/ui/state';
+import { WelcomePasteComponent } from './welcome-paste/welcome-paste.component';
 import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
 
 /**
- * The first-run welcome of the dashboard and of Sources. Every other empty,
- * no-results, error and offline view is `app-state-view`.
+ * The first-run welcome of the dashboard and of Sources, on the Standby
+ * Screen (`app-standby-view`). Every other empty, no-results, error and
+ * offline view is `app-state-view`.
  */
 export type EmptyStateType = 'welcome-dashboard' | 'welcome-sources';
 
@@ -107,19 +109,31 @@ const SOURCE_CARDS: readonly SourceCard[] = [
     templateUrl: './empty-state.component.html',
     styleUrl: './empty-state.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButton, MatIcon, StateViewComponent, TranslatePipe],
+    imports: [
+        MatButton,
+        MatIcon,
+        StandbyViewComponent,
+        TranslatePipe,
+        WelcomePasteComponent,
+    ],
 })
 export class EmptyStateComponent {
     readonly type = input.required<EmptyStateType>();
     readonly showElectronOnlyValueProps = input<boolean>(false);
 
     readonly addPlaylistClicked = output<PlaylistType | undefined>();
+    /** Text pasted into the welcome field, for the add-source dialog. */
+    readonly pasteSubmitted = output<string>();
 
     readonly featureCards = FEATURE_CARDS;
     readonly sourceCards = SOURCE_CARDS;
 
     onAddPlaylist(type?: PlaylistType): void {
         this.addPlaylistClicked.emit(type);
+    }
+
+    onPaste(text: string): void {
+        this.pasteSubmitted.emit(text);
     }
 
     isFeatureCardVisible(card: FeatureCard): boolean {

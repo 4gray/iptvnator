@@ -1,0 +1,105 @@
+@use '@angular/material' as mat;
+@use '../../../../styles/app-controls' as controls;
+@use '../styles/channel-list-layout' as layout;
+
+:host {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.rail-header {
+    @include layout.groups-nav-header-row;
+    padding: var(--app-space-1) var(--app-space-1-5) var(--app-space-2-5);
+}
+
+.rail-header__title {
+    @include layout.groups-nav-title-type;
+    color: var(--mat-sys-on-surface);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rail-header__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-0-5);
+    flex-shrink: 0;
+}
+
+// The kit's panel-header action; a switched-on action (search open, a
+// custom order) takes the selected-row tint.
+.rail-header__action {
+    @include layout.list-header-action(layout.$groups-nav-action-size);
+
+    &--active {
+        background: var(--app-list-selected-bg);
+        @include mat.icon-button-overrides(
+            (
+                icon-color: var(--app-list-selected-fg),
+            )
+        );
+    }
+}
+
+.rail-search {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-2);
+    margin: 0 var(--app-space-1-5) var(--app-space-1-5);
+    padding: 0 var(--app-space-2-5);
+    min-height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--app-search-border, var(--mat-sys-outline-variant));
+    background: var(--app-search-bg, var(--mat-sys-surface-container));
+    cursor: text;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+
+    &:focus-within {
+        border-color: var(--app-focus-ring);
+        box-shadow: 0 0 0 3px
+            color-mix(in srgb, var(--app-focus-ring) 12%, transparent);
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+        width: 100%;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--mat-sys-on-surface);
+        font: inherit;
+        font-size: var(--app-text-sm);
+
+        &::placeholder {
+            color: var(--mat-sys-on-surface-variant);
+            opacity: 0.6;
+        }
+
+        &::-webkit-search-cancel-button {
+            display: none;
+        }
+    }
+}
+
+.rail-search__icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: var(--mat-sys-on-surface-variant);
+    flex-shrink: 0;
+}
+
+.rail-search__clear {
+    flex-shrink: 0;
+    @include controls.ghost-icon-button(24px, 16px);
+}
+
+.rail-divider {
+    @include layout.list-divider;
+}

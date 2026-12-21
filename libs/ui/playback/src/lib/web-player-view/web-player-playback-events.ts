@@ -2,6 +2,10 @@ import type { OutputEmitterRef } from '@angular/core';
 import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import type { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
+import {
+    createMiniPlayerSource,
+    type MiniPlayerSource,
+} from '../mini-player/mini-player-source';
 import type { PlaybackRecoverySession } from './playback-recovery-session';
 import type { WebPlayerActivity } from './web-player-activity';
 import type { PlaybackApplicationOwnership } from './web-player-application-ownership';
@@ -22,11 +26,23 @@ interface WebPlayerPlaybackEventDeps {
     readonly timeUpdate: OutputEmitterRef<PlayerTimeUpdate>;
     readonly started: OutputEmitterRef<ResolvedPortalPlayback>;
     readonly ended: OutputEmitterRef<void>;
+    /** Defaults to the real one, which needs an injection context. */
+    readonly miniPlayer?: MiniPlayerSource;
 }
 
 /** Records and forwards playback events from owned web and Android players. */
 export class WebPlayerPlaybackEvents {
-    constructor(private readonly deps: WebPlayerPlaybackEventDeps) {}
+    /** Offers the stream to the mini player when the page is left. */
+    private readonly miniPlayer: MiniPlayerSource;
+
+    constructor(private readonly deps: WebPlayerPlaybackEventDeps) {
+        this.miniPlayer =
+            deps.miniPlayer ??
+            createMiniPlayerSource(
+                () => deps.resolvedPlayback().streamUrl,
+                () => deps.recovery.selectedPlayer()
+            );
+    }
 
     readonly webPosition = (
         update: PlayerTimeUpdate,
@@ -37,6 +53,7 @@ export class WebPlayerPlaybackEvents {
         if (!owns(ownership)) return;
         const { isLive, token } = ownership;
         if (recovery.recordTimeUpdate(token, update.playing)) this.start();
+        this.miniPlayer.position(update, isLive);
         history.record(update.currentTime, update.playing);
         if (
             !recoverySession.recordTimeUpdate(
@@ -76,12 +93,13 @@ export class WebPlayerPlaybackEvents {
     end(isLive: boolean, notify = true): void {
         if (!isLive) this.deps.activity.finish();
         this.deps.recovery.recordEnd(this.deps.token());
+        this.miniPlayer.ended();
         if (notify) this.deps.ended.emit();
     }
 
     private start(): void {
-        this.deps.started.emit(
-            this.deps.playback() ?? this.deps.resolvedPlayback()
-        );
+        const playback = this.deps.playback() ?? this.deps.resolvedPlayback();
+        this.miniPlayer.started(playback);
+        this.deps.started.emit(playback);
     }
 }

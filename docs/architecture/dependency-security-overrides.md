@@ -30,6 +30,12 @@ Do not move `@xmldom/xmldom` to 0.9.x, `fast-uri` to 4.x, or `js-yaml` to
 The previous `smol-toml` exception for Nx's exact 1.6.1 pin is retired: Nx
 23.3.1 itself pins 1.9.0, and the remaining Astro helpers accept `^1.6.0`.
 
+## December 2026 maintenance
+
+- Angular 22.3.4 uses `@angular/build` 22.3.2, which still resolves Vite 8.3.8.
+  The bounded asset/worker URL prefilter patch and its regression checks apply
+  to that copy. The workspace root resolves Vite 8.4.2 separately.
+
 ## November 2026 maintenance
 
 - Angular CLI/devkit/schematics 22.2.5 supply fixed Zod 4.6.6 without overriding

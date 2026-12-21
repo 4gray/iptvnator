@@ -53,7 +53,7 @@ const MAX_CUT_REPLIES = 32;
  * parse. A 200,000-title Xtream movie list is about 80 MB; on webOS 5 one
  * adds about 52 MB to the app's 273 MB heap beside the other lists.
  */
-export const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024 * 1024;
+const MAX_PROVIDER_RESPONSE_BYTES = 128 * 1024 * 1024;
 const CORS_HEADERS = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',

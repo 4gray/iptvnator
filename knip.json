@@ -38,6 +38,7 @@
         "**/*.e2e.ts",
         "**/test-setup.ts",
         "**/jest.config.ts",
+        "**/vitest.config.mts",
         "tools/**/*.{mjs,cjs,ts,js}",
         "**/vite.config.ts",
         "**/*.config.{ts,mjs,cjs,js}",

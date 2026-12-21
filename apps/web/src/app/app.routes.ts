@@ -5,6 +5,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
+import { isLabEnabled, type LabId } from '@iptvnator/shared/interfaces';
 import { WorkspaceStartupPreferencesService } from '@iptvnator/workspace/shell/util';
 import {
     serverAccessGuard,
@@ -14,7 +15,7 @@ import {
     profilePickerGuard,
     profilePickerRouteGuard,
 } from './profiles/profile-picker.guard';
-import { settingsUnsavedChangesGuard } from './settings/settings-unsaved-changes.guard';
+import { settingsUnsavedChangesGuard } from '@iptvnator/workspace/shell/util';
 
 // Portal routes open with the category panel in the shell sidebar and read
 // their store through the shell. Both load with the route's own chunk, so
@@ -83,6 +84,29 @@ const electronOnlyGlobalSearchGuard = () => {
         inject(RuntimeCapabilitiesService),
         inject(Router)
     );
+};
+
+/**
+ * A Settings → Labs experiment's route: with the lab off its URL leads to
+ * Settings → Labs, where it can be switched on.
+ */
+export function resolveLabRoute(
+    labs: () => unknown,
+    id: LabId,
+    router: Pick<Router, 'parseUrl'>
+) {
+    return isLabEnabled(labs(), id)
+        ? true
+        : router.parseUrl('/workspace/settings/labs');
+}
+
+// Guards run before the workspace's settings resolver: on a cold start the
+// lab would still read as off, so wait for the stored settings first.
+const labRouteGuard = (id: LabId) => async () => {
+    const settingsStore = inject(SettingsStore);
+    const router = inject(Router);
+    await settingsStore.loadSettings();
+    return resolveLabRoute(settingsStore.resolvedLabs, id, router);
 };
 
 /**
@@ -185,6 +209,22 @@ export const routes: Routes = [
                     ),
             },
             {
+                path: 'explore',
+                canActivate: [labRouteGuard('explore')],
+                loadComponent: () =>
+                    import('./explore-route.component').then(
+                        (c) => c.ExploreRouteComponent
+                    ),
+            },
+            {
+                path: 'sports',
+                canActivate: [labRouteGuard('sports')],
+                loadComponent: () =>
+                    import('./sports-route.component').then(
+                        (c) => c.SportsRouteComponent
+                    ),
+            },
+            {
                 path: 'downloads/recording/:recordingId',
                 canActivate: [recordingsCapabilityGuard],
                 loadComponent: () =>
@@ -244,7 +284,7 @@ export const routes: Routes = [
                         path: ':section',
                         canDeactivate: [settingsUnsavedChangesGuard],
                         loadComponent: () =>
-                            import('./settings/settings.component').then(
+                            import('@iptvnator/workspace/settings/feature').then(
                                 (c) => c.SettingsComponent
                             ),
                     },

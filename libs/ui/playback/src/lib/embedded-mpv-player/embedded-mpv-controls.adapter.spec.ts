@@ -92,32 +92,37 @@ function createController() {
         support: signal<EmbeddedMpvSupport | null>(supported()),
         session: signal<EmbeddedMpvSession | null>(session()),
         stalled: signal(false),
-        togglePaused: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
-        seekTo: jest.fn<Promise<void>, [number]>().mockResolvedValue(undefined),
-        seekBy: jest.fn<Promise<boolean>, [number]>().mockResolvedValue(true),
-        applyVolume: jest
-            .fn<Promise<void>, [number]>()
+        togglePaused: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+        seekTo: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAudioTrack: jest
-            .fn<Promise<void>, [number]>()
+        seekBy: vi
+            .fn<(...args: [number]) => Promise<boolean>>()
+            .mockResolvedValue(true),
+        applyVolume: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSubtitleTrack: jest
-            .fn<Promise<void>, [number]>()
+        setAudioTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setSpeed: jest
-            .fn<Promise<void>, [number]>()
+        setSubtitleTrack: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        setAspect: jest
-            .fn<Promise<void>, [string]>()
+        setSpeed: vi
+            .fn<(...args: [number]) => Promise<void>>()
             .mockResolvedValue(undefined),
-        startRecording: jest
+        setAspect: vi
+            .fn<(...args: [string]) => Promise<void>>()
+            .mockResolvedValue(undefined),
+        startRecording: vi
             .fn<
-                Promise<EmbeddedMpvSession['recording'] | null>,
-                [string | undefined, string]
+                (
+                    ...args: [string | undefined, string]
+                ) => Promise<EmbeddedMpvSession['recording'] | null>
             >()
             .mockResolvedValue(null),
-        stopRecording: jest
-            .fn<Promise<EmbeddedMpvSession['recording'] | null>, []>()
+        stopRecording: vi
+            .fn<() => Promise<EmbeddedMpvSession['recording'] | null>>()
             .mockResolvedValue(null),
     };
 }
@@ -190,7 +195,7 @@ describe('EmbeddedMpvControlsAdapter', () => {
     it('projects fit capability and forwards choices to the active player owner', () => {
         const mode = signal<'original' | 'crop' | 'stretch'>('original');
         const available = signal(true);
-        const select = jest.fn();
+        const select = vi.fn();
         adapter.configure({
             playback,
             seriesNavigation,

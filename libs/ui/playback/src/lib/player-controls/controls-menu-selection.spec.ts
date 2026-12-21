@@ -1,32 +1,33 @@
+import type { Mock, Mocked } from 'vitest';
 import { ControlsMenuSelection } from './controls-menu-selection';
 import type { PlayerControlsCommands } from './player-controls.model';
 
 describe('ControlsMenuSelection', () => {
-    let commands: jest.Mocked<PlayerControlsCommands>;
-    let revealSticky: jest.Mock;
+    let commands: Mocked<PlayerControlsCommands>;
+    let revealSticky: Mock;
     let selection: ControlsMenuSelection;
 
     beforeEach(() => {
         commands = {
-            togglePlay: jest.fn(),
-            seekTo: jest.fn(),
-            seekBy: jest.fn(),
-            setVolume: jest.fn(),
-            setAudioTrack: jest.fn(),
-            setSubtitleTrack: jest.fn(),
-            addExternalSubtitleFile: jest.fn(),
-            setSubtitleDelay: jest.fn(),
-            setSubtitleStyle: jest.fn(),
-            setQualityLevel: jest.fn(),
-            setPlaybackSpeed: jest.fn(),
-            setVideoFit: jest.fn(),
-            setAspectRatio: jest.fn(),
-            toggleRecording: jest.fn(),
-            togglePictureInPicture: jest.fn(),
-            jumpToLiveEdge: jest.fn(),
-            setPictureAdjustments: jest.fn(),
+            togglePlay: vi.fn(),
+            seekTo: vi.fn(),
+            seekBy: vi.fn(),
+            setVolume: vi.fn(),
+            setAudioTrack: vi.fn(),
+            setSubtitleTrack: vi.fn(),
+            addExternalSubtitleFile: vi.fn(),
+            setSubtitleDelay: vi.fn(),
+            setSubtitleStyle: vi.fn(),
+            setQualityLevel: vi.fn(),
+            setPlaybackSpeed: vi.fn(),
+            setVideoFit: vi.fn(),
+            setAspectRatio: vi.fn(),
+            toggleRecording: vi.fn(),
+            togglePictureInPicture: vi.fn(),
+            jumpToLiveEdge: vi.fn(),
+            setPictureAdjustments: vi.fn(),
         };
-        revealSticky = jest.fn();
+        revealSticky = vi.fn();
         selection = new ControlsMenuSelection({
             commands: () => commands,
             revealSticky,

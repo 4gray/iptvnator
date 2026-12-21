@@ -244,29 +244,27 @@ describe('XtreamCodeImportComponent form', () => {
         return (
             root
                 .querySelector(`#${inputId}`)
-                ?.closest('mat-form-field')
+                ?.closest('app-field')
                 ?.textContent?.replace(/\s+/g, ' ')
                 .trim() ?? ''
         );
     }
 
-    it('outlines its fields with a dynamic subscript without a root provider', () => {
-        // The root injector no longer provides MAT_FORM_FIELD_DEFAULT_OPTIONS
-        // (it pulled Material's form field and @angular/forms into startup);
-        // the form carries provideFormFieldDefaults() itself.
+    it('labels every native field from above, without Material form fields', () => {
+        // The compact field (prototype) replaces mat-form-field here: a
+        // label linked to each native input, no form-field defaults needed.
         const { root } = render();
-        const fields = Array.from(root.querySelectorAll('mat-form-field'));
+        const inputs = Array.from(
+            root.querySelectorAll<HTMLInputElement>('input.app-field__control')
+        );
 
-        expect(fields.length).toBeGreaterThan(0);
-        for (const field of fields) {
-            expect(field.classList).toContain(
-                'mat-form-field-appearance-outline'
+        expect(root.querySelector('mat-form-field')).toBeNull();
+        expect(inputs.length).toBe(5);
+        for (const input of inputs) {
+            const label = root.querySelector(`label[for="${input.id}"]`);
+            expect(label?.closest('app-field')).toBe(
+                input.closest('app-field')
             );
-            expect(
-                field.querySelector(
-                    '.mat-mdc-form-field-subscript-dynamic-size'
-                )
-            ).not.toBeNull();
         }
     });
 
@@ -282,7 +280,7 @@ describe('XtreamCodeImportComponent form', () => {
         const { fixture, root } = render();
         const password = root.querySelector('#password') as HTMLInputElement;
         const toggle = password
-            .closest('mat-form-field')
+            .closest('app-field')
             ?.querySelector('button') as HTMLButtonElement;
 
         expect(password.type).toBe('password');
@@ -306,7 +304,7 @@ describe('XtreamCodeImportComponent form', () => {
         const { fixture, root, component } = render();
         const password = root.querySelector('#password') as HTMLInputElement;
         const toggle = password
-            .closest('mat-form-field')
+            .closest('app-field')
             ?.querySelector('button') as HTMLButtonElement;
 
         toggle.click();
@@ -326,16 +324,19 @@ describe('XtreamCodeImportComponent form', () => {
         expect(fieldText(root, 'serverUrl')).toContain(
             'HOME.XTREAM_PLAYLIST.URL_HINT'
         );
-        expect(root.querySelector('mat-error')).toBeNull();
+        expect(root.querySelector('.app-field__error')).toBeNull();
 
         component.form.controls.serverUrl.setValue('ftp://panel.example');
         component.form.controls.serverUrl.markAsTouched();
         fixture.detectChanges();
 
-        const error = root.querySelector('mat-error');
+        const error = root.querySelector('.app-field__error');
         expect(error?.textContent?.trim()).toBe(
             'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR'
         );
+        const serverUrl = root.querySelector('#serverUrl') as HTMLInputElement;
+        expect(serverUrl.getAttribute('aria-invalid')).toBe('true');
+        expect(serverUrl.getAttribute('aria-describedby')).toBe(error?.id);
         expect(fieldText(root, 'serverUrl')).not.toContain(
             'SETTINGS.EPG_URL_ERROR'
         );
@@ -350,8 +351,8 @@ describe('XtreamCodeImportComponent form', () => {
         component.form.controls.serverUrl.markAsTouched();
         fixture.detectChanges();
 
-        expect(root.querySelector('mat-error')?.textContent?.trim()).toBe(
-            'HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR'
-        );
+        expect(
+            root.querySelector('.app-field__error')?.textContent?.trim()
+        ).toBe('HOME.XTREAM_PLAYLIST.URL_VALIDATION_ERROR');
     });
 });

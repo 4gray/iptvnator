@@ -8,7 +8,7 @@ import type {
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
 
-export const PROFILE_OPERATIONS = [
+const PROFILE_OPERATIONS = [
     'profiles-list',
     'profiles-set-enabled',
     'profiles-order',
@@ -21,7 +21,7 @@ export const PROFILE_OPERATIONS = [
 type ProfileOperation = (typeof PROFILE_OPERATIONS)[number];
 type ProfileBody = Record<string, unknown>;
 
-export function isProfileOperation(
+function isProfileOperation(
     operation: SourceServerRequest['operation']
 ): operation is ProfileOperation {
     return (PROFILE_OPERATIONS as readonly string[]).includes(operation);

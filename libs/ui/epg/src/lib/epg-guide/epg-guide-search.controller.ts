@@ -4,7 +4,7 @@ import { EpgGuideSearchHit, EpgGuideSearchUpdate } from './epg-guide-source';
 const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_MAX_RESULTS = 20;
 /** Shortest query that runs a search — and shows the results panel. */
-export const EPG_GUIDE_SEARCH_MIN_LENGTH = 2;
+const EPG_GUIDE_SEARCH_MIN_LENGTH = 2;
 
 /** Debounced programme search. Abandon the old request when the term changes. */
 export class EpgGuideSearchController {

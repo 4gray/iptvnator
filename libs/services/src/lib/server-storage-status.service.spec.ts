@@ -103,4 +103,13 @@ describe('ServerStorageStatusService', () => {
         expect(status.state()).toBe('unauthorized');
         expect(status.isVerified()).toBe(false);
     });
+
+    it('trusts a remembered instance once it is verified', () => {
+        status.activate(instance, jest.fn(), false);
+        expect(status.isVerified()).toBe(false);
+
+        status.markVerified();
+
+        expect(status.isVerified()).toBe(true);
+    });
 });

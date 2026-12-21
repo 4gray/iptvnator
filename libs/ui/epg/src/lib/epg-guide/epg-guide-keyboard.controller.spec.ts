@@ -136,8 +136,7 @@ describe('EpgGuideKeyboardController', () => {
     });
 
     it('still handles keys on its own grid surfaces', () => {
-        const card = document.createElement('div');
-        card.setAttribute('role', 'button');
+        const card = document.createElement('button');
         card.setAttribute('data-epg-guide-grid', '');
         expect(controller.handle(key('Enter', { target: card }))).toBe(true);
         expect(host.play).toHaveBeenCalledWith(2);
@@ -165,12 +164,12 @@ describe('EpgGuideKeyboardController', () => {
         expect(host.close).toHaveBeenCalled();
     });
 
-    it('leaves the catch-up button inside a card to the button', () => {
-        const card = document.createElement('div');
-        card.setAttribute('role', 'button');
+    it('leaves the catch-up button beside a card to the button', () => {
+        const block = document.createElement('div');
+        const card = document.createElement('button');
         card.setAttribute('data-epg-guide-grid', '');
         const watch = document.createElement('button');
-        card.appendChild(watch);
+        block.append(card, watch);
         expect(controller.handle(key('Enter', { target: watch }))).toBe(false);
         expect(host.play).not.toHaveBeenCalled();
     });

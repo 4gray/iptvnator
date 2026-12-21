@@ -5,7 +5,6 @@ export {
     guideNowLeftPx,
     guideTrackWidthPx,
     guideXForMs,
-    type EpgGuideTick,
 } from '@iptvnator/shared/epg';
 import { parseEpgDateKey } from '../epg-date';
 import {
@@ -53,8 +52,8 @@ export function findGuideProgramme(
  * too generous here — it would make `tierFor`'s micro branch unreachable at
  * common zoom levels. The guide uses its own, tighter floor and gap.
  */
-export const EPG_GUIDE_MIN_BLOCK_WIDTH_PX = 14;
-export const EPG_GUIDE_BLOCK_GAP_PX = 3;
+const EPG_GUIDE_MIN_BLOCK_WIDTH_PX = 14;
+const EPG_GUIDE_BLOCK_GAP_PX = 3;
 
 /** One selected day in DISPLAY time (local midnight to local midnight). */
 export interface EpgGuideDayAxis extends TimelineAxis {

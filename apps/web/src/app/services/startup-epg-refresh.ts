@@ -5,6 +5,9 @@ import {
 } from '@iptvnator/epg/data-access';
 import { EpgSourceSettingsService } from '@iptvnator/services';
 import { createDevLogger } from '@iptvnator/shared/interfaces';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 const debugStartupEpg = createDevLogger('AppComponent');
 
@@ -48,7 +51,7 @@ export async function refreshStartupEpg(
             await fetchCurrentSources(result.staleUrls);
         }
     } catch (error) {
-        console.error('Error checking EPG freshness, fetching all:', error);
+        logger.error('Error checking EPG freshness, fetching all:', error);
         // Fallback: fetch all URLs if freshness check fails
         await fetchCurrentSources(urls);
     }

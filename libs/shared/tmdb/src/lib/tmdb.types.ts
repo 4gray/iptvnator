@@ -47,7 +47,7 @@ export interface TmdbCastMember {
     profile_path?: string | null;
 }
 
-export interface TmdbCrewMember {
+interface TmdbCrewMember {
     id?: number;
     name: string;
     job?: string;
@@ -64,7 +64,7 @@ export interface TmdbCredits {
  * `/tv/{id}/aggregate_credits` groups a person's work across the whole
  * run, so a character lives in `roles[]` rather than on the member.
  */
-export interface TmdbAggregateCastMember {
+interface TmdbAggregateCastMember {
     id?: number;
     name: string;
     order?: number;
@@ -73,16 +73,16 @@ export interface TmdbAggregateCastMember {
     roles?: { character?: string; episode_count?: number }[];
 }
 
-export interface TmdbAggregateCredits {
+interface TmdbAggregateCredits {
     cast?: TmdbAggregateCastMember[];
 }
 
-export interface TmdbGenre {
+interface TmdbGenre {
     id: number;
     name: string;
 }
 
-export interface TmdbVideo {
+interface TmdbVideo {
     key: string;
     site?: string;
     type?: string;
@@ -115,23 +115,23 @@ interface TmdbDetailsBase {
     origin_country?: string[];
 }
 
-export interface TmdbClassificationResponse<T> {
+interface TmdbClassificationResponse<T> {
     results?: T[];
     /** A failed appended endpoint must not discard the other metadata. */
     status_code?: number;
 }
 
-export interface TmdbMovieRelease {
+interface TmdbMovieRelease {
     certification?: string;
     type?: number;
 }
 
-export interface TmdbCountryReleases {
+interface TmdbCountryReleases {
     iso_3166_1?: string;
     release_dates?: TmdbMovieRelease[];
 }
 
-export interface TmdbTvClassification {
+interface TmdbTvClassification {
     iso_3166_1?: string;
     rating?: string;
 }
@@ -184,7 +184,7 @@ export interface TmdbSeasonDetails {
 }
 
 /** One entry of a TV details payload's `seasons[]` summary list */
-export interface TmdbSeasonSummary {
+interface TmdbSeasonSummary {
     season_number?: number;
     episode_count?: number;
     air_date?: string | null;
@@ -211,6 +211,14 @@ export interface TmdbPersonCredit {
     poster_path?: string | null;
     vote_count?: number;
     popularity?: number;
+    genre_ids?: number[];
+}
+
+/** One `/search/multi` row: a title, or a person with a profile image. */
+export interface TmdbMultiSearchResult extends TmdbSearchResult {
+    media_type?: string;
+    profile_path?: string | null;
+    known_for_department?: string;
 }
 
 export interface TmdbPersonDetails {

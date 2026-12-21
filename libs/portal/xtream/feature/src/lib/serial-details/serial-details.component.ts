@@ -1,4 +1,4 @@
-import type { TmdbMatchContext } from '@iptvnator/services';
+import type { TmdbMatchContext } from '@iptvnator/shared/tmdb-runtime';
 import {
     Component,
     computed,
@@ -13,7 +13,9 @@ import { NotificationService } from '@iptvnator/services/notifications';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-    AgeRatingChipComponent,
+    exploreTargetFromMatch,
+    injectExploreMenuEntry,
+    SeriesDetailTagsComponent,
     CastCrewRowComponent,
     DetailActionButtonComponent,
     DetailActionsTemplateDirective,
@@ -23,7 +25,6 @@ import {
     DetailSectionHeaderComponent,
     DetailTagsTemplateDirective,
     EpisodeSkeletonComponent,
-    MetaChipComponent,
     PortalDetailShellComponent,
     SeasonContainerComponent,
     SeasonContainerPlaybackToggleRequest,
@@ -46,6 +47,7 @@ import {
     PortalInlinePlayerComponent,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     TmdbEnrichedCastMember,
     XtreamSerieDetails,
@@ -94,7 +96,7 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        AgeRatingChipComponent,
+        SeriesDetailTagsComponent,
         CastCrewRowComponent,
         DetailActionButtonComponent,
         DetailActionsTemplateDirective,
@@ -104,7 +106,6 @@ import { SerialDetailsDownloadAdapterService } from './serial-details-download-a
         DetailSectionHeaderComponent,
         DetailTagsTemplateDirective,
         EpisodeSkeletonComponent,
-        MetaChipComponent,
         PortalDetailShellComponent,
         PortalInlinePlayerComponent,
         SeasonContainerComponent,
@@ -121,6 +122,7 @@ export class SerialDetailsComponent implements OnDestroy {
 
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(SerialDetailsPlaybackService);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly notifications = inject(NotificationService);
 
     readonly heroPresenter = inject(SerialDetailsHeroPresenter);
@@ -144,6 +146,10 @@ export class SerialDetailsComponent implements OnDestroy {
             tmdbId: item.info.tmdb_id,
         };
     });
+    /** Settings → Labs → Explore: "Explore connections" in the menu. */
+    readonly explore = injectExploreMenuEntry(() =>
+        exploreTargetFromMatch(this.tmdbMatch())
+    );
     readonly selectedContentType = this.xtreamStore.selectedContentType;
     readonly scrollToCast = scrollToCastCrewRow;
     readonly isFavorite = this.xtreamStore.isFavorite;
@@ -388,7 +394,8 @@ export class SerialDetailsComponent implements OnDestroy {
     }
 
     goBack(): void {
-        this.playback.closeInlinePlayer();
+        // With the mini player on, a playing episode moves into the window.
+        if (!this.miniPlayer.enabled()) this.playback.closeInlinePlayer();
         this.navigation.back();
     }
 

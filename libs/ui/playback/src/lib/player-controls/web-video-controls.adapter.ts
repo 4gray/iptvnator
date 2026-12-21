@@ -21,16 +21,17 @@ import { DEFAULT_SUBTITLE_STYLE } from './subtitle-style';
 import type { SeriesPlaybackNavigation } from '../portal-inline-player/series-playback-navigation';
 import {
     applyTrackSelection,
-    applyVideoCurrentTime,
     applyVideoSpeed,
     applyVideoVolume,
-    hasSeekableRange,
+    canSeekVideo,
     isVideoStalled,
     mapVideoStatus,
     normalizeVideoDuration,
     readVideoDuration,
     readVideoIsLive,
+    readVideoPosition,
     readVideoVolume,
+    seekVideoTo,
     toggleVideoPlay,
     type WebVideoMetadataOptions,
     WEB_VIDEO_EVENTS,
@@ -77,7 +78,6 @@ export interface WebVideoPictureSource {
 }
 
 interface WebVideoControlsContext {
-    fitOwner?: Signal<HTMLElement | null>;
     seriesNavigation: Signal<SeriesPlaybackNavigation | null>;
 }
 
@@ -90,7 +90,6 @@ export class WebVideoControlsAdapter implements PlayerController {
     readonly videoFit = new WebVideoFitController();
     private readonly picture = new WebVideoPictureController();
     private readonly pictureSource = signal<WebVideoPictureSource | null>(null);
-    private fitOwner: Signal<HTMLElement | null> | null = null;
     private video: HTMLVideoElement | null = null;
     private opts: WebVideoControlsOptions = {};
     private detachFn: (() => void) | null = null;
@@ -193,10 +192,10 @@ export class WebVideoControlsAdapter implements PlayerController {
             status: mapVideoStatus(video),
             statusMessage: '',
             stalled: isVideoStalled(video),
-            positionSeconds: Math.max(0, video?.currentTime ?? 0),
+            positionSeconds: readVideoPosition(video, this.opts),
             durationSeconds: duration,
             isLive,
-            canSeek: !isLive && (duration ?? 0) > 0 && hasSeekableRange(video),
+            canSeek: canSeekVideo(video, this.opts, isLive, duration),
             volume: readVideoVolume(video),
             audioTracks,
             subtitleTracks,
@@ -224,15 +223,13 @@ export class WebVideoControlsAdapter implements PlayerController {
 
     readonly commands: PlayerControlsCommands = {
         togglePlay: () => toggleVideoPlay(this.video),
-        seekTo: (seconds) =>
-            applyVideoCurrentTime(this.video, seconds, () =>
-                readVideoDuration(this.video, this.opts)
-            ),
+        seekTo: (seconds) => seekVideoTo(this.video, this.opts, seconds),
         seekBy: (delta) =>
-            applyVideoCurrentTime(
+            seekVideoTo(
                 this.video,
-                (this.video?.currentTime ?? 0) + delta,
-                () => readVideoDuration(this.video, this.opts)
+                this.opts,
+                (this.video ? readVideoPosition(this.video, this.opts) : 0) +
+                    delta
             ),
         setVolume: (value) => applyVideoVolume(this.video, value),
         setAudioTrack: (id) =>
@@ -265,10 +262,7 @@ export class WebVideoControlsAdapter implements PlayerController {
                 this.refresh()
             ),
         setPlaybackSpeed: (speed) => applyVideoSpeed(this.video, speed),
-        setVideoFit: (mode) => {
-            this.videoFit.setOwner(this.fitOwner?.() ?? null);
-            this.videoFit.select(mode);
-        },
+        setVideoFit: (mode) => this.videoFit.select(mode),
         setAspectRatio: () => undefined,
         toggleRecording: () => undefined,
         togglePictureInPicture: () => this.pictureInPicture.toggle(),
@@ -285,7 +279,6 @@ export class WebVideoControlsAdapter implements PlayerController {
         this.detach();
         const generation = this.bindingGeneration;
         this.video = video;
-        this.videoFit.setOwner(this.fitOwner?.() ?? null);
         this.videoFit.attach(video);
         this.picture.attach(
             video,
@@ -317,7 +310,6 @@ export class WebVideoControlsAdapter implements PlayerController {
      * corrected duration, or live/VOD classification).
      */
     refresh(): void {
-        this.videoFit.setOwner(this.fitOwner?.() ?? null);
         this.tick.update((value) => value + 1);
     }
 
@@ -353,6 +345,5 @@ export class WebVideoControlsAdapter implements PlayerController {
     /** Pushes reactive context (series navigation) used for capability gating. */
     setContext(context: WebVideoControlsContext): void {
         this.seriesNavigationSource.set(context.seriesNavigation);
-        this.fitOwner = context.fitOwner ?? null;
     }
 }

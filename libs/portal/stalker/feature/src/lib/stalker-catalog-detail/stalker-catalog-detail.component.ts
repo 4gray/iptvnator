@@ -53,6 +53,10 @@ import { StalkerCatalogVodPosition } from './stalker-catalog-vod-position';
 import { startStalkerVodDownload } from './stalker-vod-download';
 import { createStalkerVodWatchedToggle } from '../stalker-vod-watched-toggle';
 import {
+    reopenStalkerItemFromMiniPlayer,
+    resumeStalkerVodFromMiniPlayer,
+} from '../stalker-vod-mini-player-resume';
+import {
     createStalkerVodDetailActions,
     beginTrackedExternalLaunch,
 } from '../stalker-vod-detail-actions';
@@ -222,6 +226,13 @@ export class StalkerCatalogDetailComponent implements OnDestroy {
             },
         });
         this.vodPosition.connect();
+        reopenStalkerItemFromMiniPlayer(this.selectedItem);
+        resumeStalkerVodFromMiniPlayer({
+            item: this.vodDetailsItem,
+            positionLoaded: this.positionLoaded,
+            positionSeconds: this.selectedVodPlaybackPosition,
+            play: (item, position) => this.onVodPlay(item, position),
+        });
 
         effect(() => {
             const ownerKey = this.playbackOwnerKey();

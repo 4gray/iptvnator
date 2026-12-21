@@ -11,6 +11,9 @@ import {
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { normalizeLookupChannelIds } from './epg-lookup-normalization.util';
 import type { EpgLookupContext } from './epg-lookup-context';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('EPG');
 
 /**
  * How ONE scope is asked: the per-channel cache in front of the request, the
@@ -157,7 +160,7 @@ export class EpgScopedBatchLookup {
                         return resultMap;
                     }),
                     catchError((err) => {
-                        console.error(
+                        logger.error(
                             'EPG global fallback current programs error:',
                             err
                         );
@@ -166,7 +169,7 @@ export class EpgScopedBatchLookup {
                 );
             }),
             catchError((err) => {
-                console.error('EPG scoped batch current programs error:', err);
+                logger.error('EPG scoped batch current programs error:', err);
                 return of(this.nullProgramMap(channelIds));
             })
         );

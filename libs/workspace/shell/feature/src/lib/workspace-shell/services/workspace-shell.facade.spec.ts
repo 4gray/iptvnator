@@ -37,6 +37,8 @@ import { WorkspaceKeyboardShortcutsService } from '../../workspace-keyboard-shor
 import { WorkspacePlayerCommandsContributor } from '../../workspace-player-commands';
 import { XTREAM_LOCAL_LOAD_OVERLAY_DELAY_MS } from './helpers/workspace-shell-constants';
 import { WorkspaceShellFacade } from './workspace-shell.facade';
+import { WorkspaceShellCatalogSyncService } from './workspace-shell-catalog-sync.service';
+import { WorkspaceShellStalkerCatalogSyncService } from './workspace-shell-stalker-catalog-sync.service';
 import { WorkspaceShellXtreamImportService } from './workspace-shell-xtream-import.service';
 import { WorkspaceShellCommandPaletteService } from './workspace-shell-command-palette.service';
 import { WorkspaceShellHeaderService } from './workspace-shell-header.service';
@@ -49,13 +51,16 @@ class MockXtreamStore {
     readonly searchTerm = signal('');
     readonly categorySearchTerm = signal('');
     readonly isImporting = signal(false);
+    readonly isAwaitingRestoreImport = signal(false);
     readonly isCancellingImport = signal(false);
     readonly contentInitBlockReason = signal(null);
+    readonly isSourceSignalBlocked = signal(false);
     readonly activeImportSessionId = signal<string | null>(null);
+    readonly contentLoadStateByType = signal<Record<string, string>>({});
+    readonly currentPlaylist = signal<unknown>(null);
+    readonly playlistId = signal<string | null>('pl-1');
     readonly currentImportPhase = signal<string | null>(null);
-    readonly activeImportContentType = signal<'live' | 'vod' | 'series' | null>(
-        null
-    );
+    readonly activeImportContentType = signal<string | null>(null);
     readonly activeImportCurrentCount = signal(0);
     readonly activeImportTotalCount = signal(0);
     readonly getImportCount = signal(0);
@@ -70,9 +75,7 @@ class MockXtreamStore {
     readonly serialStreams = signal<unknown[]>([{ id: 3 }]);
 
     setSearchTerm = jest.fn((term: string) => this.searchTerm.set(term));
-    setCategorySearchTerm = jest.fn((term: string) =>
-        this.categorySearchTerm.set(term)
-    );
+    setCategorySearchTerm = jest.fn(this.categorySearchTerm.set);
     clearRecentItems = jest.fn();
 }
 
@@ -93,17 +96,10 @@ function createParseUrl(url: string): { queryParams: Record<string, unknown> } {
 
     parsed.searchParams.forEach((value, key) => {
         const currentValue = queryParams[key];
-        if (currentValue === undefined) {
-            queryParams[key] = value;
-            return;
-        }
-
-        if (Array.isArray(currentValue)) {
-            currentValue.push(value);
-            return;
-        }
-
-        queryParams[key] = [currentValue, value];
+        queryParams[key] =
+            currentValue === undefined
+                ? value
+                : [...[currentValue].flat(), value];
     });
 
     return { queryParams };
@@ -273,6 +269,8 @@ describe('WorkspaceShellFacade', () => {
                 WorkspaceShellSearchService,
                 WorkspaceShellHeaderService,
                 WorkspaceShellXtreamImportService,
+                WorkspaceShellCatalogSyncService,
+                WorkspaceShellStalkerCatalogSyncService,
                 WorkspaceShellCommandPaletteService,
                 {
                     provide: WorkspaceKeyboardShortcutsService,
@@ -282,10 +280,7 @@ describe('WorkspaceShellFacade', () => {
                     provide: WorkspaceShellContextDrawerService,
                     useValue: contextDrawer,
                 },
-                {
-                    provide: Router,
-                    useValue: router,
-                },
+                { provide: Router, useValue: router },
                 {
                     provide: Store,
                     useValue: {
@@ -515,6 +510,7 @@ describe('WorkspaceShellFacade', () => {
     });
 
     it('shows the Xtream overlay during refresh preparation for the active playlist', () => {
+        expect(facade.showContextPanel()).toBe(true);
         refreshPreparationSignal.set({
             playlistId: 'pl-1',
             operationId: 'xtream-refresh-op',
@@ -522,6 +518,9 @@ describe('WorkspaceShellFacade', () => {
         });
 
         expect(facade.showXtreamImportOverlay()).toBe(true);
+        // Its categories are being deleted: the column stays, frozen.
+        expect(facade.showContextPanel()).toBe(true);
+        expect(facade.isContextPanelFrozen()).toBe(true);
     });
 
     it('keeps a slow cache-only Xtream import session blocking and cancellable', () => {
@@ -1070,6 +1069,18 @@ describe('WorkspaceShellFacade', () => {
         expect(facade.showContextPanel()).toBe(true);
         facade.currentUrl.set('/workspace/xtreams/synthetic-portal/vod');
         expect(facade.headerShortcut()).toBeNull();
+    });
+
+    it('hides the category column while a failing Xtream source shows its signal screen', () => {
+        const xtreamStore = TestBed.inject(
+            XtreamStore
+        ) as unknown as MockXtreamStore;
+        facade.currentUrl.set('/workspace/xtreams/synthetic-portal/live/1');
+        expect(facade.showContextPanel()).toBe(true);
+        xtreamStore.isSourceSignalBlocked.set(true);
+        expect(facade.showContextPanel()).toBe(false);
+        expect(facade.hasContextPanelContent()).toBe(false);
+        expect(facade.headerSidebarToggle()).toBeNull();
     });
 
     it('disables the programme guide command while the header action reports disabled', async () => {

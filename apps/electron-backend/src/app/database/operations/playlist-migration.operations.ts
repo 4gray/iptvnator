@@ -7,7 +7,7 @@ import {
     writePlaylistRow,
 } from './playlist-payload.operations';
 
-export const PLAYLIST_MIGRATION_KEY = 'm3u-playlists-indexeddb-to-sqlite-v1';
+const PLAYLIST_MIGRATION_KEY = 'm3u-playlists-indexeddb-to-sqlite-v1';
 export const LEGACY_PROFILE_MIGRATION_KEY =
     'playlists-electron-backend-profile-v1';
 

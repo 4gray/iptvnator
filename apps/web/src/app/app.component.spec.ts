@@ -8,6 +8,8 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { Router } from '@angular/router';
 import { Actions } from '@ngrx/effects';
+import { patchState } from '@ngrx/signals';
+import { unprotected } from '@ngrx/signals/testing';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
 import {
     DefaultLangChangeEvent,
@@ -46,9 +48,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import { AppComponent } from './app.component';
-import { AppDateLocaleService } from './app-date-locales';
-import { ElectronServiceStub } from './services/electron.service.stub';
-import { SettingsService } from './services/settings.service';
+import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { ElectronServiceStub } from '@iptvnator/workspace/runtime/data-access/testing';
+import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 
 /** Writable double for the bridge's read-only capability getters. */
@@ -229,6 +231,42 @@ describe('AppComponent', () => {
 
     it('should create the component', () => {
         expect(component).toBeTruthy();
+    });
+
+    it('reserves space only for visible custom window controls', () => {
+        const settings = unprotected(TestBed.inject(SettingsStore));
+        const hasSpace = () =>
+            document.body.classList.contains('frameless-platform');
+        const controls = () =>
+            fixture.nativeElement.querySelector('app-window-controls');
+
+        fixture.detectChanges();
+        expect(controls()).toBeNull();
+        fixture.destroy();
+
+        Object.assign(runtimeCapabilities, { usesCustomWindowControls: true });
+        patchState(settings, { initialReadComplete: false });
+        fixture = TestBed.createComponent(AppComponent);
+        try {
+            fixture.detectChanges();
+            expect(controls()).not.toBeNull();
+            expect(hasSpace()).toBe(false);
+
+            patchState(settings, { initialReadComplete: true });
+            expect(hasSpace()).toBe(true);
+
+            patchState(settings, { hideWindowControls: true });
+            expect(hasSpace()).toBe(false);
+            fixture.detectChanges();
+            expect(controls()).toBeNull();
+
+            patchState(settings, { hideWindowControls: false });
+            expect(hasSpace()).toBe(true);
+            fixture.detectChanges();
+            expect(controls()).not.toBeNull();
+        } finally {
+            document.body.classList.remove('frameless-platform');
+        }
     });
 
     it.each([true, false])(

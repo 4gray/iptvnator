@@ -13,7 +13,7 @@ import {
  * (details popover, in-player popover, playback error screen).
  */
 
-export type VodSourceTagTone = 'neutral' | 'ok' | 'warn' | 'bad';
+type VodSourceTagTone = 'neutral' | 'ok' | 'warn' | 'bad';
 
 export interface VodSourceRowTag {
     /** Stable identity for `@for` tracking; also the tag's semantic slot. */
@@ -39,7 +39,7 @@ const PORTAL_TYPE_LABELS: Record<VodSourcePortalType, string> = {
     m3u: 'M3U',
 };
 
-export const VOD_SOURCE_TAG_KEYS = {
+const VOD_SOURCE_TAG_KEYS = {
     probeOk: 'PORTALS.MULTI_SOURCE.PROBE_OK',
     probeFail: 'PORTALS.MULTI_SOURCE.PROBE_FAIL',
     probeChecking: 'PORTALS.MULTI_SOURCE.PROBE_CHECKING',
@@ -50,7 +50,7 @@ export const VOD_SOURCE_TAG_KEYS = {
  * `400` becomes `0.4s`. Returns `undefined` for anything that is not a usable
  * measurement, so the caller renders no latency rather than `NaNs`.
  */
-export function formatProbeLatency(latencyMs?: number): string | undefined {
+function formatProbeLatency(latencyMs?: number): string | undefined {
     if (
         typeof latencyMs !== 'number' ||
         !Number.isFinite(latencyMs) ||

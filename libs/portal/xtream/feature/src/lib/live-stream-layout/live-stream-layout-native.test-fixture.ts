@@ -19,8 +19,6 @@ import {
     EpgArchiveCopyService,
     EpgArchiveDownloadService,
     EpgGuideComponent,
-    EpgListViewComponent,
-    EpgTimelineComponent,
 } from '@iptvnator/ui/epg';
 import { WebPlayerViewComponent } from '@iptvnator/ui/playback';
 import { GridListComponent } from '@iptvnator/portal/shared/ui';
@@ -40,12 +38,23 @@ import { PortalChannelsListComponent } from '../portal-channels-list/portal-chan
 import { LiveStreamLayoutComponent } from './live-stream-layout.component';
 import {
     playlist,
+    EPG_PANEL_STUB,
     sampleChannel,
     StubEpgTimelineComponent,
     StubGridListComponent,
     StubPortalChannelsListComponent,
     StubWebPlayerViewComponent,
 } from './live-stream-layout-stubs.spec-data';
+
+function createXtreamUrlServiceStub() {
+    return {
+        constructAutoLiveTsUrl: jest.fn(() => undefined),
+        resolveCatchupUrl: jest.fn(
+            async () => 'https://example.com/timeshift.ts'
+        ),
+        getCatchupPlaybackExtras: jest.fn(() => ({})),
+    };
+}
 
 export function setupLiveStreamLayoutNativeFixture() {
     let previousElectron: Window['electron'];
@@ -228,12 +237,7 @@ export function setupLiveStreamLayoutNativeFixture() {
                 },
                 {
                     provide: XtreamUrlService,
-                    useValue: {
-                        constructAutoLiveTsUrl: jest.fn(() => undefined),
-                        resolveCatchupUrl: jest.fn(
-                            async () => 'https://example.com/timeshift.ts'
-                        ),
-                    },
+                    useValue: createXtreamUrlServiceStub(),
                 },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 { provide: DatabaseService, useValue: databaseService },
@@ -267,8 +271,6 @@ export function setupLiveStreamLayoutNativeFixture() {
                 remove: {
                     imports: [
                         EpgGuideComponent,
-                        EpgListViewComponent,
-                        EpgTimelineComponent,
                         GridListComponent,
                         PortalChannelsListComponent,
                         TranslatePipe,
@@ -289,6 +291,7 @@ export function setupLiveStreamLayoutNativeFixture() {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
     });
 

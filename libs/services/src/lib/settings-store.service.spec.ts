@@ -61,6 +61,29 @@ describe('SettingsStore dashboard rail settings', () => {
 
     afterEach(() => injector.destroy());
 
+    it('carries the old Stalker catalog switch over to its lab', async () => {
+        storedSettings = { stalkerLocalCatalog: true };
+        const store = injector.get(SettingsStore);
+        expect(store.stalkerCatalogLab()).toBe(false);
+
+        await store.loadSettings();
+
+        expect(store.stalkerCatalogLab()).toBe(true);
+        expect(store.resolvedLabs().stalkerCatalog).toBe(true);
+    });
+
+    it('keeps the Stalker catalog lab off once it was switched off there', async () => {
+        storedSettings = {
+            stalkerLocalCatalog: true,
+            labs: { stalkerCatalog: false },
+        } as never;
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.stalkerCatalogLab()).toBe(false);
+    });
+
     it('reflects a committed TMDB transfer without writing settings again', async () => {
         storedSettings = {
             tmdb: { enabled: true, apiKey: 'synthetic-old-key' },
@@ -581,6 +604,20 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
+    it('keeps the buttons hidden through startup when the user hid them', async () => {
+        const pending = new Subject<Partial<Settings>>();
+        storage.get.mockReturnValue(pending);
+        const store = injector.get(SettingsStore);
+
+        expect(store.showWindowControls()).toBe(false);
+        pending.next({ hideWindowControls: true });
+        await store.loadSettings();
+        expect(store.showWindowControls()).toBe(false);
+
+        await store.updateSettings({ hideWindowControls: false });
+        expect(store.showWindowControls()).toBe(true);
+    });
+
     it('shares the pending initial settings load across startup waiters', async () => {
         const pendingSettings = new Subject<Partial<Settings> | null>();
         storage.get.mockReturnValue(pendingSettings.asObservable());
@@ -624,6 +661,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
             failingSettings.error(new Error('storage unavailable'));
             await initialLoad;
+            expect(store.showWindowControls()).toBe(true);
             await store.loadSettings();
 
             expect(storage.get).toHaveBeenCalledTimes(2);
@@ -638,6 +676,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
         await store.loadSettings();
 
+        expect(store.showWindowControls()).toBe(true);
         expect(store.getSettings().streamFormat).toBe('auto');
         expect(store.getSettings().dashboardRails).toEqual(
             expectedDashboardRails()

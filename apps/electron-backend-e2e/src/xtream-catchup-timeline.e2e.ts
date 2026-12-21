@@ -89,10 +89,7 @@ test('@epg @xtream @electron draws the catch-up programme on the seek bar', asyn
         ) {
             await guide.getByRole('button', { name: 'Previous day' }).click();
         }
-        const earlier = guide.getByRole('button', {
-            name: PAST_PROGRAM,
-            exact: true,
-        });
+        const earlier = guide.getByRole('button', { name: PAST_PROGRAM });
         // The guide can open on "now", with earlier blocks behind the sticky
         // channel column. Use its keyboard shortcut to open programme details.
         await earlier.press('i');

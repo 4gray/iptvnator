@@ -1,6 +1,8 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import {
     SecondStreamCatalogService,
@@ -79,21 +81,21 @@ describe('SecondStreamComponent', () => {
     let component: SecondStreamComponent;
     let fixture: ComponentFixture<SecondStreamComponent>;
     let first: EmbeddedMpvPlayerComponent;
-    let volume: jest.Mock;
+    let volume: Mock;
     let opened: Subject<void>;
     let afterClosed: Subject<SecondStreamSelection | undefined>;
-    const dialogClose = jest.fn();
-    const openDialog = jest.fn();
-    const savePlaybackPosition = jest.fn();
-    const recordPlayback = jest.fn();
+    const dialogClose = vi.fn();
+    const openDialog = vi.fn();
+    const savePlaybackPosition = vi.fn();
+    const recordPlayback = vi.fn();
     const activity = {
-        active: jest.fn(() => false),
-        begin: jest.fn().mockResolvedValue(undefined),
-        checkpoint: jest.fn().mockResolvedValue(undefined),
+        active: vi.fn(() => false),
+        begin: vi.fn().mockResolvedValue(undefined),
+        checkpoint: vi.fn().mockResolvedValue(undefined),
     };
     const blocked = signal<readonly string[]>([]);
     const lockedCategory = signal<number | null>(null);
-    const rebindLiveCategory = jest.fn();
+    const rebindLiveCategory = vi.fn();
     const originalElectron = Object.getOwnPropertyDescriptor(
         window,
         'electron'
@@ -139,7 +141,7 @@ describe('SecondStreamComponent', () => {
     }
 
     beforeEach(() => {
-        volume = jest.fn().mockResolvedValue(null);
+        volume = vi.fn().mockResolvedValue(null);
         opened = new Subject();
         afterClosed = new Subject();
         companionPlayers.set([]);
@@ -199,9 +201,6 @@ describe('SecondStreamComponent', () => {
                 SecondStreamComponent,
                 EmbeddedMpvPlayerComponent,
             ],
-        });
-        TestBed.overrideComponent(SecondStreamComponent, {
-            set: { template: '' },
         });
         TestBed.overrideComponent(EmbeddedMpvPlayerComponent, {
             set: { template: '' },
@@ -268,6 +267,17 @@ describe('SecondStreamComponent', () => {
             playing: status === 'playing',
         });
     }
+
+    it('forwards the primary caption preference to a new companion', async () => {
+        vi.spyOn(first, 'showCaptions').mockReturnValue(false);
+        await choose(2);
+        fixture.detectChanges();
+
+        const companion = fixture.debugElement.query(
+            By.directive(EmbeddedMpvPlayerComponent)
+        ).componentInstance as EmbeddedMpvPlayerComponent;
+        expect(companion.showCaptions()).toBe(false);
+    });
 
     it('keeps number shortcuts on the grid stage after a pointer selects a control', () => {
         component.setLayout('grid');
@@ -498,13 +508,13 @@ describe('SecondStreamComponent', () => {
 
     it('reclamps the floating window on viewport changes and removes listeners on destroy', () => {
         const stage = document.createElement('section');
-        const measure = jest.spyOn(component.placement, 'measure');
+        const measure = vi.spyOn(component.placement, 'measure');
         const resizeObserver = Object.getOwnPropertyDescriptor(
             globalThis,
             'ResizeObserver'
         );
-        const observe = jest.fn();
-        const disconnect = jest.fn();
+        const observe = vi.fn();
+        const disconnect = vi.fn();
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             value: class {
@@ -549,7 +559,7 @@ describe('SecondStreamComponent', () => {
         expect(
             component.openStreams().map((stream) => stream.playback)
         ).toEqual([companion, playback]);
-        const pause = jest
+        const pause = vi
             .spyOn(first.controller, 'togglePaused')
             .mockResolvedValue(undefined);
         component.pauseSmall();
@@ -1159,7 +1169,7 @@ describe('SecondStreamComponent', () => {
         TestBed.tick();
         expect(component.audibleVolume()).toBe(0);
         Object.defineProperty(second, 'retryEnabled', { value: signal(false) });
-        const retry = jest.spyOn(second.controller, 'retry');
+        const retry = vi.spyOn(second.controller, 'retry');
         second.retry();
         expect(retry).not.toHaveBeenCalled();
         expect(volume.mock.calls).toEqual([

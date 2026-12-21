@@ -7,9 +7,9 @@ import type {
     TmdbCacheEntry,
     TmdbCacheMediaType,
 } from '@iptvnator/shared/interfaces';
-import { handleWorkerRequest } from './worker-events.utils';
+import { handleBridgeWorkerRequest } from './worker-events.utils';
 
-handleWorkerRequest(
+handleBridgeWorkerRequest(
     'DB_GET_TMDB_METADATA',
     (mediaType: TmdbCacheMediaType, lookupKey: string, language: string) => ({
         mediaType,
@@ -18,12 +18,14 @@ handleWorkerRequest(
     })
 );
 
-handleWorkerRequest('DB_SET_TMDB_METADATA', (entry: TmdbCacheEntry) => ({
+handleBridgeWorkerRequest('DB_SET_TMDB_METADATA', (entry: TmdbCacheEntry) => ({
     entry,
 }));
 
-handleWorkerRequest('DB_GET_TMDB_CACHE_STATS', () => ({}));
+handleBridgeWorkerRequest('DB_GET_TMDB_CACHE_STATS', () => ({}));
 
-handleWorkerRequest('DB_CLEAR_TMDB_METADATA', () => ({}));
+handleBridgeWorkerRequest('DB_CLEAR_TMDB_METADATA', () => ({}));
 
-handleWorkerRequest('DB_MATCH_TITLES', (titles: string[]) => ({ titles }));
+handleBridgeWorkerRequest('DB_MATCH_TITLES', (titles: string[]) => ({
+    titles,
+}));

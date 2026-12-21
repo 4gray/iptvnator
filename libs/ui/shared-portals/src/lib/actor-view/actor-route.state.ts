@@ -1,15 +1,22 @@
-import { computed, effect, inject, signal } from '@angular/core';
+import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import {
     ActorFilmographyCredit,
     ActorProfile,
     TmdbEnrichmentService,
+    TmdbRuntimeService,
+    filmographyCreditNames,
+    filmographyTitleLanguages,
     mapPersonFilmography,
     mapPersonProfile,
-} from '@iptvnator/services';
+    withTranslatedTitles,
+} from '@iptvnator/shared/tmdb-runtime';
 import { WorkspaceBackNavigationService } from '@iptvnator/portal/shared/data-access';
-import { workspacePortalCommands } from '@iptvnator/portal/shared/util';
+import {
+    createLatestRequestGuard,
+    workspacePortalCommands,
+} from '@iptvnator/portal/shared/util';
 import {
     createTitleScopeState,
     type PortalTitleMatch,
@@ -24,6 +31,12 @@ export interface ActorRouteStateDeps {
     portalMatchFor?: (
         credit: ActorFilmographyCredit
     ) => PortalTitleMatch | null;
+    /**
+     * Titles of the current portal's catalog, sampled to pick the extra
+     * languages the filmography is fetched in. Leave it out when the
+     * catalog is not loaded on the page.
+     */
+    catalogTitles?: () => readonly string[];
 }
 
 /**
@@ -35,6 +48,7 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
     const route = inject(ActivatedRoute);
     const backNavigation = inject(WorkspaceBackNavigationService);
     const tmdbEnrichment = inject(TmdbEnrichmentService);
+    const tmdbRuntime = inject(TmdbRuntimeService);
 
     const routeParams = toSignal(route.params, {
         initialValue: route.snapshot.params,
@@ -52,27 +66,67 @@ export function createActorRouteState(deps: ActorRouteStateDeps) {
         // Guard against actor→actor navigation: a slow match for the
         // previous person must not overwrite the current one's results
         subject: personId,
-        namesOf: (credit) => [credit.title],
+        // A provider names files in its own language: the app-language
+        // title, the original and the extra-language titles all count
+        namesOf: filmographyCreditNames,
         portalMatchFor: deps.portalMatchFor,
     });
 
-    const loadPerson = async (id: number): Promise<void> => {
-        isLoading.set(true);
+    // Extra TMDB languages for the catalog's titles. A catalog that loads
+    // after the page re-runs the load only when the languages change.
+    const extraLanguages = computed(
+        () =>
+            filmographyTitleLanguages(
+                tmdbRuntime.language(),
+                deps.catalogTitles?.() ?? []
+            ),
+        { equal: (a, b) => a.join() === b.join() }
+    );
+    const loadRequest = createLatestRequestGuard();
+    let loadedId: number | null = null;
+
+    const loadPerson = async (
+        id: number,
+        languages: readonly string[]
+    ): Promise<void> => {
+        const token = loadRequest.start();
+        // Same person, new languages: keep the list on screen meanwhile
+        if (id !== loadedId) isLoading.set(true);
         titleScope.resetMatches();
-        const person = await tmdbEnrichment.getPersonDetails(id);
-        if (id !== personId()) {
+        // In parallel, each cached per language: the extra languages cost
+        // one more TMDB request per person the first time only
+        const [person, ...translations] = await Promise.all([
+            tmdbEnrichment.getPersonDetails(id),
+            ...languages.map((language) =>
+                tmdbEnrichment.getPersonDetails(id, language)
+            ),
+        ]);
+        // Only the newest load may write: an older one for the same person
+        // lacks the languages a later catalog asked for
+        if (!loadRequest.isLatest(token) || id !== personId()) {
             return;
         }
+        loadedId = id;
         profile.set(person ? mapPersonProfile(person) : null);
-        filmography.set(person ? mapPersonFilmography(person) : []);
+        filmography.set(
+            person
+                ? withTranslatedTitles(
+                      mapPersonFilmography(person),
+                      translations
+                  )
+                : []
+        );
         isLoading.set(false);
         titleScope.titlesLoaded();
     };
 
     effect(() => {
         const id = personId();
+        // The app language picks the main request: a change reloads too
+        tmdbRuntime.language();
+        const languages = extraLanguages();
         if (Number.isInteger(id) && id > 0) {
-            void loadPerson(id);
+            untracked(() => void loadPerson(id, languages));
         }
     });
 

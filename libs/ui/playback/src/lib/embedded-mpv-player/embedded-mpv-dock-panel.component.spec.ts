@@ -95,7 +95,7 @@ describe('EmbeddedMpvDockPanelComponent', () => {
     });
 
     it('claims arrow keys so document-level shortcuts never see them', () => {
-        const documentKeydown = jest.fn();
+        const documentKeydown = vi.fn<(event: KeyboardEvent) => void>();
         document.addEventListener('keydown', documentKeydown);
 
         const horizontal = dispatchPanelKey('ArrowRight');
@@ -106,9 +106,7 @@ describe('EmbeddedMpvDockPanelComponent', () => {
         expect(vertical.defaultPrevented).toBe(true);
         expect(escape.defaultPrevented).toBe(false);
 
-        const seenKeys = documentKeydown.mock.calls.map(
-            ([event]: [KeyboardEvent]) => event.key
-        );
+        const seenKeys = documentKeydown.mock.calls.map(([event]) => event.key);
         expect(seenKeys).toEqual(['Escape']);
 
         document.removeEventListener('keydown', documentKeydown);
@@ -119,7 +117,7 @@ describe('EmbeddedMpvDockPanelComponent', () => {
         // togglePaused(); preventing the keydown default would suppress the
         // chip button's native activation. The panel must stop Space/Enter
         // from reaching the document without cancelling their default action.
-        const documentKeydown = jest.fn();
+        const documentKeydown = vi.fn<(event: KeyboardEvent) => void>();
         document.addEventListener('keydown', documentKeydown);
 
         const space = dispatchPanelKey(' ');
@@ -160,8 +158,8 @@ describe('EmbeddedMpvDockPanelComponent', () => {
     });
 
     it('emits chipSelected and closed', () => {
-        const selected = jest.fn();
-        const closed = jest.fn();
+        const selected = vi.fn();
+        const closed = vi.fn();
         fixture.componentInstance.chipSelected.subscribe(selected);
         fixture.componentInstance.closed.subscribe(closed);
 

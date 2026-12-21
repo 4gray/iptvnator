@@ -37,7 +37,7 @@ export function setHostConnectivityGuardEnabled(value: boolean): void {
 }
 
 /** The guard both portal IPC handlers share. */
-export function getHostConnectivityGuard(): HostConnectivityGuard {
+function getHostConnectivityGuard(): HostConnectivityGuard {
     if (!sharedGuard) {
         sharedGuard = new HostConnectivityGuard({
             onOpen: (endpoint) =>

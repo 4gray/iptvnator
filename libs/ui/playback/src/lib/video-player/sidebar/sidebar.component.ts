@@ -19,6 +19,8 @@ export class SidebarComponent {
     readonly channels = input<Channel[]>([]);
     readonly channelsLoading = input(false);
     readonly activeView = input<string>('all');
+    /** See `ChannelListContainerComponent.pageHeading`. */
+    readonly pageHeading = input(true);
     readonly sidebarWidth = input<number | null>(null);
     readonly sidebarWidthRequested = output<number>();
     readonly sidebarWidthRequestEnded = output<number>();

@@ -14,9 +14,7 @@ import {
     MatDialogModule,
     MatDialogRef,
 } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NotificationService } from '@iptvnator/services/notifications';
 import {
@@ -25,7 +23,7 @@ import {
 } from '@iptvnator/epg/data-access';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { catchError, debounceTime, defer, of, Subject, switchMap } from 'rxjs';
-import { provideFormFieldDefaults } from '../../form-field-defaults/form-field-defaults';
+import { FieldComponent, FieldControlDirective } from '../../form-field';
 import { DialogShellComponent } from '@iptvnator/ui/dialog';
 import {
     DialogFooterDirective,
@@ -50,7 +48,6 @@ const SEARCH_MIN_CHARS = 2;
 
 @Component({
     selector: 'app-epg-mapping-dialog',
-    providers: [provideFormFieldDefaults()],
     templateUrl: './epg-mapping-dialog.component.html',
     styleUrl: './epg-mapping-dialog.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,12 +56,12 @@ const SEARCH_MIN_CHARS = 2;
         DialogFooterDirective,
         DialogFooterStartDirective,
         DialogShellComponent,
+        FieldComponent,
+        FieldControlDirective,
         FormsModule,
         MatButtonModule,
         MatDialogModule,
-        MatFormFieldModule,
         MatIconModule,
-        MatInputModule,
         MatProgressSpinnerModule,
         TranslatePipe,
     ],

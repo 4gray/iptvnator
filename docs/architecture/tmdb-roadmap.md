@@ -204,7 +204,7 @@ live in `libs/shared/tmdb/src/lib/tmdb-metadata-client.ts` and
 `libs/shared/tmdb/src/lib/tmdb-id-resolver.ts`, shared by Angular and TV. The
 following sketch preserves the original defect and proposed design rationale.
 
-**The bug**, in `libs/services/src/lib/tmdb/tmdb-enrichment.service.ts` `enrich()`:
+**The bug**, in `libs/shared/tmdb-runtime/src/lib/tmdb-enrichment.service.ts` `enrich()`:
 
 ```ts
 const tmdbId = parseProviderTmdbId(query.tmdbId) ?? (await this.resolveIdBySearch(...));
@@ -216,7 +216,7 @@ A garbage-but-integer provider id short-circuits the search entirely. `getDetail
 
 **Files:**
 
-- New `libs/services/src/lib/tmdb/tmdb-id-resolver.ts` — `resolveTmdbId(mediaType, query, {api, cache, runtime}) → number | null`. Extraction is needed regardless: `tmdb-enrichment.service.ts` is **290 lines, at the ceiling**, and idea #8 needs the same extraction.
+- New `libs/shared/tmdb-runtime/src/lib/tmdb-id-resolver.ts` — `resolveTmdbId(mediaType, query, {api, cache, runtime}) → number | null`. Extraction is needed regardless: `tmdb-enrichment.service.ts` is **290 lines, at the ceiling**, and idea #8 needs the same extraction.
 - `tmdb-enrichment.service.ts` — inject the resolver; `enrich()` becomes try-details-then-fall-back-to-search.
 - `tmdb-matcher.ts` (166 lines, room) — reuse `normalizeTitle` + `buildSearchTitleVariants` for the sanity check; add a `badProviderId:{id}` negative-cache key builder.
 
@@ -270,7 +270,7 @@ Zero i18n keys. Zero UI change.
 
 ### #3 — Extras shelf
 
-**Prerequisite split.** `libs/services/src/lib/tmdb/tmdb-merge.ts` is **302 lines** — over the 300 target. Extract into `libs/services/src/lib/tmdb/tmdb-videos.ts`:
+**Prerequisite split.** `libs/shared/tmdb-runtime/src/lib/tmdb-merge.ts` is **302 lines** — over the 300 target. Extract into `libs/shared/tmdb-runtime/src/lib/tmdb-videos.ts`:
 
 - `pickTrailerKey` — **unchanged**, so nothing downstream breaks
 - `groupVideosByType(details, {limit: 6})` → `{key, type, name, language}[]`, filtered to `site === 'YouTube'`, deduped by key, **official-preferred rather than official-only** (plenty of genuine studio featurettes carry `official: false`; a hard filter empties the shelf on most catalog titles), excluding the key already used as the trailer

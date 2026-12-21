@@ -1,0 +1,56 @@
+<div class="live-channel-card__row">
+    <div
+        class="live-channel-card__logo"
+        [class.live-channel-card__logo--fallback]="!showLogo()"
+    >
+        @if (showLogo()) {
+            <!-- The name sits beside the logo, so it adds nothing to say. -->
+            <img
+                [src]="logoUrl()"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                (error)="onLogoError()"
+            />
+        } @else {
+            <mat-icon aria-hidden="true">{{ fallbackIcon() }}</mat-icon>
+        }
+    </div>
+    <div class="live-channel-card__meta">
+        <span class="live-channel-card__name">{{ name() }}</span>
+        <span class="live-channel-card__now">
+            @if (nowTitle()) {
+                {{ nowTitle() }}
+            } @else if (nowPending()) {
+                <span
+                    class="live-channel-card__now-placeholder"
+                    aria-hidden="true"
+                    data-test-id="rail-now-placeholder"
+                ></span>
+            } @else if (subtitle()) {
+                {{ subtitle() }}
+            }
+        </span>
+    </div>
+    @if (note()) {
+        <span class="live-channel-card__note">{{ note() }}</span>
+    }
+</div>
+@if (showProgress()) {
+    <div class="live-channel-card__progress-row">
+        <span class="live-channel-card__live-chip">{{
+            'EMBEDDED_MPV.PLAYER.LIVE_BADGE' | translate
+        }}</span>
+        <span
+            class="live-channel-card__progress"
+            [class.live-channel-card__progress--idle]="
+                progress() === null || progress() === undefined
+            "
+        >
+            <i [style.--live-progress]="progress() ?? 0"></i>
+        </span>
+        @if (timeRange()) {
+            <span class="live-channel-card__time">{{ timeRange() }}</span>
+        }
+    </div>
+}

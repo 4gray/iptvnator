@@ -16,7 +16,7 @@ import {
 export { XTREAM_CLIENT_USER_AGENT };
 
 /** Gateway control parameters, never forwarded to the Xtream API. */
-export const XTREAM_GATEWAY_CONTROL_KEYS: readonly string[] = [
+const XTREAM_GATEWAY_CONTROL_KEYS: readonly string[] = [
     'targetId',
     'connectionTest',
     'userAgent',

@@ -1,31 +1,12 @@
-import { fileURLToPath } from 'node:url';
 import { VideoPlayer } from '@iptvnator/shared/interfaces';
 
-const loadArtPlayer = jest.fn(() => ({ engine: VideoPlayer.ArtPlayer }));
-const loadHtml5Player = jest.fn(() => ({ engine: VideoPlayer.Html5Player }));
-const loadVideoJs = jest.fn(() => ({ engine: VideoPlayer.VideoJs }));
+const loadArtPlayer = vi.fn(() => ({ engine: VideoPlayer.ArtPlayer }));
+const loadHtml5Player = vi.fn(() => ({ engine: VideoPlayer.Html5Player }));
+const loadVideoJs = vi.fn(() => ({ engine: VideoPlayer.VideoJs }));
 
-jest.unstable_mockModule(
-    fileURLToPath(
-        new URL('../art-player/art-player.component.ts', import.meta.url)
-    ),
-    loadArtPlayer
-);
-jest.unstable_mockModule(
-    fileURLToPath(
-        new URL(
-            '../html-video-player/html-video-player.component.ts',
-            import.meta.url
-        )
-    ),
-    loadHtml5Player
-);
-jest.unstable_mockModule(
-    fileURLToPath(
-        new URL('../vjs-player/vjs-player.component.ts', import.meta.url)
-    ),
-    loadVideoJs
-);
+vi.doMock('../art-player/art-player.component', loadArtPlayer);
+vi.doMock('../html-video-player/html-video-player.component', loadHtml5Player);
+vi.doMock('../vjs-player/vjs-player.component', loadVideoJs);
 
 it('loads the selected web engine independently and warms all engines on request', async () => {
     const { loadWebPlaybackEngine, loadWebPlaybackEngines } =

@@ -129,13 +129,13 @@ async function openGroupManagement(page: Page): Promise<Locator> {
         .getByRole('button', { name: 'Manage groups', exact: true })
         .click();
     const dialog = page.locator('mat-dialog-container').last();
-    await expect(dialog.locator('.group-item')).toHaveCount(3);
+    await expect(dialog.locator('.category-item')).toHaveCount(3);
     return dialog;
 }
 
 function groupCheckbox(dialog: Locator, group: string): Locator {
     return dialog
-        .locator('.group-item')
+        .locator('.category-item')
         .filter({ hasText: group })
         .getByRole('checkbox');
 }
@@ -243,7 +243,7 @@ test.describe('Electron M3U group management', () => {
             await waitForM3uCatalog(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Groups');
             const sortButton = () =>
-                app.mainWindow.locator('.groups-nav-action--sort');
+                app.mainWindow.locator('[data-test-id="category-rail-sort"]');
             const chooseSort = async (label: string) => {
                 await sortButton().click();
                 await app.mainWindow
@@ -252,7 +252,9 @@ test.describe('Electron M3U group management', () => {
             };
             const expectManagementOrder = async (order: string[]) => {
                 const dialog = await openGroupManagement(app.mainWindow);
-                await expect(dialog.locator('.group-name')).toHaveText(order);
+                await expect(dialog.locator('.category-name')).toHaveText(
+                    order
+                );
                 await dialog
                     .getByRole('button', { name: 'Close', exact: true })
                     .click();
@@ -471,7 +473,7 @@ test.describe('Electron M3U group management', () => {
             const dialog = app.mainWindow
                 .locator('mat-dialog-container')
                 .last();
-            await expect(dialog.locator('.group-item')).toHaveCount(80);
+            await expect(dialog.locator('.category-item')).toHaveCount(80);
 
             const geometry = () =>
                 dialog.evaluate((container) => {
@@ -479,7 +481,7 @@ test.describe('Electron M3U group management', () => {
                         'mat-dialog-content'
                     ) as HTMLElement;
                     const list = container.querySelector(
-                        '.groups-list'
+                        '.categories-list'
                     ) as HTMLElement;
                     const search = container.querySelector(
                         '.search-inline'
@@ -503,7 +505,10 @@ test.describe('Electron M3U group management', () => {
             });
 
             // Scrolling to the last group moves the list only.
-            await dialog.locator('.group-item').last().scrollIntoViewIfNeeded();
+            await dialog
+                .locator('.category-item')
+                .last()
+                .scrollIntoViewIfNeeded();
             const scrolled = await geometry();
             expect(scrolled.listRows).toBeGreaterThan(0);
             expect(scrolled).toMatchObject({

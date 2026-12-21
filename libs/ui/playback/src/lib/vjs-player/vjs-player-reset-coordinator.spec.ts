@@ -90,16 +90,16 @@ function createHarness(paused: boolean, initialVolume = 0.5) {
     const harness = {
         paused,
         tasks: [] as Array<() => void>,
-        pause: jest.fn(),
-        reset: jest.fn(),
-        reportError: jest.fn(),
+        pause: vi.fn(),
+        reset: vi.fn(),
+        reportError: vi.fn(),
         player: null as unknown as VideoJsPlayer,
     };
     harness.player = {
         pause: harness.pause,
-        paused: jest.fn(() => harness.paused),
+        paused: vi.fn(() => harness.paused),
         reset: harness.reset,
-        volume: jest.fn((value?: number) => {
+        volume: vi.fn((value?: number) => {
             if (value !== undefined) {
                 volume = value;
             }

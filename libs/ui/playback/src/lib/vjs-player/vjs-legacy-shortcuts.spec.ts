@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { LegacyPlayerShortcuts } from '../player-controls';
 import { attachVjsLegacyShortcuts } from './vjs-legacy-shortcuts';
 import type { VideoJsPlayer } from './vjs-player.types';
@@ -12,10 +13,10 @@ describe('attachVjsLegacyShortcuts', () => {
         currentTimeValue: number;
         durationValue: number;
         fullscreenValue: boolean;
-        play: jest.Mock;
-        pause: jest.Mock;
-        requestFullscreen: jest.Mock;
-        exitFullscreen: jest.Mock;
+        play: Mock;
+        pause: Mock;
+        requestFullscreen: Mock;
+        exitFullscreen: Mock;
         player: VideoJsPlayer;
     };
 
@@ -28,36 +29,36 @@ describe('attachVjsLegacyShortcuts', () => {
             currentTimeValue: 100,
             durationValue: 600,
             fullscreenValue: false,
-            play: jest.fn(() => Promise.resolve()),
-            pause: jest.fn(),
-            requestFullscreen: jest.fn(),
-            exitFullscreen: jest.fn(),
+            play: vi.fn(() => Promise.resolve()),
+            pause: vi.fn(),
+            requestFullscreen: vi.fn(),
+            exitFullscreen: vi.fn(),
             player: null as unknown as VideoJsPlayer,
         };
         mock.player = {
-            paused: jest.fn(() => mock.pausedValue),
+            paused: vi.fn(() => mock.pausedValue),
             play: mock.play,
             pause: mock.pause,
-            muted: jest.fn((value?: boolean) => {
+            muted: vi.fn((value?: boolean) => {
                 if (value !== undefined) {
                     mock.mutedValue = value;
                 }
                 return mock.mutedValue;
             }),
-            volume: jest.fn((value?: number) => {
+            volume: vi.fn((value?: number) => {
                 if (value !== undefined) {
                     mock.volumeValue = value;
                 }
                 return mock.volumeValue;
             }),
-            currentTime: jest.fn((value?: number) => {
+            currentTime: vi.fn((value?: number) => {
                 if (value !== undefined) {
                     mock.currentTimeValue = value;
                 }
                 return mock.currentTimeValue;
             }),
-            duration: jest.fn(() => mock.durationValue),
-            isFullscreen: jest.fn(() => mock.fullscreenValue),
+            duration: vi.fn(() => mock.durationValue),
+            isFullscreen: vi.fn(() => mock.fullscreenValue),
             requestFullscreen: mock.requestFullscreen,
             exitFullscreen: mock.exitFullscreen,
         } as unknown as VideoJsPlayer;

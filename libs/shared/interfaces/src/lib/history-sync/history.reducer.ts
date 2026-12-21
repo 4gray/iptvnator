@@ -1,5 +1,6 @@
 import { favoriteReferenceKey } from '../favorites-sync/favorites-sync.validation';
 import type {
+    HistoryItem,
     HistoryState,
     HistoryOperation,
     HistoryResult,
@@ -95,7 +96,7 @@ export function projectHistory(record: HistoryRecord): HistoryState {
         pending
     );
 }
-export const visibleHistory = (state: HistoryState) =>
+export const visibleHistory = (state: HistoryState): HistoryItem[] =>
     state.items
         .filter((item) => !item.removed && item.revision > state.cleared)
         .sort((a, b) => b.viewedAt - a.viewedAt || b.revision - a.revision);

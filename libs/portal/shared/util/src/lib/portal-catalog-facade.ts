@@ -6,7 +6,7 @@ import type {
     PortalWatchStateFilter,
 } from './portal-watch-state';
 
-export type PortalCatalogProvider = 'xtream' | 'stalker';
+type PortalCatalogProvider = 'xtream' | 'stalker';
 
 export type PortalCatalogSortMode =
     | 'date-desc'
@@ -191,9 +191,3 @@ export interface StalkerPortalCatalogFacade<
 export const PORTAL_CATALOG_FACADE = new InjectionToken<PortalCatalogFacade>(
     'PORTAL_CATALOG_FACADE'
 );
-
-export function isStalkerPortalCatalogFacade(
-    facade: PortalCatalogFacade
-): facade is StalkerPortalCatalogFacade {
-    return facade.provider === 'stalker';
-}

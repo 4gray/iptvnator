@@ -22,7 +22,7 @@ export const SOURCE_TYPE_ICONS = {
     stalker: 'cast',
 } as const;
 
-export type SourceTypeIconKey = keyof typeof SOURCE_TYPE_ICONS;
+type SourceTypeIconKey = keyof typeof SOURCE_TYPE_ICONS;
 
 export type PlaylistSourceIconKey = Extract<
     SourceTypeIconKey,
@@ -72,7 +72,7 @@ export function resolvePlaylistSourceKind(
  * account" and "Stalker portal". "Source" is the generic noun; "provider"
  * means the content company only.
  */
-export const SOURCE_KIND_NOUN_KEYS: Readonly<
+const SOURCE_KIND_NOUN_KEYS: Readonly<
     Record<PlaylistSourceKind, string>
 > = {
     m3u: 'DIALOGS.SOURCE_KIND.M3U',

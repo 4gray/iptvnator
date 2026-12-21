@@ -51,10 +51,12 @@ import {
     PlaylistRecentIdentity,
     PlaylistUpdateState,
     applyStalkerCategoryVisibility,
+    isFullStalkerPortalPlaylist,
     type StalkerCategoryVisibilityChanges,
     StalkerPortalItem,
     withExplicitStalkerPortalFlag,
 } from '@iptvnator/shared/interfaces';
+import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
 import { PLAYLIST_DELETE_CLEANUP } from './playlist-delete-cleanup.token';
 import {
     runWithPlaylistAuthorityMutation,
@@ -72,6 +74,9 @@ const STALKER_PLAYLIST_METADATA_MIGRATION_FLAG =
     'm3u-playlists-stalker-metadata-v1';
 
 import type { PortalFavoriteItem } from './playlist-favorites';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlists');
 
 type PlaylistRawItem = {
     raw?: string;
@@ -348,7 +353,7 @@ export class PlaylistsService {
                 '1'
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in SQLite:',
                 error
             );
@@ -394,7 +399,7 @@ export class PlaylistsService {
                 STALKER_PLAYLIST_METADATA_MIGRATION_FLAG
             );
         } catch (error) {
-            console.error(
+            logger.error(
                 'Failed to migrate Stalker playlist metadata in IndexedDB:',
                 error
             );
@@ -774,7 +779,7 @@ export class PlaylistsService {
         ).filter((error) => error !== null);
 
         for (const failure of failures) {
-            console.warn(
+            logger.warn(
                 'Playlist cleanup failed after playlist deletion:',
                 failure
             );
@@ -1071,8 +1076,10 @@ export class PlaylistsService {
      * next app start can re-present the token (the portal handshake is
      * idempotent) and keep the portal's own watchdog cadence — reusing a
      * token skips the `get_profile` that carries the cadence, so it has to
-     * survive with the token. No-ops when the playlist row does not exist
-     * yet: the import flow saves both with the playlist itself.
+     * survive with the token. The write is conditional on the row still
+     * carrying the connection that negotiated the session. No-ops when the
+     * playlist row does not exist yet: the import flow saves both with the
+     * playlist itself.
      */
     updateStalkerSession(
         playlistId: string,
@@ -1083,11 +1090,16 @@ export class PlaylistsService {
             stalkerTimeslot?: number;
         }
     ) {
-        return this.serializePlaylistWrite(playlistId, async () => {
-            const playlist = await firstValueFrom(
-                this.getPlaylistById(playlistId)
-            );
-            if (!playlist) {
+        return this.transformPlaylistMeta(playlistId, (playlist) => {
+            // The session belongs to one exact full-portal configuration.
+            // If sync, Edit or repair moved the row while authentication was
+            // on the wire, this older result must not replace the newer one.
+            if (
+                !session.stalkerSessionIdentity ||
+                !isFullStalkerPortalPlaylist(playlist) ||
+                stalkerSessionFingerprint(playlist) !==
+                    session.stalkerSessionIdentity
+            ) {
                 return null;
             }
 
@@ -1095,13 +1107,13 @@ export class PlaylistsService {
             // `undefined`: a portal that stops advertising one must not leave
             // a stale value behind for the next restart to re-apply, since
             // reusing the token skips the profile that would correct it.
-            return this.persistPlaylistMutation({
+            return {
                 ...playlist,
                 stalkerToken: session.stalkerToken,
                 stalkerSessionIdentity: session.stalkerSessionIdentity,
                 stalkerWatchdogTimeout: session.stalkerWatchdogTimeout,
                 stalkerTimeslot: session.stalkerTimeslot,
-            });
+            };
         });
     }
 

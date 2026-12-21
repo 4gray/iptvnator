@@ -2,7 +2,9 @@ import { EnvironmentInjector, Injectable, inject } from '@angular/core';
 import { NotificationService } from '@iptvnator/services/notifications';
 import type { PlaylistFileImportService } from '@iptvnator/playlist/shared/util/playlist-file-import';
 import type { ElectronBridgePlaylistOpenRequest } from '@iptvnator/shared/interfaces';
-import { redactSensitiveData } from '@iptvnator/shared/logging';
+import { createLogger, redactSensitiveData } from '@iptvnator/shared/logging';
+
+const logger = createLogger('Playlists');
 
 type PlaylistOpenRequestBridge = {
     acknowledgePlaylistOpenRequest?: (requestId: string) => Promise<void>;
@@ -73,7 +75,7 @@ export class PlaylistOpenRequestService {
         });
 
         void bridge.announcePlaylistOpenListener().catch((error) => {
-            console.error(
+            logger.error(
                 'Failed to announce the playlist open listener:',
                 redactSensitiveData(error)
             );
@@ -83,7 +85,7 @@ export class PlaylistOpenRequestService {
     /** Appends a step to the import chain, never breaking it on failure. */
     private chain(step: () => Promise<void>): void {
         this.importChain = this.importChain.then(step).catch((error) => {
-            console.error(
+            logger.error(
                 'Failed to open a playlist file:',
                 redactSensitiveData(error)
             );
@@ -108,7 +110,7 @@ export class PlaylistOpenRequestService {
                 importService.importFromPath(request.filePath, request.fileName)
             )
             .catch((error) => {
-                console.error(
+                logger.error(
                     'Failed to open a playlist file:',
                     redactSensitiveData(error)
                 );

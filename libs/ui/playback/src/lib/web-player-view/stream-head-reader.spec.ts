@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { fetchStreamHead, readStreamHead } from './stream-head-reader';
 
 function streamingResponse(
@@ -5,9 +6,9 @@ function streamingResponse(
     init: { status?: number; contentType?: string } = {}
 ) {
     let index = 0;
-    const cancel = jest.fn(async () => undefined);
+    const cancel = vi.fn(async () => undefined);
     const reader = {
-        read: jest.fn(async () =>
+        read: vi.fn(async () =>
             index < chunks.length
                 ? { done: false, value: chunks[index++] }
                 : { done: true, value: undefined }
@@ -43,7 +44,7 @@ describe('stream head reader', () => {
             Array.from({ length: 100 }, () => new Uint8Array(600).fill(0x47)),
             { contentType: 'video/mp2t' }
         );
-        globalThis.fetch = jest.fn(async () => response) as never;
+        globalThis.fetch = vi.fn(async () => response) as never;
 
         const result = await fetchStreamHead(
             'https://fixture.test/live/1',
@@ -54,7 +55,7 @@ describe('stream head reader', () => {
         expect(result?.contentType).toBe('video/mp2t');
         expect(reader.read).toHaveBeenCalledTimes(2);
         expect(reader.cancel).toHaveBeenCalled();
-        const init = (globalThis.fetch as jest.Mock).mock.calls[0][1];
+        const init = (globalThis.fetch as Mock).mock.calls[0][1];
         expect(init).toEqual(
             expect.objectContaining({ cache: 'no-store', credentials: 'omit' })
         );
@@ -62,7 +63,7 @@ describe('stream head reader', () => {
 
     it('returns a short body whole', async () => {
         const body = new TextEncoder().encode('#EXTM3U\n');
-        globalThis.fetch = jest.fn(
+        globalThis.fetch = vi.fn(
             async () => streamingResponse([body]).response
         ) as never;
 
@@ -75,14 +76,14 @@ describe('stream head reader', () => {
     });
 
     it('returns null for an HTTP error or a blocked request', async () => {
-        globalThis.fetch = jest.fn(
+        globalThis.fetch = vi.fn(
             async () => streamingResponse([], { status: 403 }).response
         ) as never;
         await expect(
             fetchStreamHead('https://x.test/1', new AbortController().signal)
         ).resolves.toBeNull();
 
-        globalThis.fetch = jest.fn(async () => {
+        globalThis.fetch = vi.fn(async () => {
             throw new TypeError('Failed to fetch');
         }) as never;
         await expect(
@@ -92,13 +93,13 @@ describe('stream head reader', () => {
 
     it('asks the Electron main process with the playlist headers', async () => {
         const head = new Uint8Array([1, 2, 3]);
-        const sniffStreamUrl = jest.fn(async () => ({
+        const sniffStreamUrl = vi.fn(async () => ({
             status: 200,
             head,
             contentType: 'video/mp4',
         }));
         (window as { electron?: unknown }).electron = { sniffStreamUrl };
-        globalThis.fetch = jest.fn() as never;
+        globalThis.fetch = vi.fn() as never;
 
         const result = await readStreamHead(
             {
@@ -124,7 +125,7 @@ describe('stream head reader', () => {
 
     it('ignores an Electron answer with an error status', async () => {
         (window as { electron?: unknown }).electron = {
-            sniffStreamUrl: jest.fn(async () => ({ status: 404 })),
+            sniffStreamUrl: vi.fn(async () => ({ status: 404 })),
         };
         await expect(
             readStreamHead(

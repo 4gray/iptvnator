@@ -34,6 +34,7 @@
                         flashSlot() === slot
                     "
                     [playback]="current.playback"
+                    [showCaptions]="primary()?.showCaptions() ?? false"
                     [initialVolumeOverride]="
                         audioSlot() === slot ? audibleVolume() : 0
                     "
@@ -348,14 +349,7 @@
             role="group"
             [attr.aria-label]="'TWO_STREAMS.SMALL_VIEW' | translate"
             [attr.aria-description]="'TWO_STREAMS.MOVE' | translate"
-            (pointerdown)="placement.down($event)"
-            (pointermove)="placement.move($event)"
-            (pointerup)="placement.up($event)"
-            (pointercancel)="placement.up($event)"
-            (lostpointercapture)="placement.up($event)"
-            (keydown)="placement.key($event)"
-            [class.second-stream__tile--dragging]="placement.dragging()"
-            [class.second-stream__tile--resizing]="placement.resizing()"
+            [appFloatingWindowMove]="placement"
         >
             <div class="second-stream__chrome second-stream__top">
                 <span>{{ small()?.playback()?.title }}</span>
@@ -432,25 +426,15 @@
             @for (corner of resizeCorners; track corner) {
                 <div
                     class="second-stream__resize"
-                    [class.second-stream__resize--left]="corner === 'left'"
+                    [appFloatingWindowResize]="corner"
+                    [floatingWindowPosition]="placement"
                     [attr.data-corner]="corner"
-                    role="slider"
-                    tabindex="0"
                     [attr.aria-label]="
                         (corner === 'left'
                             ? 'TWO_STREAMS.RESIZE_LEFT'
                             : 'TWO_STREAMS.RESIZE_RIGHT'
                         ) | translate
                     "
-                    [attr.aria-valuemin]="placement.minimumWidth()"
-                    [attr.aria-valuemax]="placement.maximumWidth()"
-                    [attr.aria-valuenow]="placement.geometry().width"
-                    (pointerdown)="placement.down($event, corner)"
-                    (pointermove)="placement.move($event)"
-                    (pointerup)="placement.up($event)"
-                    (pointercancel)="placement.up($event)"
-                    (lostpointercapture)="placement.up($event)"
-                    (keydown)="placement.resizeKey($event, corner)"
                 ></div>
             }
         </div>

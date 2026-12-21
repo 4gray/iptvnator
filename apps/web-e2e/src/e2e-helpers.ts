@@ -307,3 +307,13 @@ export async function closeSeriesMenu(page: Page): Promise<void> {
     }
     await expect(panel).toBeHidden({ timeout: 10_000 });
 }
+
+/**
+ * A catalog grid card by its exact visible title. Not by accessible name: a
+ * card is named by everything it shows, so a rated one is "7.3 Title".
+ */
+export function catalogCardByTitle(page: Page, title: string): Locator {
+    return page
+        .locator('app-grid-list mat-card')
+        .filter({ has: page.getByText(title, { exact: true }) });
+}

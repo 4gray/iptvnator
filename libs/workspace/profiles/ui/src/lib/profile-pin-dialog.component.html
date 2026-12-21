@@ -1,0 +1,60 @@
+<form (ngSubmit)="submit()" novalidate>
+    <app-dialog-shell
+        icon="lock"
+        [heading]="data.titleKey | translate: data.titleParams"
+        [subtitle]="data.descriptionKey | translate: data.titleParams"
+        [showClose]="!busy()"
+    >
+        <div class="profile-pin-dialog__content">
+            <app-field
+                class="app-field--pin"
+                [label]="'PROFILES.PIN_DIALOG.PIN_LABEL' | translate"
+                [hint]="
+                    'PROFILES.PIN_DIALOG.PIN_HINT'
+                        | translate: { min: minLength, max: maxLength }
+                "
+            >
+                <input
+                    #pinInput
+                    appFieldControl
+                    type="password"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    name="pin"
+                    data-test-id="profile-pin-input"
+                    [attr.maxlength]="maxLength"
+                    [disabled]="busy() || locked()"
+                    [ngModel]="pin()"
+                    (ngModelChange)="onPinInput($event)"
+                />
+            </app-field>
+            @if (message(); as text) {
+                <p
+                    class="profile-pin-dialog__error"
+                    role="alert"
+                    data-test-id="profile-pin-error"
+                >
+                    {{ text.key | translate: text.params }}
+                </p>
+            }
+        </div>
+        <div appDialogFooter>
+            <button
+                mat-button
+                type="button"
+                (click)="cancel()"
+                [disabled]="busy()"
+            >
+                {{ 'CANCEL' | translate }}
+            </button>
+            <button
+                mat-flat-button
+                type="submit"
+                data-test-id="profile-pin-submit"
+                [disabled]="busy() || locked()"
+            >
+                {{ data.submitKey | translate }}
+            </button>
+        </div>
+    </app-dialog-shell>
+</form>

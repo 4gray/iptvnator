@@ -119,7 +119,7 @@
         </nav>
     }
 
-    <main class="downloads__content" data-test-id="downloads-content">
+    <div class="downloads__content" data-test-id="downloads-content">
         @if (!isAvailable()) {
             <app-state-view
                 class="downloads__message"
@@ -222,5 +222,5 @@
                 (openRequested)="openRecordingDetail($event)"
             />
         }
-    </main>
+    </div>
 </section>

@@ -1,4 +1,4 @@
-export type AndroidSettingsSection = 'server' | 'playback' | 'device';
+type AndroidSettingsSection = 'server' | 'playback' | 'device';
 export type AndroidServerKind =
     | 'sources'
     | 'token'

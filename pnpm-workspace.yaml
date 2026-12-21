@@ -23,7 +23,9 @@ packageExtensions:
 # Covered by executor/package tests and the historical IndexedDB v1 E2E.
 peerDependencyRules:
     allowedVersions:
+        # Vitest's optional Node types peer. Tests run on Node 24.
+        'vitest@5.1.2>@types/node': '20.19.9'
         'nx-electron@22.0.0>@nx/devkit': '24.0.4'
         'nx-electron@22.0.0>@nx/workspace': '24.0.4'
-        'ngx-indexed-db@22.0.0>@angular/common': '22.1.6'
-        'ngx-indexed-db@22.0.0>@angular/core': '22.1.6'
+        'ngx-indexed-db@22.0.0>@angular/common': '22.3.4'
+        'ngx-indexed-db@22.0.0>@angular/core': '22.3.4'

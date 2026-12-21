@@ -30,7 +30,7 @@ export function matchesSourceType(
     return type === 'all' || resolvePlaylistSourceKind(playlist) === type;
 }
 
-export function matchesSourceStatus(
+function matchesSourceStatus(
     playlist: PlaylistMeta,
     status: SourcesStatusFilter,
     bucketOf: SourceBucketOf

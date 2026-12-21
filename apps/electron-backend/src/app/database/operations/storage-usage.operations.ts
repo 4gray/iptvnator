@@ -1,5 +1,6 @@
+import { activeEpgPath, epgReader } from '@iptvnator/shared/database/epg-cache';
 import type Database from 'better-sqlite3';
-import { statfsSync, statSync } from 'node:fs';
+import { existsSync, statfsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import type {
@@ -134,10 +135,20 @@ export function getDatabaseStorageUsage(
     filePath: string
 ): DatabaseStorageUsage {
     const pageSize = pragmaNumber(sqlite, 'page_size');
-    const freeBytes =
+    let freeBytes =
         pragmaNumber(sqlite, 'freelist_count') * pageSize +
         fileSize(`${filePath}-wal`);
     const tables = measureTables(sqlite);
+    const guide = epgReader(sqlite);
+    let fileBytes = databaseFileBytes(filePath);
+    if (guide !== sqlite) {
+        tables.epg += measureTables(guide).epg;
+        fileBytes += databaseFileBytes(guide.name);
+        freeBytes +=
+            pragmaNumber(guide, 'freelist_count') *
+                pragmaNumber(guide, 'page_size') +
+            fileSize(`${guide.name}-wal`);
+    }
 
     const hasExternalPayloads =
         sqlite
@@ -200,7 +211,7 @@ export function getDatabaseStorageUsage(
         items.reduce((total, item) => total + item.bytes, 0);
 
     const programmeCounts = countBySource(
-        sqlite,
+        guide,
         `SELECT source_url AS id, COUNT(*) AS count
          FROM epg_programs GROUP BY source_url`
     );
@@ -216,7 +227,7 @@ export function getDatabaseStorageUsage(
     }));
 
     return {
-        fileBytes: databaseFileBytes(filePath),
+        fileBytes,
         parts: [
             part(
                 'xtream',
@@ -265,6 +276,33 @@ function freeDiskBytes(directory: string): number | null {
  * is checked for room instead.
  */
 export function compactDatabase(
+    sqlite: Database.Database,
+    filePath: string
+): CompactDatabaseResult {
+    const cachePath = activeEpgPath(sqlite);
+    if (!cachePath || !existsSync(cachePath))
+        return compactFile(sqlite, filePath);
+
+    const beforeBytes =
+        databaseFileBytes(filePath) + databaseFileBytes(cachePath);
+    let { status } = compactFile(sqlite, filePath);
+    if (status === 'compacted') {
+        const Open = sqlite.constructor as typeof Database;
+        const cache = new Open(cachePath, { fileMustExist: true, timeout: 0 });
+        try {
+            status = compactFile(cache, cachePath).status;
+        } finally {
+            cache.close();
+        }
+    }
+    return {
+        status,
+        beforeBytes,
+        afterBytes: databaseFileBytes(filePath) + databaseFileBytes(cachePath),
+    };
+}
+
+function compactFile(
     sqlite: Database.Database,
     filePath: string
 ): CompactDatabaseResult {

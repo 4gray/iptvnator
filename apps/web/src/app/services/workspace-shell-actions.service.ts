@@ -18,11 +18,11 @@ import {
  * is imported on first use.
  */
 @Injectable({ providedIn: 'root' })
-export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
+class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private readonly lazyDialog = inject(LazyMatDialog);
     private readonly router = inject(Router);
 
-    openAddPlaylistDialog(type?: WorkspacePlaylistType): void {
+    openAddPlaylistDialog(type?: WorkspacePlaylistType, paste?: string): void {
         this.openDialog(
             import('@iptvnator/playlist/import/feature'),
             (dialog, { AddPlaylistDialogComponent }) => {
@@ -30,7 +30,10 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
                     // The method-card grid collapses through its own
                     // breakpoints inside the large preset.
                     ...dialogSize('lg'),
-                    data: type ? { type } : {},
+                    data: {
+                        ...(type ? { type } : {}),
+                        ...(paste ? { paste } : {}),
+                    },
                 });
             }
         );

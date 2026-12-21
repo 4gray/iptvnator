@@ -1377,10 +1377,9 @@ for (const theme of ['light', 'dark']) {
             await page.locator('app-grid-list mat-card').first().click();
             const shell = page.locator('app-portal-detail-shell');
             // The loading skeleton is a scrollable shell of its own; a key
-            // sent to it is lost when the loaded shell replaces it.
-            await expect(
-                shell.getByRole('heading', { level: 1 })
-            ).toBeVisible();
+            // sent to it is lost when the loaded shell replaces it. Wait for
+            // the loaded title, not any h1: the skeleton has a hidden one.
+            await expect(shell.locator('.details__title')).toBeVisible();
             await applyUiTheme(page, theme === 'dark');
             await expect(shell).toBeFocused();
             await expect(shell).toHaveCSS('overscroll-behavior-y', 'auto');
@@ -1410,9 +1409,7 @@ for (const theme of ['light', 'dark']) {
                 .click();
             await page.locator('app-grid-list mat-card').first().click();
             const shell = page.locator('app-portal-detail-shell');
-            await expect(
-                shell.getByRole('heading', { level: 1 })
-            ).toBeVisible();
+            await expect(shell.locator('.details__title')).toBeVisible();
             await shell.focus();
             await applyUiTheme(page, theme === 'dark');
             // Back is the header's leading control, not a page overlay.
@@ -1442,9 +1439,7 @@ for (const theme of ['light', 'dark']) {
             await back.click();
             await expect(shell).toHaveCount(0);
             await page.locator('app-grid-list mat-card').first().click();
-            await expect(
-                shell.getByRole('heading', { level: 1 })
-            ).toBeVisible();
+            await expect(shell.locator('.details__title')).toBeVisible();
             await shell.focus();
             await page.keyboard.press('End');
             // Hover/focus must not make a tooltip consume the advertised Esc,

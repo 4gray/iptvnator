@@ -1,6 +1,7 @@
 import { ABOUT_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-about';
 import { EPG_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-epg';
 import { PROFILES_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-profiles';
+import { LABS_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-labs';
 import { PLAYBACK_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-playback';
 import { STORAGE_SETTINGS_SEARCH_ENTRIES } from './settings-search-entries-storage';
 import { SettingsSearchEntry } from './settings-search.types';
@@ -57,6 +58,25 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         descriptionKey: 'SETTINGS.STARTUP_WINDOW_MODE_DESCRIPTION',
         keywords: ['startup', 'window', 'fullscreen', 'maximized'],
         requires: ['startup-window-mode'],
+    },
+    {
+        id: 'hide-window-controls',
+        section: 'general',
+        labelKey: 'SETTINGS.HIDE_WINDOW_CONTROLS',
+        descriptionKey: 'SETTINGS.HIDE_WINDOW_CONTROLS_DESCRIPTION',
+        keywords: [
+            'titlebar',
+            'title bar',
+            'window controls',
+            'window buttons',
+            'minimize',
+            'maximize',
+            'close',
+            'menu',
+            'tiling',
+            'hyprland',
+        ],
+        requires: ['custom-window-controls'],
     },
     {
         id: 'strip-country-prefix',
@@ -298,6 +318,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         keywords: ['backup', 'restore', 'import', 'export', 'migrate'],
     },
     ...PROFILES_SETTINGS_SEARCH_ENTRIES,
+    ...LABS_SETTINGS_SEARCH_ENTRIES,
     {
         id: 'source-server',
         section: 'server',

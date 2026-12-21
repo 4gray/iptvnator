@@ -35,7 +35,7 @@ export interface AndroidPlaybackSession extends AndroidPlaybackOwner {
     readonly failed?: boolean;
 }
 
-export type AndroidPlaybackResult = {
+type AndroidPlaybackResult = {
     readonly positionMs: number;
     readonly durationMs: number;
     readonly playedMs: number;
@@ -45,7 +45,7 @@ export type AndroidPlaybackResult = {
     readonly failed?: boolean;
 };
 
-export function readAndroidPlaybackResult(
+function readAndroidPlaybackResult(
     event: Event,
     session: AndroidPlaybackSession
 ): AndroidPlaybackResult | null | undefined {
@@ -93,7 +93,7 @@ function androidPositionUpdate(data: AndroidPlaybackResult): PlayerTimeUpdate {
     };
 }
 
-export function emitAndroidPlaybackUpdates(
+function emitAndroidPlaybackUpdates(
     data: AndroidPlaybackResult,
     session: Pick<AndroidPlaybackSession, 'fromRecovery' | 'live'>,
     events: {

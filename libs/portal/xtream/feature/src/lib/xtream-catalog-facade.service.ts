@@ -13,6 +13,7 @@ import {
 import { createLogger } from '@iptvnator/portal/shared/util/logger';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { createCatalogGenreDiagnostics } from './xtream-catalog-genre-diagnostics';
+import { XtreamCatalogSortOverride } from './xtream-catalog-sort-override';
 
 const SORT_STORAGE_KEY = 'xtream-category-sort-mode';
 
@@ -35,6 +36,7 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     unknown
 > {
     private readonly xtreamStore = inject(XtreamStore);
+    private readonly sortOverride = inject(XtreamCatalogSortOverride);
     private readonly logger = createLogger('XtreamCatalogFacade');
 
     readonly provider = 'xtream' as const;
@@ -117,8 +119,12 @@ export class XtreamCatalogFacadeService implements PortalCatalogFacade<
     });
 
     initialize(categoryId?: string | null): void {
+        // A one-off order for this entry wins over the saved one, unsaved.
+        const requested = this.sortOverride.consume();
         const savedSortMode = localStorage.getItem(SORT_STORAGE_KEY);
-        if (isValidSortMode(savedSortMode)) {
+        if (requested && this.supportsSortMode(requested)) {
+            this.xtreamStore.setContentSortMode(requested);
+        } else if (isValidSortMode(savedSortMode)) {
             this.setContentSortMode(savedSortMode);
         }
 

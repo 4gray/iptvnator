@@ -17,26 +17,27 @@ import {
     resetArtPlayerSpecFixtures,
 } from './art-player.component.spec-fixtures';
 
-const actualHlsModule = jest.requireActual<typeof import('hls.js')>('hls.js');
+const actualHlsModule =
+    await vi.importActual<typeof import('hls.js')>('hls.js');
 
-jest.unstable_mockModule('artplayer', () => ({
+vi.doMock('artplayer', () => ({
     default: MockArtplayer,
 }));
 
-jest.unstable_mockModule('hls.js', () => ({
+vi.doMock('hls.js', () => ({
     ...actualHlsModule,
     default: MockHls,
     ErrorDetails: actualHlsModule.ErrorDetails,
     ErrorTypes: actualHlsModule.ErrorTypes,
 }));
 
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: {
             ERROR: 'error',
         },
-        createPlayer: jest.fn(() => new MockMpegTsPlayer()),
-        isSupported: jest.fn(() => true),
+        createPlayer: vi.fn(() => new MockMpegTsPlayer()),
+        isSupported: vi.fn(() => true),
     },
 }));
 
@@ -173,7 +174,7 @@ describe('ArtPlayerComponent', () => {
             const video = artPlayerInstances[0].video;
             let mode =
                 transition === 'late entry' ? 'inline' : 'picture-in-picture';
-            const setMode = jest.fn((next: string) => {
+            const setMode = vi.fn((next: string) => {
                 mode = next;
                 video.dispatchEvent(new Event('webkitpresentationmodechanged'));
             });

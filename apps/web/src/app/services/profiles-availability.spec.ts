@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { ParentalLockService } from '@iptvnator/services';
 import { prepareSourceConnection } from '@iptvnator/services/source-sync/connection';
-import { fakeRuntime } from '../profiles/profiles.stub';
+import { fakeRuntime } from '@iptvnator/workspace/runtime/data-access/testing';
 import { profilesAvailabilityFactory } from './profiles-availability';
-import { PROFILES_REQUEST } from './profiles-request.token';
-import { ProfilesRuntime } from './profiles-runtime';
+import {
+    PROFILES_REQUEST,
+    ProfilesRuntime,
+} from '@iptvnator/workspace/runtime/data-access';
 
 async function connect(instanceId: string | null): Promise<void> {
     localStorage.clear();

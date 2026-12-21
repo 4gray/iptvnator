@@ -669,6 +669,15 @@ frame-copy engine gate. Synthetic Electron coverage is in
 `two-stream-mpv.e2e.ts`, `two-stream-mpv-vod.e2e.ts`, and
 `multiview-grid-mpv.e2e.ts`.
 
+## Session hand-over (mini player)
+
+A frame-copy session can outlive the player that started it. On the way to
+or from the mini player the controller detaches its frame view and parks the
+session instead of disposing it, and the next controller that starts the same
+`streamUrl` attaches its own canvas to that session id. The rules are in
+[mini-player.md](mini-player.md#embedded-mpv-the-running-session-moves).
+Native-view sessions are never parked.
+
 ## HLS Redirects
 
 The bundled libmpv/FFmpeg resolves relative URIs in an HLS playlist against the URL it was asked to open, not the URL an HTTP redirect landed on (#1688). A redirect service or panel URL that answers `302` with a master playlist containing relative variants therefore makes MPV request the variants from the wrong host and fail with 404.
@@ -689,14 +698,17 @@ Audio tracks are discovered from MPV's `track-list` property. The selected track
 
 Subtitle tracks mirror the audio-track contract: same `track-list` source, same parsing pipeline, but selected through MPV's `sid` property. A `trackId` of `-1` from the renderer is interpreted as "disable subtitles" and translated to `sid=no` at the addon boundary. Playback speed is observed and set through MPV's `speed` property, clamped at the addon to `[0.25, 4.0]`. Aspect override uses MPV's `video-aspect-override` property as a passthrough string ("no", "16:9", "4:3", "21:9", "2.35:1"). All four properties (`sid`, `speed`, `video-aspect-override`, plus `aid`) are observed at session init so renderer state stays in sync with the native side without needing extra round-trips.
 
-During Live TV playback, the open player view remembers an explicit
-**Subtitles → Off** across channel changes and renderer retries. New sessions
-with subtitle controls append `sid=no` after the saved MPV options, before
-initialization. Picking a track clears the remembered Off; the track number
-only applies to the current stream. Loading an external subtitle file selects
-it for the current session and leaves the choice for the next channel intact.
-Closing the view discards the choice. The global caption setting and non-live
-playback are unaffected.
+When **Show subtitles** is off, new Embedded MPV sessions with subtitle
+controls append `sid=no` after the saved MPV options, before initialization.
+This applies to live TV, movies and series in every Multiview window.
+Changing the setting does not restart an active stream.
+
+With **Show subtitles** on, the open Live TV player view still remembers an
+explicit **Subtitles → Off** across channel changes and renderer retries.
+Picking a track clears the remembered Off. The track number only applies to
+the current stream. Loading an external subtitle file selects it for the
+current session and leaves the choice for the next channel intact. Closing
+the view discards the choice.
 
 File chapters come from MPV's `chapter-list` property, observed as a node next to `track-list` by the macOS and Windows addons and the frame-copy helper, and cleared on every `START_FILE` so a replacement file never shows the previous one's chapters. Each snapshot carries `chapters: [{ timeSeconds, title? }]` (the helper always emits the key, because the adapter merges snapshot events field by field); `EmbeddedMpvNativeService` validates it with `normalizeEmbeddedMpvChapters` into `EmbeddedMpvSession.chapters`, and an older binary without the field yields `[]`. The Linux `mpv --wid` poller does not read chapters. The renderer maps them to timeline segments — see "Timeline segments" in the [player controls contract](player-controls-contract.md).
 
@@ -704,7 +716,9 @@ The renderer learns which features the loaded addon binary supports through the 
 
 Linux audio-track discovery works differently from macOS/Windows because the hand-rolled JSON IPC reply parser only understands scalar `data` values: the poll loop reads `track-list/count` every tick and walks the scalar `track-list/N/{type,id,title,lang,default,forced}` sub-properties only when the count changes. The selected track is reconciled from the scalar `aid` property on every tick (`aid` reads back non-numeric when audio is disabled, which maps to "no selection"). Track switching still goes through `set_property aid` over the same socket.
 
-Video fit is an explicit session override. The addon/helper captures the original
+The renderer replays a [saved video fit](player-controls-contract.md#video-fit)
+as an explicit session override when the engine is ready. Selecting Fit clears
+the preference and resets the overridden session. The addon/helper captures the original
 `keepaspect` and `panscan` values before Crop or Stretch and restores them on Fit;
 an untouched session receives no reset command. Linux recaptures after its IPC
 socket changes. For frame-copy, Crop/Stretch request the entire viewport as the

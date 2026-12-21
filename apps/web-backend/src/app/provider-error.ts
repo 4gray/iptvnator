@@ -12,6 +12,9 @@
 import { ProviderRequestError } from './provider-request-error';
 import { providerUrlErrorBody } from './provider-url-policy';
 import { ProviderResponseTooLargeError } from './provider-response';
+import { createLogger } from '@iptvnator/shared/logging';
+
+const logger = createLogger('web-backend');
 
 export interface ProviderError extends Error {
     readonly code?: unknown;
@@ -115,9 +118,9 @@ export function logProviderRequestFailure(options: {
     readonly url: URL | string;
     readonly logger?: (message: string) => void;
 }): void {
-    const log = options.logger ?? console.error;
+    const log = options.logger ?? logger.error;
     log(
-        `[web-backend] ${options.route} request to ${safeHostname(options.url)} failed: ${describeProviderFailure(options.error)}`
+        `${options.route} request to ${safeHostname(options.url)} failed: ${describeProviderFailure(options.error)}`
     );
 }
 

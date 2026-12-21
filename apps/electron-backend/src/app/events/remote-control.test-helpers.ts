@@ -19,13 +19,13 @@ export interface RemoteControlSettings {
     port: number;
 }
 
-export interface ResponseSnapshot {
+interface ResponseSnapshot {
     statusCode: number;
     headers: http.OutgoingHttpHeaders;
     body: string;
 }
 
-export interface ResponseRecorder {
+interface ResponseRecorder {
     response: http.ServerResponse;
     completed: Promise<ResponseSnapshot>;
 }
@@ -66,7 +66,7 @@ export const METHOD_NOT_ALLOWED_RESPONSE = {
 
 export const mockHttpHandlers = new Map<string, HttpHandler>();
 export const mockIpcHandlers = new Map<string, IpcCallback>();
-export const mockIpcListeners = new Map<string, IpcCallback>();
+const mockIpcListeners = new Map<string, IpcCallback>();
 export const mockRegisterRemoteControlHandler = jest.fn(
     (path: string, handler: HttpHandler) => {
         mockHttpHandlers.set(path, handler);
@@ -105,7 +105,7 @@ export function resetRemoteControlMocks(): void {
     ]);
 }
 
-export function createResponseRecorder(): ResponseRecorder {
+function createResponseRecorder(): ResponseRecorder {
     let statusCode = 0;
     let headers: http.OutgoingHttpHeaders = {};
     let responseEnded = false;
@@ -144,7 +144,7 @@ export function createResponseRecorder(): ResponseRecorder {
     return { response, completed };
 }
 
-export function getHttpHandler(path: string): HttpHandler {
+function getHttpHandler(path: string): HttpHandler {
     const handler = mockHttpHandlers.get(path);
     if (!handler) {
         throw new Error(`Expected HTTP handler for ${path}`);

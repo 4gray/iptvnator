@@ -13,7 +13,7 @@ const VIDEO_FIT_MODES: readonly VideoFitMode[] = [
     'stretch',
 ];
 
-export interface EmbeddedMpvDockChip {
+interface EmbeddedMpvDockChip {
     readonly id: string;
     readonly label: string;
     readonly selected: boolean;
@@ -26,7 +26,7 @@ export interface EmbeddedMpvDockPanelView {
 }
 
 /** Chip id representing the "subtitles off" (-1) selection. */
-export const SUBTITLES_OFF_CHIP_ID = 'off';
+const SUBTITLES_OFF_CHIP_ID = 'off';
 
 export interface EmbeddedMpvDockPanelDeps {
     readonly menus: EmbeddedMpvMenuState;

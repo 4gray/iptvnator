@@ -1,6 +1,67 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
+import type { Database } from 'better-sqlite3';
 import { sql, type SQLWrapper } from 'drizzle-orm';
+import { epgPrograms } from '../database/schema';
+
+const timeRangeReaders = new WeakMap<Database, boolean>();
+// A legacy fraction such as ".12 Z" must reach the exact time comparison.
+const utcMilliseconds = sql.raw("'????-??-??T??:??:??.[0-9][0-9][0-9]Z'");
+
+// A freshly moved guide lacks planner statistics. The deduplication index
+// omits stop, forcing a table lookup for every historical candidate.
+export function useCurrentTimeIndex(
+    reader: Database | undefined,
+    scoped: boolean
+) {
+    if (
+        !reader ||
+        scoped ||
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+    ) {
+        return false;
+    }
+    let indexed = timeRangeReaders.get(reader);
+    if (indexed === undefined) {
+        indexed = !!reader
+            .prepare(
+                `SELECT 1 FROM main.sqlite_schema
+                 WHERE type = 'index' AND tbl_name = 'epg_programs'
+                   AND name = 'idx_epg_programs_time_range'
+                   AND EXISTS (SELECT 1 FROM main.sqlite_schema WHERE name = 'epg_cache_version')`
+            )
+            .get();
+        timeRangeReaders.set(reader, indexed);
+    }
+    return indexed;
+}
+
+/** Pick one airing per channel before limiting the batch. Rank equivalent
+ * slots by their normalized end so all fields come from the same listing. */
+export function rankedCurrentPrograms(where: SQLWrapper, now: string) {
+    // Canonical UTC strings sort by instant. Keep all other spellings for
+    // the exact comparison, including a stop at 24:00 on the preceding day.
+    return sql`${epgPrograms.id} IN (
+        WITH candidates AS (
+            SELECT id, channel_id, title, source_url,
+                   ${epgSlotInstant(epgPrograms.start)} AS starts_at,
+                   ${epgSlotInstant(epgPrograms.stop)} AS ends_at
+            FROM ${epgPrograms} INDEXED BY idx_epg_programs_time_range
+            WHERE ${where}
+              AND (start <= ${now} OR start NOT GLOB ${utcMilliseconds})
+              AND (stop >= ${now} OR stop NOT GLOB ${utcMilliseconds}
+                   OR substr(stop, 12, 2) = '24')
+        )
+        SELECT id FROM (
+            SELECT id, row_number() OVER (
+                PARTITION BY channel_id
+                ORDER BY starts_at, title, ends_at DESC, source_url, id
+            ) AS position
+            FROM candidates
+            WHERE julianday(${now}) BETWEEN starts_at AND ends_at AND ends_at > starts_at
+        ) WHERE position = 1
+    )`;
+}
 
 /**
  * Shared shape for a raw `epg_programs` row as read by both

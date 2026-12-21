@@ -5,7 +5,7 @@ import {
     inject,
 } from '@angular/core';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
-import { DiscoverTitle } from '@iptvnator/services';
+import { DiscoverTitle } from '@iptvnator/shared/tmdb-runtime';
 import {
     DiscoverViewComponent,
     createDiscoverRouteState,

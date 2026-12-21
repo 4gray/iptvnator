@@ -1,49 +1,14 @@
+@use '@angular/material' as mat;
 @use '../../../../../../../ui/styles/app-controls' as controls;
 
-// The first-run welcome (UI-70) on the shared state view: the IPTVnator
-// glyph, one accent action ("Add source"), the source types as secondary
-// actions and, on the dashboard, what the app does. Flat token surfaces in
-// every theme; no gradient text, tilt, stripe grid, glow or text shadow,
-// and no motion beyond the state view's fade (off under reduced motion).
+// The first-run welcome (UI-70) on the Standby Screen: the paste field
+// with its accent action (`app-welcome-paste`), then the source types and,
+// on the dashboard, what the app does; on Sources, one card per source type. Surfaces are
+// fills, not outlines, and the screen brings the only motion.
 :host {
     display: block;
     width: 100%;
     height: 100%;
-}
-
-// The welcome owns the pane's scroll: a short window scrolls the feature
-// list instead of clipping it.
-.welcome {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    width: 100%;
-    min-width: 0;
-    height: 100%;
-    overflow-y: auto;
-    box-sizing: border-box;
-}
-
-.welcome__state {
-    flex: 1 0 auto;
-}
-
-.welcome__glyph {
-    display: block;
-    width: 64px;
-    height: 64px;
-}
-
-.welcome__glyph-tile {
-    fill: var(--app-list-selected-bg);
-}
-
-.welcome__glyph-ink {
-    fill: var(--app-list-selected-fg);
-}
-
-.welcome__glyph-line {
-    stroke: var(--app-list-selected-fg);
 }
 
 ul {
@@ -52,45 +17,48 @@ ul {
     list-style: none;
 }
 
-.welcome__links {
+.welcome__actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--app-space-1) var(--app-space-2);
+    align-items: center;
+    gap: var(--app-space-2-5);
+    margin-top: var(--app-space-6);
 }
 
 .welcome__link {
-    @include controls.ghost-button(md);
+    @include controls.secondary-button(md);
 }
 
 .welcome__features {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr));
-    gap: var(--app-space-3);
-    width: min(100%, 760px);
-    margin-top: var(--app-space-4);
-    padding-top: var(--app-space-6);
-    border-top: 1px solid var(--app-separator);
-    text-align: start;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+    gap: var(--app-space-4) var(--app-space-6);
+    margin-top: var(--app-space-8);
 }
 
 .welcome__feature {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--app-space-2-5);
+    column-gap: var(--app-space-3);
     row-gap: var(--app-space-0-5);
-    align-items: start;
+    align-items: center;
 }
 
-.welcome__feature-icon {
+.welcome__feature-icon,
+.welcome__source-icon {
+    display: grid;
     grid-row: span 2;
-    width: 20px;
-    height: 20px;
-    font-size: 20px;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--app-list-selected-bg);
     color: var(--app-list-selected-fg);
+    font-size: 20px;
 }
 
 .welcome__feature-title {
+    align-self: end;
     color: var(--app-heading-color);
     font-size: var(--app-text-md);
     font-weight: 600;
@@ -98,6 +66,7 @@ ul {
 }
 
 .welcome__feature-desc {
+    align-self: start;
     color: var(--app-body-color);
     font-size: var(--app-text-sm);
     line-height: 1.45;
@@ -105,28 +74,26 @@ ul {
 
 .welcome__sources {
     display: grid;
-    gap: var(--app-space-2);
-    width: min(100%, 600px);
-    margin-top: var(--app-space-2);
-    text-align: start;
+    gap: var(--app-space-3);
+    margin-top: var(--app-space-6);
 }
 
 .welcome__source {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 14px;
+    gap: var(--app-space-4);
     align-items: center;
-    padding: 14px var(--app-space-4);
-    border: 1px solid var(--app-widget-border);
-    border-radius: 12px;
+    padding: var(--app-space-4) var(--app-space-5);
+    border-radius: 14px;
     background: var(--app-widget-bg);
 }
 
 .welcome__source-icon {
-    width: 24px;
-    height: 24px;
+    grid-row: auto;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     font-size: 24px;
-    color: var(--app-list-selected-fg);
 }
 
 .welcome__source-copy {
@@ -138,7 +105,7 @@ ul {
 .welcome__source-name {
     margin: 0;
     color: var(--app-heading-color);
-    font-size: var(--app-text-md);
+    font-size: var(--app-text-lg);
     font-weight: 600;
     line-height: 1.3;
 }

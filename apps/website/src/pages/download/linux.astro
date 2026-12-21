@@ -216,7 +216,6 @@ const jsonLd = buildDownloadPageSchema({
 >
   <DownloadHero
     platform="linux"
-    eyebrow="Download · Linux"
     titleLead="IPTVnator for"
     titleAccent="Linux"
     lede="A free, open-source IPTV player packaged for every major Linux distribution. Load M3U/M3U8 playlists, sign in to Xtream Codes providers or Stalker portals, and watch live TV, movies and series with a full program guide. Pick the AppImage for a no-install start or a native package for your distribution."
@@ -224,21 +223,21 @@ const jsonLd = buildDownloadPageSchema({
     downloads={heroDownloads}
     facts={['x86_64 · arm64 · armv7l', 'AppImage · deb · rpm · pacman', 'Flatpak & Snap', 'Free & open source']}
     screenshot={{
-      src: '/iptvnator/screenshots/multi-epg-view.webp',
+      src: '/iptvnator/screenshots/programme-guide.webp',
       alt: 'Multi-channel program guide in IPTVnator',
-      width: 2180,
-      height: 1448,
+      width: 1600,
+      height: 1004,
     }}
   />
 
-  <DownloadSection id="packages" eyebrow="Packages" title="Every format," accent="one release" lead="All files below are built from the same commit and published together on GitHub. Choose the one your distribution prefers.">
+  <DownloadSection id="packages" title="Every format," accent="one release" lead="All files below are built from the same commit and published together on GitHub. Choose the one your distribution prefers.">
     <div class="space-y-8">
       <PackageList title="x86_64" rows={x86Rows} />
       <PackageList title="ARM" rows={armRows} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="install" eyebrow="Installation" title="AppImage in" accent="three steps" lead="The fastest way to try IPTVnator on any distribution. Native packages install with the commands listed above.">
+  <DownloadSection id="install" title="AppImage in" accent="three steps" lead="The fastest way to try IPTVnator on any distribution. Native packages install with the commands listed above.">
     <div class="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
       <StepRail title="Run the AppImage" steps={appImageSteps} />
       <div>
@@ -251,7 +250,7 @@ sudo emerge iptvnator-bin</TerminalBlock>
     </div>
   </DownloadSection>
 
-  <DownloadSection id="notes" eyebrow="Good to know" title="Linux" accent="specifics">
+  <DownloadSection id="notes" title="Linux" accent="specifics">
     <div class="grid gap-6 lg:grid-cols-2">
       <Alert type="info" title="Wayland desktops">
         <p>
@@ -283,21 +282,21 @@ sudo emerge iptvnator-bin</TerminalBlock>
     </div>
   </DownloadSection>
 
-  <DownloadSection id="features" eyebrow="On Linux" title="What you get" accent="on your desktop" lead="The complete desktop feature set. Everything below works in the native Linux packages.">
+  <DownloadSection id="features" title="What you get" accent="on your desktop" lead="The complete desktop feature set. Everything below works in the native Linux packages.">
     <FeatureList items={features} />
   </DownloadSection>
 
-  <DownloadSection id="requirements" eyebrow="Requirements" title="What you" accent="need">
+  <DownloadSection id="requirements" title="What you" accent="need">
     <SpecList items={specs} />
   </DownloadSection>
 
-  <DownloadSection id="faq" eyebrow="FAQ" title="Questions about" accent="IPTVnator on Linux">
+  <DownloadSection id="faq" title="Questions about" accent="IPTVnator on Linux">
     <div class="max-w-3xl">
       <FaqAccordion items={faq} />
     </div>
   </DownloadSection>
 
-  <DownloadSection id="guides" eyebrow="Keep reading" title="Guides and" accent="background">
+  <DownloadSection id="guides" title="Guides and" accent="background">
     <RelatedPosts slugs={['m3u-playlist-epg-setup-guide', 'xtream-codes-setup-guide', 'stalker-portal-setup-guide']} />
     <div class="mt-10">
       <OfficialSourcesNote />

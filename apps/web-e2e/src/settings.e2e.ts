@@ -412,7 +412,7 @@ test.describe('Settings', () => {
         // The rail link's tooltip is still up after the click that opened
         // settings, and a visible tooltip consumes Escape: move on and wait
         // for it to finish closing first.
-        await page.locator('.settings-group__header h2').click();
+        await page.locator('.settings-group__header h1').click();
         await expect(page.locator('.mat-mdc-tooltip')).toHaveCount(0);
         await page.keyboard.press('Escape');
 

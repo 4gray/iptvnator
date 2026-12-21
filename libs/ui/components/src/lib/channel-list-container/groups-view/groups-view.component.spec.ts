@@ -157,8 +157,7 @@ describe('GroupsViewComponent', () => {
             activeChannelUrl: string | undefined;
             favoriteIds: Set<string>;
             groupedChannels:
-                | ReadonlyMap<string, Channel[]>
-                | Record<string, Channel[]>;
+                ReadonlyMap<string, Channel[]> | Record<string, Channel[]>;
             hiddenGroupTitles: string[];
             progressTick: number;
             searchTerm: string;
@@ -176,8 +175,7 @@ describe('GroupsViewComponent', () => {
             activeChannelUrl: string | undefined;
             favoriteIds: Set<string>;
             groupedChannels:
-                | ReadonlyMap<string, Channel[]>
-                | Record<string, Channel[]>;
+                ReadonlyMap<string, Channel[]> | Record<string, Channel[]>;
             hiddenGroupTitles: string[];
             progressTick: number;
             searchTerm: string;
@@ -222,6 +220,41 @@ describe('GroupsViewComponent', () => {
         fixture.detectChanges();
     }
 
+    it('titles the page, or yields to the content that does', () => {
+        fixture.detectChanges();
+        const title = () =>
+            fixture.nativeElement.querySelector(
+                '.groups-content-header .category-title'
+            ) as HTMLElement;
+        expect(title().tagName).toBe('H1');
+
+        fixture.componentRef.setInput('pageHeading', false);
+        fixture.detectChanges();
+        expect(title().tagName).toBe('H2');
+    });
+
+    it('titles a blank group as ungrouped', () => {
+        setInputs({
+            groupedChannels: {
+                '   ': [
+                    createChannel(
+                        'blank-1',
+                        'Blank',
+                        'http://example.test/1',
+                        '   '
+                    ),
+                ],
+            },
+        });
+        fixture.detectChanges();
+
+        expect(
+            fixture.nativeElement
+                .querySelector('.groups-content-header .category-title')
+                ?.textContent?.trim()
+        ).toBe('CHANNELS.UNGROUPED');
+    });
+
     it('preserves playlist group order by default and sorts A-Z/Z-A with trimmed whitespace', () => {
         setInputs({
             groupedChannels: {
@@ -233,9 +266,6 @@ describe('GroupsViewComponent', () => {
         });
 
         expect(component.groupSortMode()).toBe('server');
-        expect(component.groupSortLabelKey()).toBe(
-            'CHANNELS.SORT_PLAYLIST_ORDER'
-        );
         expect(component.filteredGroups().map((group) => group.key)).toEqual([
             'Group 10',
             '  Beta',
@@ -253,9 +283,9 @@ describe('GroupsViewComponent', () => {
             'Group 10',
         ]);
         const sortBtn = fixture.nativeElement.querySelector(
-            '.groups-nav-action--sort'
+            '[data-test-id="category-rail-sort"]'
         ) as HTMLElement | null;
-        expect(sortBtn?.classList.contains('groups-nav-action--active')).toBe(
+        expect(sortBtn?.classList.contains('rail-header__action--active')).toBe(
             true
         );
 
@@ -319,7 +349,9 @@ describe('GroupsViewComponent', () => {
         fixture.componentRef.setInput('compact', true);
         fixture.detectChanges();
         expect(
-            fixture.nativeElement.querySelector('.groups-nav-action--sort')
+            fixture.nativeElement.querySelector(
+                '[data-test-id="category-rail-sort"]'
+            )
         ).toBeNull();
         expect(component.filteredGroups().map((group) => group.key)).toEqual([
             'Group 10',
@@ -806,7 +838,7 @@ describe('GroupsViewComponent', () => {
             fixture.nativeElement.querySelector('.groups-content-header')
         ).toBeNull();
         expect(
-            fixture.nativeElement.querySelector('.groups-nav-header')
+            fixture.nativeElement.querySelector('app-category-rail-header')
         ).not.toBeNull();
         expect(
             fixture.nativeElement.querySelector('.groups-channels-viewport')
@@ -815,14 +847,14 @@ describe('GroupsViewComponent', () => {
 
     it('toggles the inline group search from the header action and filters the visible groups', () => {
         const searchButton = fixture.nativeElement.querySelector(
-            '.groups-nav-action--search'
+            '[data-test-id="category-rail-search"]'
         ) as HTMLButtonElement;
 
         searchButton.click();
         fixture.detectChanges();
 
         const searchInput = fixture.nativeElement.querySelector(
-            '.groups-nav-search input'
+            '.rail-search input'
         ) as HTMLInputElement | null;
 
         expect(searchInput).not.toBeNull();
@@ -840,7 +872,7 @@ describe('GroupsViewComponent', () => {
         fixture.detectChanges();
 
         expect(
-            fixture.nativeElement.querySelector('.groups-nav-search input')
+            fixture.nativeElement.querySelector('.rail-search input')
         ).toBeNull();
         expect(component.filteredGroups().map((group) => group.key)).toEqual([
             'Movies',
@@ -1002,7 +1034,7 @@ describe('GroupsViewComponent', () => {
             '.groups-content-empty-state'
         ) as HTMLElement | null;
         const manageButton = fixture.nativeElement.querySelector(
-            '.groups-nav-action--manage'
+            '[data-test-id="m3u-manage-groups"]'
         ) as HTMLButtonElement | null;
 
         expect(layout).not.toBeNull();
@@ -1133,7 +1165,7 @@ describe('GroupsViewComponent', () => {
             '.groups-content-empty-state'
         ) as HTMLElement | null;
         const manageButton = fixture.nativeElement.querySelector(
-            '.groups-nav-action--manage'
+            '[data-test-id="m3u-manage-groups"]'
         ) as HTMLButtonElement | null;
 
         expect(layout).not.toBeNull();
@@ -1177,8 +1209,8 @@ describe('GroupsViewComponent', () => {
                 activeChannelUrl: dailyBulletin.url,
                 searchTerm: 'Sports',
             });
-            component.toggleGroupSearch();
-            component.updateGroupSearchTerm('Sports');
+            component.isGroupSearchOpen.set(true);
+            component.localGroupSearchTerm.set('Sports');
             fixture.detectChanges();
 
             const clearSearch = jest.fn();
@@ -1227,8 +1259,8 @@ describe('GroupsViewComponent', () => {
             'closes an empty local group search when revealing (%j)',
             (localSearch) => {
                 setInputs({ activeChannelUrl: dailyBulletin.url });
-                component.toggleGroupSearch();
-                component.updateGroupSearchTerm(localSearch);
+                component.isGroupSearchOpen.set(true);
+                component.localGroupSearchTerm.set(localSearch);
                 fixture.detectChanges();
                 expect(component.isGroupSearchOpen()).toBe(true);
 

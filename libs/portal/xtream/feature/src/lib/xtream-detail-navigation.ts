@@ -12,8 +12,8 @@ import {
     CrossPortalSimilarItem,
     CrossPortalSimilarService,
     RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import type { TmdbEnrichedCastMember } from '@iptvnator/shared/interfaces';
 import type { SimilarCatalogItem } from './tmdb-similar.util';
 

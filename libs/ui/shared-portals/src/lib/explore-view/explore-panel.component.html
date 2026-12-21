@@ -1,0 +1,224 @@
+@let g = graph();
+@let centre = g.centre;
+<aside class="panel" data-test-id="explore-panel">
+    <header class="panel__centre">
+        @if (centre.imageUrl) {
+            <img
+                class="panel__poster"
+                [class.panel__poster--person]="isPerson()"
+                [src]="centre.imageUrl"
+                alt=""
+            />
+        }
+        <div class="panel__head">
+            <span class="panel__kind">{{ kindKey(centre) | translate }}</span>
+            <h2>
+                {{ centre.title }}
+                @if (centre.year) {
+                    <span class="panel__year">{{ centre.year }}</span>
+                }
+            </h2>
+            @if (canMatchLibrary()) {
+                @if (isPerson()) {
+                    <p class="panel__have" data-test-id="explore-person-count">
+                        <span
+                            class="panel__dot"
+                            [class.panel__dot--on]="availableCount() > 0"
+                        ></span>
+                        {{
+                            'EXPLORE.PERSON_AVAILABLE'
+                                | translate: { count: availableCount() }
+                        }}
+                    </p>
+                } @else if (centreMatch(); as match) {
+                    <p class="panel__have panel__have--on">
+                        <span class="panel__dot panel__dot--on"></span>
+                        {{
+                            'EXPLORE.IN_SOURCE'
+                                | translate: { source: match.playlistName }
+                        }}
+                    </p>
+                } @else if (!isMatching()) {
+                    <p class="panel__have">
+                        <span class="panel__dot"></span>
+                        {{ 'EXPLORE.NOT_IN_SOURCES' | translate }}
+                    </p>
+                }
+            }
+        </div>
+    </header>
+
+    @if (!isPerson() && centreMatch(); as match) {
+        <button
+            mat-flat-button
+            type="button"
+            class="panel__play"
+            data-test-id="explore-open-centre"
+            (click)="matchOpened.emit(match)"
+        >
+            <mat-icon>play_arrow</mat-icon>
+            {{ 'EXPLORE.OPEN' | translate }}
+        </button>
+    }
+
+    @if (centre.overview) {
+        <p class="panel__overview">{{ centre.overview }}</p>
+    }
+
+    <app-explore-on-air
+        [centre]="centre"
+        [links]="g.filmography ?? g.links"
+        [airings]="airings()"
+        [nowMs]="nowMs()"
+        (watch)="watch.emit($event)"
+        (nodeSelected)="nodeSelected.emit($event)"
+    />
+
+    <div
+        class="panel__filters"
+        role="group"
+        [attr.aria-label]="'EXPLORE.FILTER.LABEL' | translate"
+    >
+        @if (scopeChips().length > 1) {
+            @for (chip of scopeChips(); track chip.value) {
+                <button
+                    type="button"
+                    class="panel__chip"
+                    [class.panel__chip--on]="filter().scope === chip.value"
+                    [attr.aria-pressed]="filter().scope === chip.value"
+                    [attr.data-test-id]="'explore-filter-' + chip.value"
+                    (click)="setScope(chip.value)"
+                >
+                    {{ chip.labelKey | translate }}
+                </button>
+            }
+            <span class="panel__filter-gap" aria-hidden="true"></span>
+        }
+        @for (chip of kindChips(); track chip.value) {
+            <button
+                type="button"
+                class="panel__chip"
+                [class.panel__chip--on]="filter().kind === chip.value"
+                [attr.aria-pressed]="filter().kind === chip.value"
+                [attr.data-test-id]="'explore-filter-' + chip.value"
+                (click)="toggleKind(chip.value)"
+            >
+                {{ chip.labelKey | translate }}
+            </button>
+        }
+    </div>
+
+    @if (isMatching()) {
+        <p class="panel__checking" role="status">
+            <mat-spinner diameter="16" />
+            {{ 'EXPLORE.FILMOGRAPHY.CHECKING' | translate }}
+        </p>
+    }
+
+    @for (group of groups(); track group.testId) {
+        <section class="panel__group" [attr.data-test-id]="group.testId">
+            <h3>
+                {{ group.heading | translate }}
+                <span class="panel__count">{{ group.links.length }}</span>
+            </h3>
+            <ul>
+                @for (link of group.links; track link.node.key) {
+                    @let node = link.node;
+                    @let match = matchFor(node);
+                    @let air = onAir(node);
+                    <li class="row" [class.row--on]="match">
+                        <button
+                            type="button"
+                            class="row__main"
+                            [attr.data-test-id]="'explore-row-' + node.key"
+                            (click)="nodeSelected.emit(node)"
+                        >
+                            @if (node.imageUrl) {
+                                <img
+                                    class="row__thumb"
+                                    [class.row__thumb--person]="
+                                        node.kind === 'person'
+                                    "
+                                    [src]="node.imageUrl"
+                                    alt=""
+                                    loading="lazy"
+                                />
+                            } @else {
+                                <span
+                                    class="row__thumb row__thumb--empty"
+                                    [class.row__thumb--person]="
+                                        node.kind === 'person'
+                                    "
+                                    aria-hidden="true"
+                                    >{{ node.title.charAt(0) }}</span
+                                >
+                            }
+                            <span class="row__text">
+                                <span class="row__title">{{ node.title }}</span>
+                                <span class="row__meta">
+                                    @if (group.dated) {
+                                        {{ node.year }}
+                                        @if (node.year) {
+                                            ·
+                                        }
+                                        {{
+                                            node.detail ||
+                                                (relationKey(link.relation)
+                                                    | translate)
+                                        }}
+                                    } @else {
+                                        {{ node.detail || node.year }}
+                                    }
+                                </span>
+                            </span>
+                            @if (air) {
+                                <span
+                                    class="row__air"
+                                    [class.row__air--live]="air === 'live'"
+                                >
+                                    {{
+                                        (air === 'live'
+                                            ? 'EXPLORE.ON_AIR.BADGE_LIVE'
+                                            : 'EXPLORE.ON_AIR.BADGE_SOON'
+                                        ) | translate
+                                    }}
+                                </span>
+                            }
+                        </button>
+                        @if (match) {
+                            <button
+                                mat-icon-button
+                                type="button"
+                                class="row__open"
+                                [attr.data-test-id]="'explore-play-' + node.key"
+                                [attr.aria-label]="
+                                    'EXPLORE.OPEN_IN'
+                                        | translate
+                                            : {
+                                                  title: node.title,
+                                                  source: match.playlistName,
+                                              }
+                                "
+                                (click)="matchOpened.emit(match)"
+                            >
+                                <mat-icon>play_circle</mat-icon>
+                            </button>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    } @empty {
+        @if (filterActive()) {
+            <app-state-view
+                variant="no-results"
+                size="panel"
+                [heading]="'EXPLORE.FILTER.EMPTY' | translate"
+                [actionLabel]="'EXPLORE.FILTER.RESET' | translate"
+                (action)="resetFilter()"
+            />
+        }
+    }
+
+    <p class="panel__credit">{{ 'EXPLORE.TMDB_CREDIT' | translate }}</p>
+</aside>

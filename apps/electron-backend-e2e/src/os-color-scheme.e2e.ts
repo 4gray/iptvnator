@@ -210,9 +210,14 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-dashboard',
                         scope: dashboard,
                         texts: [
-                            dashboard.locator('.app-state-view__title'),
-                            dashboard.locator('.app-state-view__description'),
-                            dashboard.locator('.welcome__link').first(),
+                            // The text alone: the lamp beside it is a
+                            // decorative accent dot, not its backdrop.
+                            dashboard.locator('.standby__plate-text'),
+                            dashboard.locator('.standby__title'),
+                            dashboard.locator('.standby__description'),
+                            dashboard
+                                .locator('.welcome__link .mdc-button__label')
+                                .first(),
                             dashboard.locator('.feature-card__title').first(),
                             dashboard.locator('.feature-card__desc').first(),
                             dashboard.locator(
@@ -249,7 +254,8 @@ test.describe('App theme over the OS colour scheme', () => {
                         name: 'welcome-sources',
                         scope: sources,
                         texts: [
-                            sources.locator('.app-state-view__description'),
+                            sources.locator('.standby__title'),
+                            sources.locator('.standby__description'),
                             sources.locator('.source-card__name').first(),
                             sources.locator('.source-card__needs').first(),
                             sources.locator('.source-card__chip').first(),

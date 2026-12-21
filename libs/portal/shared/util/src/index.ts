@@ -1,7 +1,5 @@
 export * from './lib/latest-request-guard';
 export * from './lib/logger';
-export * from './lib/category-sort';
-export * from './lib/channel-sort';
 export * from './lib/favorites-channel-sort';
 export * from './lib/portal-catalog-detail';
 export * from './lib/portal-catalog-facade';
@@ -24,6 +22,7 @@ export * from './lib/live-categories-popover.token';
 export * from './lib/focus-handoff';
 export * from './lib/live-panels-controller';
 export * from './lib/category-sort-state.service';
+export * from './lib/channel-zap-keys';
 export * from './lib/keyboard';
 export * from './lib/keyboard-shortcuts';
 export * from './lib/remote-channel-navigation';

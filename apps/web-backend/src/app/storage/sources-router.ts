@@ -6,7 +6,7 @@ import {
 import {
     applySourceDefinition,
     sourceFromPlaylist,
-    sourceFingerprint,
+    sourceImportFingerprint,
     validateSource,
 } from '@iptvnator/shared/interfaces/source-definition';
 import { matchesEtag } from './etag-match';
@@ -123,7 +123,7 @@ export function createSourcesRouter(
                 'Source already exists.'
             );
         // Synchronous lookup + commit: concurrent imports cannot create duplicates.
-        const fingerprint = sourceFingerprint(source);
+        const fingerprint = sourceImportFingerprint(source);
         const existing = playlists.listMetas().find((entry) => {
             const candidate = sourceFromPlaylist(
                 entry as unknown as Playlist,
@@ -133,7 +133,7 @@ export function createSourcesRouter(
                 candidate.rawM3u = sourceFromPlaylist(
                     read(candidate.id)
                 ).rawM3u;
-            return sourceFingerprint(candidate) === fingerprint;
+            return sourceImportFingerprint(candidate) === fingerprint;
         });
         if (existing) {
             const canonical = sourceFromPlaylist(read(String(existing['_id'])));
