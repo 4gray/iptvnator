@@ -582,7 +582,7 @@ for (const theme of ['light', 'dark']) {
         await page.getByRole('link', { name: 'Groups', exact: true }).click();
         const groups = page.locator('app-groups-view');
         const groupViewport = groups.locator('cdk-virtual-scroll-viewport');
-        await groups.locator('.groups-nav-action--sort').click();
+        await groups.locator('[data-test-id="category-rail-sort"]').click();
         await page
             .getByRole('menuitemradio', { name: 'Name A-Z', exact: true })
             .click();
@@ -600,14 +600,14 @@ for (const theme of ['light', 'dark']) {
         await groups
             .getByRole('button', { name: 'Search groups', exact: true })
             .click();
-        await groups.locator('.groups-nav-search input').fill('2');
+        await groups.locator('.rail-search input').fill('2');
         await groups
             .getByRole('button', { name: 'Show playing channel', exact: true })
             .click();
         await expect
             .poll(() => new URL(page.url()).searchParams.get('q'))
             .toBe('Station');
-        await expect(groups.locator('.groups-nav-search input')).toHaveCount(0);
+        await expect(groups.locator('.rail-search input')).toHaveCount(0);
         await expect(
             groupViewport.locator('.channel-list-item.active')
         ).toContainText('Station 0-1');
@@ -621,7 +621,7 @@ for (const theme of ['light', 'dark']) {
         await groups
             .getByRole('button', { name: 'Show playing channel', exact: true })
             .click();
-        await expect(groups.locator('.groups-nav-search input')).toHaveCount(0);
+        await expect(groups.locator('.rail-search input')).toHaveCount(0);
 
         await search.fill('no-matching-station');
         await expect(

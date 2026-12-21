@@ -151,7 +151,7 @@ test.describe('Skeleton geometry', () => {
             await expect(page.locator(firstChannelRow).first()).toBeVisible();
             await waitForContentQuiet(page);
             const groups = await measureBoxes(page, {
-                navHeader: '.groups-nav-header',
+                navHeader: '.groups-nav-shell .rail-header',
                 navItem: '.group-nav-item:nth-child(2)',
                 header: '.groups-content-header',
                 row: firstChannelRow,

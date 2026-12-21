@@ -3,21 +3,16 @@ import {
     Component,
     computed,
     DestroyRef,
-    effect,
     inject,
     input,
     output,
     signal,
     viewChild,
-    ElementRef,
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatIconButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
-import { MatTooltip } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { asStalkerPortalError } from '@iptvnator/portal/stalker/data-access';
@@ -37,14 +32,12 @@ import {
     toParentalLockStalkerCategoryType,
     toParentalLockXtreamCategoryType,
     foldSearchText,
-    getNameSortModeLabelKey,
     NameSortMode,
     sortByName,
 } from '@iptvnator/shared/interfaces';
 import {
     CategoryLockMenuComponent,
-    MenuItemRadioCheckDirective,
-    MenuItemRadioDirective,
+    CategoryRailHeaderComponent,
 } from '@iptvnator/ui/components';
 import {
     WorkspaceCategoryViewItem,
@@ -88,12 +81,8 @@ interface WorkspaceCategoryLike {
     selector: 'app-workspace-context-panel',
     imports: [
         CategoryLockMenuComponent,
-        MatIconButton,
+        CategoryRailHeaderComponent,
         MatIcon,
-        MatMenuModule,
-        MatTooltip,
-        MenuItemRadioCheckDirective,
-        MenuItemRadioDirective,
         TranslatePipe,
         WorkspaceContextCategoryViewComponent,
         StateViewComponent,
@@ -173,12 +162,7 @@ export class WorkspaceContextPanelComponent {
                 this.xtreamStore.isContentBlocked()
             )
     );
-    private readonly hideCategoriesButton = viewChild('hideCategoriesButton', {
-        read: ElementRef<HTMLElement>,
-    });
-    private readonly firstHeaderAction = viewChild('firstHeaderAction', {
-        read: ElementRef<HTMLElement>,
-    });
+    private readonly railHeader = viewChild(CategoryRailHeaderComponent);
 
     readonly isXtreamCategories = computed(
         () =>
@@ -357,47 +341,11 @@ export class WorkspaceContextPanelComponent {
         78, 66, 74, 59, 83, 69, 76, 62, 81, 64, 72, 67, 79, 61,
     ];
 
-    readonly searchInput =
-        viewChild<ElementRef<HTMLInputElement>>('searchInput');
     readonly isSearchOpen = signal(false);
     readonly categorySearchTerm = signal('');
     // Shared with the popover copy of this panel; see the service's note.
     private readonly categorySort = inject(PortalCategorySortStateService);
     readonly categorySortMode = this.categorySort.mode;
-    readonly categorySortLabelKey = computed(() =>
-        getNameSortModeLabelKey(
-            this.categorySortMode(),
-            'WORKSPACE.SORT_SERVER'
-        )
-    );
-    readonly categorySortOptions: ReadonlyArray<{
-        mode: NameSortMode;
-        translationKey: string;
-        icon: string;
-    }> = [
-        {
-            mode: 'server',
-            translationKey: 'WORKSPACE.SORT_SERVER',
-            icon: 'dns',
-        },
-        {
-            mode: 'name-asc',
-            translationKey: 'WORKSPACE.SORT_NAME_ASC',
-            icon: 'sort_by_alpha',
-        },
-        {
-            mode: 'name-desc',
-            translationKey: 'WORKSPACE.SORT_NAME_DESC',
-            icon: 'arrow_downward',
-        },
-    ];
-    readonly categorySortIcon = computed(
-        () =>
-            this.categorySortOptions.find(
-                (option) => option.mode === this.categorySortMode()
-            )?.icon ?? 'dns'
-    );
-
     readonly canSearchCategories = computed(
         () =>
             (this.isXtreamCategories() && this.xtreamCategories().length > 0) ||
@@ -484,16 +432,6 @@ export class WorkspaceContextPanelComponent {
         return '';
     });
 
-    constructor() {
-        effect(() => {
-            if (this.isSearchOpen()) {
-                queueMicrotask(() => {
-                    this.searchInput()?.nativeElement.focus();
-                });
-            }
-        });
-    }
-
     /**
      * The control the shell sidebar hands focus to once this rail has
      * unfolded (the button the user activated to bring it back is gone by
@@ -503,31 +441,7 @@ export class WorkspaceContextPanelComponent {
      * the sidebar falls back to the rail itself.
      */
     focusTarget(): HTMLElement | null {
-        const firstAction = this.firstHeaderAction()?.nativeElement;
-        return (
-            this.hideCategoriesButton()?.nativeElement ??
-            (firstAction && !firstAction.hasAttribute('disabled')
-                ? firstAction
-                : null)
-        );
-    }
-
-    toggleCategorySearch(): void {
-        const opening = !this.isSearchOpen();
-        this.isSearchOpen.set(opening);
-        if (!opening) {
-            this.categorySearchTerm.set('');
-        }
-    }
-
-    onSearchInput(event: Event): void {
-        const value = (event.target as HTMLInputElement).value;
-        this.categorySearchTerm.set(value);
-    }
-
-    clearCategorySearch(): void {
-        this.categorySearchTerm.set('');
-        this.searchInput()?.nativeElement.focus();
+        return this.railHeader()?.focusTarget() ?? null;
     }
 
     setCategorySortMode(mode: NameSortMode): void {

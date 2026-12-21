@@ -243,7 +243,7 @@ test.describe('Electron M3U group management', () => {
             await waitForM3uCatalog(app.mainWindow);
             await openWorkspaceSection(app.mainWindow, 'Groups');
             const sortButton = () =>
-                app.mainWindow.locator('.groups-nav-action--sort');
+                app.mainWindow.locator('[data-test-id="category-rail-sort"]');
             const chooseSort = async (label: string) => {
                 await sortButton().click();
                 await app.mainWindow
