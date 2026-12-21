@@ -9,8 +9,12 @@ import {
 } from '@angular/router';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
 import { ParentalLockService, SettingsStore } from '@iptvnator/services';
-import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
+import {
+    type ResolvedPortalPlayback,
+    VideoPlayer,
+} from '@iptvnator/shared/interfaces';
 import { Subject } from 'rxjs';
+import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-session-handover';
 import {
     MiniPlayerService,
     resumeFromMiniPlayer,
@@ -261,5 +265,95 @@ describe('MiniPlayerService', () => {
         expect(service.returnPosition(offer.playback.streamUrl)).toBe(
             undefined
         );
+    });
+
+    describe('an Embedded MPV session that moves with the stream', () => {
+        it('is expected while a page is being left, and ended if no window opens', async () => {
+            const { service, leave, events } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const endParked = jest.spyOn(handover, 'endParked');
+            service.pageStreamOpened();
+
+            events.next(new NavigationStart(1, '/workspace/dashboard'));
+            expect(handover.takeoverExpected).toBe(true);
+            events.next(
+                new NavigationCancel(1, '/workspace/dashboard', 'guard')
+            );
+            expect(handover.takeoverExpected).toBe(false);
+
+            // Left without a playing stream: nothing may stay running.
+            await leave('/workspace/dashboard', null);
+            expect(handover.takeoverExpected).toBe(false);
+            expect(endParked).toHaveBeenCalled();
+        });
+
+        it('is kept for the window that opens', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            service.pageStreamOpened();
+            const endParked = jest.spyOn(handover, 'endParked');
+
+            await leave('/workspace/dashboard', offer);
+
+            expect(service.session()).not.toBeNull();
+            expect(endParked).not.toHaveBeenCalled();
+        });
+
+        it('ends when the window is closed before it picked the session up', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+            const endParked = jest.spyOn(handover, 'endParked');
+
+            service.close();
+
+            expect(endParked).toHaveBeenCalled();
+        });
+
+        it('is not expected while the lab is off', () => {
+            const { events } = setup(false);
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+
+            events.next(new NavigationStart(1, '/workspace/dashboard'));
+
+            expect(handover.takeoverExpected).toBe(false);
+        });
+
+        it('goes to the page that opens the stream the window plays', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const keep = jest.spyOn(handover, 'keepHeldFor');
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+
+            service.pageStreamOpened(
+                'http://provider.test/other.mp4',
+                VideoPlayer.EmbeddedMpv
+            );
+            expect(keep).not.toHaveBeenCalled();
+
+            await leave('/workspace/settings', offer);
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.EmbeddedMpv
+            );
+            expect(keep).toHaveBeenCalledWith(offer.playback.streamUrl);
+        });
+
+        it('ends with the window when the page plays with another engine', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            const keep = jest.spyOn(handover, 'keepHeldFor');
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+
+            service.pageStreamOpened(
+                offer.playback.streamUrl,
+                VideoPlayer.Html5Player
+            );
+
+            expect(keep).not.toHaveBeenCalled();
+        });
     });
 });

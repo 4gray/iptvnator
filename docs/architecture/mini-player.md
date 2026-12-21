@@ -37,6 +37,38 @@ over, and the workspace shell opens the same stream again:
 The window's player is marked with the `MINI_PLAYER_HOST` token, so it never
 offers itself.
 
+## Embedded MPV: the running session moves
+
+With the frame-copy engine nothing is opened again. A session lives in the
+main process and its picture is attached to a canvas by id, so a player can
+give it up without ending it. `EmbeddedMpvSessionHandover`
+(`embedded-mpv-player/embedded-mpv-session-handover.ts`, root) is the
+registry; `EmbeddedMpvSessionController.startSession` is its only user:
+
+- Page to window. `MiniPlayerService` calls `expectTakeover(true)` on
+  `NavigationStart`. A page controller torn down meanwhile detaches its frame
+  view and, when its session is playing and not recording, parks it instead
+  of disposing it. The window's controller starts the same `streamUrl`,
+  `claim`s the parked session, attaches its own canvas and syncs bounds:
+  no `createEmbeddedMpvSession`, no `loadEmbeddedMpvPlayback`.
+- Window to page. The window's controller registers its session with
+  `hold`. When a page player opens the stream the window plays
+  (`pageStreamOpened(streamUrl)`), the service calls `keepHeldFor`, so the
+  window's teardown parks the session for the page. A page controller that
+  starts before the window is gone takes it directly: `claim` makes the
+  window let go (`letGo`) first.
+- Nobody comes. A parked session ends after `EMBEDDED_MPV_PARK_MS`, at once
+  when the hand-over is declined (`settle` without a window, a profile
+  switch, the parental lock), and when another stream is claimed or started
+  by a frame-copy controller. Closing the window ends its session
+  immediately: only `keepHeldFor` keeps it.
+
+The session is matched by `streamUrl` alone. A page that resolves a fresh
+URL on return (expiring links) does not match and opens the stream as
+before. The adopting player ignores `startTime`: the session is already at
+the right second. Other engines and native-view MPV use the hand-over
+described above.
+
 ## What is not handed over
 
 - A paused, stalled, failed or finished player, and one the user closed.
@@ -121,10 +153,14 @@ eagerly. The window and its player come from
   `mini-player-return.spec.ts`, `mini-player-placement.spec.ts`.
 - `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
   entry through hand-over and back; close; paused player; lab off.
+- `embedded-mpv-session-handover.spec.ts`,
+  `embedded-mpv-session-controller.handover.spec.ts`: park, claim, hold.
+- `apps/electron-backend-e2e/src/mini-player-mpv.e2e.ts`: one frame-copy
+  session and one helper process through page, window, page and close. It
+  needs the real frame-copy runtime and skips without it.
 
 ## Planned
 
-Adopting the running Embedded MPV session instead of opening the stream
-again (no gap), a shortcut and a command, next episode in the window, the
+Pause and mute in the window for Embedded MPV, a shortcut and a command, next episode in the window, the
 phone layout, native-view MPV, radio, and options (channels only, titles
 only, reset position).

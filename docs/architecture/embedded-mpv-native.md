@@ -669,6 +669,15 @@ frame-copy engine gate. Synthetic Electron coverage is in
 `two-stream-mpv.e2e.ts`, `two-stream-mpv-vod.e2e.ts`, and
 `multiview-grid-mpv.e2e.ts`.
 
+## Session hand-over (mini player)
+
+A frame-copy session can outlive the player that started it. On the way to
+or from the mini player the controller detaches its frame view and parks the
+session instead of disposing it, and the next controller that starts the same
+`streamUrl` attaches its own canvas to that session id. The rules are in
+[mini-player.md](mini-player.md#embedded-mpv-the-running-session-moves).
+Native-view sessions are never parked.
+
 ## HLS Redirects
 
 The bundled libmpv/FFmpeg resolves relative URIs in an HLS playlist against the URL it was asked to open, not the URL an HTTP redirect landed on (#1688). A redirect service or panel URL that answers `302` with a master playlist containing relative variants therefore makes MPV request the variants from the wrong host and fail with 404.
