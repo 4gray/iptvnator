@@ -976,8 +976,9 @@ on its own connection. Other connections keep their independent read budgets.
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
 worker young generation and writer cache settings, uses SAX for all XML,
 stages one row per statement and uses SQL windows for interval merging.
-It also restores full channel enumeration and plain rowid order for the
-search boundary lookup. It disables compact date acceleration, timestamp
+It also restores programme writes in batches of 1,000, full channel
+enumeration and plain rowid order for the search boundary lookup.
+It disables compact date acceleration, timestamp
 memoization, HTTP revalidation and incremental publication. It keeps
 unmigrated profiles on the legacy file.
 A started or completed move always uses the dedicated cache to avoid

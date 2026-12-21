@@ -384,7 +384,8 @@ describe('batched XMLTV publication', () => {
 
         staging.commit();
         expect(coverage.get()).toBe(1001);
-        expect(publish).toHaveBeenCalledTimes(2);
+        expect(publish).toHaveBeenCalledTimes(1);
+        expect(publish).toHaveBeenCalledWith(1, 1001);
     });
 
     it('rolls back all statements when a later row in the input batch fails', () => {
@@ -404,6 +405,124 @@ describe('batched XMLTV publication', () => {
             )
         ).toThrow('reject batch');
         expect(staging.countProgrammes()).toBe(1);
+    });
+
+    it('streams a single publication, checks cancellation mid-statement and can retry', () => {
+        const db = stagingDatabase();
+        __databaseConnectionTestHooks.createTables(db);
+        const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
+        const staging = new EpgDatabase(open).createImport(
+            'https://guide.example/test.xml'
+        );
+        staging.insertChannels([channel]);
+        let attempts = 0;
+        db.function('record_attempt', () => ++attempts);
+        db.exec(`CREATE TEMP TRIGGER count_inserts BEFORE INSERT ON epg_programs
+                 BEGIN SELECT record_attempt(); END`);
+        for (let i = 0; i < 21; i++) {
+            staging.insertPrograms(
+                Array.from({ length: 1000 }, (_, j) => slot(i * 1000 + j))
+            );
+        }
+        const prepare = db.prepare.bind(db);
+        let statements = 0;
+        let running = false;
+        jest.spyOn(db, 'prepare').mockImplementation((sql) => {
+            const stmt = prepare(sql);
+            if (sql.includes('INSERT INTO epg_programs (')) {
+                const run = stmt.run.bind(stmt);
+                jest.spyOn(stmt, 'run').mockImplementation((...args) => {
+                    statements++;
+                    running = true;
+                    try {
+                        return run(...args);
+                    } finally {
+                        running = false;
+                    }
+                });
+            }
+            return stmt;
+        });
+        expect(() =>
+            staging.commit(undefined, {
+                shouldAbort: () => attempts >= 1500,
+            })
+        ).toThrow('EPG import cancelled');
+        expect(attempts).toBe(2000);
+        expect(statements).toBe(2);
+        db.exec('DROP TRIGGER count_inserts');
+        let checks = 0;
+        expect(() =>
+            staging.commit(undefined, {
+                shouldAbort: () => running && ++checks === 2,
+            })
+        ).toThrow('EPG import cancelled');
+        expect(checks).toBe(2);
+        expect(
+            db.prepare('SELECT COUNT(*) FROM epg_programs').pluck().get()
+        ).toBe(0);
+        statements = 0;
+        const ticks: number[] = [];
+        staging.commit((done) => {
+            expect(running).toBe(true);
+            ticks.push(done);
+        });
+        expect(ticks).toEqual([10_000, 20_000]);
+        expect(
+            db.prepare('SELECT COUNT(*) FROM epg_programs').pluck().get()
+        ).toBe(21_000);
+        expect(statements).toBe(1);
+    });
+
+    it('updates the end only on rescheduled rows when a source also edits descriptions', () => {
+        const db = stagingDatabase();
+        __databaseConnectionTestHooks.createTables(db);
+        db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_epg_programs_dedup_v2
+                 ON epg_programs(channel_id,start,title,source_url);
+                 CREATE TABLE touches (id INTEGER, field TEXT);
+                 CREATE TRIGGER ends AFTER UPDATE OF stop ON epg_programs
+                     BEGIN INSERT INTO touches VALUES (NEW.id, 'stop'); END;
+                 CREATE TRIGGER edits AFTER UPDATE ON epg_programs
+                     BEGIN INSERT INTO touches VALUES (NEW.id, 'any'); END;`);
+        const open = jest.fn(() => db) as unknown as typeof BetterSqlite3;
+        const epg = new EpgDatabase(open);
+        const source = 'https://guide.example/test.xml';
+        epg.insertChannels([channel], source);
+        epg.insertPrograms([slot(1), slot(5), slot(8)], source, true);
+        const staging = epg.createImport(source);
+        staging.insertChannels([channel]);
+        staging.insertPrograms([
+            { ...slot(1, 3), desc: [{ lang: '', value: 'Edited' }] },
+            { ...slot(5), desc: [{ lang: '', value: 'News' }] },
+            slot(8),
+            slot(11),
+        ]);
+        staging.commit();
+        expect(
+            db
+                .prepare('SELECT id FROM touches WHERE field=? ORDER BY id')
+                .pluck()
+                .all('stop')
+        ).toEqual([1]);
+        expect(
+            db
+                .prepare('SELECT id FROM touches WHERE field=? ORDER BY id')
+                .pluck()
+                .all('any')
+        ).toEqual([1, 2]);
+        expect(
+            db
+                .prepare(
+                    'SELECT id, description, stop FROM epg_programs ORDER BY id'
+                )
+                .raw()
+                .all()
+        ).toEqual([
+            [1, 'Edited', stamp(3)],
+            [2, 'News', stamp(6)],
+            [3, null, stamp(9)],
+            [6, null, stamp(12)],
+        ]);
     });
 
     it.each([

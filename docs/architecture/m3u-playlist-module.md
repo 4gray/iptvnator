@@ -2406,9 +2406,9 @@ tables until the complete stream passes validation and supplies at least one
 channel. A full parser batch of 1,000 listings takes four bound inserts
 into the temporary table. The final partial group uses the same upsert
 one row at a time. Invalid times are filtered and repeated keys keep
-the last payload and the last nonempty end. Publication copies up to
-1,000 rows per `INSERT … SELECT`. The worker memoizes at most 4,096 short
-timestamps per import and uses the shared date parser for every cache miss.
+the last payload and the last nonempty end. The worker memoizes at most
+4,096 short timestamps per import and uses the shared date parser for every
+cache miss.
 Each new cache key is copied so a short attribute cannot retain its input
 chunk. The worker limits the V8 young generation to 16 MiB for the transient
 XML objects. This is independent of SQLite's file-backed staging tables.
@@ -2432,6 +2432,14 @@ intervals in pages of 1,000, preserving gaps and checking cancellation
 between pages. Start-only listings do not extend coverage. The snapshot
 is dropped before acquiring the guide write lock.
 
+During publication SQLite streams each source in staging sequence order
+through one `INSERT … SELECT`. A connection-local, direct-only SQL function
+checks cancellation after every 1,000 staged rows. Progress
+still advances every 10,000 rows even if the entire source is unchanged.
+Triggers on `epg_programs` can make SQLite buffer the input before writing.
+With such triggers the worker keeps separate statements of up to 1,000 rows
+and checks cancellation between them.
+
 The cache writer reads the profile's archive settings through a temporary
 catalogue attachment. It detaches the catalogue before publication. Both
 archive retention and metadata restoration seek each successive channel
@@ -2443,7 +2451,12 @@ and rescheduled listings in one file-backed temporary table keyed by action,
 staging sequence and cached ID. A zero sequence denotes a missing incoming
 row. When no matching programme changes its end, the upsert omits `stop`
 from the update clause so payload edits leave the three end-time indexes
-alone. New rows always include their end. Legacy timestamp spellings,
+alone. If up to 10,000 rows change their end and other rows also need
+writing, the worker updates those rows and their metadata first by cached
+ID. The ordered insert still visits those keys to preserve AUTOINCREMENT
+behavior. Its payload guard skips the second update. Larger groups and
+changes consisting entirely of reschedules use the full upsert.
+New rows always include their end. Legacy timestamp spellings,
 ambiguous ends, an old index or an intervening cache commit select the full
 reconciliation path, including updates to `stop`. If every
 staged programme matches, the worker skips the programme upserts only

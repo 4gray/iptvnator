@@ -39,20 +39,17 @@ export async function runScenarioWorker(
             message.type === 'EPG_COMPLETE' ? { ...message, testMetrics: metrics } : message
         );
         if (workerData.publishBarrier) {
-            const prepare = Database.prototype.prepare;
-            Database.prototype.prepare = function(sql) {
-                const statement = prepare.call(this, sql);
-                if (sql.startsWith('INSERT INTO epg_programs (')) {
-                    const run = statement.run.bind(statement);
-                    statement.run = (...args) => {
-                        if (args[0]?.first === 1001) {
-                            parentPort.postMessage({ type: 'TEST_PUBLISH_BARRIER' });
-                            Atomics.wait(new Int32Array(workerData.publishBarrier), 0, 0);
-                        }
-                        return run(...args);
-                    };
-                }
-                return statement;
+            const register = Database.prototype.function;
+            Database.prototype.function = function(name, ...args) {
+                if (name !== 'epg_import_checkpoint') return register.call(this, name, ...args);
+                const checkpoint = args.pop();
+                return register.call(this, name, ...args, (done) => {
+                    if (done === 1000) {
+                        parentPort.postMessage({ type: 'TEST_PUBLISH_BARRIER' });
+                        Atomics.wait(new Int32Array(workerData.publishBarrier), 0, 0);
+                    }
+                    return checkpoint(done);
+                });
             };
         }
         require(${JSON.stringify(bundle)});

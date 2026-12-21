@@ -48,11 +48,34 @@ export const EXCLUDE_UNCHANGED = `AND NOT EXISTS (
     WHERE decision.action = 'same' AND decision.sequence = epg_import_programmes.sequence
 )`;
 
+// A few reschedules should not rewrite three time indexes on every metadata
+// edit. Bound the UPDATE FROM work set and keep dense changes on the upsert.
+export function applySparseReschedules(
+    db: BetterSqlite3.Database,
+    retimed: number,
+    pending: number
+): boolean {
+    if (!retimed) return true;
+    if (retimed >= pending || retimed > 10_000) return false;
+    db.exec(`
+        UPDATE epg_programs AS p
+        SET stop = i.stop, description = i.description, category = i.category,
+            icon_url = i.icon_url, rating = i.rating, episode_num = i.episode_num
+        FROM temp.epg_import_decisions AS d
+        JOIN temp.epg_import_programmes AS i ON i.sequence = d.sequence
+        WHERE d.action = 'retime' AND p.id = d.cached_id
+          AND i.channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
+    `);
+    // Keep these keys in the ordered INSERT so AUTOINCREMENT advances as before.
+    // The upsert's payload guard skips the already applied changes.
+    return true;
+}
+
 export function prepareEpgDelta(
     db: BetterSqlite3.Database,
     sourceUrl: string,
     cutoff: string
-): { version: number; unchanged: number; updateStop: boolean } | undefined {
+): { version: number; unchanged: number; retimed: number } | undefined {
     const version = db.pragma('main.data_version', { simple: true }) as number;
     // One file-backed key serves both deletion by action and matching by
     // staging sequence. Ignore only the CASE's NULL (no action) rows.
@@ -66,16 +89,15 @@ export function prepareEpgDelta(
         DELETE FROM temp.epg_import_decisions;
     `);
     db.prepare(classify).run({ sourceUrl, cutoff });
-    const hasAction = db.prepare(
-        'SELECT 1 FROM temp.epg_import_decisions WHERE action = ? LIMIT 1'
-    );
-    if (hasAction.get('legacy')) return undefined;
-    const unchanged =
-        db
-            .prepare<[], number>(
-                "SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action = 'same'"
-            )
-            .pluck()
-            .get() ?? 0;
-    return { version, unchanged, updateStop: Boolean(hasAction.get('retime')) };
+    const count = db
+        .prepare<[string], number>(
+            'SELECT COUNT(*) FROM temp.epg_import_decisions WHERE action = ?'
+        )
+        .pluck();
+    if (count.get('legacy')) return undefined;
+    return {
+        version,
+        unchanged: count.get('same') ?? 0,
+        retimed: count.get('retime') ?? 0,
+    };
 }

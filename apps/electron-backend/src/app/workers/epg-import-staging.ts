@@ -20,6 +20,29 @@ export interface EpgCommitCancelHooks {
     onBeforeCommit?: () => boolean;
 }
 
+function canStreamPublication(
+    db: BetterSqlite3.Database,
+    total: number
+): boolean {
+    if (
+        total <= 1000 ||
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+    )
+        return false;
+    // With triggers SQLite can buffer the SELECT before writing the first row.
+    // Keep bounded statements so progress and cancellation follow actual writes.
+    return !db
+        .prepare(
+            `
+        SELECT 1 FROM main.sqlite_schema WHERE type='trigger' AND tbl_name='epg_programs' COLLATE NOCASE
+        UNION ALL
+        SELECT 1 FROM temp.sqlite_schema WHERE type='trigger' AND tbl_name='epg_programs' COLLATE NOCASE
+        LIMIT 1
+    `
+        )
+        .get();
+}
+
 // Build secondary indexes once for a large first load. Use only our
 // definitions, keeping the unique key, optional indexes and rollback intact.
 function deferEmptyGuideIndexes(
@@ -91,7 +114,10 @@ export class EpgImportStaging {
             clear: boolean
         ) => void,
         private readonly applyProgrammes: (first: number, last: number) => void,
-        private readonly replaceCoveredProgrammes: (total: number) => void,
+        private readonly replaceCoveredProgrammes: (
+            total: number,
+            checkpointSql: string
+        ) => void,
         private readonly preparePublication?: () => void
     ) {
         // Connection-private, file-backed tables keep JS memory bounded and
@@ -208,6 +234,16 @@ export class EpgImportStaging {
         prepareEpgCoverage(this.db, () => this.assertNotCancelled(cancelHooks));
         this.preparePublication?.();
         this.assertNotCancelled(cancelHooks);
+        let reported = 0;
+        const checkpoint = (done: number) => {
+            // A wholly unchanged source skips the INSERT and its SQL callbacks.
+            while (reported + 10_000 <= done) {
+                reported += 10_000;
+                onCommitProgress?.(reported);
+            }
+            this.assertNotCancelled(cancelHooks);
+            return 1;
+        };
         const publish = this.db.transaction(() => {
             let clear = true;
             this.readChannels((rows) => {
@@ -216,14 +252,29 @@ export class EpgImportStaging {
                 clear = false;
             });
             this.assertNotCancelled(cancelHooks);
-            this.replaceCoveredProgrammes(total);
+            const bulk = canStreamPublication(this.db, total);
+            if (bulk)
+                this.db.function(
+                    'epg_import_checkpoint',
+                    { directOnly: true },
+                    checkpoint
+                );
+            // The staging key is dense. Poll before processing each next thousand
+            // while SQLite streams the entire source through one statement.
+            this.replaceCoveredProgrammes(
+                total,
+                bulk
+                    ? `AND CASE WHEN sequence > 1 AND sequence % 1000 = 1
+                        THEN epg_import_checkpoint(sequence - 1) ELSE 1 END`
+                    : ''
+            );
             const indexes = deferEmptyGuideIndexes(this.db, total);
-            // INTEGER PRIMARY KEY stays dense: staging only inserts or updates.
-            for (let first = 1; first <= total; first += 1000) {
+            const step = bulk ? total : 1000;
+            for (let first = 1; first <= total; first += step) {
                 this.assertNotCancelled(cancelHooks);
-                const last = Math.min(first + 999, total);
+                const last = Math.min(first + step - 1, total);
                 this.applyProgrammes(first, last);
-                if (last % 10_000 === 0) onCommitProgress?.(last);
+                checkpoint(last);
             }
             for (const ddl of indexes) {
                 this.assertNotCancelled(cancelHooks);

@@ -20,6 +20,7 @@ import {
     EXCLUDE_UNCHANGED,
     EXPIRE_BY_ID,
     REMOVE_OVERLAPS_BY_ID,
+    applySparseReschedules,
     prepareEpgDelta,
 } from './epg-import-delta';
 import { ensureEpgCache } from './epg-cache-migration';
@@ -328,15 +329,21 @@ export class EpgDatabase {
             (first, last) => {
                 upsertProgramme?.run({ sourceUrl, first, last });
             },
-            (total) => {
-                if (delta) {
+            (total, checkpointSql) => {
+                let updateStop = true;
+                if (delta && prepared) {
                     this.db.prepare(REMOVE_OVERLAPS_BY_ID).run();
                     // Keep metadata, archive cleanup and commit heartbeats
                     // even when no programme payload needs to be reread.
-                    if (prepared?.unchanged === total) {
+                    if (prepared.unchanged === total) {
                         upsertProgramme = undefined;
                         return;
                     }
+                    updateStop = !applySparseReschedules(
+                        this.db,
+                        prepared.retimed,
+                        total - prepared.unchanged
+                    );
                 } else {
                     // Reconcile and remove covered variants before enforcing
                     // uniqueness. Opening a legacy DB leaves its archive intact.
@@ -354,8 +361,7 @@ export class EpgDatabase {
                         ON epg_programs(channel_id, start, title, source_url)`);
                     }
                 }
-                // Use the rowid range for each batch. The channel index otherwise
-                // makes SQLite revisit the whole guide for every 1,000 rows.
+                // Keep rowid order even when the channel index looks cheaper.
                 upsertProgramme = this.prepareProgramInsert(
                     true,
                     `
@@ -363,10 +369,11 @@ export class EpgDatabase {
                            icon_url, rating, episode_num, @sourceUrl
                     FROM temp.epg_import_programmes NOT INDEXED
                     WHERE sequence BETWEEN @first AND @last
+                      ${checkpointSql}
                       ${delta && prepared?.unchanged ? EXCLUDE_UNCHANGED : ''}
                       AND channel_id IN (SELECT channel_id FROM temp.epg_import_channels)
                     ORDER BY sequence`,
-                    !delta || prepared?.updateStop !== false
+                    updateStop
                 );
             },
             // Scanning playlist/catalog payloads can take time on large
