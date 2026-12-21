@@ -1,0 +1,111 @@
+<header class="rail-header">
+    <h2 class="rail-header__title">{{ heading() | translate }}</h2>
+    <div class="rail-header__actions">
+        @if (showSearch()) {
+            <button
+                #firstAction
+                type="button"
+                mat-icon-button
+                class="rail-header__action"
+                data-test-id="category-rail-search"
+                [class.rail-header__action--active]="searchOpen()"
+                [disabled]="actionsDisabled()"
+                [attr.aria-pressed]="searchOpen() ? 'true' : 'false'"
+                [matTooltip]="searchLabelKey() | translate"
+                [attr.aria-label]="searchLabelKey() | translate"
+                (click)="toggleSearch()"
+            >
+                <mat-icon>search</mat-icon>
+            </button>
+        }
+        @if (showSort()) {
+            <button
+                type="button"
+                mat-icon-button
+                class="rail-header__action"
+                data-test-id="category-rail-sort"
+                [class.rail-header__action--active]="sortMode() !== 'server'"
+                [disabled]="actionsDisabled()"
+                [matMenuTriggerFor]="sortMenu"
+                [matTooltip]="
+                    ('WORKSPACE.SORT_LABEL' | translate) +
+                    (currentSortOption().labelKey | translate)
+                "
+                [attr.aria-label]="'WORKSPACE.CATEGORY_SORT_ARIA' | translate"
+            >
+                <mat-icon>{{ currentSortOption().icon }}</mat-icon>
+            </button>
+            <mat-menu #sortMenu="matMenu">
+                @for (option of sortOptions(); track option.mode) {
+                    <button
+                        mat-menu-item
+                        [appMenuItemRadio]="sortMode() === option.mode"
+                        (click)="sortModeChange.emit(option.mode)"
+                    >
+                        <mat-icon appMenuItemRadioCheck>check</mat-icon>
+                        <mat-icon>{{ option.icon }}</mat-icon>
+                        <span>{{ option.labelKey | translate }}</span>
+                    </button>
+                }
+            </mat-menu>
+        }
+        @if (showManage()) {
+            <button
+                type="button"
+                mat-icon-button
+                class="rail-header__action"
+                [attr.data-test-id]="manageTestId()"
+                [disabled]="manageDisabled()"
+                [matTooltip]="manageLabelKey() | translate"
+                [attr.aria-label]="manageLabelKey() | translate"
+                (click)="manageRequested.emit()"
+            >
+                <mat-icon>tune</mat-icon>
+            </button>
+        }
+        @if (showHide()) {
+            <button
+                #hideButton
+                type="button"
+                mat-icon-button
+                class="rail-header__action"
+                [attr.data-test-id]="hideTestId()"
+                [matTooltip]="hideLabelKey() | translate"
+                [attr.aria-label]="hideLabelKey() | translate"
+                (click)="hideRequested.emit()"
+            >
+                <mat-icon>chevron_left</mat-icon>
+            </button>
+        }
+    </div>
+</header>
+
+@if (searchOpen()) {
+    <label class="rail-search">
+        <mat-icon class="rail-search__icon">search</mat-icon>
+        <input
+            #searchInput
+            type="search"
+            spellcheck="false"
+            data-test-id="category-rail-search-input"
+            [value]="searchTerm()"
+            [placeholder]="searchPlaceholderKey() | translate"
+            [attr.aria-label]="searchPlaceholderKey() | translate"
+            (input)="searchTerm.set($any($event.target).value)"
+            (keydown.escape)="onSearchEscape($event)"
+        />
+        <button
+            type="button"
+            mat-icon-button
+            class="rail-search__clear"
+            [attr.aria-label]="
+                (searchTerm() ? 'CLEAR_SEARCH' : 'CLOSE') | translate
+            "
+            (click)="clearOrCloseSearch()"
+        >
+            <mat-icon>close</mat-icon>
+        </button>
+    </label>
+} @else {
+    <div class="rail-divider"></div>
+}

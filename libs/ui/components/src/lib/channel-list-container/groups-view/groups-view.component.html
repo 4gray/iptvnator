@@ -305,149 +305,26 @@
 
 <ng-template #groupsNav let-popover="popover">
     <div class="groups-nav-shell">
-        <header class="groups-nav-header">
-            <div class="groups-nav-header__content">
-                <h2 class="groups-nav-title">
-                    {{ 'CHANNELS.GROUPS' | translate }}
-                </h2>
-                <div class="groups-nav-actions">
-                    <button
-                        type="button"
-                        mat-icon-button
-                        class="groups-nav-action groups-nav-action--search"
-                        [matTooltip]="'CHANNELS.SEARCH_GROUPS' | translate"
-                        [attr.aria-pressed]="
-                            isGroupSearchOpen() ? 'true' : 'false'
-                        "
-                        [attr.aria-label]="'CHANNELS.SEARCH_GROUPS' | translate"
-                        (click)="toggleGroupSearch()"
-                    >
-                        <mat-icon>search</mat-icon>
-                    </button>
-                    @if (!compact()) {
-                        <button
-                            type="button"
-                            mat-icon-button
-                            class="groups-nav-action groups-nav-action--sort"
-                            [class.groups-nav-action--active]="
-                                groupSortMode() !== 'server'
-                            "
-                            [matMenuTriggerFor]="groupSortMenu"
-                            [matTooltip]="
-                                ('WORKSPACE.SORT_LABEL' | translate) +
-                                (groupSortLabelKey() | translate)
-                            "
-                            [attr.aria-label]="
-                                'WORKSPACE.CATEGORY_SORT_ARIA' | translate
-                            "
-                        >
-                            <mat-icon>sort_by_alpha</mat-icon>
-                        </button>
-                        <mat-menu #groupSortMenu="matMenu">
-                            <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    groupSortMode() === 'server'
-                                "
-                                (click)="setGroupSortMode('server')"
-                            >
-                                <mat-icon appMenuItemRadioCheck>
-                                    check
-                                </mat-icon>
-                                <mat-icon>drag_indicator</mat-icon>
-                                <span>{{
-                                    'CHANNELS.SORT_PLAYLIST_ORDER' | translate
-                                }}</span>
-                            </button>
-                            <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    groupSortMode() === 'name-asc'
-                                "
-                                (click)="setGroupSortMode('name-asc')"
-                            >
-                                <mat-icon appMenuItemRadioCheck>
-                                    check
-                                </mat-icon>
-                                <mat-icon>sort_by_alpha</mat-icon>
-                                <span>{{
-                                    'WORKSPACE.SORT_NAME_ASC' | translate
-                                }}</span>
-                            </button>
-                            <button
-                                mat-menu-item
-                                [appMenuItemRadio]="
-                                    groupSortMode() === 'name-desc'
-                                "
-                                (click)="setGroupSortMode('name-desc')"
-                            >
-                                <mat-icon appMenuItemRadioCheck>
-                                    check
-                                </mat-icon>
-                                <mat-icon>sort_by_alpha</mat-icon>
-                                <span>{{
-                                    'WORKSPACE.SORT_NAME_DESC' | translate
-                                }}</span>
-                            </button>
-                        </mat-menu>
-                    }
-                    <button
-                        type="button"
-                        mat-icon-button
-                        class="groups-nav-action groups-nav-action--manage"
-                        [matTooltip]="'CHANNELS.MANAGE_GROUPS' | translate"
-                        [attr.aria-label]="'CHANNELS.MANAGE_GROUPS' | translate"
-                        (click)="openGroupManagement()"
-                    >
-                        <mat-icon>tune</mat-icon>
-                    </button>
-                    @if (!popover && canHideGroupsRail()) {
-                        <button
-                            type="button"
-                            mat-icon-button
-                            class="groups-nav-action groups-nav-action--hide"
-                            data-test-id="m3u-hide-groups"
-                            [matTooltip]="'LAYOUT.HIDE_GROUPS' | translate"
-                            [attr.aria-label]="'LAYOUT.HIDE_GROUPS' | translate"
-                            (click)="hideGroupsRail()"
-                        >
-                            <mat-icon>chevron_left</mat-icon>
-                        </button>
-                    }
-                </div>
-            </div>
-
-            @if (isGroupSearchOpen()) {
-                <label class="groups-nav-search">
-                    <mat-icon class="groups-nav-search__icon">
-                        search
-                    </mat-icon>
-                    <input
-                        #groupSearchInput
-                        type="search"
-                        spellcheck="false"
-                        [value]="localGroupSearchTerm()"
-                        [placeholder]="'CHANNELS.SEARCH_GROUPS' | translate"
-                        (input)="
-                            updateGroupSearchTerm($any($event.target).value)
-                        "
-                        (keydown.escape)="closeGroupSearch()"
-                    />
-                    <button
-                        type="button"
-                        mat-icon-button
-                        class="groups-nav-search__close"
-                        [attr.aria-label]="'CLOSE' | translate"
-                        (click)="closeGroupSearch()"
-                    >
-                        <mat-icon>close</mat-icon>
-                    </button>
-                </label>
-            }
-        </header>
-        @if (!isGroupSearchOpen()) {
-            <div class="groups-nav-divider"></div>
-        }
+        <app-category-rail-header
+            heading="CHANNELS.GROUPS"
+            searchLabelKey="CHANNELS.SEARCH_GROUPS"
+            searchPlaceholderKey="CHANNELS.SEARCH_GROUPS"
+            [(searchOpen)]="isGroupSearchOpen"
+            [(searchTerm)]="localGroupSearchTerm"
+            [showSort]="!compact()"
+            [sortMode]="groupSortMode()"
+            serverSortLabelKey="CHANNELS.SORT_PLAYLIST_ORDER"
+            serverSortIcon="format_list_numbered"
+            (sortModeChange)="setGroupSortMode($event)"
+            [showManage]="true"
+            manageLabelKey="CHANNELS.MANAGE_GROUPS"
+            manageTestId="m3u-manage-groups"
+            (manageRequested)="openGroupManagement()"
+            [showHide]="!popover && canHideGroupsRail()"
+            hideLabelKey="LAYOUT.HIDE_GROUPS"
+            hideTestId="m3u-hide-groups"
+            (hideRequested)="hideGroupsRail()"
+        />
 
         <div class="groups-nav-list nav-list">
             @if (filteredGroups().length > 0) {

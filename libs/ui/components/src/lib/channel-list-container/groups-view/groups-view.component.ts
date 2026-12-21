@@ -61,6 +61,7 @@ import {
     MenuItemRadioDirective,
 } from '../../menu-item-radio/menu-item-radio.directive';
 import { CategoryLockMenuComponent } from '../../category-lock-menu/category-lock-menu.component';
+import { CategoryRailHeaderComponent } from '../../category-rail-header/category-rail-header.component';
 import { ResizableDirective } from '../../resizable/resizable.directive';
 import {
     GroupManagementDialogComponent,
@@ -115,6 +116,7 @@ interface FilteredGroupView {
         StateViewComponent,
         ChannelContextMenuComponent,
         CategoryLockMenuComponent,
+        CategoryRailHeaderComponent,
         ChannelScrollFocusDirective,
         ChannelListItemComponent,
         MatButtonModule,
@@ -149,8 +151,6 @@ export class GroupsViewComponent {
         ChannelContextMenuComponent
     );
     readonly folderMenu = inject(M3U_FAVORITE_FOLDER_MENU, { optional: true });
-    readonly groupSearchInput =
-        viewChild<ElementRef<HTMLInputElement>>('groupSearchInput');
 
     /** Grouped channels map or object */
     readonly groupedChannels = input.required<
@@ -331,12 +331,6 @@ export class GroupsViewComponent {
     readonly groupSortMode = signal<NameSortMode>(
         restoreNameSortMode(GROUP_SORT_STORAGE_KEY)
     );
-    readonly groupSortLabelKey = computed(() =>
-        getNameSortModeLabelKey(
-            this.groupSortMode(),
-            'CHANNELS.SORT_PLAYLIST_ORDER'
-        )
-    );
     readonly groupChannelSortMode = signal<NameSortMode>(
         restoreNameSortMode(GROUP_CHANNEL_SORT_STORAGE_KEY)
     );
@@ -430,16 +424,6 @@ export class GroupsViewComponent {
                     : this.groupsRailHidden()
                       ? null
                       : (this.hostEl.nativeElement as HTMLElement),
-        });
-
-        effect(() => {
-            if (!this.isGroupSearchOpen()) {
-                return;
-            }
-
-            queueMicrotask(() => {
-                this.groupSearchInput()?.nativeElement.focus();
-            });
         });
 
         let appliedReveal = -1;
@@ -698,7 +682,7 @@ export class GroupsViewComponent {
         this.resizeSidebarBy(this.takeUnfoldDelta() ?? this.savedNavWidth());
         afterNextFrame(() =>
             (this.hostEl.nativeElement as HTMLElement)
-                .querySelector<HTMLElement>('.groups-nav-action--hide')
+                .querySelector<HTMLElement>('[data-test-id="m3u-hide-groups"]')
                 ?.focus()
         );
     }
@@ -733,11 +717,7 @@ export class GroupsViewComponent {
         if (event.key === 'Escape' && !event.defaultPrevented) {
             event.preventDefault();
             // The search field's own Escape has just closed the search.
-            if (
-                (event.target as Element | null)?.closest?.(
-                    '.groups-nav-search'
-                )
-            ) {
+            if ((event.target as Element | null)?.closest?.('.rail-search')) {
                 return;
             }
             // The group search closes first, as it does in the rail.
@@ -815,19 +795,6 @@ export class GroupsViewComponent {
     closeGroupSearch(): void {
         this.localGroupSearchTerm.set('');
         this.isGroupSearchOpen.set(false);
-    }
-
-    toggleGroupSearch(): void {
-        if (this.isGroupSearchOpen()) {
-            this.closeGroupSearch();
-            return;
-        }
-
-        this.isGroupSearchOpen.set(true);
-    }
-
-    updateGroupSearchTerm(value: string): void {
-        this.localGroupSearchTerm.set(value);
     }
 
     /**

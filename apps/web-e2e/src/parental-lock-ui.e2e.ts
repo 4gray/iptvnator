@@ -383,7 +383,7 @@ test.describe('Parental lock UI', () => {
         await enableParentalLock(page);
         await page.goto(groupsUrl);
 
-        const manage = page.locator('.groups-nav-action--manage');
+        const manage = page.locator('[data-test-id="m3u-manage-groups"]');
         await expect(manage).toBeVisible({ timeout: 15_000 });
         await manage.click();
         await enterPin(page);

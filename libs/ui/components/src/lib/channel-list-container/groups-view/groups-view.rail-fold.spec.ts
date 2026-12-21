@@ -248,13 +248,13 @@ describe('GroupsViewComponent folding the groups rail', () => {
 
         (
             document.querySelector(
-                '.groups-popover .groups-nav-action--search'
+                '.groups-popover [data-test-id="category-rail-search"]'
             ) as HTMLElement
         ).click();
         fixture.detectChanges();
         escape(
             document.querySelector(
-                '.groups-popover .groups-nav-search input'
+                '.groups-popover .rail-search input'
             ) as Element
         );
         fixture.detectChanges();
@@ -263,7 +263,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
 
         escape(
             document.querySelector(
-                '.groups-popover .groups-nav-action--manage'
+                '.groups-popover [data-test-id="m3u-manage-groups"]'
             ) as Element
         );
         fixture.detectChanges();
@@ -276,8 +276,8 @@ describe('GroupsViewComponent folding the groups rail', () => {
         query('[data-test-id="m3u-group-dropdown"]')?.click();
         fixture.detectChanges();
 
-        component.toggleGroupSearch();
-        component.updateGroupSearchTerm('no such group');
+        component.isGroupSearchOpen.set(true);
+        component.localGroupSearchTerm.set('no such group');
         fixture.detectChanges();
 
         expect(component.selectedGroupKey()).toBeNull();
@@ -286,7 +286,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
             query('[data-test-id="m3u-group-dropdown"]')?.textContent
         ).toContain('CHANNELS.GROUPS');
         const input = document.querySelector(
-            '.groups-popover .groups-nav-search input'
+            '.groups-popover .rail-search input'
         ) as HTMLInputElement | null;
         expect(input?.value).toBe('no such group');
 
@@ -352,7 +352,9 @@ describe('GroupsViewComponent folding the groups rail', () => {
         query('[data-test-id="m3u-show-groups"]')?.click();
         fixture.detectChanges();
         await nextFrame();
-        expect(document.activeElement).toBe(query('.groups-nav-action--hide'));
+        expect(document.activeElement).toBe(
+            query('[data-test-id="m3u-hide-groups"]')
+        );
     });
 
     it('toggles the popover from the dropdown and closes its search on Escape', () => {
@@ -363,7 +365,7 @@ describe('GroupsViewComponent folding the groups rail', () => {
         fixture.detectChanges();
         expect(component.isGroupsPopoverOpen()).toBe(true);
 
-        component.toggleGroupSearch();
+        component.isGroupSearchOpen.set(true);
         fixture.detectChanges();
         // Escape from a row (not the field) closes the search first.
         document
