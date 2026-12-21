@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { DataService } from '@iptvnator/services';
 import { Channel } from '@iptvnator/shared/interfaces';
@@ -32,14 +32,14 @@ describe('HtmlVideoPlayerComponent caption preference without shared controls', 
     let component: HtmlVideoPlayerComponent;
     let fixture: ComponentFixture<HtmlVideoPlayerComponent>;
 
-    beforeEach(waitForAsync(() => {
-        TestBed.configureTestingModule({
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
             imports: [HtmlVideoPlayerComponent, TranslateModule.forRoot()],
             providers: [
                 {
                     provide: DataService,
                     useValue: {
-                        sendIpcEvent: jest.fn().mockResolvedValue(undefined),
+                        sendIpcEvent: vi.fn().mockResolvedValue(undefined),
                     },
                 },
                 // "without shared controls" — pin the opt-out explicitly now
@@ -47,12 +47,12 @@ describe('HtmlVideoPlayerComponent caption preference without shared controls', 
                 { provide: WEB_PLAYER_SHARED_CONTROLS, useValue: false },
             ],
         }).compileComponents();
-    }));
+    });
 
     beforeEach(() => {
         Object.defineProperty(window, 'electron', {
             configurable: true,
-            value: { setUserAgent: jest.fn().mockResolvedValue(true) },
+            value: { setUserAgent: vi.fn().mockResolvedValue(true) },
         });
         fixture = TestBed.createComponent(HtmlVideoPlayerComponent);
         component = fixture.componentInstance;
@@ -61,7 +61,7 @@ describe('HtmlVideoPlayerComponent caption preference without shared controls', 
 
     afterEach(() => {
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     it('suppresses initial and late default captions when the preference is off', () => {
@@ -98,9 +98,7 @@ describe('HtmlVideoPlayerComponent caption preference without shared controls', 
         component.playChannel(TEST_CHANNEL);
         expect(track.mode).toBe('hidden');
 
-        component.videoPlayer.nativeElement.dispatchEvent(
-            new Event('playing')
-        );
+        component.videoPlayer.nativeElement.dispatchEvent(new Event('playing'));
         track.mode = 'showing';
         textTracks.emit('change');
 
@@ -112,9 +110,7 @@ describe('HtmlVideoPlayerComponent caption preference without shared controls', 
         const textTracks = stubTextTracks([first]);
         setPreference(false);
         component.playChannel(TEST_CHANNEL);
-        component.videoPlayer.nativeElement.dispatchEvent(
-            new Event('playing')
-        );
+        component.videoPlayer.nativeElement.dispatchEvent(new Event('playing'));
 
         const next = createTextTrack({ kind: 'captions', mode: 'showing' });
         textTracks.replaceSilently([next]);
@@ -147,8 +143,8 @@ describe('HtmlVideoPlayerComponent caption preference without shared controls', 
             configurable: true,
             value: textTracks.asTextTrackList(),
         });
-        jest.spyOn(video, 'play').mockResolvedValue(undefined);
-        jest.spyOn(video, 'load').mockImplementation(() => undefined);
+        vi.spyOn(video, 'play').mockResolvedValue(undefined);
+        vi.spyOn(video, 'load').mockImplementation(() => undefined);
         return textTracks;
     }
 });

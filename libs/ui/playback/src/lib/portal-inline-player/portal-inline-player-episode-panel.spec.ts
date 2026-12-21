@@ -6,12 +6,12 @@ import type { PlaybackPositionData } from '@iptvnator/shared/interfaces';
 import { FULLSCREEN_CHANNEL_PANEL } from '../fullscreen-channel-panel/fullscreen-channel-panel.model';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
 
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 @Component({
     selector: 'app-web-player-view',

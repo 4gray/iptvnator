@@ -22,9 +22,9 @@ describe('Android player menu pointer dismissal', () => {
             controlsVisible: signal(true),
             menuOpen: signal(false),
             engaged: signal(false),
-            openBuiltIn: jest.fn(),
-            openSettings: jest.fn(),
-            openExternal: jest.fn(),
+            openBuiltIn: vi.fn(),
+            openSettings: vi.fn(),
+            openExternal: vi.fn(),
         };
         await TestBed.configureTestingModule({
             imports: [AndroidPlayerMenuComponent, TranslateModule.forRoot()],

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import {
     EmbeddedMpvEngine,
@@ -12,16 +13,16 @@ import { EmbeddedMpvSessionHandover } from './embedded-mpv-session-handover';
 describe('EmbeddedMpvSessionController (session hand-over)', () => {
     let electron: {
         platform: string;
-        getEmbeddedMpvSupport: jest.Mock;
-        prepareEmbeddedMpv: jest.Mock;
-        createEmbeddedMpvSession: jest.Mock;
-        loadEmbeddedMpvPlayback: jest.Mock;
-        attachEmbeddedMpvFrameView: jest.Mock;
-        detachEmbeddedMpvFrameView: jest.Mock;
-        disposeEmbeddedMpvSession: jest.Mock;
-        setEmbeddedMpvBounds: jest.Mock;
-        setEmbeddedMpvVolume: jest.Mock;
-        onEmbeddedMpvSessionUpdate: jest.Mock;
+        getEmbeddedMpvSupport: Mock;
+        prepareEmbeddedMpv: Mock;
+        createEmbeddedMpvSession: Mock;
+        loadEmbeddedMpvPlayback: Mock;
+        attachEmbeddedMpvFrameView: Mock;
+        detachEmbeddedMpvFrameView: Mock;
+        disposeEmbeddedMpvSession: Mock;
+        setEmbeddedMpvBounds: Mock;
+        setEmbeddedMpvVolume: Mock;
+        onEmbeddedMpvSessionUpdate: Mock;
     };
 
     const setBridge = (value: unknown) =>
@@ -33,32 +34,32 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
     beforeEach(() => {
         // See `waitFor`: the startup chain is drained on a virtual clock so a
         // loaded machine cannot change the outcome.
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         electron = {
             platform: 'darwin',
-            getEmbeddedMpvSupport: jest
+            getEmbeddedMpvSupport: vi
                 .fn()
                 .mockResolvedValue(createSupport('frame-copy')),
-            prepareEmbeddedMpv: jest
+            prepareEmbeddedMpv: vi
                 .fn()
                 .mockResolvedValue(createSupport('frame-copy')),
-            createEmbeddedMpvSession: jest
+            createEmbeddedMpvSession: vi
                 .fn()
                 .mockResolvedValue(createSession({ id: 'mpv-1' })),
-            loadEmbeddedMpvPlayback: jest.fn().mockResolvedValue(undefined),
-            attachEmbeddedMpvFrameView: jest.fn().mockResolvedValue(true),
-            detachEmbeddedMpvFrameView: jest.fn(),
-            disposeEmbeddedMpvSession: jest.fn().mockResolvedValue(undefined),
-            setEmbeddedMpvBounds: jest.fn().mockResolvedValue(undefined),
-            setEmbeddedMpvVolume: jest.fn().mockResolvedValue(undefined),
-            onEmbeddedMpvSessionUpdate: jest.fn(() => jest.fn()),
+            loadEmbeddedMpvPlayback: vi.fn().mockResolvedValue(undefined),
+            attachEmbeddedMpvFrameView: vi.fn().mockResolvedValue(true),
+            detachEmbeddedMpvFrameView: vi.fn(),
+            disposeEmbeddedMpvSession: vi.fn().mockResolvedValue(undefined),
+            setEmbeddedMpvBounds: vi.fn().mockResolvedValue(undefined),
+            setEmbeddedMpvVolume: vi.fn().mockResolvedValue(undefined),
+            onEmbeddedMpvSessionUpdate: vi.fn(() => vi.fn()),
         };
         setBridge(electron);
         Object.defineProperty(globalThis, 'ResizeObserver', {
             configurable: true,
             value: class MockResizeObserver {
-                observe = jest.fn();
-                disconnect = jest.fn();
+                observe = vi.fn();
+                disconnect = vi.fn();
             },
         });
         Object.defineProperty(window, 'requestAnimationFrame', {
@@ -80,8 +81,8 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.useRealTimers();
-        jest.restoreAllMocks();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     async function start(miniPlayer = false) {
@@ -306,7 +307,7 @@ function createSession(
 
 async function drainRound(): Promise<void> {
     await Promise.resolve();
-    await jest.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(1);
 }
 
 /**

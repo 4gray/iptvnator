@@ -86,7 +86,7 @@ images.
 | ---------------------------------- | ----------------------------------- |
 | Angular renderer entry points      | `pnpm run typecheck:web`            |
 | Electron main process entry points | `pnpm run typecheck:backend`        |
-| Spec programs (Jest, perf harness) | `pnpm run typecheck:spec`           |
+| Unit specs and performance harness | `pnpm run typecheck:spec`           |
 | Full unit suite (all projects)     | `pnpm run test:unit:ci`             |
 | EPG data access                    | `pnpm nx test epg-data-access`      |
 | Workspace shell utilities          | `pnpm nx test workspace-shell-util` |
@@ -118,6 +118,9 @@ Conventions the gate relies on:
   type-checked by `apps/web/tsconfig.spec.json`, the config
   `jest.web-esm.workspace.ts` hands to ts-jest; add a new ESM-tested library's
   spec globs there. `apps/web/src/jest-esm.d.ts` types `jest.unstable_mockModule`.
+- The `ui-playback` Vitest pilot has its own `libs/ui/playback/tsconfig.spec.json`
+  with Vitest globals. Keep its specs out of the web Jest program.
+  `libs/shared/testing/tsconfig.spec.json` checks the runner config and setup.
 - `apps/electron-backend-e2e/tsconfig.spec.json` type-checks the performance
   harness, which `test-performance-harness` (`tsx --test`) and the journeys'
   Playwright runs execute without type checking. Besides `module` and
@@ -214,6 +217,11 @@ Jest targets remain classified even when `project.json` has no explicit `test`.
 Project-local Jest configs and the existing workspace-root Angular ESM
 config keep separate source-glob roots, with coverage reports written to the
 same workspace output paths and JUnit classnames relative to the repository.
+The `ui-playback` test target declares `vitest` in `metadata.technologies`.
+`pnpm run coverage:unit:ci --projects=ui-playback --max-workers=2` runs it
+with Istanbul and the built-in JUnit reporter. The same production TypeScript
+inventory check applies. Istanbul instruments scripts, so the Jest transform's
+one-line HTML template entries do not appear in this report.
 Migrated Jest commands keep the workspace working directory for subprocess and
 file-based test contracts, independently of the Jest config's root directory.
 Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
@@ -222,10 +230,10 @@ Docs-only changes (Markdown, `docs/`, `.plans/`, `.codex/`, `.claude/`) and
 which is intentional: they cannot affect app
 behavior.
 
-Tier A coverage is fail-closed. `coverage:unit:ci` relays Jest output but exits
+Tier A coverage is fail-closed. `coverage:unit:ci` relays test output but exits
 nonzero on a `Failed to collect coverage` marker, a missing or invalid project
 report, or a runtime-owning production TypeScript file absent from that report.
-It runs projects a few at a time, largest first, with a bounded Jest worker
+It runs projects a few at a time, largest first, with a bounded worker
 count per project (defaults: `min(3, cores - 1)` in flight and
 `ceil(cores / concurrency)` workers each; override with `--concurrency=N`,
 `--max-workers=N` or `TIER_A_CONCURRENCY` / `TIER_A_MAX_WORKERS`). Two cores
@@ -233,14 +241,7 @@ run one project at a time with two workers. Two in flight would leave each
 project one worker, which runs Jest in-band, and a big project's single heap
 can run out on a small machine; for the same reason avoid `--max-workers=1`. Each
 project's output is printed as one block when it finishes, and the run ends
-with the wall-clock total and the longest projects.
-
-The `ui-playback` test target sets `--workerIdleMemoryLimit=1536MiB` because
-cold Angular ESM coverage can exhaust a long-lived Jest worker's heap. Jest
-checks the threshold between suites and recycles the worker when needed.
-Keep two workers for this project in CI so the pool can replace them.
-
-Spec `tsconfig`s set
+with the wall-clock total and the longest projects. Spec `tsconfig`s set
 `isolatedModules: true`, so ts-jest transpiles files one at a time instead of
 type-checking each through a language service (the web configs already ran
 with `diagnostics: false`); `isolatedModules`-incompatible syntax such as a

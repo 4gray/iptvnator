@@ -40,8 +40,8 @@ describe('floating window directives', () => {
         const corner = root.querySelector<HTMLElement>('[data-corner]');
         const button = root.querySelector<HTMLElement>('button');
         if (!windowElement || !corner || !button) throw new Error('no window');
-        windowElement.setPointerCapture = jest.fn();
-        corner.setPointerCapture = jest.fn();
+        windowElement.setPointerCapture = vi.fn();
+        corner.setPointerCapture = vi.fn();
         return { fixture, position, windowElement, corner, button };
     }
 

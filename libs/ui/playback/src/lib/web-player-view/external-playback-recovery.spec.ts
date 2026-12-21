@@ -21,10 +21,10 @@ function session(
 }
 
 describe('ExternalPlaybackRecovery', () => {
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => vi.useFakeTimers());
     afterEach(() => {
-        jest.runOnlyPendingTimers();
-        jest.useRealTimers();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
     });
 
     it('starts one external launch intent and rejects a competing target', () => {
@@ -136,7 +136,7 @@ describe('ExternalPlaybackRecovery', () => {
         recovery.syncSession('content-a');
         recovery.begin('mpv');
 
-        jest.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
+        vi.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
 
         expect(recovery.pending()).toBe(false);
         expect(recovery.target('mpv').status).toBe('error');
@@ -155,7 +155,7 @@ describe('ExternalPlaybackRecovery', () => {
             session({ id: 'slow-mpv', player: 'mpv', status: 'launching' })
         );
 
-        jest.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
+        vi.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
 
         expect(recovery.target('mpv')).toEqual({
             attempts: 1,
@@ -178,7 +178,7 @@ describe('ExternalPlaybackRecovery', () => {
         expect(intent).not.toBeNull();
 
         recovery.syncSession('content-b');
-        jest.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
+        vi.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
 
         expect(recovery.owns(requireIntent(intent))).toBe(false);
         expect(recovery.pending()).toBe(false);
@@ -199,9 +199,9 @@ describe('ExternalPlaybackRecovery', () => {
         recovery.begin('mpv');
 
         recovery.destroy();
-        jest.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
+        vi.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
 
-        expect(jest.getTimerCount()).toBe(0);
+        expect(vi.getTimerCount()).toBe(0);
         expect(recovery.pending()).toBe(false);
         expect(recovery.target('mpv').status).toBe('launching');
     });
@@ -228,7 +228,7 @@ describe('ExternalPlaybackRecovery', () => {
         const recovery = new ExternalPlaybackRecovery();
         recovery.syncSession('content-a');
         const first = requireIntent(recovery.begin('mpv'));
-        jest.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
+        vi.advanceTimersByTime(EXTERNAL_RECOVERY_LAUNCH_TIMEOUT_MS);
         const retry = requireIntent(recovery.begin('mpv'));
 
         expect(

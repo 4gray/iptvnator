@@ -1,3 +1,4 @@
+import type { Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -20,24 +21,24 @@ function createFakeController() {
     const state: WritableSignal<PlayerControlsState> = signal(
         createEmptyControlsState()
     );
-    const commands: jest.Mocked<PlayerControlsCommands> = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
-        jumpToLiveEdge: jest.fn(),
-        setPictureAdjustments: jest.fn(),
+    const commands: Mocked<PlayerControlsCommands> = {
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
     };
     const controller: PlayerController = { capabilities, state, commands };
     return { controller, capabilities, state, commands };
@@ -86,7 +87,7 @@ describe('PlayerControlsComponent interactions', () => {
         });
 
         it('flashes seek feedback with a signed label', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setCapabilities({ seek: true });
             setState({ canSeek: true, durationSeconds: 600 });
             fixture.detectChanges();
@@ -99,10 +100,10 @@ describe('PlayerControlsComponent interactions', () => {
             expect(feedback?.textContent).toContain('replay_10');
             expect(feedback?.textContent).toContain('-10s');
 
-            jest.advanceTimersByTime(800);
+            vi.advanceTimersByTime(800);
             fixture.detectChanges();
             expect(query('.player-controls__feedback')).toBeNull();
-            jest.useRealTimers();
+            vi.useRealTimers();
         });
     });
 
@@ -128,16 +129,16 @@ describe('PlayerControlsComponent interactions', () => {
         });
 
         it('closes the popover shortly after hover leave', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             component.volumeInteractions.hoverEnter();
             fixture.detectChanges();
             expect(component.menus.volumeOpen()).toBe(true);
 
             component.volumeInteractions.hoverLeave();
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             fixture.detectChanges();
             expect(component.menus.volumeOpen()).toBe(false);
-            jest.useRealTimers();
+            vi.useRealTimers();
         });
 
         it('adjusts volume via wheel and flashes feedback', () => {
@@ -337,14 +338,14 @@ describe('PlayerControlsComponent interactions', () => {
 
     describe('reveal/hide interplay', () => {
         beforeEach(() => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             setState({ status: 'playing' });
             fixture.detectChanges();
         });
 
         afterEach(() => {
-            jest.runOnlyPendingTimers();
-            jest.useRealTimers();
+            vi.runOnlyPendingTimers();
+            vi.useRealTimers();
         });
 
         it('keeps the controls visible while a menu is open, hides after close', () => {
@@ -353,21 +354,21 @@ describe('PlayerControlsComponent interactions', () => {
             query('[data-test-id="player-controls-settings-button"]')?.click();
             fixture.detectChanges();
 
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(component.controlsAreVisible()).toBe(true);
 
             // A choice keeps the panel (and the controls) on screen…
             component.menuSelection.speed(1.25);
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(component.controlsAreVisible()).toBe(true);
 
             // …closing it re-arms the auto-hide.
             component.settings.close();
             fixture.detectChanges();
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(component.controlsAreVisible()).toBe(false);
         });
@@ -376,7 +377,7 @@ describe('PlayerControlsComponent interactions', () => {
             setState({ status: 'playing', statusMessage: 'Buffering…' });
             fixture.detectChanges();
 
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(component.controlsAreVisible()).toBe(true);
         });
@@ -388,13 +389,13 @@ describe('PlayerControlsComponent interactions', () => {
             fixture.detectChanges();
 
             surface.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-            jest.advanceTimersByTime(250);
+            vi.advanceTimersByTime(250);
 
             expect(fake.commands.togglePlay).not.toHaveBeenCalled();
         });
 
         it('re-reveals hidden controls on reveal()', () => {
-            jest.advanceTimersByTime(10000);
+            vi.advanceTimersByTime(10000);
             fixture.detectChanges();
             expect(component.controlsAreVisible()).toBe(false);
 
@@ -469,7 +470,7 @@ describe('PlayerControlsComponent interactions', () => {
         });
 
         it('keeps a tap-opened popover open through touch focusout', () => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
             try {
                 document.dispatchEvent(
                     pointerTypedEvent('pointerdown', 'touch')
@@ -480,11 +481,11 @@ describe('PlayerControlsComponent interactions', () => {
                 component.volumeInteractions.hoverLeave(
                     new FocusEvent('focusout')
                 );
-                jest.advanceTimersByTime(1000);
+                vi.advanceTimersByTime(1000);
 
                 expect(component.menus.volumeOpen()).toBe(true);
             } finally {
-                jest.useRealTimers();
+                vi.useRealTimers();
             }
         });
     });

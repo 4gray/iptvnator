@@ -1,4 +1,7 @@
-import { AUTO_QUALITY_LEVEL_ID, type PlayerTrack } from './player-controls.model';
+import {
+    AUTO_QUALITY_LEVEL_ID,
+    type PlayerTrack,
+} from './player-controls.model';
 import { WebVideoControlsAdapter } from './web-video-controls.adapter';
 
 function createVideo(): HTMLVideoElement {
@@ -69,7 +72,7 @@ describe('WebVideoControlsAdapter quality levels', () => {
 
     it('routes the command through the setter and refreshes', () => {
         let levels = TWO_LEVELS;
-        const setQualityLevel = jest.fn((id: number) => {
+        const setQualityLevel = vi.fn((id: number) => {
             levels = levels.map((level) => ({
                 ...level,
                 selected: level.id === id,

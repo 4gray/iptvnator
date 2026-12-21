@@ -279,7 +279,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         };
         fixture.detectChanges();
         bindPlayer();
-        const seekBy = jest.spyOn(controller, 'seekBy').mockResolvedValue(true);
+        const seekBy = vi.spyOn(controller, 'seekBy').mockResolvedValue(true);
         configureReadyController({
             streamUrl: 'https://example.test/live/101.ts',
             title: 'Example Live',
@@ -301,9 +301,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         expect(seekBy).toHaveBeenCalledWith(20);
         fixture.detectChanges();
         expect(
-            fixture.debugElement.query(
-                By.css('.embedded-mpv-player__feedback')
-            )
+            fixture.debugElement.query(By.css('.embedded-mpv-player__feedback'))
         ).toBeNull();
 
         configureReadyController({
@@ -349,7 +347,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         };
 
         it('previews the drag position locally without firing seeks', () => {
-            const seekTo = jest
+            const seekTo = vi
                 .spyOn(controller, 'seekTo')
                 .mockResolvedValue(undefined);
 
@@ -362,7 +360,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         });
 
         it('commits a single seek on release and returns to session position', () => {
-            const seekTo = jest
+            const seekTo = vi
                 .spyOn(controller, 'seekTo')
                 .mockResolvedValue(undefined);
 
@@ -387,27 +385,27 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
         };
 
         beforeEach(() => {
-            jest.useFakeTimers();
+            vi.useFakeTimers();
         });
 
         afterEach(() => {
-            jest.useRealTimers();
+            vi.useRealTimers();
         });
 
         it('toggles pause after the double-click grace period', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
 
             clickViewport();
             expect(togglePaused).not.toHaveBeenCalled();
 
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(togglePaused).toHaveBeenCalledTimes(1);
         });
 
         it('does not pause when the click turns into a double-click (fullscreen)', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
 
@@ -418,25 +416,25 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
                     new MouseEvent('dblclick', { bubbles: true })
                 );
 
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
             expect(togglePaused).not.toHaveBeenCalled();
         });
 
         it('closes an open popover instead of pausing', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
             player.menus.open('audio');
 
             clickViewport();
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
 
             expect(player.menus.anyOpen()).toBe(false);
             expect(togglePaused).not.toHaveBeenCalled();
         });
 
         it('ignores clicks while the session is loading', () => {
-            const togglePaused = jest
+            const togglePaused = vi
                 .spyOn(controller, 'togglePaused')
                 .mockResolvedValue(undefined);
             controller.session.update((session) =>
@@ -445,7 +443,7 @@ describe('EmbeddedMpvPlayerComponent series navigation', () => {
             fixture.detectChanges();
 
             clickViewport();
-            jest.advanceTimersByTime(300);
+            vi.advanceTimersByTime(300);
 
             expect(togglePaused).not.toHaveBeenCalled();
         });

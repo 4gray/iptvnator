@@ -8,16 +8,16 @@ import type {
     VideoJsTextTrackList,
 } from './vjs-player.types';
 
-const videoJsMock = jest.fn();
+const videoJsMock = vi.fn();
 
-jest.unstable_mockModule('video.js', () => ({ default: videoJsMock }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('video.js', () => ({ default: videoJsMock }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
-        createPlayer: jest.fn(),
-        isSupported: jest.fn(() => false),
+        createPlayer: vi.fn(),
+        isSupported: vi.fn(() => false),
     },
 }));
 
@@ -168,7 +168,7 @@ class FakeTextTrackList {
         Set<EventListenerOrEventListenerObject>
     >();
 
-    readonly addEventListener = jest.fn(
+    readonly addEventListener = vi.fn(
         (event: string, listener: EventListenerOrEventListenerObject): void => {
             const registered = this.listeners.get(event) ?? new Set();
             registered.add(listener);
@@ -176,7 +176,7 @@ class FakeTextTrackList {
         }
     );
 
-    readonly removeEventListener = jest.fn(
+    readonly removeEventListener = vi.fn(
         (event: string, listener: EventListenerOrEventListenerObject): void => {
             this.listeners.get(event)?.delete(listener);
         }
@@ -242,28 +242,28 @@ function createHarness() {
         player: null as unknown as VideoJsPlayer,
     };
     harness.player = {
-        audioTracks: jest.fn(() => null),
-        textTracks: jest.fn(() => tracks.asTextTrackList()),
-        currentTime: jest.fn(() => 0),
-        duration: jest.fn(() => 0),
-        error: jest.fn(() => null),
-        getChild: jest.fn(() => null),
-        on: jest.fn((event: string, listener: () => void) => {
+        audioTracks: vi.fn(() => null),
+        textTracks: vi.fn(() => tracks.asTextTrackList()),
+        currentTime: vi.fn(() => 0),
+        duration: vi.fn(() => 0),
+        error: vi.fn(() => null),
+        getChild: vi.fn(() => null),
+        on: vi.fn((event: string, listener: () => void) => {
             const registered = listeners.get(event) ?? new Set<() => void>();
             registered.add(listener);
             listeners.set(event, registered);
         }),
-        off: jest.fn((event: string, listener: () => void) => {
+        off: vi.fn((event: string, listener: () => void) => {
             listeners.get(event)?.delete(listener);
         }),
-        pause: jest.fn(),
-        paused: jest.fn(() => true),
-        reset: jest.fn(),
-        src: jest.fn(),
-        tech: jest.fn(() => ({ el: () => harness.currentVideo })),
-        volume: jest.fn(() => 1),
-        dispose: jest.fn(),
-        qualitySelectorHls: jest.fn(),
+        pause: vi.fn(),
+        paused: vi.fn(() => true),
+        reset: vi.fn(),
+        src: vi.fn(),
+        tech: vi.fn(() => ({ el: () => harness.currentVideo })),
+        volume: vi.fn(() => 1),
+        dispose: vi.fn(),
+        qualitySelectorHls: vi.fn(),
     } as unknown as VideoJsPlayer;
     return harness;
 }

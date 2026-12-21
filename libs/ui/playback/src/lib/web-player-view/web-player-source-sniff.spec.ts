@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -53,18 +54,15 @@ describe('WebPlayerSourceSniff', () => {
     const player = signal(VideoPlayer.Html5Player);
     const intent = signal(0);
     let answer: StreamHead | null;
-    let readHead: jest.Mock<
-        ReturnType<StreamHeadReader>,
-        Parameters<StreamHeadReader>
-    >;
+    let readHead: Mock<StreamHeadReader>;
     const upstreamPending = signal(false);
     const upstream = {
         playback,
         pending: upstreamPending,
-        started: jest.fn(),
-        tryFallback: jest.fn((_issue: PlaybackDiagnostic) => false),
+        started: vi.fn(),
+        tryFallback: vi.fn((_issue: PlaybackDiagnostic) => false),
     };
-    const report = jest.fn();
+    const report = vi.fn();
     let controller: WebPlayerSourceSniff;
     let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
 
@@ -90,7 +88,7 @@ describe('WebPlayerSourceSniff', () => {
         report.mockClear();
         upstream.tryFallback.mockReset().mockReturnValue(false);
         answer = HLS;
-        readHead = jest.fn(
+        readHead = vi.fn(
             async (_playback: ResolvedPortalPlayback, _signal: AbortSignal) =>
                 answer
         );
@@ -207,7 +205,7 @@ describe('WebPlayerSourceSniff', () => {
     });
 
     it.each([null, {}, { head: encode('<html>') }])(
-        'gives up quietly when the response is inconclusive: %p',
+        'gives up quietly when the response is inconclusive: %o',
         async (value) => {
             answer = value as StreamHead | null;
             expect(controller.tryRecover(failure, report)).toBe('deferred');

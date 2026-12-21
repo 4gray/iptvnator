@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
     EXTERNAL_SUBTITLE_TRACK_ID_BASE,
     WebVideoExternalSubtitles,
@@ -47,20 +48,20 @@ const SRT_FILE: ExternalSubtitleFile = {
 };
 
 describe('WebVideoExternalSubtitles', () => {
-    let video: { addTextTrack: jest.Mock };
-    let deselectEngineSubtitles: jest.Mock;
-    let refresh: jest.Mock;
+    let video: { addTextTrack: Mock };
+    let deselectEngineSubtitles: Mock;
+    let refresh: Mock;
     let session: WebVideoExternalSubtitles;
 
     beforeEach(() => {
         (globalThis as { VTTCue?: unknown }).VTTCue = FakeVTTCue;
         video = {
-            addTextTrack: jest.fn(
+            addTextTrack: vi.fn(
                 (_kind: string, label: string) => new FakeTextTrack(label)
             ),
         };
-        deselectEngineSubtitles = jest.fn();
-        refresh = jest.fn();
+        deselectEngineSubtitles = vi.fn();
+        refresh = vi.fn();
         session = new WebVideoExternalSubtitles({
             getVideo: () => video as unknown as HTMLVideoElement,
             deselectEngineSubtitles,
@@ -206,18 +207,18 @@ describe('WebVideoExternalSubtitles', () => {
         };
         video.addTextTrack.mockReturnValueOnce(failingTrack);
 
-        expect(
-            session.addFromFile({ ...SRT_FILE, name: 'broken.srt' })
-        ).toBe(false);
+        expect(session.addFromFile({ ...SRT_FILE, name: 'broken.srt' })).toBe(
+            false
+        );
 
         expect(session.hasTracks()).toBe(false);
         // The half-populated track is silenced, emptied, and stays owned so
         // the native enumeration cannot surface it as a phantom engine track.
         expect(failingTrack.mode).toBe('disabled');
         expect(failingTrack.added).toHaveLength(0);
-        expect(
-            session.ownsTrack(failingTrack as unknown as TextTrack)
-        ).toBe(true);
+        expect(session.ownsTrack(failingTrack as unknown as TextTrack)).toBe(
+            true
+        );
     });
 
     it('fails closed when the runtime lacks addTextTrack or VTTCue', () => {

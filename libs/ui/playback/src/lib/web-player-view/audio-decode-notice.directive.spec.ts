@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { RuntimeCapabilitiesService } from '@iptvnator/services';
@@ -30,10 +31,10 @@ async function flushPromises(): Promise<void> {
 
 describe('AudioDecodeNoticeDirective', () => {
     let fixture: ComponentFixture<HostComponent>;
-    let notifications: { info: jest.Mock };
+    let notifications: { info: Mock };
     let runtime: { supportsEmbeddedMpv: boolean };
-    let getEmbeddedMpvSupport: jest.Mock;
-    let embeddedMpvMove: { canMove: jest.Mock; move: jest.Mock };
+    let getEmbeddedMpvSupport: Mock;
+    let embeddedMpvMove: { canMove: Mock; move: Mock };
 
     function mount(): void {
         fixture = TestBed.createComponent(HostComponent);
@@ -52,7 +53,7 @@ describe('AudioDecodeNoticeDirective', () => {
     async function playSeconds(seconds: number): Promise<void> {
         for (let i = 0; i < seconds; i++) {
             media.currentTime += AUDIO_DECODE_SAMPLE_MS / 1000;
-            jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
+            vi.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
         }
         await flushPromises();
     }
@@ -62,17 +63,17 @@ describe('AudioDecodeNoticeDirective', () => {
     }
 
     beforeEach(() => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         media.currentSrc = EPISODE_URL;
         media.currentTime = 0;
         media.audioBytes = 0;
         embeddedMpvMove = {
-            canMove: jest.fn().mockReturnValue(true),
-            move: jest.fn(),
+            canMove: vi.fn().mockReturnValue(true),
+            move: vi.fn(),
         };
-        notifications = { info: jest.fn() };
+        notifications = { info: vi.fn() };
         runtime = { supportsEmbeddedMpv: true };
-        getEmbeddedMpvSupport = jest
+        getEmbeddedMpvSupport = vi
             .fn()
             .mockResolvedValue({ supported: true, inconclusive: false });
         (window as unknown as { electron?: unknown }).electron = {
@@ -94,7 +95,7 @@ describe('AudioDecodeNoticeDirective', () => {
     afterEach(() => {
         fixture?.destroy();
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('offers Embedded MPV when silent playback can switch to it', async () => {

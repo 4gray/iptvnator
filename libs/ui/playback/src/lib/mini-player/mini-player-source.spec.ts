@@ -25,8 +25,8 @@ function report(currentTime: number, playing = true): PlayerTimeUpdate {
 describe('createMiniPlayerSource', () => {
     function setup(insideMiniPlayer = false) {
         const service = {
-            pageStreamOpened: jest.fn(),
-            pageStreamClosed: jest.fn(),
+            pageStreamOpened: vi.fn(),
+            pageStreamClosed: vi.fn(),
         };
         TestBed.configureTestingModule({
             providers: [{ provide: MiniPlayerService, useValue: service }],
@@ -44,7 +44,7 @@ describe('createMiniPlayerSource', () => {
         return { service, player, streamUrl, source };
     }
 
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('reports the stream of a page player as it comes and goes', () => {
         const { service, streamUrl } = setup();
@@ -79,11 +79,11 @@ describe('createMiniPlayerSource', () => {
     });
 
     it('offers nothing once paused, stalled or ended', () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         for (const stop of [
             (source: ReturnType<typeof setup>['source']) =>
                 source.position(report(41, false), false),
-            () => jest.advanceTimersByTime(5000),
+            () => vi.advanceTimersByTime(5000),
             (source: ReturnType<typeof setup>['source']) => source.ended(),
         ]) {
             TestBed.resetTestingModule();

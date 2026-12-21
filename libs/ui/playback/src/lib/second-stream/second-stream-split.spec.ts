@@ -28,13 +28,13 @@ describe('SecondStreamSplit', () => {
 
     beforeEach(() => {
         frames = [];
-        jest.spyOn(window, 'requestAnimationFrame').mockImplementation(
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
             (callback) => frames.push(callback)
         );
     });
 
     afterEach(() => {
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
         document.body.innerHTML = '';
     });
 

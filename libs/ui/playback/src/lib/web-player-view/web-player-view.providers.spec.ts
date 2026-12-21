@@ -14,9 +14,9 @@ import {
 import { configureWebPlayerViewTest } from './web-player-view.spec-setup';
 import { provideWebPlayerView } from './web-player-view.providers';
 
-jest.unstable_mockModule('video.js', () => ({ default: jest.fn() }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('video.js', () => ({ default: vi.fn() }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 describe('provideWebPlayerView', () => {
     it('resolves the Android menu and the Embedded MPV move from the view', () => {
@@ -42,8 +42,8 @@ describe('provideWebPlayerView', () => {
             {
                 provide: StorageMap,
                 useValue: {
-                    get: jest.fn(() => of({ player: VideoPlayer.VideoJs })),
-                    set: jest.fn(() => of(undefined)),
+                    get: vi.fn(() => of({ player: VideoPlayer.VideoJs })),
+                    set: vi.fn(() => of(undefined)),
                 },
             },
             {

@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -44,7 +45,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     let fixture: ComponentFixture<DockPanelsHostComponent>;
     let player: EmbeddedMpvPlayerComponent;
     let controller: EmbeddedMpvSessionController;
-    let boundsProviderSpy: jest.SpyInstance;
+    let boundsProviderSpy: MockInstance;
     const overlayActive = signal(false);
 
     const boundsProvider = (): EmbeddedMpvBoundsProvider =>
@@ -103,7 +104,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
 
     beforeEach(async () => {
         overlayActive.set(false);
-        boundsProviderSpy = jest.spyOn(
+        boundsProviderSpy = vi.spyOn(
             EmbeddedMpvSessionController.prototype,
             'setBoundsProvider'
         );
@@ -137,7 +138,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('forwards image settings from the shared frame-copy panel', () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.update((support) =>
@@ -167,7 +168,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
 
     it('forwards fit through the session controller to the canonical native session', async () => {
         const previous = Object.getOwnPropertyDescriptor(window, 'electron');
-        const setEmbeddedMpvVideoFit = jest
+        const setEmbeddedMpvVideoFit = vi
             .fn()
             .mockResolvedValue(controller.session());
         Object.defineProperty(window, 'electron', {
@@ -187,7 +188,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('does not reset configured native fit when controls first mount', () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.update((support) =>
@@ -269,7 +270,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('selects an audio chip, closes the panel, and restores the row', async () => {
-        const setAudioTrack = jest
+        const setAudioTrack = vi
             .spyOn(controller, 'setAudioTrack')
             .mockResolvedValue(undefined);
 
@@ -286,7 +287,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('renders the subtitles-off chip first and maps it to track -1', async () => {
-        const setSubtitleTrack = jest
+        const setSubtitleTrack = vi
             .spyOn(controller, 'setSubtitleTrack')
             .mockResolvedValue(undefined);
 
@@ -315,10 +316,10 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('selects speed and aspect presets from horizontal chip rows', async () => {
-        const setSpeed = jest
+        const setSpeed = vi
             .spyOn(controller, 'setSpeed')
             .mockResolvedValue(undefined);
-        const setAspect = jest
+        const setAspect = vi
             .spyOn(controller, 'setAspect')
             .mockResolvedValue(undefined);
 
@@ -339,7 +340,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('picks video fit from in-dock chips without a CDK overlay', async () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.set({
@@ -421,7 +422,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('restores Linux fit only after each playback process becomes ready', () => {
-        const setVideoFit = jest
+        const setVideoFit = vi
             .spyOn(controller, 'setVideoFit')
             .mockResolvedValue(undefined);
         controller.support.update((support) =>
@@ -488,7 +489,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('blocks seek and volume arrow shortcuts while a chip panel is open', () => {
-        const seekBy = jest.spyOn(controller, 'seekBy').mockResolvedValue(true);
+        const seekBy = vi.spyOn(controller, 'seekBy').mockResolvedValue(true);
         const volumeBefore = player.volume();
 
         query('[data-embedded-mpv-menu-button="audio"]').nativeElement.click();

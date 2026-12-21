@@ -7,12 +7,12 @@ import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
 
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 @Component({
     selector: 'app-web-player-view',
@@ -161,7 +161,7 @@ describe('PortalInlinePlayerComponent', () => {
                 videoCodecs: [],
                 audioCodecs: [],
             },
-            trackLaunch: jest.fn(),
+            trackLaunch: vi.fn(),
         };
         let forwarded: PlaybackFallbackRequest | undefined;
         component.externalFallbackRequested.subscribe(

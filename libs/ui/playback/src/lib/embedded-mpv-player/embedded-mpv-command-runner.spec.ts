@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { Mock } from 'vitest';
 import { EmbeddedMpvSession } from '@iptvnator/shared/interfaces';
 import { EmbeddedMpvCommandRunner } from './embedded-mpv-command-runner';
 
@@ -30,7 +31,47 @@ describe('EmbeddedMpvCommandRunner', () => {
     const sessionId = signal<string | null>('mpv-1');
     const session = signal<EmbeddedMpvSession | null>(createSession());
     let runner: EmbeddedMpvCommandRunner;
-    let electron: Record<string, jest.Mock>;
+    const createBridge = () => ({
+        setEmbeddedMpvPaused: vi
+            .fn()
+            .mockResolvedValue(createSession({ status: 'paused' })),
+        seekEmbeddedMpv: vi
+            .fn()
+            .mockResolvedValue(createSession({ positionSeconds: 42 })),
+        seekEmbeddedMpvBy: vi
+            .fn()
+            .mockResolvedValue(createSession({ positionSeconds: 15 })),
+        setEmbeddedMpvVolume: vi
+            .fn()
+            .mockResolvedValue(createSession({ volume: 0.3 })),
+        setEmbeddedMpvAudioTrack: vi.fn().mockResolvedValue(null),
+        setEmbeddedMpvSubtitleTrack: vi.fn().mockResolvedValue(null),
+        setEmbeddedMpvSpeed: vi
+            .fn()
+            .mockResolvedValue(createSession({ playbackSpeed: 1.5 })),
+        setEmbeddedMpvAspect: vi
+            .fn()
+            .mockResolvedValue(createSession({ aspectOverride: '16:9' })),
+        startEmbeddedMpvRecording: vi.fn().mockResolvedValue(
+            createSession({
+                recording: { active: true, targetPath: '/tmp/rec.ts' },
+            })
+        ),
+        stopEmbeddedMpvRecording: vi.fn().mockResolvedValue(
+            createSession({
+                recording: { active: false, targetPath: '/tmp/rec.ts' },
+            })
+        ),
+        getEmbeddedMpvDefaultRecordingFolder: vi
+            .fn()
+            .mockResolvedValue('/movies/recordings'),
+    });
+    let electron: ReturnType<typeof createBridge> & {
+        selectEmbeddedMpvSubtitleFile?: Mock;
+        addEmbeddedMpvSubtitle?: Mock;
+        setEmbeddedMpvSubtitleDelay?: Mock;
+        setEmbeddedMpvSubtitleStyle?: Mock;
+    };
 
     const setBridge = (value: unknown) =>
         Object.defineProperty(window, 'electron', {
@@ -41,41 +82,7 @@ describe('EmbeddedMpvCommandRunner', () => {
     beforeEach(() => {
         sessionId.set('mpv-1');
         session.set(createSession());
-        electron = {
-            setEmbeddedMpvPaused: jest
-                .fn()
-                .mockResolvedValue(createSession({ status: 'paused' })),
-            seekEmbeddedMpv: jest
-                .fn()
-                .mockResolvedValue(createSession({ positionSeconds: 42 })),
-            seekEmbeddedMpvBy: jest
-                .fn()
-                .mockResolvedValue(createSession({ positionSeconds: 15 })),
-            setEmbeddedMpvVolume: jest
-                .fn()
-                .mockResolvedValue(createSession({ volume: 0.3 })),
-            setEmbeddedMpvAudioTrack: jest.fn().mockResolvedValue(null),
-            setEmbeddedMpvSubtitleTrack: jest.fn().mockResolvedValue(null),
-            setEmbeddedMpvSpeed: jest
-                .fn()
-                .mockResolvedValue(createSession({ playbackSpeed: 1.5 })),
-            setEmbeddedMpvAspect: jest
-                .fn()
-                .mockResolvedValue(createSession({ aspectOverride: '16:9' })),
-            startEmbeddedMpvRecording: jest.fn().mockResolvedValue(
-                createSession({
-                    recording: { active: true, targetPath: '/tmp/rec.ts' },
-                })
-            ),
-            stopEmbeddedMpvRecording: jest.fn().mockResolvedValue(
-                createSession({
-                    recording: { active: false, targetPath: '/tmp/rec.ts' },
-                })
-            ),
-            getEmbeddedMpvDefaultRecordingFolder: jest
-                .fn()
-                .mockResolvedValue('/movies/recordings'),
-        };
+        electron = createBridge();
         setBridge(electron);
         runner = new EmbeddedMpvCommandRunner({ sessionId, session });
     });
@@ -168,7 +175,7 @@ describe('EmbeddedMpvCommandRunner', () => {
     });
 
     it('seekBy falls back to a zero-clamped absolute seek when the bridge lacks the relative method', async () => {
-        delete electron.seekEmbeddedMpvBy;
+        setBridge({ ...electron, seekEmbeddedMpvBy: undefined });
         expect(await runner.seekBy(-999)).toBe(true);
         expect(electron.seekEmbeddedMpv).toHaveBeenCalledWith('mpv-1', 0);
         expect(session()?.positionSeconds).toBe(42);
@@ -368,10 +375,10 @@ describe('EmbeddedMpvCommandRunner', () => {
     });
 
     it('addExternalSubtitle loads the picked file into the session', async () => {
-        electron.selectEmbeddedMpvSubtitleFile = jest
+        electron.selectEmbeddedMpvSubtitleFile = vi
             .fn()
             .mockResolvedValue('/subs/movie.srt');
-        electron.addEmbeddedMpvSubtitle = jest
+        electron.addEmbeddedMpvSubtitle = vi
             .fn()
             .mockResolvedValue(createSession());
 
@@ -383,10 +390,10 @@ describe('EmbeddedMpvCommandRunner', () => {
     });
 
     it('addExternalSubtitle is a no-op on dialog cancel', async () => {
-        electron.selectEmbeddedMpvSubtitleFile = jest
+        electron.selectEmbeddedMpvSubtitleFile = vi
             .fn()
             .mockResolvedValue(null);
-        electron.addEmbeddedMpvSubtitle = jest.fn();
+        electron.addEmbeddedMpvSubtitle = vi.fn();
 
         await expect(runner.addExternalSubtitle()).resolves.toBe(false);
         expect(electron.addEmbeddedMpvSubtitle).not.toHaveBeenCalled();
@@ -394,12 +401,12 @@ describe('EmbeddedMpvCommandRunner', () => {
 
     it('addExternalSubtitle drops a pick that outlived its session', async () => {
         let resolveDialog!: (value: string) => void;
-        electron.selectEmbeddedMpvSubtitleFile = jest.fn().mockReturnValue(
+        electron.selectEmbeddedMpvSubtitleFile = vi.fn().mockReturnValue(
             new Promise<string>((resolve) => {
                 resolveDialog = resolve;
             })
         );
-        electron.addEmbeddedMpvSubtitle = jest.fn();
+        electron.addEmbeddedMpvSubtitle = vi.fn();
 
         const pending = runner.addExternalSubtitle();
         sessionId.set('mpv-2');
@@ -410,10 +417,10 @@ describe('EmbeddedMpvCommandRunner', () => {
     });
 
     it('forwards subtitle delay and style to the bridge', async () => {
-        electron.setEmbeddedMpvSubtitleDelay = jest
+        electron.setEmbeddedMpvSubtitleDelay = vi
             .fn()
             .mockResolvedValue(createSession());
-        electron.setEmbeddedMpvSubtitleStyle = jest
+        electron.setEmbeddedMpvSubtitleStyle = vi
             .fn()
             .mockResolvedValue(createSession());
 
