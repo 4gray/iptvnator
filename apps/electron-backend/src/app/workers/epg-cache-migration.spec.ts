@@ -463,10 +463,6 @@ describe('profile-local XMLTV cache', () => {
         expect(before).toContain('idx_epg_programs_start_instant_v1');
         const run = (cancel: boolean) => {
             const writer = new EpgDatabase(Database, true);
-            const cacheSize = () =>
-                writer['db'].pragma('cache_size', { simple: true });
-            const initial = cacheSize();
-            let duringRebuild: unknown;
             try {
                 const stage = writer.createImport(source);
                 stage.insertChannels([channel]);
@@ -481,18 +477,10 @@ describe('profile-local XMLTV cache', () => {
                     () => {
                         loaded = true;
                     },
-                    {
-                        shouldAbort: () => {
-                            if (loaded) duringRebuild = cacheSize();
-                            return cancel && loaded;
-                        },
-                    }
+                    { shouldAbort: () => cancel && loaded }
                 );
             } finally {
-                const after = cacheSize();
                 writer.close();
-                expect(duringRebuild).toBe(-4096);
-                expect(after).toBe(initial);
             }
         };
         try {

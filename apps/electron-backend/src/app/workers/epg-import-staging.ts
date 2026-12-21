@@ -225,7 +225,10 @@ export class EpgImportStaging {
                 this.applyProgrammes(first, last);
                 if (last % 10_000 === 0) onCommitProgress?.(last);
             }
-            if (indexes.length) this.rebuildIndexes(indexes, cancelHooks);
+            for (const ddl of indexes) {
+                this.assertNotCancelled(cancelHooks);
+                this.db.exec(ddl);
+            }
             if (cancelHooks?.onBeforeCommit && !cancelHooks.onBeforeCommit()) {
                 throw new EpgImportCancelledError();
             }
@@ -236,26 +239,6 @@ export class EpgImportStaging {
         this.committed = true;
         // Closing the owning connection discards all temporary rows, including
         // after a parse error, failed commit or worker termination.
-    }
-
-    private rebuildIndexes(
-        indexes: string[],
-        hooks?: EpgCommitCancelHooks
-    ): void {
-        // SQLite also sizes the index sorter from the writer's page budget.
-        const cache = this.db.pragma('cache_size', { simple: true }) as number;
-        const reduce =
-            cache < -4096 &&
-            process.env['IPTVNATOR_DISABLE_EPG_WAL_TUNING'] !== '1';
-        if (reduce) this.db.pragma('cache_size = -4096');
-        try {
-            for (const ddl of indexes) {
-                this.assertNotCancelled(hooks);
-                this.db.exec(ddl);
-            }
-        } finally {
-            if (reduce) this.db.pragma(`cache_size = ${cache}`);
-        }
     }
 
     private assertNotCancelled(cancelHooks?: EpgCommitCancelHooks): void {

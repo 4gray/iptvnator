@@ -970,9 +970,7 @@ Applied now in both the shared connection path and worker-owned connections:
    switch after 0.27.
 
 The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
-on its own connection. When rebuilding secondary indexes for a large first
-load, it temporarily lowers the cache to 4 MiB to bound sorter memory and
-restores it even on cancellation. Readers keep their independent budgets.
+on its own connection. Other connections keep their independent read budgets.
 `IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
 
 For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
