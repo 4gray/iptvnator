@@ -82,6 +82,19 @@ test('fails once the version reaches removeIn and warns one release ahead', () =
     );
 });
 
+test('rejects a deadline that is not a release version', () => {
+    for (const removeIn of ['0.28.x', '0.28', '', undefined]) {
+        const { errors } = evaluate(
+            [{ name: 'a:key', removeIn }],
+            new Set(['a:key']),
+            always,
+            '0.28.0'
+        );
+        assert.equal(errors.length, 1, String(removeIn));
+        assert.match(errors[0], /removeIn must be a release version/);
+    }
+});
+
 test('never fails a switch kept on purpose', () => {
     const registry = [{ name: 'IPTVNATOR_DISABLE_KEEP', removeIn: null }];
     const found = new Set(['IPTVNATOR_DISABLE_KEEP']);

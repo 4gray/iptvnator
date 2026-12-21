@@ -30,8 +30,10 @@ const PRODUCTION_PATHSPECS = [
     ':!apps/*-e2e/*',
     ':!**/testing/*',
     ':!**/test-stubs/*',
+    'tv-shell/android/app/src/main/assets/tvshell/*.js',
 ];
 
+const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
 const ENV_PATTERN = /\bIPTVNATOR_DISABLE_[A-Z0-9_]+\b/g;
 const CONSTANT_PATTERN =
     /\b[A-Z0-9_]*KILL_SWITCH[A-Z0-9_]*\s*=\s*['"`]([^'"`]+)['"`]/g;
@@ -79,6 +81,12 @@ export function evaluate(registry, found, mentioned, version) {
             continue;
         }
         if (entry.removeIn === null) continue;
+        if (!RELEASE_VERSION.test(entry.removeIn ?? '')) {
+            errors.push(
+                `${entry.name}: removeIn must be a release version like 0.28.0 or null, not ${JSON.stringify(entry.removeIn)}`
+            );
+            continue;
+        }
         const due = compareVersions(version, entry.removeIn);
         if (due >= 0) {
             errors.push(

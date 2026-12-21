@@ -99,6 +99,12 @@
             "removeIn": "0.28.0"
         },
         {
+            "name": "ui:skeleton-shimmer",
+            "kind": "localStorage",
+            "added": "0.26.0",
+            "removeIn": "0.28.0"
+        },
+        {
             "name": "IPTVNATOR_DISABLE_COMPACT_M3U_METADATA",
             "kind": "env",
             "added": "0.27.0",

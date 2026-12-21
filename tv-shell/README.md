@@ -618,9 +618,7 @@ adb shell dumpsys package com.amazon.webview.chromium | grep versionName
 - **Less animation than in a browser**: on purpose. `tv.js` turns off the
   focus-ring transitions, the LIVE pulse, the empty-state bobbing and the
   dashboard hero's crossfade and zoom (the slideshow still advances, as a cut):
-  each of them costs a frame of work per screen refresh on a Stick. To compare,
-  run `localStorage.setItem('tvshell.fullMotion', '1')` in the WebView console
-  (`chrome://inspect`) and reload; `removeItem` turns them off again.
+  each of them costs a frame of work per screen refresh on a Stick.
 
 ### Remote
 
