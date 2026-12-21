@@ -1,6 +1,7 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import {
     ALL_CATEGORIES_WITHHELD,
+    channelHiddenTest,
     foldSearchText,
     ContentMetadataPatch,
     Playlist,
@@ -53,6 +54,7 @@ import { clearPlaylistPlaybackPositions } from './pwa-playback-position-storage'
 import { PwaCollectionStorage } from './pwa-collection-storage';
 import { PwaCollectionCatalog } from './pwa-collection-catalog';
 import type { XtreamCachedContentItem } from './pwa-cached-content';
+import { createXtreamChannelIdentifier } from '../stores/features/xtream-channel-visibility';
 
 /**
  * Storage keys for PWA persistence
@@ -383,6 +385,24 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         );
     }
 
+    private async hiddenChannelTest(
+        playlistId: string
+    ): Promise<((item: XtreamCachedContentItem) => boolean) | null> {
+        try {
+            const playlists = this.injector.get(PlaylistsService);
+            const playlist = await firstValueFrom(
+                playlists.getPlaylistById(playlistId)
+            );
+            const isHidden = channelHiddenTest(playlist?.channelVisibility);
+            // The provider's own category ids: no category rows to look up.
+            const identify = createXtreamChannelIdentifier([]);
+            return isHidden && ((item) => isHidden(identify(item)));
+        } catch {
+            // Search still works with storage blocked, like browsing does.
+            return null;
+        }
+    }
+
     private hiddenCategoryIds(
         playlistId: string,
         type: DbCategoryType
@@ -584,6 +604,10 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
     ): Promise<XtreamContentItem[]> {
         const results: XtreamCachedContentItem[] = [];
         const searchLower = foldSearchText(searchTerm);
+        const isChannelHidden =
+            excludeHidden && types.includes('live')
+                ? await this.hiddenChannelTest(playlistId)
+                : null;
 
         for (const type of types) {
             const cacheKey = `${playlistId}-${type}-content`;
@@ -597,6 +621,7 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
             );
 
             const filtered = content.filter((item) => {
+                if (type === 'live' && isChannelHidden?.(item)) return false;
                 const title =
                     item.name || item.title || item.stream_display_name || '';
                 return foldSearchText(title).includes(searchLower);

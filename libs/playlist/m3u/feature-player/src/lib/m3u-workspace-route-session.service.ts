@@ -26,7 +26,7 @@ import {
     capturePersonalScopeGuard,
     PersonalScopeChangedError,
 } from '@iptvnator/services/profiles/active-scope';
-import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { Playlist, PlaylistMeta } from '@iptvnator/shared/interfaces';
 
 const logger = createLogger('M3uWorkspaceRouteSession');
 
@@ -110,8 +110,7 @@ export class M3uWorkspaceRouteSession {
             ChannelActions.setChannelsLoading({ loading: true })
         );
 
-        const hiddenGroupTitlesBeforeRead =
-            this.playlistEntities()[playlistId]?.hiddenGroupTitles;
+        const beforeRead = this.playlistEntities()[playlistId];
 
         const requireCurrentProfile = capturePersonalScopeGuard();
         try {
@@ -127,11 +126,7 @@ export class M3uWorkspaceRouteSession {
             }
 
             requireCurrentProfile();
-            this.hydrateHiddenGroupTitles(
-                playlistId,
-                playlist.hiddenGroupTitles,
-                hiddenGroupTitlesBeforeRead
-            );
+            this.hydrateHiddenChannels(playlistId, playlist, beforeRead);
 
             void window.electron
                 ?.setUserAgent(playlist.userAgent, playlist.referrer)
@@ -179,7 +174,7 @@ export class M3uWorkspaceRouteSession {
 
     /**
      * Electron's startup playlist list reads the metadata columns only, which
-     * leave out the hidden groups stored in the payload (#1894). Published
+     * leave out the hidden groups and channels stored in the payload (#1894). Published
      * before the channels so the groups rail never shows them; a save made
      * while the read was queued is newer and stays.
      *
@@ -188,10 +183,10 @@ export class M3uWorkspaceRouteSession {
      * reconciliation), and `updateOne` drops an update for a missing entity,
      * so the hydration waits for it.
      */
-    private hydrateHiddenGroupTitles(
+    private hydrateHiddenChannels(
         playlistId: string,
-        storedHiddenGroupTitles: string[] | undefined,
-        hiddenGroupTitlesBeforeRead: string[] | undefined
+        stored: Partial<Playlist>,
+        beforeRead: PlaylistMeta | undefined
     ): void {
         this.pendingHiddenGroupsHydration?.unsubscribe();
         this.pendingHiddenGroupsHydration = this.store
@@ -204,7 +199,18 @@ export class M3uWorkspaceRouteSession {
             )
             .subscribe((playlist) => {
                 if (
-                    playlist.hiddenGroupTitles !== hiddenGroupTitlesBeforeRead
+                    stored.channelVisibility &&
+                    playlist.channelVisibility === beforeRead?.channelVisibility
+                ) {
+                    this.store.dispatch(
+                        PlaylistActions.channelVisibilitySaved({
+                            playlistId,
+                            channelVisibility: stored.channelVisibility,
+                        })
+                    );
+                }
+                if (
+                    playlist.hiddenGroupTitles !== beforeRead?.hiddenGroupTitles
                 ) {
                     return;
                 }
@@ -212,7 +218,7 @@ export class M3uWorkspaceRouteSession {
                     PlaylistActions.updatePlaylistMeta({
                         playlist: {
                             _id: playlistId,
-                            hiddenGroupTitles: storedHiddenGroupTitles ?? [],
+                            hiddenGroupTitles: stored.hiddenGroupTitles ?? [],
                         } as PlaylistMeta,
                         persist: false,
                     })

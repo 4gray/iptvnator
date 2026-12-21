@@ -179,4 +179,18 @@ describe('ChannelContextMenuComponent', () => {
             'remove',
         ]);
     });
+
+    it('offers to hide the channel only where the host asks for it', async () => {
+        const menu = render({ showHide: true });
+        const hide = jest.fn();
+        menu.hide.subscribe(hide);
+
+        await openAt(10, 20);
+
+        expect(rowTexts()).toEqual([
+            'visibility_off CHANNEL_VISIBILITY.HIDE_CHANNEL',
+        ]);
+        rows()[0].click();
+        expect(hide).toHaveBeenCalledTimes(1);
+    });
 });

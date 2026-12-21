@@ -227,6 +227,18 @@
             </div>
         }
     </div>
+    @if (editChannelsOf(); as sourceId) {
+        <button
+            mat-button
+            type="button"
+            appDialogFooterStart
+            data-test-id="category-edit-channels"
+            [disabled]="isSaving()"
+            (click)="openChannelEditor(sourceId)"
+        >
+            {{ 'CHANNEL_VISIBILITY.EDIT_CHANNELS' | translate }}
+        </button>
+    }
     <div appDialogFooter>
         <button mat-button (click)="cancelled.emit()" [disabled]="isSaving()">
             {{ 'CLOSE' | translate }}

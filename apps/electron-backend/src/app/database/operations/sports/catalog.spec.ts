@@ -18,7 +18,7 @@ function fixture(): any {
         CREATE TABLE playlists(id TEXT PRIMARY KEY,type TEXT,position INTEGER,epg_urls TEXT,disabled_epg_urls TEXT,payload TEXT,serverUrl TEXT,username TEXT,password TEXT);
         CREATE TABLE playlist_payloads(playlist_id TEXT,payload TEXT);
         CREATE TABLE playlist_document_meta(playlist_id TEXT,meta TEXT);
-        CREATE TABLE categories(id INTEGER,playlist_id TEXT,type TEXT,hidden INTEGER,locked INTEGER);
+        CREATE TABLE categories(id INTEGER,playlist_id TEXT,type TEXT,hidden INTEGER,locked INTEGER,xtream_id INTEGER);
         CREATE TABLE content(category_id INTEGER,title TEXT,epg_channel_id TEXT,xtream_id INTEGER,type TEXT,direct_source TEXT);
         INSERT INTO playlists(id,type) VALUES ('owner-a','m3u-url'),('owner-b','m3u-text'),('provider-a','xtream'),('provider-b','xtream'),('portal','stalker');`);
     const stamp = (mins) =>
@@ -145,7 +145,7 @@ test('M3U source scopes, overrides and visibility control exact coverage without
 test('Xtream uses eligible live streams and provider-scoped overrides, rejecting ambiguous aliases', () => {
     const { db, read } = fixture();
     db.exec(`UPDATE playlists SET serverUrl='https://portal.example',username='private-user',password='private-pass' WHERE id='provider-a';
-        INSERT INTO categories VALUES(1,'provider-a','live',0,0),(2,'provider-b','live',0,0),(3,'provider-a','live',0,1),(4,'provider-a','live',1,0);
+        INSERT INTO categories(id,playlist_id,type,hidden,locked) VALUES(1,'provider-a','live',0,0),(2,'provider-b','live',0,0),(3,'provider-a','live',0,1),(4,'provider-a','live',1,0);
         INSERT INTO epg_channel_mappings VALUES ('xtream:provider-a:10','other');
         INSERT INTO content VALUES(1,'Mapped','third',10,'live',NULL),(2,'Direct','third',10,'live','https://stream.example/direct'),
         (1,'Movie','third',11,'movie',NULL),(1,'Zero','other',0,'live',NULL),(3,'Restricted','other',12,'live',NULL),
@@ -179,7 +179,7 @@ test('parental lock state, locked M3U groups and an unreadable lock store withho
     nextItem = 0;
     const { db, read } = fixture();
     db.exec(`UPDATE playlists SET serverUrl='https://portal.example',username='private-user',password='private-pass' WHERE id='provider-a';
-        INSERT INTO categories VALUES(3,'provider-a','live',0,1);
+        INSERT INTO categories(id,playlist_id,type,hidden,locked) VALUES(3,'provider-a','live',0,1);
         INSERT INTO content VALUES(3,'Restricted','other',12,'live',NULL);`);
     db.prepare('UPDATE playlists SET payload=? WHERE id=?').run(
         JSON.stringify({
@@ -240,4 +240,33 @@ test('coverage counts each event once and uses only exact, in-scope slots for ti
     assert.equal(availability(e, 'M3U 2', 4).state, 'later');
     assert.equal(availability(e, '', 15).state, 'past');
     assert.equal(availability(e, 'Xtream 1', 10).state, 'suggested');
+});
+
+test('channels the user hid match no guide channel', () => {
+    nextItem = 0;
+    const { db, read } = fixture();
+    const kept = stream('Kept', 'shared');
+    const hidden = stream('Hidden one', 'shared');
+    const save = (channelVisibility) =>
+        db
+            .prepare('UPDATE playlists SET payload=? WHERE id=?')
+            .run(
+                JSON.stringify({ items: [kept, hidden], channelVisibility }),
+                'owner-a'
+            );
+    const names = () =>
+        read()
+            .events.flatMap((event) => event.rows)
+            .flatMap((row) => row.matches.map((match) => match.name));
+    save(undefined);
+    assert.deepEqual(names(), ['Kept', 'Hidden one']);
+    save({
+        version: 1,
+        entries: {
+            [`${addr}\nHidden one`]: { hidden: true, at: 1 },
+        },
+        rules: [],
+        onlySelected: [],
+    });
+    assert.deepEqual(names(), ['Kept']);
 });

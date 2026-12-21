@@ -7,6 +7,7 @@ export * from './lib/with-favorites.feature';
 export * from './lib/content-metadata-backfill';
 export * from './lib/xtream-content-metadata.util';
 export * from './lib/xtream-state';
+export { createXtreamChannelIdentifier } from './lib/stores/features/xtream-channel-visibility';
 
 // Keep VOD recovery out of the startup bundle with the details request.
 export const loadXtreamVodDetailsRequest = () =>

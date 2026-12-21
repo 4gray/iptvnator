@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { signal, type TemplateRef } from '@angular/core';
 import { LazySnackBar } from '@iptvnator/services/lazy-snack-bar';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -47,6 +48,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
     ];
     const hasMoreChannels = signal(false);
     const page = signal(0);
+    const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal(channels);
     const searchPhrase = signal('');
     const itvFullListActive = signal(false);
@@ -62,6 +64,7 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         selectedItvId: signal<string | undefined>(undefined),
         selectedItem: signal(null),
         itvChannels,
+        visibleItvChannels: itvChannels,
         radioChannels: signal<typeof channels>([]),
         searchPhrase,
         hasMoreChannels,
@@ -114,6 +117,10 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
                 StalkerLiveStreamLayoutComponent,
             ],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 { provide: StalkerStore, useValue: store },
                 {
                     provide: RuntimeCapabilitiesService,

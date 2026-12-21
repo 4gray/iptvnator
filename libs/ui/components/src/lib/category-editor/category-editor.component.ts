@@ -3,6 +3,7 @@ import {
     Component,
     computed,
     input,
+    inject,
     model,
     output,
     signal,
@@ -12,10 +13,12 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
 import {
     DialogFooterDirective,
+    DialogFooterStartDirective,
     DialogShellComponent,
 } from '@iptvnator/ui/dialog';
 import { StateViewComponent } from '@iptvnator/ui/state';
@@ -35,6 +38,7 @@ export interface CategoryEditorRow {
     imports: [
         StateViewComponent,
         DialogFooterDirective,
+        DialogFooterStartDirective,
         DialogShellComponent,
         MatButtonModule,
         MatCheckboxModule,
@@ -56,9 +60,12 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly showBulkLocks = input(false);
     readonly isLoading = input(false);
     readonly isSaving = input(false);
+    /** The source whose channels the footer offers to edit one by one. */
+    readonly editChannelsOf = input<string | null>(null);
     readonly saveRequested = output<void>();
     readonly cancelled = output<void>();
 
+    private readonly router = inject(Router);
     readonly searchTerm = signal('');
 
     readonly filteredCategories = computed(() => {
@@ -92,6 +99,11 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     readonly hasCensored = computed(() =>
         this.categories().some((category) => category.censored)
     );
+
+    openChannelEditor(sourceId: string): void {
+        this.cancelled.emit();
+        void this.router.navigate(['/workspace/sources', sourceId, 'channels']);
+    }
 
     clearSearch(): void {
         this.searchTerm.set('');

@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import {
     EpgPreferencesService,
     EpgSourceSettingsService,
@@ -34,6 +35,7 @@ describe('PortalChannelsListComponent', () => {
     const testWindow = window as unknown as { electron?: unknown };
     const originalElectron = testWindow.electron;
     let fixture: ComponentFixture<PortalChannelsListComponent>;
+    const channelVisibility = { hideChannel: jest.fn() };
     const selectedChannels = signal<unknown[]>([]);
     const selectedItem = signal<unknown>(null);
     const epgItems = signal<unknown[]>([]);
@@ -103,6 +105,10 @@ describe('PortalChannelsListComponent', () => {
         await TestBed.configureTestingModule({
             imports: [PortalChannelsListComponent, NoopAnimationsModule],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 {
                     provide: TranslateService,
                     useValue: createTranslateStub(),

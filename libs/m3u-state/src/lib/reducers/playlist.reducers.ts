@@ -24,6 +24,7 @@ function retainPersonalProjection(current?: PlaylistMeta) {
         favorites: current?.favorites ?? [],
         recentlyViewed: current?.recentlyViewed ?? [],
         hiddenStalkerCategories: current?.hiddenStalkerCategories,
+        channelVisibility: current?.channelVisibility,
     };
 }
 
@@ -239,6 +240,19 @@ export const playlistReducers = [
                     changes: {
                         hiddenStalkerCategories: action.hiddenStalkerCategories,
                     },
+                },
+                state.playlists
+            ),
+        })
+    ),
+    on(
+        PlaylistActions.channelVisibilitySaved,
+        (state, action): PlaylistState => ({
+            ...state,
+            playlists: playlistsAdapter.updateOne(
+                {
+                    id: action.playlistId,
+                    changes: { channelVisibility: action.channelVisibility },
                 },
                 state.playlists
             ),

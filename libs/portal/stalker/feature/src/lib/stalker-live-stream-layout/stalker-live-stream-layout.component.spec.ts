@@ -1,3 +1,4 @@
+import { ChannelVisibilityService } from '@iptvnator/m3u-state';
 import { EventEmitter, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -89,6 +90,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
             logo: 'beta.png',
         },
     ];
+    const channelVisibility = { hideChannel: jest.fn() };
     const itvChannels = signal(defaultItvChannels());
     const radioChannels = signal([
         {
@@ -131,6 +133,7 @@ describe('StalkerLiveStreamLayoutComponent', () => {
     const stalkerStore = {
         getSelectedCategoryLabel: signal({ name: 'News', labelKey: null }),
         itvChannels,
+        visibleItvChannels: itvChannels,
         radioChannels,
         searchPhrase,
         hasMoreChannels,
@@ -277,6 +280,10 @@ describe('StalkerLiveStreamLayoutComponent', () => {
         await TestBed.configureTestingModule({
             imports: [StalkerLiveStreamLayoutComponent, NoopAnimationsModule],
             providers: [
+                {
+                    provide: ChannelVisibilityService,
+                    useValue: channelVisibility,
+                },
                 { provide: StalkerStore, useValue: stalkerStore },
                 liveCategoriesPopoverProvider,
                 {

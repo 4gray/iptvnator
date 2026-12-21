@@ -1,3 +1,4 @@
+import type { ChannelVisibilityState } from './channel-visibility';
 import type { HiddenStalkerCategories } from './stalker-category-visibility';
 import type { XtreamFavoriteSnapshot } from './xtream-favorite.interface';
 import { PlaybackPositionData } from './playback-position.interface';
@@ -22,6 +23,8 @@ interface PlaylistBackupBaseEntry {
     title: string;
     autoRefresh: boolean;
     position?: number;
+    /** Hidden live channels; absent when the source has no decisions. */
+    channelVisibility?: ChannelVisibilityState;
 }
 
 export interface M3uPlaylistBackupEntry extends PlaylistBackupBaseEntry {

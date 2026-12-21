@@ -1,5 +1,6 @@
 import { sourceAuthorization } from './source-authorization';
 import {
+    isChannelVisibilityState,
     type Playlist,
     type SourceServerConnection,
 } from '@iptvnator/shared/interfaces';
@@ -65,6 +66,9 @@ export async function migrateLegacyPlaylistActivity(
             favorites: row.favorites ?? [],
             recentlyViewed: row.recentlyViewed ?? [],
             hiddenGroupTitles: row.hiddenGroupTitles,
+            ...(isChannelVisibilityState(row.channelVisibility)
+                ? { channelVisibility: row.channelVisibility }
+                : {}),
             position: row.position,
             detectedEpgUrls: row.detectedEpgUrls,
             epgUrls: row.epgUrls,

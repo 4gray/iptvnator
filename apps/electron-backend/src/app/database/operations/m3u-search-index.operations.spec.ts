@@ -370,6 +370,33 @@ describe('M3U channel search index', () => {
         expect(JSON.stringify(rows)).not.toContain('favorite');
     });
 
+    it('applies hidden channels from the document and from saved fields', async () => {
+        const hiding = (pattern: string) => ({
+            version: 1,
+            entries: {},
+            rules: [{ id: 'r', pattern }],
+            onlySelected: [],
+        });
+        await upsertAppPlaylist(db, {
+            ...playlist('list-a', 'Alpha'),
+            channelVisibility: hiding('borealis'),
+        });
+        build();
+        const titles = async () =>
+            (await search('aurora', true)).map((item) => item.title);
+        const all = (await search('aurora', false)).map((item) => item.title);
+        expect(await titles()).toEqual(
+            all.filter((title) => !title.includes('borealis'))
+        );
+        saveM3uDocumentMeta(db, {
+            ...getM3uDocumentMeta(db, 'list-a'),
+            channelVisibility: hiding('Aurora One'),
+        });
+        expect(await titles()).toEqual(
+            all.filter((title) => title !== 'Aurora One')
+        );
+    });
+
     it('applies hidden groups from the document and from saved fields', async () => {
         await upsertAppPlaylist(db, {
             ...playlist('list-a', 'Alpha'),

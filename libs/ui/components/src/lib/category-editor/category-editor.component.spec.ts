@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
     CategoryEditorComponent,
@@ -140,5 +141,26 @@ describe('CategoryEditorComponent', () => {
         button('CLOSE').click();
         expect(save).toHaveBeenCalledTimes(1);
         expect(cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves for the channel editor of the source it was given', () => {
+        const label = 'CHANNEL_VISIBILITY.EDIT_CHANNELS';
+        expect(() => button(label)).toThrow();
+        const navigate = jest
+            .spyOn(TestBed.inject(Router), 'navigate')
+            .mockResolvedValue(true);
+        const cancelled = jest.fn();
+        editor.cancelled.subscribe(cancelled);
+
+        fixture.componentRef.setInput('editChannelsOf', 'source-1');
+        fixture.detectChanges();
+        button(label).click();
+
+        expect(cancelled).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith([
+            '/workspace/sources',
+            'source-1',
+            'channels',
+        ]);
     });
 });

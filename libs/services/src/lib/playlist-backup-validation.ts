@@ -1,5 +1,6 @@
 import { isStalkerBackupPosition } from './playlist-backup-playback-position';
 import {
+    isChannelVisibilityState,
     isHiddenStalkerCategories,
     isM3uRecentlyViewedItem,
     PlaylistBackupSettings,
@@ -39,6 +40,11 @@ export function hasValidBackupEntryData(entry: unknown): boolean {
     if (
         entry['autoImportEpg'] !== undefined &&
         typeof entry['autoImportEpg'] !== 'boolean'
+    )
+        return false;
+    if (
+        entry['channelVisibility'] !== undefined &&
+        !isChannelVisibilityState(entry['channelVisibility'])
     )
         return false;
     if (!isRecord(entry['userState'])) return false;

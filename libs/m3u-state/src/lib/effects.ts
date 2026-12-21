@@ -677,6 +677,15 @@ export class PlaylistEffects {
                     catalogOnly: true,
                 })
             );
+        // Catalog payloads leave the personal state alone; the refresh carried
+        // this part of it over to the new channels.
+        if (playlist.channelVisibility)
+            this.#store.dispatch(
+                PlaylistActions.channelVisibilitySaved({
+                    playlistId: playlist._id,
+                    channelVisibility: playlist.channelVisibility,
+                })
+            );
         this.fetchPlaylistScopedEpg(playlist, { force });
     }
 
