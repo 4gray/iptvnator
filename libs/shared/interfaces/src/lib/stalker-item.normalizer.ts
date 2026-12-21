@@ -184,22 +184,6 @@ export function normalizeStalkerDate(value: unknown): string {
     return '';
 }
 
-/**
- * Check whether a raw item from `Playlist.favorites` matches the given itemId.
- *
- * Used to filter stalker favorites/recently-viewed arrays when removing items.
- */
-export function stalkerItemMatchesId(
-    raw: unknown,
-    targetId: string,
-    fallbackPrefix = '',
-    fallbackIndex = 0
-): boolean {
-    const item = (raw ?? {}) as Record<string, unknown>;
-    const rawId = extractStalkerItemId(item, fallbackPrefix, fallbackIndex);
-    return rawId === targetId;
-}
-
 function normalizeSqliteUtcTimestamp(value: string): string | null {
     const match = SQLITE_UTC_TIMESTAMP_PATTERN.exec(value);
     if (!match) {

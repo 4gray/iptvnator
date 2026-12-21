@@ -1,7 +1,6 @@
 /**
  * Shared Database module for IPTVnator
  * Provides Drizzle ORM schema and connection utilities for SQLite database
- * Used by both electron-backend (read-write) and agent-backend (read-only)
  */
 
 export * from './lib/schema';

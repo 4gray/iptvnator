@@ -231,7 +231,7 @@ export class StalkerSearchComponent {
         parentalLock: this.parentalLock,
         stalkerSession: this.stalkerSession,
         portalRepair: this.portalRepair,
-        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
+        localCatalog: inject(SettingsStore).stalkerCatalogLab,
         logger: this.logger,
         closeWithheldDetail: (withheldCategoryIds) =>
             this.closeWithheldDetail(withheldCategoryIds),

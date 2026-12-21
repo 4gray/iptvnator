@@ -57,11 +57,11 @@ function normalizeHostname(hostname: string): string {
     return host;
 }
 
-export function isLocalHostname(hostname: string): boolean {
+function isLocalHostname(hostname: string): boolean {
     return hostname === 'localhost' || hostname.endsWith('.localhost');
 }
 
-export function isPrivateOrReservedIpv4(address: string): boolean {
+function isPrivateOrReservedIpv4(address: string): boolean {
     const parts = address.split('.').map((part) => Number(part));
     if (
         parts.length !== 4 ||
@@ -162,7 +162,7 @@ function getMappedIpv4Address(address: string): string | null {
     ].join('.');
 }
 
-export function isPrivateOrReservedIpv6(address: string): boolean {
+function isPrivateOrReservedIpv6(address: string): boolean {
     const normalized = address.toLowerCase();
     if (
         normalized === '::' ||

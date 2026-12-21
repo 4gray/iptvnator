@@ -1,6 +1,7 @@
 import type {
     SourceDefinition,
     SourceInventory,
+    SourceInventoryEntry,
     SourceServerResponse,
 } from '@iptvnator/shared/interfaces';
 import type {
@@ -13,7 +14,11 @@ export async function prepareSourceInventory(
     store: SyncedPlaylistStore,
     response: SourceServerResponse,
     request: SourceRequest
-) {
+): Promise<{
+    observed: Map<string, string | undefined>;
+    entries: SourceInventoryEntry[];
+    revision: string | undefined;
+}> {
     const local = store.local;
     const observed = new Map(
         (

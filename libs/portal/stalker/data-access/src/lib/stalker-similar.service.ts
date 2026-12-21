@@ -36,7 +36,7 @@ export class StalkerSimilarService {
         dataService: inject(DataService),
         stalkerSession: inject(StalkerSessionService),
         portalRepair: inject(StalkerPortalRepairService),
-        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
+        localCatalog: inject(SettingsStore).stalkerCatalogLab,
     };
 
     async match(

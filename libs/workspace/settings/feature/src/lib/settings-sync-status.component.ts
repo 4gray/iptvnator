@@ -10,7 +10,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs';
 
-export function formatSyncTime(timestamp: number, language: string): string {
+function formatSyncTime(timestamp: number, language: string): string {
     const locale =
         ({ by: 'be', ary: 'ar', zhtw: 'zh-TW' } as Record<string, string>)[
             language

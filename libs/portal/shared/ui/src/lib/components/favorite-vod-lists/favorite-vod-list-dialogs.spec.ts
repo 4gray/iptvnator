@@ -38,6 +38,10 @@ class NameFieldHarness extends ComponentHarness {
         return (await this.host()).getProperty<string>('value');
     }
 
+    async getPlaceholder(): Promise<string | null> {
+        return (await this.host()).getAttribute('placeholder');
+    }
+
     async setValue(value: string): Promise<void> {
         const input = await this.host();
         await input.clear();
@@ -87,6 +91,9 @@ describe('FavoriteVodListDialogs', () => {
         const panel = await dialog();
         expect(await panel.getText()).toContain(movie.name);
         const field = await panel.getHarness(NameFieldHarness);
+        expect(await field.getPlaceholder()).toBe(
+            prefix + 'LIST_NAME_PLACEHOLDER'
+        );
         const create = await panel.getHarness(
             MatButtonHarness.with({
                 text: 'WORKSPACE.FAVORITE_FOLDERS.CREATE_CONFIRM',

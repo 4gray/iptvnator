@@ -32,6 +32,10 @@ export interface LabsSettings {
     exploreOptions: ExploreLabOptions;
     /** Sports: matches found in the imported XMLTV guide. */
     sports: boolean;
+    /** Mini player: playback continues in a small window on other pages. */
+    miniPlayer: boolean;
+    /** Stalker catalog copy: movies and series of a portal kept on disk. */
+    stalkerCatalog: boolean;
 }
 
 /** Ids of the labs: the boolean keys of the stored shape. */
@@ -191,10 +195,63 @@ export const SPORTS_LAB: LabDefinition = {
     ],
 };
 
+/**
+ * Mini player: leaving a page with a playing channel, movie or episode
+ * collapses the player into a floating window owned by the workspace shell
+ * (`MiniPlayerService`, docs/architecture/mini-player.md).
+ */
+const MINI_PLAYER_LAB: LabDefinition = {
+    id: 'miniPlayer',
+    icon: 'picture_in_picture_alt',
+    titleKey: 'SETTINGS.LABS.MINI_PLAYER',
+    descriptionKey: 'SETTINGS.LABS.MINI_PLAYER_DESCRIPTION',
+    requirements: [],
+    searchKeywords: ['mini player', 'floating', 'picture in picture', 'pip'],
+};
+
+/**
+ * Local copy of Stalker catalogs: a sync button on Stalker sources saves a
+ * portal's movies and series in the desktop database, and search, similar
+ * titles and the stream picker read it
+ * (docs/architecture/stalker-portal.md, "Local Catalog Copy").
+ */
+const STALKER_CATALOG_LAB: LabDefinition = {
+    id: 'stalkerCatalog',
+    icon: 'cloud_sync',
+    titleKey: 'SETTINGS.LABS.STALKER_CATALOG',
+    descriptionKey: 'SETTINGS.LABS.STALKER_CATALOG_DESCRIPTION',
+    requirements: [
+        {
+            check: 'stalker-catalog-runtime',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.SPORTS_RUNTIME`,
+            hintKey: `${REQUIREMENTS}.STALKER_CATALOG_RUNTIME_HINT`,
+        },
+        {
+            check: 'stalker-source',
+            level: 'required',
+            labelKey: `${REQUIREMENTS}.STALKER_SOURCE`,
+            hintKey: `${REQUIREMENTS}.STALKER_SOURCE_HINT`,
+            link: '/workspace/sources',
+        },
+    ],
+    searchKeywords: [
+        'stalker',
+        'portal',
+        'local',
+        'copy',
+        'sync',
+        'catalog',
+        'offline',
+    ],
+};
+
 /** Every lab, in the order the Labs page lists them. */
 export const LAB_DEFINITIONS: readonly LabDefinition[] = [
     EXPLORE_LAB,
     SPORTS_LAB,
+    MINI_PLAYER_LAB,
+    STALKER_CATALOG_LAB,
 ];
 
 export function findLabDefinition(id: string): LabDefinition | undefined {
@@ -243,6 +300,22 @@ export function normalizeLabsSettings(
         }
     }
     return labs as unknown as LabsSettings;
+}
+
+/**
+ * Stored settings from before a switch became a lab. "Local copy of Stalker
+ * catalogs" was `stalkerLocalCatalog` in the general settings: whoever had
+ * it on keeps it on, until the lab itself has been written either way.
+ */
+export function labsWithLegacySwitches(stored: {
+    labs?: unknown;
+    stalkerLocalCatalog?: unknown;
+}): unknown {
+    const labs = isRecord(stored.labs) ? stored.labs : {};
+    return stored.stalkerLocalCatalog === true &&
+        labs['stalkerCatalog'] === undefined
+        ? { ...labs, stalkerCatalog: true }
+        : stored.labs;
 }
 
 export const DEFAULT_LABS_SETTINGS: LabsSettings =

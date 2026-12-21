@@ -11,7 +11,7 @@ import { sourceProbeControl } from './source-probe-control';
 import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 const LIMIT = 65536;
-export function looksLikeM3u(text: string): boolean {
+function looksLikeM3u(text: string): boolean {
     const value = text.replace(/^\uFEFF/, '').trimStart();
     return (
         /^#EXTM3U(?:\s|$)/.test(value) ||

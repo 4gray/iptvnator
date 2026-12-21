@@ -16,6 +16,8 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { map } from 'rxjs';
 import { SettingsStore } from '@iptvnator/services';
 import { ExternalPlaybackDockComponent } from '@iptvnator/ui/components/external-playback-dock';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
+import { MiniPlayerComponent } from '@iptvnator/ui/playback/mini-player-window';
 import { EmbeddedMpvOverlayVisibilityService } from '@iptvnator/ui/playback/embedded-mpv-player';
 import { loadWebPlaybackEngine } from '@iptvnator/ui/playback/web-engines';
 import {
@@ -50,6 +52,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
     imports: [
         CdkTrapFocus,
         ExternalPlaybackDockComponent,
+        MiniPlayerComponent,
         LayoutSlideDirective,
         TranslatePipe,
         PlaylistDropOverlayComponent,
@@ -89,6 +92,7 @@ import { LIVE_CATEGORIES_POPOVER } from '@iptvnator/portal/shared/util';
 })
 export class WorkspaceShellComponent {
     readonly facade = inject(WorkspaceShellFacade);
+    readonly miniPlayer = inject(MiniPlayerService);
     readonly keyboardShortcuts = inject(WorkspaceKeyboardShortcutsService);
     readonly contextDrawer = inject(WorkspaceShellContextDrawerService);
     private readonly mpvOverlayVisibility = inject(

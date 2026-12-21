@@ -9,10 +9,7 @@ export {
     mapVodSeriesSeasonsToVm,
     mapVodSeriesEpisodes,
 } from './lib/stalker-series.adapters';
-export type {
-    VodSeriesSeasonVm,
-    StalkerMappedEpisode,
-} from './lib/stalker-series.adapters';
+export type { StalkerMappedEpisode } from './lib/stalker-series.adapters';
 export { resolveStalkerStaticPlaybackUrl } from './lib/stores/utils/stalker-link-semantics.utils';
 export {
     resolveStalkerPlaybackUrl,

@@ -7,7 +7,7 @@ import type {
 import type { ActivitySyncClient } from './activity-sync-client';
 
 /** Local-only leases protect live intent, never authorize recovered offline rebases. */
-export const ACTIVITY_DELIVERY_LEASE_MS = 15_000;
+const ACTIVITY_DELIVERY_LEASE_MS = 15_000;
 
 class DeferredActivityDelivery extends Error {
     constructor(readonly record: ActivityLocalRecord | null) {

@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { createXtreamPanelTimeline, lazyInject } from './xtream-panel-timeline';
 import {
     activateXtreamArchiveAction,
@@ -40,19 +41,15 @@ import {
     GridListComponent,
     InfiniteScrollDirective,
     ChannelListHiddenStateComponent,
-    PortalEmptyStateComponent,
     createLiveEpgPanelState,
 } from '@iptvnator/portal/shared/ui';
 import {
     createLivePanelsController,
     PORTAL_PLAYER,
-    PortalChannelSortMode,
-    getPortalChannelSortModeLabelKey,
     getAdjacentChannelItem,
+    getChannelZapDirection,
     getChannelItemByNumber,
-    persistPortalChannelSortMode,
     queryParamSignal,
-    restorePortalChannelSortMode,
     isLiveSidebarShortcut,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -96,6 +93,10 @@ import {
     toRecordingProgramSnapshot,
     VideoPlayer,
     recordingStopPrograms,
+    getNameSortModeLabelKey,
+    NameSortMode,
+    persistNameSortMode,
+    restoreNameSortMode,
 } from '@iptvnator/shared/interfaces';
 import {
     PortalChannelsListComponent,
@@ -183,7 +184,7 @@ interface LiveTune {
         InfiniteScrollDirective,
         PortalChannelsListComponent,
         ChannelListHiddenStateComponent,
-        PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         TranslatePipe,
         WebPlayerViewComponent,
@@ -462,7 +463,7 @@ export class LiveStreamLayoutComponent
             this.activeCatchupProgram() !== null || !!this.archiveReturnSource()
     );
     readonly liveChannelSortLabelKey = computed(() =>
-        getPortalChannelSortModeLabelKey(this.liveChannelSortMode())
+        getNameSortModeLabelKey(this.liveChannelSortMode())
     );
     readonly liveRootItems = computed(
         () =>
@@ -969,7 +970,7 @@ export class LiveStreamLayoutComponent
         );
 
         this.liveChannelSortMode.set(
-            restorePortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
+            restoreNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY)
         );
     }
 
@@ -1233,9 +1234,9 @@ export class LiveStreamLayoutComponent
         await this.playCatchup(event.program, selectedItem);
     }
 
-    setLiveChannelSortMode(mode: PortalChannelSortMode): void {
+    setLiveChannelSortMode(mode: NameSortMode): void {
         this.liveChannelSortMode.set(mode);
-        persistPortalChannelSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
+        persistNameSortMode(LIVE_CHANNEL_SORT_STORAGE_KEY, mode);
     }
 
     onLiveRootLoadMore(): void {
@@ -1254,6 +1255,15 @@ export class LiveStreamLayoutComponent
     handleSidebarShortcut(event: KeyboardEvent): void {
         this.guide.handleKey(event);
         if (event.defaultPrevented || this.guide.isOpen()) return;
+
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
+            if (this.handleRemoteChannelChange(zap)) event.preventDefault();
+            return;
+        }
 
         if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
@@ -1275,7 +1285,8 @@ export class LiveStreamLayoutComponent
         this.disconnectRemoteControl?.();
     }
 
-    private handleRemoteChannelChange(direction: 'up' | 'down'): void {
+    /** False when no channel is playing or tuning, so there is nothing to step from. */
+    private handleRemoteChannelChange(direction: 'up' | 'down'): boolean {
         const selectionBased = this.usesSelectionForRemote();
         const tuning = selectionBased
             ? undefined
@@ -1283,7 +1294,7 @@ export class LiveStreamLayoutComponent
         const anchor = this.remoteAnchor();
         const activeItem = tuning ?? this.remoteLiveItem() ?? anchor;
         if (!activeItem?.xtream_id) {
-            return;
+            return false;
         }
 
         const channels = this.getVisibleChannels();
@@ -1302,11 +1313,11 @@ export class LiveStreamLayoutComponent
             : selectionBased
               ? this.activeCatchupProgram()
               : this.guideArchiveProgram();
-        if (!nextItem) return;
+        if (!nextItem) return true;
         if (nextItem.xtream_id === activeItem.xtream_id) {
-            if (tuning) return;
+            if (tuning) return true;
             if (!archive && !anchor) {
-                if (!this.usesEmbeddedPlayer()) return;
+                if (!this.usesEmbeddedPlayer()) return true;
                 const playback = this.activePlayback();
                 if (
                     playback?.isLive &&
@@ -1314,12 +1325,13 @@ export class LiveStreamLayoutComponent
                 ) {
                     if (this.retryInlinePlayback())
                         this.tuneRequests.invalidate();
-                    return;
+                    return true;
                 }
             }
         }
 
         this.playLive(nextItem, true, undefined, true);
+        return true;
     }
 
     private handleRemoteControlCommand(command: {

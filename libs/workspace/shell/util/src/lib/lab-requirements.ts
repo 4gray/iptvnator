@@ -129,6 +129,20 @@ export const LAB_REQUIREMENT_CHECKS: Readonly<
             return all.length ? 'partial' : 'missing';
         };
     },
+    /** The desktop app: the copy lives in its SQLite database. */
+    'stalker-catalog-runtime': () => () =>
+        typeof window !== 'undefined' &&
+        typeof window.electron?.dbSaveStalkerCatalogPage === 'function'
+            ? 'ok'
+            : 'unavailable',
+    /** A Stalker portal to copy; each source is then started by hand. */
+    'stalker-source': () => {
+        const playlists = inject(Store).selectSignal(selectAllPlaylistsMeta);
+        return () =>
+            (playlists() ?? []).some((playlist) => !!playlist.macAddress)
+                ? 'ok'
+                : 'missing';
+    },
     /** At least one movie or series was watched. */
     history: () => {
         const watched = signal(false);

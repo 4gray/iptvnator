@@ -9,9 +9,12 @@ import {
     inject,
     input,
     NgZone,
+    output,
     signal,
     viewChild,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import {
     STANDBY_ART,
     STANDBY_ART_UNITS,
@@ -20,6 +23,10 @@ import {
     standbyRings,
     standbyWirePaths,
 } from './standby-art';
+
+/** The heart of the `hearts` motif, in a 24-unit box. */
+const HEART_PATH =
+    'M12 20.5s-7.6-4.5-9.6-9.1C1 8 3 4.5 6.6 4.5c2.3 0 4 1.3 5.4 3.2 1.4-1.9 3.1-3.2 5.4-3.2C21 4.5 23 8 21.6 11.4c-2 4.6-9.6 9.1-9.6 9.1z';
 
 /** Marks a projected card that a signal wire starts from. */
 const STANDBY_WIRE_ATTRIBUTE = 'data-standby-wire';
@@ -36,12 +43,16 @@ const WIRE_SELECTOR = `[${STANDBY_WIRE_ATTRIBUTE}]`;
  * A projected element marked `data-standby-wire` gets a dotted signal wire
  * to the mascot, where the drawing has a plug; the wire of the hovered or
  * focused card lights up.
+ *
+ * A drawing with a motif (Favorites, History) adds a small scene of cards
+ * above the mascot where the pane is tall enough.
  */
 @Component({
     selector: 'app-standby-view',
     templateUrl: './standby-view.component.html',
     styleUrl: './standby-view.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MatButton, MatIcon],
     host: {
         '[class.app-standby-view--center]': "align() === 'center'",
         '[class.app-standby-view--paused]': 'paused()',
@@ -61,10 +72,19 @@ export class StandbyViewComponent {
     readonly description = input<string | null>(null);
     /** `end` sits the block on the bottom edge; `center` suits a long one. */
     readonly align = input<'end' | 'center'>('end');
+    /** The accent button under the description; none without a label. */
+    readonly actionLabel = input<string | null>(null);
+    readonly actionIcon = input<string | null>(null);
+    readonly secondaryLabel = input<string | null>(null);
+    readonly secondaryIcon = input<string | null>(null);
+    readonly action = output<void>();
+    readonly secondaryAction = output<void>();
 
     protected readonly viewBox = `0 0 ${STANDBY_ART_UNITS} ${STANDBY_ART_UNITS}`;
     protected readonly art = computed(() => STANDBY_ART[this.mascot()]);
     protected readonly rings = computed(() => standbyRings(this.art()));
+    protected readonly heartPath = HEART_PATH;
+    protected readonly sparks = ['a', 'b', 'c'] as const;
     protected readonly wires = signal<readonly string[]>([]);
     protected readonly liveWire = signal(-1);
     /** Nobody sees a hidden document, so its waves and wires hold still. */

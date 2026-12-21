@@ -1310,10 +1310,15 @@ Virtualized channel rows keep a 9px spacing, which the list's step assumes.
 
 The main menu is a 120px icon rail (`--tv-rail`), and the page starts right
 after it. While focus is in the rail its labels and a scrim appear over the
-page; with a pointer they appear only while the cursor is over the rail. The
-rail's box never widens and only the icon buttons take the pointer: a label
-and its plate are drawn by the button's `::before` and never cover a control
-underneath. Nothing but opacity animates.
+page; with a pointer they appear only while the cursor is over the rail.
+Under remote focus the rail's box keeps its width: a label and its plate are
+drawn by the button's `::before` and never cover a control underneath. Under a
+pointer `MainRail` sets `.rail-open` and the box takes `--tv-rail-open`, so a
+whole row takes the click and the cursor can travel along a label. It opens
+when the cursor enters the 120px rail, lasts while the cursor is within the
+open rail, and closes when a section is chosen, which frees the page under
+the labels at once; it opens again from the icons. Nothing but opacity
+animates.
 
 `apps/tv/src/focus.css` loads last and owns the three state signals. None of
 them is a line: no focus ring and no side or bottom bar.
@@ -1328,6 +1333,16 @@ them is a line: no focus ring and no side or bottom bar.
 - On toggles (`.tv-toggle`, such as Saved) show a filled glyph and no border.
   Primary buttons are the heavier tonal fill at rest, so nothing but focus is
   light.
+
+Settings, Appearance offers colour themes (`libs/tv/util/src/themes.ts`):
+Graphite, the default in `tokens.css`, and dark presets of the main app
+(Catppuccin Mocha, Tokyo Night, Dracula, Nord, Gruvbox Dark, Rosé Pine). A
+theme is a set of colour tokens put on the root element by `applyTvTheme`;
+Graphite sets none. Styles therefore take every colour from a token, and
+scrims use `rgba(var(--tv-bg-rgb), a)`. The choice previews at once, is saved
+with the Appearance form as `UserData.theme` (an unknown value reads as
+Graphite) and is not part of phone settings. `themes.test.ts` holds each
+palette to the contrast the focus plate, text and accent need.
 
 A pointer (mouse, air mouse, Magic Remote) moves the same focus to the button
 under it. Moving it sets `.tv-pointer` on the root element, which reveals the

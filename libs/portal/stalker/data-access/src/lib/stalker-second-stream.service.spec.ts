@@ -73,7 +73,7 @@ describe('Stalker second stream', () => {
                 { provide: DataService, useValue: { sendIpcEvent } },
                 {
                     provide: SettingsStore,
-                    useValue: { stalkerLocalCatalog: () => localCatalog },
+                    useValue: { stalkerCatalogLab: () => localCatalog },
                 },
                 {
                     provide: ParentalLockService,

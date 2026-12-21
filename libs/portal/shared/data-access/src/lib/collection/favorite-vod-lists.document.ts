@@ -8,7 +8,7 @@ import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites
 import type { FavoriteChannelFolder } from './favorite-channel-folders.document';
 
 /** A named list of favorite movies and series. Same shape as a channel folder. */
-export type FavoriteVodList = FavoriteChannelFolder;
+type FavoriteVodList = FavoriteChannelFolder;
 
 /**
  * Lists of favorite movies and series. Unlike channel folders, a title can

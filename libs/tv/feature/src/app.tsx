@@ -12,7 +12,7 @@ import { History } from './history';
 import { usePlayerControls } from './player-controls';
 import { useEffect, useRef } from 'preact/hooks';
 import { useTv } from './use-tv';
-import { mainNavigation } from './navigation';
+import { MainRail } from './main-rail';
 import { Sources } from './forms';
 import { Settings } from './settings';
 import type { TvBuildInfo } from './about';
@@ -21,7 +21,7 @@ import { Home, CatalogScreen } from './screens';
 import { Detail } from './detail';
 import { useDetailSeason } from './use-detail-season';
 import { Live } from './live';
-import { Backdrop, pointerMoved, TvIcon } from '@iptvnator/tv/ui';
+import { Backdrop, pointerMoved } from '@iptvnator/tv/ui';
 import { useMetadata } from './use-metadata';
 import { useSeriesContext } from './use-series-context';
 import { useSeriesDetails } from './use-series-details';
@@ -148,28 +148,14 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                     )}
                 </section>
             ) : null}
-            <aside hidden={tv.fullscreen || !tv.storageReady}>
-                <div class="wordmark">
-                    ip<span>tv</span>
-                </div>
-                <nav aria-label="Main navigation">
-                    {mainNavigation.map(([view, label]) => (
-                        <button
-                            data-focus={`nav:${view}`}
-                            aria-current={r.view === view ? 'page' : undefined}
-                            onClick={() => {
-                                homeActions.leave();
-                                tv.navigate(view);
-                            }}
-                        >
-                            <span class="nav-icon" aria-hidden="true">
-                                <TvIcon name={view} />
-                            </span>
-                            <span class="nav-label">{label}</span>
-                        </button>
-                    ))}
-                </nav>
-            </aside>
+            <MainRail
+                current={r.view}
+                hidden={tv.fullscreen || !tv.storageReady}
+                open={(view) => {
+                    homeActions.leave();
+                    tv.navigate(view);
+                }}
+            />
             <main
                 hidden={tv.fullscreen || !tv.storageReady}
                 class={

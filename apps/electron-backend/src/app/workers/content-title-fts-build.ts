@@ -18,11 +18,11 @@ const logger = createLogger('DB Worker');
  */
 
 /** About 20-60 ms of indexing per batch. */
-export const CONTENT_TITLE_FTS_BUILD_BATCH_SIZE = 5_000;
+const CONTENT_TITLE_FTS_BUILD_BATCH_SIZE = 5_000;
 /** Leaves the first launch reads to the worker before the build starts. */
-export const CONTENT_TITLE_FTS_BUILD_START_DELAY_MS = 3_000;
+const CONTENT_TITLE_FTS_BUILD_START_DELAY_MS = 3_000;
 /** A busy database (an EPG import's write) is retried, then left to the next launch. */
-export const CONTENT_TITLE_FTS_BUILD_RETRY_DELAY_MS = 5_000;
+const CONTENT_TITLE_FTS_BUILD_RETRY_DELAY_MS = 5_000;
 export const CONTENT_TITLE_FTS_BUILD_MAX_FAILURES = 3;
 
 export type ContentTitleFtsBuildOutcome = 'done' | 'idle' | 'failed';

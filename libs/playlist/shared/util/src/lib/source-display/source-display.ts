@@ -56,7 +56,7 @@ function safeDecode(value: string): string {
 }
 
 /** The portal, server or playlist URL a source is loaded from. */
-export function sourceEndpoint(
+function sourceEndpoint(
     playlist: Pick<
         SourceDisplayFields,
         'macAddress' | 'serverUrl' | 'portalUrl' | 'url'
@@ -221,7 +221,7 @@ function shows(texts: readonly string[], secret: string): boolean {
  * the source's own, and any MAC-shaped secret its URL carries (`?mac=…`,
  * nested ones included).
  */
-export function containsSourceSecret(
+function containsSourceSecret(
     text: string,
     playlist: SourceDisplayFields
 ): boolean {

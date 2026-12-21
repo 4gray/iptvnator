@@ -123,7 +123,7 @@ Besides the portal paths above, `src/main.ts` mounts:
 | `/assets/marketing/poster/<slug>.png` | `GET` | The committed screenshot-safe poster catalog shared with the Xtream mock, served from this process so `marketing-demo` needs no second server |
 | `/assets/marketing/logo/<slug>.svg[?size=WxH]` | `GET` | Generated channel logo (initials on a gradient) for the `marketing-demo` live channels and radio stations, rendered by `@iptvnator/shared/marketing-fixtures` |
 | `/health` | `GET` | Health check — returns `{ status: "ok" }` |
-| `/reset[?macAddress=<mac>&macAddress=…]` | `POST` | Clear generated data, favorites, session/auth state (including pinned device IDs) and watchdog counters. **Pass the MACs you own**: state is per-MAC and parallel spec files share this process, so a bare `/reset` wipes their state mid-test. Repeated params clear several MACs in one request |
+| `/reset[?macAddress=<mac>&macAddress=…]` | `POST` | Clear generated data, favorites and session/auth state (including pinned device IDs). **Pass the MACs you own** because parallel spec files share this process and a bare `/reset` wipes their state mid-test. Repeated params clear several MACs in one request |
 | `/invalidate-session?macAddress=<mac>` | `POST` | Drop that MAC's tokens so the next portal call fails with `Authorization failed.` — lets tests assert the client re-handshakes and retries. Pinned device identity survives, as on a real portal |
 
 ## API Coverage
@@ -136,7 +136,7 @@ every portal path — `GET /portal.php?action=<action>&...` and the strict
 |---|---|
 | `handshake` | Issues the access token (idempotent) plus the 5.x `random` nonce and `not_valid` flag |
 | `get_profile` | Turns the handshake token into a session; enforces device-id pinning, and on the strict endpoint the MAC format |
-| `get_events` | Watchdog ping; records the call and returns an empty event set (never affects authorization, as on a real portal) |
+| `get_events` | A watchdog ping returns an empty event set and leaves authorization unchanged. |
 | `do_auth` | Boolean login step: `{js:true}` for non-empty credentials (recorded for the login-required scenario), `{js:false}` otherwise |
 | `get_main_info` | `account_info/get_main_info` — simple-mode subscription facts for the Stalker account-info dialog, in the nested `js.account_info` envelope |
 | `get_categories` | Category list filtered by `type` (itv/vod/series); `get_genres_itv` / `get_genres_vod` are handled by the same handler |

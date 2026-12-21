@@ -1920,6 +1920,14 @@ EPG mapping, TMDB match, both PIN dialogs and the server sign-in page. A
   `maxlength` and `autocomplete`.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
+- The label names the field; a placeholder never repeats it or gives an
+  instruction, because it vanishes on the first keystroke. A placeholder is
+  an example value (`For example, Sports`, `https://provider.example/playlist.m3u8`,
+  a user-agent string) or what an empty field falls back to. Anything the
+  user must know goes in the hint. Leave it out on secrets (passwords,
+  PINs, tokens, API keys), read-only fields, and fields whose hint already
+  shows an example (Xtream server URL, MAC address, hex device IDs). Sample
+  URLs use reserved example domains; translatable words go through i18n.
 
 `pnpm run ui:text-fields:validate` (CI) is a ratchet on the
 `mat-form-field`s left in runtime templates that wrap no `mat-select`. Each
@@ -2055,10 +2063,20 @@ broken.
   heading and body ink; surfaces are fills, never outlines. The mascot is a
   picture and keeps its own teal in every theme.
 - One drawing per screen (`StandbyMascot`): `welcome` waves an open palm on
-  the dashboard, `sources` holds an antenna plug on Sources. Each is a
-  square WebP under `assets/images/mascot/`, standing on its bottom edge;
-  the points the waves and wires use are recorded beside it in
-  `standby-art.ts`.
+  the dashboard, `sources` holds an antenna plug on Sources, `favorites`
+  hugs a heart on an empty Favorites page and `history` reads a journal on
+  an empty Recently viewed page. Each is a square WebP under
+  `assets/images/mascot/`, standing on its bottom edge; the points the
+  waves and wires use are recorded beside it in `standby-art.ts`.
+- Favorites and Recently viewed with nothing saved (no item, folder or
+  search, and no narrower scope to widen) are one standby screen below the
+  page header, with "Back to dashboard"; without any source the same
+  drawing names the page and offers "Add source". The two drawings carry a
+  motif above the mascot where the pane is tall enough (560px): a blank
+  card whose heart pops and lights every 7 s, or a time scale running under
+  a fixed playhead while cards fill their progress bars. A playlist scope
+  that is empty while other sources hold items keeps the plain empty state
+  with "All playlists".
 - Dashboard: the block sits on the bottom edge with the paste field, one
   secondary action per source type and the feature list. Sources: the
   block is centred, with the paste field and one filled card per source
@@ -2081,6 +2099,15 @@ broken.
 - The mascot, waves and wires show only where the pane is wider than 900px
   and the window taller than the `compact` height step; below that the
   screen is the block alone, and it scrolls.
+- Compact places use the same vocabulary without the block. A player pane
+  waiting for a channel renders `app-standby-panel`: heading and hint in
+  the top corner, the `player` mascot peeking over the bottom edge with
+  slow waves, and text only in a pane under 420 × 280px. Before anything is
+  saved, the dashboard ends with a Favorites strip: the rail heading, one
+  hint and blank cards whose hearts light in turn; no mascot, since it sits
+  among other rails. It comes last because it appears only after favorites
+  load, and there it moves no rail already on screen (the launch journey
+  guards layout shift).
 
 ### Source Signal Screen
 

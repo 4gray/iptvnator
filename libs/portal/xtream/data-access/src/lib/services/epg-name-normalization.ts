@@ -6,7 +6,7 @@ import {
 export { normalizeEpgName, normalizeEpgNameFlexibly };
 
 /** Similarity key that removes separators but keeps quality suffixes. */
-export function normalizeEpgNameForSimilarity(value: string): string {
+function normalizeEpgNameForSimilarity(value: string): string {
     return value
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')

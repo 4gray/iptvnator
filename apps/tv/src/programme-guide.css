@@ -3,7 +3,7 @@
     display: flex;
     flex-direction: column;
     padding: var(--tv-safe-y) var(--tv-safe-x);
-    background: rgba(11, 16, 24, 0.96);
+    background: rgba(var(--tv-bg-rgb), 0.96);
     color: var(--tv-text);
 }
 .programme-guide-header {

@@ -13,7 +13,6 @@ import { parseFacetYear } from './tmdb.interface';
 import {
     NormalizedVodMeta,
     VodDetailsItem,
-    XtreamVodItem,
     StalkerVodItem,
 } from './vod-details-item.interface';
 
@@ -138,22 +137,6 @@ export function normalizeVodDetails(item: VodDetailsItem): NormalizedVodMeta {
         return normalizeXtreamVod(item.data);
     }
     return normalizeStalkerVod(item.data);
-}
-
-/**
- * Creates an XtreamVodItem from raw data and context.
- */
-export function createXtreamVodItem(
-    data: XtreamVodDetails,
-    playlistId: string,
-    vodId?: number
-): XtreamVodItem {
-    return {
-        type: 'xtream',
-        data,
-        playlistId,
-        vodId: vodId ?? data.movie_data?.stream_id ?? 0,
-    };
 }
 
 /**

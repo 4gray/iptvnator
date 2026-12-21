@@ -101,55 +101,25 @@ import type {
 } from './storage-usage.interface';
 import { XtreamCategory } from './xtream-category.interface';
 
-export const ELECTRON_BRIDGE_CONTENT_TYPES = {
-    Episode: 'episode',
-    Live: 'live',
-    Movie: 'movie',
-    Series: 'series',
-    Vod: 'vod',
-} as const;
+type ElectronBridgePortalContentType = 'live' | 'movie' | 'series';
 
-export type ElectronBridgeContentType =
-    (typeof ELECTRON_BRIDGE_CONTENT_TYPES)[keyof typeof ELECTRON_BRIDGE_CONTENT_TYPES];
+type ElectronBridgePlaybackContentType = 'vod' | 'episode';
 
-export type ElectronBridgePortalContentType =
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Live
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Movie
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Series;
+type ElectronBridgePlaylistType =
+    | 'm3u-file'
+    | 'm3u-text'
+    | 'm3u-url'
+    | 'stalker'
+    | 'xtream';
 
-export type ElectronBridgePlaybackContentType =
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Vod
-    | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Episode;
+type ElectronBridgeEpgProgressStatus =
+    | 'cancelled'
+    | 'complete'
+    | 'error'
+    | 'loading'
+    | 'queued';
 
-export const ELECTRON_BRIDGE_PLAYLIST_TYPES = {
-    M3uFile: 'm3u-file',
-    M3uText: 'm3u-text',
-    M3uUrl: 'm3u-url',
-    Stalker: 'stalker',
-    Xtream: 'xtream',
-} as const;
-
-export type ElectronBridgePlaylistType =
-    (typeof ELECTRON_BRIDGE_PLAYLIST_TYPES)[keyof typeof ELECTRON_BRIDGE_PLAYLIST_TYPES];
-
-export const ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES = {
-    Cancelled: 'cancelled',
-    Complete: 'complete',
-    Error: 'error',
-    Loading: 'loading',
-    Queued: 'queued',
-} as const;
-
-export type ElectronBridgeEpgProgressStatus =
-    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES];
-
-export const ELECTRON_BRIDGE_EPG_PROGRESS_PHASES = {
-    Parsing: 'parsing',
-    Saving: 'saving',
-} as const;
-
-export type ElectronBridgeEpgProgressPhase =
-    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES];
+export type ElectronBridgeEpgProgressPhase = 'parsing' | 'saving';
 
 export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
     EpgPrivateNetworkBlocked: 'epg-private-network-blocked',
@@ -159,55 +129,35 @@ export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
 export type ElectronBridgeSecurityErrorCode =
     (typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES)[keyof typeof ELECTRON_BRIDGE_SECURITY_ERROR_CODES];
 
-export const ELECTRON_BRIDGE_DB_OPERATION_STATUSES = {
-    Cancelled: 'cancelled',
-    Completed: 'completed',
-    Error: 'error',
-    Progress: 'progress',
-    Started: 'started',
-} as const;
+type ElectronBridgeDbOperationStatus =
+    | 'cancelled'
+    | 'completed'
+    | 'error'
+    | 'progress'
+    | 'started';
 
-export type ElectronBridgeDbOperationStatus =
-    (typeof ELECTRON_BRIDGE_DB_OPERATION_STATUSES)[keyof typeof ELECTRON_BRIDGE_DB_OPERATION_STATUSES];
+type ElectronBridgeRemoteControlCommandType =
+    | 'channel-select-number'
+    | 'volume-down'
+    | 'volume-toggle-mute'
+    | 'volume-up';
 
-export const ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES = {
-    ChannelSelectNumber: 'channel-select-number',
-    VolumeDown: 'volume-down',
-    VolumeToggleMute: 'volume-toggle-mute',
-    VolumeUp: 'volume-up',
-} as const;
-
-export type ElectronBridgeRemoteControlCommandType =
-    (typeof ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES)[keyof typeof ELECTRON_BRIDGE_REMOTE_CONTROL_COMMAND_TYPES];
-
-export const ELECTRON_BRIDGE_REMOTE_PORTALS = {
-    M3u: 'm3u',
-    Stalker: 'stalker',
-    Unknown: 'unknown',
-    Xtream: 'xtream',
-} as const;
-
-export type ElectronBridgeRemotePortal =
-    (typeof ELECTRON_BRIDGE_REMOTE_PORTALS)[keyof typeof ELECTRON_BRIDGE_REMOTE_PORTALS];
-
-export const ELECTRON_BRIDGE_DOWNLOAD_STATUSES = {
-    Canceled: 'canceled',
-    Completed: 'completed',
-    Downloading: 'downloading',
-    Failed: 'failed',
-    Paused: 'paused',
-    Queued: 'queued',
-} as const;
+type ElectronBridgeRemotePortal = 'm3u' | 'stalker' | 'unknown' | 'xtream';
 
 export type ElectronBridgeDownloadStatus =
-    (typeof ELECTRON_BRIDGE_DOWNLOAD_STATUSES)[keyof typeof ELECTRON_BRIDGE_DOWNLOAD_STATUSES];
+    | 'canceled'
+    | 'completed'
+    | 'downloading'
+    | 'failed'
+    | 'paused'
+    | 'queued';
 
 export const ELECTRON_BRIDGE_DOWNLOAD_START_REASONS = {
     AlreadyDownloaded: 'already-downloaded',
     AlreadyInProgress: 'already-in-progress',
 } as const;
 
-export type ElectronBridgeDownloadStartReason =
+type ElectronBridgeDownloadStartReason =
     (typeof ELECTRON_BRIDGE_DOWNLOAD_START_REASONS)[keyof typeof ELECTRON_BRIDGE_DOWNLOAD_START_REASONS];
 
 export const ELECTRON_BRIDGE_EPISODE_IDENTITY_SCOPES = {
@@ -233,17 +183,10 @@ export const ELECTRON_BRIDGE_APP_UPDATE_STATUSES = {
     Error: 'error',
 } as const;
 
-export type ElectronBridgeAppUpdateStatusValue =
+type ElectronBridgeAppUpdateStatusValue =
     (typeof ELECTRON_BRIDGE_APP_UPDATE_STATUSES)[keyof typeof ELECTRON_BRIDGE_APP_UPDATE_STATUSES];
 
-export const ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS = {
-    All: 'all',
-    Series: 'series',
-    Vod: 'vod',
-} as const;
-
-export type ElectronBridgeGlobalRecentlyAddedKind =
-    (typeof ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS)[keyof typeof ELECTRON_BRIDGE_GLOBAL_RECENTLY_ADDED_KINDS];
+type ElectronBridgeGlobalRecentlyAddedKind = 'all' | 'series' | 'vod';
 
 export interface ElectronBridgeResult {
     success: boolean;
@@ -257,7 +200,7 @@ export interface ElectronBridgeCountResult extends ElectronBridgeResult {
     count: number;
 }
 
-export interface ElectronBridgeDialogFilter {
+interface ElectronBridgeDialogFilter {
     name: string;
     extensions: string[];
 }
@@ -280,7 +223,7 @@ export type ElectronBridgeBackGestureSource = 'app-command' | 'swipe';
  * the exact origin of the override's `scopeUrl`, keeps them in memory only,
  * and drops them when the scoped override is cleared or replaced.
  */
-export interface ElectronBridgeStreamCredentials {
+interface ElectronBridgeStreamCredentials {
     authorization?: string | null;
     cookie?: string | null;
 }
@@ -304,7 +247,7 @@ export interface ElectronBridgeAppUpdateRelease {
     releaseNotes?: string | null;
 }
 
-export interface ElectronBridgeAppUpdateProgress {
+interface ElectronBridgeAppUpdateProgress {
     bytesPerSecond?: number;
     percent: number;
     total?: number;
@@ -354,13 +297,13 @@ export interface ElectronBridgeAppUpdateReleaseNotes {
     hasNext: boolean;
 }
 
-export interface ElectronBridgeAiSettings {
+interface ElectronBridgeAiSettings {
     aiProvider: string;
     aiModelName: string;
     aiApiKey: string;
 }
 
-export interface ElectronBridgeStalkerRequestPayload {
+interface ElectronBridgeStalkerRequestPayload {
     probe?: SourceProbeContext;
     url: string;
     macAddress: string;
@@ -377,7 +320,7 @@ export interface ElectronBridgeStalkerRequestPayload {
     skipConnectionGuard?: boolean;
 }
 
-export interface ElectronBridgeXtreamRequestPayload {
+interface ElectronBridgeXtreamRequestPayload {
     userAgent?: string;
     probe?: SourceProbeContext;
     connectionTest?: boolean;
@@ -388,7 +331,7 @@ export interface ElectronBridgeXtreamRequestPayload {
     suppressErrorLog?: boolean;
 }
 
-export interface ElectronBridgeXtreamResponse {
+interface ElectronBridgeXtreamResponse {
     connectionFailure?: XtreamConnectionFailure;
     payload: unknown;
     action: string;
@@ -402,21 +345,21 @@ export interface ElectronBridgeXtreamResponse {
  * with `isPortalRequestFailureEnvelope` and rethrows
  * (`portal-request-failure.util.ts`).
  */
-export type ElectronBridgeXtreamResult =
+type ElectronBridgeXtreamResult =
     ElectronBridgeXtreamResponse | PortalRequestFailureEnvelope;
 
-export interface ElectronBridgeXtreamCancelResult extends ElectronBridgeResult {
+interface ElectronBridgeXtreamCancelResult extends ElectronBridgeResult {
     cancelled: number;
 }
 
-export interface ElectronBridgeStreamSniffResult {
+interface ElectronBridgeStreamSniffResult {
     /** HTTP status of the final hop, or 0 when none was obtained. */
     status: number;
     contentType?: string;
     head?: Uint8Array;
 }
 
-export interface ElectronBridgeXtreamProbeResult {
+interface ElectronBridgeXtreamProbeResult {
     /**
      * HTTP status, or 0 when no response was obtained.
      *
@@ -535,7 +478,7 @@ export interface ElectronBridgeEpgGuideWindow extends ElectronBridgeEpgLookupOpt
     toMs: number;
 }
 
-export interface ElectronBridgeEpgProgressStats {
+interface ElectronBridgeEpgProgressStats {
     totalChannels: number;
     totalPrograms: number;
 }
@@ -554,7 +497,7 @@ export interface ElectronBridgeEpgProgress {
     queuePosition?: number;
 }
 
-export interface ElectronBridgeEpgChannelSummary {
+interface ElectronBridgeEpgChannelSummary {
     id: string;
     displayName: string;
 }
@@ -591,7 +534,7 @@ export interface ElectronBridgePlaylistInput {
     lastUpdated?: string;
 }
 
-export interface ElectronBridgePlaylistRow {
+interface ElectronBridgePlaylistRow {
     id: string;
     name: string;
     serverUrl: string;
@@ -605,7 +548,7 @@ export interface ElectronBridgePlaylistRow {
 
 type ElectronBridgePlaylistUpsertInput = Playlist | ElectronBridgePlaylistInput;
 
-export interface ElectronBridgeCategoryRow {
+interface ElectronBridgeCategoryRow {
     id: number;
     name: string;
     playlist_id: string;
@@ -616,7 +559,7 @@ export interface ElectronBridgeCategoryRow {
     locked: boolean;
 }
 
-export interface ElectronBridgeXtreamContent {
+interface ElectronBridgeXtreamContent {
     id: number;
     category_id: number;
     title: string;
@@ -658,9 +601,9 @@ type ElectronBridgeXtreamContentStream =
       }
     | Record<string, unknown>;
 
-export type ElectronBridgeGlobalSearchResult = GlobalSearchResult;
+type ElectronBridgeGlobalSearchResult = GlobalSearchResult;
 
-export interface ElectronBridgeGlobalRecentItem extends ElectronBridgeXtreamContent {
+interface ElectronBridgeGlobalRecentItem extends ElectronBridgeXtreamContent {
     playlist_id: string;
     playlist_name: string;
     viewed_at: string;
@@ -680,13 +623,13 @@ export interface ElectronBridgeXtreamFavorite extends Omit<
     original_title?: string | null;
 }
 
-export interface ElectronBridgeGlobalFavoriteItem extends ElectronBridgeXtreamFavorite {
+interface ElectronBridgeGlobalFavoriteItem extends ElectronBridgeXtreamFavorite {
     playlist_id: string;
     playlist_name: string;
     added_at: string;
 }
 
-export interface ElectronBridgeGlobalRecentlyAddedItem extends ElectronBridgeXtreamContent {
+interface ElectronBridgeGlobalRecentlyAddedItem extends ElectronBridgeXtreamContent {
     playlist_id: string;
     playlist_name: string;
     added_at: string;
@@ -745,7 +688,7 @@ interface ElectronBridgePlaybackPositionInput extends Omit<
     playlistType?: ElectronBridgePlaylistType;
 }
 
-export interface ElectronBridgeDownloadHeaders {
+interface ElectronBridgeDownloadHeaders {
     userAgent?: string;
     referer?: string;
     origin?: string;
@@ -778,7 +721,7 @@ export interface ElectronBridgeDownloadStartResult extends ElectronBridgeErrorRe
     reason?: ElectronBridgeDownloadStartReason;
 }
 
-export interface ElectronBridgeDownloadRedownloadResult extends ElectronBridgeErrorResult {
+interface ElectronBridgeDownloadRedownloadResult extends ElectronBridgeErrorResult {
     recovered?: boolean;
 }
 

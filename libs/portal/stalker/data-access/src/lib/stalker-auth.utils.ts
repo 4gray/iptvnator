@@ -40,7 +40,7 @@ export function toFiniteNumber(value: unknown): number | undefined {
 }
 
 /** Raised when a caller abandoned the flow between portal calls. */
-export class StalkerAuthAbortedError extends Error {
+class StalkerAuthAbortedError extends Error {
     constructor() {
         super('Stalker authentication was aborted');
         this.name = 'StalkerAuthAbortedError';

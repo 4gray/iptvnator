@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "A két ablak méretét az elválasztó húzásával vagy a nyílbillentyűkkel módosíthatja.",
         "RESIZE_RIGHT": "A kis nézet méretét a jobb alsó sarok húzásával vagy a nyílbillentyűkkel állíthatja."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Minilejátszó",
+        "RETURN": "Vissza a lejátszóhoz",
+        "CLOSE": "Minilejátszó bezárása",
+        "MUTE": "Némítás",
+        "UNMUTE": "Némítás feloldása"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Sorozatok keresése",
         "SEARCH_MOVIE": "Filmek keresése",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Csak akkor folytassa, ha megbízik a lejátszási lista kiszolgálójában. Az IPTVnator ennél a kiszolgálónál engedélyezi az érvénytelen TLS-tanúsítványokat, más kiszolgálóknál azonban továbbra is érvényes tanúsítványt követel meg."
         },
         "TEXT_IMPORT": {
-            "LABEL": "M3U/M3U8-lejátszási lista beillesztése szövegként"
+            "LABEL": "M3U/M3U8-lejátszási lista beillesztése szövegként",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Csatorna neve\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Betöltendő tartalom",
             "CONTENT_TO_LOAD_HINT": "Az alkalmazás csak a kijelölt tartalomtípusokat importálja és frissíti. Ha egyiket sem jelöli ki, a katalógusok betöltése szünetel; a mentett elemek és a letöltések megmaradnak.",
             "TITLE": "Forrás címe",
+            "TITLE_PLACEHOLDER": "Például: Otthoni TV",
             "SERVER_URL": "Kiszolgáló URL-címe",
             "USERNAME": "Felhasználónév",
             "PASSWORD": "Jelszó",
@@ -399,7 +408,7 @@
             "CONFIDENCE_MEDIUM": "Valószínű találat",
             "CONFIDENCE_LOW": "Bizonytalan találat",
             "USE": "Űrlap kitöltése",
-            "M3U_TEXT_NOTE": "M3U-lejátszási listának tűnik — beillesztett szövegként lesz importálva."
+            "M3U_TEXT_NOTE": "M3U-lejátszási listának tűnik, beillesztett szövegként lesz importálva."
         }
     },
     "SETTINGS": {
@@ -407,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Kérések átmeneti szüneteltetése elérhetetlen források esetén",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Ismétlődő kapcsolódási hibák esetén az alkalmazás 30 másodpercre szünetelteti az új Xtream- és Stalker-kéréseket. Ha egy forrás csak időnként válik elérhetetlenné, próbálja kikapcsolni ezt a beállítást. A módosítás mentés után, újraindítás nélkül lép érvénybe.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Minden kérés önállóan fut le. Elérhetetlen kiszolgálóknál hosszabb ideig tarthat a hiba felismerése.",
-        "STALKER_LOCAL_CATALOG": "Stalker-katalógusok helyi másolata",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. A szakaszok egyelőre továbbra is a hálózatról töltődnek be.",
         "TITLE": "Beállítások",
         "SEARCH_RESULTS_TITLE": "Keresési találatok",
         "SEARCH_RESULTS_COUNT": "A „{{query}}” keresőkifejezésre talált beállítások száma: {{count}}",
@@ -563,7 +570,7 @@
         "TMDB_CACHE_DESCRIPTION": "A letöltött metaadatokat az alkalmazás helyben tárolja, így az adatlapok gyorsan megnyílnak. A gyorsítótár törlése után a következő megnyitáskor friss adatokat kér le.",
         "TMDB_CACHE_SIZE": "{{entries}} bejegyzés · {{size}}",
         "TMDB_CACHE_CLEAR": "Gyorsítótár ürítése",
-        "TMDB_CACHE_ERROR": "A gyorsítótár nem olvasható — próbálja újra",
+        "TMDB_CACHE_ERROR": "A gyorsítótár nem olvasható, próbálja újra",
         "TMDB_CREDITS": "Metaadatok",
         "TMDB_ATTRIBUTION": "Ez a termék a TMDB API-ját használja, de a TMDB nem hagyta jóvá és nem tanúsította.",
         "APP_PREFERENCES": "Az alkalmazás beállításai",
@@ -851,7 +858,7 @@
             "ENABLE": "Szülői felügyelet bekapcsolása",
             "ENABLE_DESCRIPTION": "Bekapcsoláskor új PIN-kódot, kikapcsoláskor a jelenlegit kell megadnia. A már beállított zárolások a kikapcsolás után is megmaradnak.",
             "STATUS": "Jelenlegi állapot",
-            "STATUS_LOCKED": "Zárolva — a zárolt kategóriák rejtve vannak.",
+            "STATUS_LOCKED": "Zárolva: a zárolt kategóriák rejtve vannak.",
             "STATUS_UNLOCKED": "Feloldva – a zárolt kategóriák az alkalmazás újbóli zárolásáig láthatók.",
             "LOCK_NOW": "Zárolás most",
             "UNLOCK": "Feloldás",
@@ -872,7 +879,7 @@
         },
         "AGE_RATING_COUNTRY_LABEL": "Korhatár-besorolás országa",
         "AGE_RATING_COUNTRY_DESCRIPTION": "Válassza ki, melyik ország korhatár-besorolását szeretné látni. Ha ehhez az országhoz nincs adat, az amerikai vagy a szolgáltató által megadott besorolás jelenhet meg.",
-        "AGE_RATING_COUNTRY_AUTO": "Automatikus — {{country}}",
+        "AGE_RATING_COUNTRY_AUTO": "Automatikus: {{country}}",
         "ANDROID_CONNECTION_OPTIONS": "Speciális beállítások",
         "ANDROID_OPEN_HOSTED_PLAYER": "A kiszolgáló webes lejátszójának megnyitása",
         "ANDROID_ACCESS_INVITE_REQUIRED": "A Cloudflare Access szolgáltatással történő bejelentkezéshez olvassa be a kiszolgálón létrehozott eszközmeghívó QR-kódját.",
@@ -1007,6 +1014,8 @@
             "DESCRIPTION": "Funkciók, amelyeket még kipróbálunk. Kikapcsolva maradnak, amíg be nem kapcsolod őket, és változhatnak vagy megszűnhetnek.",
             "EXPLORE": "Felfedezés",
             "EXPLORE_DESCRIPTION": "Térkép arról, hogyan kapcsolódnak a filmek, sorozatok és emberek, megjelölve, mi van meg a forrásaidban. Indulj bármelyik címből, és kövesd a színészeket, rendezőket és hasonló címeket.",
+            "MINI_PLAYER": "Minilejátszó",
+            "MINI_PLAYER_DESCRIPTION": "Ha lejátszás közben elhagyod az oldalt, a lejátszó kis ablakká zsugorodik, és tovább játszik. Kattints rá, hogy visszatérj oda, ahol voltál.",
             "EXPERIMENTAL": "Kísérleti",
             "OPEN_EXPLORE": "Felfedezés megnyitása",
             "OPTIONS": "Beállítások",
@@ -1035,11 +1044,18 @@
                 "SPORTS_GUIDE": "URL-ről hozzáadott XMLTV-műsorújság",
                 "SPORTS_GUIDE_HINT": "Kapcsold be a műsorújságot, adj meg egy XMLTV-címet a Beállításokban, és frissítsd. Az Xtream- és Stalker-források beépített műsorújságait még nem olvassuk.",
                 "SPORTS_CHANNELS": "M3U- vagy Xtream-lejátszási lista",
-                "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk."
+                "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk.",
+                "STALKER_CATALOG_RUNTIME_HINT": "A másolat az asztali alkalmazás adatbázisában tárolódik.",
+                "STALKER_SOURCE": "Egy Stalker-forrás",
+                "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
-            "OPEN_SPORTS": "Sport megnyitása"
+            "OPEN_SPORTS": "Sport megnyitása",
+            "STALKER_CATALOG": "Stalker-katalógusok helyi másolata",
+            "STALKER_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. A szakaszok egyelőre továbbra is a hálózatról töltődnek be.",
+            "SHOW_DETAILS": "Részletek megjelenítése",
+            "HIDE_DETAILS": "Részletek elrejtése"
         },
         "EXPLORE": {
             "TITLE": "Felfedezés",
@@ -1233,7 +1249,7 @@
     "PLAYBACK_DIAGNOSTICS": {
         "ANDROID_PLAYER_MENU": "Lejátszási lehetőségek",
         "ACTION_CHOOSE_PLAYER": "Megnyitás másik lejátszóban",
-        "ACTION_ENABLE_BUILT_IN_PLAYER": "Beépített lejátszó — engedélyezés a beállításokban…",
+        "ACTION_ENABLE_BUILT_IN_PLAYER": "Beépített lejátszó: engedélyezés a beállításokban…",
         "ACTION_OPEN_ANDROID_APP": "Másik alkalmazás…",
         "ANDROID_PLAYER_UNAVAILABLE": "Ehhez a videóhoz nem érhető el",
         "ANDROID_NO_PLAYER": "Nem érhető el kompatibilis alkalmazás",
@@ -1348,6 +1364,10 @@
         "SHOW_CATEGORIES": "Kategóriák megjelenítése",
         "SHOW_CATEGORIES_PANEL": "Kategóriapanel megjelenítése",
         "CHOOSE_CATEGORY": "Kategória kiválasztása",
+        "HIDE_GROUPS": "Csoportok elrejtése",
+        "SHOW_GROUPS": "Csoportok megjelenítése",
+        "SHOW_GROUPS_PANEL": "Csoportpanel megjelenítése",
+        "CHOOSE_GROUP": "Csoport kiválasztása",
         "HIDE_PANELS": "Kategóriák és csatornák elrejtése",
         "HIDE_PANELS_TOOLTIP": "Panelek elrejtése (⌘/Ctrl+B)",
         "SHOW_PANELS": "Kategóriák és csatornák megjelenítése",
@@ -1372,7 +1392,8 @@
         "SHOW_DETAILS": "Csatorna részleteinek megjelenítése",
         "MAP_EPG": "Műsorújság-csatorna hozzárendelése",
         "FAVORITES_UPDATED": "A kedvencek frissültek.",
-        "SELECT_CHANNEL_PLAYBACK": "A lejátszás indításához válasszon egy csatornát",
+        "SELECT_CHANNEL_TITLE": "Válasszon csatornát",
+        "SELECT_CHANNEL_HINT": "A lejátszás itt indul.",
         "COUNT_OF_TOTAL": "{{shown}} / {{total}}",
         "NO_MATCHES_FOR": "Nincs csatorna erre: „{{term}}”",
         "NO_MATCHES_HINT": "Ellenőrizd az írásmódot, vagy töröld a keresést az összes csatorna megjelenítéséhez.",
@@ -1425,13 +1446,7 @@
             "DAYS_OTHER": "{{count}} nap"
         },
         "GROUP_MANAGEMENT": {
-            "TITLE": "Csoportok kezelése",
-            "SELECTED": "Kijelölve",
-            "SELECT_ALL": "Összes kijelölése",
-            "DESELECT_ALL": "Összes kijelölésének megszüntetése",
-            "SEARCH_PLACEHOLDER": "Keresés a csoportok között…",
-            "NO_RESULTS": "Nem található a keresésnek megfelelő csoport",
-            "SAVE": "Mentés"
+            "TITLE": "Csoportok kezelése"
         }
     },
     "TOP_MENU": {
@@ -1578,6 +1593,7 @@
         "TITLE": "EPG-csatorna hozzárendelése",
         "SUBTITLE": "Válassza ki a „{{channelName}}” csatornához tartozó EPG-csatornát.",
         "SEARCH_LABEL": "Keresés az EPG-csatornák között",
+        "SEARCH_PLACEHOLDER": "Csatorna neve vagy azonosítója",
         "CURRENT_MAPPING": "Jelenlegi műsorújság-hozzárendelés",
         "NO_MAPPING": "Nincs beállított EPG-hozzárendelés",
         "SAVE": "Hozzárendelés mentése",
@@ -1972,17 +1988,17 @@
             "PROBE_CHECKING": "ellenőrzés…",
             "AUTO_FAILOVER": "Automatikus váltás hiba esetén",
             "PLAYING_FROM": "Lejátszás innen:",
-            "SWITCH_TITLE": "A forrás nem érhető el — váltás erre: {{playlist}}",
+            "SWITCH_TITLE": "A forrás nem érhető el: váltás erre: {{playlist}}",
             "SWITCH_DETAIL": "folytatás innen: {{timecode}}",
             "SWITCHED_TO": "Átváltva erre: {{playlist}}",
-            "SWITCHED_TO_AUDIO_MAY_DIFFER": "Átváltva erre: {{playlist}} — a hangsáv nyelve eltérhet",
+            "SWITCHED_TO_AUDIO_MAY_DIFFER": "Átváltva erre: {{playlist}}, a hangsáv nyelve eltérhet",
             "UNDO": "Visszavonás",
             "CHOOSE_OTHER": "Másik választása",
             "TRY_ANOTHER_SOURCE": "Másik forrás kipróbálása",
             "RESUME_KEPT": "a lejátszási pozíció megmarad · {{timecode}}",
             "ALL_SOURCES_TRIED": "Az összes lehetséges forrást kipróbáltuk.",
-            "ALSO_FOUND_IN_ONE": "— megtalálható még egy másik forrásban",
-            "ALSO_FOUND_IN_OTHER": "— megtalálható még {{count}} másik forrásban",
+            "ALSO_FOUND_IN_ONE": "megtalálható még egy másik forrásban",
+            "ALSO_FOUND_IN_OTHER": "megtalálható még {{count}} másik forrásban",
             "CHECK_ALL": "Összes forrás ellenőrzése",
             "FILTER_PLACEHOLDER": "Szűrés forrás alapján",
             "NO_MATCHES": "Nincs a szűrőnek megfelelő forrás",
@@ -2084,7 +2100,7 @@
         "PAUSE": "Letöltés szüneteltetése",
         "RESUME": "Folytatás",
         "CANCEL": "Letöltés megszakítása",
-        "DOWNLOADED_REVEAL": "Letöltve — megjelenítés a mappában",
+        "DOWNLOADED_REVEAL": "Letöltve: megjelenítés a mappában",
         "DOWNLOADING_PERCENT": "Letöltés… {{percent}}%",
         "CANCEL_CONFIRM_TITLE": "Letöltés megszakítása",
         "CANCEL_CONFIRM_MESSAGE": "Leállítja ezt a letöltést? A részben letöltött fájl törlődik.",
@@ -2259,6 +2275,7 @@
             "DELETE_TITLE": "Mappa törlése",
             "DELETE_CONFIRMATION": "A mappa csatornái megmaradnak a kedvencek között, de már nem tartoznak mappához.",
             "FOLDER_NAME": "Mappa neve",
+            "FOLDER_NAME_PLACEHOLDER": "Például: Sport",
             "DESTINATION": "Célmappa",
             "SELECTED_CHANNELS": "Kijelölt csatornák: {{count}}",
             "NAME_REQUIRED": "Adja meg a mappa nevét.",
@@ -2288,6 +2305,7 @@
             "DELETE_CONFIRMATION": "A listában szereplő tartalmak száma: {{count}}. A tartalmak megmaradnak a kedvencek között és a többi listában is.",
             "DELETE_EMPTY_CONFIRMATION": "Ez a lista üres.",
             "LIST_NAME": "Lista neve",
+            "LIST_NAME_PLACEHOLDER": "Például: Hétvégi filmek",
             "NAME_REQUIRED": "Adja meg a lista nevét.",
             "NAME_DUPLICATE": "Már létezik ilyen nevű lista.",
             "NAME_TOO_LONG": "A lista neve legfeljebb 100 karakterből állhat.",
@@ -2344,6 +2362,7 @@
             "ACTION_FAILED": "A műveletet nem sikerült végrehajtani. Próbálja újra.",
             "CONTINUE_WATCHING": "Megtekintés folytatása",
             "LIVE_FAVORITES": "Most a kedvenc csatornákon",
+            "FAVORITES_EMPTY_HINT": "Koppintson bármelyik kártya szívére, és megjelenik ebben a sorban.",
             "LIVE_RECENT": "Élő tévénézés folytatása",
             "REMAINING_SECONDS": "{{seconds}} másodperc van hátra",
             "REMAINING_MINUTES": "{{minutes}} perc van hátra",
@@ -2678,6 +2697,7 @@
             "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást, hogy élő csatornákat, filmeket és sorozatokat vehessen fel a kedvencek közé.",
             "NO_ITEMS_TITLE": "Még nincsenek kedvencek",
             "NO_ITEMS_BODY": "A csatornákat, filmeket és sorozatokat a hozzájuk tartozó szív alakú ikonnal veheti fel a kedvencek közé.",
+            "EMPTY_PLATE": "Kedvencek: 0",
             "PLAYLIST_EMPTY_TITLE": "Ebben a forrásban nincsenek kedvencek",
             "PLAYLIST_EMPTY_BODY": "A többi forrásban lehetnek kedvencek. Megtekintésükhöz váltson az „Összes forrás” nézetre.",
             "UNKNOWN_CHANNEL": "Ismeretlen",
@@ -2699,6 +2719,7 @@
             "NO_PLAYLISTS_BODY": "Adjon hozzá egy forrást; a megtekintési előzményei itt jelennek majd meg.",
             "NO_ITEMS_TITLE": "Még nincs megtekintett tartalom",
             "NO_ITEMS_BODY": "Ha elindít egy tartalmat a médiatárából, az itt is megjelenik.",
+            "EMPTY_PLATE": "00:00:00 · Az előzmények üresek",
             "PLAYLIST_EMPTY_TITLE": "Ebben a forrásban még nincs megtekintett tartalom",
             "PLAYLIST_EMPTY_BODY": "A többi forrásban lehetnek megtekintési előzmények. Megtekintésükhöz váltson az „Összes forrás” nézetre."
         },

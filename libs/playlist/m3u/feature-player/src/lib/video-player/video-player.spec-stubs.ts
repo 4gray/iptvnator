@@ -97,13 +97,13 @@ export class StubSidebarComponent {
 }
 
 @Component({
-    selector: 'app-portal-empty-state',
+    selector: 'app-standby-panel',
     standalone: true,
-    template: '<div class="stub-empty-state">{{ message() }}</div>',
+    template: '<div class="stub-standby-panel">{{ heading() }}</div>',
 })
-export class StubPortalEmptyStateComponent {
-    readonly icon = input('');
-    readonly message = input('');
+export class StubStandbyPanelComponent {
+    readonly heading = input('');
+    readonly description = input<string | null>(null);
 }
 
 @Component({
@@ -131,6 +131,7 @@ export class StubWebPlayerViewComponent {
     readonly streamUrl = input('');
     readonly title = input('');
     readonly playback = input<unknown>(null);
+    readonly startTime = input(0);
     readonly playerOverride = input<VideoPlayer | null>(null);
     readonly volume = input(1);
     readonly timelineSegments = input<unknown>(null);

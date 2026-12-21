@@ -57,7 +57,7 @@ export function playlistsTableSql(tableName: string): string {
     return `CREATE TABLE IF NOT EXISTS ${tableName} (\n${columns}\n  )`;
 }
 
-export const PLAYLISTS_REBUILD_TABLE = 'playlists_payload_rebuild';
+const PLAYLISTS_REBUILD_TABLE = 'playlists_payload_rebuild';
 
 /**
  * Foreign key violations in the tables that reference playlists. Only those:

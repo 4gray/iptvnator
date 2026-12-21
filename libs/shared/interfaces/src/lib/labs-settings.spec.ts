@@ -6,6 +6,7 @@ import {
     LAB_DEFINITIONS,
     labCapability,
     labOptionsKey,
+    labsWithLegacySwitches,
     normalizeLabsSettings,
     type LabDefinition,
 } from './labs-settings';
@@ -33,6 +34,8 @@ describe('normalizeLabsSettings', () => {
             explore: true,
             exploreOptions: { maxLinks: 16, availableOnly: true },
             sports: false,
+            miniPlayer: false,
+            stalkerCatalog: false,
         });
         // A lab without options keeps only its switch.
         expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);
@@ -43,6 +46,54 @@ describe('normalizeLabsSettings', () => {
             normalizeLabsSettings({ exploreOptions: { maxLinks: 99 } })
                 .exploreOptions
         ).toEqual(DEFAULT_LABS_SETTINGS.exploreOptions);
+    });
+});
+
+describe('a lab without options', () => {
+    it('stores only its switch', () => {
+        expect(normalizeLabsSettings({ miniPlayer: true })).toEqual({
+            ...DEFAULT_LABS_SETTINGS,
+            miniPlayer: true,
+        });
+        expect(DEFAULT_LABS_SETTINGS).not.toHaveProperty('miniPlayerOptions');
+    });
+});
+
+describe('a switch that became a lab', () => {
+    it('keeps the Stalker catalog copy on for whoever had the old setting on', () => {
+        expect(
+            normalizeLabsSettings(
+                labsWithLegacySwitches({ stalkerLocalCatalog: true })
+            ).stalkerCatalog
+        ).toBe(true);
+        expect(
+            normalizeLabsSettings(
+                labsWithLegacySwitches({
+                    stalkerLocalCatalog: true,
+                    labs: { sports: true },
+                })
+            )
+        ).toMatchObject({ sports: true, stalkerCatalog: true });
+    });
+
+    it('lets the lab itself decide once it has been written', () => {
+        expect(
+            normalizeLabsSettings(
+                labsWithLegacySwitches({
+                    stalkerLocalCatalog: true,
+                    labs: { stalkerCatalog: false },
+                })
+            ).stalkerCatalog
+        ).toBe(false);
+    });
+
+    it('leaves the lab off without the old setting', () => {
+        for (const stored of [{}, { stalkerLocalCatalog: false }]) {
+            expect(
+                normalizeLabsSettings(labsWithLegacySwitches(stored))
+                    .stalkerCatalog
+            ).toBe(false);
+        }
     });
 });
 

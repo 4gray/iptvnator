@@ -254,7 +254,8 @@ Don't:
 - Don't reuse a dark translucent fill unchanged in a light theme, or write
 - Don't add illustrations, glows or gradients to empty and error states,
   except the source signal screen (a source that fails) and the standby
-  screen (the first-run welcome; both in the UI guidelines).
+  screen (first-run welcome, nothing saved yet, a pane waiting for a
+  channel; both in the UI guidelines).
 - Don't shrink fonts to fit cramped rails; shorten the label.
 - Don't round a scroller or clip an ancestor of composited effects; don't
 - Don't theme video or its overlays with app tokens, or apply

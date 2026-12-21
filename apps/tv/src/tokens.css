@@ -9,9 +9,13 @@
 :root {
     /* Colour */
     --tv-bg: #0b1018;
+    /* The same colour as channels, for scrims: rgba(var(--tv-bg-rgb), a). */
+    --tv-bg-rgb: 11, 16, 24;
     --tv-surface: #141a26;
     --tv-control: #1e2533;
     --tv-control-hover: #283142;
+    --tv-raised: #212c45;
+    --tv-field-line: #3e4657;
     --tv-text: #f2f5fa;
     --tv-muted: #a9b4c8;
     --tv-accent: #78adff;
@@ -21,6 +25,7 @@
     --tv-scroll-thumb: #55617a;
     --tv-selected: #303b52;
     --tv-focus-bg: #f2f5fa;
+    --tv-focus-rgb: 242, 245, 250;
     --tv-on-focus: #0b1018;
     --tv-on-focus-muted: #3d4658;
 

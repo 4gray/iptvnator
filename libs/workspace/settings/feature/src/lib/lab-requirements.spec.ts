@@ -16,6 +16,7 @@ import {
 } from '@iptvnator/shared/tmdb-runtime';
 import {
     EXPLORE_LAB,
+    findLabDefinition,
     LAB_DEFINITIONS,
     SPORTS_LAB,
     type LabDefinition,
@@ -213,6 +214,31 @@ describe('LabRequirementsComponent', () => {
             'sports-guide': 'unavailable',
             'sports-channels': 'missing',
         });
+    });
+
+    it('asks the Stalker catalog copy for the desktop app and a Stalker source', () => {
+        const lab = findLabDefinition('stalkerCatalog') as LabDefinition;
+        expect(setup({}, lab).status()).toEqual({
+            'stalker-catalog-runtime': 'unavailable',
+            'stalker-source': 'missing',
+        });
+        TestBed.resetTestingModule();
+        (window as unknown as { electron: unknown }).electron = {
+            dbSaveStalkerCatalogPage: jest.fn(),
+        };
+        try {
+            expect(
+                setup(
+                    { playlists: [{ macAddress: '00:1A:79:00:00:01' }] },
+                    lab
+                ).status()
+            ).toEqual({
+                'stalker-catalog-runtime': 'ok',
+                'stalker-source': 'ok',
+            });
+        } finally {
+            delete (window as unknown as { electron?: unknown }).electron;
+        }
     });
 
     it('asks Sports for a guide by URL and a saved channel list', () => {

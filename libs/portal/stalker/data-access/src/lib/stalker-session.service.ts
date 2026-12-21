@@ -13,13 +13,9 @@ import {
     getStalkerPortalIdentityFromPlaylist,
     LEGACY_DEFAULT_STALKER_SERIAL,
     normalizeStalkerPortalIdentity,
-    stalkerIdentityFingerprint,
-    type StalkerPortalIdentity,
 } from './stalker-identity.utils';
 import {
     StalkerAuthApi,
-    type StalkerAuthenticateOptions,
-    type StalkerHandshakeResponse,
     type StalkerPortalCredentials,
     type StalkerProfileResponse,
 } from './stalker-auth.api';
@@ -45,20 +41,10 @@ import {
     type StalkerWatchdogProfileTiming,
 } from './stalker-watchdog.controller';
 
-export {
-    getStalkerPortalIdentityFromPlaylist,
-    normalizeStalkerPortalIdentity,
-    stalkerIdentityFingerprint,
-};
-export type { StalkerPortalIdentity };
+export { getStalkerPortalIdentityFromPlaylist, normalizeStalkerPortalIdentity };
 export type { StalkerEditFence };
 export type { StalkerPortalRepairDiscoveryFence };
-export type {
-    StalkerAuthenticateOptions,
-    StalkerHandshakeResponse,
-    StalkerPortalCredentials,
-    StalkerProfileResponse,
-};
+export type { StalkerPortalCredentials, StalkerProfileResponse };
 
 export const STALKER_SERIAL_NUMBER = LEGACY_DEFAULT_STALKER_SERIAL;
 

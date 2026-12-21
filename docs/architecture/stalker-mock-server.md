@@ -460,15 +460,13 @@ PWA source tests reserve `00:1A:79:C0:00:00` through
 The allocator fails on range exhaustion. The fixture resets both MACs at
 setup and after closing the browser context at teardown. Each scoped reset
 clears generated portal data, favorites, adopted/pending auth tokens, pinned
-device identity, login state and watchdog counters for those MACs only.
+device identity and login state for those MACs only.
 The global token counter stays monotonic. Static media bytes are immutable
 and need no reset.
 
-A reset drops the generated content cache, favorites (`data-store.ts`), the
-auth/session record (`auth-store.ts`, including any pinned device identity) and
-the watchdog ping counters. Because generation is seed-deterministic, the next
-request regenerates identical content, so the observable data does not change
-across resets.
+A reset drops the generated content cache and favorites (`data-store.ts`) and
+the auth/session record (`auth-store.ts`, including any pinned device identity).
+The next request uses the same seed to regenerate identical content.
 
 ### Recommended Test Structure
 

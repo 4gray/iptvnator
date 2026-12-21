@@ -172,6 +172,8 @@ describe('VideoPlayerComponent — hidden & locked group visibility', () => {
                     provide: ParentalLockService,
                     useValue: {
                         version: lockVersion,
+                        // Read by the mini player, which the page consults.
+                        active: () => false,
                         withholdsEverything,
                         isM3uGroupLocked: (_id: string, title: string) =>
                             lockedGroups().has(title),

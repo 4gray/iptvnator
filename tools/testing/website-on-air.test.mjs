@@ -155,6 +155,22 @@ const scrollPost = async (page, share) => {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 };
 
+/**
+ * Reads the schedule once it has caught up with the last scroll. The page
+ * updates from a scroll listener on its next animation frame, and with the
+ * page clock installed that frame can land after any fixed number of frames
+ * the test waits for (about 1 run in 10 read the old row).
+ */
+const settledSchedule = async (page, root, ready, timeoutMs = 5000) => {
+  const deadline = Date.now() + timeoutMs;
+  let state = await readSchedule(page, root);
+  while (!ready(state) && Date.now() < deadline) {
+    await page.waitForTimeout(50);
+    state = await readSchedule(page, root);
+  }
+  return state;
+};
+
 test('post schedule: times follow the clock and the reader', async (t) => {
   await withPage(t, POST, { reducedMotion: 'reduce' }, async (page) => {
     await page.clock.install({ time: START });
@@ -169,14 +185,14 @@ test('post schedule: times follow the clock and the reader', async (t) => {
 
     await page.clock.setFixedTime(new Date(START.valueOf() + 30 * 60_000));
     await scrollPost(page, 0.5);
-    const middle = await readSchedule(page, nav);
+    const middle = await settledSchedule(page, nav, (state) => state.current[0] !== 'post-body');
     assert.equal(middle.current.length, 1);
     assert.notEqual(middle.current[0], 'post-body');
     assert.equal(middle.times[0], eight, 'a section already read keeps its time');
     assert.ok(middle.times.at(-1) > eight + 30 && middle.times.at(-1) < eight + 30 + middle.total, 'the end moved with a slow reader');
 
     await scrollPost(page, 1);
-    const finished = await readSchedule(page, nav);
+    const finished = await settledSchedule(page, nav, (state) => state.current.length === 0);
     assert.deepEqual(finished.current, []);
     assert.match(finished.left, /^Finished at/);
     assert.equal(finished.times.at(-1), eight + 30);

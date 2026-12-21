@@ -137,7 +137,9 @@ describe('login shell PATH', () => {
     });
 
     it('falls back to the paths fix-path used when the shell reports none', async () => {
-        await loadModule().hydratePathFromLoginShell(async () => undefined);
+        const module = loadModule();
+        module.scheduleDeferredFixPath(async () => undefined);
+        await module.whenLoginShellPathSettled();
 
         expect(process.env.PATH).toBe(
             './node_modules/.bin:/.nodebrew/current/bin:/usr/local/bin:/usr/bin:/bin'

@@ -26,9 +26,6 @@ export const XTREAM_CONTENT_STREAM_FIELDS = [
     'stream_id',
 ] as const;
 
-export type XtreamContentStreamField =
-    (typeof XTREAM_CONTENT_STREAM_FIELDS)[number];
-
 /** A catalog item reduced to the stored fields; absent fields stay absent. */
 export function projectXtreamContentStream(
     stream: Record<string, unknown>

@@ -69,7 +69,7 @@ import {
     StubEpgGuideNowPlayingComponent,
     StubEpgTimelineComponent,
     EPG_PANEL_STUB,
-    StubPortalEmptyStateComponent,
+    StubStandbyPanelComponent,
     StubResizableDirective,
     StubSidebarComponent,
     StubWebPlayerViewComponent,
@@ -232,7 +232,7 @@ describe('VideoPlayerComponent', () => {
                         StubEpgGuideNowPlayingComponent,
                         LiveEpgPanelComponent,
                         StubEpgTimelineComponent,
-                        StubPortalEmptyStateComponent,
+                        StubStandbyPanelComponent,
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
@@ -1256,12 +1256,12 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
 
         const emptyState = fixture.nativeElement.querySelector(
-            'app-portal-empty-state'
+            'app-standby-panel'
         ) as HTMLElement | null;
 
         expect(emptyState).not.toBeNull();
         expect(emptyState?.textContent).toContain(
-            'CHANNELS.SELECT_CHANNEL_PLAYBACK'
+            'CHANNELS.SELECT_CHANNEL_TITLE'
         );
     });
 
