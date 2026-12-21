@@ -33,14 +33,21 @@
                                             'labs-' + lab.id + '-readiness'
                                         "
                                     >
-                                        {{
-                                            'SETTINGS.LABS.REQUIREMENTS.SUMMARY'
-                                                | translate
-                                                    : {
-                                                          ready: state.ready,
-                                                          total: state.total,
-                                                      }
-                                        }}
+                                        @if (state.unavailable) {
+                                            {{
+                                                'SETTINGS.LABS.REQUIREMENTS.STATUS_UNAVAILABLE'
+                                                    | translate
+                                            }}
+                                        } @else {
+                                            {{
+                                                'SETTINGS.LABS.REQUIREMENTS.SUMMARY'
+                                                    | translate
+                                                        : {
+                                                              ready: state.ready,
+                                                              total: state.total,
+                                                          }
+                                            }}
+                                        }
                                     </span>
                                 }
                             </div>

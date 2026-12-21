@@ -56,7 +56,8 @@ On the Labs page the checklist is closed by default so that every lab is one
 compact row. What must stay visible on the closed row:
 
 - the "N of M ready" count next to the title, in the warning colour while a
-  required requirement is not `ok`;
+  required requirement is not `ok`; when a required requirement is
+  `unavailable` the count is replaced by that status ("Desktop app only");
 - for a lab that is switched on, the first unmet required requirement as a
   line under the description, with its "Set up" link;
 - a lab whose required requirement is `unavailable` cannot be switched on

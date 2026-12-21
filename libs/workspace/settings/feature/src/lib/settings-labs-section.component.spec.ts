@@ -106,6 +106,18 @@ describe('SettingsLabsSectionComponent', () => {
         ).toBeNull();
     });
 
+    it('says on the closed row why a lab cannot be switched on here', () => {
+        const { host } = setup(false);
+        const text = (id: string) =>
+            host
+                .querySelector(`[data-test-id="labs-${id}-readiness"]`)
+                ?.textContent?.trim();
+        expect(text('sports')).toBe(
+            'SETTINGS.LABS.REQUIREMENTS.STATUS_UNAVAILABLE'
+        );
+        expect(text('explore')).toBe('SETTINGS.LABS.REQUIREMENTS.SUMMARY');
+    });
+
     it('opens and closes the requirements of one lab with its disclosure button', () => {
         const { fixture, host } = setup(false);
         const button = host.querySelector<HTMLButtonElement>(
