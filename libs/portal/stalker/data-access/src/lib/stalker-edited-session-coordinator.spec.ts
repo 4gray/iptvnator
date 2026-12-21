@@ -150,6 +150,32 @@ describe('Stalker edited-session coordination', () => {
         service.cancelEditDiscovery(fence);
     });
 
+    it('holds a duplicate refresh until Edit adopts its discovered session', async () => {
+        const sibling = { ...oldPlaylist, _id: 'portal-duplicate' };
+        const editedPlaylist = {
+            ...oldPlaylist,
+            stalkerToken: 'DISCOVERY_TOKEN',
+            stalkerWatchdogTimeout: 90,
+            stalkerTimeslot: 5,
+        };
+        const fence = await service.beginEditDiscovery(
+            editedPlaylist,
+            oldPlaylist
+        );
+        authenticate.mockReset().mockResolvedValue({ token: 'REFRESH_TOKEN' });
+
+        const refresh = service.refreshAccountProfile(sibling);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(authenticate).not.toHaveBeenCalled();
+
+        await service.replaceSessionAfterEdit(editedPlaylist, fence);
+        await refresh;
+
+        expect(authenticate).toHaveBeenCalledTimes(1);
+        expect(service.getCachedToken(sibling._id)).toBe('REFRESH_TOKEN');
+        expect(service.getCachedToken(oldPlaylist._id)).toBe('REFRESH_TOKEN');
+    });
+
     it('publishes Edit ownership while draining local repair before requesting the row lock', async () => {
         let finishRepairDrain: () => void = () => undefined;
         const repairDrain = new Promise<void>((resolve) => {
@@ -198,7 +224,7 @@ describe('Stalker edited-session coordination', () => {
     });
 
     it('blocks runtime authentication while portal repair discovery owns the playlist', async () => {
-        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist._id);
+        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist);
         await repairFence.drained;
 
         const authentication = service.ensureToken(oldPlaylist);
@@ -224,7 +250,7 @@ describe('Stalker edited-session coordination', () => {
             await Promise.resolve();
         }
 
-        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist._id);
+        const repairFence = service.beginPortalRepairDiscovery(oldPlaylist);
         let drained = false;
         void repairFence.drained.then(() => {
             drained = true;

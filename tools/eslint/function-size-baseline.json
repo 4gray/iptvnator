@@ -484,7 +484,7 @@
     },
     "libs/portal/stalker/data-access/src/lib/stalker-portal-discovery.service.ts": {
         "complexity": {
-            "Async method 'discover'": [37]
+            "Async method 'discover'": [36]
         }
     },
     "libs/portal/stalker/data-access/src/lib/stalker-search-page.ts": {

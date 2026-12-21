@@ -74,7 +74,7 @@ export class StalkerAuthenticatedRequestClient {
                 throw error;
             }
             if (isStalkerAuthorizationFailure(error)) {
-                this.tokens.retireFailed(configuration._id, token);
+                this.tokens.retireFailed(configuration, token);
                 if (
                     retryOnAuthFailure &&
                     isFullStalkerPortalPlaylist(configuration)
@@ -101,7 +101,7 @@ export class StalkerAuthenticatedRequestClient {
         retryOnAuthFailure: boolean,
         options: StalkerRequestOptions
     ): Promise<T> {
-        this.tokens.retireFailed(playlist._id, failedToken);
+        this.tokens.retireFailed(playlist, failedToken);
         if (retryOnAuthFailure && isFullStalkerPortalPlaylist(playlist)) {
             return this.request<T>(playlist, params, false, options);
         }

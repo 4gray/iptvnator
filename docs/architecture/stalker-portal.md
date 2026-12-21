@@ -293,8 +293,12 @@ Electron relies on its single-instance local owner. Lazy repair tries the same
 barrier and row reservation before its persisted-source preflight; contention
 or unavailable PWA locking declines repair without discovery, while an acquired
 reservation stays held through its conditional row transform. The reservation
-blocks every new authentication (including a URL edit with the same normalized
-fingerprint) and repair, and drains any work already in flight. Delete All
+blocks every new authentication for the edited row and for duplicate rows on
+the same normalized endpoint and MAC (including a URL edit with the same
+normalized fingerprint) and repair, and drains any work already in flight.
+That portal-wide authentication hold stays installed through token adoption,
+so a sibling refresh cannot invalidate the discovery token before Edit caches
+it. Delete All
 drains the playlist writes queued before it, then takes the exclusive reset;
 later writes wait for the delete before they join their playlist's queue, so
 no queue holds work blocked on the reset, except a write under a reservation
@@ -855,6 +859,30 @@ with no recorded fingerprint (written before this existed) counts as
 unverified and is never re-presented — such a row owes a full profile anyway,
 and the write-back then records the fingerprint.
 
+In memory, playlists share a token and its watchdog cadence only if their
+normalized portal endpoint, exact wire MAC and session fingerprint match.
+Different MAC spellings, device identities or logins have separate cache
+entries. Runtime authentication is serialized by normalized endpoint and MAC
+even when the exact wire MAC differs, since a portal may treat those spellings
+as one device. Lazy repair reserves every portal endpoint discovery probes —
+including redirect-derived candidates — before touching it and holds that
+endpoint through token adoption, so a sibling cannot renew that session in
+between. That reservation is authentication coordination rather than a global
+portal lock: a row already classified as token-free waits only for its own
+repair and can otherwise continue its direct requests. If an Edit or repair
+makes the playlist that started authentication stale, a waiting sibling checks
+its own configuration again and can authenticate independently. Runtime
+authentication results are also ordered per playlist row: once a newer
+authentication starts for a changed endpoint, mode, MAC, identity or account,
+the older completion is stale before it can apply its cadence or cache entry.
+The persisted session write is conditional on the same ownership inside the
+atomic row transform, so even a replacement landing without a newer runtime
+authentication cannot be overwritten by the older handshake.
+On a portal that invalidates older tokens for a MAC, a rejected request retires
+the failed cache entry and follows the existing renewal policy. The watchdog
+still runs per active playlist and applies the shared cadence to that playlist
+when it reuses the session.
+
 The Edit coordinator deliberately keeps a separate, in-run configuration
 authority key containing that session fingerprint plus the observed portal
 mode. The mode is not added to `stalkerSessionIdentity`, so existing persisted
@@ -867,7 +895,10 @@ cadence is persisted **with** the token (`Playlist.stalkerWatchdogTimeout` /
 `stalkerTimeslot`, payload fields like `stalkerToken` itself — no schema
 change) and re-applied on the reuse path. The import dialog persists what its
 own `get_profile` advertised, which for a portal whose token never goes stale
-is the only profile the app ever sees.
+is the only profile the app ever sees. Before dispatching the new row it also
+publishes that exact fingerprinted session and cadence into the runtime cache,
+so a duplicate row cannot reuse an older shared token that the import's
+profile may have invalidated.
 
 The skip is therefore conditional on the cadence being **known**: a playlist
 imported before the cadence was persisted has a reusable token and no
@@ -2281,7 +2312,6 @@ The source inventory reads the lightweight playlist metadata, so
 `portal.php` portal that needs a token falls back to the URL rule and is probed
 token-free after every restart.
 
-
 ## Optional shared favorites
 
 An open Live TV or Radio catalog reads membership when its route source becomes
@@ -2365,7 +2395,6 @@ references accept the existing string radio marker without widening the strict
 Portable references use the same `id`-before-`stream_id` precedence as existing
 Stalker display/navigation identity. Synthetic display fallbacks are never
 published as provider IDs.
-
 
 ## Optional shared viewing history
 
