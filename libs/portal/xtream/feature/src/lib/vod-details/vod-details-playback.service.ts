@@ -30,7 +30,10 @@ import {
     XtreamVodInfo,
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/ui/playback';
-import { resumeFromMiniPlayer } from '@iptvnator/ui/playback/mini-player';
+import {
+    MiniPlayerService,
+    resumeFromMiniPlayer,
+} from '@iptvnator/ui/playback/mini-player';
 import {
     closeRunningExternalSession,
     runningExternalSession,
@@ -274,6 +277,16 @@ export class VodDetailsPlaybackService {
     closeInlinePlayer(): void {
         this.inlinePlayback.set(null);
         this.positionWriter.reset();
+    }
+
+    private readonly miniPlayer = inject(MiniPlayerService);
+
+    /**
+     * Before the page's own Back. With the mini player on, the player stays
+     * until the route goes, so a playing title can move into the window.
+     */
+    closeBeforeLeaving(): void {
+        if (!this.miniPlayer.enabled()) this.closeInlinePlayer();
     }
 
     private readonly positionWriter = createInlinePlaybackPositionWriter({

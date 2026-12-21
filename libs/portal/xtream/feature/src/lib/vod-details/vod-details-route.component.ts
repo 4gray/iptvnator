@@ -570,7 +570,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
     }
 
     goBack(): void {
-        this.playback.closeInlinePlayer();
+        this.playback.closeBeforeLeaving();
         this.navigation.back();
     }
 

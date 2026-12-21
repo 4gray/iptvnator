@@ -118,7 +118,12 @@ export class MiniPlayerService {
             if (event instanceof NavigationStart) {
                 this.leaving = {
                     url: this.router.url,
-                    state: currentHistoryState(),
+                    // After Back or Forward the browser already shows the
+                    // state of the entry it went to, not of this page.
+                    state:
+                        event.navigationTrigger === 'popstate'
+                            ? this.pageState
+                            : currentHistoryState(),
                 };
                 this.offered = null;
                 this.handover.expectTakeover(this.enabled());
@@ -136,6 +141,7 @@ export class MiniPlayerService {
                 )
                     this.resumeAt.set(null);
             } else if (event instanceof NavigationEnd) {
+                this.pageState = currentHistoryState();
                 void this.settle(event.urlAfterRedirects);
             } else if (
                 event instanceof NavigationCancel ||
@@ -148,6 +154,9 @@ export class MiniPlayerService {
             }
         });
     }
+
+    /** History state of the page the router last arrived on. */
+    private pageState: unknown = null;
 
     /** Nothing playing, nothing pending: the stream's owner is gone. */
     private retire(): void {

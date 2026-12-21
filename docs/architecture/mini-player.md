@@ -77,6 +77,12 @@ described above.
   the page and cannot follow a floating element; only the frame-copy engine
   floats (`MiniPlayerService.canFloat`).
 - A navigation that stays on the same page (query or fragment change).
+
+A page must not close its player before it navigates away, or there is
+nothing left to hand over: the Back of the Xtream movie and series pages
+keeps the player while the lab is on (`closeBeforeLeaving`) and lets the
+route change remove it.
+
 - Leaving the workspace shell (the window belongs to the shell).
 
 A profile switch (`iptvnator-profile-switched`), the parental lock coming
@@ -96,8 +102,11 @@ corner when the app window is resized.
 
 The inner player is `inert` and takes no pointer events, and the engines'
 own controls are hidden. The window has its own controls, shown on hover and
-focus: back to the page, close, and for the web engines pause and mute (they
-act on the `<video>` element; Embedded MPV has none). A click on the picture
+focus: back to the page, close, pause and mute. Pause and mute act on the
+`<video>` element of a web engine, or on the running Embedded MPV session
+whose id the frame canvas carries (`setEmbeddedMpvPaused`,
+`setEmbeddedMpvVolume`). A mute in the window is not stored: the page it
+returns to plays at its own level again. A click on the picture
 or Enter on the focused window goes back to the page. A movie or an episode
 shows a progress line, and its position is saved with the same writer the
 inline player uses (`createInlinePlaybackPositionWriter`), so "Continue
@@ -152,15 +161,16 @@ eagerly. The window and its player come from
 - `mini-player.service.spec.ts`, `mini-player-source.spec.ts`,
   `mini-player-return.spec.ts`, `mini-player-placement.spec.ts`.
 - `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
-  entry through hand-over and back; close; paused player; lab off.
+  entry through hand-over and back; the header Back from a playing movie;
+  close; paused player; lab off.
 - `embedded-mpv-session-handover.spec.ts`,
   `embedded-mpv-session-controller.handover.spec.ts`: park, claim, hold.
 - `apps/electron-backend-e2e/src/mini-player-mpv.e2e.ts`: one frame-copy
-  session and one helper process through page, window, page and close. It
+  session and one helper process through page, window (with pause and mute),
+  page and close. It
   needs the real frame-copy runtime and skips without it.
 
 ## Planned
 
-Pause and mute in the window for Embedded MPV, a shortcut and a command, next episode in the window, the
-phone layout, native-view MPV, radio, and options (channels only, titles
+A shortcut and a command, next episode in the window, the phone layout, native-view MPV, radio, and options (channels only, titles
 only, reset position).

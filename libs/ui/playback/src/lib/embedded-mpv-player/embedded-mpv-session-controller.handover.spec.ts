@@ -146,6 +146,21 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
         );
     });
 
+    it('leaves a paused session running for the takeover too', async () => {
+        electron.createEmbeddedMpvSession.mockResolvedValueOnce(
+            createSession({ id: 'mpv-1', status: 'paused' })
+        );
+        const { begin, handover } = await start();
+        const teardown = begin();
+        await waitFor(attached, 'frame view attachment');
+        handover.expectTakeover(true);
+
+        teardown();
+
+        expect(electron.disposeEmbeddedMpvSession).not.toHaveBeenCalled();
+        expect(handover.claim(createPlayback().streamUrl)?.id).toBe('mpv-1');
+    });
+
     it('takes a running session over instead of opening the stream again', async () => {
         const { begin, handover, controller, host } = await start();
         handover.park(

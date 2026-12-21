@@ -267,6 +267,32 @@ describe('MiniPlayerService', () => {
         );
     });
 
+    it('returns with the history state of the left page after a browser Back', async () => {
+        const { service, router, events } = setup();
+        const original = window.history.state;
+        try {
+            window.history.replaceState({ page: 'movie' }, '');
+            events.next(new NavigationEnd(1, moviePage, moviePage));
+            await Promise.resolve();
+            service.pageStreamOpened();
+
+            // Back: the browser is already on the entry it went to.
+            window.history.replaceState({ page: 'list' }, '');
+            events.next(new NavigationStart(2, '/workspace/list', 'popstate'));
+            service.pageStreamClosed(offer);
+            router.url = '/workspace/list';
+            events.next(
+                new NavigationEnd(2, '/workspace/list', '/workspace/list')
+            );
+            await Promise.resolve();
+            await Promise.resolve();
+
+            expect(service.session()?.returnState).toEqual({ page: 'movie' });
+        } finally {
+            window.history.replaceState(original, '');
+        }
+    });
+
     describe('an Embedded MPV session that moves with the stream', () => {
         it('is expected while a page is being left, and ended if no window opens', async () => {
             const { service, leave, events } = setup();

@@ -164,6 +164,32 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
             )
         ).toBe(1);
 
+        // Pause and mute in the window act on that same session.
+        const windowControls = page.locator('[data-test-id="mini-player"]');
+        await windowControls.hover();
+        await windowControls
+            .locator('[data-test-id="mini-player-pause"]')
+            .click();
+        await expect
+            .poll(async () => (await snapshot())?.status)
+            .toBe('paused');
+        await windowControls
+            .locator('[data-test-id="mini-player-pause"]')
+            .click();
+        await expect
+            .poll(async () => (await snapshot())?.status)
+            .toBe('playing');
+        await windowControls
+            .locator('[data-test-id="mini-player-mute"]')
+            .click();
+        await expect.poll(async () => (await snapshot())?.volume).toBe(0);
+        await windowControls
+            .locator('[data-test-id="mini-player-mute"]')
+            .click();
+        await expect
+            .poll(async () => (await snapshot())?.volume ?? 0)
+            .toBeGreaterThan(0);
+
         // Going back: the page takes that session over again.
         const mini = page.locator('[data-test-id="mini-player"]');
         await mini.hover();

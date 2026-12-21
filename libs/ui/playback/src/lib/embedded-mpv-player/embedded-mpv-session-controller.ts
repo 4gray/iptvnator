@@ -414,7 +414,7 @@ export class EmbeddedMpvSessionController {
             keep &&
             frameCopy &&
             last?.id === id &&
-            last.status === 'playing' &&
+            (last.status === 'playing' || last.status === 'paused') &&
             !last.recording?.active
         ) {
             this.handover.park(playback.streamUrl, last);

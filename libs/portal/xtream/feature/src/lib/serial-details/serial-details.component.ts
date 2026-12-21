@@ -47,6 +47,7 @@ import {
     PortalInlinePlayerComponent,
     type UpNextRailItem,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import {
     TmdbEnrichedCastMember,
     XtreamSerieDetails,
@@ -121,6 +122,7 @@ export class SerialDetailsComponent implements OnDestroy {
 
     private readonly xtreamStore = inject(XtreamStore);
     private readonly playback = inject(SerialDetailsPlaybackService);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly notifications = inject(NotificationService);
 
     readonly heroPresenter = inject(SerialDetailsHeroPresenter);
@@ -392,7 +394,8 @@ export class SerialDetailsComponent implements OnDestroy {
     }
 
     goBack(): void {
-        this.playback.closeInlinePlayer();
+        // With the mini player on, a playing episode moves into the window.
+        if (!this.miniPlayer.enabled()) this.playback.closeInlinePlayer();
         this.navigation.back();
     }
 
