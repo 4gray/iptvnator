@@ -3,12 +3,35 @@ import { TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { LAB_DEFINITIONS } from '@iptvnator/shared/interfaces';
+import {
+    LAB_DEFINITIONS,
+    type LabDefinition,
+} from '@iptvnator/shared/interfaces';
+import type {
+    LabRequirementState,
+    LabRequirementStatus,
+} from '@iptvnator/workspace/shell/util';
 import { LabRequirementsComponent } from './lab-requirements.component';
-import { SettingsLabsSectionComponent } from './settings-labs-section.component';
+import {
+    LAB_REQUIREMENT_READER,
+    SettingsLabsSectionComponent,
+} from './settings-labs-section.component';
 import { SettingsLabsFacade } from './settings-labs.facade';
 
 describe('SettingsLabsSectionComponent', () => {
+    /** Explore's TMDB is not set up; Sports runs only in the desktop app. */
+    const STATUS: Record<string, LabRequirementStatus> = {
+        tmdb: 'missing',
+        'sports-runtime': 'unavailable',
+    };
+    const readRequirements = (lab: LabDefinition) =>
+        signal<LabRequirementState[]>(
+            lab.requirements.map((definition) => ({
+                definition,
+                status: STATUS[definition.check] ?? 'ok',
+            }))
+        );
+
     function setup(enabled: boolean, saved = true) {
         const on = signal(enabled);
         const facade = {
@@ -25,7 +48,10 @@ describe('SettingsLabsSectionComponent', () => {
                 NoopAnimationsModule,
                 TranslateModule.forRoot(),
             ],
-            providers: [provideRouter([])],
+            providers: [
+                provideRouter([]),
+                { provide: LAB_REQUIREMENT_READER, useValue: readRequirements },
+            ],
         }).overrideComponent(SettingsLabsSectionComponent, {
             // The checklist has its own spec; here it is an inert element.
             remove: {
@@ -42,7 +68,7 @@ describe('SettingsLabsSectionComponent', () => {
         return { fixture, facade, host: fixture.nativeElement as HTMLElement };
     }
 
-    it('renders a card with a requirements checklist for every registered lab', () => {
+    it('renders one compact row per registered lab, details closed', () => {
         const { host } = setup(false);
         expect(host.querySelectorAll('.lab-card')).toHaveLength(
             LAB_DEFINITIONS.length
@@ -55,10 +81,52 @@ describe('SettingsLabsSectionComponent', () => {
             expect(
                 host.querySelector(`[data-test-id="labs-${lab.id}-open"]`)
             ).toBeNull();
+            // Only a lab that needs something has details to open.
+            expect(
+                host.querySelector(
+                    `[data-test-id="labs-${lab.id}-details-toggle"]`
+                ) !== null
+            ).toBe(lab.requirements.length > 0);
         }
-        expect(host.querySelectorAll('app-lab-requirements')).toHaveLength(
-            LAB_DEFINITIONS.filter((lab) => lab.requirements.length).length
+        expect(host.querySelectorAll('app-lab-requirements')).toHaveLength(0);
+    });
+
+    it('keeps the count of ready requirements on the closed row', () => {
+        const { host } = setup(false);
+        const readiness = host.querySelector(
+            '[data-test-id="labs-explore-readiness"]'
         );
+        expect(readiness).not.toBeNull();
+        // TMDB is required and not set up.
+        expect(
+            readiness?.classList.contains('lab-item__readiness--blocked')
+        ).toBe(true);
+        expect(
+            host.querySelector('[data-test-id="labs-miniPlayer-readiness"]')
+        ).toBeNull();
+    });
+
+    it('opens and closes the requirements of one lab with its disclosure button', () => {
+        const { fixture, host } = setup(false);
+        const button = host.querySelector<HTMLButtonElement>(
+            '[data-test-id="labs-sports-details-toggle"]'
+        );
+        expect(button?.getAttribute('aria-expanded')).toBe('false');
+
+        button?.click();
+        fixture.detectChanges();
+
+        expect(button?.getAttribute('aria-expanded')).toBe('true');
+        expect(host.querySelectorAll('app-lab-requirements')).toHaveLength(1);
+        expect(
+            host.querySelector(`#${button?.getAttribute('aria-controls')}`)
+        ).not.toBeNull();
+
+        button?.click();
+        fixture.detectChanges();
+
+        expect(button?.getAttribute('aria-expanded')).toBe('false');
+        expect(host.querySelectorAll('app-lab-requirements')).toHaveLength(0);
     });
 
     it('links to the lab and its options page while the lab is on', () => {
@@ -86,4 +154,41 @@ describe('SettingsLabsSectionComponent', () => {
         expect(facade.setEnabled).toHaveBeenCalledWith('explore', true);
         expect(toggle?.getAttribute('aria-checked')).toBe('false');
     });
+
+    it('names what blocks a lab that is on, without opening its details', () => {
+        const { host } = setup(true);
+        expect(
+            host.querySelector('[data-test-id="labs-explore-blocker"]')
+        ).not.toBeNull();
+        expect(
+            host.querySelector('[data-test-id="labs-miniPlayer-blocker"]')
+        ).toBeNull();
+        expect(
+            setupOff().querySelector('[data-test-id="labs-explore-blocker"]')
+        ).toBeNull();
+    });
+
+    it('does not offer to switch on a lab this runtime cannot run, but lets it be switched off', () => {
+        const toggle = (host: HTMLElement, id: string) =>
+            host.querySelector<HTMLButtonElement>(
+                `[data-test-id="labs-${id}-toggle"] button`
+            );
+        const off = setupOff();
+        expect(toggle(off, 'sports')?.getAttribute('aria-disabled')).toBe(
+            'true'
+        );
+        expect(toggle(off, 'explore')?.getAttribute('aria-disabled')).not.toBe(
+            'true'
+        );
+        TestBed.resetTestingModule();
+        const { host } = setup(true);
+        expect(toggle(host, 'sports')?.getAttribute('aria-disabled')).not.toBe(
+            'true'
+        );
+    });
+
+    function setupOff(): HTMLElement {
+        TestBed.resetTestingModule();
+        return setup(false).host;
+    }
 });

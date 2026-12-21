@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "사용할 수 없는 소스에 대한 요청 일시 중지",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "연결 오류가 반복되면 새 Xtream 및 Stalker 요청을 30초 동안 중지합니다. 소스를 간헐적으로 사용할 수 없다면 이 옵션을 꺼 보세요. 저장 후 재시작 없이 적용됩니다.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "각 요청이 독립적으로 실행됩니다. 서버를 사용할 수 없으면 오류가 표시되기까지 더 오래 걸릴 수 있습니다.",
-        "STALKER_LOCAL_CATALOG": "Stalker 카탈로그 로컬 사본",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Stalker 소스에 동기화 버튼을 추가합니다. 포털에 부담을 주지 않도록 소스의 영화와 시리즈를 한 번에 한 페이지씩 천천히 이 기기에 저장할 수 있습니다. 섹션은 당분간 계속 네트워크에서 불러옵니다.",
         "TITLE": "설정",
         "SEARCH_RESULTS_TITLE": "검색 결과",
         "SEARCH_RESULTS_COUNT": "“{{query}}”와 일치하는 설정: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "URL로 추가한 XMLTV 편성표",
                 "SPORTS_GUIDE_HINT": "편성표를 켜고 설정에서 XMLTV 주소를 추가한 뒤 새로 고치세요. Xtream 및 Stalker 소스에 내장된 편성표는 아직 읽지 않습니다.",
                 "SPORTS_CHANNELS": "M3U 또는 Xtream 재생 목록",
-                "SPORTS_CHANNELS_HINT": "채널은 편성표 ID로 편성표에 연결되므로 경기에서 바로 시청을 시작할 수 있습니다. Stalker 채널은 아직 연결되지 않습니다."
+                "SPORTS_CHANNELS_HINT": "채널은 편성표 ID로 편성표에 연결되므로 경기에서 바로 시청을 시작할 수 있습니다. Stalker 채널은 아직 연결되지 않습니다.",
+                "STALKER_CATALOG_RUNTIME_HINT": "사본은 데스크톱 앱의 데이터베이스에 저장됩니다.",
+                "STALKER_SOURCE": "Stalker 소스",
+                "STALKER_SOURCE_HINT": "Stalker 포털을 추가한 다음 헤더의 동기화 버튼으로 복사를 시작하세요."
             },
             "SPORTS": "스포츠",
             "SPORTS_DESCRIPTION": "편성표에서 찾은 경기를 채널별로 묶어 보여 줍니다. 무엇이 생중계이고 무엇이 재방송인지, 어디서 볼 수 있는지 알 수 있습니다. 스포츠 서비스 없이 편성표만으로 작동합니다.",
-            "OPEN_SPORTS": "스포츠 열기"
+            "OPEN_SPORTS": "스포츠 열기",
+            "STALKER_CATALOG": "Stalker 카탈로그 로컬 사본",
+            "STALKER_CATALOG_DESCRIPTION": "Stalker 소스에 동기화 버튼을 추가합니다. 포털에 부담을 주지 않도록 소스의 영화와 시리즈를 한 번에 한 페이지씩 천천히 이 기기에 저장할 수 있습니다. 섹션은 당분간 계속 네트워크에서 불러옵니다.",
+            "SHOW_DETAILS": "세부 정보 보기",
+            "HIDE_DETAILS": "세부 정보 숨기기"
         },
         "EXPLORE": {
             "TITLE": "탐색",

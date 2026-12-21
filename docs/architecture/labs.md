@@ -12,14 +12,14 @@ One registry describes every lab:
 `LAB_DEFINITIONS` in `libs/shared/interfaces/src/lib/labs-settings.ts`.
 Everything else reads it.
 
-| Reader                                                                                 | What it takes from the registry                                                                                                                      |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Labs page, `libs/workspace/settings/feature/src/lib/settings-labs-section.component.*` | One card per lab: icon, title, description, switch, requirements checklist; Open and Options links while the lab is on                               |
-| Stored settings, `normalizeLabsSettings()`                                             | `labs.<id>` (only a stored `true` is on) and `labs.<id>Options` through the lab's `normalizeOptions`                                                 |
-| Settings navigation and search, `libs/workspace/shell/util/src/lib/settings-search/`   | A search row `labs-<id>` per lab; the options page of a lab is a section that requires the capability `lab-<id>` and exists only while the lab is on |
-| Workspace rail, `workspace-shell-route-state.service.ts`                               | A link to `route` while the lab is on                                                                                                                |
-| Route guard, `labRouteGuard(id)` in `apps/web/src/app/app.routes.ts`                   | With the lab off, its route redirects to Settings → Labs                                                                                             |
-| Requirement checks, `libs/workspace/shell/util/src/lib/lab-requirements.ts`            | Live status for each `requirements[].check`                                                                                                          |
+| Reader                                                                                 | What it takes from the registry                                                                                                                                                   |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Labs page, `libs/workspace/settings/feature/src/lib/settings-labs-section.component.*` | One compact row per lab in one card: icon, title, "N of M ready", description, switch, a button that opens the requirements checklist; Open and Options links while the lab is on |
+| Stored settings, `normalizeLabsSettings()`                                             | `labs.<id>` (only a stored `true` is on) and `labs.<id>Options` through the lab's `normalizeOptions`                                                                              |
+| Settings navigation and search, `libs/workspace/shell/util/src/lib/settings-search/`   | A search row `labs-<id>` per lab; the options page of a lab is a section that requires the capability `lab-<id>` and exists only while the lab is on                              |
+| Workspace rail, `workspace-shell-route-state.service.ts`                               | A link to `route` while the lab is on                                                                                                                                             |
+| Route guard, `labRouteGuard(id)` in `apps/web/src/app/app.routes.ts`                   | With the lab off, its route redirects to Settings → Labs                                                                                                                          |
+| Requirement checks, `libs/workspace/shell/util/src/lib/lab-requirements.ts`            | Live status for each `requirements[].check`                                                                                                                                       |
 
 A `LabDefinition` has:
 
@@ -49,11 +49,34 @@ dropped on the next write. Labs are written by `SettingsLabsFacade`
 status: `ok`, `partial` (works in a reduced form), `missing` (the user can
 set it up) or `unavailable` (this runtime cannot do it; the desktop app
 can). `<app-lab-requirements [lab]="lab">` renders the checklist with a
-"Set up" link for `missing` and `partial` rows. The Labs card and the lab's
-options page both show it.
+"Set up" link for `missing` and `partial` rows. The lab's options page shows
+it in full.
+
+On the Labs page the checklist is closed by default so that every lab is one
+compact row. What must stay visible on the closed row:
+
+- the "N of M ready" count next to the title, in the warning colour while a
+  required requirement is not `ok`;
+- for a lab that is switched on, the first unmet required requirement as a
+  line under the description, with its "Set up" link;
+- a lab whose required requirement is `unavailable` cannot be switched on
+  (it can still be switched off).
+
+The section reads the statuses through the `LAB_REQUIREMENT_READER` token
+(default `injectLabRequirements`) once per lab and hands the same signal to
+`<app-lab-requirements [states]>`, so the row and the opened checklist
+never disagree. Specs provide a fake reader.
 
 Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
-(Explore) and `sports-runtime`, `sports-guide`, `sports-channels` (Sports).
+(Explore), `sports-runtime`, `sports-guide`, `sports-channels` (Sports) and
+`stalker-catalog-runtime`, `stalker-source` (local copy of Stalker catalogs).
+
+### A setting that becomes a lab
+
+`labsWithLegacySwitches()` carries a switch that used to be an ordinary
+setting into `labs` when settings are loaded: a stored
+`stalkerLocalCatalog: true` turns `labs.stalkerCatalog` on unless the lab
+already has a stored value. Add the next moved setting there.
 
 ## Adding a lab
 
@@ -94,6 +117,9 @@ Removing a lab is the reverse; its stored keys disappear on the next write.
 
 - Explore and Sports: described below.
 - Mini player: [mini-player.md](mini-player.md).
+- Local copy of Stalker catalogs (`stalkerCatalog`, desktop only, read
+  through `SettingsStore.stalkerCatalogLab`):
+  [stalker-portal.md](stalker-portal.md), "Local Catalog Copy".
 
 ## The Explore lab
 

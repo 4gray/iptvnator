@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "暂停向不可用的源发送请求",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "连接连续失败后，暂停新的 Xtream 和 Stalker 请求 30 秒。如果源间歇性不可用，请尝试关闭此选项。保存后生效，无需重启。",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "每个请求将独立执行。服务器不可用时，可能需要更长时间才能显示错误。",
-        "STALKER_LOCAL_CATALOG": "Stalker 目录本地副本",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。目前各分区仍从网络读取。",
         "TITLE": "设置",
         "SEARCH_RESULTS_TITLE": "搜索结果",
         "SEARCH_RESULTS_COUNT": "与“{{query}}”匹配的设置：{{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "通过 URL 添加的 XMLTV 节目单",
                 "SPORTS_GUIDE_HINT": "请开启节目单，在设置中添加 XMLTV 地址并刷新。Xtream 和 Stalker 源内置的节目单暂不读取。",
                 "SPORTS_CHANNELS": "M3U 或 Xtream 播放列表",
-                "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。"
+                "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。",
+                "STALKER_CATALOG_RUNTIME_HINT": "副本保存在桌面应用的数据库中。",
+                "STALKER_SOURCE": "一个 Stalker 源",
+                "STALKER_SOURCE_HINT": "添加 Stalker 门户，然后用其标题栏中的同步按钮开始复制。"
             },
             "SPORTS": "体育",
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
-            "OPEN_SPORTS": "打开体育"
+            "OPEN_SPORTS": "打开体育",
+            "STALKER_CATALOG": "Stalker 目录本地副本",
+            "STALKER_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。目前各分区仍从网络读取。",
+            "SHOW_DETAILS": "显示详情",
+            "HIDE_DETAILS": "隐藏详情"
         },
         "EXPLORE": {
             "TITLE": "探索",

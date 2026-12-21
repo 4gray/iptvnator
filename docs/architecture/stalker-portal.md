@@ -1668,8 +1668,11 @@ list:
 
 ## Local Catalog Copy (experimental)
 
-Opt-in and Electron only, behind the `stalkerLocalCatalog` setting (General,
-"Local copy of Stalker catalogs", off by default). Browsing and playback stay
+Opt-in and Electron only, behind the `stalkerCatalog` lab (Settings → Labs,
+"Local copy of Stalker catalogs", off by default; read through
+`SettingsStore.stalkerCatalogLab`). It was the `stalkerLocalCatalog` setting
+on the General page until it moved to Labs; a stored `true` is carried over
+on load. Browsing and playback stay
 on the network; the copy exists so later work can search, sort and build
 library features over a whole catalog instead of one server page.
 

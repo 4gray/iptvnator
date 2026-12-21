@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "暫停向無法使用的來源傳送請求",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "連線連續失敗後，暫停新的 Xtream 和 Stalker 請求 30 秒。如果來源間歇性無法使用，請嘗試關閉此選項。儲存後生效，無需重新啟動。",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "每個請求將獨立執行。伺服器無法使用時，可能需要更長時間才能顯示錯誤。",
-        "STALKER_LOCAL_CATALOG": "Stalker 目錄本機副本",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。目前各分區仍從網路讀取。",
         "TITLE": "設定",
         "SEARCH_RESULTS_TITLE": "搜尋結果",
         "SEARCH_RESULTS_COUNT": "符合「{{query}}」的設定：{{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "透過 URL 新增的 XMLTV 節目表",
                 "SPORTS_GUIDE_HINT": "請開啟節目表，在設定中新增 XMLTV 位址並重新整理。Xtream 和 Stalker 來源內建的節目表暫不讀取。",
                 "SPORTS_CHANNELS": "M3U 或 Xtream 播放清單",
-                "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。"
+                "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。",
+                "STALKER_CATALOG_RUNTIME_HINT": "副本儲存在桌面應用程式的資料庫中。",
+                "STALKER_SOURCE": "一個 Stalker 來源",
+                "STALKER_SOURCE_HINT": "新增 Stalker 入口網站，然後用其標題列中的同步按鈕開始複製。"
             },
             "SPORTS": "體育",
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
-            "OPEN_SPORTS": "開啟體育"
+            "OPEN_SPORTS": "開啟體育",
+            "STALKER_CATALOG": "Stalker 目錄本機副本",
+            "STALKER_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。目前各分區仍從網路讀取。",
+            "SHOW_DETAILS": "顯示詳細資料",
+            "HIDE_DETAILS": "隱藏詳細資料"
         },
         "EXPLORE": {
             "TITLE": "探索",

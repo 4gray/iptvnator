@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Wstrzymuj żądania do niedostępnych źródeł",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Po powtarzających się błędach połączenia wstrzymuj nowe żądania Xtream i Stalker na 30 sekund. Spróbuj wyłączyć, jeśli źródło bywa niedostępne. Zmiana działa po zapisaniu, bez ponownego uruchomienia.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Każde żądanie będzie wykonywane niezależnie. Niedostępne serwery mogą zgłaszać błąd z większym opóźnieniem.",
-        "STALKER_LOCAL_CATALOG": "Lokalna kopia katalogów Stalker",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Sekcje są na razie nadal wczytywane z sieci.",
         "TITLE": "Ustawienia",
         "SEARCH_RESULTS_TITLE": "Wyniki wyszukiwania",
         "SEARCH_RESULTS_COUNT": "Ustawienia pasujące do „{{query}}”: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "Program XMLTV dodany przez URL",
                 "SPORTS_GUIDE_HINT": "Włącz program TV, dodaj adres XMLTV w Ustawieniach i odśwież go. Programy wbudowane w źródła Xtream i Stalker nie są jeszcze odczytywane.",
                 "SPORTS_CHANNELS": "Playlista M3U lub Xtream",
-                "SPORTS_CHANNELS_HINT": "Kanały są łączone z programem TV po identyfikatorze, więc mecz można włączyć prosto z listy. Kanały Stalker nie są jeszcze dopasowywane."
+                "SPORTS_CHANNELS_HINT": "Kanały są łączone z programem TV po identyfikatorze, więc mecz można włączyć prosto z listy. Kanały Stalker nie są jeszcze dopasowywane.",
+                "STALKER_CATALOG_RUNTIME_HINT": "Kopia jest przechowywana w bazie danych aplikacji na komputer.",
+                "STALKER_SOURCE": "Źródło Stalker",
+                "STALKER_SOURCE_HINT": "Dodaj portal Stalker, a następnie uruchom kopiowanie przyciskiem synchronizacji w jego nagłówku."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
-            "OPEN_SPORTS": "Otwórz Sport"
+            "OPEN_SPORTS": "Otwórz Sport",
+            "STALKER_CATALOG": "Lokalna kopia katalogów Stalker",
+            "STALKER_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Sekcje są na razie nadal wczytywane z sieci.",
+            "SHOW_DETAILS": "Pokaż szczegóły",
+            "HIDE_DETAILS": "Ukryj szczegóły"
         },
         "EXPLORE": {
             "TITLE": "Odkrywaj",

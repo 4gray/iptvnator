@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "利用できないソースへのリクエストを一時停止",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "接続エラーが繰り返された場合、新しい Xtream と Stalker のリクエストを30秒間停止します。ソースが断続的に利用できなくなる場合は、無効にしてみてください。保存後、再起動せずに適用されます。",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "各リクエストは個別に実行されます。サーバーが利用できない場合、エラーの表示に時間がかかることがあります。",
-        "STALKER_LOCAL_CATALOG": "Stalker カタログのローカルコピー",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Stalker ソースに同期ボタンを追加します。ポータルに負荷をかけないよう、ソースの映画とシリーズを 1 ページずつゆっくりこのデバイスに保存できます。セクションは当面これまでどおりネットワークから読み込まれます。",
         "TITLE": "設定",
         "SEARCH_RESULTS_TITLE": "検索結果",
         "SEARCH_RESULTS_COUNT": "「{{query}}」に一致する設定: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "URL で追加した XMLTV 番組表",
                 "SPORTS_GUIDE_HINT": "番組表をオンにし、設定で XMLTV のアドレスを追加して更新してください。Xtream と Stalker のソースに内蔵された番組表はまだ読み込みません。",
                 "SPORTS_CHANNELS": "M3U または Xtream のプレイリスト",
-                "SPORTS_CHANNELS_HINT": "チャンネルは番組表 ID で番組表に結び付けるため、試合からそのまま視聴を始められます。Stalker のチャンネルにはまだ対応していません。"
+                "SPORTS_CHANNELS_HINT": "チャンネルは番組表 ID で番組表に結び付けるため、試合からそのまま視聴を始められます。Stalker のチャンネルにはまだ対応していません。",
+                "STALKER_CATALOG_RUNTIME_HINT": "コピーはデスクトップアプリのデータベースに保存されます。",
+                "STALKER_SOURCE": "Stalker ソース",
+                "STALKER_SOURCE_HINT": "Stalker ポータルを追加し、そのヘッダーにある同期ボタンでコピーを開始します。"
             },
             "SPORTS": "スポーツ",
             "SPORTS_DESCRIPTION": "番組表から見つけた試合を、チャンネルをまたいでまとめます。生中継か再放送か、どこで見られるかが分かります。番組表だけで動作し、スポーツ情報サービスは使いません。",
-            "OPEN_SPORTS": "スポーツを開く"
+            "OPEN_SPORTS": "スポーツを開く",
+            "STALKER_CATALOG": "Stalker カタログのローカルコピー",
+            "STALKER_CATALOG_DESCRIPTION": "Stalker ソースに同期ボタンを追加します。ポータルに負荷をかけないよう、ソースの映画とシリーズを 1 ページずつゆっくりこのデバイスに保存できます。セクションは当面これまでどおりネットワークから読み込まれます。",
+            "SHOW_DETAILS": "詳細を表示",
+            "HIDE_DETAILS": "詳細を隠す"
         },
         "EXPLORE": {
             "TITLE": "探索",

@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Kérések átmeneti szüneteltetése elérhetetlen források esetén",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Ismétlődő kapcsolódási hibák esetén az alkalmazás 30 másodpercre szünetelteti az új Xtream- és Stalker-kéréseket. Ha egy forrás csak időnként válik elérhetetlenné, próbálja kikapcsolni ezt a beállítást. A módosítás mentés után, újraindítás nélkül lép érvénybe.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Minden kérés önállóan fut le. Elérhetetlen kiszolgálóknál hosszabb ideig tarthat a hiba felismerése.",
-        "STALKER_LOCAL_CATALOG": "Stalker-katalógusok helyi másolata",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. A szakaszok egyelőre továbbra is a hálózatról töltődnek be.",
         "TITLE": "Beállítások",
         "SEARCH_RESULTS_TITLE": "Keresési találatok",
         "SEARCH_RESULTS_COUNT": "A „{{query}}” keresőkifejezésre talált beállítások száma: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "URL-ről hozzáadott XMLTV-műsorújság",
                 "SPORTS_GUIDE_HINT": "Kapcsold be a műsorújságot, adj meg egy XMLTV-címet a Beállításokban, és frissítsd. Az Xtream- és Stalker-források beépített műsorújságait még nem olvassuk.",
                 "SPORTS_CHANNELS": "M3U- vagy Xtream-lejátszási lista",
-                "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk."
+                "SPORTS_CHANNELS_HINT": "A csatornákat a műsorújság-azonosítójuk köti a műsorújsághoz, így a mérkőzésből indíthatod a nézést. A Stalker-csatornákat még nem párosítjuk.",
+                "STALKER_CATALOG_RUNTIME_HINT": "A másolat az asztali alkalmazás adatbázisában tárolódik.",
+                "STALKER_SOURCE": "Egy Stalker-forrás",
+                "STALKER_SOURCE_HINT": "Adj hozzá egy Stalker-portált, majd indítsd el a másolást a fejlécében lévő szinkronizálás gombbal."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
-            "OPEN_SPORTS": "Sport megnyitása"
+            "OPEN_SPORTS": "Sport megnyitása",
+            "STALKER_CATALOG": "Stalker-katalógusok helyi másolata",
+            "STALKER_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. A szakaszok egyelőre továbbra is a hálózatról töltődnek be.",
+            "SHOW_DETAILS": "Részletek megjelenítése",
+            "HIDE_DETAILS": "Részletek elrejtése"
         },
         "EXPLORE": {
             "TITLE": "Felfedezés",
