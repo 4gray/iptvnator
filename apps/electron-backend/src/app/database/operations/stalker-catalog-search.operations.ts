@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
     STALKER_CATALOG_TYPES,
+    type StalkerCatalogListing,
     type StalkerCatalogSearchPage,
     type StalkerCatalogSearchQuery,
 } from '@iptvnator/shared/interfaces';
@@ -74,46 +75,63 @@ function parsePayload(payload: string): unknown {
     }
 }
 
-/** `null`: this content type has no finished copy, ask the portal. */
-export async function searchStalkerCatalog(
+const DEFAULT_ORDER = sql`added DESC, title, provider_id`;
+
+/**
+ * A category page: the rows of one category (`*` is all of them), by date
+ * added or by title. `undefined` for a listing this copy cannot answer.
+ */
+function listingScope(
+    listing: StalkerCatalogListing
+): { filter: SQL; order: SQL } | undefined {
+    const { categoryId, sortBy } = listing ?? {};
+    if (
+        typeof categoryId !== 'string' ||
+        categoryId === '' ||
+        (sortBy !== 'added' && sortBy !== 'name')
+    ) {
+        return undefined;
+    }
+    return {
+        filter: categoryId === '*' ? sql`1` : sql`category_id = ${categoryId}`,
+        order:
+            sortBy === 'name'
+                ? sql`title COLLATE NOCASE, provider_id`
+                : DEFAULT_ORDER,
+    };
+}
+
+async function hasFinishedCopy(
     db: AppDatabase,
     playlistId: string,
-    query: StalkerCatalogSearchQuery
-): Promise<StalkerCatalogSearchPage | null> {
-    const type = query?.type;
-    if (
-        typeof playlistId !== 'string' ||
-        playlistId === '' ||
-        !STALKER_CATALOG_TYPES.includes(type) ||
-        typeof query.term !== 'string'
-    ) {
-        return null;
-    }
+    type: StalkerCatalogSearchQuery['type']
+): Promise<boolean> {
     const [state] = (await db.all(sql`
         SELECT completed_at FROM stalker_catalog_state
         WHERE playlist_id = ${playlistId} AND type = ${type}
     `)) as Array<{ completed_at: string | null }>;
-    if (!state?.completed_at) {
-        return null;
-    }
-    const matches = titleCondition(query.term.trim().slice(0, MAX_TERM_LENGTH));
-    if (!matches) {
-        return { items: [], total: 0 };
-    }
+    return !!state?.completed_at;
+}
+
+async function readPage(
+    db: AppDatabase,
+    scope: SQL,
+    order: SQL,
+    query: StalkerCatalogSearchQuery
+): Promise<StalkerCatalogSearchPage> {
     const pageSize = boundedInt(
         query.pageSize,
         DEFAULT_PAGE_SIZE,
         MAX_PAGE_SIZE
     );
     const page = boundedInt(query.page, 1, Number.MAX_SAFE_INTEGER);
-    const scope = sql`playlist_id = ${playlistId} AND type = ${type} AND ${matches}`;
     const [count] = (await db.all(
         sql`SELECT COUNT(*) AS total FROM stalker_catalog_items WHERE ${scope}`
     )) as Array<{ total: number }>;
     const rows = (await db.all(sql`
         SELECT payload FROM stalker_catalog_items
         WHERE ${scope}
-        ORDER BY added DESC, title, provider_id
+        ORDER BY ${order}
         LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
     `)) as Array<{ payload: string }>;
     return {
@@ -122,4 +140,47 @@ export async function searchStalkerCatalog(
             .filter((item) => item !== null),
         total: count?.total ?? 0,
     };
+}
+
+const isReadableRequest = (
+    playlistId: string,
+    query: StalkerCatalogSearchQuery
+): boolean =>
+    typeof playlistId === 'string' &&
+    playlistId !== '' &&
+    STALKER_CATALOG_TYPES.includes(query?.type) &&
+    typeof query.term === 'string';
+
+/** `null`: this content type has no finished copy, ask the portal. */
+export async function searchStalkerCatalog(
+    db: AppDatabase,
+    playlistId: string,
+    query: StalkerCatalogSearchQuery
+): Promise<StalkerCatalogSearchPage | null> {
+    if (
+        !isReadableRequest(playlistId, query) ||
+        !(await hasFinishedCopy(db, playlistId, query.type))
+    ) {
+        return null;
+    }
+    const type = query.type;
+    const listing = query.listing ? listingScope(query.listing) : null;
+    if (listing === undefined) {
+        return null;
+    }
+    const term = titleCondition(query.term.trim().slice(0, MAX_TERM_LENGTH));
+    if (!term && !listing) {
+        return { items: [], total: 0 };
+    }
+    const result = await readPage(
+        db,
+        sql`playlist_id = ${playlistId} AND type = ${type} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`}`,
+        listing?.order ?? DEFAULT_ORDER,
+        query
+    );
+    // A category the copy knows nothing of is more likely a portal whose
+    // rows carry another category id than an empty category: let it answer.
+    const unknownCategory =
+        !!listing && !term && query.listing?.categoryId !== '*';
+    return unknownCategory && result.total === 0 ? null : result;
 }

@@ -1053,7 +1053,7 @@
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está ao vivo, o que é reprise e onde você pode assistir. Funciona só com o guia, sem serviço esportivo.",
             "OPEN_SPORTS": "Abrir Esportes",
             "STALKER_CATALOG": "Cópia local dos catálogos Stalker",
-            "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Ele permite salvar os filmes e séries de uma fonte neste dispositivo, devagar e uma página por vez, para não sobrecarregar o portal. Por enquanto, as seções continuam sendo lidas da rede.",
+            "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Ele permite salvar os filmes e séries de uma fonte neste dispositivo, devagar e uma página por vez, para não sobrecarregar o portal. Quando a cópia está completa, as listas de filmes e séries e a busca são lidas dela.",
             "SHOW_DETAILS": "Mostrar detalhes",
             "HIDE_DETAILS": "Ocultar detalhes"
         },

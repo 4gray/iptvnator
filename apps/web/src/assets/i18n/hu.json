@@ -1053,7 +1053,7 @@
             "SPORTS_DESCRIPTION": "A műsorújságodban talált mérkőzések csatornákon átívelően csoportosítva: mi megy élőben, mi ismétlés, és hol nézheted meg. Csak a műsorújságból dolgozik, sportszolgáltatás nélkül.",
             "OPEN_SPORTS": "Sport megnyitása",
             "STALKER_CATALOG": "Stalker-katalógusok helyi másolata",
-            "STALKER_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. A szakaszok egyelőre továbbra is a hálózatról töltődnek be.",
+            "STALKER_CATALOG_DESCRIPTION": "Szinkronizálás gombot ad a Stalker-forrásokhoz. Ezzel a forrás filmjei és sorozatai erre az eszközre menthetők, lassan és oldalanként, hogy a portál ne legyen túlterhelve. Ha a másolat elkészült, a film- és sorozatlisták, valamint a keresés ebből töltődnek be.",
             "SHOW_DETAILS": "Részletek megjelenítése",
             "HIDE_DETAILS": "Részletek elrejtése"
         },

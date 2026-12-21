@@ -55,15 +55,29 @@ export interface StalkerCatalogPageWrite {
     items: StalkerCatalogItemWrite[];
 }
 
+/** How a listing of the local copy is ordered. */
+type StalkerCatalogListingSort = 'added' | 'name';
+
+/**
+ * A category page read from the local copy instead of a title search: a
+ * blank `term` then lists everything in the category.
+ */
+export interface StalkerCatalogListing {
+    /** `*` is every category. */
+    categoryId: string;
+    sortBy: StalkerCatalogListingSort;
+}
+
 /** A search over the local copy; pages are numbered from 1. */
 export interface StalkerCatalogSearchQuery {
     type: StalkerCatalogType;
     term: string;
     page: number;
     pageSize?: number;
+    listing?: StalkerCatalogListing;
 }
 
-/** Matching titles as the portal's own rows, newest first. */
+/** Matching titles as the portal's own rows, newest first by default. */
 export interface StalkerCatalogSearchPage {
     items: unknown[];
     /** Every match, not only this page. */

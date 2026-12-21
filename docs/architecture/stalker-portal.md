@@ -1758,9 +1758,28 @@ library features over a whole catalog instead of one server page.
   (`AppStalkerPlaylistConnectionEditorService`): the copy belongs to the
   connection that read it. An edit that arrives from another device through
   source sync does not remove it yet.
-- **Not yet.** Category pages (and so sorting), the dashboard and the
+- **Category pages.** Movie and series lists go through
+  `requestStalkerContentPage` (`with-stalker-content.local.ts`), called by
+  the content loader in place of the portal request. With the lab on and a
+  finished copy it sends the same `DB_SEARCH_STALKER_CATALOG` with a
+  `listing` (`categoryId`, `*` for all; `sortBy` `added` or `name`), the
+  list's search phrase as the term, 100 titles per page. The answer is put
+  into the portal's response shape, so mapping, parental lock, hidden
+  categories and paging are the code the portal path uses. Rules:
+    - The provider order (`sortBy` null), live TV and radio always ask the
+      portal: the copy does not store the portal's own order.
+    - The copy filters by the row's `category_id`. A category it has no rows
+      for answers `null` and the portal is asked, so a portal whose rows
+      carry another id than its category list loses nothing.
+    - Page 1 decides for the list (`runtime.catalogPageSources`, per list
+      key of source, type, category, search and sort). When the copy stops
+      answering on a later page, the list restarts from page 1 at the
+      portal; the portal's page of the same number holds other titles.
+    - A copy is as fresh as its last pass: a title the portal added since
+      shows up after the next refresh from the sync panel.
+- **Not yet.** The dashboard, a detail page with its own address and the
   second-stream picker's untyped listing still ask the portal; playback does not pause the crawl, and there is no
-  scheduled refresh, so a copy is as fresh as its last pass.
+  scheduled refresh.
 
 ## VOD/Series Modes
 

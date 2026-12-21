@@ -1053,7 +1053,7 @@
             "SPORTS_DESCRIPTION": "Mecze znalezione w Twoim programie TV, zebrane z różnych kanałów: co jest na żywo, co jest powtórką i gdzie można to obejrzeć. Działa na samym programie TV, bez serwisu sportowego.",
             "OPEN_SPORTS": "Otwórz Sport",
             "STALKER_CATALOG": "Lokalna kopia katalogów Stalker",
-            "STALKER_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Sekcje są na razie nadal wczytywane z sieci.",
+            "STALKER_CATALOG_DESCRIPTION": "Dodaje do źródeł Stalker przycisk synchronizacji. Pozwala zapisać filmy i seriale źródła na tym urządzeniu, powoli i strona po stronie, aby nie przeciążać portalu. Gdy kopia jest gotowa, listy filmów i seriali oraz wyszukiwanie są wczytywane z niej.",
             "SHOW_DETAILS": "Pokaż szczegóły",
             "HIDE_DETAILS": "Ukryj szczegóły"
         },

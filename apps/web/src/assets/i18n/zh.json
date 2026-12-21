@@ -1053,7 +1053,7 @@
             "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
             "OPEN_SPORTS": "打开体育",
             "STALKER_CATALOG": "Stalker 目录本地副本",
-            "STALKER_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。目前各分区仍从网络读取。",
+            "STALKER_CATALOG_DESCRIPTION": "为 Stalker 源添加同步按钮。它可以把源的电影和剧集保存到此设备，缓慢地逐页进行，以免门户过载。副本完成后，电影和剧集列表以及搜索将从副本读取。",
             "SHOW_DETAILS": "显示详情",
             "HIDE_DETAILS": "隐藏详情"
         },

@@ -1053,7 +1053,7 @@
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
             "OPEN_SPORTS": "Sport öffnen",
             "STALKER_CATALOG": "Lokale Kopie von Stalker-Katalogen",
-            "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Die Bereiche werden vorerst weiterhin aus dem Netzwerk geladen.",
+            "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Sobald eine Kopie vollständig ist, kommen Film- und Serienlisten sowie die Suche aus ihr.",
             "SHOW_DETAILS": "Details anzeigen",
             "HIDE_DETAILS": "Details ausblenden"
         },
