@@ -54,6 +54,11 @@ function harness(enabled = true, startTime = 60) {
         timeUpdate: { emit } as unknown as PlaybackEventDeps['timeUpdate'],
         started: { emit: jest.fn() } as unknown as PlaybackEventDeps['started'],
         ended: { emit: jest.fn() } as unknown as PlaybackEventDeps['ended'],
+        miniPlayer: {
+            position: jest.fn(),
+            started: jest.fn(),
+            ended: jest.fn(),
+        },
     });
     const ownership: PlaybackApplicationOwnership = {
         binding: null,

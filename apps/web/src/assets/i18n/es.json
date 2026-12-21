@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Arrastra el divisor o usa las flechas para cambiar el ancho de las dos ventanas.",
         "RESIZE_RIGHT": "Cambia el tamaño desde la esquina inferior derecha o con las flechas."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Minirreproductor",
+        "RETURN": "Volver al reproductor",
+        "CLOSE": "Cerrar minirreproductor",
+        "MUTE": "Silenciar",
+        "UNMUTE": "Activar sonido"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Buscar series",
         "SEARCH_MOVIE": "Buscar películas",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Continúa solo si confías en este host de la lista de reproducción. IPTVnator permitirá certificados TLS no válidos para este host, pero seguirá exigiendo certificados válidos para los demás."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Inserte la playlist m3u(8) como texto"
+            "LABEL": "Inserte la playlist m3u(8) como texto",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Nombre del canal\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Contenido que cargar",
             "CONTENT_TO_LOAD_HINT": "Solo se importan y actualizan los tipos seleccionados. Sin selección no se cargan catálogos; los elementos guardados y las descargas se conservan.",
             "TITLE": "Título de la fuente",
+            "TITLE_PLACEHOLDER": "Por ejemplo, TV de casa",
             "SERVER_URL": "URL del servidor",
             "USERNAME": "Nombre de usuario",
             "PASSWORD": "Contraseña",
@@ -1007,6 +1016,8 @@
             "DESCRIPTION": "Funciones que aún estamos probando. Están desactivadas hasta que las actives y pueden cambiar o desaparecer.",
             "EXPLORE": "Explorar",
             "EXPLORE_DESCRIPTION": "Un mapa de cómo se conectan películas, series y personas, marcando lo que tienen tus fuentes. Empieza por cualquier título y sigue a actores, directores y títulos similares.",
+            "MINI_PLAYER": "Minirreproductor",
+            "MINI_PLAYER_DESCRIPTION": "Cuando sales de una página mientras se reproduce un canal, una película o un episodio, el reproductor se reduce a una ventana pequeña y sigue reproduciendo. Haz clic en ella para volver a donde estabas.",
             "EXPERIMENTAL": "En pruebas",
             "OPEN_EXPLORE": "Abrir Explorar",
             "OPTIONS": "Opciones",
@@ -1578,6 +1589,7 @@
         "TITLE": "Asignar canal EPG",
         "SUBTITLE": "Selecciona manualmente un canal EPG para \"{{channelName}}\"",
         "SEARCH_LABEL": "Buscar canales EPG",
+        "SEARCH_PLACEHOLDER": "Nombre o ID del canal",
         "CURRENT_MAPPING": "Asignación actual",
         "NO_MAPPING": "No hay asignación EPG",
         "SAVE": "Guardar asignación",
@@ -2259,6 +2271,7 @@
             "DELETE_TITLE": "Eliminar carpeta",
             "DELETE_CONFIRMATION": "Sus canales seguirán en Favoritos sin carpeta.",
             "FOLDER_NAME": "Nombre de la carpeta",
+            "FOLDER_NAME_PLACEHOLDER": "Por ejemplo, Deportes",
             "DESTINATION": "Carpeta de destino",
             "SELECTED_CHANNELS": "Canales seleccionados: {{count}}",
             "NAME_REQUIRED": "Introduce un nombre para la carpeta.",
@@ -2288,6 +2301,7 @@
             "DELETE_CONFIRMATION": "Títulos en esta lista: {{count}}. Seguirán en favoritos y en tus otras listas.",
             "DELETE_EMPTY_CONFIRMATION": "Esta lista está vacía.",
             "LIST_NAME": "Nombre de la lista",
+            "LIST_NAME_PLACEHOLDER": "Por ejemplo, Películas de fin de semana",
             "NAME_REQUIRED": "Escribe un nombre para la lista.",
             "NAME_DUPLICATE": "Ya existe una lista con este nombre.",
             "NAME_TOO_LONG": "El nombre de una lista puede tener como máximo 100 caracteres.",

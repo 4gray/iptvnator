@@ -90,9 +90,3 @@ export function getXtreamVodInfo(
     }
     return info;
 }
-
-export function hasXtreamVodInfo(
-    details: Pick<XtreamVodDetails, 'info'> | null | undefined
-): details is XtreamVodDetails & { info: XtreamVodInfo } {
-    return getXtreamVodInfo(details) !== null;
-}

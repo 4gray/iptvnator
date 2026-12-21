@@ -25,5 +25,5 @@ peerDependencyRules:
     allowedVersions:
         'nx-electron@22.0.0>@nx/devkit': '24.0.4'
         'nx-electron@22.0.0>@nx/workspace': '24.0.4'
-        'ngx-indexed-db@22.0.0>@angular/common': '22.1.6'
-        'ngx-indexed-db@22.0.0>@angular/core': '22.1.6'
+        'ngx-indexed-db@22.0.0>@angular/common': '22.3.4'
+        'ngx-indexed-db@22.0.0>@angular/core': '22.3.4'

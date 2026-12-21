@@ -9,8 +9,6 @@
  * playlist id; the SQLite column is only a query index derived from it.
  */
 
-export type ParentalLockPortalType = 'xtream' | 'stalker' | 'm3u';
-
 /** Xtream category table types (`categories.type`). */
 export type ParentalLockXtreamCategoryType = 'live' | 'movies' | 'series';
 

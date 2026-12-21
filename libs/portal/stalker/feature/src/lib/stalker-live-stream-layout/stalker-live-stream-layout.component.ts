@@ -90,6 +90,7 @@ import {
     createLogger,
     isLiveSidebarShortcut,
     connectRemoteControl,
+    getChannelZapDirection,
     getPortalChannelSortModeLabelKey,
     persistPortalChannelSortMode,
     PortalChannelSortMode,
@@ -1456,6 +1457,17 @@ export class StalkerLiveStreamLayoutComponent
 
     @HostListener('document:keydown', ['$event'])
     handleSidebarShortcut(event: KeyboardEvent): void {
+        const zap = getChannelZapDirection(
+            event,
+            this.hostElement.nativeElement
+        );
+        if (zap) {
+            // Nothing to step from until a channel is selected.
+            if (!this.navigation.activeItem()) return;
+            event.preventDefault();
+            this.handleAdjacentChannelChange(zap);
+            return;
+        }
         if (isLiveSidebarShortcut(event, this.hostElement.nativeElement)) {
             event.preventDefault();
             this.livePanels.toggleSidebar();

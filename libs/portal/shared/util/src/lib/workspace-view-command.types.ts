@@ -11,8 +11,6 @@ export interface WorkspaceCommandActionContext {
 
 export type WorkspaceCommandParams = Record<string, string | number>;
 
-export type WorkspaceCommandValue<T> = T | (() => T);
-
 export interface WorkspaceCommandMetadata {
     labelKey: string;
     labelParams?:

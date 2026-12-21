@@ -11,7 +11,6 @@ import {
     invalidateSession,
     resetAuthState,
 } from './app/auth-store.js';
-import { resetWatchdogPings } from './app/handlers/get-events.handler.js';
 import { resetAll, resetMac } from './app/data-store.js';
 import { renderMarketingLogoSvg } from '@iptvnator/shared/marketing-fixtures';
 import { SCENARIOS } from './app/scenarios.js';
@@ -363,12 +362,10 @@ app.post('/reset', (req: Request, res: Response) => {
         for (const mac of macs) {
             resetMac(mac);
             resetAuthState(mac);
-            resetWatchdogPings(mac);
         }
     } else {
         resetAll();
         resetAuthState();
-        resetWatchdogPings();
     }
 
     res.json({

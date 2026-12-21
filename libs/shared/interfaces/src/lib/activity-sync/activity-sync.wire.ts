@@ -1,6 +1,5 @@
 import type {
     ActivityAddress,
-    ActivityApplyResult,
     ActivityOperation,
     ActivityState,
 } from './activity-sync.contract';
@@ -20,24 +19,10 @@ export interface ActivityServerEntry {
     address: ActivityAddress;
     state: ActivityState;
 }
-export type ActivityServerRequest =
-    | { operation: 'activity-context'; id: string }
-    | { operation: 'activity-list'; id: string; cursor?: string }
-    | { operation: 'activity-read'; activity: { address: ActivityAddress } }
-    | {
-          operation: 'activity-apply';
-          activity: { address: ActivityAddress; operation: ActivityOperation };
-      };
 export interface ActivityListResponse {
     entries: ActivityServerEntry[];
     cursor?: string;
 }
-export type ActivityServerResult =
-    | ActivityApplyResult
-    | ActivityListResponse
-    | ActivitySourceContext
-    | ActivityState;
-
 /** Select fields before persistence: unknown snapshot/credential properties never cross the boundary. */
 export function parseActivityAddress(value: unknown): ActivityAddress {
     const input = value as ActivityAddress;
