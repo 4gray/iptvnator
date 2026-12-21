@@ -21,7 +21,7 @@ import { isBrowserMediaTypeSupported } from '../web-video-support/browser-media-
  * metadata and turns engine error payloads into emitted playback issues.
  */
 
-export function createHtml5SourceMetadata(
+function createHtml5SourceMetadata(
     url: string,
     mimeType?: string,
     audioCodecs: readonly string[] = [],

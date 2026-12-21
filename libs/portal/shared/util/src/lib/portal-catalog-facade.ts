@@ -5,7 +5,7 @@ import type {
     PortalWatchStateFilter,
 } from './portal-watch-state';
 
-export type PortalCatalogProvider = 'xtream' | 'stalker';
+type PortalCatalogProvider = 'xtream' | 'stalker';
 
 export type PortalCatalogSortMode =
     | 'date-desc'

@@ -1013,7 +1013,7 @@ function ensureDownloadsPauseResumeSchema(sqliteDb: Database.Database): void {
  * of any size inside `initDatabase()`, on the calling thread, as 0.23-0.26
  * did. Remove after 0.28.
  */
-export const CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV =
+const CONTENT_TITLE_FTS_STARTUP_REBUILD_ENV =
     'IPTVNATOR_TITLE_INDEX_REBUILD_AT_STARTUP';
 
 function prepareContentTitleFtsAtStartup(sqliteDb: Database.Database): void {

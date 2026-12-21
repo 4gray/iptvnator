@@ -1,5 +1,4 @@
 import {
-    Channel,
     createRandomId,
     isRemoteEpgSourceUrl,
     ParsedPlaylist,
@@ -31,7 +30,7 @@ const M3U_EPG_HEADER_ATTRS = ['x-tvg-url', 'url-tvg', 'tvg-url'] as const;
 // but only when the user types the path in Settings or the playlist dialog.
 const M3U_EPG_URL_PATTERN = /\bhttps?:\/\/[^\s,"']+/gi;
 export const M3U_AUTO_IMPORT_EPG_URL_LIMIT = 5;
-export const M3U_RECOMMENDED_EPG_URL_LIMIT = 12;
+const M3U_RECOMMENDED_EPG_URL_LIMIT = 12;
 
 export interface M3uEpgUrlSelection {
     detectedEpgUrls: string[];
@@ -138,7 +137,7 @@ export function extractM3uEpgUrls(
     return Array.from(new Set(urls));
 }
 
-export function resolveM3uEpgUrlSelection(
+function resolveM3uEpgUrlSelection(
     playlist: Pick<ParsedPlaylist, 'header' | 'items'> | null | undefined
 ): M3uEpgUrlSelection {
     const detectedEpgUrls = extractM3uEpgUrls(playlist);

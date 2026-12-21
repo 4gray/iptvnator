@@ -91,7 +91,7 @@ export function registerNativeModuleSearchPaths(
     return mergedPaths;
 }
 
-export function getPackagedResourceRoots(options: {
+function getPackagedResourceRoots(options: {
     resourcesPath?: string;
     appPath?: string;
 }): string[] {
@@ -114,7 +114,7 @@ export function getNativeModuleSearchPaths(options: {
     );
 }
 
-export function getPackagedWorkerPathCandidates(options: {
+function getPackagedWorkerPathCandidates(options: {
     workerFilename: string;
     resourcesPath?: string;
     appPath?: string;

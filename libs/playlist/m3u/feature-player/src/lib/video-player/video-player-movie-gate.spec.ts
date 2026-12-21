@@ -464,8 +464,7 @@ describe('VideoPlayerComponent — M3U movie recognition gate', () => {
         });
 
         it('re-reads even when the next entry shares the previous id', () => {
-            // `createChannel` falls back to the URL for the id, so one stream
-            // listed under two groups yields two entries with the same id.
+            // One stream listed under two groups can share the same id.
             // Pins the user-visible guarantee independently of what the
             // linkedSignal source happens to derive.
             localStorage.setItem('volume', '0.8');

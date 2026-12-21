@@ -55,7 +55,7 @@ export enum StartupBehavior {
  */
 export type StartupWindowMode = 'normal' | 'maximized' | 'fullscreen';
 
-export const STARTUP_WINDOW_MODES: readonly StartupWindowMode[] = [
+const STARTUP_WINDOW_MODES: readonly StartupWindowMode[] = [
     'normal',
     'maximized',
     'fullscreen',

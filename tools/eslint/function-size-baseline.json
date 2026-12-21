@@ -1226,11 +1226,6 @@
             "Constructor": [215]
         }
     },
-    "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-session-controller.ts": {
-        "max-lines-per-function": {
-            "Method 'startSession'": [157]
-        }
-    },
     "libs/ui/playback/src/lib/embedded-mpv-player/embedded-mpv-shortcuts.ts": {
         "complexity": {
             "Method 'handle'": [24]

@@ -62,10 +62,7 @@ import type { ServerStorage } from './storage/server-storage';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('web-backend');
-export type {
-    WebBackendHttpClient,
-    WebBackendHttpGetOptions,
-} from './validated-http-client';
+export type { WebBackendHttpClient } from './validated-http-client';
 
 interface PlaylistParseError {
     readonly message: string;

@@ -1994,9 +1994,8 @@ in the main process (manual mappings first, then the metadata lookup shared
 with the sidebar) and return programmes keyed by the requested key. Queries
 are unscoped, like the timeline.
 
-Row ids are not channel ids: `createChannel` falls back to the stream URL for
-an entry without an explicit id, so one stream listed in two groups yields two
-channels sharing an id. The adapter therefore builds SCOPE-LOCAL row ids by
+Two groups can list the same stream with the same channel id.
+The adapter builds a unique row id within each scope by
 prefixing every row with its position in the scope (`<index>:<channel id>`) —
 the guide keys its programme, coverage and selection maps by row id, so
 without that both copies lit up as playing and activating either one played

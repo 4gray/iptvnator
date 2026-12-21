@@ -1,6 +1,6 @@
 import { InjectionToken } from '@angular/core';
 
-export type PortalPlaylistType =
+type PortalPlaylistType =
     | 'xtream'
     | 'url'
     | 'text'

@@ -5,13 +5,13 @@
  */
 export type WorkspaceCommandGroup = 'view' | 'playlist' | 'global' | 'settings';
 
-export interface WorkspaceCommandActionContext {
+interface WorkspaceCommandActionContext {
     query: string;
 }
 
-export type WorkspaceCommandParams = Record<string, string | number>;
+type WorkspaceCommandParams = Record<string, string | number>;
 
-export interface WorkspaceCommandMetadata {
+interface WorkspaceCommandMetadata {
     labelKey: string;
     labelParams?:
         | WorkspaceCommandParams

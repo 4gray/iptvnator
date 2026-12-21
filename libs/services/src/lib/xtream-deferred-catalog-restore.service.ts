@@ -390,7 +390,6 @@ export {
     prepareLegacyCatalogHistoryRecovery,
     readCatalogRecoveryVisibility,
     captureCatalogCacheRecoveryState,
-    exportCatalogRecoveryState,
     beginCatalogHistoryRecovery,
     clearCatalogHistoryRecovery,
     completeCatalogHistoryRecovery,
@@ -401,7 +400,6 @@ export {
 
 export { resolveAvailableCatalogs } from './xtream-catalog-availability';
 export {
-    readExplicitCatalogVisibility,
     clearExplicitCatalogVisibility,
     explicitCategoryVisibilityForReplay,
 } from './xtream-explicit-category-visibility';

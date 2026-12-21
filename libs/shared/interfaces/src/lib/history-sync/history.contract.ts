@@ -38,7 +38,7 @@ export interface HistoryOperation {
     snapshot?: HistorySnapshot;
     viewedAt: number;
 }
-export interface HistoryPending {
+interface HistoryPending {
     operation: HistoryOperation;
     consent: string;
 }

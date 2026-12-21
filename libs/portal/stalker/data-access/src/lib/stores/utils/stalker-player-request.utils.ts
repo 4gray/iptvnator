@@ -18,7 +18,7 @@ import {
     type StalkerPortalRepairApi,
 } from './stalker-request.utils';
 
-export interface StalkerPlayerResponse {
+interface StalkerPlayerResponse {
     js?: {
         error?: string;
         cmd?: string;

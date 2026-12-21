@@ -35,7 +35,7 @@ export type SwitchOutcome = 'switched' | 'unresolvable' | 'superseded';
  * source it switched to while every caption named a different one, and
  * failover would see the playing source as untried.
  */
-export function applyDiscoveredSources(
+function applyDiscoveredSources(
     controller: VodMultiSourceController,
     current: VodSourceCandidate,
     allDiscovered: VodSourceCandidate[],

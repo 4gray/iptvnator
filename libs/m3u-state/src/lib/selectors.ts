@@ -3,7 +3,7 @@ import * as fromPlaylistMetaState from './playlists.state';
 import * as fromPlaylistState from './reducers';
 import { PlaylistState } from './state';
 
-export const selectPlaylistState =
+const selectPlaylistState =
     createFeatureSelector<PlaylistState>('playlistState');
 
 export const selectIsEpgAvailable = createSelector(
@@ -47,7 +47,7 @@ export const selectPlaylistsLoadingFlag = createSelector(
 );
 
 /** Playlist entity store selectors */
-export const selectPlaylistsMetaState = createSelector(
+const selectPlaylistsMetaState = createSelector(
     selectPlaylistState,
     fromPlaylistState.selectPlaylists
 );

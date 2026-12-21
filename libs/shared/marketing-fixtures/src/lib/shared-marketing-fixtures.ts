@@ -279,7 +279,7 @@ export const NEW_MARKETING_MOVIES = [
     },
 ] as const satisfies readonly MarketingMovieFixture[];
 
-export const EXISTING_MARKETING_MOVIES = [
+const EXISTING_MARKETING_MOVIES = [
     {
         categoryKey: 'drama-documentary',
         name: 'Orchard Walls',

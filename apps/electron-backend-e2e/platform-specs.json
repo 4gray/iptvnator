@@ -24,6 +24,7 @@
     "keyboard-focus-ring.e2e.ts",
     "legacy-playlist-migration.e2e.ts",
     "m3u-epg-import.e2e.ts",
+    "mini-player-mpv.e2e.ts",
     "multiview-grid-mpv.e2e.ts",
     "os-color-scheme.e2e.ts",
     "parental-lock-external-player.e2e.ts",

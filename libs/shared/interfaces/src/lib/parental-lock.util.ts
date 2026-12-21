@@ -43,7 +43,7 @@ export const PARENTAL_LOCK_PIN_KEY = 'parental-lock:pin';
 
 export const PARENTAL_LOCK_XTREAM_CATEGORY_TYPES: readonly ParentalLockXtreamCategoryType[] =
     ['live', 'movies', 'series'];
-export const PARENTAL_LOCK_STALKER_CATEGORY_TYPES: readonly ParentalLockStalkerCategoryType[] =
+const PARENTAL_LOCK_STALKER_CATEGORY_TYPES: readonly ParentalLockStalkerCategoryType[] =
     ['itv', 'vod', 'series', 'radio'];
 
 /**

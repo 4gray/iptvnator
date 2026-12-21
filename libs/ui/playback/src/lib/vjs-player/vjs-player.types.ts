@@ -40,7 +40,7 @@ export type VideoJsTextTrack = {
     mode: TextTrackMode;
 };
 
-export type VideoJsTrackList<TTrack> = {
+type VideoJsTrackList<TTrack> = {
     length: number;
     [index: number]: TTrack;
     addEventListener?: (
@@ -70,7 +70,7 @@ export type VideoJsQualityLevelList = VideoJsTrackList<VideoJsQualityLevel> & {
     selectedIndex?: number;
 };
 
-export type VideoJsTech = {
+type VideoJsTech = {
     el?: () => Element | null;
     vhs?: {
         representations?: () => {
@@ -83,7 +83,7 @@ export type VideoJsTech = {
     };
 };
 
-export type VideoJsControlChild = {
+type VideoJsControlChild = {
     getChild?: (name: string) => VideoJsControlChild | null;
     addChild?: (
         name: string,

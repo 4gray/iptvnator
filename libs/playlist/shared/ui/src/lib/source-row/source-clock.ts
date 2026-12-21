@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
 /** Often enough for durations shown in whole hours and days. */
-export const SOURCE_CLOCK_TICK_MS = 60_000;
+const SOURCE_CLOCK_TICK_MS = 60_000;
 
 /**
  * One shared minute clock for source rows, so "Not responding · 3 days"
