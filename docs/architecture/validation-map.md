@@ -233,7 +233,14 @@ run one project at a time with two workers. Two in flight would leave each
 project one worker, which runs Jest in-band, and a big project's single heap
 can run out on a small machine; for the same reason avoid `--max-workers=1`. Each
 project's output is printed as one block when it finishes, and the run ends
-with the wall-clock total and the longest projects. Spec `tsconfig`s set
+with the wall-clock total and the longest projects.
+
+The `ui-playback` test target sets `--workerIdleMemoryLimit=1536MiB` because
+cold Angular ESM coverage can exhaust a long-lived Jest worker's heap. Jest
+checks the threshold between suites and recycles the worker when needed.
+Keep two workers for this project in CI so the pool can replace them.
+
+Spec `tsconfig`s set
 `isolatedModules: true`, so ts-jest transpiles files one at a time instead of
 type-checking each through a language service (the web configs already ran
 with `diagnostics: false`); `isolatedModules`-incompatible syntax such as a

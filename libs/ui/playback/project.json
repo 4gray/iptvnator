@@ -14,7 +14,8 @@
                 "command": [
                     "node",
                     "./tools/testing/run-web-esm-lib-tests.mjs",
-                    "libs/ui/playback/src"
+                    "libs/ui/playback/src",
+                    "--workerIdleMemoryLimit=1536MiB"
                 ],
                 "env": {
                     "NODE_OPTIONS": "--experimental-vm-modules"
