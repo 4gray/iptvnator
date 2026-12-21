@@ -191,6 +191,31 @@ project `playback-util`). `WebPlayerViewComponent` owns their in-memory,
 session-local application. No diagnostic or recommendation state or command is
 added to `PlayerController`.
 
+A failed start can name one cause that the server confirmed. Video.js and
+ArtPlayer already read the stream once when they fail before the first frame
+with an unknown or container-shaped error (`WebPlayerSourceSniff`, which
+normally learns the right engine from the first bytes). If that read is
+answered with HTTP 503 and an RFC 9209 `Proxy-Status` field whose `error` is
+`connection_limit_reached`, the diagnostic becomes a network error carrying
+`connectionLimitReached`. The panel then headlines **All streams are in use**,
+also in the compact Android header, and offers Retry first. That read follows
+the failure, so it shows what is available then and what a retry would meet;
+it is not proof of why the first attempt failed. Nothing is inferred
+from the status or the body: a 503 without that field, a field the browser
+hides from a cross-origin page, another error token and a decode failure keep
+their generic diagnostic. `isConnectionLimitProxyStatus` in
+`@iptvnator/shared/interfaces` is the only parser. The engine's repeated
+startup errors for the same attempt do not replace the confirmed cause; a
+later decode failure or HTTP status from that engine does. A read still
+pending when playback starts is dropped and reports nothing. A
+retry, a player or source change and a successful start clear it, and a retry
+that fails reads the stream again. The initial failure makes no new request:
+the confirmation comes from the read that already follows it. That read
+otherwise runs once per playback session; only after a confirmed refusal does
+a manual retry that fails make it again. Engines that report an HTTP status
+themselves (hls.js, VHS, mpegts.js), the HTML5 player's `<source>` start and
+Embedded MPV never make that read and keep their own errors.
+
 While the sibling diagnostic panel is visible, a web-player host disables
 shared surface and keyboard ownership and exits the resolved fullscreen owner's
 DOM fullscreen (the host-supplied `fullscreenTarget`, else its own shell).

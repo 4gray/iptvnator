@@ -1339,6 +1339,10 @@
         "LICENSE_RESPONSE_REJECTED": "DRM modülü lisans yanıtını reddetti. Lisansı kontrol etmek için sağlayıcınızla iletişime geçin.",
         "LICENSE_SERVER_MISSING": "Bu korumalı akış için lisans sunucusu yapılandırılmamış. Sağlayıcınızdan oynatma ayarlarını isteyin.",
         "SEGMENT_ACCESS_DENIED": "Sunucu medya segmentlerine erişimi reddetti. Oynatma erişiminizi sağlayıcınızla kontrol edin.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Tüm yayınlar kullanımda",
+            "DESCRIPTION": "Başka bir yayını durdurun veya daha sonra yeniden deneyin."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Tanılamayı kopyala",
         "REPORT_COPIED": "Tanılama kopyalandı",
         "COPY_FAILED": "Kopyalanamadı. Tekrar deneyin.",

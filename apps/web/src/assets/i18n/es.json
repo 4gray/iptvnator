@@ -1339,6 +1339,10 @@
         "LICENSE_RESPONSE_REJECTED": "El módulo DRM rechazó la respuesta de licencia. Contacta con tu proveedor para comprobarla.",
         "LICENSE_SERVER_MISSING": "No hay un servidor de licencias configurado para este flujo protegido. Solicita la configuración de reproducción a tu proveedor.",
         "SEGMENT_ACCESS_DENIED": "El servidor denegó el acceso a los segmentos multimedia. Comprueba el acceso con tu proveedor.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "Todas las transmisiones están en uso",
+            "DESCRIPTION": "Detén otra transmisión o inténtalo de nuevo más tarde."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Copiar diagnóstico",
         "REPORT_COPIED": "Diagnóstico copiado",
         "COPY_FAILED": "No se pudo copiar. Inténtalo de nuevo.",

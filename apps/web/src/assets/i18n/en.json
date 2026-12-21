@@ -1339,6 +1339,10 @@
         "LICENSE_RESPONSE_REJECTED": "The DRM module rejected the license response. Contact your provider to check the license.",
         "LICENSE_SERVER_MISSING": "No license server is configured for this protected stream. Ask your provider for the required playback configuration.",
         "SEGMENT_ACCESS_DENIED": "The server denied access to the media segments. Check playback access with your provider.",
+        "CONNECTION_LIMIT_REACHED": {
+            "TITLE": "All streams are in use",
+            "DESCRIPTION": "Stop another stream or try again later."
+        },
         "ACTION_COPY_DIAGNOSTIC": "Copy diagnostics",
         "REPORT_COPIED": "Diagnostics copied",
         "COPY_FAILED": "Copy failed. Try again.",

@@ -25,11 +25,31 @@ export function getDiagnosticTitleKey(issue: PlaybackDiagnostic): string {
     return `${getDiagnosticTranslationBase(issue)}.TITLE`;
 }
 
+/**
+ * A cause the server itself confirmed. Its `TITLE` is the headline and its
+ * `DESCRIPTION` the description; every other failure has none and keeps the
+ * generic texts.
+ */
+function getConfirmedCauseBase(issue: PlaybackDiagnostic): string | undefined {
+    return issue.connectionLimitReached
+        ? 'PLAYBACK_DIAGNOSTICS.CONNECTION_LIMIT_REACHED'
+        : undefined;
+}
+
+export function getDiagnosticCauseTitleKey(
+    issue: PlaybackDiagnostic
+): string | undefined {
+    const cause = getConfirmedCauseBase(issue);
+    return cause && `${cause}.TITLE`;
+}
+
 export function getDiagnosticDescriptionKey(
     issue: PlaybackDiagnostic,
     supportsManagedExternalPlayers: boolean,
     playbackExternallyTransferable: boolean
 ): string {
+    const cause = getConfirmedCauseBase(issue);
+    if (cause) return `${cause}.DESCRIPTION`;
     const summary = getDiagnosticSummaryKey(issue);
     if (summary) return summary;
     if (

@@ -4,6 +4,8 @@ import type { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 export interface StreamHead {
     readonly head?: Uint8Array;
     readonly contentType?: string;
+    /** A 503 whose `Proxy-Status` field reports `connection_limit_reached`. */
+    readonly connectionLimitReached?: true;
 }
 
 export type StreamHeadReader = (

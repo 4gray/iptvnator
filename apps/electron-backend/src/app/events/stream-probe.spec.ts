@@ -315,6 +315,32 @@ describe('stream probe', () => {
             expect(body.destroyed).toBe(true);
         });
 
+        it('reports a connection limit only for a 503 that names it', async () => {
+            const sniff = registeredHandlers.get('STREAM_SNIFF_URL');
+            const limit = 'media-gateway; error=connection_limit_reached';
+            const answer = (status: number, proxyStatus?: string) => {
+                axiosMock.mockImplementationOnce((config: { url?: string }) =>
+                    Promise.resolve({
+                        status,
+                        headers: { 'proxy-status': proxyStatus },
+                        data: liveBody([Buffer.from('refused')], true),
+                        config,
+                    })
+                );
+                return sniff?.(
+                    {},
+                    { url: 'http://example.com/movie/u/p/5.mp4' }
+                );
+            };
+
+            await expect(answer(503, limit)).resolves.toEqual({
+                status: 503,
+                connectionLimitReached: true,
+            });
+            await expect(answer(503)).resolves.toEqual({ status: 503 });
+            await expect(answer(429, limit)).resolves.toEqual({ status: 429 });
+        });
+
         it('returns status 0 when the request fails', async () => {
             const sniff = registeredHandlers.get('STREAM_SNIFF_URL');
             axiosMock.mockRejectedValueOnce(new Error('ECONNRESET'));
