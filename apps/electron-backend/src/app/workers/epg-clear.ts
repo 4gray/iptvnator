@@ -97,7 +97,8 @@ export class EpgDatabaseSourceClearOperation {
             this.deleteOrphanChannelsForSourceStmt.run(url);
         });
 
-        clearSource(normalizedSourceUrl);
+        // Reserve the writer before reading metadata to avoid a stale WAL snapshot.
+        clearSource.immediate(normalizedSourceUrl);
     }
 
     close(): void {

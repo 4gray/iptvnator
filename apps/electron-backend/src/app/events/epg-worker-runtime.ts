@@ -55,7 +55,7 @@ export class EpgWorkerRuntime {
     postDatabaseCommand(
         worker: Worker,
         message: object,
-        progress?: () => void
+        armTimeout: () => void
     ): Promise<void> {
         return this.databaseOpen.run(
             () =>
@@ -67,12 +67,13 @@ export class EpgWorkerRuntime {
                         resolve();
                     };
                     const onMessage = ({ type }: { type: string }) => {
-                        if (type === 'EPG_MIGRATION_PROGRESS') progress?.();
+                        if (type === 'EPG_MIGRATION_PROGRESS') armTimeout();
                         else release();
                     };
                     worker.on('message', onMessage);
                     worker.once('exit', release);
                     try {
+                        armTimeout();
                         worker.postMessage(message);
                     } catch (error) {
                         reject(error);
@@ -113,7 +114,7 @@ export class EpgWorkerRuntime {
                 fn();
             };
 
-            const timeoutId = setTimeout(() => {
+            const onTimeout = () => {
                 const errorMessage = `${options.timeoutLabel} timed out after ${
                     this.fetchTimeoutMs / 1000
                 }s`;
@@ -124,15 +125,24 @@ export class EpgWorkerRuntime {
                         `timed out ${options.timeoutLabel}`
                     ).then(() => reject(new Error(errorMessage)));
                 });
-            }, this.fetchTimeoutMs);
+            };
+            let timeoutId = setTimeout(onTimeout, this.fetchTimeoutMs);
 
             worker.on(
                 'message',
                 (message: { type: string; error?: string }) => {
                     if (message.type === 'READY') {
+                        clearTimeout(timeoutId);
                         void this.postDatabaseCommand(
                             worker,
-                            options.readyMessage
+                            options.readyMessage,
+                            () => {
+                                clearTimeout(timeoutId);
+                                timeoutId = setTimeout(
+                                    onTimeout,
+                                    this.fetchTimeoutMs
+                                );
+                            }
                         ).catch((error) => settle(() => reject(error)));
                     } else if (message.type === 'CLEAR_COMPLETE') {
                         settle(() => {

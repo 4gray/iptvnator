@@ -223,7 +223,7 @@ export function runEpgFetch(
             try {
                 switch (message.type) {
                     case 'READY':
-                        scheduleFetchTimeout();
+                        clearFetchTimeout();
                         emitProgress(
                             'loading',
                             { totalChannels: 0, totalPrograms: 0 },

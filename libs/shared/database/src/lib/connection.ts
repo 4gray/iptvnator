@@ -1092,7 +1092,13 @@ export async function initDatabase(
         if (!readonly && !skipTableCreation) {
             createTables(sqlite);
             runMigrations(sqlite);
-            prepareGuideSearchIndex(sqlite);
+            try {
+                prepareGuideSearchIndex(sqlite);
+            } catch {
+                logger.warn(
+                    'Optional EPG indexing failed. Will retry at next startup.'
+                );
+            }
         }
 
         const database = drizzle(sqlite, { schema });

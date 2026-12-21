@@ -55,7 +55,10 @@ describe('EPG import queue', () => {
         jest.spyOn(console, 'error').mockImplementation();
         service = new EpgWorkerService('[queue test]', 1000);
     });
-    afterEach(() => jest.restoreAllMocks());
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
 
     it('waits for the previous worker exit and deduplicates a queued forced source with its trust options', async () => {
         const first = service.fetchEpgFromUrl(firstUrl, {}, true);
@@ -203,6 +206,7 @@ describe('EPG import queue', () => {
     });
 
     it('holds a source clear only until another import has opened its guide', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
         const fetch = service.fetchEpgFromUrl(firstUrl, {}, true);
         const importing = mockWorkers[0];
         importing.emit('message', { type: 'READY' });
@@ -210,8 +214,10 @@ describe('EPG import queue', () => {
         await flush();
         const clearing = mockWorkers[1];
         clearing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(600);
         importing.emit('message', { type: 'EPG_MIGRATION_PROGRESS' });
-        await flush();
+        jest.advanceTimersByTime(600);
+        expect(clearing.terminate).not.toHaveBeenCalled();
         expect(clearing.postMessage).not.toHaveBeenCalled();
         importing.emit('message', { type: 'EPG_DATABASE_READY' });
         await flush();
@@ -223,6 +229,28 @@ describe('EPG import queue', () => {
         await clear;
         importing.emit('message', { type: 'EPG_COMPLETE' });
         await fetch;
+    });
+
+    it('gives a fetch its full timeout after a pending clear releases the guide', async () => {
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+        const clear = service.clearEpgDataForSource(firstUrl);
+        await flush();
+        const clearing = mockWorkers[0];
+        clearing.emit('message', { type: 'READY' });
+        const fetch = service.fetchEpgFromUrl(queuedUrl, {}, true);
+        const outcome = fetch.catch((error: Error) => error.message);
+        const importing = mockWorkers[1];
+        importing.emit('message', { type: 'READY' });
+        jest.advanceTimersByTime(600);
+        expect(importing.postMessage).not.toHaveBeenCalled();
+        clearing.emit('message', { type: 'CLEAR_COMPLETE' });
+        await clear;
+        await flush();
+        expect(importing.postMessage).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(999);
+        expect(importing.terminate).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        await expect(outcome).resolves.toContain('timed out');
     });
 
     it('emits cancelled immediately for a queued in-flight source when cleared while another import is active', async () => {

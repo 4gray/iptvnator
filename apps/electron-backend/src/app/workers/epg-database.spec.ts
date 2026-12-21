@@ -55,7 +55,7 @@ function createEpgDatabaseMock(
         return { run, get, all, iterate };
     });
     const transaction = jest.fn((callback: (rows: unknown[]) => void) => {
-        return (rows: unknown[]) => callback(rows);
+        return Object.assign(callback, { immediate: callback });
     });
     const database = {
         close: jest.fn(),

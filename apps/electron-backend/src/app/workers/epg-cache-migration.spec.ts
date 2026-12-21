@@ -1,5 +1,11 @@
 import Database from 'better-sqlite3';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+    existsSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { closeDatabase, initDatabase } from '@iptvnator/shared/database';
@@ -16,6 +22,7 @@ import {
     compactDatabase,
 } from '../database/operations/storage-usage.operations';
 import { readAcrossGuideMove } from '../database/epg-read-consistency';
+import { epgQueryService, readGuide } from '../events/epg-query.main';
 import { getCurrentEpgPrograms } from '../database/operations/epg-current-programs.operations';
 import { EpgRevalidation } from './epg-revalidation';
 import { ensureEpgCache } from './epg-cache-migration';
@@ -221,6 +228,70 @@ describe('profile-local XMLTV cache', () => {
                 .pluck()
                 .get()
         ).toBe('owner');
+    });
+
+    it('keeps the catalogue and lookup fallbacks available with a damaged guide', async () => {
+        await initDatabase();
+        const path = ensureEpgCache(Database, file);
+        closeDatabase();
+        writeFileSync(path, 'damaged');
+        const { $client: catalog } = await initDatabase();
+        expect(activeEpgPath(catalog)).toBe(path);
+        expect(
+            catalog.prepare('SELECT count(*) FROM playlists').pluck().get()
+        ).toBe(0);
+        await expect(
+            readGuide(() => epgQueryService.getChannelPrograms('a'))
+        ).resolves.toEqual([]);
+        await expect(
+            readGuide(() =>
+                epgQueryService.getChannelPrograms('a', { rejectOnError: true })
+            )
+        ).rejects.toThrow('XMLTV schedule unavailable');
+    });
+
+    it('retains a successful lookup when the final guide probe fails', async () => {
+        const db = await initDatabase();
+        const probe = jest
+            .fn()
+            .mockResolvedValueOnce(db)
+            .mockRejectedValueOnce(new Error('unavailable'));
+        const read = jest.fn().mockResolvedValue([listing]);
+        await expect(readAcrossGuideMove(probe, read)).resolves.toEqual([
+            listing,
+        ]);
+        expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('reserves the legacy writer before the source clear takes a snapshot', async () => {
+        const { $client: catalog } = await initDatabase();
+        catalog.pragma('busy_timeout = 0');
+        const competingWrite = catalog.prepare(
+            "INSERT INTO app_state(key,value) VALUES('other','ok')"
+        );
+        let blocked = false;
+        const Open = function (name: string, options?: Database.Options) {
+            return new Database(name, {
+                ...options,
+                verbose(sql) {
+                    if (!String(sql).includes('UPDATE epg_channels SET'))
+                        return;
+                    try {
+                        competingWrite.run();
+                    } catch (error) {
+                        expect(error).toMatchObject({ code: 'SQLITE_BUSY' });
+                        blocked = true;
+                    }
+                },
+            });
+        } as unknown as typeof Database;
+        const clear = new EpgDatabaseSourceClearOperation(Open, true);
+        try {
+            clear.run('old');
+        } finally {
+            clear.close();
+        }
+        expect(blocked).toBe(true);
     });
 
     it('retries optional search indexing on the active guide at startup', async () => {

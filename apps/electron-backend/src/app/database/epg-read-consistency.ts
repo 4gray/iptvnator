@@ -6,7 +6,10 @@ export async function readAcrossGuideMove<T>(
     current: () => Promise<AppDatabase>,
     read: () => Promise<T>
 ): Promise<T> {
-    const before = await current();
+    // Let each query keep its own fallback or strict error policy.
+    const probe = () => current().catch(() => undefined);
+    const before = await probe();
     const result = await read();
-    return before === (await current()) ? result : read();
+    const after = before && (await probe());
+    return after && before !== after ? read() : result;
 }
