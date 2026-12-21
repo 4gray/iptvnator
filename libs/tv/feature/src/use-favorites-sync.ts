@@ -29,7 +29,7 @@ import {
 } from '@iptvnator/tv/util';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-export function shareableFavorites(data: UserData): Media[] {
+function shareableFavorites(data: UserData): Media[] {
     return data.favorites.filter(
         (item) =>
             item.kind !== 'episode' &&

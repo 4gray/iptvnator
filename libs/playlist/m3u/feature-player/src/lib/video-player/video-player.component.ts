@@ -781,9 +781,9 @@ export class VideoPlayerComponent
      * the derived value's equality does not gate it (`producerRecomputeValue`
      * calls `computation()` right after re-evaluating `source()`). Selecting
      * the channel is therefore the trigger, which is exactly the intent, and
-     * nothing here depends on ids being distinct — `createChannel` falls back
-     * to the URL, so one stream listed in two groups shares an id. A re-read
-     * is one idempotent localStorage hit, so an extra one costs nothing.
+     * nothing here depends on ids being distinct. One stream listed in two
+     * groups can share the same id. A re-read is one idempotent localStorage
+     * hit, so an extra one costs nothing.
      */
     readonly volume = linkedSignal({
         source: () => this.activeChannel(),

@@ -77,7 +77,7 @@ export function resetDrizzleMocks() {
     mockDrizzle.sql.placeholder.mockClear();
 }
 
-export type QueryMock = {
+type QueryMock = {
     from: jest.Mock;
     innerJoin: jest.Mock;
     where: jest.Mock;

@@ -1,6 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import type { NativePlaybackErrorInput } from './playback-diagnostics.model';
-import * as diagnostics from './playback-diagnostics.util';
+import {
+    createVhsPlaybackEvidence,
+    VhsPlaybackEngineType,
+} from './playback-diagnostics.util';
 
 interface ExpectedVhsPlaybackEvidence {
     readonly engineType: string;
@@ -10,17 +13,14 @@ interface ExpectedVhsPlaybackEvidence {
     readonly httpStatus?: number;
 }
 
-type EvidenceFactory = (
-    error: NativePlaybackErrorInput
-) => ExpectedVhsPlaybackEvidence;
-
 interface VideoJsErrorConstants {
     readonly [name: string]: string;
 }
 
 describe('VHS playback evidence', () => {
     it('matches the installed public videojs.Error identifiers', () => {
-        expect(Object.values(getEngineTypes()).sort()).toEqual(
+        expect(VhsPlaybackEngineType).toBeDefined();
+        expect(Object.values(VhsPlaybackEngineType).sort()).toEqual(
             Object.values(getInstalledVideoJsErrors()).sort()
         );
     });
@@ -178,31 +178,8 @@ describe('VHS playback evidence', () => {
 function createEvidence(
     error: NativePlaybackErrorInput
 ): ExpectedVhsPlaybackEvidence {
-    const factory = (
-        diagnostics as unknown as {
-            readonly createVhsPlaybackEvidence?: EvidenceFactory;
-        }
-    ).createVhsPlaybackEvidence;
-
-    expect(factory).toBeDefined();
-    if (!factory) {
-        throw new Error('createVhsPlaybackEvidence is not exported');
-    }
-    return factory(error);
-}
-
-function getEngineTypes(): VideoJsErrorConstants {
-    const engineTypes = (
-        diagnostics as unknown as {
-            readonly VhsPlaybackEngineType?: VideoJsErrorConstants;
-        }
-    ).VhsPlaybackEngineType;
-
-    expect(engineTypes).toBeDefined();
-    if (!engineTypes) {
-        throw new Error('VhsPlaybackEngineType is not exported');
-    }
-    return engineTypes;
+    expect(createVhsPlaybackEvidence).toBeDefined();
+    return createVhsPlaybackEvidence(error);
 }
 
 function getInstalledVideoJsErrors(): VideoJsErrorConstants {

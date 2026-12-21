@@ -1,5 +1,5 @@
 /** Seconds a stream must actually advance before it counts as watched. */
-export const PLAYBACK_CONFIRMATION_SECONDS = 2;
+const PLAYBACK_CONFIRMATION_SECONDS = 2;
 
 /**
  * Largest position step still counted as playback. Engines report every

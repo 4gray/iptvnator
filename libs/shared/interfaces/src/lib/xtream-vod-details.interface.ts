@@ -65,7 +65,7 @@ export interface XtreamVodInfo {
     tmdb_countries?: TmdbCountryFacet[];
 }
 
-export interface XtreamVodMovieData {
+interface XtreamVodMovieData {
     stream_id: number;
     name: string;
     added: string;

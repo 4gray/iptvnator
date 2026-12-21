@@ -28,6 +28,7 @@ import {
     isHostConnectivityFastFailMessage,
     resolveXtreamPortalStatus,
     type XtreamAccountInfoDialogData,
+    type XtreamAccountInfoDialogPlaylist,
 } from '@iptvnator/shared/interfaces';
 
 @Component({
@@ -47,7 +48,7 @@ export class AccountInfoComponent {
     private readonly xtreamStore = inject(XtreamStore);
     private readonly logger = createLogger('XtreamAccountInfo');
 
-    readonly currentPlaylist = computed(
+    readonly currentPlaylist = computed<XtreamAccountInfoDialogPlaylist | null>(
         () => this.data.playlist ?? this.xtreamStore.currentPlaylist()
     );
     readonly loadState = signal<AccountInfoLoadState>('loading');

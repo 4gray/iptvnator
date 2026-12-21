@@ -11,7 +11,7 @@ export interface ServiceLogEntry {
     readonly text: string;
 }
 
-export const SERVICE_LOG_LIMIT = 300;
+const SERVICE_LOG_LIMIT = 300;
 
 /**
  * The service's recent events, which the TV app shows in Settings ›
@@ -39,10 +39,10 @@ export class ServiceLog {
     }
 }
 
-export const megabytes = (bytes: number) =>
+const megabytes = (bytes: number) =>
     `${(bytes / 1048576).toFixed(1)} MB`;
 
-export function memoryUse() {
+function memoryUse() {
     const { rss, heapUsed } = process.memoryUsage();
     return `memory ${megabytes(rss)}, heap ${megabytes(heapUsed)}`;
 }

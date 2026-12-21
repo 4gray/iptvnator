@@ -52,7 +52,7 @@ export interface DashboardHeroSlide extends DashboardHeroArtwork {
     readonly secondaryAction: DashboardHeroAction | null;
 }
 
-export type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';
+type DashboardHeroBackdropSource = 'backdrop' | 'poster' | 'fallback';
 
 export interface DashboardHeroArtworkInput {
     readonly backdropUrl?: string | null;

@@ -44,7 +44,7 @@ export interface RendererLoadFailure {
 }
 
 /** The slice of `Electron.WebContents` the fallback listens on. */
-export interface RendererReloadFallbackWebContents {
+interface RendererReloadFallbackWebContents {
     on(
         event: 'did-fail-load',
         listener: (

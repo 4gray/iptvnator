@@ -18,7 +18,7 @@ export const HEADER_OVERFLOW_ORDER: readonly HeaderOverflowItemId[] = [
  * A menu holding one action costs the slot it frees, so it never appears
  * for fewer than two: below that the action stays inline.
  */
-export const HEADER_OVERFLOW_MIN_ITEMS = 2;
+const HEADER_OVERFLOW_MIN_ITEMS = 2;
 
 /** Extra room needed before items come back, so a resize cannot flicker. */
 export const HEADER_OVERFLOW_HYSTERESIS_PX = 8;

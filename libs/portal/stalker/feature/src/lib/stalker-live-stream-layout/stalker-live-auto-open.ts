@@ -15,7 +15,7 @@ import {
 import { StalkerLiveAutoOpenState } from './stalker-live-auto-open-state';
 
 /** The slice of `StalkerStore` the auto-open flow reads and drives. */
-export interface StalkerLiveAutoOpenStore {
+interface StalkerLiveAutoOpenStore {
     currentPlaylist: Signal<
         | {
               _id?: string;

@@ -4,7 +4,7 @@ import {
     NIGHTLY_PRERELEASE_TAG,
 } from '@iptvnator/shared/interfaces';
 
-export interface AppUpdateGitHubFeedOptions {
+interface AppUpdateGitHubFeedOptions {
     provider: 'github';
     owner: string;
     repo: string;

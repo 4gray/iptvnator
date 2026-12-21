@@ -1,5 +1,3 @@
-import { faker } from '@faker-js/faker';
-
 export interface RawCategory {
     category_id: string;
     category_name: string;
@@ -52,9 +50,3 @@ export function generateCategories(
         parent_id: 0,
     }));
 }
-
-/** Stable category ID base for use in item generators. */
-export { BASE_ID as CATEGORY_ID_BASE };
-
-// Re-export faker so generators share the same seeded instance.
-export { faker };

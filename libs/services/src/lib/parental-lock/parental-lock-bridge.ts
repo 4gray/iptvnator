@@ -11,7 +11,7 @@ import { parentalLockLogger as logger } from './parental-lock-logger';
  * Resolves false when the IPC rejected: the worker keeps its previous
  * state, so the caller must not trust worker reads while locked.
  */
-export async function syncParentalLockStateToMainProcess(
+async function syncParentalLockStateToMainProcess(
     active: boolean
 ): Promise<boolean> {
     const bridge = window.electron;

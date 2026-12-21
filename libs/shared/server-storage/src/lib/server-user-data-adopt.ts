@@ -21,7 +21,7 @@ import type { UserDataCache } from './server-user-data-cache';
  * where the entry is still as that tab saw it (`yields`): a change made
  * since, here or elsewhere, is newer. Returns the value to show.
  */
-export function adoptEdits(
+function adoptEdits(
     writes: UserDataWriteQueue,
     namespace: ServerUserStateNamespace,
     playlistId: string,

@@ -13,7 +13,7 @@ export const TIMELINE_MINUTE_MS = 60_000;
 /** Pixels per minute on the ribbon (matches the prototype's SCALE). */
 export const TIMELINE_DEFAULT_SCALE = 1.75;
 /** Hour grid spacing in minutes (a tick every two hours). */
-export const TIMELINE_TICK_STEP_MIN = 120;
+const TIMELINE_TICK_STEP_MIN = 120;
 
 export type TimelineWhen = 'past' | 'now' | 'future';
 

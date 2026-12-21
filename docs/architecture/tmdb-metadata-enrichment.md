@@ -91,10 +91,10 @@ accepts runtime/cache interfaces and a sanitized failure callback. A bounded
 
 The Angular service layer remains in `libs/shared/tmdb-runtime/src/lib/`:
 `TmdbApiService`, `TmdbIdResolverService` and `TmdbEnrichmentService` wrap the
-shared classes with dependency injection; old helper paths explicitly re-export
-the shared public API. Desktop SQLite/PWA cache, runtime settings, provider
-merges and trending/discovery services remain Angular-owned. Person and season
-services are injectable facades for the shared clients.
+shared classes with dependency injection. Import matcher helpers and their
+types from `@iptvnator/shared/tmdb/matcher`. Angular owns the desktop SQLite
+and PWA caches, runtime settings, provider merges and trending/discovery
+services. Person and season services are injectable facades for the shared clients.
 The existing portal API and persisted cache keys are unchanged. TV integration
 and its narrower feature scope are specified in [TV architecture](tv-application.md).
 
@@ -170,8 +170,9 @@ Cache trimming imports the shared aggregate-role selector from
 The synchronous selector stays unchanged. Credit presentation functions use
 the public `@iptvnator/shared/tmdb/credits` entry, outside the shared/services
 eager barrels; cache users do not pull cast formatting into the initial graph.
-The public pure matching entry is `@iptvnator/shared/tmdb/matcher`; eager shared
-and services barrels retain only the lightweight title helpers and matcher types.
+The matcher stays out of the eager shared and services barrels. Consumers
+that only need title normalization can use the lightweight helpers in
+`@iptvnator/shared/interfaces`.
 The season facade is resolved through the existing injector only on the first
 season lookup, preserving its singleton/cache behavior while keeping season
 response handling off the startup path.

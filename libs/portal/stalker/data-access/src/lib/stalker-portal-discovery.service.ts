@@ -70,7 +70,7 @@ export interface StalkerPortalDiscoveryRejection {
 }
 
 /** No candidate answered like a Stalker portal (host down or not a portal). */
-export interface StalkerPortalDiscoveryUnreachable {
+interface StalkerPortalDiscoveryUnreachable {
     status: 'unreachable';
 }
 

@@ -53,8 +53,6 @@ import { StateViewComponent } from '@iptvnator/ui/state';
 
 const ALL_CHANNELS_SORT_STORAGE_KEY = 'm3u-all-channels-sort-mode';
 
-export type { ChannelEpgMetadata } from '../epg-enrichment.util';
-
 @Component({
     selector: 'app-all-channels-view',
     templateUrl: './all-channels-view.component.html',

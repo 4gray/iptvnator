@@ -34,7 +34,7 @@ export function buildHttpHeaderFields(
     return fields;
 }
 
-export function isStalkerDirectStreamProfile(
+function isStalkerDirectStreamProfile(
     headers: Record<string, string>
 ): boolean {
     const icyMetaData = headers['Icy-MetaData'] ?? headers['icy-metadata'];

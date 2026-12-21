@@ -34,7 +34,7 @@ export const TIMELINE_WINDOW_BUFFER_VIEWPORTS = 0.5;
  * Scrolling re-windows only once the centre moved this share of a viewport.
  * Below the buffer, so the visible range is always rendered between steps.
  */
-export const TIMELINE_WINDOW_STEP_FRACTION = 0.25;
+const TIMELINE_WINDOW_STEP_FRACTION = 0.25;
 /** Room for a tick or day label that starts left of the window. */
 const TIMELINE_LABEL_ALLOWANCE_PX = 160;
 

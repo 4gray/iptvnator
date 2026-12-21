@@ -16,7 +16,7 @@ import { readProviderBody } from './json-relay';
 import { relayPlaylist } from './playlist-relay';
 import { UpstreamError, UpstreamFetch, UpstreamOpen } from './upstream';
 
-export interface RouteContext {
+interface RouteContext {
     readonly query: ProviderQuery;
     /** The registered provider URL. */
     readonly target: string;
@@ -28,7 +28,7 @@ export interface RouteContext {
     readonly now: () => Date;
 }
 
-export interface RouteReply {
+interface RouteReply {
     readonly status: number;
     readonly body: unknown;
 }
@@ -71,14 +71,14 @@ function withParams(url: string, params: Record<string, string> = {}) {
 }
 
 /** Provider pages and messages that are not JSON lists stay small. */
-export const MAX_PROVIDER_TEXT_BYTES = 4 * 1024 * 1024;
+const MAX_PROVIDER_TEXT_BYTES = 4 * 1024 * 1024;
 
 /**
  * A playlist's document is about three times the playlist, and the TV parses
  * it whole: the playlist keeps the earlier 64 MiB cap, and the document the
  * route sends is held to the cap of relayed JSON lists.
  */
-export const MAX_PLAYLIST_BYTES = 64 * 1024 * 1024;
+const MAX_PLAYLIST_BYTES = 64 * 1024 * 1024;
 
 /**
  * The provider body, with a JSON object or array relayed as it arrives.

@@ -20,7 +20,7 @@ interface SourceSample {
 }
 
 /** Chromium's decode counters, or `null` where the browser has none. */
-export function readMediaDecodeCounters(
+function readMediaDecodeCounters(
     video: HTMLMediaElement
 ): MediaDecodeCounters | null {
     const element = video as HTMLMediaElement & {

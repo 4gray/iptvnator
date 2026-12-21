@@ -15,8 +15,8 @@
  */
 export const DB_WORKER_LONG_BUSY_TIMEOUT_DISABLE_ENV =
     'IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT';
-export const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
-export const DB_WORKER_WRITE_BUSY_TIMEOUT_MS = 60_000;
+const DEFAULT_BUSY_TIMEOUT_MS = 5_000;
+const DB_WORKER_WRITE_BUSY_TIMEOUT_MS = 60_000;
 
 export function resolveWorkerBusyTimeoutMs(
     readOnly: boolean,

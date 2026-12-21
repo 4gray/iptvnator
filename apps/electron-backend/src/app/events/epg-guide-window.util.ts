@@ -30,7 +30,7 @@ const MAX_SERIALIZABLE_MS = 8.64e15;
  * predicate anyway. A separate range admits compact XMLTV starts in the
  * same year because they sort after that year's ISO dates.
  */
-export const EPG_TIMESTAMP_SLACK_DAYS = 2;
+const EPG_TIMESTAMP_SLACK_DAYS = 2;
 const GUIDE_WINDOW_SLACK_MS = EPG_TIMESTAMP_SLACK_DAYS * 24 * 60 * 60 * 1000;
 
 export interface EpgGuideWindowRequest {
