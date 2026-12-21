@@ -2676,6 +2676,7 @@
                 "SEEK": "Embedded MPV の再生位置を 5 秒移動",
                 "ADJUST_VOLUME": "音量を 5% ずつ調整",
                 "MUTE_AUDIO": "音声をミュート",
+                "TOGGLE_MINI_PLAYER": "ミニプレーヤーを開く／閉じる",
                 "CLOSE_PLAYER_POPOVERS": "Embedded MPV のポップオーバーを閉じる",
                 "COMMAND_PALETTE_NAVIGATION": "コマンドパレットの選択を移動",
                 "COMMAND_PALETTE_RUN": "選択中のコマンドパレット項目を実行",

@@ -2676,6 +2676,7 @@
                 "SEEK": "التنقل في تشغيل Embedded MPV بمقدار 5 ثوانٍ",
                 "ADJUST_VOLUME": "ضبط مستوى الصوت بنسبة 5%",
                 "MUTE_AUDIO": "كتم الصوت",
+                "TOGGLE_MINI_PLAYER": "فتح المشغل المصغر أو إغلاقه",
                 "CLOSE_PLAYER_POPOVERS": "إغلاق نوافذ Embedded MPV المنبثقة",
                 "COMMAND_PALETTE_NAVIGATION": "نقل تحديد لوحة الأوامر",
                 "COMMAND_PALETTE_RUN": "تشغيل عنصر لوحة الأوامر المحدد",

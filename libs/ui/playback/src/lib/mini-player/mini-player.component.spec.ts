@@ -71,6 +71,9 @@ describe('MiniPlayerComponent', () => {
             session: current,
             expand: jest.fn(async () => true),
             close: jest.fn(),
+            canAdvance: signal(false),
+            advance: jest.fn(async () => false),
+            returnRequests: signal(0),
         };
         const savePlaybackPosition = jest.fn(async () => undefined);
         TestBed.configureTestingModule({
@@ -168,7 +171,7 @@ describe('MiniPlayerComponent', () => {
         expect(service.expand).toHaveBeenCalledTimes(3);
     });
 
-    it('closes on request and when the stream ends', () => {
+    it('closes on request and when the stream ends', async () => {
         const { query, service, fixture } = setup();
         query('mini-player-close')?.click();
         expect(service.close).toHaveBeenCalledTimes(1);
@@ -178,6 +181,8 @@ describe('MiniPlayerComponent', () => {
         fixture.debugElement.children[0].children[0].triggerEventHandler(
             'playbackEnded'
         );
+        // It asks for a next episode first; a movie has none.
+        await fixture.whenStable();
         expect(service.close).toHaveBeenCalledTimes(2);
     });
 
@@ -278,5 +283,41 @@ describe('MiniPlayerComponent', () => {
         } finally {
             delete (window as unknown as { electron?: unknown }).electron;
         }
+    });
+
+    describe('the next episode', () => {
+        it('offers the button only when something can follow', () => {
+            const { fixture, query, report, service } = setup();
+            report({ currentTime: 5, duration: 100 });
+            expect(query('mini-player-next')).toBeNull();
+
+            service.canAdvance.set(true);
+            fixture.detectChanges();
+            query('mini-player-next')?.click();
+            expect(service.advance).toHaveBeenCalledTimes(1);
+            // Asked for by hand, a series that is over leaves the window.
+            expect(service.close).not.toHaveBeenCalled();
+        });
+
+        it('closes the window when the last episode ends', async () => {
+            const { fixture, service } = setup();
+            await fixture.componentInstance.next(true);
+            expect(service.close).toHaveBeenCalledTimes(1);
+
+            service.close.mockClear();
+            service.advance.mockResolvedValue(true);
+            await fixture.componentInstance.next(true);
+            expect(service.close).not.toHaveBeenCalled();
+        });
+    });
+
+    it('goes back to the page when asked from outside the window', () => {
+        const { fixture, report, service } = setup();
+        report({ currentTime: 91, duration: 100 });
+        expect(service.expand).not.toHaveBeenCalled();
+
+        service.returnRequests.set(1);
+        fixture.detectChanges();
+        expect(service.expand).toHaveBeenCalledWith(91);
     });
 });

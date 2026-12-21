@@ -2676,6 +2676,7 @@
                 "SEEK": "قدم ولا رجع تشغيل MPV المدمج بـ 5 ثواني",
                 "ADJUST_VOLUME": "بدل الصوت بـ 5%",
                 "MUTE_AUDIO": "كتم الصوت",
+                "TOGGLE_MINI_PLAYER": "حل ولا سد المشغل الصغير",
                 "CLOSE_PLAYER_POPOVERS": "سد نوافذ MPV المدمجة",
                 "COMMAND_PALETTE_NAVIGATION": "حرك الاختيار فلوحة الأوامر",
                 "COMMAND_PALETTE_RUN": "شغل العنصر المختار فلوحة الأوامر",

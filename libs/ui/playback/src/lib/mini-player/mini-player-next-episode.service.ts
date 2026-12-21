@@ -1,0 +1,114 @@
+import { inject, Injectable } from '@angular/core';
+import {
+    getOpenCollectionDetailItemState,
+    getOpenStalkerItemState,
+    type UnifiedCollectionItem,
+} from '@iptvnator/portal/shared/util';
+import { PlaylistsService } from '@iptvnator/services';
+import type {
+    PlayerContentInfo,
+    ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import type {
+    MiniPlayerNextEpisode,
+    MiniPlayerSession,
+} from './mini-player.service';
+import { firstValueFrom } from 'rxjs';
+import {
+    SecondStreamVodService,
+    type SecondStreamEpisode,
+} from '@iptvnator/portal/shared/data-access';
+
+/**
+ * The episode after the one the mini player plays. The window has no series
+ * page behind it, so the series is read again through the same page-free
+ * services a multiview window uses: the episode list in its own order, the
+ * saved position of the next one, a fresh link.
+ */
+@Injectable({ providedIn: 'root' })
+export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
+    private readonly vod = inject(SecondStreamVodService);
+    private readonly playlists = inject(PlaylistsService);
+
+    async next(
+        session: MiniPlayerSession,
+        signal: AbortSignal
+    ): Promise<ResolvedPortalPlayback | null> {
+        const info = session.playback.contentInfo;
+        if (info?.contentType !== 'episode') return null;
+        const series = await this.series(session, info);
+        signal.throwIfAborted();
+        if (!series) return null;
+        const episodes = await this.vod.episodes(series, signal);
+        const following = episodeAfter(episodes, info);
+        if (!following) return null;
+        const { playback } = await this.vod.resolveEpisode(series, following);
+        signal.throwIfAborted();
+        return playback;
+    }
+
+    /** The series of the playing episode, as the page-free services take it. */
+    private async series(
+        session: MiniPlayerSession,
+        info: PlayerContentInfo
+    ): Promise<UnifiedCollectionItem | null> {
+        // Favorites and Recently viewed keep the very item in their entry. A
+        // Stalker show can be listed there as a movie (embedded episodes).
+        const saved = getOpenCollectionDetailItemState(
+            session.returnState
+        )?.item;
+        if (saved && saved.contentType !== 'live') return saved;
+        const playlist = await firstValueFrom(
+            this.playlists.getPlaylistById(info.playlistId)
+        );
+        if (!playlist) return null;
+        const base = {
+            uid: `mini-player::${info.playlistId}::${info.seriesXtreamId}`,
+            name: session.playback.title,
+            contentType: 'series' as const,
+            playlistId: info.playlistId,
+            playlistName: playlist.title ?? '',
+            posterUrl: session.playback.thumbnail ?? null,
+        };
+        if (playlist.macAddress) {
+            // A Stalker series is only known by the row its page showed.
+            const row = getOpenStalkerItemState(session.returnState);
+            if (!row) return null;
+            const section = /\/stalker\/[^/]+\/series(\/|$)/.test(
+                session.returnUrl
+            )
+                ? 'series'
+                : 'vod';
+            return {
+                ...base,
+                sourceType: 'stalker',
+                stalkerId: row['id'] as string | number,
+                categoryId: row['category_id'] as string | number | undefined,
+                stalkerItem: { ...row, favoriteContentType: section },
+            } as UnifiedCollectionItem;
+        }
+        if (!info.seriesXtreamId) return null;
+        return { ...base, sourceType: 'xtream', xtreamId: info.seriesXtreamId };
+    }
+}
+
+/**
+ * The row after the playing episode: by its id, or by season and number for
+ * a source whose ids differ between the page and the list.
+ */
+export function episodeAfter(
+    episodes: readonly SecondStreamEpisode[],
+    info: PlayerContentInfo
+): SecondStreamEpisode | null {
+    let index = episodes.findIndex(
+        (row) => Number(row.episode.id) === info.contentXtreamId
+    );
+    if (index < 0 && info.episodeNumber != null) {
+        index = episodes.findIndex(
+            (row) =>
+                row.season === (info.seasonNumber ?? row.season) &&
+                Number(row.episode.episode_num) === info.episodeNumber
+        );
+    }
+    return index < 0 ? null : (episodes[index + 1] ?? null);
+}

@@ -2676,6 +2676,7 @@
                 "SEEK": "Ingebedde MPV-weergave 5 seconden vooruit of terug spoelen",
                 "ADJUST_VOLUME": "Volume met 5% aanpassen",
                 "MUTE_AUDIO": "Audio dempen",
+                "TOGGLE_MINI_PLAYER": "Minispeler openen of sluiten",
                 "CLOSE_PLAYER_POPOVERS": "Pop-overs van ingebedde MPV sluiten",
                 "COMMAND_PALETTE_NAVIGATION": "Selectie in opdrachtpalet verplaatsen",
                 "COMMAND_PALETTE_RUN": "Geselecteerd item in opdrachtpalet uitvoeren",

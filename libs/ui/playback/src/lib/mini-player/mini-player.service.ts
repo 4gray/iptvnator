@@ -4,6 +4,7 @@ import {
     effect,
     inject,
     Injectable,
+    EnvironmentInjector,
     signal,
     untracked,
 } from '@angular/core';
@@ -40,12 +41,31 @@ export interface MiniPlayerOffer {
     readonly player?: VideoPlayer | null;
 }
 
+/** The page being left, between NavigationStart and its outcome. */
+interface Leaving {
+    readonly url: string;
+    readonly state: unknown;
+    /** The page stays; only the title it showed in place is closed. */
+    readonly inPlace?: boolean;
+}
+
 /** The stream playing in the mini player, and the page it came from. */
 export interface MiniPlayerSession extends MiniPlayerOffer {
     /** Distinguishes two hand-overs of the same stream. */
     readonly key: string;
     readonly returnUrl: string;
     readonly returnState: unknown;
+}
+
+/**
+ * Finds what follows the episode the mini player plays. The window has no
+ * page behind it, so the app provides this from the source's own data.
+ */
+export interface MiniPlayerNextEpisode {
+    next(
+        session: MiniPlayerSession,
+        signal: AbortSignal
+    ): Promise<ResolvedPortalPlayback | null>;
 }
 
 /**
@@ -69,6 +89,20 @@ export class MiniPlayerService {
         optional: true,
     });
 
+    private readonly injector = inject(EnvironmentInjector);
+
+    /**
+     * The lookup of a next episode reads a series through the Xtream and
+     * Stalker data layers, which must not load with the shell for a lab that
+     * is off by default: it is imported on the first request. A field so
+     * specs can substitute it.
+     */
+    loadNextEpisode: () => Promise<MiniPlayerNextEpisode> = async () =>
+        this.injector.get(
+            (await import('./mini-player-next-episode.service'))
+                .MiniPlayerNextEpisodeService
+        );
+
     readonly enabled = computed(() =>
         isLabEnabled(this.settings.labs?.(), 'miniPlayer')
     );
@@ -76,8 +110,7 @@ export class MiniPlayerService {
     /** The stream the shell shows in the floating window, if any. */
     readonly session = computed(() => (this.enabled() ? this.current() : null));
 
-    /** The page being left, between NavigationStart and its outcome. */
-    private leaving: { url: string; state: unknown } | null = null;
+    private leaving: Leaving | null = null;
     private offered: MiniPlayerOffer | null = null;
     private pageStreams = 0;
     private sequence = 0;
@@ -116,7 +149,10 @@ export class MiniPlayerService {
         // Optional for the partial Router stubs of host specs.
         this.router.events?.pipe(takeUntilDestroyed()).subscribe((event) => {
             if (event instanceof NavigationStart) {
-                this.leaving = {
+                // A title closed in place just before (a Stalker Back that
+                // also navigates) keeps the state that opens it again.
+                const closing = this.leaving?.inPlace ? this.leaving : null;
+                this.leaving = closing ?? {
                     url: this.router.url,
                     // After Back or Forward the browser already shows the
                     // state of the entry it went to, not of this page.
@@ -126,7 +162,9 @@ export class MiniPlayerService {
                             : currentHistoryState()
                     ),
                 };
-                this.offered = null;
+                if (!closing) this.offered = null;
+                // Unanswered, it is not for the next page.
+                this.reopening.set(null);
                 this.handover.expectTakeover(this.enabled());
                 // Kept across the page's own query changes (a list search):
                 // losing it would rebuild the playback without its start.
@@ -149,6 +187,9 @@ export class MiniPlayerService {
                 event instanceof NavigationError ||
                 event instanceof NavigationSkipped
             ) {
+                // A same-URL step (the history Back of an in-place detail)
+                // must not cancel the close it belongs to.
+                if (this.leaving?.inPlace) return;
                 this.leaving = null;
                 this.offered = null;
                 this.handover.expectTakeover(false);
@@ -213,6 +254,72 @@ export class MiniPlayerService {
     pageStreamClosed(offer: MiniPlayerOffer | null): void {
         this.pageStreams = Math.max(0, this.pageStreams - 1);
         if (offer && this.enabled() && this.leaving) this.offered = offer;
+        // No navigation will settle a title that was closed in place.
+        if (this.leaving?.inPlace) void this.settle(this.router.url);
+    }
+
+    /**
+     * The page is about to close, by its own Back, the title it shows in
+     * place (a Stalker detail over its list): no navigation follows, or one
+     * that starts only after the player is gone. Its playing stream moves
+     * to the mini player as if the page were left. Call before the title is
+     * dropped, so `offerReturnState` can still name it.
+     */
+    closingInPlace(): void {
+        if (!this.enabled() || this.pageStreams === 0) return;
+        this.leaving = {
+            url: this.router.url,
+            state: this.withPageReturnState(currentHistoryState()),
+            inPlace: true,
+        };
+        this.offered = null;
+        this.handover.expectTakeover(true);
+    }
+
+    /** A page player has a stream: the page can be left for the window. */
+    get pagePlaying(): boolean {
+        return this.pageStreams > 0;
+    }
+
+    private readonly returnAsked = signal(0);
+    /**
+     * Counts the requests to go back to the page that came from outside
+     * the window (the shortcut). The window answers them itself, because
+     * it knows the second it has reached and saves it first.
+     */
+    readonly returnRequests = this.returnAsked.asReadonly();
+
+    requestReturn(): void {
+        if (this.session()) this.returnAsked.update((count) => count + 1);
+    }
+
+    /** The window plays an episode and something can look for the next. */
+    readonly canAdvance = computed(
+        () => this.session()?.playback.contentInfo?.contentType === 'episode'
+    );
+    private advancing: AbortController | null = null;
+
+    /**
+     * Plays the episode after the current one in the window. False when
+     * there is none, it cannot be opened, or the window moved on meanwhile.
+     */
+    async advance(): Promise<boolean> {
+        const session = this.session();
+        if (!session || !this.canAdvance()) return false;
+        this.advancing?.abort();
+        const request = (this.advancing = new AbortController());
+        const next = await this.loadNextEpisode()
+            .then((lookup) => lookup.next(session, request.signal))
+            .catch(() => null);
+        if (request.signal.aborted || this.current() !== session || !next)
+            return false;
+        this.current.set({
+            ...session,
+            playback: next,
+            position: next.startTime ?? 0,
+            key: `mini-player-${++this.sequence}`,
+        });
+        return true;
     }
 
     /** Closed by the user or taken over: nothing may go on playing. */
@@ -223,9 +330,27 @@ export class MiniPlayerService {
     }
 
     private dismiss(): void {
+        this.advancing?.abort();
         this.current.set(null);
         // A page still loading must not start what was just dismissed.
         this.resumeAt.set(null);
+    }
+
+    private readonly reopening = signal<{
+        state: Record<string, unknown> | null;
+    } | null>(null);
+    /**
+     * Set when "back to the page" is asked for on the page itself: the
+     * history state its in-place title opens from. A page that shows titles
+     * in place reads it in an effect and opens the title.
+     */
+    readonly reopenInPlace = this.reopening.asReadonly();
+
+    /** The page took the request; it is answered once. */
+    takeReopenInPlace(): Record<string, unknown> | null {
+        const state = this.reopening()?.state ?? null;
+        this.reopening.set(null);
+        return state;
     }
 
     /** Where "back to the page" leads for the current stream. */
@@ -250,6 +375,12 @@ export class MiniPlayerService {
                   url: session.playback.streamUrl,
                   position: position ?? session.position,
               };
+        // The user is on that page already (its title was closed in place):
+        // the router would skip the navigation, so the page reopens it.
+        if (pagePath(target.url) === pagePath(this.router.url)) {
+            this.reopening.set({ state: target.state ?? null });
+            return true;
+        }
         this.expanding = true;
         try {
             return await this.router.navigateByUrl(target.url, {
@@ -287,6 +418,8 @@ export class MiniPlayerService {
         this.leaving = null;
         this.offered = null;
         this.handover.expectTakeover(false);
+        // Already settled when the title was closed in place.
+        if (!leaving) return;
         const session = await this.sessionFor(url, leaving, offer);
         // Without a window, a stream the page left running has no taker.
         if (session) this.current.set(session);
@@ -295,11 +428,12 @@ export class MiniPlayerService {
 
     private async sessionFor(
         url: string,
-        leaving: { url: string; state: unknown } | null,
+        leaving: Leaving | null,
         offer: MiniPlayerOffer | null
     ): Promise<MiniPlayerSession | null> {
-        if (!leaving || !offer || pagePath(url) === pagePath(leaving.url))
-            return null;
+        const stays =
+            !leaving?.inPlace && pagePath(url) === pagePath(leaving?.url ?? '');
+        if (!leaving || !offer || stays) return null;
         const sequence = ++this.sequence;
         if (!(await this.canFloat(offer.player))) return null;
         // A page player that mounted meanwhile owns playback now.

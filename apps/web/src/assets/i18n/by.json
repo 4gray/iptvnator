@@ -2676,6 +2676,7 @@
                 "SEEK": "Перайсці ў прайграванні Embedded MPV на 5 секунд",
                 "ADJUST_VOLUME": "Змяніць гучнасць на 5%",
                 "MUTE_AUDIO": "Адключыць гук",
+                "TOGGLE_MINI_PLAYER": "Адкрыць або закрыць міні-плэер",
                 "CLOSE_PLAYER_POPOVERS": "Закрыць усплывальныя вокны Embedded MPV",
                 "COMMAND_PALETTE_NAVIGATION": "Перамясціць выбар у палітры каманд",
                 "COMMAND_PALETTE_RUN": "Выканаць выбраны элемент палітры каманд",

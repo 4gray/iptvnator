@@ -2676,6 +2676,7 @@
                 "SEEK": "Avançar ou voltar 5 segundos na reprodução do Embedded MPV",
                 "ADJUST_VOLUME": "Ajustar volume em 5%",
                 "MUTE_AUDIO": "Silenciar áudio",
+                "TOGGLE_MINI_PLAYER": "Abrir ou fechar o miniplayer",
                 "CLOSE_PLAYER_POPOVERS": "Fechar popovers do Embedded MPV",
                 "COMMAND_PALETTE_NAVIGATION": "Mover seleção da paleta de comandos",
                 "COMMAND_PALETTE_RUN": "Executar item selecionado da paleta de comandos",
