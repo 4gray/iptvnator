@@ -1,4 +1,9 @@
-import { signal } from '@angular/core';
+import {
+    createEnvironmentInjector,
+    EnvironmentInjector,
+    runInInjectionContext,
+    signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
     NavigationCancel,
@@ -18,6 +23,7 @@ import { EmbeddedMpvSessionHandover } from '../embedded-mpv-player/embedded-mpv-
 import {
     MiniPlayerService,
     resumeFromMiniPlayer,
+    returnStateForMiniPlayer,
     type MiniPlayerOffer,
 } from './mini-player.service';
 
@@ -317,6 +323,36 @@ describe('MiniPlayerService', () => {
         expect(service.session()?.returnState ?? {}).not.toHaveProperty(
             'openStalkerItem'
         );
+    });
+
+    it('adds a page state only while the page lives', async () => {
+        const { service, leave } = setup();
+        let item: Record<string, unknown> | null = null;
+        const page = TestBed.runInInjectionContext(() => {
+            const injector = createEnvironmentInjector(
+                [],
+                TestBed.inject(EnvironmentInjector)
+            );
+            runInInjectionContext(injector, () =>
+                returnStateForMiniPlayer(() => item)
+            );
+            return injector;
+        });
+
+        // Nothing to add: the left page's own state stays as it is.
+        service.pageStreamOpened();
+        await leave('/workspace/dashboard', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
+
+        item = { open: 1 };
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()?.returnState).toMatchObject({ open: 1 });
+
+        page.destroy();
+        service.pageStreamOpened();
+        await leave('/workspace/sources', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty('open');
     });
 
     describe('an Embedded MPV session that moves with the stream', () => {
