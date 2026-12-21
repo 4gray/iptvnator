@@ -20,7 +20,6 @@ export * from './lib/app-date-locales';
 export * from './lib/app-language-preference';
 export * from './lib/app-update-install.service';
 export * from './lib/collection-playlist-bridge';
-export * from './lib/couch-mode-running';
 export * from './lib/favorites-backup-projection';
 export * from './lib/favorites-backup-restore';
 export * from './lib/favorites-consent';

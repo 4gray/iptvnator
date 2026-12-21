@@ -598,6 +598,28 @@ describe('CouchController', () => {
             expect(press('PageDown').defaultPrevented).toBe(false);
         });
 
+        it('leaves the channel keys to an open programme guide', () => {
+            document.body.insertAdjacentHTML(
+                'beforeend',
+                '<app-epg-guide><button id="guide-row">Row</button></app-epg-guide>'
+            );
+
+            element('#guide-row').focus();
+            expect(press('PageDown').defaultPrevented).toBe(false);
+
+            // Nothing focused: the guide still takes the keys aimed at the page.
+            (document.activeElement as HTMLElement).blur();
+            expect(press('PageUp', {}, document.body).defaultPrevented).toBe(
+                false
+            );
+
+            // A list outside the guide keeps changing channels.
+            channel().focus();
+            expect(press('PageDown').defaultPrevented).toBe(true);
+            jest.advanceTimersByTime(CHANNEL_TIMINGS.zapSettleMs);
+            expect(tune.mock.calls).toEqual([[{ step: -1 }]]);
+        });
+
         it('reads digits by physical key and confirms them with OK', () => {
             expect(digit(1).defaultPrevented).toBe(true);
             digit(2);

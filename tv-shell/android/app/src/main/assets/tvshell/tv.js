@@ -1123,7 +1123,9 @@
             }
             heldArrow = event.key;
             lastArrowAt = now;
-            if ((dir === 'up' || dir === 'down') && document.fullscreenElement) {
+            // The desktop couch mode leaves Up/Down to the player's volume (see passThroughArrow):
+            // only the TV shell zaps channels with them.
+            if (!desktopLayout && (dir === 'up' || dir === 'down') && document.fullscreenElement) {
                 var full = active && (active.tagName === 'VIDEO' || active === document.body || active === document.fullscreenElement);
                 var pic = full && (active.tagName === 'VIDEO' ? active : activeVideo());
                 if (pic && zapChannel(dir)) {

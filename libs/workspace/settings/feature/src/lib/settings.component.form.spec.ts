@@ -14,10 +14,8 @@ import {
     SettingsStore,
     SettingsService,
 } from '@iptvnator/workspace/runtime/data-access';
-import {
-    AppDateLocaleService,
-    COUCH_MODE_RUNNING,
-} from '@iptvnator/workspace/runtime/data-access';
+import { AppDateLocaleService } from '@iptvnator/workspace/runtime/data-access';
+import { COUCH_MODE_CLASS } from '@iptvnator/shared/interfaces';
 import { SettingsComponent } from './settings.component';
 import {
     configureSettingsComponentTestBed,
@@ -71,6 +69,7 @@ describe('SettingsComponent form', () => {
 
     afterEach(() => {
         window.electron = originalElectron;
+        document.documentElement.classList.remove(COUCH_MODE_CLASS);
     });
 
     it.each([
@@ -1001,12 +1000,8 @@ describe('SettingsComponent form', () => {
         });
 
         it('asks for a restart only to switch a running couch mode off', async () => {
-            let running = false;
-            jest.spyOn(
-                TestBed.inject(COUCH_MODE_RUNNING),
-                'isRunning',
-                'get'
-            ).mockImplementation(() => running);
+            const root = document.documentElement;
+            root.classList.remove(COUCH_MODE_CLASS);
             const save = async (couchMode: boolean) => {
                 component.settingsForm.get('couchMode')?.setValue(couchMode);
                 component.settingsForm.markAsDirty();
@@ -1018,7 +1013,7 @@ describe('SettingsComponent form', () => {
             await save(true);
             expect(component.form.restartPendingControls()).toEqual([]);
 
-            running = true;
+            root.classList.add(COUCH_MODE_CLASS);
             await save(false);
             expect(component.form.restartPendingControls()).toEqual([
                 'couchMode',

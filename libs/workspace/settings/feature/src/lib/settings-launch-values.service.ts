@@ -1,5 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
-import { COUCH_MODE_RUNNING } from '@iptvnator/workspace/runtime/data-access';
+import { isCouchModeActive } from '@iptvnator/shared/interfaces';
 import { SETTINGS_RESTART_CONTROLS } from './settings-change-tracking';
 
 /**
@@ -11,7 +12,7 @@ import { SETTINGS_RESTART_CONTROLS } from './settings-change-tracking';
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsLaunchValuesService {
-    private readonly couchModeRunning = inject(COUCH_MODE_RUNNING);
+    private readonly document = inject(DOCUMENT);
     private values: Record<string, unknown> | null = null;
     /** Saved values whose restart reminder the user dismissed with Later. */
     private dismissed: Record<string, unknown> = {};
@@ -48,7 +49,7 @@ export class SettingsLaunchValuesService {
     ): Readonly<Record<string, unknown>> {
         return {
             ...this.get(),
-            couchMode: this.couchModeRunning.isRunning || saved['couchMode'],
+            couchMode: isCouchModeActive(this.document) || saved['couchMode'],
         };
     }
 

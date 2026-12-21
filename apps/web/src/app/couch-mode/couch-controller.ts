@@ -29,6 +29,7 @@ const FULLSCREEN_BUTTON = '[data-player-fullscreen-toggle]';
 const RETRY_BUTTON =
     'app-embedded-mpv-player .embedded-mpv-player__retry:not([disabled])';
 const EMBEDDED_PLAYER = 'app-embedded-mpv-player';
+const EPG_GUIDE = 'app-epg-guide';
 const PLAYER = `${EMBEDDED_PLAYER}, app-web-player-view`;
 export const OPEN_OVERLAY =
     '.cdk-overlay-pane [role="dialog"], .cdk-overlay-pane [role="menu"], ' +
@@ -281,12 +282,27 @@ export class CouchController {
         return !isTextField(target) && !this.doc.querySelector(OPEN_OVERLAY);
     }
 
+    /**
+     * An open programme guide steps days with Page Up/Down. It takes the keys
+     * aimed at itself, and at the page when nothing has the focus.
+     */
+    private guideOwnsKeys(target: Element): boolean {
+        const guide = this.doc.querySelector(EPG_GUIDE);
+        return (
+            !!guide &&
+            (guide.contains(target) ||
+                target === this.doc.body ||
+                target === this.doc.documentElement)
+        );
+    }
+
     /** The remote's CH+ (`PageUp`) is the next channel, CH- the previous one. */
     private onChannelKey(event: KeyboardEvent, target: Element): void {
         // Without a player, the keys keep paging through the lists.
         if (
             !this.doc.querySelector(PLAYER) ||
-            !this.takesChannelInput(target)
+            !this.takesChannelInput(target) ||
+            this.guideOwnsKeys(target)
         ) {
             return;
         }

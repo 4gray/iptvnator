@@ -6,7 +6,6 @@ import {
     activityEventsFactory,
     getInitialLanguage,
     APP_BUILD_INFO,
-    COUCH_MODE_RUNNING,
 } from '@iptvnator/workspace/runtime/data-access';
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
 import { PLAYBACK_ACTIVITY_EVENTS } from '@iptvnator/services/activity-events';
@@ -58,7 +57,6 @@ import { provideParentalLockPrompt } from './services/parental-lock-prompt.servi
 import { lazyProfileSwitcherFactory } from './services/profile-switcher-lazy';
 import { profilesAvailabilityFactory } from './services/profiles-availability';
 import { providePortalPlaybackPositions } from './services/portal-playback-positions.service';
-import { CouchModeService } from './couch-mode/couch-mode.service';
 import { provideAndroidPlaybackCheckpoint } from './services/android-playback-checkpoint.providers';
 import { PwaService } from './services/pwa.service';
 import { shouldEnableServiceWorker } from './services/runtime-config';
@@ -161,7 +159,6 @@ export const appConfig: ApplicationConfig = {
         },
         ...providePortalPlaybackPositions(),
         provideAndroidPlaybackCheckpoint(),
-        { provide: COUCH_MODE_RUNNING, useExisting: CouchModeService },
         {
             provide: STALKER_PLAYLIST_CONNECTION_EDITOR,
             useExisting: LazyStalkerPlaylistConnectionEditor,
