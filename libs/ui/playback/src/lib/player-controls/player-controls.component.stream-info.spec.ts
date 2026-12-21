@@ -1,3 +1,4 @@
+import type { Mock, Mocked } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
@@ -16,7 +17,7 @@ import type {
 import { type PlayerStreamStats } from './player-stream-stats.model';
 import { emptyStreamStats } from './stream-stats.spec-helpers';
 
-function createFakeController(sample: jest.Mock) {
+function createFakeController(sample: Mock) {
     const capabilities: WritableSignal<PlayerControlsCapabilities> = signal({
         ...DEFAULT_PLAYER_CAPABILITIES,
         streamStats: true,
@@ -25,24 +26,24 @@ function createFakeController(sample: jest.Mock) {
         createEmptyControlsState()
     );
     const commands = {
-        togglePlay: jest.fn(),
-        seekTo: jest.fn(),
-        seekBy: jest.fn(),
-        setVolume: jest.fn(),
-        setAudioTrack: jest.fn(),
-        setSubtitleTrack: jest.fn(),
-        addExternalSubtitleFile: jest.fn(),
-        setSubtitleDelay: jest.fn(),
-        setSubtitleStyle: jest.fn(),
-        setQualityLevel: jest.fn(),
-        setPlaybackSpeed: jest.fn(),
-        setVideoFit: jest.fn(),
-        setAspectRatio: jest.fn(),
-        toggleRecording: jest.fn(),
-        togglePictureInPicture: jest.fn(),
-        jumpToLiveEdge: jest.fn(),
-        setPictureAdjustments: jest.fn(),
-    } as jest.Mocked<PlayerControlsCommands>;
+        togglePlay: vi.fn(),
+        seekTo: vi.fn(),
+        seekBy: vi.fn(),
+        setVolume: vi.fn(),
+        setAudioTrack: vi.fn(),
+        setSubtitleTrack: vi.fn(),
+        addExternalSubtitleFile: vi.fn(),
+        setSubtitleDelay: vi.fn(),
+        setSubtitleStyle: vi.fn(),
+        setQualityLevel: vi.fn(),
+        setPlaybackSpeed: vi.fn(),
+        setVideoFit: vi.fn(),
+        setAspectRatio: vi.fn(),
+        toggleRecording: vi.fn(),
+        togglePictureInPicture: vi.fn(),
+        jumpToLiveEdge: vi.fn(),
+        setPictureAdjustments: vi.fn(),
+    } as Mocked<PlayerControlsCommands>;
     const controller: PlayerController = {
         capabilities,
         state,
@@ -55,7 +56,7 @@ function createFakeController(sample: jest.Mock) {
 describe('PlayerControlsComponent stream info', () => {
     let fixture: ComponentFixture<PlayerControlsComponent>;
     let fake: ReturnType<typeof createFakeController>;
-    let sample: jest.Mock;
+    let sample: Mock;
     let surface: HTMLElement;
 
     const queryButton = (): HTMLButtonElement | null =>
@@ -79,7 +80,7 @@ describe('PlayerControlsComponent stream info', () => {
     };
 
     beforeEach(async () => {
-        jest.useFakeTimers();
+        vi.useFakeTimers();
         localStorage.removeItem('volume');
         await TestBed.configureTestingModule({
             imports: [PlayerControlsComponent, TranslateModule.forRoot()],
@@ -88,7 +89,7 @@ describe('PlayerControlsComponent stream info', () => {
         surface = document.createElement('div');
         document.body.appendChild(surface);
 
-        sample = jest.fn((): PlayerStreamStats =>
+        sample = vi.fn((): PlayerStreamStats =>
             emptyStreamStats({ width: 1920, height: 1080, fps: 50 })
         );
         fake = createFakeController(sample);
@@ -101,19 +102,19 @@ describe('PlayerControlsComponent stream info', () => {
     afterEach(() => {
         fixture.destroy();
         surface.remove();
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('offers add-stream, Grid and Focus actions from the Multiview button next to settings', () => {
-        jest.useRealTimers();
+        vi.useRealTimers();
         const queryAdd = (): HTMLButtonElement | null =>
             fixture.nativeElement.querySelector(
                 '[data-test-id="player-controls-second-stream-button"]'
             );
         expect(queryAdd()).toBeNull();
-        const requested = jest.fn();
+        const requested = vi.fn();
         fixture.componentInstance.multiviewAddRequested.subscribe(requested);
-        const layoutRequested = jest.fn();
+        const layoutRequested = vi.fn();
         fixture.componentInstance.multiviewLayoutRequested.subscribe(
             layoutRequested
         );
@@ -195,7 +196,7 @@ describe('PlayerControlsComponent stream info', () => {
         expect(queryScrim()?.classList).toContain(visibleClass);
 
         fixture.componentInstance.menus.closeAll();
-        jest.advanceTimersByTime(10_000);
+        vi.advanceTimersByTime(10_000);
         fixture.detectChanges();
 
         expect(fixture.componentInstance.controlsAreVisible()).toBe(false);
@@ -216,20 +217,20 @@ describe('PlayerControlsComponent stream info', () => {
     });
 
     it('samples only while the popover is open', () => {
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
         expect(sample).not.toHaveBeenCalled();
 
         openPanel();
         expect(sample).toHaveBeenCalledTimes(1);
 
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
         expect(sample).toHaveBeenCalledTimes(3);
 
         openPanel();
         expect(queryPanel()).toBeNull();
 
         sample.mockClear();
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 3);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 3);
         expect(sample).not.toHaveBeenCalled();
     });
 
@@ -244,7 +245,7 @@ describe('PlayerControlsComponent stream info', () => {
         fake.state.set({ ...createEmptyControlsState() });
         fixture.detectChanges();
 
-        jest.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
+        vi.advanceTimersByTime(STREAM_STATS_SAMPLE_INTERVAL_MS * 2);
         expect(queryPanel()).toBeNull();
         expect(sample).not.toHaveBeenCalled();
     });

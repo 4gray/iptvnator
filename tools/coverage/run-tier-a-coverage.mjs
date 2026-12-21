@@ -70,7 +70,7 @@ const resolvedProjects = await readResolvedProjects();
 
 /**
  * Output is buffered per project and written in one piece when the project
- * finishes: with several Jest processes in flight, interleaved lines would be
+ * finishes: with several test processes in flight, interleaved lines would be
  * unreadable and the coverage-failure scanner would see other projects' text.
  * Holding it in memory is cheap: a finished project's block is released, fail-
  * fast starts nothing new, and a big project with every test failing printed
@@ -208,7 +208,7 @@ const ordered = orderLongestFirst(tierAProjects, (project) =>
     specCounts.get(project.name)
 );
 console.log(
-    `Tier A coverage: ${ordered.length} projects, ${concurrency} in flight, ${workersPerProject} Jest workers each (${cpuCount} cores).`
+    `Tier A coverage: ${ordered.length} projects, ${concurrency} in flight, ${workersPerProject} workers each (${cpuCount} cores).`
 );
 const startedAt = Date.now();
 const outcome = await runWithConcurrency(

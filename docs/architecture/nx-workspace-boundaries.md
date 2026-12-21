@@ -132,7 +132,7 @@ Electron's webpack build resolves `ts-loader` 9.6.2 through the existing
 `nx-electron` version range. Keep at least 9.5.7: earlier versions clear
 `rootDir` in transpile-only mode and fail with TypeScript 6 (TS5011/TS6059).
 
-Angular unit-test setup explicitly uses `setupZonelessTestEnv` and separately
+Angular Jest setup explicitly uses `setupZonelessTestEnv` and separately
 imports `zone.js/testing` for existing `fakeAsync` helpers. This preserves the
 Angular 21 scheduler used by jest-preset-angular 15: its `setupZoneTestEnv` loaded
 Zone but did not provide zone-based change detection on Angular 20+. Preset 17
@@ -141,6 +141,12 @@ does provide it, which disables automatic fixture rendering and changes
 `provideZonelessChangeDetection()` like the tests; `apps/remote-control-web`
 keeps `provideZoneChangeDetection`. Browser and Electron E2E validate both
 runtimes.
+
+The `ui-playback` pilot runs `pnpm nx test ui-playback` through an explicit
+`nx:run-commands` target. `libs/shared/testing/vitest.config.mts` resolves public
+aliases from `tsconfig.base.json` and compiles Angular components in JIT mode.
+Each spec runs in an isolated VM context with jsdom and zoneless TestBed.
+Use async hooks and await external IPC promises before `fixture.whenStable()`.
 
 ## Vite Dev-Server Patch
 

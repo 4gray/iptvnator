@@ -40,8 +40,8 @@ function createVideo(
     define('volume', overrides.volume ?? 1);
     define('currentTime', overrides.currentTime ?? 0);
     define('playbackRate', overrides.playbackRate ?? 1);
-    define('play', jest.fn().mockResolvedValue(undefined));
-    define('pause', jest.fn());
+    define('play', vi.fn().mockResolvedValue(undefined));
+    define('pause', vi.fn());
     return video;
 }
 
@@ -194,9 +194,9 @@ describe('WebVideoControlsAdapter', () => {
         const video = createVideo({ duration: 90, seekableLength: 1 });
         adapter.attach(video, {
             getAudioTracks: () => audioTracks,
-            setAudioTrack: jest.fn(),
+            setAudioTrack: vi.fn(),
             getSubtitleTracks: () => subtitleTracks,
-            setSubtitleTrack: jest.fn(),
+            setSubtitleTrack: vi.fn(),
             getDuration: () => duration,
             isLive: () => live,
         });
@@ -285,14 +285,14 @@ describe('WebVideoControlsAdapter', () => {
 
         adapter.attach(createVideo(), {
             getAudioTracks: () => single,
-            setAudioTrack: jest.fn(),
+            setAudioTrack: vi.fn(),
         });
         expect(adapter.capabilities().audioTracks).toBe(false);
 
         const multiAdapter = new WebVideoControlsAdapter();
         multiAdapter.attach(createVideo(), {
             getAudioTracks: () => multi,
-            setAudioTrack: jest.fn(),
+            setAudioTrack: vi.fn(),
         });
         expect(multiAdapter.capabilities().audioTracks).toBe(true);
         expect(multiAdapter.state().audioTracks).toEqual(multi);
@@ -305,7 +305,7 @@ describe('WebVideoControlsAdapter', () => {
         ];
         adapter.attach(createVideo(), {
             getSubtitleTracks: () => subtitles,
-            setSubtitleTrack: jest.fn(),
+            setSubtitleTrack: vi.fn(),
         });
         expect(adapter.capabilities().subtitles).toBe(true);
         expect(adapter.state().subtitlesEnabled).toBe(true);
@@ -319,13 +319,13 @@ describe('WebVideoControlsAdapter', () => {
         let subtitleTracks: PlayerTrack[] = [
             { id: 3, label: 'English', selected: false },
         ];
-        const setAudioTrack = jest.fn((id: number) => {
+        const setAudioTrack = vi.fn((id: number) => {
             audioTracks = audioTracks.map((track) => ({
                 ...track,
                 selected: track.id === id,
             }));
         });
-        const setSubtitleTrack = jest.fn((id: number) => {
+        const setSubtitleTrack = vi.fn((id: number) => {
             subtitleTracks = subtitleTracks.map((track) => ({
                 ...track,
                 selected: track.id === id,
@@ -407,7 +407,7 @@ describe('WebVideoControlsAdapter', () => {
 
     it('removes listeners on detach', () => {
         const video = createVideo();
-        const removeSpy = jest.spyOn(video, 'removeEventListener');
+        const removeSpy = vi.spyOn(video, 'removeEventListener');
         adapter.attach(video);
         adapter.detach();
         expect(removeSpy).toHaveBeenCalledWith('play', expect.any(Function));

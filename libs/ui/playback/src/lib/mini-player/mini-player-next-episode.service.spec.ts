@@ -86,8 +86,8 @@ describe('MiniPlayerNextEpisodeService', () => {
             title: 'Episode 2',
         } as ResolvedPortalPlayback;
         const vod = {
-            episodes: jest.fn(async () => rows),
-            resolveEpisode: jest.fn(async () => ({ playback: next })),
+            episodes: vi.fn(async () => rows),
+            resolveEpisode: vi.fn(async () => ({ playback: next })),
         };
         TestBed.configureTestingModule({
             providers: [

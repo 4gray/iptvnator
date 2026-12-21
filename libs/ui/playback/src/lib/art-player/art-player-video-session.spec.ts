@@ -10,7 +10,7 @@ describe('ArtPlayerVideoSession', () => {
         const player = createPlayer();
         const issues: unknown[] = [];
         const times: unknown[] = [];
-        const ended = jest.fn();
+        const ended = vi.fn();
         const session = new ArtPlayerVideoSession({
             player,
             sourceUrl: 'https://example.test/movie.mkv',
@@ -56,7 +56,7 @@ describe('ArtPlayerVideoSession', () => {
     it('reports and resumes on a catch-up archive clock when one is given', () => {
         const player = createPlayer();
         const times: Array<{ currentTime: number }> = [];
-        const resumeAt = jest.fn();
+        const resumeAt = vi.fn();
         const session = new ArtPlayerVideoSession({
             player,
             sourceUrl: 'https://example.test/archive.ts',
@@ -131,7 +131,7 @@ describe('ArtPlayerVideoSession', () => {
 
     it('removes native and ArtPlayer listeners exactly on destroy', () => {
         const player = createPlayer();
-        const ended = jest.fn();
+        const ended = vi.fn();
         const session = new ArtPlayerVideoSession({
             player,
             sourceUrl: 'https://example.test/movie.mp4',
@@ -142,7 +142,7 @@ describe('ArtPlayerVideoSession', () => {
             emitTimeUpdate: () => undefined,
             emitPlaybackEnded: ended,
         });
-        const removeEventListener = jest.spyOn(
+        const removeEventListener = vi.spyOn(
             player.video,
             'removeEventListener'
         );
@@ -185,7 +185,7 @@ function createSession(
 class MockArtplayer {
     readonly video = document.createElement('video');
     readonly handlers = new Map<string, Array<(...args: unknown[]) => void>>();
-    readonly on = jest.fn(
+    readonly on = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             handlers.push(handler);
@@ -193,7 +193,7 @@ class MockArtplayer {
             return this;
         }
     );
-    readonly off = jest.fn(
+    readonly off = vi.fn(
         (event: string, handler: (...args: unknown[]) => void) => {
             const handlers = this.handlers.get(event) ?? [];
             this.handlers.set(

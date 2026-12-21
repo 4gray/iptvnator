@@ -127,7 +127,7 @@ describe('HtmlVideoPlayerControlsBridge native text tracks', () => {
 
     it('refreshes on addtrack, removetrack, and change', () => {
         const { adapter, bridge, textTracks } = bindNativeTracks([]);
-        const refreshSpy = jest.spyOn(adapter, 'refresh');
+        const refreshSpy = vi.spyOn(adapter, 'refresh');
 
         textTracks.emit('addtrack');
         textTracks.emit('removetrack');

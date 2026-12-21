@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, ElementRef, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import {
@@ -31,8 +32,8 @@ type Intersection = Pick<
 >;
 
 class TestIntersectionObserver {
-    readonly observe = jest.fn();
-    readonly disconnect = jest.fn();
+    readonly observe = vi.fn();
+    readonly disconnect = vi.fn();
 
     constructor(readonly callback: (entries: Intersection[]) => void) {}
 
@@ -65,7 +66,7 @@ describe('SecondStreamPickerEpg', () => {
     let revision: ReturnType<typeof signal<number>>;
     let offset: ReturnType<typeof signal<number>>;
     let xmltvAvailable: Subject<boolean>;
-    let load: jest.Mock;
+    let load: Mock;
     let program: EpgProgram;
     const observerDescriptor = Object.getOwnPropertyDescriptor(
         globalThis,
@@ -73,7 +74,7 @@ describe('SecondStreamPickerEpg', () => {
     );
 
     beforeEach(() => {
-        jest.useFakeTimers({ now: new Date('2026-01-01T12:00:00Z') });
+        vi.useFakeTimers({ now: new Date('2026-01-01T12:00:00Z') });
         observers = [];
         Object.defineProperty(globalThis, 'IntersectionObserver', {
             configurable: true,
@@ -88,7 +89,7 @@ describe('SecondStreamPickerEpg', () => {
         revision = signal(0);
         offset = signal(0);
         xmltvAvailable = new Subject<boolean>();
-        load = jest.fn().mockResolvedValue(new Map());
+        load = vi.fn().mockResolvedValue(new Map());
         program = {
             channel: 'fixture-guide-id',
             title: 'Fixture current programme',
@@ -127,7 +128,7 @@ describe('SecondStreamPickerEpg', () => {
         } else {
             Reflect.deleteProperty(globalThis, 'IntersectionObserver');
         }
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     function renderRows(rows: SecondStreamChannel[]): HTMLElement[] {
@@ -214,7 +215,7 @@ describe('SecondStreamPickerEpg', () => {
         expect(load).toHaveBeenCalledTimes(2);
         expect(harness.epg.program(xmltvRow.item.uid)).toBe(program);
 
-        await jest.advanceTimersByTimeAsync(60_000);
+        await vi.advanceTimersByTimeAsync(60_000);
         await renderPreviews();
         expect(load).toHaveBeenCalledTimes(3);
         expect(harness.epg.program(xmltvRow.item.uid)).toBeNull();

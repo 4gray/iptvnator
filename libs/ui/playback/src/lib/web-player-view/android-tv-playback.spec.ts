@@ -9,7 +9,7 @@ import { AndroidTvPlayback } from './android-tv-playback';
 class RenderHost {}
 
 function setup(waitForActivity?: () => Promise<void>) {
-    const postMessage = jest.fn();
+    const postMessage = vi.fn();
     const parentalLock = signal(false);
     TestBed.configureTestingModule({
         providers: [
@@ -29,8 +29,8 @@ function setup(waitForActivity?: () => Promise<void>) {
     const storedVolume = localStorage.getItem('volume');
     const storedAudibleVolume = localStorage.getItem('volume.lastAudible');
     const token = signal(Symbol());
-    const reload = jest.fn(() => token.set(Symbol()));
-    const onPosition = jest.fn(() => events.push('position'));
+    const reload = vi.fn(() => token.set(Symbol()));
+    const onPosition = vi.fn(() => events.push('position'));
     const fixture = TestBed.createComponent(RenderHost);
     const playback = TestBed.runInInjectionContext(
         () =>
@@ -336,7 +336,7 @@ it('uses half volume for Android unmute when no audible volume is known', () => 
 it('carries the previous audible volume through the native launch and the web remount', () => {
     const { clear, open, playback, postMessage, reply, surface } = setup();
     try {
-        const apply = jest.fn();
+        const apply = vi.fn();
         const controls = () =>
             new ControlsVolume({
                 apply,

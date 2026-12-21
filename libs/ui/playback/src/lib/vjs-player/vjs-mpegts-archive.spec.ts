@@ -27,7 +27,7 @@ class FakeVideo extends EventTarget {
 function setup(source: ArchiveSeekSource | null = ARCHIVE) {
     const video = new FakeVideo();
     let current: FakeVideo | null = video;
-    const reopen = jest.fn((url: string) => {
+    const reopen = vi.fn((url: string) => {
         video.currentTime = 0;
         video.ranges = [];
         timeline.opened(url);
@@ -135,7 +135,7 @@ describe('MpegTsArchiveTimeline', () => {
 
     it('applies the resume point once per opened stream, not after a seek reopen', () => {
         const { reopen, timeline } = setup();
-        const seekElement = jest.fn();
+        const seekElement = vi.fn();
 
         timeline.resumeAt(4 * 60, seekElement);
         expect(reopen).toHaveBeenLastCalledWith(ARCHIVE.urls[4], true);
@@ -147,7 +147,7 @@ describe('MpegTsArchiveTimeline', () => {
 
     it('seeks the element for a resume point without an archive', () => {
         const { timeline } = setup(null);
-        const seekElement = jest.fn();
+        const seekElement = vi.fn();
 
         timeline.resumeAt(42, seekElement);
         timeline.resumeAt(0, seekElement);

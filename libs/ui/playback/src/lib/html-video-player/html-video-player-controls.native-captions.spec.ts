@@ -133,7 +133,7 @@ describe('HtmlVideoPlayerControlsBridge native caption preference', () => {
 
     it('cleans native listeners and detaches once on double destroy', () => {
         const { adapter, bridge, textTracks } = bindNativeTracks([]);
-        const detachSpy = jest.spyOn(adapter, 'detach');
+        const detachSpy = vi.spyOn(adapter, 'detach');
 
         bridge.destroy();
         bridge.destroy();

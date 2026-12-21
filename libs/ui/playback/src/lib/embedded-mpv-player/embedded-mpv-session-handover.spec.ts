@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import type { EmbeddedMpvSession } from '@iptvnator/shared/interfaces';
 import {
@@ -10,12 +11,12 @@ const session = (id: string) =>
     ({ id, status: 'playing' }) as EmbeddedMpvSession;
 
 describe('EmbeddedMpvSessionHandover', () => {
-    let dispose: jest.Mock;
+    let dispose: Mock;
     let handover: EmbeddedMpvSessionHandover;
 
     beforeEach(() => {
-        jest.useFakeTimers();
-        dispose = jest.fn().mockResolvedValue(null);
+        vi.useFakeTimers();
+        dispose = vi.fn().mockResolvedValue(null);
         Object.defineProperty(window, 'electron', {
             configurable: true,
             value: { disposeEmbeddedMpvSession: dispose },
@@ -25,14 +26,14 @@ describe('EmbeddedMpvSessionHandover', () => {
 
     afterEach(() => {
         delete (window as unknown as { electron?: unknown }).electron;
-        jest.useRealTimers();
+        vi.useRealTimers();
     });
 
     it('gives a parked session to the player that starts the same stream', () => {
         handover.park(url, session('mpv-1'));
 
         expect(handover.claim(url)?.id).toBe('mpv-1');
-        jest.advanceTimersByTime(EMBEDDED_MPV_PARK_MS);
+        vi.advanceTimersByTime(EMBEDDED_MPV_PARK_MS);
         expect(dispose).not.toHaveBeenCalled();
         // Taken once.
         expect(handover.claim(url)).toBeNull();
@@ -41,7 +42,7 @@ describe('EmbeddedMpvSessionHandover', () => {
     it('ends a parked session nobody came for', () => {
         handover.park(url, session('mpv-1'));
 
-        jest.advanceTimersByTime(EMBEDDED_MPV_PARK_MS);
+        vi.advanceTimersByTime(EMBEDDED_MPV_PARK_MS);
 
         expect(dispose).toHaveBeenCalledWith('mpv-1');
         expect(handover.claim(url)).toBeNull();
@@ -60,7 +61,7 @@ describe('EmbeddedMpvSessionHandover', () => {
     });
 
     it('lets a page take the session the mini player still shows', () => {
-        const letGo = jest.fn();
+        const letGo = vi.fn();
         const release = handover.hold('mpv-1', {
             streamUrl: url,
             snapshot: () => session('mpv-1'),
@@ -79,7 +80,7 @@ describe('EmbeddedMpvSessionHandover', () => {
         const release = handover.hold('mpv-1', {
             streamUrl: url,
             snapshot: () => session('mpv-1'),
-            letGo: jest.fn(),
+            letGo: vi.fn(),
         });
 
         handover.keepHeldFor('https://example.com/other.mp4');

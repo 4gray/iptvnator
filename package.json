@@ -227,6 +227,7 @@
         "zone.js": "0.16.4"
     },
     "devDependencies": {
+        "@analogjs/vite-plugin-angular": "3.2.0",
         "@angular-devkit/core": "22.3.2",
         "@angular-devkit/schematics": "22.3.2",
         "@angular-eslint/builder": "22.8.0",
@@ -286,6 +287,7 @@
         "@typescript-eslint/eslint-plugin": "^8.75.0",
         "@typescript-eslint/parser": "^8.75.0",
         "@typescript-eslint/utils": "^8.75.0",
+        "@vitest/coverage-istanbul": "5.1.2",
         "@webos-tools/cli": "3.2.6",
         "angular-eslint": "22.8.0",
         "astro": "7.3.3",
@@ -336,6 +338,7 @@
         "typescript": "6.0.3",
         "typescript-eslint": "^8.75.0",
         "vite": "8.4.2",
+        "vitest": "5.1.2",
         "yaml": "2.9.1",
         "zod": "4.6.7"
     },

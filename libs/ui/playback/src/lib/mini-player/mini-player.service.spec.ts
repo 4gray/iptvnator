@@ -44,12 +44,12 @@ describe('MiniPlayerService', () => {
         const router = {
             events,
             url: moviePage,
-            navigateByUrl: jest.fn(async () => true),
+            navigateByUrl: vi.fn(async () => true),
         };
         const labs = signal<unknown>({ miniPlayer: labOn });
         const locked = signal(false);
         const external = signal<unknown>(null);
-        const nextEpisode = { next: jest.fn(async () => null as unknown) };
+        const nextEpisode = { next: vi.fn(async () => null as unknown) };
         TestBed.configureTestingModule({
             providers: [
                 { provide: Router, useValue: router },
@@ -189,7 +189,7 @@ describe('MiniPlayerService', () => {
         const { service, leave, router } = setup();
         service.pageStreamOpened();
         await leave('/workspace/dashboard', offer);
-        const start = jest.fn();
+        const start = vi.fn();
         const ready = signal(false);
         TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
 
@@ -220,7 +220,7 @@ describe('MiniPlayerService', () => {
         const { service, leave, router } = setup();
         service.pageStreamOpened();
         await leave('/workspace/dashboard', offer);
-        const start = jest.fn();
+        const start = vi.fn();
         const ready = signal(false);
         TestBed.runInInjectionContext(() => resumeFromMiniPlayer(ready, start));
         await service.expand();
@@ -547,7 +547,7 @@ describe('MiniPlayerService', () => {
         it('is expected while a page is being left, and ended if no window opens', async () => {
             const { service, leave, events } = setup();
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
-            const endParked = jest.spyOn(handover, 'endParked');
+            const endParked = vi.spyOn(handover, 'endParked');
             service.pageStreamOpened();
 
             events.next(new NavigationStart(1, '/workspace/dashboard'));
@@ -567,7 +567,7 @@ describe('MiniPlayerService', () => {
             const { service, leave } = setup();
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
             service.pageStreamOpened();
-            const endParked = jest.spyOn(handover, 'endParked');
+            const endParked = vi.spyOn(handover, 'endParked');
 
             await leave('/workspace/dashboard', offer);
 
@@ -580,7 +580,7 @@ describe('MiniPlayerService', () => {
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
             service.pageStreamOpened();
             await leave('/workspace/dashboard', offer);
-            const endParked = jest.spyOn(handover, 'endParked');
+            const endParked = vi.spyOn(handover, 'endParked');
 
             service.close();
 
@@ -599,7 +599,7 @@ describe('MiniPlayerService', () => {
         it('goes to the page that opens the stream the window plays', async () => {
             const { service, leave } = setup();
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
-            const keep = jest.spyOn(handover, 'keepHeldFor');
+            const keep = vi.spyOn(handover, 'keepHeldFor');
             service.pageStreamOpened();
             await leave('/workspace/dashboard', offer);
 
@@ -620,7 +620,7 @@ describe('MiniPlayerService', () => {
         it('ends with the window when the page plays with another engine', async () => {
             const { service, leave } = setup();
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
-            const keep = jest.spyOn(handover, 'keepHeldFor');
+            const keep = vi.spyOn(handover, 'keepHeldFor');
             service.pageStreamOpened();
             await leave('/workspace/dashboard', offer);
 
