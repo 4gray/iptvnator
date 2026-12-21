@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Pausar pedidos a fontes indisponíveis",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Após falhas repetidas de ligação, pausa novos pedidos Xtream e Stalker durante 30 segundos. Tenta desativar esta opção se uma fonte ficar indisponível de forma intermitente. Aplica-se ao guardar, sem reiniciar.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Cada pedido será executado de forma independente. Os servidores indisponíveis podem demorar mais a indicar um erro.",
-        "STALKER_LOCAL_CATALOG": "Cópia local dos catálogos Stalker",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Permite guardar os filmes e séries de uma fonte neste dispositivo, devagar e uma página de cada vez, para não sobrecarregar o portal. Por agora, as secções continuam a ser lidas da rede.",
         "TITLE": "Definições",
         "SEARCH_RESULTS_TITLE": "Resultados da pesquisa",
         "SEARCH_RESULTS_COUNT": "Definições correspondentes a «{{query}}»: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "Guia XMLTV adicionado por URL",
                 "SPORTS_GUIDE_HINT": "Ative o guia, adicione um endereço XMLTV nas Definições e atualize-o. Os guias integrados das fontes Xtream e Stalker ainda não são lidos.",
                 "SPORTS_CHANNELS": "Uma playlist M3U ou Xtream",
-                "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados."
+                "SPORTS_CHANNELS_HINT": "Os canais são ligados ao guia pelo ID, pelo que pode começar a ver a partir de um jogo. Os canais Stalker ainda não são ligados.",
+                "STALKER_CATALOG_RUNTIME_HINT": "A cópia fica guardada na base de dados da aplicação para computador.",
+                "STALKER_SOURCE": "Uma fonte Stalker",
+                "STALKER_SOURCE_HINT": "Adicione um portal Stalker e depois inicie a cópia com o botão de sincronização no respetivo cabeçalho."
             },
             "SPORTS": "Desporto",
             "SPORTS_DESCRIPTION": "Jogos encontrados no seu guia de TV, agrupados por canais: o que está em direto, o que é repetição e onde pode ver. Funciona só com o guia, sem serviço desportivo.",
-            "OPEN_SPORTS": "Abrir Desporto"
+            "OPEN_SPORTS": "Abrir Desporto",
+            "STALKER_CATALOG": "Cópia local dos catálogos Stalker",
+            "STALKER_CATALOG_DESCRIPTION": "Adiciona um botão de sincronização às fontes Stalker. Permite guardar os filmes e séries de uma fonte neste dispositivo, devagar e uma página de cada vez, para não sobrecarregar o portal. Por agora, as secções continuam a ser lidas da rede.",
+            "SHOW_DETAILS": "Mostrar detalhes",
+            "HIDE_DETAILS": "Ocultar detalhes"
         },
         "EXPLORE": {
             "TITLE": "Explorar",

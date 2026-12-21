@@ -33,7 +33,6 @@ function createSection(
             startupWindowMode: new FormControl(null),
             stripCountryPrefix: new FormControl(false),
             portalConnectivityGuard: new FormControl(false),
-            stalkerLocalCatalog: new FormControl(false),
         })
     );
     fixture.componentRef.setInput('languageEnum', Language);
@@ -83,32 +82,6 @@ describe('SettingsGeneralSectionComponent keyboard shortcuts', () => {
         shortcutsButton(fixture).click();
 
         await expect(fixture.whenStable()).resolves.not.toThrow();
-    });
-});
-
-describe('Stalker local catalog setting', () => {
-    afterEach(() => TestBed.resetTestingModule());
-
-    it('is offered with the desktop portal settings only and marked experimental', () => {
-        const fixture = createSection();
-        const row = () =>
-            fixture.nativeElement.querySelector(
-                '[data-setting-id="stalker-local-catalog"]'
-            ) as HTMLElement | null;
-        expect(row()).toBeNull();
-
-        fixture.componentRef.setInput('supportsPortalConnectivityGuard', true);
-        fixture.detectChanges();
-
-        expect(row()?.querySelector('.settings-chip')).not.toBeNull();
-        (
-            row()?.querySelector(
-                '[data-test-id="stalker-local-catalog-toggle"] button'
-            ) as HTMLButtonElement
-        ).click();
-        expect(
-            fixture.componentInstance.form().get('stalkerLocalCatalog')?.value
-        ).toBe(true);
     });
 });
 

@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Anfragen an nicht erreichbare Quellen pausieren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Nach wiederholten Verbindungsfehlern neue Xtream- und Stalker-Anfragen 30 Sekunden pausieren. Bei zeitweise nicht erreichbaren Quellen versuchsweise deaktivieren. Gilt nach dem Speichern ohne Neustart.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Jede Anfrage wird unabhängig ausgeführt. Bei nicht erreichbaren Servern kann die Fehlermeldung länger dauern.",
-        "STALKER_LOCAL_CATALOG": "Lokale Kopie von Stalker-Katalogen",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Die Bereiche werden vorerst weiterhin aus dem Netzwerk geladen.",
         "TITLE": "Einstellungen",
         "SEARCH_RESULTS_TITLE": "Suchergebnisse",
         "SEARCH_RESULTS_COUNT": "Einstellungen zu „{{query}}“: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "XMLTV-Programm per URL hinzugefügt",
                 "SPORTS_GUIDE_HINT": "Schalte das TV-Programm ein, füge in den Einstellungen eine XMLTV-Adresse hinzu und aktualisiere sie. Die eingebauten Programme von Xtream- und Stalker-Quellen werden noch nicht gelesen.",
                 "SPORTS_CHANNELS": "Eine M3U- oder Xtream-Playlist",
-                "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet."
+                "SPORTS_CHANNELS_HINT": "Sender werden über ihre Programm-ID zugeordnet, sodass du ein Spiel direkt starten kannst. Stalker-Sender werden noch nicht zugeordnet.",
+                "STALKER_CATALOG_RUNTIME_HINT": "Die Kopie wird in der Datenbank der Desktop-App gespeichert.",
+                "STALKER_SOURCE": "Eine Stalker-Quelle",
+                "STALKER_SOURCE_HINT": "Füge ein Stalker-Portal hinzu und starte die Kopie dann mit der Synchronisierungsschaltfläche in seiner Kopfzeile."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Spiele aus deinem TV-Programm, über alle Sender gebündelt: was live läuft, was eine Wiederholung ist und wo du es sehen kannst. Arbeitet nur mit dem TV-Programm, ohne Sportdienst.",
-            "OPEN_SPORTS": "Sport öffnen"
+            "OPEN_SPORTS": "Sport öffnen",
+            "STALKER_CATALOG": "Lokale Kopie von Stalker-Katalogen",
+            "STALKER_CATALOG_DESCRIPTION": "Fügt Stalker-Quellen eine Synchronisierungsschaltfläche hinzu. Damit lassen sich Filme und Serien einer Quelle auf diesem Gerät speichern, langsam und Seite für Seite, damit das Portal nicht überlastet wird. Die Bereiche werden vorerst weiterhin aus dem Netzwerk geladen.",
+            "SHOW_DETAILS": "Details anzeigen",
+            "HIDE_DETAILS": "Details ausblenden"
         },
         "EXPLORE": {
             "TITLE": "Erkunden",

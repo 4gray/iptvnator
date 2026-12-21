@@ -61,6 +61,29 @@ describe('SettingsStore dashboard rail settings', () => {
 
     afterEach(() => injector.destroy());
 
+    it('carries the old Stalker catalog switch over to its lab', async () => {
+        storedSettings = { stalkerLocalCatalog: true };
+        const store = injector.get(SettingsStore);
+        expect(store.stalkerCatalogLab()).toBe(false);
+
+        await store.loadSettings();
+
+        expect(store.stalkerCatalogLab()).toBe(true);
+        expect(store.resolvedLabs().stalkerCatalog).toBe(true);
+    });
+
+    it('keeps the Stalker catalog lab off once it was switched off there', async () => {
+        storedSettings = {
+            stalkerLocalCatalog: true,
+            labs: { stalkerCatalog: false },
+        } as never;
+        const store = injector.get(SettingsStore);
+
+        await store.loadSettings();
+
+        expect(store.stalkerCatalogLab()).toBe(false);
+    });
+
     it('reflects a committed TMDB transfer without writing settings again', async () => {
         storedSettings = {
             tmdb: { enabled: true, apiKey: 'synthetic-old-key' },

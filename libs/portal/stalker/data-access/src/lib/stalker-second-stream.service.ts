@@ -64,7 +64,7 @@ export class StalkerSecondStreamService {
         dataService: inject(DataService),
         stalkerSession: this.session,
         portalRepair: inject(StalkerPortalRepairService),
-        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
+        localCatalog: inject(SettingsStore).stalkerCatalogLab,
     };
     private readonly locks = inject(ParentalLockService);
     private readonly favorites = inject(StalkerFavoritePlaybackResolver);

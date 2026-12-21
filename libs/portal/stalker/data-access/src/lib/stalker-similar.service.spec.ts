@@ -46,7 +46,7 @@ describe(StalkerSimilarService.name, () => {
                 { provide: DataService, useValue: { sendIpcEvent: send } },
                 {
                     provide: SettingsStore,
-                    useValue: { stalkerLocalCatalog: () => localCatalog },
+                    useValue: { stalkerCatalogLab: () => localCatalog },
                 },
                 {
                     provide: StalkerSessionService,

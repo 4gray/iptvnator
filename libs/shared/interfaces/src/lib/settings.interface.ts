@@ -352,9 +352,8 @@ export interface Settings {
      */
     webXtreamCatchUp?: boolean;
     /**
-     * Experimental, desktop only: Stalker sources get a sync button that can
-     * save the source's movie and series catalog on this device. Off by
-     * default; a source keeps no copy until the user asks for one.
+     * Legacy: the switch of the Stalker catalog copy before it became the
+     * `stalkerCatalog` lab. Only read once, by `labsWithLegacySwitches`.
      */
     stalkerLocalCatalog?: boolean;
     /**

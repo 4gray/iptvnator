@@ -416,8 +416,6 @@
         "PORTAL_CONNECTIVITY_GUARD": "Verzoeken aan onbereikbare bronnen pauzeren",
         "PORTAL_CONNECTIVITY_GUARD_DESCRIPTION": "Pauzeer nieuwe Xtream- en Stalker-verzoeken 30 seconden na herhaalde verbindingsfouten. Probeer dit uit te schakelen als een bron af en toe onbereikbaar is. Geldt na opslaan, zonder herstart.",
         "PORTAL_CONNECTIVITY_GUARD_DISABLED": "Elk verzoek wordt onafhankelijk uitgevoerd. Bij onbereikbare servers kan een foutmelding langer duren.",
-        "STALKER_LOCAL_CATALOG": "Lokale kopie van Stalker-catalogi",
-        "STALKER_LOCAL_CATALOG_DESCRIPTION": "Voegt een synchronisatieknop toe aan Stalker-bronnen. Daarmee kun je de films en series van een bron op dit apparaat opslaan, langzaam en pagina voor pagina, zodat het portaal niet wordt overbelast. Secties worden voorlopig nog van het netwerk gelezen.",
         "TITLE": "Instellingen",
         "SEARCH_RESULTS_TITLE": "Zoekresultaten",
         "SEARCH_RESULTS_COUNT": "Instellingen voor “{{query}}”: {{count}}",
@@ -1046,11 +1044,18 @@
                 "SPORTS_GUIDE": "XMLTV-gids toegevoegd via URL",
                 "SPORTS_GUIDE_HINT": "Zet de gids aan, voeg in Instellingen een XMLTV-adres toe en vernieuw het. De ingebouwde gidsen van Xtream- en Stalker-bronnen worden nog niet gelezen.",
                 "SPORTS_CHANNELS": "Een M3U- of Xtream-afspeellijst",
-                "SPORTS_CHANNELS_HINT": "Zenders worden via hun gids-ID gekoppeld, zodat je vanuit een wedstrijd kunt gaan kijken. Stalker-zenders worden nog niet gekoppeld."
+                "SPORTS_CHANNELS_HINT": "Zenders worden via hun gids-ID gekoppeld, zodat je vanuit een wedstrijd kunt gaan kijken. Stalker-zenders worden nog niet gekoppeld.",
+                "STALKER_CATALOG_RUNTIME_HINT": "De kopie wordt opgeslagen in de database van de desktop-app.",
+                "STALKER_SOURCE": "Een Stalker-bron",
+                "STALKER_SOURCE_HINT": "Voeg een Stalker-portaal toe en start de kopie daarna met de synchronisatieknop in de kop ervan."
             },
             "SPORTS": "Sport",
             "SPORTS_DESCRIPTION": "Wedstrijden uit je tv-gids, gebundeld over zenders: wat live is, wat een herhaling is en waar je het kunt kijken. Werkt alleen met de gids, zonder sportdienst.",
-            "OPEN_SPORTS": "Sport openen"
+            "OPEN_SPORTS": "Sport openen",
+            "STALKER_CATALOG": "Lokale kopie van Stalker-catalogi",
+            "STALKER_CATALOG_DESCRIPTION": "Voegt een synchronisatieknop toe aan Stalker-bronnen. Daarmee kun je de films en series van een bron op dit apparaat opslaan, langzaam en pagina voor pagina, zodat het portaal niet wordt overbelast. Secties worden voorlopig nog van het netwerk gelezen.",
+            "SHOW_DETAILS": "Details tonen",
+            "HIDE_DETAILS": "Details verbergen"
         },
         "EXPLORE": {
             "TITLE": "Verkennen",

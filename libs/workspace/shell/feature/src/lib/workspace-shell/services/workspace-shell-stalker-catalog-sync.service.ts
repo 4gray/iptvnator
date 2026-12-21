@@ -45,7 +45,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
     private readonly playlist = computed(() => {
         const context = this.routeState.currentContext();
         const playlist = this.routeState.activePlaylist();
-        return this.settings.stalkerLocalCatalog?.() === true &&
+        return this.settings.stalkerCatalogLab?.() === true &&
             typeof window !== 'undefined' &&
             typeof window.electron?.dbSaveStalkerCatalogPage === 'function' &&
             context?.provider === 'stalker' &&
@@ -90,7 +90,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
         effect(() => {
             // Switching the experiment off also takes the Stop button away,
             // so nothing may keep reading a portal behind it.
-            if (this.settings.stalkerLocalCatalog?.() !== true) {
+            if (this.settings.stalkerCatalogLab?.() !== true) {
                 const sync = untracked(this.sync);
                 void sync?.stopAll();
                 return;
@@ -104,7 +104,7 @@ export class WorkspaceShellStalkerCatalogSyncService {
     }
 
     private isEnabled(): boolean {
-        return this.settings.stalkerLocalCatalog?.() === true;
+        return this.settings.stalkerCatalogLab?.() === true;
     }
 
     /** Start, continue or refresh; Stop while it runs; or remove the copy. */
