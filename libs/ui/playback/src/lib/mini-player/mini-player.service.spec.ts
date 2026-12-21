@@ -514,6 +514,27 @@ describe('MiniPlayerService', () => {
             );
         });
 
+        it('joins a second request made while the first one looks up', async () => {
+            const { service, leave, nextEpisode } = setup();
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', episode);
+            let answer: (value: unknown) => void = () => undefined;
+            nextEpisode.next.mockReturnValue(
+                new Promise((resolve) => (answer = resolve))
+            );
+
+            // The end of the episode, then the button.
+            const atEnd = service.advance();
+            const byHand = service.advance();
+            await Promise.resolve();
+            answer(following);
+
+            await expect(atEnd).resolves.toBe(true);
+            await expect(byHand).resolves.toBe(true);
+            expect(nextEpisode.next).toHaveBeenCalledTimes(1);
+            expect(service.session()?.playback).toBe(following);
+        });
+
         it('forgets an answer that arrives after the window closed', async () => {
             const { service, leave, nextEpisode } = setup();
             service.pageStreamOpened();

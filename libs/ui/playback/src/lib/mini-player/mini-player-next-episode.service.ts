@@ -88,7 +88,18 @@ export class MiniPlayerNextEpisodeService implements MiniPlayerNextEpisode {
             } as UnifiedCollectionItem;
         }
         if (!info.seriesXtreamId) return null;
-        return { ...base, sourceType: 'xtream', xtreamId: info.seriesXtreamId };
+        // The category is part of the page's address. The access check needs
+        // it: with parental lock on, a series of unknown category is refused
+        // as soon as any series category is locked.
+        const category = /\/xtreams\/[^/]+\/series\/(\d+)\/\d+/.exec(
+            session.returnUrl
+        )?.[1];
+        return {
+            ...base,
+            sourceType: 'xtream',
+            xtreamId: info.seriesXtreamId,
+            ...(category ? { categoryId: Number(category) } : {}),
+        };
     }
 }
 

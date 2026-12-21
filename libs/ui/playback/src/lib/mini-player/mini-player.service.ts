@@ -297,29 +297,41 @@ export class MiniPlayerService {
     readonly canAdvance = computed(
         () => this.session()?.playback.contentInfo?.contentType === 'episode'
     );
-    private advancing: AbortController | null = null;
+    private advancing: {
+        session: MiniPlayerSession;
+        abort: AbortController;
+        done: Promise<boolean>;
+    } | null = null;
 
     /**
      * Plays the episode after the current one in the window. False when
      * there is none, it cannot be opened, or the window moved on meanwhile.
+     * A second request for the same episode (the button during the lookup
+     * its end started) joins the first one.
      */
-    async advance(): Promise<boolean> {
+    advance(): Promise<boolean> {
         const session = this.session();
-        if (!session || !this.canAdvance()) return false;
-        this.advancing?.abort();
-        const request = (this.advancing = new AbortController());
-        const next = await this.loadNextEpisode()
-            .then((lookup) => lookup.next(session, request.signal))
-            .catch(() => null);
-        if (request.signal.aborted || this.current() !== session || !next)
-            return false;
-        this.current.set({
-            ...session,
-            playback: next,
-            position: next.startTime ?? 0,
-            key: `mini-player-${++this.sequence}`,
-        });
-        return true;
+        if (!session || !this.canAdvance()) return Promise.resolve(false);
+        if (this.advancing?.session === session) return this.advancing.done;
+        this.advancing?.abort.abort();
+        const abort = new AbortController();
+        const done = this.loadNextEpisode()
+            .then((lookup) => lookup.next(session, abort.signal))
+            .catch(() => null)
+            .then((next) => {
+                if (this.advancing?.abort === abort) this.advancing = null;
+                if (abort.signal.aborted || this.current() !== session || !next)
+                    return false;
+                this.current.set({
+                    ...session,
+                    playback: next,
+                    position: next.startTime ?? 0,
+                    key: `mini-player-${++this.sequence}`,
+                });
+                return true;
+            });
+        this.advancing = { session, abort, done };
+        return done;
     }
 
     /** Closed by the user or taken over: nothing may go on playing. */
@@ -330,7 +342,7 @@ export class MiniPlayerService {
     }
 
     private dismiss(): void {
-        this.advancing?.abort();
+        this.advancing?.abort.abort();
         this.current.set(null);
         // A page still loading must not start what was just dismissed.
         this.resumeAt.set(null);

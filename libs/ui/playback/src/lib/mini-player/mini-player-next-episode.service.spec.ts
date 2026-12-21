@@ -117,6 +117,7 @@ describe('MiniPlayerNextEpisodeService', () => {
                 contentType: 'series',
                 playlistId: 'p1',
                 xtreamId: 1,
+                categoryId: 3,
             }),
             signal
         );
