@@ -1,6 +1,52 @@
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { epgSqlTimestamp } from '@iptvnator/shared/database/epg-time';
+import type { Database } from 'better-sqlite3';
 import { sql, type SQLWrapper } from 'drizzle-orm';
+import { epgPrograms } from '../database/schema';
+
+// Drizzle requires SQL projections when FROM includes SQLite's INDEXED BY.
+export const currentProgramColumns = {
+    id: sql<number>`${epgPrograms.id}`,
+    channelId: sql<string>`${epgPrograms.channelId}`,
+    title: sql<string>`${epgPrograms.title}`,
+    description: sql<string | null>`${epgPrograms.description}`,
+    category: sql<string | null>`${epgPrograms.category}`,
+    iconUrl: sql<string | null>`${epgPrograms.iconUrl}`,
+    rating: sql<string | null>`${epgPrograms.rating}`,
+    episodeNum: sql<string | null>`${epgPrograms.episodeNum}`,
+};
+
+const timeRangeReaders = new WeakMap<Database, boolean>();
+
+// A freshly moved guide lacks planner statistics. The deduplication index
+// omits stop, forcing a table lookup for every historical candidate.
+export function currentProgramTable(
+    reader: Database | undefined,
+    scoped: boolean
+) {
+    if (
+        !reader ||
+        scoped ||
+        process.env['IPTVNATOR_DISABLE_EPG_FAST_IMPORT'] === '1'
+    ) {
+        return epgPrograms;
+    }
+    let indexed = timeRangeReaders.get(reader);
+    if (indexed === undefined) {
+        indexed = !!reader
+            .prepare(
+                `SELECT 1 FROM main.sqlite_schema
+                 WHERE type = 'index' AND tbl_name = 'epg_programs'
+                   AND name = 'idx_epg_programs_time_range'
+                   AND EXISTS (SELECT 1 FROM main.sqlite_schema WHERE name = 'epg_cache_version')`
+            )
+            .get();
+        timeRangeReaders.set(reader, indexed);
+    }
+    return indexed
+        ? sql`${epgPrograms} INDEXED BY idx_epg_programs_time_range`
+        : epgPrograms;
+}
 
 /**
  * Shared shape for a raw `epg_programs` row as read by both

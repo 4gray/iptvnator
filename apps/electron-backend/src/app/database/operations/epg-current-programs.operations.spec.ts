@@ -53,6 +53,69 @@ describe('getCurrentEpgPrograms', () => {
         ).rejects.toThrow(/epg_programs/);
     });
 
+    it.each([
+        { mode: 'dedicated', indexed: true },
+        { mode: 'catalogue', indexed: false },
+        { mode: 'missing index', indexed: false },
+        { mode: 'scoped', indexed: false },
+        { mode: 'disabled', indexed: false },
+    ])(
+        'selects the time index only for unscoped guide reads ($mode)',
+        async ({ mode, indexed }) => {
+            jest.replaceProperty(process, 'env', {
+                ...process.env,
+                IPTVNATOR_DISABLE_EPG_FAST_IMPORT:
+                    mode === 'disabled' ? '1' : '0',
+            });
+            if (mode !== 'catalogue') {
+                sqlite.exec(
+                    'CREATE TABLE epg_cache_version(version INTEGER); INSERT INTO epg_cache_version VALUES(1)'
+                );
+            }
+            if (mode === 'missing index')
+                sqlite.exec('DROP INDEX idx_epg_programs_time_range');
+            const db = drizzle(sqlite, { schema });
+            const prepare = jest.spyOn(sqlite, 'prepare');
+            const request = {
+                channelIds: ['synthetic.news'],
+                options: {
+                    nowMs: Date.parse('2026-06-21T12:00:00Z'),
+                    sourceUrls:
+                        mode === 'scoped'
+                            ? ['https://guide.example.com/epg.xml']
+                            : [],
+                },
+            };
+            try {
+                for (let i = 0; i < 2; i++) {
+                    const result = await getCurrentEpgPrograms(db, request);
+                    expect(result['synthetic.news']?.title).toBe(
+                        'Synthetic Bulletin'
+                    );
+                }
+                const statements = prepare.mock.calls.map(
+                    ([statement]) => statement
+                );
+                const lookups = statements.filter((statement) =>
+                    /group by/i.test(statement)
+                );
+                expect(lookups).toHaveLength(2);
+                for (const lookup of lookups) {
+                    expect(
+                        /indexed by idx_epg_programs_time_range/i.test(lookup)
+                    ).toBe(indexed);
+                }
+                expect(
+                    statements.filter((statement) =>
+                        /sqlite_schema/.test(statement)
+                    ).length
+                ).toBeLessThanOrEqual(1);
+            } finally {
+                jest.restoreAllMocks();
+            }
+        }
+    );
+
     it('folds only strings', () => {
         const fold = sqlite.prepare('SELECT epg_fold_channel_key(?) AS value');
         expect(fold.get('ÄB')).toEqual({ value: 'äb' });

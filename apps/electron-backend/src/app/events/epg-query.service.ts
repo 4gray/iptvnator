@@ -1,4 +1,5 @@
 import { epgLogger } from '../util/epg-logger';
+import type { Database } from 'better-sqlite3';
 import {
     and,
     asc,
@@ -30,6 +31,8 @@ import {
 } from './epg-channel-candidate-index.util';
 import { epgTimePrefilterBounds } from './epg-guide-window.util';
 import {
+    currentProgramColumns,
+    currentProgramTable,
     epgProgrammeSlotKey,
     epgSlotInstant,
     epgSlotUtc,
@@ -52,7 +55,7 @@ interface EpgProgramSelectRow {
     episodeNum: string | null;
 }
 
-type EpgDatabase = AppDatabase;
+type EpgDatabase = AppDatabase & { $client?: Database };
 type EpgChannelRow = typeof schema.epgChannels.$inferSelect;
 
 /**
@@ -681,11 +684,11 @@ export class EpgQueryService {
             chunkRows.push(
                 await db
                     .select({
-                        ...getTableColumns(schema.epgPrograms),
+                        ...currentProgramColumns,
                         start: epgSlotUtc(startTime),
                         stop: epgSlotUtc(stopTime),
                     })
-                    .from(schema.epgPrograms)
+                    .from(currentProgramTable(db.$client, scoped))
                     .where(
                         this.withProgramSourceScope(
                             and(

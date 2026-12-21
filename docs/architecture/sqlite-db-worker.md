@@ -166,6 +166,14 @@ connection (the worker runs the service with `onFailure: throw`), and
 `IPTVNATOR_DISABLE_EPG_READ_WORKER=1` forces that path (kill switch, remove
 after 0.27).
 
+For unscoped current programmes the dedicated reader uses
+`idx_epg_programs_time_range` when available. It can check `stop` in the
+index before looking up the full row. Without planner statistics a newly
+migrated guide can otherwise use the deduplication index and visit every
+historical row in the start range. The reader checks the schema once per
+connection. Source-scoped reads and legacy catalogues keep planner selection.
+`IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` also restores planner selection here.
+
 EPG source settings read the oldest retained programme through
 `DB_GET_OLDEST_EPG_PROGRAM_STARTS` on the search worker instead: unlike the
 short "now playing" lookup, that scan can walk a large source, so it must not
