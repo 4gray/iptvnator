@@ -6,13 +6,18 @@ import {
     restoreFavoritesChannelSortMode,
 } from '@iptvnator/portal/shared/util';
 
-interface FavoritesSortOption {
-    readonly mode: FavoritesChannelSortMode;
-    readonly translationKey: string;
-    readonly icon: string;
+export interface FavoritesSortState {
+    readonly mode: Signal<FavoritesChannelSortMode>;
+    readonly labelKey: Signal<string>;
+    readonly options: readonly {
+        readonly mode: FavoritesChannelSortMode;
+        readonly translationKey: string;
+        readonly icon: string;
+    }[];
+    setMode(mode: FavoritesChannelSortMode): void;
 }
 
-const FAVORITES_SORT_OPTIONS: readonly FavoritesSortOption[] = [
+const FAVORITES_SORT_OPTIONS: FavoritesSortState['options'] = [
     {
         mode: 'custom',
         translationKey: 'WORKSPACE.SORT_CUSTOM',
@@ -34,13 +39,6 @@ const FAVORITES_SORT_OPTIONS: readonly FavoritesSortOption[] = [
         icon: 'schedule',
     },
 ];
-
-export interface FavoritesSortState {
-    readonly mode: Signal<FavoritesChannelSortMode>;
-    readonly labelKey: Signal<string>;
-    readonly options: readonly FavoritesSortOption[];
-    setMode(mode: FavoritesChannelSortMode): void;
-}
 
 /**
  * Sort order of the favorites live rail. The choice is global rather than

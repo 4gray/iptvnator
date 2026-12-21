@@ -26,7 +26,7 @@ export interface SourceDefinition {
     rawM3u?: string;
 }
 
-interface SourceInventoryEntry {
+export interface SourceInventoryEntry {
     source: SourceDefinition;
     revision: string;
 }
