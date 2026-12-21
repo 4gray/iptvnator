@@ -180,6 +180,17 @@ export async function searchStalkerCatalog(
         return { items: [], total: 0 };
     }
     const source = sql`playlist_id = ${playlistId} AND type = ${type}`;
+    // A portal that sends no dates lists "by date added" in an order of
+    // its own, which the copy does not keep: let the portal answer.
+    if (
+        query.listing?.sortBy === 'added' &&
+        !(await hasRows(
+            db,
+            sql`${source} AND added IS NOT NULL AND added != ''`
+        ))
+    ) {
+        return null;
+    }
     const result = await readPage(
         db,
         sql`${source} AND ${listing?.filter ?? sql`1`} AND ${term ?? sql`1`}`,

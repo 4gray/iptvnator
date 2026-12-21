@@ -137,7 +137,21 @@ describe('Stalker category pages from the local copy', () => {
         expect(await list({ categoryId: '99' }, { term: 'alien' })).toBeNull();
         // An empty copy is a real answer for the whole catalog.
         await store({ items: [], run: 2 });
-        expect((await list({ categoryId: '*' }))?.total).toBe(0);
+        expect((await list({ categoryId: '*', sortBy: 'name' }))?.total).toBe(
+            0
+        );
+    });
+
+    it('leaves the date order of a portal without dates to the portal', async () => {
+        await store({
+            items: TITLES.map((title) => ({ ...title, added: null })),
+        });
+        expect(await list({ categoryId: '*' })).toBeNull();
+        expect(await titles({ sortBy: 'name' })).toEqual([
+            'Alien',
+            'solaris',
+            'Stalker',
+        ]);
     });
 
     it('rejects a listing it does not understand', async () => {

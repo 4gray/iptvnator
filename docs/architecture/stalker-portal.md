@@ -1772,6 +1772,8 @@ library features over a whole catalog instead of one server page.
       for answers `null` (with or without a search phrase) and the portal is
       asked, so a portal whose rows
       carry another id than its category list loses nothing.
+    - A copy in which no row has an `added` date does not answer the
+      date order: such a portal lists in an order of its own.
     - Page 1 decides for the list (`runtime.catalogPageSources`, per list
       key of source, type, category, search and sort). When the copy stops
       answering on a later page, the list restarts from page 1 at the
