@@ -293,6 +293,32 @@ describe('MiniPlayerService', () => {
         }
     });
 
+    it('returns with the state a page offers for the title it shows in place', async () => {
+        const { service, leave } = setup();
+        const item = { id: '7', name: 'Series' };
+        const withdraw = service.offerReturnState(() => ({
+            openStalkerItem: item,
+        }));
+        service.pageStreamOpened();
+
+        await leave('/workspace/dashboard', offer);
+
+        expect(service.session()?.returnState).toMatchObject({
+            openStalkerItem: item,
+        });
+        expect(service.returnTarget()?.state).toMatchObject({
+            openStalkerItem: item,
+        });
+
+        // A page that is gone adds nothing to the next hand-over.
+        withdraw();
+        service.pageStreamOpened();
+        await leave('/workspace/settings', offer);
+        expect(service.session()?.returnState ?? {}).not.toHaveProperty(
+            'openStalkerItem'
+        );
+    });
+
     describe('an Embedded MPV session that moves with the stream', () => {
         it('is expected while a page is being left, and ended if no window opens', async () => {
             const { service, leave, events } = setup();

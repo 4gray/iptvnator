@@ -137,8 +137,23 @@ position before navigating, so the page resumes from the second the window
 reached. Wired today: Xtream movie (`VodDetailsPlaybackService`, its primary
 Play / Continue) and Xtream series (`resumeEpisodeFromMiniPlayer`: the very
 episode the window plays, the series' Continue only as a fallback). Stalker
-movie and series pages are not wired yet: the window leads to their page and
-keeps playing.
+is wired too, see below.
+
+A Stalker detail has no URL of its own: the item lives in the store and the
+catalog drops it when its page is left. `StalkerCatalogDetailComponent`
+therefore offers the item as extra return state
+(`returnStateForMiniPlayer`, read by the service on `NavigationStart`), under
+`openStalkerItem`, the key every other hand-over into the catalog uses, so
+`createStalkerCatalogHandoff` opens the item again on arrival. Favorites and
+Recently viewed keep their open detail in their own history state already.
+The movie then starts through `resumeStalkerVodFromMiniPlayer` (catalog and
+collection detail), an episode through the series view's one-shot resume
+target (`injectStalkerSeriesResumeTarget`): the episode the window plays
+takes the path of the dashboard's "Resume episode", including the lazy
+season it may live in.
+
+Closing a Stalker detail with its Back while it stays on the same route (the
+list of the same category) is not a navigation, so nothing is handed over.
 
 An M3U movie keeps no position of its own. For it the service remembers the
 second the window reached when the user goes back
@@ -163,6 +178,9 @@ eagerly. The window and its player come from
 - `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
   entry through hand-over and back; the header Back from a playing movie;
   close; paused player; lab off.
+- `apps/web-e2e/src/mini-player-stalker.e2e.ts`: Stalker episode and movie
+  from the catalog, and an episode from Favorites, through hand-over and
+  back.
 - `embedded-mpv-session-handover.spec.ts`,
   `embedded-mpv-session-controller.handover.spec.ts`: park, claim, hold.
 - `apps/electron-backend-e2e/src/mini-player-mpv.e2e.ts`: one frame-copy

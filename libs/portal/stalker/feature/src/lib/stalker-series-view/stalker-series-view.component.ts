@@ -21,7 +21,6 @@ import { FavoritesButtonComponent } from '../stalker-favorites-button/stalker-fa
 import {
     findStalkerResumeLazySeason,
     resolveStalkerResumeEpisode,
-    STALKER_SERIES_RESUME_TARGET,
     StalkerResumeSeasonHydration,
     stalkerSeriesResumeKey,
 } from './stalker-series-resume';
@@ -120,6 +119,7 @@ import { toStalkerSeriesId } from './stalker-series-id';
 import { StalkerSeriesPositionsService } from './stalker-series-positions.service';
 import { StalkerSeriesWatchToggleService } from './stalker-series-watch-toggle.service';
 import { StalkerVodSeasonEpisodeLoader } from './stalker-vod-season-episode-loader';
+import { injectStalkerSeriesResumeTarget } from './stalker-series-mini-player-resume';
 import {
     createStalkerSeriesDownloadAdapter,
     STALKER_SERIES_DOWNLOAD_MODES,
@@ -203,7 +203,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
     private readonly logger = createLogger('StalkerSeriesView');
     readonly inlinePlayback = signal<ResolvedPortalPlayback | null>(null);
     readonly episodePlaybackPositions = this.positions.episodePlaybackPositions;
-    private readonly seriesResumeTarget = inject(STALKER_SERIES_RESUME_TARGET);
+    private readonly seriesResumeTarget = injectStalkerSeriesResumeTarget();
     private consumedSeriesResumeKey: string | null = null;
     private readonly seriesResumeSeasonHydration =
         new StalkerResumeSeasonHydration();

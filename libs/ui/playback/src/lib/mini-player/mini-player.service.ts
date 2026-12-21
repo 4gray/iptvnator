@@ -120,10 +120,11 @@ export class MiniPlayerService {
                     url: this.router.url,
                     // After Back or Forward the browser already shows the
                     // state of the entry it went to, not of this page.
-                    state:
+                    state: this.withPageReturnState(
                         event.navigationTrigger === 'popstate'
                             ? this.pageState
-                            : currentHistoryState(),
+                            : currentHistoryState()
+                    ),
                 };
                 this.offered = null;
                 this.handover.expectTakeover(this.enabled());
@@ -157,6 +158,28 @@ export class MiniPlayerService {
 
     /** History state of the page the router last arrived on. */
     private pageState: unknown = null;
+
+    private pageReturnState: (() => Record<string, unknown> | null) | null =
+        null;
+
+    /**
+     * For a page that shows its title in place, without a URL of its own (a
+     * Stalker detail): history state that opens the title again on return.
+     * Returns the function that withdraws it.
+     */
+    offerReturnState(state: () => Record<string, unknown> | null): () => void {
+        this.pageReturnState = state;
+        return () => {
+            if (this.pageReturnState === state) this.pageReturnState = null;
+        };
+    }
+
+    private withPageReturnState(state: unknown): unknown {
+        const extra = this.enabled() ? this.pageReturnState?.() : null;
+        if (!extra) return state;
+        const base = state && typeof state === 'object' ? state : {};
+        return { ...base, ...extra };
+    }
 
     /** Nothing playing, nothing pending: the stream's owner is gone. */
     private retire(): void {
@@ -333,4 +356,17 @@ export function resumeFromMiniPlayer(
                 start(service.session()?.playback ?? null);
         });
     });
+}
+
+/**
+ * For a page that shows a title in place: `state` is added to the history
+ * state the mini player returns with, while the page lives. Call in an
+ * injection context.
+ */
+export function returnStateForMiniPlayer(
+    state: () => Record<string, unknown> | null
+): void {
+    inject(DestroyRef).onDestroy(
+        inject(MiniPlayerService).offerReturnState(state)
+    );
 }
