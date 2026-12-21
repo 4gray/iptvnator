@@ -6,9 +6,6 @@ import type {
 
 export type WorkspacePlaylistType =
     'xtream' | 'url' | 'text' | 'file' | 'stalker' | 'auto';
-export type PlaylistCategory = 'm3u' | 'xtream' | 'stalker';
-export type M3uSubType = 'url' | 'file' | 'text';
-
 export type WorkspaceAccountInfoData = XtreamAccountInfoDialogData;
 export type WorkspaceStalkerAccountInfoData = StalkerAccountInfoDialogData;
 

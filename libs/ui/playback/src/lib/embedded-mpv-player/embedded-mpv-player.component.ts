@@ -1063,5 +1063,3 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         void this.controller.applyVolume(value);
     }
 }
-
-export type EmbeddedMpvAudioTrackView = EmbeddedMpvAudioTrack;

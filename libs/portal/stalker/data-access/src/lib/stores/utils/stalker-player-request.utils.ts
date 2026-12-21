@@ -3,7 +3,6 @@ import {
     isStalkerStreamCredentialSafe,
     PlaylistMeta,
     StalkerPortalActions,
-    StalkerPortalItem,
 } from '@iptvnator/shared/interfaces';
 import { StalkerSessionService } from '../../stalker-session.service';
 import { StalkerContentTypes } from '../../stalker-content-types';
@@ -34,12 +33,6 @@ export interface StalkerPlayerRequestDeps {
     dataService: DataService;
     stalkerSession: StalkerSessionService;
     portalRepair?: StalkerPortalRepairApi;
-}
-
-export interface StalkerPlayableItemLike
-    extends StalkerPortalItem, StalkerLinkFlagSource {
-    cmd?: string;
-    has_files?: unknown;
 }
 
 interface StalkerPlaybackLinkOptions {

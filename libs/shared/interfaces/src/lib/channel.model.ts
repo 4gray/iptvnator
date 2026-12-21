@@ -17,6 +17,3 @@ export function createChannel(params: Partial<Channel>): Channel {
         radio: params.radio,
     } as Channel;
 }
-
-/** Possible sidebar view options */
-export type SidebarView = 'CHANNELS' | 'PLAYLISTS';

@@ -109,9 +109,6 @@ export const ELECTRON_BRIDGE_CONTENT_TYPES = {
     Vod: 'vod',
 } as const;
 
-export type ElectronBridgeContentType =
-    (typeof ELECTRON_BRIDGE_CONTENT_TYPES)[keyof typeof ELECTRON_BRIDGE_CONTENT_TYPES];
-
 export type ElectronBridgePortalContentType =
     | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Live
     | typeof ELECTRON_BRIDGE_CONTENT_TYPES.Movie
@@ -132,24 +129,14 @@ export const ELECTRON_BRIDGE_PLAYLIST_TYPES = {
 export type ElectronBridgePlaylistType =
     (typeof ELECTRON_BRIDGE_PLAYLIST_TYPES)[keyof typeof ELECTRON_BRIDGE_PLAYLIST_TYPES];
 
-export const ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES = {
-    Cancelled: 'cancelled',
-    Complete: 'complete',
-    Error: 'error',
-    Loading: 'loading',
-    Queued: 'queued',
-} as const;
+type ElectronBridgeEpgProgressStatus =
+    | 'cancelled'
+    | 'complete'
+    | 'error'
+    | 'loading'
+    | 'queued';
 
-export type ElectronBridgeEpgProgressStatus =
-    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES];
-
-export const ELECTRON_BRIDGE_EPG_PROGRESS_PHASES = {
-    Parsing: 'parsing',
-    Saving: 'saving',
-} as const;
-
-export type ElectronBridgeEpgProgressPhase =
-    (typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES)[keyof typeof ELECTRON_BRIDGE_EPG_PROGRESS_PHASES];
+export type ElectronBridgeEpgProgressPhase = 'parsing' | 'saving';
 
 export const ELECTRON_BRIDGE_SECURITY_ERROR_CODES = {
     EpgPrivateNetworkBlocked: 'epg-private-network-blocked',
@@ -535,7 +522,7 @@ export interface ElectronBridgeEpgGuideWindow extends ElectronBridgeEpgLookupOpt
     toMs: number;
 }
 
-export interface ElectronBridgeEpgProgressStats {
+interface ElectronBridgeEpgProgressStats {
     totalChannels: number;
     totalPrograms: number;
 }

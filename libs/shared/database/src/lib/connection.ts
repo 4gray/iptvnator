@@ -40,7 +40,7 @@ import {
  *
  * Provides two connection modes:
  * - Full access (for electron-backend): creates tables, read-write
- * - Read-only access (for agent-backend): no table creation, read-only queries
+ * - Read-only access skips table creation and migrations.
  */
 
 import Database from 'better-sqlite3';
@@ -1086,7 +1086,7 @@ function runMigrations(sqliteDb: Database.Database): void {
 }
 
 export interface DatabaseOptions {
-    /** Open database in read-only mode (for agent-backend) */
+    /** Open database in read-only mode */
     readonly?: boolean;
     /** Skip table creation (useful for read-only connections) */
     skipTableCreation?: boolean;
@@ -1182,14 +1182,6 @@ export async function getDatabase(
 ): Promise<DatabaseInstance> {
     if (db) return db;
     return initDatabase(options);
-}
-
-/**
- * Get a read-only database connection
- * Used by agent-backend for safe read-only queries
- */
-export async function getReadOnlyDatabase(): Promise<DatabaseInstance> {
-    return getDatabase({ readonly: true, skipTableCreation: true });
 }
 
 /**
