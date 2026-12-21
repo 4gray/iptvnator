@@ -5,6 +5,8 @@ import { sql, type SQLWrapper } from 'drizzle-orm';
 import { epgPrograms } from '../database/schema';
 
 const timeRangeReaders = new WeakMap<Database, boolean>();
+// A legacy fraction such as ".12 Z" must reach the exact time comparison.
+const utcMilliseconds = sql.raw("'????-??-??T??:??:??.[0-9][0-9][0-9]Z'");
 
 // A freshly moved guide lacks planner statistics. The deduplication index
 // omits stop, forcing a table lookup for every historical candidate.
@@ -46,8 +48,8 @@ export function rankedCurrentPrograms(where: SQLWrapper, now: string) {
                    ${epgSlotInstant(epgPrograms.stop)} AS ends_at
             FROM ${epgPrograms} INDEXED BY idx_epg_programs_time_range
             WHERE ${where}
-              AND (start <= ${now} OR start NOT GLOB '????-??-??T??:??:??.???Z')
-              AND (stop >= ${now} OR stop NOT GLOB '????-??-??T??:??:??.???Z'
+              AND (start <= ${now} OR start NOT GLOB ${utcMilliseconds})
+              AND (stop >= ${now} OR stop NOT GLOB ${utcMilliseconds}
                    OR substr(stop, 12, 2) = '24')
         )
         SELECT id FROM (
