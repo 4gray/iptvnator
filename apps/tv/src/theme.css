@@ -131,9 +131,10 @@ small {
 }
 /*
  * Icon rail: 120px, so the page keeps the width. While focus is in it (or the
- * pointer is over it) the labels fly out over the page. Only the icons take
- * the pointer; the labels and their plate never cover a control underneath.
- * The page never moves; only opacity animates (Chromium 68).
+ * pointer is over it) the labels fly out over the page. Under remote focus
+ * only the icons take the pointer, so the labels never cover a control; under
+ * a pointer the rail widens (below). The page never moves; only opacity
+ * animates (Chromium 68).
  */
 aside {
     position: absolute;
@@ -164,7 +165,7 @@ aside::before {
     );
 }
 aside:focus-within::before,
-.tv-pointer aside:hover::before {
+.tv-pointer aside.rail-open::before {
     opacity: 1;
 }
 .wordmark {
@@ -195,8 +196,8 @@ aside:focus-within::before,
 }
 aside:focus-within .wordmark::after,
 aside:focus-within .nav-label,
-.tv-pointer aside:hover .wordmark::after,
-.tv-pointer aside:hover .nav-label {
+.tv-pointer aside.rail-open .wordmark::after,
+.tv-pointer aside.rail-open .nav-label {
     opacity: 1;
 }
 nav {
@@ -235,7 +236,7 @@ nav button::before {
     pointer-events: none;
 }
 aside:focus-within nav button::before,
-.tv-pointer aside:hover nav button::before {
+.tv-pointer aside.rail-open nav button::before {
     width: calc(var(--tv-rail-open) - 44px);
 }
 /* Sources and Settings sit apart, at the bottom of the rail. */
@@ -260,13 +261,21 @@ nav button[aria-current='page'] {
     margin-left: 22px;
     pointer-events: none;
 }
-/* With a pointer the rail opens under the cursor, not while focus rests in it. */
-.tv-pointer aside:not(:hover) nav button::before {
+/*
+ * With a pointer the rail opens under the cursor, not while focus rests in it,
+ * and takes its open width: the whole row is the target and the cursor can
+ * travel over a label without leaving the rail. `.rail-open` comes from
+ * MainRail, which also closes the rail once a section is chosen.
+ */
+.tv-pointer aside.rail-open {
+    width: var(--tv-rail-open);
+}
+.tv-pointer aside:not(.rail-open) nav button::before {
     width: 100%;
 }
-.tv-pointer aside:not(:hover)::before,
-.tv-pointer aside:not(:hover) .wordmark::after,
-.tv-pointer aside:not(:hover) .nav-label {
+.tv-pointer aside:not(.rail-open)::before,
+.tv-pointer aside:not(.rail-open) .wordmark::after,
+.tv-pointer aside:not(.rail-open) .nav-label {
     opacity: 0;
 }
 main {
@@ -1316,7 +1325,7 @@ main.live-page {
         border-radius: 26px;
     }
     aside:focus-within nav button::before,
-    .tv-pointer aside:hover nav button::before {
+    .tv-pointer aside.rail-open nav button::before {
         width: calc(var(--tv-rail-open) - 28px);
     }
     .nav-icon,
