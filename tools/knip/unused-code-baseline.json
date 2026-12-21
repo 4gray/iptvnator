@@ -31,7 +31,6 @@
     "apps/electron-backend/src/app/events/playlist-import-performance.ts exports publishM3uImportPerformancePhaseEvent",
     "apps/electron-backend/src/app/events/remote-control.test-helpers.ts exports createResponseRecorder",
     "apps/electron-backend/src/app/events/remote-control.test-helpers.ts exports getHttpHandler",
-    "apps/electron-backend/src/app/events/remote-control.test-helpers.ts exports mockIpcListeners",
     "apps/electron-backend/src/app/events/remote-control.test-helpers.ts types ResponseRecorder",
     "apps/electron-backend/src/app/events/remote-control.test-helpers.ts types ResponseSnapshot",
     "apps/electron-backend/src/app/events/source-sync-profile-route.ts exports PROFILE_OPERATIONS",
