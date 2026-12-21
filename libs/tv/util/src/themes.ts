@@ -190,11 +190,17 @@ export function tvThemeProperties(theme: TvTheme): Record<string, string> {
     };
 }
 
+/**
+ * The part of an element's style a theme writes to. Declared here because
+ * this library is also compiled for the web backend, without DOM types.
+ */
+interface TvThemeStyle {
+    setProperty(name: string, value: string): void;
+    removeProperty(name: string): unknown;
+}
+
 /** Apply a theme to the root element, clearing what the previous one set. */
-export function applyTvTheme(
-    theme: TvTheme,
-    style: Pick<CSSStyleDeclaration, 'setProperty' | 'removeProperty'>
-) {
+export function applyTvTheme(theme: TvTheme, style: TvThemeStyle) {
     for (const token of [...tvThemeTokens, '--tv-bg-rgb', '--tv-focus-rgb'])
         style.removeProperty(token);
     const properties = tvThemeProperties(theme);
