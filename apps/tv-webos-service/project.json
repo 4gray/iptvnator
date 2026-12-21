@@ -6,11 +6,12 @@
     "targets": {
         "build": {
             "cache": true,
+            "dependsOn": [{ "projects": ["tv"], "target": "build" }],
             "inputs": [
                 "production",
                 "^production",
-                "{workspaceRoot}/package.json",
-                "{workspaceRoot}/apps/tv/public/appinfo.json"
+                { "env": "TV_NIGHTLY_VERSION" },
+                { "dependentTasksOutputFiles": "**/appinfo.json" }
             ],
             "outputs": ["{workspaceRoot}/dist/apps/tv-webos-service"],
             "command": "node apps/tv-webos-service/build.mjs"

@@ -6,8 +6,8 @@ import { resolve, sep } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const parser = createRequire(require.resolve('eslint'))('espree');
-const app = JSON.parse(readFileSync('apps/tv/public/appinfo.json', 'utf8'));
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const app = JSON.parse(readFileSync('dist/apps/tv/appinfo.json', 'utf8'));
+const { version } = app;
 // webOS requires a service ID that extends the owning app ID.
 const id = `${app.id}.service`;
 const out = 'dist/apps/tv-webos-service';

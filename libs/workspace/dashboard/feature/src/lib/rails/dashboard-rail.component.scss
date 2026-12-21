@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring';
 // Everything that sets the rail's height comes from the geometry partial,
 // which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
@@ -499,6 +500,41 @@
     &:hover {
         transform: none;
     }
+}
+
+// A channel card with actions keeps the end of its name row clear for ⋮.
+.rail__card--has-actions {
+    --live-channel-card-row-end-inset: 22px;
+}
+
+// ⋮ on a channel card: the channel list's quiet ghost button, centred on
+// the logo row, in the card's own text colour instead of the poster's white.
+.rail__action-trigger--channel {
+    top: 16px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--app-muted-color);
+    opacity: 0.76;
+    @include controls.ghost-icon-button(28px, 18px);
+
+    &:hover,
+    &:focus-visible,
+    &[aria-expanded='true'] {
+        opacity: 1;
+        color: var(--app-heading-color);
+        transform: none;
+    }
+}
+
+// The context menu's anchor: a zero-size point placed at the pointer.
+.rail__context-anchor {
+    position: fixed;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
 }
 
 .rail__channel-link {

@@ -1,9 +1,15 @@
+// The live region stays in the form while it is empty; take back the form's
+// gap there (12px minus 24px: a negative step in tokens) so the URL and
+// title fields keep one gap between them.
+.xtream-suggestion-slot:empty {
+    margin-block-start: calc(var(--app-space-3) - var(--app-space-6));
+}
+
 .xtream-suggestion {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--app-space-2) var(--app-space-4);
-    margin: 0 0 var(--app-space-4);
     padding: var(--app-space-3) var(--app-space-4);
     border-radius: 12px;
     background: var(--app-widget-header-bg);

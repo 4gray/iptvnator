@@ -3,6 +3,7 @@ import {
     Component,
     computed,
     DestroyRef,
+    effect,
     inject,
     linkedSignal,
     signal,
@@ -107,6 +108,16 @@ export class DashboardHeroComponent {
     );
 
     constructor() {
+        effect(() => {
+            const slide = this.activeSlide();
+            if (
+                !this.documentHidden() &&
+                slide?.kind === 'added' &&
+                slide.backdropSource === 'fallback'
+            ) {
+                this.presenter.requestMissingArtwork(this.activeIndex());
+            }
+        });
         if (typeof document !== 'undefined') {
             const onVisibility = () =>
                 this.documentHidden.set(document.visibilityState === 'hidden');

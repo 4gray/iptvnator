@@ -4,7 +4,10 @@ import {
     toStalkerCategoryId,
     UnifiedCollectionItem,
 } from '@iptvnator/portal/shared/util';
-import { isStalkerSeriesFlag } from '@iptvnator/portal/stalker/data-access';
+import {
+    isStalkerInlineSeriesFlag,
+    isStalkerSeriesFlag,
+} from '@iptvnator/portal/stalker/data-access';
 import {
     Playlist,
     StalkerPortalItem,
@@ -70,7 +73,8 @@ export function resolveStalkerCollectionDetailMode(
         needsSeriesFetch:
             selectedContentType === 'vod' &&
             !hasEmbeddedSeries &&
-            isStalkerSeriesFlag(stalkerItem.is_series),
+            (isStalkerSeriesFlag(stalkerItem.is_series) ||
+                isStalkerInlineSeriesFlag(stalkerItem.series)),
     };
 }
 

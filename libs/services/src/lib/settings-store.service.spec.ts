@@ -581,6 +581,20 @@ describe('SettingsStore dashboard rail settings', () => {
         );
     });
 
+    it('keeps the buttons hidden through startup when the user hid them', async () => {
+        const pending = new Subject<Partial<Settings>>();
+        storage.get.mockReturnValue(pending);
+        const store = injector.get(SettingsStore);
+
+        expect(store.showWindowControls()).toBe(false);
+        pending.next({ hideWindowControls: true });
+        await store.loadSettings();
+        expect(store.showWindowControls()).toBe(false);
+
+        await store.updateSettings({ hideWindowControls: false });
+        expect(store.showWindowControls()).toBe(true);
+    });
+
     it('shares the pending initial settings load across startup waiters', async () => {
         const pendingSettings = new Subject<Partial<Settings> | null>();
         storage.get.mockReturnValue(pendingSettings.asObservable());
@@ -624,6 +638,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
             failingSettings.error(new Error('storage unavailable'));
             await initialLoad;
+            expect(store.showWindowControls()).toBe(true);
             await store.loadSettings();
 
             expect(storage.get).toHaveBeenCalledTimes(2);
@@ -638,6 +653,7 @@ describe('SettingsStore dashboard rail settings', () => {
 
         await store.loadSettings();
 
+        expect(store.showWindowControls()).toBe(true);
         expect(store.getSettings().streamFormat).toBe('auto');
         expect(store.getSettings().dashboardRails).toEqual(
             expectedDashboardRails()

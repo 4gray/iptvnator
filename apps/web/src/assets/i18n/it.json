@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Trascina il divisore o usa le frecce per ridimensionare le due finestre.",
         "RESIZE_RIGHT": "Ridimensiona dall’angolo in basso a destra o con le frecce."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Mini lettore",
+        "RETURN": "Torna al player",
+        "CLOSE": "Chiudi mini player",
+        "MUTE": "Disattiva audio",
+        "UNMUTE": "Riattiva audio"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Cerca serie",
         "SEARCH_MOVIE": "Cerca film",
@@ -131,6 +138,7 @@
             "UNTITLED_PLAYLIST": "Sorgente senza titolo",
             "PLAYLIST_ACTIONS": "Azioni sorgente",
             "WELCOME_TITLE": "Benvenuto in IPTVnator",
+            "WELCOME_PLATE": "Pronto a trasmettere",
             "FEATURE_M3U": "File M3U/M3U8",
             "FEATURE_XTREAM": "Codici Xtream",
             "FEATURE_M3U_LABEL": "Aggiungi un file M3U o un URL",
@@ -151,6 +159,14 @@
             "FEATURE_OFFLINE_TITLE": "Download senza connessione",
             "FEATURE_OFFLINE_DESC": "Salva film ed episodi per guardarli più tardi.",
             "SOURCES_WELCOME_TITLE": "Aggiungi la tua prima sorgente",
+            "SOURCES_WELCOME_PLATE": "Ancora nessuna fonte",
+            "PASTE_LABEL": "Incolla un link o il messaggio del provider",
+            "PASTE_PLACEHOLDER": "Link M3U, accesso Xtream, indirizzo del portale con MAC…",
+            "PASTE_CONTINUE": "Continua",
+            "PASTE_FOUND": "Riconosciuto: {{type}}",
+            "PASTE_FOUND_SEVERAL": "Riconosciuto: {{type}} e altro; scegli al passo successivo",
+            "PASTE_NOT_FOUND": "Ancora nulla di riconosciuto. Continua apre il modulo da compilare a mano.",
+            "PASTE_OR_TYPE": "Oppure scegli un tipo di sorgente",
             "SOURCES_WELCOME_BODY": "Scegli un tipo di sorgente qui sotto per iniziare.",
             "SOURCE_M3U_NEEDS": "File locale o URL che punta a una playlist M3U/M3U8.",
             "SOURCE_M3U_ADD": "Aggiungi M3U",
@@ -299,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Continua solo se ti fidi di questo host della playlist. IPTVnator consentirà certificati TLS non validi per questo host, ma gli altri host richiederanno comunque certificati validi."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Inserisci playlist m3u(8) come testo"
+            "LABEL": "Inserisci playlist m3u(8) come testo",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Nome del canale\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Contenuti da caricare",
             "CONTENT_TO_LOAD_HINT": "Vengono importati e aggiornati solo i tipi selezionati. Senza selezione non vengono caricati cataloghi; gli elementi salvati e i download vengono conservati.",
             "TITLE": "Titolo sorgente",
+            "TITLE_PLACEHOLDER": "Ad esempio, TV di casa",
             "SERVER_URL": "URL server",
             "USERNAME": "Utente",
             "PASSWORD": "Password",
@@ -669,6 +687,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Ultima dimensione della finestra",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Ingrandita",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Schermo intero",
+        "HIDE_WINDOW_CONTROLS": "Nascondi controlli finestra",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Nasconde i pulsanti personalizzati di menu, riduci a icona, ingrandisci e chiudi nella barra del titolo su Windows e Linux. Utile con gestori di finestre tiling come Hyprland, Sway o i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Visualizza/nascondi i sottotitoli per impostazione predefinita",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Mostra footer In riproduzione",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Mantieni visibile la barra di stato del lettore esterno in fondo all'area di lavoro su desktop.",
@@ -723,6 +743,7 @@
         "BACKUP_IMPORT_SUMMARY": "Importazione della copia di sicurezza completata: importate {{imported}}, unite {{merged}}, ignorate {{skipped}}, non riuscite {{failed}}.",
         "PLAYLISTS_REMOVED": "Tutte le sorgenti e i loro dati sono stati rimossi.",
         "MPV_PLAYER_PATH_LABEL": "Percorso mpv",
+        "PLAYER_PATH_PLACEHOLDER": "Rilevato automaticamente",
         "MPV_PLAYER_PATH_DESCRIPTION": "Imposta il percorso di MPV. Su macOS puoi usare il bundle dell’app MPV, come /Applications/mpv.app, oppure il percorso dell’eseguibile.",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA può essere avviato come player compatibile con MPV su macOS, ma usa il suo percorso eseguibile, come /Applications/IINA.app/Contents/MacOS/iina-cli o /Applications/IINA.app/Contents/MacOS/IINA. I controlli di IPTVnator, il polling della posizione e il riuso dell’istanza sono garantiti solo con MPV IPC.",
         "MPV_PLAYER_PATH": "percorso riproduttore mpv",
@@ -732,6 +753,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "Riutilizza istanza MPV",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "Quando attivo, la stessa finestra MPV viene riutilizzata per riprodurre stream diversi. Quando disattivo, ogni stream viene aperto in una nuova finestra MPV.",
         "RECORDING_FOLDER_LABEL": "Cartella registrazioni",
+        "RECORDING_FOLDER_PLACEHOLDER": "Cartella Download di sistema",
         "RECORDING_FOLDER_DESCRIPTION": "Cartella per le registrazioni degli stream live da MPV integrato. Lascia vuoto per usare la cartella Download del sistema.",
         "RECORDING_FOLDER": "Cartella registrazioni",
         "RECORDING_FOLDER_SELECT": "Seleziona cartella registrazioni",
@@ -994,6 +1016,8 @@
             "DESCRIPTION": "Funzioni che stiamo ancora provando. Restano spente finché non le attivi e possono cambiare o sparire.",
             "EXPLORE": "Esplora",
             "EXPLORE_DESCRIPTION": "Una mappa di come film, serie e persone sono collegati, con ciò che hanno le tue fonti. Parti da un titolo qualsiasi e segui attori, registi e titoli simili.",
+            "MINI_PLAYER": "Mini lettore",
+            "MINI_PLAYER_DESCRIPTION": "Quando lasci una pagina mentre è in riproduzione un canale, un film o un episodio, il player si riduce a una piccola finestra e continua la riproduzione. Fai clic per tornare dove eri.",
             "EXPERIMENTAL": "Sperimentale",
             "OPEN_EXPLORE": "Apri Esplora",
             "OPTIONS": "Opzioni",
@@ -1016,8 +1040,17 @@
                 "EPG": "Guida XMLTV importata",
                 "EPG_HINT": "Aggiungi sorgenti EPG nelle impostazioni e aggiornale per vedere cosa va in onda nelle prossime 48 ore.",
                 "HISTORY": "Cronologia di visione",
-                "HISTORY_HINT": "I film e le serie che hai guardato diventano punti di partenza nella schermata iniziale di Esplora."
-            }
+                "HISTORY_HINT": "I film e le serie che hai guardato diventano punti di partenza nella schermata iniziale di Esplora.",
+                "SPORTS_RUNTIME": "App desktop",
+                "SPORTS_RUNTIME_HINT": "Le partite vengono cercate nella guida TV salvata dall’app desktop.",
+                "SPORTS_GUIDE": "Guida XMLTV aggiunta tramite URL",
+                "SPORTS_GUIDE_HINT": "Attiva la guida, aggiungi un indirizzo XMLTV nelle Impostazioni e aggiornalo. Le guide integrate delle sorgenti Xtream e Stalker non vengono ancora lette.",
+                "SPORTS_CHANNELS": "Una playlist M3U o Xtream",
+                "SPORTS_CHANNELS_HINT": "I canali vengono collegati alla guida tramite il loro ID, così puoi avviare la visione da una partita. I canali Stalker non vengono ancora collegati."
+            },
+            "SPORTS": "Sport",
+            "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
+            "OPEN_SPORTS": "Apri Sport"
         },
         "EXPLORE": {
             "TITLE": "Esplora",
@@ -1556,6 +1589,7 @@
         "TITLE": "Associa canale EPG",
         "SUBTITLE": "Seleziona manualmente un canale EPG per \"{{channelName}}\"",
         "SEARCH_LABEL": "Cerca canali EPG",
+        "SEARCH_PLACEHOLDER": "Nome o ID del canale",
         "CURRENT_MAPPING": "Associazione attuale",
         "NO_MAPPING": "Nessuna associazione EPG impostata",
         "SAVE": "Salva associazione",
@@ -2237,6 +2271,7 @@
             "DELETE_TITLE": "Elimina cartella",
             "DELETE_CONFIRMATION": "I canali resteranno nei preferiti senza cartella.",
             "FOLDER_NAME": "Nome della cartella",
+            "FOLDER_NAME_PLACEHOLDER": "Ad esempio, Sport",
             "DESTINATION": "Cartella di destinazione",
             "SELECTED_CHANNELS": "Canali selezionati: {{count}}",
             "NAME_REQUIRED": "Inserisci un nome per la cartella.",
@@ -2266,6 +2301,7 @@
             "DELETE_CONFIRMATION": "Titoli in questo elenco: {{count}}. Restano nei preferiti e negli altri elenchi.",
             "DELETE_EMPTY_CONFIRMATION": "Questo elenco è vuoto.",
             "LIST_NAME": "Nome dell'elenco",
+            "LIST_NAME_PLACEHOLDER": "Ad esempio, Film del weekend",
             "NAME_REQUIRED": "Inserisci un nome per l'elenco.",
             "NAME_DUPLICATE": "Esiste già un elenco con questo nome.",
             "NAME_TOO_LONG": "Il nome di un elenco può contenere al massimo 100 caratteri.",
@@ -2539,7 +2575,8 @@
             "XTREAM_REFRESH_PROGRESS": "Record locali elaborati: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio live",
             "MORE_ACTIONS": "Altre azioni",
-            "RAIL_EXPLORE": "Esplora"
+            "RAIL_EXPLORE": "Esplora",
+            "RAIL_SPORTS": "Sport"
         },
         "SOURCES": {
             "TITLE": "Sorgenti",
@@ -3256,5 +3293,114 @@
             "IN_LIBRARY": "Nella tua libreria",
             "CHECKING": "Controllo della libreria…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sport",
+        "LAB": "Laboratorio",
+        "ALL_PLAYLISTS": "Tutte le playlist",
+        "ALL_SPORTS": "Tutti gli sport",
+        "ALSO_ON": "Anche su canali che non hai:",
+        "BACK": "Torna all’elenco",
+        "BINDING": {
+            "MANUAL": "Collegato a mano",
+            "ID": "ID del canale corrispondente",
+            "NAME": "Corrisponde solo il nome. Controlla prima di guardare."
+        },
+        "DAY": {
+            "YESTERDAY": "Ieri",
+            "TODAY": "Oggi",
+            "TOMORROW": "Domani"
+        },
+        "DISCLAIMER": "Le etichette provengono dalla guida TV. I flussi non vengono controllati.",
+        "DISPUTE": "Orario di inizio in dubbio",
+        "DISPUTE_DESCRIPTION": "{{channels}} indica questa partita dalle {{early}}, mentre altri canali la iniziano alle {{confirmed}}. La fascia precedente potrebbe essere un altro programma.",
+        "ENDED": "Terminata",
+        "EPG_OFF": "La guida TV è disattivata",
+        "EPG_OFF_DESCRIPTION": "Sport legge la guida TV importata. Attiva la guida nelle Impostazioni per vedere le partite.",
+        "ERROR": "Impossibile leggere la guida",
+        "ERROR_DESCRIPTION": "Qualcosa è andato storto durante la ricerca delle partite. Prova ad aggiornare.",
+        "GUIDE_DETAILS": "Dettagli della guida",
+        "HEADING": {
+            "NOW": "Guarda su",
+            "LATER": "Andrà in onda su",
+            "PAST": "È andata in onda su"
+        },
+        "INFERRED_STOP": "La guida non indica l’ora di fine. È stimata.",
+        "LIVE_ONLY": "Solo dirette",
+        "MORE": "Altro",
+        "NAME_ONLY": "Corrisponde solo il nome",
+        "NOT_IN_PLAYLISTS": "Nessuna delle tue playlist ha questo canale",
+        "NO_GUIDE": "Nessuna guida per questo giorno",
+        "NO_GUIDE_DESCRIPTION": "Aggiungi una guida XMLTV tramite URL nelle Impostazioni e aggiornala. Le guide integrate delle sorgenti Xtream e Stalker non vengono ancora lette.",
+        "NO_MATCHES": "Nessuna partita trovata per questo giorno",
+        "NO_MATCHES_DESCRIPTION": "La guida ha programmi per questo giorno, ma nessuno sembra una partita tra due avversari.",
+        "NO_RESULTS": "Nessun risultato con questi filtri",
+        "NO_RESULTS_DESCRIPTION": "Prova un altro nome di squadra o azzera i filtri.",
+        "ONE_SCHEDULE": "Solo in un palinsesto",
+        "OPEN_EPG_SETTINGS": "Apri le impostazioni della guida",
+        "OTHER_SHOWS": "Altre trasmissioni",
+        "PLAYLIST": "Elenco canali",
+        "PROGRAMME": "Dettagli del programma",
+        "REASON": {
+            "MARKED_LIVE": "La guida indica questa trasmissione come diretta.",
+            "MARKED_REPLAY": "La guida indica questa trasmissione come replica.",
+            "OLDER_DATE": "La voce della guida riporta una data precedente.",
+            "PARALLEL_LIVE": "Un altro canale trasmette questa partita in diretta nello stesso momento.",
+            "SAME_TIME": "Più palinsesti indipendenti iniziano questa partita alla stessa ora.",
+            "EARLIER_LIVE": "È la prima trasmissione della partita nella guida.",
+            "SHOWN_BEFORE": "La partita è già stata trasmessa in precedenza.",
+            "CHANNEL_HABIT": "In base a come questo canale programma di solito partite simili.",
+            "TIME_DISPUTE": "I palinsesti non concordano sull’ora di inizio di questa partita.",
+            "OTHER_GAME": "Questa fascia potrebbe contenere un’altra partita degli stessi avversari.",
+            "CONFLICT": "Gli indizi si contraddicono, quindi resta incerto.",
+            "INSUFFICIENT": "La guida dice troppo poco per distinguere una diretta da una replica."
+        },
+        "REFRESH": "Rileggi la guida",
+        "RESET_FILTERS": "Azzera i filtri",
+        "SEARCH": "Squadra o canale",
+        "SECTION": {
+            "NOW": "In onda ora",
+            "LATER": "Più tardi",
+            "PAST": "Prima",
+            "NONE": "Non sui tuoi canali",
+            "MINE": "Le mie partite"
+        },
+        "SPORT": {
+            "SOCCER": "Calcio",
+            "BASKETBALL": "Pallacanestro",
+            "HOCKEY": "Hockey su ghiaccio",
+            "TENNIS": "Tennis",
+            "AMERICAN_FOOTBALL": "Football americano",
+            "FUTSAL": "Calcio a 5",
+            "TABLE_TENNIS": "Tennis tavolo",
+            "BASEBALL": "Baseball",
+            "HANDBALL": "Pallamano",
+            "RUGBY": "Rugby",
+            "WATER_POLO": "Pallanuoto",
+            "VOLLEYBALL": "Pallavolo",
+            "OTHER": "Altri sport"
+        },
+        "STATE": {
+            "LIVE": "Diretta",
+            "LIKELY_LIVE": "Probabilmente in diretta",
+            "REPLAY": "Replica",
+            "LIKELY_REPLAY": "Probabilmente una replica",
+            "UNKNOWN": "Diretta o replica?"
+        },
+        "TRUNCATED": "Sono mostrate le prime {{count}} partite. Scegli uno sport o una playlist per restringere l’elenco.",
+        "UNAVAILABLE": "Sport richiede l’app desktop",
+        "UNAVAILABLE_DESCRIPTION": "Le partite vengono cercate nella guida TV salvata dall’app desktop.",
+        "UNNAMED_CHANNEL": "Canale senza nome",
+        "VARIANTS": "Indicata anche come",
+        "WATCH_CHANNEL": "Guarda su {{channel}}",
+        "WATCH_ON": "Guarda {{title}} su {{channel}}",
+        "WIDENED": "Queste partite compaiono in un solo palinsesto, quindi non è stato possibile un confronto. Le etichette diretta e replica sono meno certe.",
+        "ALL_LEAGUES": "Tutti i campionati",
+        "MINE": "Miei",
+        "PIN": "Fissa questa partita",
+        "UNPIN": "Rimuovi",
+        "FOLLOW": "Segui",
+        "DICTIONARY": "I nomi di squadre e campionati sono confrontati con il dizionario Wikidata.",
+        "EARLY_START": "Inizia prima della partita, probabilmente con il prepartita"
     }
 }

@@ -32,9 +32,9 @@ The previous `smol-toml` exception for Nx's exact 1.6.1 pin is retired: Nx
 
 ## December 2026 maintenance
 
-- Angular 22.3.3 / `@angular/build` 22.3.1 resolve Vite 8.3.8. The root Vite
-  follows, and the bounded asset/worker URL prefilter patch is rebased onto
-  8.3.8 unchanged; its regression checks remain required.
+- Angular 22.3.4 uses `@angular/build` 22.3.2, which still resolves Vite 8.3.8.
+  The bounded asset/worker URL prefilter patch and its regression checks apply
+  to that copy. The workspace root resolves Vite 8.4.2 separately.
 
 ## November 2026 maintenance
 

@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "拖曳分隔線或使用方向鍵調整兩個視窗的寬度。",
         "RESIZE_RIGHT": "拖曳右下角或使用方向鍵調整大小。"
     },
+    "MINI_PLAYER": {
+        "LABEL": "迷你播放器",
+        "RETURN": "返回播放器",
+        "CLOSE": "關閉迷你播放器",
+        "MUTE": "靜音",
+        "UNMUTE": "取消靜音"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "搜尋影集",
         "SEARCH_MOVIE": "搜尋電影",
@@ -131,6 +138,7 @@
             "UNTITLED_PLAYLIST": "未命名的來源",
             "PLAYLIST_ACTIONS": "來源操作",
             "WELCOME_TITLE": "歡迎使用 IPTVnator",
+            "WELCOME_PLATE": "準備開播",
             "FEATURE_M3U": "M3U/M3U8 檔案",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "新增 M3U 檔案或 URL",
@@ -151,6 +159,14 @@
             "FEATURE_OFFLINE_TITLE": "離線下載",
             "FEATURE_OFFLINE_DESC": "儲存電影和影集，稍後觀看。",
             "SOURCES_WELCOME_TITLE": "新增您的第一個來源",
+            "SOURCES_WELCOME_PLATE": "尚無來源",
+            "PASTE_LABEL": "貼上連結或服務商傳來的訊息",
+            "PASTE_PLACEHOLDER": "M3U 連結、Xtream 登入資訊、附 MAC 的入口網址…",
+            "PASTE_CONTINUE": "繼續",
+            "PASTE_FOUND": "已辨識：{{type}}",
+            "PASTE_FOUND_SEVERAL": "已辨識：{{type}} 等；下一步中選擇",
+            "PASTE_NOT_FOUND": "尚未辨識到內容。點選「繼續」將開啟手動填寫的表單。",
+            "PASTE_OR_TYPE": "或選擇來源類型",
             "SOURCES_WELCOME_BODY": "選擇下方的來源類型即可開始。",
             "SOURCE_M3U_NEEDS": "指向 M3U/M3U8 播放清單的本機檔案或 URL。",
             "SOURCE_M3U_ADD": "新增 M3U",
@@ -299,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "僅在您信任此播放清單主機時繼續。IPTVnator 將允許此主機使用無效 TLS 憑證，但其他主機仍需要有效憑證。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "將 m3u（8）播放清單以純文字的方式插入"
+            "LABEL": "將 m3u（8）播放清單以純文字的方式插入",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,頻道名稱\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "要載入的內容",
             "CONTENT_TO_LOAD_HINT": "僅匯入和重新整理選取的類型。取消全部選取可暫停目錄載入；已儲存的項目和下載檔案會保留。",
             "TITLE": "來源標題",
+            "TITLE_PLACEHOLDER": "例如：家庭電視",
             "SERVER_URL": "伺服器網址",
             "USERNAME": "使用者名稱",
             "PASSWORD": "密碼",
@@ -669,6 +687,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "上次視窗大小",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全螢幕",
+        "HIDE_WINDOW_CONTROLS": "隱藏視窗控制按鈕",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "在 Windows 和 Linux 上隱藏自訂標題列的選單、最小化、最大化和關閉按鈕。適用於 Hyprland、Sway 或 i3 等平鋪式視窗管理員。",
         "SHOW_CAPTIONS_DESCRIPTION": "預設顯示或隱藏字幕",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "顯示「正在播放」列",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "在桌面工作區底部保留外部播放器狀態列可見。",
@@ -723,6 +743,7 @@
         "BACKUP_IMPORT_SUMMARY": "備份匯入完成：已匯入 {{imported}} 個，已合併 {{merged}} 個，已略過 {{skipped}} 個，{{failed}} 個失敗。",
         "PLAYLISTS_REMOVED": "已移除所有來源和來源資料。",
         "MPV_PLAYER_PATH_LABEL": "mpv 路徑",
+        "PLAYER_PATH_PLACEHOLDER": "自動偵測",
         "MPV_PLAYER_PATH_DESCRIPTION": "設定 MPV 路徑。在 macOS 上可以使用 MPV App bundle，例如 /Applications/mpv.app，也可以使用可執行檔路徑。",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA 可以在 macOS 上作為相容 MPV 的播放器啟動，但請使用它的可執行檔路徑，例如 /Applications/IINA.app/Contents/MacOS/iina-cli 或 /Applications/IINA.app/Contents/MacOS/IINA。IPTVnator 控制、位置輪詢與 instance 重複使用僅保證適用於 MPV IPC。",
         "MPV_PLAYER_PATH": "mpv 播放器路徑",
@@ -732,6 +753,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "重複使用 MPV 實體",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "啟用後，相同的 MPV 視窗將重複用於播放不同串流。停用時，每個串流會在新的 MPV 視窗中開啟。",
         "RECORDING_FOLDER_LABEL": "錄製資料夾",
+        "RECORDING_FOLDER_PLACEHOLDER": "系統下載資料夾",
         "RECORDING_FOLDER_DESCRIPTION": "用於儲存 Embedded MPV 直播錄製的資料夾。留空則使用系統下載資料夾。",
         "RECORDING_FOLDER": "錄製資料夾",
         "RECORDING_FOLDER_SELECT": "選擇錄製資料夾",
@@ -994,6 +1016,8 @@
             "DESCRIPTION": "我們仍在試驗的功能。在你開啟之前保持關閉，之後可能會變更或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一張呈現電影、影集與人物之間關聯的地圖，並標出你的來源中已有的內容。從任意作品出發，沿著演員、導演和相似作品繼續瀏覽。",
+            "MINI_PLAYER": "迷你播放器",
+            "MINI_PLAYER_DESCRIPTION": "在播放頻道、電影或劇集時離開頁面，播放器會縮小成一個小視窗並繼續播放。點擊它即可回到原來的位置。",
             "EXPERIMENTAL": "實驗性",
             "OPEN_EXPLORE": "開啟探索",
             "OPTIONS": "選項",
@@ -1016,8 +1040,17 @@
                 "EPG": "已匯入 XMLTV 節目表",
                 "EPG_HINT": "在設定中加入 EPG 來源並重新整理，即可查看未來 48 小時的播出內容。",
                 "HISTORY": "觀看紀錄",
-                "HISTORY_HINT": "你看過的電影和影集會成為探索起始頁上的起點。"
-            }
+                "HISTORY_HINT": "你看過的電影和影集會成為探索起始頁上的起點。",
+                "SPORTS_RUNTIME": "桌面應用程式",
+                "SPORTS_RUNTIME_HINT": "比賽是在桌面應用程式儲存的節目表中尋找的。",
+                "SPORTS_GUIDE": "透過 URL 新增的 XMLTV 節目表",
+                "SPORTS_GUIDE_HINT": "請開啟節目表，在設定中新增 XMLTV 位址並重新整理。Xtream 和 Stalker 來源內建的節目表暫不讀取。",
+                "SPORTS_CHANNELS": "M3U 或 Xtream 播放清單",
+                "SPORTS_CHANNELS_HINT": "頻道透過節目表 ID 與節目表關聯，因此可以直接從比賽開始觀看。暫不比對 Stalker 頻道。"
+            },
+            "SPORTS": "體育",
+            "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
+            "OPEN_SPORTS": "開啟體育"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1556,6 +1589,7 @@
         "TITLE": "對應 EPG 頻道",
         "SUBTITLE": "為「{{channelName}}」手動選擇 EPG 頻道",
         "SEARCH_LABEL": "搜尋 EPG 頻道",
+        "SEARCH_PLACEHOLDER": "頻道名稱或 ID",
         "CURRENT_MAPPING": "目前對應",
         "NO_MAPPING": "尚未設定 EPG 對應",
         "SAVE": "儲存對應",
@@ -2237,6 +2271,7 @@
             "DELETE_TITLE": "刪除資料夾",
             "DELETE_CONFIRMATION": "其中的頻道會留在我的最愛，並歸為無資料夾。",
             "FOLDER_NAME": "資料夾名稱",
+            "FOLDER_NAME_PLACEHOLDER": "例如：體育",
             "DESTINATION": "目的地資料夾",
             "SELECTED_CHANNELS": "已選取頻道：{{count}}",
             "NAME_REQUIRED": "請輸入資料夾名稱。",
@@ -2266,6 +2301,7 @@
             "DELETE_CONFIRMATION": "此清單中的作品：{{count}}。它們會保留在最愛和其他清單中。",
             "DELETE_EMPTY_CONFIRMATION": "此清單是空的。",
             "LIST_NAME": "清單名稱",
+            "LIST_NAME_PLACEHOLDER": "例如：週末電影",
             "NAME_REQUIRED": "請輸入清單名稱。",
             "NAME_DUPLICATE": "已有同名的清單。",
             "NAME_TOO_LONG": "清單名稱最多 100 個字元。",
@@ -2539,7 +2575,8 @@
             "XTREAM_REFRESH_PROGRESS": "已處理本機記錄：{{current}} / {{total}}",
             "RAIL_RADIO": "廣播",
             "MORE_ACTIONS": "更多動作",
-            "RAIL_EXPLORE": "探索"
+            "RAIL_EXPLORE": "探索",
+            "RAIL_SPORTS": "體育"
         },
         "SOURCES": {
             "TITLE": "來源",
@@ -3256,5 +3293,114 @@
             "IN_LIBRARY": "在你的媒體庫中",
             "CHECKING": "正在核對你的媒體庫…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "體育",
+        "LAB": "實驗室",
+        "ALL_PLAYLISTS": "所有播放清單",
+        "ALL_SPORTS": "所有項目",
+        "ALSO_ON": "您沒有的頻道也有播出：",
+        "BACK": "返回清單",
+        "BINDING": {
+            "MANUAL": "手動關聯",
+            "ID": "頻道 ID 相符",
+            "NAME": "只有名稱相符。觀看前請確認。"
+        },
+        "DAY": {
+            "YESTERDAY": "昨天",
+            "TODAY": "今天",
+            "TOMORROW": "明天"
+        },
+        "DISCLAIMER": "標示來自節目表，不會檢查串流本身。",
+        "DISPUTE": "開始時間有疑問",
+        "DISPUTE_DESCRIPTION": "{{channels}} 將這場比賽列在 {{early}} 開始，而其他頻道在 {{confirmed}} 開始。較早的時段可能是其他節目。",
+        "ENDED": "已結束",
+        "EPG_OFF": "節目表已關閉",
+        "EPG_OFF_DESCRIPTION": "體育會讀取已匯入的節目表。請在設定中開啟節目表以查看比賽。",
+        "ERROR": "無法讀取節目表",
+        "ERROR_DESCRIPTION": "尋找比賽時發生問題。請嘗試重新整理。",
+        "GUIDE_DETAILS": "節目表詳情",
+        "HEADING": {
+            "NOW": "可在以下頻道觀看",
+            "LATER": "將在以下頻道播出",
+            "PAST": "曾在以下頻道播出"
+        },
+        "INFERRED_STOP": "節目表沒有結束時間，此為估算。",
+        "LIVE_ONLY": "只看直播",
+        "MORE": "更多",
+        "NAME_ONLY": "只有名稱相符",
+        "NOT_IN_PLAYLISTS": "您的播放清單中都沒有這個頻道",
+        "NO_GUIDE": "這一天沒有節目表",
+        "NO_GUIDE_DESCRIPTION": "請在設定中透過 URL 新增 XMLTV 節目表並重新整理。Xtream 和 Stalker 來源內建的節目表暫不讀取。",
+        "NO_MATCHES": "這一天沒有找到比賽",
+        "NO_MATCHES_DESCRIPTION": "節目表中有這一天的節目，但沒有看起來像兩隊對戰的比賽。",
+        "NO_RESULTS": "沒有符合這些篩選條件的內容",
+        "NO_RESULTS_DESCRIPTION": "請嘗試其他隊名，或清除篩選條件。",
+        "ONE_SCHEDULE": "僅見於一份節目表",
+        "OPEN_EPG_SETTINGS": "開啟節目表設定",
+        "OTHER_SHOWS": "其他播出",
+        "PLAYLIST": "播放清單",
+        "PROGRAMME": "節目詳情",
+        "REASON": {
+            "MARKED_LIVE": "節目表將這次播出標為直播。",
+            "MARKED_REPLAY": "節目表將這次播出標為重播。",
+            "OLDER_DATE": "節目表項目中寫的是更早的日期。",
+            "PARALLEL_LIVE": "另一個頻道同時在直播這場比賽。",
+            "SAME_TIME": "多份獨立的節目表都在同一時間開始這場比賽。",
+            "EARLIER_LIVE": "這是節目表中這場比賽最早的一次播出。",
+            "SHOWN_BEFORE": "這場比賽先前已經播出過。",
+            "CHANNEL_HABIT": "根據該頻道通常安排這類比賽的方式判斷。",
+            "TIME_DISPUTE": "各節目表對這場比賽的開始時間說法不一。",
+            "OTHER_GAME": "這個時段可能是相同對戰的另一場比賽。",
+            "CONFLICT": "線索互相矛盾，因此仍不確定。",
+            "INSUFFICIENT": "節目表資訊太少，無法區分直播和重播。"
+        },
+        "REFRESH": "重新讀取節目表",
+        "RESET_FILTERS": "清除篩選",
+        "SEARCH": "球隊或頻道",
+        "SECTION": {
+            "NOW": "正在播出",
+            "LATER": "稍後",
+            "PAST": "更早",
+            "NONE": "不在您的頻道中",
+            "MINE": "我的比賽"
+        },
+        "SPORT": {
+            "SOCCER": "足球",
+            "BASKETBALL": "籃球",
+            "HOCKEY": "冰球",
+            "TENNIS": "網球",
+            "AMERICAN_FOOTBALL": "美式足球",
+            "FUTSAL": "五人制足球",
+            "TABLE_TENNIS": "桌球",
+            "BASEBALL": "棒球",
+            "HANDBALL": "手球",
+            "RUGBY": "英式橄欖球",
+            "WATER_POLO": "水球",
+            "VOLLEYBALL": "排球",
+            "OTHER": "其他項目"
+        },
+        "STATE": {
+            "LIVE": "直播",
+            "LIKELY_LIVE": "可能是直播",
+            "REPLAY": "重播",
+            "LIKELY_REPLAY": "可能是重播",
+            "UNKNOWN": "直播還是重播？"
+        },
+        "TRUNCATED": "顯示前 {{count}} 場比賽。請選擇項目或播放清單以縮小範圍。",
+        "UNAVAILABLE": "體育需要桌面應用程式",
+        "UNAVAILABLE_DESCRIPTION": "比賽是在桌面應用程式儲存的節目表中尋找的。",
+        "UNNAMED_CHANNEL": "未命名頻道",
+        "VARIANTS": "其他寫法",
+        "WATCH_CHANNEL": "在 {{channel}} 觀看",
+        "WATCH_ON": "在 {{channel}} 觀看 {{title}}",
+        "WIDENED": "只有一份節目表列出這些比賽，無法交叉核對。直播和重播的標示較不確定。",
+        "ALL_LEAGUES": "所有聯賽",
+        "MINE": "我的",
+        "PIN": "釘選這場比賽",
+        "UNPIN": "取消釘選",
+        "FOLLOW": "追蹤",
+        "DICTIONARY": "球隊和聯賽名稱已與 Wikidata 詞典比對。",
+        "EARLY_START": "早於比賽開始，可能包含賽前節目"
     }
 }

@@ -14,6 +14,7 @@ import {
     ExploreMaxLinks,
 } from '@iptvnator/shared/interfaces';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
+import { FieldComponent } from '@iptvnator/ui/components/form-field';
 import { LabRequirementsComponent } from './lab-requirements.component';
 import { SettingsLabsFacade } from './settings-labs.facade';
 
@@ -26,6 +27,7 @@ import { SettingsLabsFacade } from './settings-labs.facade';
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [SettingsLabsFacade, provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
         LabRequirementsComponent,
         MatButtonModule,
         MatFormFieldModule,

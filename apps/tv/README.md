@@ -57,7 +57,7 @@ directly on the TV.
 ## Installation
 
 For Samsung, follow the [Tizen guide](tizen/README.md) to build, sign and install
-a `.wgt` package in Developer Mode. The steps below cover LG webOS. New TV
+a `.wgt` package in Developer Mode. The steps below cover LG webOS. Stable TV
 builds use the IPTVnator version from the [workspace package](../../package.json).
 
 IPTVnator runs on LG webOS without root. Choose the installation method that
@@ -79,14 +79,14 @@ Stalker portals on a Samsung TV. The
 phone setup page and server source library. Build it from the same checkout as
 the TV app; an older backend may lack the required TV APIs.
 
-In [`docker/docker-compose.yml`](../../docker/docker-compose.yml), include both
-your web origin and the packaged TV origin in `CLIENT_URL`:
+In [`docker/docker-compose.yml`](../../docker/docker-compose.yml), include
+your web origin and the packaged TV origins you use in `CLIENT_URL`:
 
 ```yaml
 services:
     iptvnator:
         environment:
-            CLIENT_URL: 'http://iptvnator.home.test:4333,file://com.iptvnator.tv.prototype-webos'
+            CLIENT_URL: 'http://iptvnator.home.test:4333,file://com.iptvnator.tv.prototype-webos,file://com.iptvnator.tv.nightly-webos'
 ```
 
 This is an environment excerpt; keep the rest of the Compose configuration.
@@ -162,10 +162,11 @@ disabled. See the LG guide above for the session lifecycle.
 
 ### Install with Homebrew Channel
 
-On an already-rooted LG with Homebrew Channel, the **Stable** repository lets
-you install public releases directly from GitHub Pages. No SSH, NAS or local
-build is needed. Remove any temporary IPTVnator repository first to avoid
-duplicate entries.
+On an already-rooted LG with Homebrew Channel, you can install Stable,
+Nightly or both directly from the TV. No SSH, NAS or local build is needed.
+Remove any temporary IPTVnator repository first to avoid duplicate entries.
+
+#### Stable
 
 1. Open **Homebrew Channel → Settings → Add repository**. Enter this URL
    once and confirm:
@@ -185,6 +186,31 @@ local build has the same version, you can leave it installed and wait for the
 next release. To deliberately replace it with the published build, press **5**
 on the app details screen and choose **Reinstall**. This can replace newer
 development changes with older code.
+
+#### Nightly
+
+1. Open **Homebrew Channel → Settings → Add repository**. Add the following
+   URL once. Keep the Stable repository if you use it.
+
+   ```text
+   https://4gray.github.io/iptvnator/webos/nightly/repo.json
+   ```
+
+2. Select **IPTVnator TV Nightly → Install → Launch**. Set up sources again
+   or connect to your home server. Local settings, playlists and history
+   are separate. Changes to a shared server library can affect both apps.
+3. After a new [Nightly build](https://github.com/4gray/iptvnator-nightly/releases)
+   from `master` is published, reopen Homebrew Channel and select
+   **IPTVnator TV Nightly → Update**. In **Settings → About**, compare the
+   **IPTVnator release** with the nightly tag and **Revision** with the source
+   commit in the release notes. The final number in **TV app version** is
+   the build number.
+
+Nightly can have regressions. Open **IPTVnator TV** to switch back to Stable.
+Older nightly IPKs used the Stable application ID. Installing the separate
+Nightly app leaves that existing installation and its local data in place.
+
+#### Local builds
 
 For an unreleased build, [build an IPK](#2-build-the-tv-package) and
 [serve a temporary repository](../../docs/development/tv-development.md#temporary-homebrew-channel-repository)

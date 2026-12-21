@@ -37,6 +37,8 @@ export default defineConfig({
                 const output = resolve(workspace, 'dist/apps/tv');
                 const manifest = resolve(output, 'appinfo.json');
                 const app = JSON.parse(readFileSync(manifest, 'utf8'));
+                app.id = buildInfo.appId;
+                app.title = buildInfo.title;
                 app.version = buildInfo.version;
                 writeFileSync(manifest, JSON.stringify(app, null, 4) + '\n');
                 const file = resolve(output, 'index.html');

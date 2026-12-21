@@ -146,6 +146,15 @@
         </div>
     </div>
 
+    <!-- Settings → Labs → Mini player: a stream left playing on another
+         page. The window brings the players with it, so it loads with the
+         first such stream. -->
+    @if (miniPlayer.session()) {
+        @defer (on immediate) {
+            <app-mini-player [attr.inert]="drawerOpen ? '' : null" />
+        }
+    }
+
     <!-- The dock only exists while an external player (MPV, VLC) session
          is tracked, so it loads with the first such session. -->
     @if (facade.showExternalPlaybackBar()) {

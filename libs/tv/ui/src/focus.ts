@@ -35,6 +35,35 @@ export function backspaceEdits(event: {
     return event.key === 'Backspace' && editingText(event.target as Element);
 }
 
+/**
+ * Pointer mode: set while a pointer (mouse, air mouse, Magic Remote) is in
+ * use, cleared by the next remote key. Styles show pointer-only affordances
+ * under `.tv-pointer`.
+ */
+function setPointerMode(on: boolean) {
+    document.documentElement.classList.toggle('tv-pointer', on);
+}
+
+/** A moving pointer enters pointer mode and takes focus to its button. */
+export function pointerMoved(event: MouseEvent) {
+    if (!event.movementX && !event.movementY) return;
+    setPointerMode(true);
+    const button = (event.target as HTMLElement).closest('button');
+    if (
+        button &&
+        !button.hasAttribute('data-tv-pointer-only') &&
+        button !== document.activeElement
+    )
+        button.focus({ preventScroll: true });
+}
+
+/** The element that scrolls the page: Home scrolls its rows, not `main`. */
+export function pageScroller(): HTMLElement | null {
+    return (
+        document.querySelector<HTMLElement>('main > .home-rows') ??
+        document.querySelector<HTMLElement>('main')
+    );
+}
 export function focusKey() {
     return (document.activeElement as HTMLElement)?.dataset.focus ?? '';
 }
@@ -57,7 +86,7 @@ export function restoreFocus(
             elements[0];
         target?.focus();
         if (scroll !== undefined) {
-            const main = document.querySelector('main');
+            const main = pageScroller();
             if (main) main.scrollTop = scroll;
             // Virtual spacers are measured after this frame; retain their saved offset.
             if (!target?.hasAttribute('data-virtual-index'))
@@ -174,9 +203,18 @@ export function installRemote(
         if (spaceHandled) event.preventDefault();
         spaceHandled = false;
     };
+    // Capture phase: grids, rails and the guide stop arrow keys they handle,
+    // and pointer mode must end for those too.
+    const endPointerMode = (event: KeyboardEvent) => {
+        const code = event.keyCode;
+        if ((code >= 37 && code <= 40) || event.key.startsWith('Arrow'))
+            setPointerMode(false);
+    };
+    document.addEventListener('keydown', endPointerMode, true);
     document.addEventListener('keydown', handler);
     document.addEventListener('keyup', keyup);
     return () => {
+        document.removeEventListener('keydown', endPointerMode, true);
         document.removeEventListener('keydown', handler);
         document.removeEventListener('keyup', keyup);
     };

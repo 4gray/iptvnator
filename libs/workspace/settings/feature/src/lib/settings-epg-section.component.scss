@@ -96,8 +96,9 @@ app-settings-epg-section {
         border-top: 1px solid var(--settings-item-border);
     }
 
-    .w-full {
-        width: 100%;
+    // The URL takes the row; the status and the actions keep their size.
+    .epg-source-field {
+        flex: 1 1 auto;
     }
 
     app-epg-source-status {

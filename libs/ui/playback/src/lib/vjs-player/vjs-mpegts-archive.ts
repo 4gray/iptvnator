@@ -28,6 +28,10 @@ const SKIP_EVENTS = ['progress', 'canplay', 'timeupdate'] as const;
  */
 export class MpegTsArchiveTimeline implements WebVideoTimeline {
     private offsetSeconds = 0;
+    /** True while a seek reopens the stream, so `opened` keeps the resume. */
+    private reopening = false;
+    /** True until the player's resume point is applied to a new stream. */
+    private resumePending = false;
     private pendingSkip: { video: HTMLVideoElement; seconds: number } | null =
         null;
 
@@ -41,6 +45,7 @@ export class MpegTsArchiveTimeline implements WebVideoTimeline {
     /** Called for every stream the session opens. */
     opened(url: string): void {
         this.clearPendingSkip();
+        this.resumePending = !this.reopening;
         const source = this.source();
         const index = source?.urls.indexOf(url) ?? -1;
         this.offsetSeconds =
@@ -75,7 +80,12 @@ export class MpegTsArchiveTimeline implements WebVideoTimeline {
             source.urls.length - 1,
             Math.floor(target / source.stepSeconds)
         );
-        this.deps.reopen(source.urls[index], !video.paused);
+        this.reopening = true;
+        try {
+            this.deps.reopen(source.urls[index], !video.paused);
+        } finally {
+            this.reopening = false;
+        }
         const reopened = this.deps.video();
         const skip = target - index * source.stepSeconds;
         if (reopened && skip > SKIP_THRESHOLD_SECONDS) {
@@ -83,8 +93,23 @@ export class MpegTsArchiveTimeline implements WebVideoTimeline {
         }
     }
 
+    /**
+     * Applies the player's resume point. For an archive it is on the
+     * archive clock and applies once per stream the player opened, not
+     * again for each reopen a seek causes; otherwise the element seeks.
+     */
+    resumeAt(seconds: number, seekElement: (seconds: number) => void): void {
+        const pending = this.resumePending;
+        this.resumePending = false;
+        const active = this.active();
+        if (seconds <= 0 || (active && !pending)) return;
+        if (active) this.seekTo(seconds);
+        else seekElement(seconds);
+    }
+
     destroy(): void {
         this.clearPendingSkip();
+        this.resumePending = false;
         this.offsetSeconds = 0;
     }
 

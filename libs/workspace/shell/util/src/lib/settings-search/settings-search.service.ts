@@ -72,6 +72,7 @@ export class SettingsSearchService {
             'remote-control': runtime.supportsRemoteControl,
             'android-settings': !!getAndroidSettingsControls(),
             'startup-window-mode': runtime.supportsStartupWindowMode,
+            'custom-window-controls': runtime.usesCustomWindowControls,
             'portal-connectivity-guard':
                 runtime.supportsPortalConnectivityGuard,
             'managed-external-players': runtime.supportsManagedExternalPlayers,

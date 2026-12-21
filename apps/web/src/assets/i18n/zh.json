@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "拖动分隔线或使用方向键调整两个窗口的宽度。",
         "RESIZE_RIGHT": "拖动右下角或使用方向键调整大小。"
     },
+    "MINI_PLAYER": {
+        "LABEL": "迷你播放器",
+        "RETURN": "返回播放器",
+        "CLOSE": "关闭迷你播放器",
+        "MUTE": "静音",
+        "UNMUTE": "取消静音"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "搜索剧集",
         "SEARCH_MOVIE": "搜索电影",
@@ -131,6 +138,7 @@
             "UNTITLED_PLAYLIST": "未命名源",
             "PLAYLIST_ACTIONS": "源操作",
             "WELCOME_TITLE": "欢迎使用 IPTVnator",
+            "WELCOME_PLATE": "准备开播",
             "FEATURE_M3U": "M3U/M3U8 文件",
             "FEATURE_XTREAM": "Xtream Codes",
             "FEATURE_M3U_LABEL": "添加 M3U 文件或 URL",
@@ -151,6 +159,14 @@
             "FEATURE_OFFLINE_TITLE": "离线下载",
             "FEATURE_OFFLINE_DESC": "保存电影和剧集，稍后观看。",
             "SOURCES_WELCOME_TITLE": "添加您的第一个源",
+            "SOURCES_WELCOME_PLATE": "暂无来源",
+            "PASTE_LABEL": "粘贴链接或服务商发来的消息",
+            "PASTE_PLACEHOLDER": "M3U 链接、Xtream 登录信息、带 MAC 的门户地址…",
+            "PASTE_CONTINUE": "继续",
+            "PASTE_FOUND": "已识别：{{type}}",
+            "PASTE_FOUND_SEVERAL": "已识别：{{type}} 等；下一步中选择",
+            "PASTE_NOT_FOUND": "尚未识别到内容。点击“继续”将打开手动填写的表单。",
+            "PASTE_OR_TYPE": "或选择来源类型",
             "SOURCES_WELCOME_BODY": "选择下面的来源类型即可开始。",
             "SOURCE_M3U_NEEDS": "指向 M3U/M3U8 播放列表的本地文件或 URL。",
             "SOURCE_M3U_ADD": "添加 M3U",
@@ -299,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "仅在您信任此播放列表主机时继续。IPTVnator 将允许此主机使用无效 TLS 证书，但其他主机仍需要有效证书。"
         },
         "TEXT_IMPORT": {
-            "LABEL": "从文本导入播放列表(m3u, m3u8)"
+            "LABEL": "从文本导入播放列表(m3u, m3u8)",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,频道名称\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "要加载的内容",
             "CONTENT_TO_LOAD_HINT": "仅导入和刷新选中的类型。取消全部选择可暂停目录加载；已保存的项目和下载文件会保留。",
             "TITLE": "源标题",
+            "TITLE_PLACEHOLDER": "例如：家庭电视",
             "SERVER_URL": "服务器 URL",
             "USERNAME": "用户名",
             "PASSWORD": "密码",
@@ -669,6 +687,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "上次窗口大小",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "最大化",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "全屏",
+        "HIDE_WINDOW_CONTROLS": "隐藏窗口控制按钮",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "在 Windows 和 Linux 上隐藏自定义标题栏的菜单、最小化、最大化和关闭按钮。适用于 Hyprland、Sway 或 i3 等平铺式窗口管理器。",
         "SHOW_CAPTIONS_DESCRIPTION": "默认显示或隐藏字幕",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "显示「正在播放」底栏",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "在桌面端工作区底部保持外部播放器状态栏可见。",
@@ -723,6 +743,7 @@
         "BACKUP_IMPORT_SUMMARY": "备份导入完成：已导入 {{imported}} 个，已合并 {{merged}} 个，已跳过 {{skipped}} 个，失败 {{failed}} 个。",
         "PLAYLISTS_REMOVED": "已移除所有源和源数据。",
         "MPV_PLAYER_PATH_LABEL": "mpv 路径",
+        "PLAYER_PATH_PLACEHOLDER": "自动检测",
         "MPV_PLAYER_PATH_DESCRIPTION": "设置 MPV 路径。在 macOS 上可以使用 MPV 应用包，例如 /Applications/mpv.app，也可以使用可执行文件路径。",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA 可以在 macOS 上作为兼容 MPV 的播放器启动，但请使用它的可执行文件路径，例如 /Applications/IINA.app/Contents/MacOS/iina-cli 或 /Applications/IINA.app/Contents/MacOS/IINA。IPTVnator 控制、位置轮询和实例复用行为仅对 MPV IPC 保证可用。",
         "MPV_PLAYER_PATH": "mpv 播放器路径",
@@ -732,6 +753,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "复用 MPV 实例",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "启用后，将复用同一个 MPV 窗口播放不同的视频流。禁用后，每个视频流都会在新的 MPV 窗口中打开。",
         "RECORDING_FOLDER_LABEL": "录制文件夹",
+        "RECORDING_FOLDER_PLACEHOLDER": "系统下载文件夹",
         "RECORDING_FOLDER_DESCRIPTION": "用于保存 Embedded MPV 直播录制的文件夹。留空则使用系统下载文件夹。",
         "RECORDING_FOLDER": "录制文件夹",
         "RECORDING_FOLDER_SELECT": "选择录制文件夹",
@@ -994,6 +1016,8 @@
             "DESCRIPTION": "我们仍在试验的功能。在你开启之前保持关闭，之后可能会变化或移除。",
             "EXPLORE": "探索",
             "EXPLORE_DESCRIPTION": "一张展示电影、剧集与人物之间关联的地图，并标出你的来源中已有的内容。从任意作品出发，沿着演员、导演和相似作品继续浏览。",
+            "MINI_PLAYER": "迷你播放器",
+            "MINI_PLAYER_DESCRIPTION": "在播放频道、电影或剧集时离开页面，播放器会缩小为一个小窗口并继续播放。点击它即可回到原来的位置。",
             "EXPERIMENTAL": "实验性",
             "OPEN_EXPLORE": "打开探索",
             "OPTIONS": "选项",
@@ -1016,8 +1040,17 @@
                 "EPG": "已导入 XMLTV 节目单",
                 "EPG_HINT": "在设置中添加 EPG 源并刷新，即可查看未来 48 小时的播出内容。",
                 "HISTORY": "观看历史",
-                "HISTORY_HINT": "你看过的电影和剧集会成为探索起始页上的起点。"
-            }
+                "HISTORY_HINT": "你看过的电影和剧集会成为探索起始页上的起点。",
+                "SPORTS_RUNTIME": "桌面应用",
+                "SPORTS_RUNTIME_HINT": "比赛是在桌面应用保存的节目单中查找的。",
+                "SPORTS_GUIDE": "通过 URL 添加的 XMLTV 节目单",
+                "SPORTS_GUIDE_HINT": "请开启节目单，在设置中添加 XMLTV 地址并刷新。Xtream 和 Stalker 源内置的节目单暂不读取。",
+                "SPORTS_CHANNELS": "M3U 或 Xtream 播放列表",
+                "SPORTS_CHANNELS_HINT": "频道通过节目单 ID 与节目单关联，因此可以直接从比赛开始观看。暂不匹配 Stalker 频道。"
+            },
+            "SPORTS": "体育",
+            "SPORTS_DESCRIPTION": "从您的节目单中找到的比赛，跨频道汇总：哪些是直播，哪些是重播，以及在哪里可以观看。仅依靠节目单工作，不需要体育数据服务。",
+            "OPEN_SPORTS": "打开体育"
         },
         "EXPLORE": {
             "TITLE": "探索",
@@ -1556,6 +1589,7 @@
         "TITLE": "映射 EPG 频道",
         "SUBTITLE": "为“{{channelName}}”手动选择 EPG 频道",
         "SEARCH_LABEL": "搜索 EPG 频道",
+        "SEARCH_PLACEHOLDER": "频道名称或 ID",
         "CURRENT_MAPPING": "当前映射",
         "NO_MAPPING": "未设置 EPG 映射",
         "SAVE": "保存映射",
@@ -2237,6 +2271,7 @@
             "DELETE_TITLE": "删除文件夹",
             "DELETE_CONFIRMATION": "其中的频道仍会保留在收藏中，并归为无文件夹。",
             "FOLDER_NAME": "文件夹名称",
+            "FOLDER_NAME_PLACEHOLDER": "例如：体育",
             "DESTINATION": "目标文件夹",
             "SELECTED_CHANNELS": "已选频道：{{count}}",
             "NAME_REQUIRED": "请输入文件夹名称。",
@@ -2266,6 +2301,7 @@
             "DELETE_CONFIRMATION": "此列表中的作品：{{count}}。它们会保留在收藏和其他列表中。",
             "DELETE_EMPTY_CONFIRMATION": "此列表为空。",
             "LIST_NAME": "列表名称",
+            "LIST_NAME_PLACEHOLDER": "例如：周末电影",
             "NAME_REQUIRED": "请输入列表名称。",
             "NAME_DUPLICATE": "已存在同名列表。",
             "NAME_TOO_LONG": "列表名称最多 100 个字符。",
@@ -2539,7 +2575,8 @@
             "XTREAM_REFRESH_PROGRESS": "已处理本地记录：{{current}} / {{total}}",
             "RAIL_RADIO": "电台",
             "MORE_ACTIONS": "更多操作",
-            "RAIL_EXPLORE": "探索"
+            "RAIL_EXPLORE": "探索",
+            "RAIL_SPORTS": "体育"
         },
         "SOURCES": {
             "TITLE": "源",
@@ -3256,5 +3293,114 @@
             "IN_LIBRARY": "在你的媒体库中",
             "CHECKING": "正在核对你的媒体库…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "体育",
+        "LAB": "实验室",
+        "ALL_PLAYLISTS": "所有播放列表",
+        "ALL_SPORTS": "所有项目",
+        "ALSO_ON": "您没有的频道也在播出：",
+        "BACK": "返回列表",
+        "BINDING": {
+            "MANUAL": "手动关联",
+            "ID": "频道 ID 匹配",
+            "NAME": "仅名称匹配。观看前请确认。"
+        },
+        "DAY": {
+            "YESTERDAY": "昨天",
+            "TODAY": "今天",
+            "TOMORROW": "明天"
+        },
+        "DISCLAIMER": "标注来自节目单，不会检查直播流本身。",
+        "DISPUTE": "开始时间存疑",
+        "DISPUTE_DESCRIPTION": "{{channels}} 将这场比赛列在 {{early}} 开始，而其他频道在 {{confirmed}} 开始。较早的时段可能是其他节目。",
+        "ENDED": "已结束",
+        "EPG_OFF": "节目单已关闭",
+        "EPG_OFF_DESCRIPTION": "体育读取已导入的节目单。请在设置中开启节目单以查看比赛。",
+        "ERROR": "无法读取节目单",
+        "ERROR_DESCRIPTION": "查找比赛时出了问题。请尝试刷新。",
+        "GUIDE_DETAILS": "节目单详情",
+        "HEADING": {
+            "NOW": "可在以下频道观看",
+            "LATER": "将在以下频道播出",
+            "PAST": "曾在以下频道播出"
+        },
+        "INFERRED_STOP": "节目单没有结束时间，此为估算。",
+        "LIVE_ONLY": "仅看直播",
+        "MORE": "更多",
+        "NAME_ONLY": "仅名称匹配",
+        "NOT_IN_PLAYLISTS": "您的播放列表中都没有这个频道",
+        "NO_GUIDE": "这一天没有节目单",
+        "NO_GUIDE_DESCRIPTION": "请在设置中通过 URL 添加 XMLTV 节目单并刷新。Xtream 和 Stalker 源内置的节目单暂不读取。",
+        "NO_MATCHES": "这一天没有找到比赛",
+        "NO_MATCHES_DESCRIPTION": "节目单中有这一天的节目，但没有看起来像两队对阵的比赛。",
+        "NO_RESULTS": "没有符合这些筛选条件的内容",
+        "NO_RESULTS_DESCRIPTION": "请尝试其他队名，或清除筛选条件。",
+        "ONE_SCHEDULE": "仅见于一份节目单",
+        "OPEN_EPG_SETTINGS": "打开节目单设置",
+        "OTHER_SHOWS": "其他播出",
+        "PLAYLIST": "播放列表",
+        "PROGRAMME": "节目详情",
+        "REASON": {
+            "MARKED_LIVE": "节目单将这次播出标为直播。",
+            "MARKED_REPLAY": "节目单将这次播出标为重播。",
+            "OLDER_DATE": "节目单条目中写的是更早的日期。",
+            "PARALLEL_LIVE": "另一个频道同时在直播这场比赛。",
+            "SAME_TIME": "多份独立的节目单都在同一时间开始这场比赛。",
+            "EARLIER_LIVE": "这是节目单中这场比赛最早的一次播出。",
+            "SHOWN_BEFORE": "这场比赛此前已经播出过。",
+            "CHANNEL_HABIT": "根据该频道通常安排此类比赛的方式判断。",
+            "TIME_DISPUTE": "各节目单对这场比赛的开始时间说法不一。",
+            "OTHER_GAME": "这个时段可能是同样对阵的另一场比赛。",
+            "CONFLICT": "线索相互矛盾，因此仍不确定。",
+            "INSUFFICIENT": "节目单信息太少，无法区分直播和重播。"
+        },
+        "REFRESH": "重新读取节目单",
+        "RESET_FILTERS": "清除筛选",
+        "SEARCH": "球队或频道",
+        "SECTION": {
+            "NOW": "正在播出",
+            "LATER": "稍后",
+            "PAST": "更早",
+            "NONE": "不在您的频道中",
+            "MINE": "我的比赛"
+        },
+        "SPORT": {
+            "SOCCER": "足球",
+            "BASKETBALL": "篮球",
+            "HOCKEY": "冰球",
+            "TENNIS": "网球",
+            "AMERICAN_FOOTBALL": "美式橄榄球",
+            "FUTSAL": "五人制足球",
+            "TABLE_TENNIS": "乒乓球",
+            "BASEBALL": "棒球",
+            "HANDBALL": "手球",
+            "RUGBY": "英式橄榄球",
+            "WATER_POLO": "水球",
+            "VOLLEYBALL": "排球",
+            "OTHER": "其他项目"
+        },
+        "STATE": {
+            "LIVE": "直播",
+            "LIKELY_LIVE": "可能是直播",
+            "REPLAY": "重播",
+            "LIKELY_REPLAY": "可能是重播",
+            "UNKNOWN": "直播还是重播？"
+        },
+        "TRUNCATED": "显示前 {{count}} 场比赛。请选择项目或播放列表以缩小范围。",
+        "UNAVAILABLE": "体育需要桌面应用",
+        "UNAVAILABLE_DESCRIPTION": "比赛是在桌面应用保存的节目单中查找的。",
+        "UNNAMED_CHANNEL": "未命名频道",
+        "VARIANTS": "其他写法",
+        "WATCH_CHANNEL": "在 {{channel}} 观看",
+        "WATCH_ON": "在 {{channel}} 观看 {{title}}",
+        "WIDENED": "只有一份节目单列出了这些比赛，无法交叉核对。直播和重播的标注不太确定。",
+        "ALL_LEAGUES": "所有联赛",
+        "MINE": "我的",
+        "PIN": "固定这场比赛",
+        "UNPIN": "取消固定",
+        "FOLLOW": "关注",
+        "DICTIONARY": "球队和联赛名称已与 Wikidata 词典比对。",
+        "EARLY_START": "早于比赛开始，可能包含赛前节目"
     }
 }

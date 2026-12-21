@@ -31,11 +31,11 @@ export class SettingsLabsFacade {
     }
 
     /** Merges a patch into a lab's options (`<id>Options`). */
-    setOptions<Key extends `${LabId}Options`>(
-        id: LabId,
-        patch: Partial<LabsSettings[Key]>
-    ): Promise<boolean> {
-        const key = labOptionsKey(id);
+    setOptions<
+        // Not every lab has options: only the stored `<id>Options` keys count.
+        Key extends Extract<keyof LabsSettings, `${LabId}Options`>,
+    >(id: LabId, patch: Partial<LabsSettings[Key]>): Promise<boolean> {
+        const key = labOptionsKey(id) as Key;
         return this.write((labs) => ({
             ...labs,
             [key]: { ...labs[key], ...patch },

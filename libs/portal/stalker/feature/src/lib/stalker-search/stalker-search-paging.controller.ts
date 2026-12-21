@@ -7,8 +7,8 @@ import {
 } from '@angular/core';
 import type { Logger } from '@iptvnator/portal/shared/util';
 import {
-    loadStalkerSearchPage,
     resolveSearchWithheldCategoryIds,
+    searchStalkerCatalogPage,
     type StalkerPortalRepairService,
     type StalkerSearchContentType,
     type StalkerSessionService,
@@ -39,6 +39,8 @@ interface StalkerSearchPagingControllerConfig {
     parentalLock: ParentalLockService;
     stalkerSession: StalkerSessionService;
     portalRepair: StalkerPortalRepairService;
+    /** Whether the experimental local catalog copy may answer a search. */
+    localCatalog?: Signal<boolean | undefined>;
     logger: Logger;
     /** Closes the host's open detail when its genre became withheld. */
     closeWithheldDetail: (withheldCategoryIds: ReadonlySet<string>) => void;
@@ -215,7 +217,7 @@ export class StalkerSearchPagingController {
                 });
 
             try {
-                const { rawItems, totalItems } = await loadStalkerSearchPage(
+                const { rawItems, totalItems } = await searchStalkerCatalogPage(
                     this.config,
                     playlist,
                     contentType,

@@ -56,6 +56,7 @@ import {
     queueEpisodeChoice,
 } from './serial-details-external-launch';
 import { SerialDetailsPlaybackPositionState } from './serial-details-playback-position-state';
+import { resumeEpisodeFromMiniPlayer } from './serial-details-mini-player-resume';
 import {
     SerialDetailsSeasonWatchService,
     type SerialDetailsWatchScope,
@@ -219,6 +220,13 @@ export class SerialDetailsPlaybackService {
             }
 
             untracked(() => this.playEpisode(episode));
+        });
+
+        resumeEpisodeFromMiniPlayer({
+            loaded: this.playbackPositionState.loaded,
+            quickStart: this.quickStartAction,
+            episodes: () => this.selectedItem()?.episodes,
+            playEpisode: (episode) => this.playEpisode(episode),
         });
 
         const unsubscribePositionUpdates =

@@ -1,9 +1,10 @@
-# Labs and the Explore lab
+# Labs, the Explore lab and the Sports lab
 
 Settings → Labs holds experimental features. Each one is off until the user
 switches it on, applies at once (no save bar), stays on the device, and may
 change or go away. This document is the contract for the Labs framework, the
-steps for adding a lab, and the description of the first lab, Explore.
+steps for adding a lab, and the description of the labs that exist:
+Explore and Sports.
 
 ## How Labs works
 
@@ -51,7 +52,8 @@ can). `<app-lab-requirements [lab]="lab">` renders the checklist with a
 "Set up" link for `missing` and `partial` rows. The Labs card and the lab's
 options page both show it.
 
-Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`.
+Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`
+(Explore) and `sports-runtime`, `sports-guide`, `sports-channels` (Sports).
 
 ## Adding a lab
 
@@ -87,6 +89,11 @@ Checks that exist today: `tmdb`, `network`, `library`, `epg`, `history`.
    `pnpm run release:notes:validate`.
 
 Removing a lab is the reverse; its stored keys disappear on the next write.
+
+## Labs that exist
+
+- Explore and Sports: described below.
+- Mini player: [mini-player.md](mini-player.md).
 
 ## The Explore lab
 
@@ -163,3 +170,159 @@ second pass, so the map is usable before the long list is checked.
 - The PWA has no catalog matcher and no programme store: it shows the map,
   search and history-based matches only.
 - Search uses TMDB's first result page and is not cached.
+
+## The Sports lab
+
+Sports (`/workspace/sports`) finds games in the imported XMLTV guide and
+groups their showings across channels. It works from the guide alone: no
+sports API and no network request. Team and league names in other
+languages come from a dictionary snapshot that ships with the app (see
+"Team dictionary" below); a pair the dictionary does not know is matched
+by spelling rules.
+
+- **Screen.** One toolbar row: yesterday, today or tomorrow; a sport menu
+  and a league menu built from what the day contains; "Mine" once the
+  user follows something; "Live only"; a menu with the playlist (when
+  there is more than one) and "Read the guide again". The search by
+  team, league or channel is the workspace header's search box: the
+  route kind `sports` is a `local-filter` page, the term travels in `q`
+  and the route passes it to the view. While another day, playlist or
+  selection loads for longer than 150 ms, the list and the pane turn into
+  shimmer placeholders (`_skeleton-shimmer.scss`). The list is split into the user's own games,
+  on now, later, earlier and not on the user's channels. The last two
+  are folded to one line unless they are all there is, the user opened
+  them or is searching. A row names the league (else the sport) and the
+  channels that carry the match. Every section count
+  is the shared `.app-count-badge`. In
+  the pane, an exact channel whose showing has not started is still a
+  button: its clock turns into play under the pointer and it opens the
+  channel as it is now (`sports-open-channel`). Times are 24-hour in every language,
+  like the rest of the guide.
+- **Mine.** In the match pane the user can follow either side or the
+  league and pin the match. A followed or pinned match that is on or
+  still ahead moves to "My games" and carries a bookmark (a star is the rating glyph, a heart the favourite); "Mine" keeps only
+  those. Follows are stored on the device (`localStorage`,
+  `sports-follows`) by the side and league keys of the answer, so a team
+  followed under its Russian title is found under its English one. A pin
+  names the two sides and the day (`sportsPinKey`), not the match id,
+  which changes whenever a listing joins or leaves; pins older than three
+  days are dropped on load.
+- **Kick-off.** A channel that opens with its studio lists the same game
+  earlier. A slot that starts up to 45 minutes before the others and ends
+  with them is the same showing (`STUDIO_LEAD` in `match.ts`). The match
+  is listed at the start most schedules agree on, the later one on a tie
+  (`kickoff` in `guide-view.ts`); the early channel keeps its own time in
+  its row, with a hint.
+- **Match pane.** It answers "where do I watch it". It speaks about one
+  showing: the one on now, else the next, else the last (`sportsFocus`).
+  Each channel of the user's that carries it is one filled row that
+  starts the channel, with the guide's own title under the name; a
+  name-only match is a row that cannot start; guide channels no playlist
+  has are named in one line. Other showings take one line each. The
+  verdict words are Live, Replay and "Live or replay?"; a `likely…`
+  verdict is the same word with a dotted underline and the reason in a
+  tooltip. Red marks only a live showing that is on right now.
+- **Guide details.** The info button of the pane shows what the default
+  view leaves out: the reason for each verdict, how each channel was
+  bound, other spellings of the title, a guessed end time and whether
+  the names came from the team dictionary. The
+  programme button of a channel row opens the shared programme dialog
+  (`EpgProgrammeDialogService`) with the guide entry and the first 600
+  characters of its description (`SportsGuideShow.description`).
+- **Verdicts.** A "probably" verdict never becomes a confirmed live. A
+  match stays unclear when the guide says too little or the signs
+  contradict each other. A listing that starts earlier than the
+  corroborated start is shown as a note on the match and adds no channel
+  to start.
+- **Selection.** By default only games that at least two independent
+  schedules list are shown. "Only in one schedule" at the end of the list
+  adds the rest; when
+  nothing is confirmed the answer is widened by itself and says so.
+
+### Team dictionary
+
+`sports/team-dictionary.data.ts` is a generated snapshot of Wikidata
+(CC0): teams with their sport, leagues, names and other spellings in the
+app's languages, and league names. `tools/sports/build-team-dictionary.mjs`
+builds it by hand (`node tools/sports/build-team-dictionary.mjs`); review
+the diff and commit the result. Only teams with a name in a non-Latin
+app language are kept, since Latin spellings already meet through the
+rules. The app never contacts Wikidata.
+
+- `team-dictionary.ts` indexes every name by the engine's own folded
+  spelling, with and without club affixes ("FC", founding years).
+- `detect` (`match.ts`) asks the index for both sides. When both resolve,
+  the pairing key is built from the two ids, so "Arsenal — Chelsea" and
+  its Cyrillic listing group as one match without any further rule.
+- A name several clubs share is decided by the league the two sides have
+  in common, else by a clearly better known club (Wikipedia editions);
+  anything else stays unresolved and falls back to `team-names.ts`.
+- The answer carries `sides` (id or `n:` + folded spelling), `league`
+  when both sides share exactly one, `known`, and the title in the
+  requested `locale` with English as the fallback. Team logos are not
+  part of the snapshot and are not shown: most crests are trademarks.
+- Specs swap the snapshot with `useTeamDictionary`; `null` runs the
+  engine on spelling rules alone.
+
+### Data flow
+
+1. `SportsRouteComponent` (`apps/web/src/app/sports-route.component.ts`)
+   owns the day, playlist and selection. Any of them, the app language,
+   the EPG offset, the parental lock state and the EPG switch reload the
+   request; a late answer to an older request is dropped.
+2. `SportsGuideService` (`libs/services/src/lib/sports/`) reads nothing
+   while the lab or the EPG is off. It asks in the provider's clock
+   (`- offset`) and shifts every instant of the answer once (`+ offset`),
+   so the screen compares programme times with the wall clock.
+3. `EPG_DB_FIND_SPORTS_GUIDE`
+   (`apps/electron-backend/src/app/events/database/sports-guide.events.ts`)
+   validates the request and adds the parental-lock state of the main
+   process.
+4. `DB_FIND_SPORTS_GUIDE` runs on the read-only EPG search worker
+   (`database/operations/sports-guide.operations.ts`). One scan per window
+   and catalog scope is cached for five minutes and keyed by the newest
+   programme row and by SQLite's `data_version`, so a guide refresh and
+   any commit of another connection (a category lock, a channel edit, a
+   manual guide binding) invalidate it; Refresh bypasses it.
+5. The engine is `database/operations/sports/`: `scan` (programmes to
+   two-sided games), `match`, `team-dictionary` and `team-names` (sides,
+   sport, qualifiers),
+   `broadcast` and the `replay-*`, `live-profile`, `schedule-signals`,
+   `time-conflicts` passes (verdicts), `fixtures` and `cards` (showings to
+   one match), `catalog` and `coverage` (channels of the user's
+   playlists), `guide-view` (the DTO in
+   `libs/shared/interfaces/src/lib/sports-guide.interface.ts`).
+
+### Rules that must hold
+
+- No source address, credential, SQL text or playlist document leaves the
+  worker. A channel is named by playlist id and item id (`xtream_id`, or
+  the M3U channel `id`); the M3U player resolves the id to a stream itself
+  (`openM3uChannelId`, see
+  [detail navigation](portal-detail-navigation.md)).
+- A channel is offered for watching only when it is bound exactly: by
+  `tvg-id` / `epg_channel_id`, or by the user's manual EPG mapping. A name
+  match is shown as a hint and never starts playback.
+- Channels in locked Xtream categories and locked M3U groups are left out
+  while the parental lock is active; while the lock withholds everything
+  no channel list is read at all.
+- Only programmes from guides imported by URL are scanned. The guides
+  built into Xtream and Stalker sources are not requested, and Stalker
+  portals have no saved channel list to bind.
+- Fixtures, docs and screenshots use synthetic guides only. Counts measured
+  on one real guide are not an accuracy claim and do not belong in the
+  repository.
+
+### Limits
+
+- Desktop app only: the PWA has no programme database.
+- Two-sided games of twelve sports. Races, tournaments without a pairing
+  and studio shows are not listed.
+- A past show can only be told apart from a replay as far as the guide
+  goes back (about a week of context).
+- Stream availability is not checked; the labels describe the guide.
+- The dictionary covers well-known clubs and national sides. Lower
+  leagues, youth and reserve teams rely on the spelling rules, and a
+  league is named only when both sides share one in the snapshot; cups
+  have none.
+- No scores, line-ups or past results: the guide does not carry them.

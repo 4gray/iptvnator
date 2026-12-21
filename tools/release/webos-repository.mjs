@@ -8,7 +8,19 @@ import { join } from 'node:path';
 const repository = '4gray/iptvnator';
 const sourceUrl = `https://github.com/${repository}`;
 const base = 'https://4gray.github.io/iptvnator/webos';
-const appId = 'com.iptvnator.tv.prototype';
+const nightlyId = 'com.iptvnator.tv.nightly';
+const nightlyTag = /^v(\d+)\.(\d+)\.\d+-nightly\.\d{8}\.([1-9]\d{0,8})$/;
+
+function releaseAsset(release, name, repo) {
+    const asset = release.assets.find((item) => item.name === name);
+    assert.ok(asset && asset.state === 'uploaded', `Missing uploaded ${name}`);
+    assert.match(asset.digest, /^sha256:[a-f0-9]{64}$/);
+    return {
+        name,
+        digest: asset.digest,
+        url: `https://github.com/${repo}/releases/download/${release.tag_name}/${name}`,
+    };
+}
 
 export function stablePackage(release) {
     assert.equal(release.draft, false);
@@ -16,15 +28,59 @@ export function stablePackage(release) {
     assert.ok(release.published_at, 'Expected a published release');
     assert.match(release.tag_name, /^v\d+\.\d+\.\d+$/);
     const version = release.tag_name.slice(1);
-    const name = `iptvnator-tv-webos-${version}.ipk`;
-    const asset = release.assets.find((item) => item.name === name);
-    assert.ok(asset && asset.state === 'uploaded', `Missing uploaded ${name}`);
-    assert.match(asset.digest, /^sha256:[a-f0-9]{64}$/);
     return {
-        version,
-        name,
-        digest: asset.digest,
-        url: `${sourceUrl}/releases/download/${release.tag_name}/${name}`,
+        ...releaseAsset(
+            release,
+            `iptvnator-tv-webos-${version}.ipk`,
+            repository
+        ),
+        appId: 'com.iptvnator.tv.prototype',
+        // v0.26.0 shipped before TV and desktop versioning were unified.
+        tvVersion: version === '0.26.0' ? '0.1.25' : version,
+        label: `Stable v${version}`,
+        directory: '',
+    };
+}
+
+export function nightlyPackage(releases) {
+    // Release listing order also includes drafts and older builds re-published
+    // later. Follow the publisher's numeric tag ordering, including run number.
+    const candidates = releases.filter(
+        (release) =>
+            release.draft === false &&
+            release.prerelease === true &&
+            release.published_at &&
+            nightlyTag.test(release.tag_name)
+    );
+    assert.ok(candidates.length, 'No published nightly releases');
+    candidates.sort((a, b) =>
+        b.tag_name.localeCompare(a.tag_name, 'en', { numeric: true })
+    );
+    const latest = candidates[0];
+    // Bootstrap on the first Pages push, before the first isolated IPK exists.
+    // Previous nightly assets used the Stable ID and must never be offered.
+    if (
+        candidates.every((release) =>
+            release.assets.some(
+                ({ name }) =>
+                    name ===
+                    `iptvnator-tv-webos-${release.tag_name.slice(1)}.ipk`
+            )
+        )
+    )
+        return undefined;
+    const [, major, minor, run] = nightlyTag.exec(latest.tag_name);
+    const tvVersion = `${major}.${minor}.${run}`;
+    return {
+        ...releaseAsset(
+            latest,
+            `${nightlyId}_${tvVersion}_all.ipk`,
+            repository + '-nightly'
+        ),
+        appId: nightlyId,
+        tvVersion,
+        label: `Nightly ${latest.tag_name}`,
+        directory: 'nightly',
     };
 }
 
@@ -46,6 +102,7 @@ function readPayload(bytes) {
 export function buildRepository(pkg, bytes, output) {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     assert.equal('sha256:' + sha256, pkg.digest, 'IPK checksum mismatch');
+    const { appId } = pkg;
     const data = readPayload(bytes);
     const read = (file) =>
         execFileSync(
@@ -56,21 +113,16 @@ export function buildRepository(pkg, bytes, output) {
     const { id, title, type, version, icon } = JSON.parse(
         read('appinfo.json').toString()
     );
-    assert.equal(id, appId);
+    assert.equal(id, appId, 'Unexpected webOS app ID');
     assert.equal(type, 'web');
     assert.ok(title);
     assert.equal(icon, 'icon.png');
-    // v0.26.0 shipped before TV and desktop versioning were unified.
-    assert.equal(
-        version,
-        pkg.version === '0.26.0' ? '0.1.25' : pkg.version,
-        'Unexpected TV version'
-    );
-    mkdirSync(output, { recursive: true });
-    const iconName = 'icon.png';
-    writeFileSync(join(output, iconName), read(icon));
-    const iconUri = `${base}/${iconName}`;
-    const shortDescription = `IPTVnator TV · Stable v${pkg.version}`;
+    assert.equal(version, pkg.tvVersion, 'Unexpected TV version');
+    const folder = join(output, pkg.directory);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, icon), read(icon));
+    const iconUri = [base, pkg.directory, icon].filter(Boolean).join('/');
+    const shortDescription = `IPTVnator TV · ${pkg.label}`;
     const manifest = {
         id,
         title,
@@ -89,18 +141,12 @@ export function buildRepository(pkg, bytes, output) {
         packages: [{ id, title, shortDescription, iconUri, manifest }],
     };
     writeFileSync(
-        join(output, 'repo.json'),
+        join(folder, 'repo.json'),
         JSON.stringify(catalog, null, 2) + '\n'
     );
 }
 
-if (import.meta.main) {
-    const release = JSON.parse(
-        execFileSync('gh', ['api', `repos/${repository}/releases/latest`], {
-            encoding: 'utf8',
-        })
-    );
-    const pkg = stablePackage(release);
+async function publish(pkg) {
     const response = await fetch(pkg.url, {
         signal: AbortSignal.timeout(60000),
     });
@@ -114,4 +160,23 @@ if (import.meta.main) {
         'dist/apps/website/webos'
     );
     console.log(`Published package verified: ${pkg.name} (${pkg.digest})`);
+}
+
+function github(path) {
+    return JSON.parse(
+        execFileSync('gh', ['api', `repos/${path}`], {
+            encoding: 'utf8',
+            maxBuffer: 16 * 1024 * 1024,
+        })
+    );
+}
+
+if (import.meta.main) {
+    await publish(stablePackage(github(`${repository}/releases/latest`)));
+    // The publisher retains 20 nightlies. Leave room for incomplete drafts.
+    const nightly = nightlyPackage(
+        github(`${repository}-nightly/releases?per_page=100`)
+    );
+    if (nightly) await publish(nightly);
+    else console.log('Waiting for the first separate Nightly TV package.');
 }

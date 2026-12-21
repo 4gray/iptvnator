@@ -54,6 +54,17 @@ export interface SettingsUpdateOptions {
 
 const pickEpg = ({ epgUrl, epgEnabled }: Settings) => ({ epgUrl, epgEnabled });
 const settingsStorage = () => import('./settings-storage');
+const failedInitialRead = {
+    initialReadComplete: true,
+    storageFailure: 'load',
+} as const;
+
+async function readStoredSettings(storage: StorageMap) {
+    const stored = await firstValueFrom(storage.get(STORE_KEY.Settings));
+    return stored
+        ? settingsFromStorage(stored as Partial<Settings>)
+        : undefined;
+}
 
 /** Stored settings over the defaults, each field brought to a valid value. */
 function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
@@ -82,10 +93,15 @@ export const SettingsStore = signalStore(
     { providedIn: 'root' },
     withState<Settings>(DEFAULT_SETTINGS),
     withState<SettingsStorageState>({
+        initialReadComplete: false,
         storageFailure: null,
         savedTmdbApiKey: undefined,
     }),
     withComputed((store) => ({
+        // Wait for the saved preference, but not for EPG reconciliation.
+        showWindowControls: computed(
+            () => store.initialReadComplete() && !store.hideWindowControls?.()
+        ),
         /**
          * Live EPG panel layout with the `'timeline'` default applied — the
          * single source of truth for the four live hosts, so the fallback is
@@ -118,13 +134,13 @@ export const SettingsStore = signalStore(
 
                 epgPreferences.beginLoad();
                 settingsLoadPromise = (async () => {
-                    const stored = await firstValueFrom(
-                        storage.get(STORE_KEY.Settings)
-                    );
-                    patchState(store, { storageFailure: null });
+                    const stored = await readStoredSettings(storage);
+                    patchState(store, {
+                        ...stored,
+                        storageFailure: null,
+                        initialReadComplete: true,
+                    });
                     if (stored) {
-                        const storedSettings = stored as Partial<Settings>;
-                        patchState(store, settingsFromStorage(storedSettings));
                         committedEpg = pickEpg(this.getSettings());
                         void this.sanitizeEmbeddedMpvSelection().catch(
                             (error) => {
@@ -153,7 +169,7 @@ export const SettingsStore = signalStore(
                         // Keep default settings if loading fails, but remember
                         // that they are defaults-by-failure rather than by choice
                         // so the settings UI can warn about it.
-                        patchState(store, { storageFailure: 'load' });
+                        patchState(store, failedInitialRead);
                     })
                     .finally(() =>
                         epgPreferences.apply(store.epgEnabled?.() !== false)

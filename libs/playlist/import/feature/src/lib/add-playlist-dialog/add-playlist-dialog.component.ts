@@ -42,6 +42,7 @@ import {
     ProviderImportCandidate,
     SOURCE_TYPE_ICONS,
 } from '@iptvnator/shared/interfaces';
+import { detectProviderImportCandidates } from '@iptvnator/shared/interfaces/provider-import';
 import { AutoImportComponent } from '../auto-import/auto-import.component';
 import { FileUploadComponent } from '../file-upload/file-upload.component';
 import { StalkerPortalImportComponent } from '../stalker-portal-import/stalker-portal-import.component';
@@ -60,6 +61,13 @@ export interface PlaylistMethodOption {
     icon: string;
     labelKey: string;
     subKey: string;
+}
+
+interface AddPlaylistDialogData {
+    /** The method to open on. */
+    type?: PlaylistType;
+    /** Pasted text to detect a source in (the first-run welcome field). */
+    paste?: string;
 }
 
 /** The import form a picked auto-detect candidate prefills. */
@@ -104,7 +112,7 @@ export class AddPlaylistDialogComponent {
     private store = inject(Store);
     private readonly notifications = inject(NotificationService);
     private translateService = inject(TranslateService);
-    private data = inject<{ type?: PlaylistType } | null>(MAT_DIALOG_DATA, {
+    private data = inject<AddPlaylistDialogData | null>(MAT_DIALOG_DATA, {
         optional: true,
     });
 
@@ -206,6 +214,9 @@ export class AddPlaylistDialogComponent {
         if (this.data?.type) {
             this.method.set(this.data.type);
         }
+        if (this.data?.paste) {
+            this.openWithPaste(this.data.paste);
+        }
         effect(() => {
             this.drafts.restore();
             this.applyPendingPrefill();
@@ -254,6 +265,21 @@ export class AddPlaylistDialogComponent {
             afterNextRender(() => this.xtreamImport()?.focusTitle(), {
                 injector: this.injector,
             });
+        }
+    }
+
+    /**
+     * Text pasted on the first-run welcome. One recognized source goes
+     * straight to its form, prefilled, for the user to check and add;
+     * several, or none, stay on auto-detect with the paste in place, where
+     * the user picks one or reads why nothing matched.
+     */
+    private openWithPaste(text: string): void {
+        this.autoDetectText.set(text);
+        this.method.set('auto');
+        const candidates = detectProviderImportCandidates(text);
+        if (candidates.length === 1) {
+            this.onCandidateSelected(candidates[0]);
         }
     }
 

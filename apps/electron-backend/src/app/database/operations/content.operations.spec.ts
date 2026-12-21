@@ -388,6 +388,14 @@ describe('content.operations', () => {
         const result = await getGlobalRecentlyAdded(db, 'all', 20, 'xtream');
 
         expect(select).toHaveBeenCalledTimes(2);
+        expect(select).toHaveBeenCalledWith(
+            expect.objectContaining({
+                backdrop_url: schema.content.backdropUrl,
+                tmdb_id: schema.content.tmdbId,
+                release_year: schema.content.releaseYear,
+                original_title: schema.content.originalTitle,
+            })
+        );
         expect(eqMock).toHaveBeenCalledWith(schema.content.type, 'movie');
         expect(eqMock).toHaveBeenCalledWith(schema.content.type, 'series');
         expect(inArrayMock).not.toHaveBeenCalledWith(

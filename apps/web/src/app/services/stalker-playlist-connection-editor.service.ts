@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import {
     asStalkerPortalError,
+    StalkerCatalogSyncService,
     StalkerPortalDiscoveryService,
     StalkerPortalRepairService,
     StalkerSessionService,
@@ -42,6 +43,7 @@ export class AppStalkerPlaylistConnectionEditorService implements StalkerPlaylis
     private readonly portalRepair = inject(StalkerPortalRepairService);
     private readonly stalkerSession = inject(StalkerSessionService);
     private readonly stalkerStore = inject(StalkerStore);
+    private readonly catalogSync = inject(StalkerCatalogSyncService);
     private readonly editFences = new Map<string, StalkerEditFence>();
 
     async applyResolvedConnection(
@@ -69,6 +71,7 @@ export class AppStalkerPlaylistConnectionEditorService implements StalkerPlaylis
                   );
             this.portalRepair.commitPlaylistEdit(runtimePlaylist._id);
             this.editFences.delete(runtimePlaylist._id);
+            await this.dropCatalogCopy(runtimePlaylist._id);
 
             if (
                 this.stalkerStore.currentPlaylist()?._id === runtimePlaylist._id
@@ -82,6 +85,19 @@ export class AppStalkerPlaylistConnectionEditorService implements StalkerPlaylis
         } catch (error) {
             this.releaseEditFence(runtimePlaylist._id, fence);
             throw error;
+        }
+    }
+
+    /**
+     * The local catalog copy belongs to the connection that read it: another
+     * portal or account has another catalog, and search must not answer
+     * from the old one. A failed removal must not undo the saved edit.
+     */
+    private async dropCatalogCopy(playlistId: string): Promise<void> {
+        try {
+            await this.catalogSync.remove(playlistId);
+        } catch {
+            // The copy stays; the saved connection is still the right one.
         }
     }
 

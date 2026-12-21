@@ -112,7 +112,7 @@ button.more-actions {
     height: 252px;
     overflow: hidden;
     border-radius: var(--tv-control-radius);
-    background: linear-gradient(145deg, #263e31, #141e1a);
+    background: linear-gradient(145deg, #242c40, #13171f);
 }
 .episode-still {
     position: absolute;
@@ -126,7 +126,7 @@ button.more-actions {
     position: absolute;
     left: var(--tv-space-3);
     bottom: var(--tv-space-2);
-    font-family: var(--tv-font-serif);
+    font-family: var(--tv-font-display);
     font-size: var(--tv-type-title);
     color: var(--tv-muted);
 }
@@ -216,17 +216,4 @@ button.more-actions {
     .watch-status progress {
         width: 300px;
     }
-}
-
-/* Resume hero: the title switcher shares the action row. */
-.hero.resume .hero-copy {
-    max-width: 960px;
-}
-.hero.resume .actions,
-.hero.resume .hero-switcher {
-    display: inline-flex;
-    vertical-align: middle;
-}
-.hero.resume .hero-switcher {
-    margin: 0 0 0 var(--tv-space-2);
 }

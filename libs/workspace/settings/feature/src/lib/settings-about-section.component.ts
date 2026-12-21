@@ -25,6 +25,7 @@ import { markSectionForCheckOnFormEvents } from './settings-section-form-render'
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import { APP_ICONS } from '@iptvnator/ui/components/app-icons';
 import { PwaUpdateService } from '@iptvnator/workspace/runtime/data-access';
+import { FieldComponent } from '@iptvnator/ui/components/form-field';
 
 interface SettingsUpdateStatusChip {
     readonly labelKey: string;
@@ -35,6 +36,7 @@ interface SettingsUpdateStatusChip {
     selector: 'app-settings-about-section',
     providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
         MatButtonModule,
         MatFormFieldModule,
         MatIconModule,

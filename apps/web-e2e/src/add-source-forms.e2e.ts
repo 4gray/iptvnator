@@ -90,7 +90,7 @@ test('@sources @pwa explains an invalid M3U playlist URL', async ({ page }) => {
     await setInputValue(url, 'playlist.m3u');
     await url.blur();
 
-    await expect(dialog.locator('mat-error')).toHaveText(
+    await expect(dialog.locator('.app-field__error')).toHaveText(
         'Enter a valid http:// or https:// URL.'
     );
     await expect(

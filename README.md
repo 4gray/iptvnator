@@ -93,18 +93,22 @@ without root.
 - [LG webOS installation](apps/tv/README.md#installation)
 - [Samsung Tizen installation and signing](apps/tv/tizen/README.md)
 
-**LG webOS with Homebrew Channel (Stable)**
+**LG webOS with Homebrew Channel**
 
 On an already-rooted LG, open **Homebrew Channel → Settings → Add repository**
-and add this URL once:
+and add either or both URLs once:
 
-```text
-https://4gray.github.io/iptvnator/webos/repo.json
-```
+| Channel | Repository URL | App to select |
+| --- | --- | --- |
+| Stable | `https://4gray.github.io/iptvnator/webos/repo.json` | IPTVnator TV |
+| Nightly | `https://4gray.github.io/iptvnator/webos/nightly/repo.json` | IPTVnator TV Nightly |
 
-Return to the app list and select **IPTVnator TV → Install → Launch**.
-For each new stable release, reopen Homebrew Channel and select
-**IPTVnator TV → Update**. No computer or local server is needed.
+Return to the app list, select the app and choose **Install → Launch**.
+Reopen Homebrew Channel and select **Update** on that app for new builds.
+Nightly follows the latest successfully published build from `master` and
+may contain bugs. You can keep Stable installed. Each app has its own
+local settings and playlists, so set up your sources separately.
+
 You are responsible for changes to your TV. Read the
 [installation precautions and version checks](apps/tv/README.md#install-with-homebrew-channel)
 before installing.

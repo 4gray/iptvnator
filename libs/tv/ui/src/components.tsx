@@ -7,10 +7,13 @@ export function Poster({
     saved,
     sourceName,
     focusKey,
+    plain = false,
     ...attributes
 }: {
     item: Media;
     open: (m: Media) => void;
+    /** The page already names this kind and source: no badge or source filler. */
+    plain?: boolean;
     saved?: boolean;
     sourceName?: string;
     focusKey?: string;
@@ -45,18 +48,22 @@ export function Poster({
                     />
                 ) : null}
                 <span class="poster-fallback">{item.title}</span>
-                <small>
-                    {item.kind === 'series'
-                        ? 'SERIES'
-                        : item.kind === 'episode'
-                          ? 'EPISODE'
-                          : 'FILM'}
-                </small>
+                {plain ? null : (
+                    <small>
+                        {item.kind === 'series'
+                            ? 'SERIES'
+                            : item.kind === 'episode'
+                              ? 'EPISODE'
+                              : 'FILM'}
+                    </small>
+                )}
             </span>
             <strong>{item.title}</strong>
             <span class="muted">
                 {sourceName ??
-                    (saved ? '♥ Saved' : item.year || 'From your source')}
+                    (saved
+                        ? '♥ Saved'
+                        : item.year || (plain ? '' : 'From your source'))}
             </span>
         </button>
     );

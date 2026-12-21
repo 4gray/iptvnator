@@ -28,7 +28,11 @@ export interface DeviceServiceLocator {
 }
 
 /** Used where no webOS system object reports the running app's ID. */
-const DEFAULT_WEBOS_APP_ID = 'com.iptvnator.tv.prototype';
+declare const __TV_BUILD_INFO__: { appId: string };
+const DEFAULT_WEBOS_APP_ID =
+    typeof __TV_BUILD_INFO__ === 'undefined'
+        ? 'com.iptvnator.tv.prototype'
+        : __TV_BUILD_INFO__.appId;
 
 /**
  * The packaged service's `start` method. `apps/tv-webos-service` registers as

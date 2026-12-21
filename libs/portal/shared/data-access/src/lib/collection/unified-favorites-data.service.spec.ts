@@ -23,6 +23,7 @@ import {
 import { UnifiedCollectionItem } from '@iptvnator/portal/shared/util';
 import { XTREAM_DATA_SOURCE } from '@iptvnator/portal/xtream/data-access';
 import { UnifiedFavoritesDataService } from './unified-favorites-data.service';
+import { stalkerSeriesFavoriteCatalogCases } from './unified-favorites-stalker-series.spec-data';
 import { UnifiedCollectionDataService } from './unified-collection-data.service';
 import { UnifiedRecentDataService } from './unified-recent-data.service';
 
@@ -1080,6 +1081,8 @@ describe('UnifiedFavoritesDataService', () => {
             })
         );
     });
+
+    stalkerSeriesFavoriteCatalogCases(() => ({ service, playlistsService }));
 
     it('persists Stalker playlist reorders through an atomic favorites transform', async () => {
         playlistsService.getPlaylistById.mockReturnValue(

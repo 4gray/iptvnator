@@ -1,5 +1,8 @@
 import type Artplayer from 'artplayer';
-import type { ChannelDrm } from '@iptvnator/shared/interfaces';
+import type {
+    ArchiveSeekSource,
+    ChannelDrm,
+} from '@iptvnator/shared/interfaces';
 import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
 import { WebVideoControlsAdapter } from '../player-controls';
 import type { ShakaModuleLoader } from '../shaka-engine/shaka-module.types';
@@ -96,8 +99,7 @@ export class MockMpegTsPlayer {
 
 export const createMpegTsPlayer = jest.fn(() => new MockMpegTsPlayer());
 
-const actualHlsModule =
-    jest.requireActual<typeof import('hls.js')>('hls.js');
+const actualHlsModule = jest.requireActual<typeof import('hls.js')>('hls.js');
 
 jest.unstable_mockModule('hls.js', () => ({
     ...actualHlsModule,
@@ -120,9 +122,8 @@ let sessionConstructor:
 
 /** Loads the session module after the engine mocks above are registered. */
 export async function initArtPlayerSourceSessionModule(): Promise<void> {
-    ({ ArtPlayerSourceSession: sessionConstructor } = await import(
-        './art-player-source-session'
-    ));
+    ({ ArtPlayerSourceSession: sessionConstructor } =
+        await import('./art-player-source-session'));
 }
 
 export function resetArtPlayerSourceFixtures(): void {
@@ -141,6 +142,7 @@ export function createSession({
     emitPlaybackIssue = () => undefined,
     getDrm,
     loadShaka,
+    archiveSeek,
 }: {
     sharedControls: boolean;
     isLive?: boolean;
@@ -148,6 +150,7 @@ export function createSession({
     emitPlaybackIssue?: (issue: PlaybackDiagnostic) => void;
     getDrm?: () => ChannelDrm | undefined;
     loadShaka?: ShakaModuleLoader;
+    archiveSeek?: ArchiveSeekSource;
 }): {
     session: ArtPlayerSourceSessionInstance;
     player: Artplayer;
@@ -173,6 +176,7 @@ export function createSession({
             emitPlaybackIssue,
             getDrm,
             loadShaka,
+            archiveSeek: () => archiveSeek,
         }),
         player,
         video,

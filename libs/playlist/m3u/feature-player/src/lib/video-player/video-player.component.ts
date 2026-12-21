@@ -88,6 +88,8 @@ import {
     PORTAL_EXTERNAL_PLAYBACK,
     isLiveExternalPlayerSession,
     REMOTE_CONTROL_RESET_STATUS,
+    isOpenM3uChannelTarget,
+    resolveOpenM3uChannelUrl,
     WorkspaceHeaderContextService,
     connectRemoteControl,
 } from '@iptvnator/portal/shared/util';
@@ -106,6 +108,7 @@ import {
     SidebarComponent,
     WebPlayerViewComponent,
 } from '@iptvnator/ui/playback';
+import { MiniPlayerService } from '@iptvnator/ui/playback/mini-player';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
 import {
@@ -246,6 +249,7 @@ export class VideoPlayerComponent
     implements OnInit, OnDestroy, FullscreenChannelPanelHost
 {
     private readonly activatedRoute = inject(ActivatedRoute);
+    private readonly miniPlayer = inject(MiniPlayerService);
     private readonly hostElement = inject(ElementRef<HTMLElement>);
     private readonly dataService = inject(DataService);
     private readonly playlistsService = inject(PlaylistsService);
@@ -593,8 +597,11 @@ export class VideoPlayerComponent
             headers['Origin'] = effective.origin;
         }
 
+        const streamUrl = `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`;
         return {
-            streamUrl: `${playbackTarget.url}${playbackTarget.epgParams ?? ''}`,
+            streamUrl,
+            // Back from the mini player: an M3U movie has no saved position.
+            startTime: this.miniPlayer.returnPosition(streamUrl),
             title:
                 activeChannel.name?.trim() ||
                 activeChannel.tvg?.name ||
@@ -932,10 +939,10 @@ export class VideoPlayerComponent
                 typeof state?.openRecentChannelUrl === 'string'
                     ? state.openRecentChannelUrl.trim()
                     : '';
-            const globalSearchTargetUrl =
-                typeof state?.openM3uChannelUrl === 'string'
-                    ? state.openM3uChannelUrl.trim()
-                    : '';
+            const globalSearchTargetUrl = resolveOpenM3uChannelUrl(
+                state,
+                channels
+            );
             const targetUrl = globalSearchTargetUrl || recentTargetUrl;
             const canOpenGlobalSearchTarget =
                 !!globalSearchTargetUrl && currentView === 'all';
@@ -950,14 +957,15 @@ export class VideoPlayerComponent
                 return;
             }
 
-            if (activeChannel?.url === targetUrl) {
+            // An id target is that very row: another may share its URL.
+            const isTarget = (channel: Channel) =>
+                isOpenM3uChannelTarget(state, channel, targetUrl);
+            if (activeChannel && isTarget(activeChannel)) {
                 this.clearConsumedChannelOpenState();
                 return;
             }
 
-            const matchedChannel = channels.find(
-                (channel) => channel.url === targetUrl
-            );
+            const matchedChannel = channels.find(isTarget);
             if (!matchedChannel) {
                 return;
             }
@@ -1320,7 +1328,8 @@ export class VideoPlayerComponent
         >;
         if (
             !historyState['openRecentChannelUrl'] &&
-            !historyState['openM3uChannelUrl']
+            !historyState['openM3uChannelUrl'] &&
+            !historyState['openM3uChannelId']
         ) {
             return;
         }
@@ -1329,6 +1338,7 @@ export class VideoPlayerComponent
             const nextState = { ...historyState };
             delete nextState['openRecentChannelUrl'];
             delete nextState['openM3uChannelUrl'];
+            delete nextState['openM3uChannelId'];
             window.history.replaceState(nextState, document.title);
         } catch {
             // no-op

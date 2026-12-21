@@ -1091,7 +1091,7 @@ since shipped.)
 
 ### Identity on Xtream content rows
 
-An Xtream activity row (recently viewed, favorites) is built from its
+An Xtream dashboard row (recently viewed, favorites, recently added) uses its
 `content` row, and the catalog endpoints that create those rows carry only a
 title and a poster. So a dashboard lookup used to be rebuilt from the display
 title alone, while the detail view had searched with the original title, the

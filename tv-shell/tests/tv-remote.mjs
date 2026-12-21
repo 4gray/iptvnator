@@ -112,6 +112,18 @@ if (materialFocus) {
     await key('Enter');
     check(await materialInput.isChecked() === checked, 'another OK restores its original state');
 }
+// The footer sits right under the scrolling body: Down visits the controls scrolled past its
+// edge before Cancel, which is nearer the middle of a full-width field. Each field is focused
+// from the top of the body, so it scrolls in at the bottom edge with the next control clipped.
+const dialogBody = materialDialog.locator('mat-dialog-content');
+const focusFromTop = async (selector) => {
+    await dialogBody.evaluate((body) => { body.scrollTop = 0; });
+    await materialDialog.locator(selector).focus();
+};
+await focusFromTop('#serialNumber');
+check(/mdc-checkbox__native-control/.test(await key('ArrowDown')), 'Down from the serial number reaches the checkbox below it, not the footer');
+await focusFromTop('#signature2');
+check(/#username\b/.test(await key('ArrowDown')), 'Down from the last device field enters the credentials row before the footer');
 await key('Escape');
 await expect(materialDialog).toBeHidden();
 
@@ -124,11 +136,13 @@ await key('Enter');
 await page.waitForURL('**/workspace/sources');
 const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
-// Past the last rail link, Down enters the welcome: its "Add source" action,
-// then the source types, one per row.
-// The header's add button has the same name, so scope to the welcome.
+// Down enters the paste field. Right reaches its action, which has the
+// same name as the header button. Down then visits the source types.
+const welcome = page.locator('app-welcome-paste');
 await key('ArrowDown', 3);
-await expect(page.locator('app-state-view').getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
+await expect(welcome.getByRole('textbox')).toBeFocused();
+await key('ArrowRight');
+await expect(welcome.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
 await key('ArrowDown');
 await expect(addM3u).toBeFocused();
 await key('ArrowDown');
