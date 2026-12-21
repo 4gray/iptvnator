@@ -33,6 +33,8 @@ import {
     type FetchedXtreamCatalog,
 } from './xtream-catalog-fetch.service';
 
+const CACHE_CLEANUP_FAILED = 'Could not clear incomplete catalog cache.';
+
 export type XtreamStartupRefreshResult =
     false | { updateDate: number; recoveryFailed?: true };
 
@@ -307,6 +309,7 @@ export class XtreamSelectedCatalogRefreshService {
             if (result === 'consume-failed') throw new Error('Restore failed.');
             return updateDate === false ? false : { updateDate };
         } catch (error) {
+            const cause = { cause: error };
             let rollbackSucceeded = false;
             if (
                 markersStaged &&
@@ -328,7 +331,8 @@ export class XtreamSelectedCatalogRefreshService {
                             );
                             if (row?.value !== 'importing')
                                 throw new Error(
-                                    'Catalog invalidation may have started.'
+                                    'Catalog invalidation may have started.',
+                                    cause
                                 );
                         }
                     }
@@ -338,7 +342,8 @@ export class XtreamSelectedCatalogRefreshService {
                             await this.commit.setState(original, key, value);
                         else if (!(await this.db.setAppState(key, value ?? '')))
                             throw new Error(
-                                'Could not restore catalog status.'
+                                'Could not restore catalog status.',
+                                cause
                             );
                     }
                     rollbackSucceeded = true;
@@ -384,7 +389,7 @@ export class XtreamSelectedCatalogRefreshService {
                 if (createdHistoryRecovery)
                     await clearCatalogHistoryRecovery(this.db, playlist._id);
                 if (!this.pending.clear(playlist._id, snapshot.state))
-                    throw new Error('Could not cancel source recovery.');
+                    throw new Error('Could not cancel source recovery.', cause);
             }
             // Native writes commit in chunks. A retry must not reuse a partial
             // catalog and then consume history for content it never imported.
@@ -411,8 +416,7 @@ export class XtreamSelectedCatalogRefreshService {
             if (!cleanupFailed && !connectionChanged && updateDate !== false)
                 return { updateDate, recoveryFailed: true };
             notifyFailedStartup = startup !== undefined && replacementStarted;
-            if (cleanupFailed)
-                throw new Error('Could not clear incomplete catalog cache.');
+            if (cleanupFailed) throw new Error(CACHE_CLEANUP_FAILED, cause);
             if (error === STARTUP_REFRESH_SUPERSEDED) return false;
             throw error;
         } finally {

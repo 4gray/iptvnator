@@ -33,7 +33,7 @@ export function isSupportedTimeZoneName(name: string): boolean {
     if (cached !== undefined) {
         return cached;
     }
-    let supported = false;
+    let supported: boolean;
     try {
         new Intl.DateTimeFormat('en-US', { timeZone: name });
         supported = true;

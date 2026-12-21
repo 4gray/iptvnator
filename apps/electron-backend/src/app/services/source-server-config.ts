@@ -38,7 +38,7 @@ function readStoredConnection(): StoredConnection | null {
         return value;
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-        throw new Error('SOURCE_SYNC.INCOMPATIBLE');
+        throw new Error('SOURCE_SYNC.INCOMPATIBLE', { cause: error });
     }
 }
 
@@ -146,7 +146,7 @@ export function clearSourceServerConfig(): void {
         unlinkSync(filename());
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-            throw new Error('SOURCE_SYNC.REQUEST_FAILED');
+            throw new Error('SOURCE_SYNC.REQUEST_FAILED', { cause: error });
     }
     sessionToken = undefined;
     delete process.env.IPTVNATOR_SOURCE_PROFILE;

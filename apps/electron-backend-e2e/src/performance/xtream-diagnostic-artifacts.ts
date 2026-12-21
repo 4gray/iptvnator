@@ -275,7 +275,8 @@ async function validateJsonArtifact(
             throw artifactPathError(description.label);
         }
         throw new Error(
-            `xtream-diagnostic-artifact-invalid:${description.label}`
+            `xtream-diagnostic-artifact-invalid:${description.label}`,
+            { cause: error }
         );
     }
     if (!description.validate(value)) {

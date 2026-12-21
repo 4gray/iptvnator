@@ -102,7 +102,7 @@ async function createXtreamAppResource(
             throw new AggregateError(
                 [failure, cleanupFailure],
                 'Xtream app launch and profile cleanup both failed',
-                { cause: failure }
+                { cause: cleanupFailure }
             );
         }
         throw failure;

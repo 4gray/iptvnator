@@ -51,7 +51,7 @@ async function disposeFailedStartup<Resource>(
         throw new AggregateError(
             [failure, disposeFailure],
             'Xtream startup and failed-attempt disposal both failed',
-            { cause: failure }
+            { cause: disposeFailure }
         );
     }
 }

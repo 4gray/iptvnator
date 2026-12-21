@@ -272,7 +272,7 @@ console.log('  after Enter on channel:', st.active);
 check(!!streamUrl, 'stream URL known for the external player: ' + streamUrl);
 
 console.log('5. Back / Menu');
-let handled = await page.evaluate(() => window.__tvShell.back());
+const handled = await page.evaluate(() => window.__tvShell.back());
 await page.waitForTimeout(800);
 console.log('  back →', handled, '| url:', page.url(), '| focused:', await focused());
 await snap('after-back');
@@ -281,7 +281,7 @@ await page.waitForTimeout(700);
 st = await state();
 console.log('  menu → scope:', st.scope, '| focused:', st.active);
 await snap('after-menu');
-handled = await page.evaluate(() => window.__tvShell.back());
+await page.evaluate(() => window.__tvShell.back());
 await page.waitForTimeout(500);
 st = await state();
 check(st.scope === 'document', 'Back closed the context menu (' + st.active + ')');

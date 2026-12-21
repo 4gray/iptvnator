@@ -289,7 +289,8 @@ ipcMain.handle(
                 // timeout-vs-connection classification is lost — discovery
                 // would stop probing as if the whole host were unreachable.
                 throw new Error(
-                    error.message || 'Failed to fetch data from Stalker portal'
+                    error.message || 'Failed to fetch data from Stalker portal',
+                    { cause: error }
                 );
             } else if (
                 error &&

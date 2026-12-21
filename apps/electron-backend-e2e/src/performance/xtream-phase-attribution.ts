@@ -184,7 +184,7 @@ export function attributeXtreamPhases(
         ) {
             throw error;
         }
-        throw new Error('invalid Xtream phase capture');
+        throw new Error('invalid Xtream phase capture', { cause: error });
     }
 }
 

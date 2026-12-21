@@ -90,7 +90,7 @@ export async function persistXtreamIterationFailureEvidenceAndThrow(
         throw new AggregateError(
             [failure, persistenceFailure],
             'Xtream benchmark iteration and failure evidence persistence failed',
-            { cause: failure }
+            { cause: persistenceFailure }
         );
     }
     throw failure;
@@ -107,7 +107,7 @@ export async function runXtreamFinalTeardown(
         throw new AggregateError(
             [propagatedFailure.failure, teardownFailure],
             'Xtream benchmark iteration and final teardown both failed',
-            { cause: propagatedFailure.failure }
+            { cause: teardownFailure }
         );
     }
 }
