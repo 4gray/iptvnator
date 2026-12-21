@@ -157,7 +157,6 @@ export class MiniPlayerService {
         this.resumeAt.set(null);
         this.returned = null;
         this.handover.expectTakeover(false);
-        this.handover.endParked();
         this.close();
     }
 
@@ -166,14 +165,13 @@ export class MiniPlayerService {
         this.pageStreams++;
         // The page opens what the window plays, with the engine that can
         // take a running session: it moves over instead of starting again.
-        if (
-            streamUrl &&
+        const moves =
+            !!streamUrl &&
             player === VideoPlayer.EmbeddedMpv &&
-            this.current()?.playback.streamUrl === streamUrl
-        )
-            this.handover.keepHeldFor(streamUrl);
-        this.resumeAt.set(null);
-        this.close();
+            this.current()?.playback.streamUrl === streamUrl;
+        if (moves) this.handover.keepHeldFor(streamUrl);
+        else this.handover.endParked();
+        this.dismiss();
     }
 
     /**
@@ -185,7 +183,14 @@ export class MiniPlayerService {
         if (offer && this.enabled() && this.leaving) this.offered = offer;
     }
 
+    /** Closed by the user or taken over: nothing may go on playing. */
     close(): void {
+        // A session the window has not picked up yet has no other owner.
+        this.handover.endParked();
+        this.dismiss();
+    }
+
+    private dismiss(): void {
         this.current.set(null);
         // A page still loading must not start what was just dismissed.
         this.resumeAt.set(null);

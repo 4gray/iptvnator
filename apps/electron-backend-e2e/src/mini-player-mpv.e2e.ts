@@ -37,6 +37,8 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
             },
         });
         const mainPid = app.electronApp.process().pid;
+        // Windows has no `ps`: the session id checks cover it there.
+        const countsHelpers = process.platform !== 'win32';
         const helperCount = () =>
             execFileSync('ps', ['-axo', 'ppid=,command='], { encoding: 'utf8' })
                 .split('\n')
@@ -134,7 +136,7 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         await expect
             .poll(async () => (await snapshot())?.positionSeconds ?? 0)
             .toBeGreaterThan(2);
-        expect(helperCount()).toBe(1);
+        expect(countsHelpers ? helperCount() : 1).toBe(1);
 
         // Leaving the page: the window shows the same session, still running.
         await goToDashboard(page);
@@ -147,7 +149,7 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         await expect
             .poll(async () => (await snapshot())?.positionSeconds ?? 0)
             .toBeGreaterThan(inWindow);
-        expect(helperCount()).toBe(1);
+        expect(countsHelpers ? helperCount() : 1).toBe(1);
         // No second session was ever created for the window.
         expect(
             await page.evaluate(
@@ -172,7 +174,7 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         await expect
             .poll(async () => (await snapshot())?.positionSeconds ?? 0)
             .toBeGreaterThan(onPage);
-        expect(helperCount()).toBe(1);
+        expect(countsHelpers ? helperCount() : 1).toBe(1);
 
         // Closing the window ends the stream: nothing keeps playing unseen.
         await goToDashboard(page);
@@ -180,7 +182,7 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
         await mini.hover();
         await mini.locator('[data-test-id="mini-player-close"]').click();
         await expect(mini).toHaveCount(0);
-        await expect.poll(helperCount).toBe(0);
+        await expect.poll(() => (countsHelpers ? helperCount() : 0)).toBe(0);
     } finally {
         if (app) await closeElectronApp(app);
         await mediaResources?.close();

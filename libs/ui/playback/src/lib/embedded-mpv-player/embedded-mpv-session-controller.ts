@@ -248,7 +248,11 @@ export class EmbeddedMpvSessionController {
                 : null;
             if (running) {
                 own(running.id);
-                this.session.set(running);
+                // Multiview may have left it silent: sound follows the player.
+                this.session.set({ ...running, volume: initialVolume });
+                void window.electron
+                    ?.setEmbeddedMpvVolume(running.id, initialVolume)
+                    ?.catch(() => undefined);
                 await attachFrames(running.id);
                 if (!disposed) scheduleBoundsSync();
                 return;

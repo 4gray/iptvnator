@@ -20,6 +20,7 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
         detachEmbeddedMpvFrameView: jest.Mock;
         disposeEmbeddedMpvSession: jest.Mock;
         setEmbeddedMpvBounds: jest.Mock;
+        setEmbeddedMpvVolume: jest.Mock;
         onEmbeddedMpvSessionUpdate: jest.Mock;
     };
 
@@ -49,6 +50,7 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
             detachEmbeddedMpvFrameView: jest.fn(),
             disposeEmbeddedMpvSession: jest.fn().mockResolvedValue(undefined),
             setEmbeddedMpvBounds: jest.fn().mockResolvedValue(undefined),
+            setEmbeddedMpvVolume: jest.fn().mockResolvedValue(undefined),
             onEmbeddedMpvSessionUpdate: jest.fn(() => jest.fn()),
         };
         setBridge(electron);
@@ -159,6 +161,11 @@ describe('EmbeddedMpvSessionController (session hand-over)', () => {
         expect(electron.loadEmbeddedMpvPlayback).not.toHaveBeenCalled();
         expect(controller.sessionId()).toBe('mpv-7');
         expect(controller.session()?.positionSeconds).toBe(95);
+        // Multiview may have silenced it: the adopting player's level wins.
+        expect(electron.setEmbeddedMpvVolume).toHaveBeenCalledWith(
+            'mpv-7',
+            controller.session()?.volume
+        );
         expect(
             host.querySelector('canvas')?.getAttribute('data-session-id')
         ).toBe('mpv-7');

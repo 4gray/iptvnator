@@ -290,13 +290,25 @@ describe('MiniPlayerService', () => {
         it('is kept for the window that opens', async () => {
             const { service, leave } = setup();
             const handover = TestBed.inject(EmbeddedMpvSessionHandover);
-            const endParked = jest.spyOn(handover, 'endParked');
             service.pageStreamOpened();
+            const endParked = jest.spyOn(handover, 'endParked');
 
             await leave('/workspace/dashboard', offer);
 
             expect(service.session()).not.toBeNull();
             expect(endParked).not.toHaveBeenCalled();
+        });
+
+        it('ends when the window is closed before it picked the session up', async () => {
+            const { service, leave } = setup();
+            const handover = TestBed.inject(EmbeddedMpvSessionHandover);
+            service.pageStreamOpened();
+            await leave('/workspace/dashboard', offer);
+            const endParked = jest.spyOn(handover, 'endParked');
+
+            service.close();
+
+            expect(endParked).toHaveBeenCalled();
         });
 
         it('is not expected while the lab is off', () => {
