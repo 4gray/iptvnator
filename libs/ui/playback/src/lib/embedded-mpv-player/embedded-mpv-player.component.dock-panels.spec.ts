@@ -592,6 +592,7 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
     });
 
     it('closes More once a wider player has nothing folded', async () => {
+        document.body.appendChild(fixture.nativeElement);
         player.dockLayout.width.set(560);
         fixture.detectChanges();
         query('[data-embedded-mpv-menu-button="more"]').nativeElement.click();
@@ -603,7 +604,10 @@ describe('EmbeddedMpvPlayerComponent dock panels', () => {
         await fixture.whenStable();
 
         expect(player.menus.anyOpen()).toBe(false);
-        expect(query('.embedded-mpv-player__transport')).not.toBeNull();
+        // The More button is gone too, so focus lands on play instead.
+        expect(document.activeElement).toBe(
+            query('.embedded-mpv-player__transport button').nativeElement
+        );
     });
 
     it('returns focus to More after a folded panel closes', async () => {

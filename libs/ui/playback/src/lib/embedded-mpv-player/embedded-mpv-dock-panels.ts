@@ -185,12 +185,16 @@ export class EmbeddedMpvDockPanelState {
         ) {
             return;
         }
-        this.deps
-            .playerRoot()
-            ?.querySelector<HTMLElement>(
+        const root = this.deps.playerRoot();
+        // A widened player drops the More button, so fall back to play.
+        const target =
+            root?.querySelector<HTMLElement>(
                 `[data-embedded-mpv-menu-button="${kind}"]`
-            )
-            ?.focus();
+            ) ??
+            root?.querySelector<HTMLElement>(
+                '.embedded-mpv-player__transport button'
+            );
+        target?.focus();
     }
 
     private buildActivePanel(): EmbeddedMpvDockPanelView | null {
