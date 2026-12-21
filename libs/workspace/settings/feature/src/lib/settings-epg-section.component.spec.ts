@@ -118,6 +118,10 @@ describe('SettingsEpgSectionComponent offset stepper', () => {
         (form.get('epgUrl') as FormArray).push(new FormControl('https://x'));
         fixture.detectChanges();
 
+        // The examples row under the field shows sample values already.
+        expect(
+            query('input.app-field__control')?.getAttribute('placeholder')
+        ).toBeNull();
         expect(query('[data-test-id="epg-sources-empty"]')).toBeNull();
         expect(addButtons()).toHaveLength(1);
         expect(

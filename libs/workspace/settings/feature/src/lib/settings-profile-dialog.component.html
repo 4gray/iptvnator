@@ -36,6 +36,9 @@
                     [errorStateMatcher]="matcher.name"
                     autocomplete="off"
                     data-test-id="profile-name"
+                    [placeholder]="
+                        'SETTINGS.PROFILES.NAME_PLACEHOLDER' | translate
+                    "
                     [attr.maxlength]="nameMax"
                     [ngModel]="name()"
                     (ngModelChange)="name.set($event); clearRefusal('name')"
@@ -75,6 +78,7 @@
                     [errorStateMatcher]="matcher.emoji"
                     autocomplete="off"
                     data-test-id="profile-emoji"
+                    placeholder="🙂"
                     maxlength="32"
                     [ngModel]="emoji()"
                     (ngModelChange)="emoji.set($event); clearRefusal('emoji')"
