@@ -109,13 +109,32 @@ export class CouchZones {
             case 'archive':
                 // The programme replayed, else the latest one that can be.
                 return (
-                    this.find(
-                        '.epg-timeline__block.is-playing, app-epg-list-view-row.playing'
+                    this.control(
+                        this.find(
+                            '.epg-timeline__block.is-playing, app-epg-list-view-row.playing'
+                        ),
+                        'button'
                     ) ??
                     remembered() ??
-                    this.latestReplayable()
+                    this.control(
+                        this.latestReplayable(),
+                        '.epg-timeline__watch, button.watch'
+                    )
                 );
         }
+    }
+
+    /**
+     * A programme block is a container, not a control: what takes the focus is
+     * the button inside it (`selector`), or the block itself when it is
+     * focusable (a list row).
+     */
+    private control(
+        block: HTMLElement | null,
+        selector: string
+    ): HTMLElement | null {
+        if (!block || block.tabIndex >= 0) return block;
+        return block.querySelector<HTMLElement>(selector) ?? block;
     }
 
     /** Programmes are in time order, so the last one is the most recent. */

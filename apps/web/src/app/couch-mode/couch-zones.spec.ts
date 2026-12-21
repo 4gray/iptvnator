@@ -13,9 +13,11 @@ describe('CouchZones', () => {
             return document.activeElement?.id;
         });
 
+    // A block is a container: its buttons take the focus, as in the template.
     const programme = (id: string, when: string, replay = true) => `
-        <div class="epg-timeline__block is-${when}" tabindex="0" id="${id}">
-            ${replay ? '<button class="epg-timeline__watch">w</button>' : ''}
+        <div class="epg-timeline__block is-${when}" id="${id}-block">
+            <button class="epg-timeline__block-main" id="${id}">main</button>
+            ${replay ? `<button class="epg-timeline__watch" id="${id}-watch">w</button>` : ''}
         </div>`;
 
     beforeEach(() => {
@@ -59,7 +61,7 @@ describe('CouchZones', () => {
             'category',
             'playing',
             'picture',
-            'latest',
+            'latest-watch',
             'rail',
         ]);
     });
@@ -92,7 +94,8 @@ describe('CouchZones', () => {
         element('#playing').focus();
         expect(walk(2)).toEqual(['picture', 'old']);
 
-        element('#latest').classList.add('is-playing');
+        element('#latest-block').classList.add('is-playing');
+        element('#latest-watch').remove();
         element('#playing').focus();
         expect(walk(2)).toEqual(['picture', 'latest']);
     });
