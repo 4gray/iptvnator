@@ -19,6 +19,14 @@ import { JSDOM } from 'jsdom';
 
 const workspaceRoot = fileURLToPath(new URL('../../', import.meta.url));
 
+function assertSpecClassname(test, project) {
+    // Vitest uses forward slashes on Windows, while jest-junit uses native paths.
+    assert.equal(
+        test.getAttribute('classname')?.replaceAll('\\', '/'),
+        path.posix.join(project.sourceRoot, 'runtime.spec.ts')
+    );
+}
+
 it('collects coverage and separate JUnit failures for Jest and Vitest targets', () => {
     const root = realpathSync.native(
         mkdtempSync(path.join(tmpdir(), 'iptvnator-junit-'))
@@ -211,10 +219,7 @@ it('collects coverage and separate JUnit failures for Jest and Vitest targets', 
             );
             const report = new JSDOM(xml, { contentType: 'text/xml' }).window
                 .document;
-            assert.equal(
-                report.getElementsByTagName('testcase')[0].getAttribute('classname'),
-                path.join(project.sourceRoot, 'runtime.spec.ts')
-            );
+            assertSpecClassname(report.getElementsByTagName('testcase')[0], project);
         }
         for (const script of [
             'check-coverage-policy.mjs',
@@ -278,10 +283,7 @@ it('collects coverage and separate JUnit failures for Jest and Vitest targets', 
                 .document;
             assert.equal(report.documentElement.getAttribute('failures'), '1');
             const test = report.getElementsByTagName('testcase')[0];
-            assert.equal(
-                test.getAttribute('classname'),
-                path.join(project.sourceRoot, 'runtime.spec.ts')
-            );
+            assertSpecClassname(test, project);
             assert.equal(
                 test.getAttribute('name').trim(),
                 'reportable failure'
