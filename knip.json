@@ -14,7 +14,6 @@
     "github-actions": false,
     "entry": [
         "apps/web/src/main.ts!",
-        "apps/web/src/eager-web-players.ts!",
         "apps/web/src/environments/*.ts!",
         "apps/electron-backend/src/main.entry.ts!",
         "apps/electron-backend/src/main.ts!",
