@@ -92,7 +92,7 @@
             [placeholder]="searchPlaceholderKey() | translate"
             [attr.aria-label]="searchPlaceholderKey() | translate"
             (input)="searchTerm.set($any($event.target).value)"
-            (keydown.escape)="closeSearch()"
+            (keydown.escape)="onSearchEscape($event)"
         />
         <button
             type="button"

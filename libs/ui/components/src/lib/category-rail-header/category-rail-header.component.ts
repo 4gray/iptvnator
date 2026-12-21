@@ -126,15 +126,32 @@ export class CategoryRailHeaderComponent {
         }
     }
 
-    closeSearch(): void {
+    /**
+     * `returnFocus` hands focus back to the search toggle when the field
+     * that held it goes away (Escape, the ✕), so the rail keeps a visible
+     * place for keyboard users.
+     */
+    closeSearch(returnFocus = false): void {
         this.searchTerm.set('');
         this.searchOpen.set(false);
+        if (returnFocus) {
+            queueMicrotask(() => this.firstAction()?.nativeElement.focus());
+        }
+    }
+
+    /**
+     * Escape closes only the field: the popover or drawer around the rail
+     * also closes on Escape and must not see this press.
+     */
+    onSearchEscape(event: Event): void {
+        event.stopPropagation();
+        this.closeSearch(true);
     }
 
     /** The field's ✕: clears a typed term first, then closes the field. */
     clearOrCloseSearch(): void {
         if (!this.searchTerm()) {
-            this.closeSearch();
+            this.closeSearch(true);
             return;
         }
         this.searchTerm.set('');

@@ -59,16 +59,25 @@ describe('CategoryRailHeaderComponent', () => {
         expect(header.searchOpen()).toBe(false);
     });
 
-    it('closes the search on Escape', () => {
+    it('closes only the search on Escape and returns focus to its toggle', async () => {
         header.searchOpen.set(true);
         header.searchTerm.set('news');
         fixture.detectChanges();
+        const outer = jest.fn();
+        fixture.nativeElement.addEventListener('keydown', outer);
 
         query('.rail-search input')?.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Escape' })
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
         );
+        fixture.detectChanges();
+        await Promise.resolve();
+
         expect(header.searchOpen()).toBe(false);
         expect(header.searchTerm()).toBe('');
+        expect(outer).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(
+            query('[data-test-id="category-rail-search"]')
+        );
     });
 
     it('shows the current sort mode and emits a picked one', () => {
