@@ -1,7 +1,7 @@
-import { SecondStreamPosition } from './second-stream-position';
-describe('SecondStreamPosition', () => {
+import { FloatingWindowPosition } from './floating-window-position';
+describe('FloatingWindowPosition', () => {
     it('clamps pointer travel to the stage and preserves relative placement on resize', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         position.area.set({ width: 800, height: 450 });
         const target = { setPointerCapture: jest.fn() };
         position.down({
@@ -32,7 +32,7 @@ describe('SecondStreamPosition', () => {
         expect(rect.top + rect.height).toBe(272);
     });
     it('supports keyboard movement without forwarding arrows to player shortcuts', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         position.area.set({ width: 800, height: 450 });
         const before = position.geometry().left;
         const event = {
@@ -45,7 +45,7 @@ describe('SecondStreamPosition', () => {
         expect(event.stopPropagation).toHaveBeenCalled();
     });
     it('moves outside the video into channels or EPG while staying inside the window', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         const stage = { left: 520, top: 56, width: 760, height: 404 };
         position.measure(stage, { width: 1280, height: 720 }, false);
         expect(position.geometry().left).toBeGreaterThan(stage.left);
@@ -57,7 +57,7 @@ describe('SecondStreamPosition', () => {
         expect(position.geometry().top + position.geometry().height).toBe(712);
     });
     it('restores the window position after moving in fullscreen and clamps on resize', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         const stage = { left: 520, top: 56, width: 760, height: 404 };
         position.measure(stage, { width: 1280, height: 720 }, false);
         position.point.set({ x: 0.1, y: 0.9 });
@@ -92,7 +92,7 @@ describe('SecondStreamPosition', () => {
     it.each(['left', 'right'] as const)(
         'resizes from %s with 16:9 geometry and the opposite edge anchored',
         (corner) => {
-            const position = new SecondStreamPosition();
+            const position = new FloatingWindowPosition();
             position.area.set({ width: 1280, height: 720 });
             position.point.set({ x: 0.5, y: 0.3 });
             const before = position.geometry();
@@ -112,7 +112,7 @@ describe('SecondStreamPosition', () => {
         }
     );
     it('clamps resize, ignores another pointer, and preserves the preferred size after viewport shrink', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         position.area.set({ width: 1280, height: 720 });
         position.down(pointer(500, 300), 'right');
         position.move(pointer(1000, 600, 8));
@@ -130,7 +130,7 @@ describe('SecondStreamPosition', () => {
         expect(position.geometry().width).toBe(240);
     });
     it('supports keyboard resize without seeking video and restores window size after fullscreen', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         const stage = { left: 520, top: 56, width: 760, height: 404 };
         position.measure(stage, { width: 1280, height: 720 }, false);
         const event = {
@@ -156,7 +156,7 @@ describe('SecondStreamPosition', () => {
         expect(position.geometry()).toEqual(before);
     });
     it('restores the minimum after resizing in a viewport narrower than the normal minimum', () => {
-        const position = new SecondStreamPosition();
+        const position = new FloatingWindowPosition();
         position.area.set({ width: 200, height: 140 });
         position.resizeKey(
             {

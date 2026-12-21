@@ -52,6 +52,10 @@
     --tv-row-gap: 56px;
     --tv-card-gap: 32px;
 
+    /* Icon rail: at rest, and open over the page */
+    --tv-rail: 120px;
+    --tv-rail-open: 380px;
+
     /* Controls */
     --tv-control-height: 72px;
     --tv-control-radius: 14px;
@@ -77,6 +81,8 @@
         --tv-type-eyebrow: 16px;
         --tv-safe-x: 35px;
         --tv-safe-y: 28px;
+        --tv-rail: 88px;
+        --tv-rail-open: 280px;
         --tv-control-height: 52px;
         --tv-control-radius: 10px;
         --tv-list-row: 72px;

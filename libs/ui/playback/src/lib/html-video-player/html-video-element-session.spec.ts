@@ -123,6 +123,35 @@ describe('HtmlVideoElementSession', () => {
         expect(() => session.play()).not.toThrow();
         await Promise.resolve();
     });
+
+    it('reports and resumes on a catch-up archive clock when one is given', () => {
+        const video = document.createElement('video');
+        const timeUpdates: Array<{ currentTime: number; duration: number }> =
+            [];
+        const resumeAt = jest.fn();
+        const session = createSession(video, {
+            getStartTime: () => 120,
+            timeline: () => ({
+                position: () => 300,
+                duration: () => 600,
+                seekTo: () => undefined,
+            }),
+            resumeAt,
+            emitTimeUpdate: (value) => timeUpdates.push(value),
+        });
+
+        session.attach();
+        video.dispatchEvent(new Event('loadedmetadata'));
+        const [seconds, seekElement] = resumeAt.mock.calls[0];
+        expect(seconds).toBe(120);
+        seekElement(7);
+        expect(video.currentTime).toBe(7);
+        video.dispatchEvent(new Event('timeupdate'));
+        expect(timeUpdates.at(-1)).toEqual(
+            expect.objectContaining({ currentTime: 300, duration: 600 })
+        );
+        session.destroy();
+    });
 });
 
 function createSession(

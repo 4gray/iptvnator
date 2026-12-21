@@ -43,6 +43,7 @@ export const DEFAULT_SETTINGS = {
     showDashboard: true,
     startupBehavior: StartupBehavior.FirstView,
     startupWindowMode: 'normal',
+    hideWindowControls: false,
     updateChannel: 'stable',
     checkForUpdatesOnStartup: true,
     showExternalPlaybackBar: true,
@@ -104,6 +105,7 @@ export const DEFAULT_SETTINGS = {
 export type SettingsStorageFailure = 'load' | 'save';
 
 export interface SettingsStorageState {
+    initialReadComplete: boolean;
     storageFailure: SettingsStorageFailure | null;
     savedTmdbApiKey: string | undefined;
 }

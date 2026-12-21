@@ -81,6 +81,13 @@
         "RESIZE_SPLIT": "Sleep de scheidingslijn of gebruik de pijltjestoetsen om de twee vensters te verbreden of te versmallen.",
         "RESIZE_RIGHT": "Pas het formaat aan rechtsonder of gebruik de pijltjestoetsen."
     },
+    "MINI_PLAYER": {
+        "LABEL": "Minispeler",
+        "RETURN": "Terug naar de speler",
+        "CLOSE": "Minispeler sluiten",
+        "MUTE": "Dempen",
+        "UNMUTE": "Dempen opheffen"
+    },
     "TMDB_MATCH": {
         "SEARCH_TV": "Series zoeken",
         "SEARCH_MOVIE": "Films zoeken",
@@ -308,12 +315,14 @@
             "TRUST_TLS_HOST_WARNING": "Ga alleen verder als u deze afspeellijsthost vertrouwt. IPTVnator staat ongeldige TLS-certificaten voor deze host toe, maar andere hosts moeten nog steeds geldige certificaten gebruiken."
         },
         "TEXT_IMPORT": {
-            "LABEL": "Voer een m3u(8)-afspeellijst in als tekst"
+            "LABEL": "Voer een m3u(8)-afspeellijst in als tekst",
+            "PLACEHOLDER": "#EXTM3U\n#EXTINF:-1,Zendernaam\nhttp://stream.example/live/channel.m3u8"
         },
         "XTREAM_PLAYLIST": {
             "CONTENT_TO_LOAD": "Te laden inhoud",
             "CONTENT_TO_LOAD_HINT": "Alleen geselecteerde typen worden geïmporteerd en vernieuwd. Zonder selectie worden geen catalogi geladen; opgeslagen items en downloads blijven bewaard.",
             "TITLE": "Brontitel",
+            "TITLE_PLACEHOLDER": "Bijvoorbeeld: Tv thuis",
             "SERVER_URL": "Server URL",
             "USERNAME": "Gebruikersnaam",
             "PASSWORD": "Wachtwoord",
@@ -684,6 +693,8 @@
         "STARTUP_WINDOW_MODE_NORMAL": "Laatste venstergrootte",
         "STARTUP_WINDOW_MODE_MAXIMIZED": "Gemaximaliseerd",
         "STARTUP_WINDOW_MODE_FULLSCREEN": "Volledig scherm",
+        "HIDE_WINDOW_CONTROLS": "Vensterknoppen verbergen",
+        "HIDE_WINDOW_CONTROLS_DESCRIPTION": "Verbergt de aangepaste knoppen voor menu, minimaliseren, maximaliseren en sluiten in de titelbalk op Windows en Linux. Handig bij tiling window managers zoals Hyprland, Sway of i3.",
         "SHOW_CAPTIONS_DESCRIPTION": "Standaard ondertiteling weergeven of verbergen",
         "SHOW_EXTERNAL_PLAYBACK_BAR": "Voettekst 'nu spelend' tonen",
         "SHOW_EXTERNAL_PLAYBACK_BAR_DESCRIPTION": "Houd de statusbalk van de externe speler zichtbaar onderaan de werkruimte op desktop.",
@@ -738,6 +749,7 @@
         "BACKUP_IMPORT_SUMMARY": "Back-up importeren voltooid: {{imported}} geïmporteerd, {{merged}} samengevoegd, {{skipped}} overgeslagen, {{failed}} mislukt.",
         "PLAYLISTS_REMOVED": "Alle bronnen en brongegevens zijn verwijderd.",
         "MPV_PLAYER_PATH_LABEL": "mpv-pad",
+        "PLAYER_PATH_PLACEHOLDER": "Automatisch gedetecteerd",
         "MPV_PLAYER_PATH_DESCRIPTION": "Stel het pad naar MPV in. Op macOS kun je de MPV-appbundel gebruiken, zoals /Applications/mpv.app, of het pad naar het uitvoerbare bestand.",
         "MPV_COMPATIBLE_PLAYER_TIP": "IINA kan op macOS als MPV-compatibele speler worden gestart, maar gebruik het uitvoerbare pad, zoals /Applications/IINA.app/Contents/MacOS/iina-cli of /Applications/IINA.app/Contents/MacOS/IINA. IPTVnator-bediening, positie-polling en hergebruik van de instantie zijn alleen gegarandeerd met MPV IPC.",
         "MPV_PLAYER_PATH": "mpv-speler bestandspad",
@@ -747,6 +759,7 @@
         "MPV_REUSE_INSTANCE_LABEL": "MPV-instantie hergebruiken",
         "MPV_REUSE_INSTANCE_DESCRIPTION": "Wanneer ingeschakeld, wordt hetzelfde MPV-venster hergebruikt voor het afspelen van verschillende streams. Wanneer uitgeschakeld, wordt elke stream geopend in een nieuw MPV-venster.",
         "RECORDING_FOLDER_LABEL": "Opnamemap",
+        "RECORDING_FOLDER_PLACEHOLDER": "Downloadmap van het systeem",
         "RECORDING_FOLDER_DESCRIPTION": "Map voor live-streamopnames vanuit Embedded MPV. Laat leeg om de systeemmap Downloads te gebruiken.",
         "RECORDING_FOLDER": "Opnamemap",
         "RECORDING_FOLDER_SELECT": "Opnamemap selecteren",
@@ -1009,6 +1022,8 @@
             "DESCRIPTION": "Functies die we nog uitproberen. Ze staan uit tot je ze aanzet en kunnen veranderen of verdwijnen.",
             "EXPLORE": "Verkennen",
             "EXPLORE_DESCRIPTION": "Een kaart van hoe films, series en mensen samenhangen, met wat je bronnen hebben. Begin bij een titel en volg acteurs, regisseurs en vergelijkbare titels.",
+            "MINI_PLAYER": "Minispeler",
+            "MINI_PLAYER_DESCRIPTION": "Als je een pagina verlaat terwijl een zender, film of aflevering speelt, krimpt de speler tot een klein venster en speelt hij door. Klik erop om terug te gaan naar waar je was.",
             "EXPERIMENTAL": "Experimenteel",
             "OPEN_EXPLORE": "Verkennen openen",
             "OPTIONS": "Opties",
@@ -1031,8 +1046,17 @@
                 "EPG": "XMLTV-gids geïmporteerd",
                 "EPG_HINT": "Voeg EPG-bronnen toe bij Instellingen en vernieuw ze om te zien wat er de komende 48 uur wordt uitgezonden.",
                 "HISTORY": "Kijkgeschiedenis",
-                "HISTORY_HINT": "Films en series die je hebt gekeken, worden startpunten op het startscherm van Verkennen."
-            }
+                "HISTORY_HINT": "Films en series die je hebt gekeken, worden startpunten op het startscherm van Verkennen.",
+                "SPORTS_RUNTIME": "Desktop-app",
+                "SPORTS_RUNTIME_HINT": "Wedstrijden worden gezocht in de tv-gids die de desktop-app bewaart.",
+                "SPORTS_GUIDE": "XMLTV-gids toegevoegd via URL",
+                "SPORTS_GUIDE_HINT": "Zet de gids aan, voeg in Instellingen een XMLTV-adres toe en vernieuw het. De ingebouwde gidsen van Xtream- en Stalker-bronnen worden nog niet gelezen.",
+                "SPORTS_CHANNELS": "Een M3U- of Xtream-afspeellijst",
+                "SPORTS_CHANNELS_HINT": "Zenders worden via hun gids-ID gekoppeld, zodat je vanuit een wedstrijd kunt gaan kijken. Stalker-zenders worden nog niet gekoppeld."
+            },
+            "SPORTS": "Sport",
+            "SPORTS_DESCRIPTION": "Wedstrijden uit je tv-gids, gebundeld over zenders: wat live is, wat een herhaling is en waar je het kunt kijken. Werkt alleen met de gids, zonder sportdienst.",
+            "OPEN_SPORTS": "Sport openen"
         },
         "EXPLORE": {
             "TITLE": "Verkennen",
@@ -1571,6 +1595,7 @@
         "TITLE": "EPG-kanaal koppelen",
         "SUBTITLE": "Selecteer handmatig een EPG-kanaal voor \"{{channelName}}\"",
         "SEARCH_LABEL": "EPG-kanalen zoeken",
+        "SEARCH_PLACEHOLDER": "Zendernaam of ID",
         "CURRENT_MAPPING": "Huidige koppeling",
         "NO_MAPPING": "Geen EPG-koppeling ingesteld",
         "SAVE": "Koppeling opslaan",
@@ -2252,6 +2277,7 @@
             "DELETE_TITLE": "Map verwijderen",
             "DELETE_CONFIRMATION": "De zenders blijven zonder map in je favorieten.",
             "FOLDER_NAME": "Mapnaam",
+            "FOLDER_NAME_PLACEHOLDER": "Bijvoorbeeld: Sport",
             "DESTINATION": "Doelmap",
             "SELECTED_CHANNELS": "Geselecteerde zenders: {{count}}",
             "NAME_REQUIRED": "Voer een mapnaam in.",
@@ -2281,6 +2307,7 @@
             "DELETE_CONFIRMATION": "Titels in deze lijst: {{count}}. Ze blijven in je favorieten en in je andere lijsten.",
             "DELETE_EMPTY_CONFIRMATION": "Deze lijst is leeg.",
             "LIST_NAME": "Lijstnaam",
+            "LIST_NAME_PLACEHOLDER": "Bijvoorbeeld: Weekendfilms",
             "NAME_REQUIRED": "Voer een lijstnaam in.",
             "NAME_DUPLICATE": "Er bestaat al een lijst met deze naam.",
             "NAME_TOO_LONG": "Een lijstnaam mag maximaal 100 tekens lang zijn.",
@@ -2554,7 +2581,8 @@
             "XTREAM_REFRESH_PROGRESS": "Lokale records verwerkt: {{current}} / {{total}}",
             "RAIL_RADIO": "Radiozenders",
             "MORE_ACTIONS": "Meer acties",
-            "RAIL_EXPLORE": "Verkennen"
+            "RAIL_EXPLORE": "Verkennen",
+            "RAIL_SPORTS": "Sport"
         },
         "SOURCES": {
             "TITLE": "Bronnen",
@@ -3271,5 +3299,114 @@
             "IN_LIBRARY": "In je bibliotheek",
             "CHECKING": "Je bibliotheek wordt gecontroleerd…"
         }
+    },
+    "SPORTS": {
+        "TITLE": "Sport",
+        "LAB": "Lab",
+        "ALL_PLAYLISTS": "Alle afspeellijsten",
+        "ALL_SPORTS": "Alle sporten",
+        "ALSO_ON": "Ook op zenders die je niet hebt:",
+        "BACK": "Terug naar de lijst",
+        "BINDING": {
+            "MANUAL": "Handmatig gekoppeld",
+            "ID": "Gekoppeld via zender-ID",
+            "NAME": "Alleen de naam komt overeen. Controleer voor het kijken."
+        },
+        "DAY": {
+            "YESTERDAY": "Gisteren",
+            "TODAY": "Vandaag",
+            "TOMORROW": "Morgen"
+        },
+        "DISCLAIMER": "De labels komen uit de tv-gids. De streams zelf worden niet gecontroleerd.",
+        "DISPUTE": "Begintijd onzeker",
+        "DISPUTE_DESCRIPTION": "{{channels}} vermeldt deze wedstrijd vanaf {{early}}, terwijl andere zenders om {{confirmed}} beginnen. Het eerdere tijdvak is mogelijk een ander programma.",
+        "ENDED": "Afgelopen",
+        "EPG_OFF": "De tv-gids staat uit",
+        "EPG_OFF_DESCRIPTION": "Sport leest de geïmporteerde tv-gids. Zet de gids aan in Instellingen om wedstrijden te zien.",
+        "ERROR": "Kon de gids niet lezen",
+        "ERROR_DESCRIPTION": "Er ging iets mis bij het zoeken naar wedstrijden. Probeer te vernieuwen.",
+        "GUIDE_DETAILS": "Details uit de tv-gids",
+        "HEADING": {
+            "NOW": "Kijken op",
+            "LATER": "Komt op",
+            "PAST": "Was op"
+        },
+        "INFERRED_STOP": "De gids geeft geen eindtijd. Die is geschat.",
+        "LIVE_ONLY": "Alleen live",
+        "MORE": "Meer",
+        "NAME_ONLY": "Alleen de naam komt overeen",
+        "NOT_IN_PLAYLISTS": "Geen van je afspeellijsten heeft deze zender",
+        "NO_GUIDE": "Geen gids voor deze dag",
+        "NO_GUIDE_DESCRIPTION": "Voeg in Instellingen een XMLTV-gids toe via URL en vernieuw die. De ingebouwde gidsen van Xtream- en Stalker-bronnen worden nog niet gelezen.",
+        "NO_MATCHES": "Geen wedstrijden gevonden voor deze dag",
+        "NO_MATCHES_DESCRIPTION": "De gids heeft programma’s voor deze dag, maar geen ervan lijkt op een wedstrijd tussen twee partijen.",
+        "NO_RESULTS": "Niets past bij deze filters",
+        "NO_RESULTS_DESCRIPTION": "Probeer een andere teamnaam of wis de filters.",
+        "ONE_SCHEDULE": "Alleen in één programmering",
+        "OPEN_EPG_SETTINGS": "Gidsinstellingen openen",
+        "OTHER_SHOWS": "Andere uitzendingen",
+        "PLAYLIST": "Afspeellijst",
+        "PROGRAMME": "Programmadetails",
+        "REASON": {
+            "MARKED_LIVE": "De gids markeert deze uitzending als live.",
+            "MARKED_REPLAY": "De gids markeert deze uitzending als herhaling.",
+            "OLDER_DATE": "De gidsvermelding noemt een eerdere datum.",
+            "PARALLEL_LIVE": "Een andere zender zendt deze wedstrijd tegelijk live uit.",
+            "SAME_TIME": "Meerdere onafhankelijke schema’s beginnen deze wedstrijd op hetzelfde moment.",
+            "EARLIER_LIVE": "Dit is de vroegste uitzending van de wedstrijd in de gids.",
+            "SHOWN_BEFORE": "De wedstrijd is al eerder uitgezonden.",
+            "CHANNEL_HABIT": "Beoordeeld naar hoe deze zender zulke wedstrijden meestal inplant.",
+            "TIME_DISPUTE": "Schema’s zijn het oneens over de begintijd van deze wedstrijd.",
+            "OTHER_GAME": "In dit tijdvak zit mogelijk een andere wedstrijd van dezelfde partijen.",
+            "CONFLICT": "De aanwijzingen spreken elkaar tegen, dus het blijft onduidelijk.",
+            "INSUFFICIENT": "De gids zegt te weinig om live van een herhaling te onderscheiden."
+        },
+        "REFRESH": "Gids opnieuw lezen",
+        "RESET_FILTERS": "Filters wissen",
+        "SEARCH": "Team of zender",
+        "SECTION": {
+            "NOW": "Nu bezig",
+            "LATER": "Later",
+            "PAST": "Eerder",
+            "NONE": "Niet op jouw zenders",
+            "MINE": "Mijn wedstrijden"
+        },
+        "SPORT": {
+            "SOCCER": "Voetbal",
+            "BASKETBALL": "Basketbal",
+            "HOCKEY": "IJshockey",
+            "TENNIS": "Tennis",
+            "AMERICAN_FOOTBALL": "American football",
+            "FUTSAL": "Zaalvoetbal",
+            "TABLE_TENNIS": "Tafeltennis",
+            "BASEBALL": "Honkbal",
+            "HANDBALL": "Handbal",
+            "RUGBY": "Rugby",
+            "WATER_POLO": "Waterpolo",
+            "VOLLEYBALL": "Volleybal",
+            "OTHER": "Andere sporten"
+        },
+        "STATE": {
+            "LIVE": "Live-uitzending",
+            "LIKELY_LIVE": "Waarschijnlijk live",
+            "REPLAY": "Herhaling",
+            "LIKELY_REPLAY": "Waarschijnlijk een herhaling",
+            "UNKNOWN": "Live of herhaling?"
+        },
+        "TRUNCATED": "De eerste {{count}} wedstrijden worden getoond. Kies een sport of een afspeellijst om de lijst in te korten.",
+        "UNAVAILABLE": "Sport heeft de desktop-app nodig",
+        "UNAVAILABLE_DESCRIPTION": "Wedstrijden worden gezocht in de tv-gids die de desktop-app bewaart.",
+        "UNNAMED_CHANNEL": "Zender zonder naam",
+        "VARIANTS": "Ook vermeld als",
+        "WATCH_CHANNEL": "Kijken op {{channel}}",
+        "WATCH_ON": "{{title}} kijken op {{channel}}",
+        "WIDENED": "Maar één schema vermeldt deze wedstrijden, dus er viel niets te vergelijken. De labels live en herhaling zijn minder zeker.",
+        "ALL_LEAGUES": "Alle competities",
+        "MINE": "Mijn keuze",
+        "PIN": "Wedstrijd vastzetten",
+        "UNPIN": "Losmaken",
+        "FOLLOW": "Volgen",
+        "DICTIONARY": "Team- en competitienamen zijn vergeleken met het Wikidata-woordenboek.",
+        "EARLY_START": "Begint vóór de wedstrijd, waarschijnlijk met een voorbeschouwing"
     }
 }

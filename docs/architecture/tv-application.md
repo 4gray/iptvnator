@@ -691,6 +691,11 @@ provider playback, session repair, history or resume behavior.
 ## Playback and local data
 
 TV source, catalog, season and settings choices use the shared `TvSelect`.
+Catalog filters are one row of filled controls that show their own value; their
+names stay as accessible labels. In a catalog of one kind, poster cards drop the
+kind badge and the source filler, except for a title of another kind (Stalker
+lists series among films). A detail page hides its poster once the title's own
+backdrop has loaded; a missing or failed backdrop keeps the poster.
 Its large list owns directional and Tab focus; moving focus does not select.
 OK or a pointer click commits, while platform Back cancels and restores the
 trigger. Lists with more than twelve choices offer a text filter. Dialogs use
@@ -705,14 +710,21 @@ identity and catalog page. Controls appear on demand; remote media keys and
 native VOD seeking use the same adapter. In fullscreen, Space and clicking
 the picture toggle playback or restart an ended title. The seek slider keeps
 its arrow keys, and an open dialog keeps its own Space activation.
+The seek slider sits on one row between the elapsed and total time, with its
+caption kept for assistive technology only. The controls carry no decorative
+captions: the line above the title is the season and episode, or a red `LIVE`
+mark on a channel, and is absent for a film.
 Failed fullscreen stream re-resolution retains the player surface and recovery
 controls. Source changes clear source-owned route filters and Back history;
 stale details return Home. Detail and playback requests reject another source's
 media, and provider readiness is scoped to its source/backend identity before
 passive connection effects run.
 
-Live opens a large category list in its left pane. OK enters the selected
-category; its header button or Back within the Live panes returns to categories.
+Live shows three columns: categories, the channels of the open category, and
+the preview with the selected channel's programme. OK on a category loads it and
+moves focus to its channels; Left from a channel or Back within the channel and
+preview columns returns to the open category. The fullscreen channel drawer has
+one column, so it still drills from categories into channels behind a header button.
 Back from categories leaves Live; catalog-origin fullscreen Back first returns to preview.
 Re-entering the same category restores the channel identity and scroll window;
 choosing another category starts at its first channel. Category browsing never
@@ -1059,8 +1071,15 @@ repair also updates retained positions without changing seconds or timestamps.
 Parent snapshots retain provider fields needed to reopen regular, embedded and
 lazy series, but exclude cached Xtream episode lists and nested parent snapshots.
 
-Home features up to three recently watched, unfinished titles across all TV
-sources. Its saved-title and favorite-channel rails also combine sources, and
+Home features the title of the card in focus: any card on its rails, across
+all TV sources. The hero stays in place and the rails scroll under it in their
+own scroller (`.home-rows`), a focused card bringing its rail to the top. The
+hero switches 200ms after focus rests on a card, but moving to another title
+retires a pending opening or retry at once (`use-home-focus.ts`); Up from a
+rail reaches the hero's own actions for that title, and focus leaving the
+rails ends the wait at once. Navigation origins save and restore the scroll of
+`.home-rows` on Home (`pageScroller`), `main` elsewhere. Without a focused card the
+newest unfinished title is featured. Its saved-title and favorite-channel rails also combine sources, and
 cards and the featured title show the source name. Each saved-title rail previews
 the twelve most recently saved entries; favorite channels remain capped at eight.
 Home focus keys include the rail identity, so copies of a title in different rails
@@ -1288,6 +1307,13 @@ app: graphite surfaces with its selection blue (`--tv-accent`) for brand and
 progress, red only for live. Styles use these tokens instead of literal sizes. Windows
 narrower than 1400px redefine the tokens to the earlier, denser scale.
 Virtualized channel rows keep a 9px spacing, which the list's step assumes.
+
+The main menu is a 120px icon rail (`--tv-rail`), and the page starts right
+after it. While focus is in the rail its labels and a scrim appear over the
+page; with a pointer they appear only while the cursor is over the rail. The
+rail's box never widens and only the icon buttons take the pointer: a label
+and its plate are drawn by the button's `::before` and never cover a control
+underneath. Nothing but opacity animates.
 
 `apps/tv/src/focus.css` loads last and owns the three state signals. None of
 them is a line: no focus ring and no side or bottom bar.

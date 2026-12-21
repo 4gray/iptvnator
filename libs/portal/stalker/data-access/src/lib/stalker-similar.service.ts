@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { DataService } from '@iptvnator/services';
+import { DataService, SettingsStore } from '@iptvnator/services';
 import {
     extractYear,
     isStalkerSeriesItem,
@@ -14,10 +14,8 @@ import type { StalkerVodSource } from './models';
 import { resolveStalkerArtwork } from './stalker-artwork.utils';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { StalkerSessionService } from './stalker-session.service';
-import {
-    loadStalkerSearchPage,
-    type StalkerSearchContentType,
-} from './stalker-search-page';
+import { searchStalkerCatalogPage } from './stalker-local-search';
+import type { StalkerSearchContentType } from './stalker-search-page';
 
 export interface StalkerSimilarSubject {
     catalog: StalkerSearchContentType;
@@ -38,6 +36,7 @@ export class StalkerSimilarService {
         dataService: inject(DataService),
         stalkerSession: inject(StalkerSessionService),
         portalRepair: inject(StalkerPortalRepairService),
+        localCatalog: inject(SettingsStore).stalkerLocalCatalog,
     };
 
     async match(
@@ -149,7 +148,7 @@ export class StalkerSimilarService {
         title: string
     ): Promise<StalkerVodSource[]> {
         try {
-            const { rawItems } = await loadStalkerSearchPage(
+            const { rawItems } = await searchStalkerCatalogPage(
                 this.requestDeps,
                 playlist,
                 catalog,

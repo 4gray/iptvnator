@@ -54,3 +54,18 @@ export interface StalkerCatalogPageWrite {
     total: number | null;
     items: StalkerCatalogItemWrite[];
 }
+
+/** A search over the local copy; pages are numbered from 1. */
+export interface StalkerCatalogSearchQuery {
+    type: StalkerCatalogType;
+    term: string;
+    page: number;
+    pageSize?: number;
+}
+
+/** Matching titles as the portal's own rows, newest first. */
+export interface StalkerCatalogSearchPage {
+    items: unknown[];
+    /** Every match, not only this page. */
+    total: number;
+}

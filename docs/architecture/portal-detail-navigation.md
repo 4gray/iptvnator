@@ -266,7 +266,9 @@ handler as the header Back.
   effect re-runs as the store switches and loads;
   M3U navigates to `/workspace/playlists/:id/all` with `openM3uChannelUrl`
   (`OPEN_M3U_CHANNEL_URL_STATE_KEY`), the same key global search writes and
-  the M3U player selects by URL; Stalker navigates to `/workspace/stalker/:id/itv`
+  the M3U player selects by URL (the Sports lab hands over the channel's
+  `id` instead, as `openM3uChannelId`, so no stream address crosses the
+  worker boundary; `resolveOpenM3uChannelUrl` reads either key); Stalker navigates to `/workspace/stalker/:id/itv`
   with `openStalkerLiveItemId` + `openStalkerLivePlaylistId` (+ the row's
   genre as `openStalkerLiveCategoryId` when known) from
   `buildStalkerLiveNavigationTarget`, which `StalkerLiveAutoOpen`

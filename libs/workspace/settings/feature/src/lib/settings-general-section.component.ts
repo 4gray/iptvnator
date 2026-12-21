@@ -32,6 +32,7 @@ import {
     selector: 'app-settings-general-section',
     providers: [provideFormFieldDefaults()],
     imports: [
+        FieldComponent,
         CommonModule,
         FieldComponent,
         FieldControlDirective,
@@ -83,6 +84,8 @@ export class SettingsGeneralSectionComponent {
     /** Desktop only: the window-mode select needs the main-process mirror and F11 */
     readonly supportsStartupWindowMode = input(false);
     readonly supportsCouchMode = input(false);
+    /** Windows/Linux Electron only: controls whether custom window buttons are shown */
+    readonly usesCustomWindowControls = input(false);
     readonly supportsPortalConnectivityGuard = input(false);
 
     private getLegacyAndroidShellControls() {

@@ -52,30 +52,34 @@
                     <p>{{ 'SETTINGS.LANGUAGE_DESCRIPTION' | translate }}</p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-form-field
+                    <app-field
                         class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
+                        labelHidden
+                        #languageField="appField"
+                        [label]="'SETTINGS.LANGUAGE' | translate"
                     >
-                        <mat-select
-                            formControlName="language"
-                            aria-labelledby="language-label"
-                            data-test-id="select-language"
-                        >
-                            @for (
-                                language of languageEnum() | keyvalue;
-                                track language
-                            ) {
-                                <mat-option
-                                    [value]="language.value"
-                                    [attr.data-test-id]="language.value"
-                                    >{{
-                                        'LANGUAGES.' + language.key | translate
-                                    }}</mat-option
-                                >
-                            }
-                        </mat-select>
-                    </mat-form-field>
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="language"
+                                [aria-labelledby]="languageField.labelId"
+                                data-test-id="select-language"
+                            >
+                                @for (
+                                    language of languageEnum() | keyvalue;
+                                    track language
+                                ) {
+                                    <mat-option
+                                        [value]="language.value"
+                                        [attr.data-test-id]="language.value"
+                                        >{{
+                                            'LANGUAGES.' + language.key
+                                                | translate
+                                        }}</mat-option
+                                    >
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
         </div>
@@ -101,29 +105,32 @@
                     </p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-form-field
+                    <app-field
                         class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
+                        labelHidden
+                        #startupBehaviorField="appField"
+                        [label]="'SETTINGS.STARTUP_BEHAVIOR' | translate"
                     >
-                        <mat-select
-                            formControlName="startupBehavior"
-                            aria-labelledby="startup-behavior-label"
-                            data-test-id="select-startup-behavior"
-                        >
-                            @for (
-                                option of startupBehaviorOptions();
-                                track option.value
-                            ) {
-                                <mat-option
-                                    [value]="option.value"
-                                    [attr.data-test-id]="option.value"
-                                >
-                                    {{ option.labelKey | translate }}
-                                </mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="startupBehavior"
+                                [aria-labelledby]="startupBehaviorField.labelId"
+                                data-test-id="select-startup-behavior"
+                            >
+                                @for (
+                                    option of startupBehaviorOptions();
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="option.value"
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
 
@@ -243,32 +250,66 @@
                         </p>
                     </div>
                     <div class="setting-item__control">
-                        <mat-form-field
+                        <app-field
                             class="settings-select"
-                            appearance="outline"
-                            subscriptSizing="dynamic"
+                            labelHidden
+                            #startupWindowModeField="appField"
+                            [label]="'SETTINGS.STARTUP_WINDOW_MODE' | translate"
                         >
-                            <mat-select
-                                formControlName="startupWindowMode"
-                                aria-labelledby="startup-window-mode-label"
-                                data-test-id="select-startup-window-mode"
-                            >
-                                @for (
-                                    option of startupWindowModeOptions();
-                                    track option.value
-                                ) {
-                                    <mat-option
-                                        [value]="option.value"
-                                        [attr.data-test-id]="
-                                            'startup-window-mode-' +
-                                            option.value
-                                        "
-                                    >
-                                        {{ option.labelKey | translate }}
-                                    </mat-option>
-                                }
-                            </mat-select>
-                        </mat-form-field>
+                            <mat-form-field appearance="outline">
+                                <mat-select
+                                    formControlName="startupWindowMode"
+                                    [aria-labelledby]="
+                                        startupWindowModeField.labelId
+                                    "
+                                    data-test-id="select-startup-window-mode"
+                                >
+                                    @for (
+                                        option of startupWindowModeOptions();
+                                        track option.value
+                                    ) {
+                                        <mat-option
+                                            [value]="option.value"
+                                            [attr.data-test-id]="
+                                                'startup-window-mode-' +
+                                                option.value
+                                            "
+                                        >
+                                            {{ option.labelKey | translate }}
+                                        </mat-option>
+                                    }
+                                </mat-select>
+                            </mat-form-field>
+                        </app-field>
+                    </div>
+                </div>
+            }
+            @if (usesCustomWindowControls()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="hide-window-controls"
+                >
+                    <div class="setting-item__meta">
+                        <div
+                            class="setting-item__title"
+                            id="hide-window-controls-label"
+                        >
+                            {{ 'SETTINGS.HIDE_WINDOW_CONTROLS' | translate }}
+                        </div>
+                        <p id="hide-window-controls-description">
+                            {{
+                                'SETTINGS.HIDE_WINDOW_CONTROLS_DESCRIPTION'
+                                    | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="hideWindowControls"
+                            aria-labelledby="hide-window-controls-label"
+                            aria-describedby="hide-window-controls-description"
+                            data-test-id="hide-window-controls-toggle"
+                        ></mat-slide-toggle>
                     </div>
                 </div>
             }
@@ -327,31 +368,34 @@
                     </p>
                 </div>
                 <div class="setting-item__control">
-                    <mat-form-field
+                    <app-field
                         class="settings-select"
-                        appearance="outline"
-                        subscriptSizing="dynamic"
+                        labelHidden
+                        #collectionScopeField="appField"
+                        [label]="'SETTINGS.COLLECTION_SCOPE' | translate"
                     >
-                        <mat-select
-                            formControlName="collectionScope"
-                            aria-labelledby="collection-scope-label"
-                            data-test-id="select-collection-scope"
-                        >
-                            @for (
-                                option of collectionScopeOptions;
-                                track option.value
-                            ) {
-                                <mat-option
-                                    [value]="option.value"
-                                    [attr.data-test-id]="
-                                        'collection-scope-' + option.value
-                                    "
-                                >
-                                    {{ option.labelKey | translate }}
-                                </mat-option>
-                            }
-                        </mat-select>
-                    </mat-form-field>
+                        <mat-form-field appearance="outline">
+                            <mat-select
+                                formControlName="collectionScope"
+                                [aria-labelledby]="collectionScopeField.labelId"
+                                data-test-id="select-collection-scope"
+                            >
+                                @for (
+                                    option of collectionScopeOptions;
+                                    track option.value
+                                ) {
+                                    <mat-option
+                                        [value]="option.value"
+                                        [attr.data-test-id]="
+                                            'collection-scope-' + option.value
+                                        "
+                                    >
+                                        {{ option.labelKey | translate }}
+                                    </mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </app-field>
                 </div>
             </div>
         </div>

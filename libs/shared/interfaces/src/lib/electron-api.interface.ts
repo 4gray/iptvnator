@@ -22,6 +22,10 @@ import type {
     XtreamCatalogStateResult,
     XtreamStartupRefreshCondition,
 } from './xtream-content-selection';
+import type {
+    ElectronBridgeSportsGuideRequest,
+    SportsGuideResponse,
+} from './sports-guide.interface';
 import type { ZoomLevelAction } from './zoom-level.util';
 import type { CouchChannelRequest } from './couch-channel';
 import type {
@@ -83,6 +87,8 @@ import {
 import { Settings } from './settings.interface';
 import type {
     StalkerCatalogPageWrite,
+    StalkerCatalogSearchPage,
+    StalkerCatalogSearchQuery,
     StalkerCatalogTypeState,
 } from './stalker-catalog.interface';
 import {
@@ -1120,6 +1126,10 @@ export interface ElectronBridgeApi {
     findEpgAirings?: (
         request: ElectronBridgeEpgAiringsRequest
     ) => Promise<Record<string, ElectronBridgeEpgAiring[]>>;
+    /** Sports lab: matches in the imported XMLTV guide; null if unusable. */
+    findSportsGuide?: (
+        request: ElectronBridgeSportsGuideRequest
+    ) => Promise<SportsGuideResponse | null>;
 
     // EPG channel mapping (manual user overrides)
     getEpgMapping: (
@@ -1501,6 +1511,14 @@ export interface ElectronBridgeApi {
     dbClearStalkerCatalog: (
         playlistId: string
     ) => Promise<ElectronBridgeResult>;
+    /**
+     * Searches a finished local copy; `null` when this content type has none
+     * and the portal has to be asked instead.
+     */
+    dbSearchStalkerCatalog: (
+        playlistId: string,
+        query: StalkerCatalogSearchQuery
+    ) => Promise<StalkerCatalogSearchPage | null>;
     onChannelChange?: (
         callback: (data: { direction: 'up' | 'down'; steps?: number }) => void
     ) => () => void;

@@ -1867,11 +1867,10 @@ vocabulary, so a field reads the same wherever it appears:
 ### Compact field
 
 The maintainer chose `app-field` over a denser `mat-form-field` (December
-2026). Every form of the Add source dialog, the Edit source dialog,
-Settings > Connectivity, the favorites folder and list dialogs, EPG mapping,
-TMDB match, both PIN dialogs and the server sign-in page use it; new text
-inputs and textareas use it, and the other forms move to it one surface at a
-time. Until a form moves it keeps `mat-form-field`.
+2026). Every text input and textarea in the app uses it: the source
+dialogs, every Settings section and Settings dialog, the favorites dialogs,
+EPG mapping, TMDB match, both PIN dialogs and the server sign-in page. A
+`mat-form-field` remains only around a `mat-select`.
 
 - `app-field` with `appFieldControl` on a native `<input>` or `<textarea>`
   (`@iptvnator/ui/components/form-field`). `formControlName`,
@@ -1893,7 +1892,8 @@ time. Until a form moves it keeps `mat-form-field`.
   and touched, or its form submitted; Settings provides a per-field policy.
   As with `matInput`, `[errorStateMatcher]` on the control overrides it for
   that control, where the error comes from a save or a refused PIN rather
-  than a validator (the favorites name dialogs, the parental-lock PIN).
+  than a validator (the favorites name dialogs, the parental-lock PIN, the
+  Settings profile dialog).
   A disabled control dims the label and box only; its hint or error keeps
   full contrast (the PIN cooldown message is read while the input is off).
 - No fill; the boundary is `--app-muted-color` at 78%, which
@@ -1901,12 +1901,33 @@ time. Until a form moves it keeps `mat-form-field`.
   every preset. Focus rings the box with `--app-focus-ring`.
 - A `mat-select` keeps its behaviour: put its `mat-form-field` inside
   `app-field` and bind `[aria-labelledby]="field.labelId"` on the select.
+- `labelHidden` keeps the label as the control's accessible name but hides
+  it, where the row already shows the same text: a Settings row title next
+  to its select, text field or full-width textarea, or a repeated list row
+  such as an EPG source URL. The hidden label repeats the row title's text,
+  so voice control finds the field by what the screen shows; extra
+  guidance, such as the port range, goes in the hint. A second control in a
+  row keeps its label visible. Settings row controls set
+  `class="settings-select"` (220px) or `settings-text-field` (280px) on the
+  `app-field`; Settings dialogs keep visible labels.
+- A placeholder is never the label. Use one for a format example (EPG URL,
+  player arguments) or to say what an empty value does (an mpv path reads
+  "Detected automatically"); leave it out where it would only repeat the
+  label.
 - A PIN or other short numeric code adds `class="app-field--pin"`: larger,
   centred digits with wide letter spacing, so masked dots stay countable.
   The input keeps its own `type="password"`, `inputmode="numeric"`,
   `maxlength` and `autocomplete`.
 - Short related fields share a row in `.app-field-row` (two columns of at
   least 14rem, one column when narrower).
+- The label names the field; a placeholder never repeats it or gives an
+  instruction, because it vanishes on the first keystroke. A placeholder is
+  an example value (`For example, Sports`, `https://provider.example/playlist.m3u8`,
+  a user-agent string) or what an empty field falls back to. Anything the
+  user must know goes in the hint. Leave it out on secrets (passwords,
+  PINs, tokens, API keys), read-only fields, and fields whose hint already
+  shows an example (Xtream server URL, MAC address, hex device IDs). Sample
+  URLs use reserved example domains; translatable words go through i18n.
 
 `pnpm run ui:text-fields:validate` (CI) is a ratchet on the
 `mat-form-field`s left in runtime templates that wrap no `mat-select`. Each
@@ -1915,7 +1936,8 @@ a new file or a higher count fails. Counts only go down: a migration that
 leaves an entry above the file's count fails too, until
 `pnpm run ui:text-fields:update` lowers (or drops) it in the same change.
 CI also compares the baseline with the pull request's base, so an entry
-cannot be raised or added.
+cannot be raised or added. The baseline has been empty since the Settings
+migration, so any new Material text field fails.
 
 ## Translated Text
 

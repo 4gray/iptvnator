@@ -38,6 +38,7 @@
                     <app-html-video-player
                         appAudioDecodeNotice
                         [channel]="$any(channel)"
+                        [archiveSeek]="vjsOptions()?.archiveSeek ?? null"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
                         [upNext]="upNext()"
@@ -70,6 +71,7 @@
                     <app-art-player
                         appAudioDecodeNotice
                         [channel]="$any(channel)"
+                        [archiveSeek]="vjsOptions()?.archiveSeek ?? null"
                         [fullscreenTarget]="fullscreenSurface"
                         [mediaTitle]="resolvedMediaTitle()"
                         [upNext]="upNext()"

@@ -32,11 +32,28 @@ describe('normalizeLabsSettings', () => {
         ).toEqual({
             explore: true,
             exploreOptions: { maxLinks: 16, availableOnly: true },
+            sports: false,
+            miniPlayer: false,
         });
+        // A lab without options keeps only its switch.
+        expect(normalizeLabsSettings({ sports: true }).sports).toBe(true);
+        expect(
+            normalizeLabsSettings({ sportsOptions: { any: 1 } })
+        ).not.toHaveProperty('sportsOptions');
         expect(
             normalizeLabsSettings({ exploreOptions: { maxLinks: 99 } })
                 .exploreOptions
         ).toEqual(DEFAULT_LABS_SETTINGS.exploreOptions);
+    });
+});
+
+describe('a lab without options', () => {
+    it('stores only its switch', () => {
+        expect(normalizeLabsSettings({ miniPlayer: true })).toEqual({
+            ...DEFAULT_LABS_SETTINGS,
+            miniPlayer: true,
+        });
+        expect(DEFAULT_LABS_SETTINGS).not.toHaveProperty('miniPlayerOptions');
     });
 });
 

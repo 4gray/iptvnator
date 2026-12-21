@@ -1,0 +1,383 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    effect,
+    inject,
+    input,
+    output,
+    signal,
+} from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { normalizeDateLocale } from '@iptvnator/pipes/date-format';
+import type {
+    SportsGuideChannelOption,
+    SportsGuideMatch,
+    SportsGuideResponse,
+    SportsGuideShow,
+    SportsSelection,
+} from '@iptvnator/shared/interfaces';
+import { StateViewComponent } from '@iptvnator/ui/state';
+import { SportsMatchDetailComponent } from './sports-match-detail.component';
+import {
+    filterSportsMatches,
+    isLiveState,
+    NO_SPORTS_FOLLOWS,
+    isSureState,
+    SPORTS_CLOCK,
+    sportsCounts,
+    sportsDayKey,
+    sportsKey,
+    sportsLeagues,
+    sportsReasonKey,
+    sportsSections,
+    sportsSentence,
+    sportsSportKey,
+    sportsStateWord,
+    type SportsFollows,
+    type SportsMatchRow,
+    type SportsSection,
+    type SportsSectionKind,
+} from './sports-view.model';
+
+/**
+ * `off`: the guide is switched off. `unavailable`: no programme database on
+ * this runtime. The lab switch itself is the route guard's business.
+ */
+export type SportsViewState =
+    'loading' | 'ready' | 'off' | 'unavailable' | 'error';
+
+export interface SportsPlaylistChoice {
+    id: string;
+    name: string;
+}
+
+export interface SportsWatchRequest {
+    option: SportsGuideChannelOption;
+    title: string;
+}
+
+/** One programme row of the guide, to read in the programme dialog. */
+export interface SportsProgrammeRequest {
+    show: SportsGuideShow;
+    /** The channel the row stands for: the user's, else the guide's. */
+    channel: string;
+    /** Set when the row can start that channel right now. */
+    option: SportsGuideChannelOption | null;
+}
+
+/** A section of the list; a folded one shows only its heading and count. */
+export interface SportsListSection extends SportsSection {
+    folded: boolean;
+}
+
+/** Sections that step aside until asked for: they are not what is on. */
+const FOLDABLE: readonly SportsSectionKind[] = ['past', 'none'];
+const DAYS = [-1, 0, 1] as const;
+/** Placeholder rows while a day loads: line widths, in percent. */
+const GHOSTS = [
+    { name: 62, meta: 44 },
+    { name: 78, meta: 52 },
+    { name: 55, meta: 38 },
+    { name: 70, meta: 58 },
+    { name: 48, meta: 40 },
+    { name: 66, meta: 34 },
+    { name: 74, meta: 50 },
+    { name: 58, meta: 46 },
+] as const;
+
+/**
+ * The Sports lab screen: pick a day, find a match and start it on a channel
+ * of yours. What is over or not on the user's channels folds away; why a
+ * showing is called live or a replay waits behind the detail's info button.
+ * Presentational: the route owns loading, the clock and navigation.
+ */
+@Component({
+    selector: 'app-sports-view',
+    imports: [
+        MatButtonModule,
+        MatDividerModule,
+        MatIconModule,
+        MatMenuModule,
+        MatTooltipModule,
+        SportsMatchDetailComponent,
+        StateViewComponent,
+        TranslatePipe,
+    ],
+    templateUrl: './sports-view.component.html',
+    styleUrl: './sports-view.component.scss',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SportsViewComponent {
+    private readonly translate = inject(TranslateService);
+
+    readonly state = input.required<SportsViewState>();
+    readonly guide = input<SportsGuideResponse | null>(null);
+    /**
+     * Another day, playlist or selection is loading. The list and the pane
+     * turn into placeholders: the previous answer is not what was asked for.
+     */
+    readonly refreshing = input(false);
+    readonly playlists = input<readonly SportsPlaylistChoice[]>([]);
+    readonly playlistId = input('');
+    /** Days from today: -1, 0 or 1. */
+    readonly day = input(0);
+    readonly dayMs = input(0);
+    readonly selection = input<SportsSelection>('confirmed');
+    readonly nowMs = input(0);
+    /** Followed teams and leagues and pinned matches; the route stores them. */
+    readonly follows = input<SportsFollows>(NO_SPORTS_FOLLOWS);
+
+    /** Team or channel, typed in the workspace header's search box. */
+    readonly query = input('');
+
+    readonly followsChanged = output<SportsFollows>();
+    /** "Reset filters" also empties the search box, which the owner holds. */
+    readonly queryCleared = output<void>();
+    readonly dayChanged = output<number>();
+    readonly playlistChanged = output<string>();
+    readonly selectionChanged = output<SportsSelection>();
+    readonly refresh = output<void>();
+    readonly watch = output<SportsWatchRequest>();
+    readonly programme = output<SportsProgrammeRequest>();
+    readonly settingsRequested = output<void>();
+
+    readonly days = DAYS;
+    readonly ghosts = GHOSTS;
+    readonly sportKey = sportsSportKey;
+    readonly key = sportsKey;
+    readonly dayKey = sportsDayKey;
+
+    readonly sport = signal('');
+    readonly liveOnly = signal(false);
+    readonly league = signal('');
+    readonly mineOnly = signal(false);
+    /** Folded sections the user opened. */
+    readonly opened = signal<readonly SportsSectionKind[]>([]);
+    /** Guide details in the match pane; kept while matches change. */
+    readonly details = signal(false);
+    readonly selectedId = signal<string | null>(null);
+    /** Narrow screens show the list or the detail, not both. */
+    readonly reading = signal(false);
+
+    /** What the body shows: placeholders also while a reload runs. */
+    readonly shown = computed<SportsViewState>(() =>
+        this.refreshing() && this.state() === 'ready' ? 'loading' : this.state()
+    );
+    private readonly matches = computed(() => this.guide()?.matches ?? []);
+    /** Matches that pass everything but the sport. */
+    readonly scoped = computed(() =>
+        filterSportsMatches(
+            this.matches(),
+            {
+                query: this.query(),
+                liveOnly: this.liveOnly(),
+                mineOnly: this.mineOnly(),
+            },
+            this.playlistId(),
+            this.nowMs(),
+            this.follows()
+        )
+    );
+    readonly sports = computed(() => sportsCounts(this.scoped()));
+    private readonly ofSport = computed(() => {
+        const sport = this.sport();
+        return sport
+            ? this.scoped().filter((match) => match.sport === sport)
+            : this.scoped();
+    });
+    /** Leagues of the chosen sport, as the team dictionary names them. */
+    readonly leagues = computed(() => sportsLeagues(this.ofSport()));
+    readonly leagueName = computed(
+        () =>
+            this.leagues().find((item) => item.key === this.league())?.name ??
+            ''
+    );
+    readonly visible = computed(() => {
+        const league = this.league();
+        return league
+            ? this.ofSport().filter((match) => match.league?.key === league)
+            : this.ofSport();
+    });
+    readonly following = computed(() => {
+        const { teams, leagues, pins } = this.follows();
+        return teams.length + leagues.length + pins.length > 0;
+    });
+    /**
+     * Earlier and not-on-your-channels matches fold to one line, unless the
+     * user opened them, is searching, or nothing else is left to show.
+     */
+    readonly sections = computed<SportsListSection[]>(() => {
+        const sections = sportsSections(
+            this.visible(),
+            this.playlistId(),
+            this.nowMs(),
+            this.follows()
+        );
+        const searching = !!this.query().trim();
+        const opened = this.opened();
+        const lead = sections[0]?.timing;
+        return sections.map((section) => ({
+            ...section,
+            folded:
+                FOLDABLE.includes(section.timing) &&
+                section.timing !== lead &&
+                !searching &&
+                !opened.includes(section.timing),
+        }));
+    });
+    readonly selected = computed<SportsMatchRow | null>(() => {
+        const rows = ([] as SportsMatchRow[]).concat(
+            ...this.sections()
+                .filter((section) => !section.folded)
+                .map((section) => section.rows)
+        );
+        return (
+            rows.find((row) => row.match.id === this.selectedId()) ??
+            rows[0] ??
+            null
+        );
+    });
+    readonly hasPlaylists = computed(() =>
+        (this.guide()?.playlists ?? []).some((list) => list.channels > 0)
+    );
+    readonly filtered = computed(
+        () =>
+            !!this.sport() ||
+            !!this.league() ||
+            !!this.query().trim() ||
+            this.liveOnly() ||
+            this.mineOnly()
+    );
+    /** Matches a single schedule lists, on top of the cross-checked ones. */
+    readonly unchecked = computed(() => {
+        const data = this.guide();
+        return data && data.confirmedCount > 0
+            ? Math.max(0, data.allCount - data.confirmedCount)
+            : 0;
+    });
+    readonly dayLabel = computed(() => this.date(this.day()));
+    private readonly clock = computed(
+        () => new Intl.DateTimeFormat(this.locale(), SPORTS_CLOCK)
+    );
+
+    constructor() {
+        // A sport that left the data must not keep filtering to nothing.
+        effect(() => {
+            const sport = this.sport();
+            if (sport && !this.sports().some((item) => item.sport === sport))
+                this.sport.set('');
+        });
+        effect(() => {
+            const league = this.league();
+            if (league && !this.leagues().some((item) => item.key === league))
+                this.league.set('');
+        });
+        // Nothing followed any more: the filter would hide every match.
+        effect(() => {
+            if (!this.following()) this.mineOnly.set(false);
+        });
+    }
+
+    /** `LIVE`, `REPLAY` or `UNKNOWN` under `SPORTS.WORD`. */
+    word(row: SportsMatchRow): string {
+        return sportsStateWord(row.focus.state).toUpperCase();
+    }
+
+    /** Red is for a live showing that is on right now, nothing else. */
+    isLiveNow(row: SportsMatchRow): boolean {
+        return row.timing === 'now' && isLiveState(row.focus.state);
+    }
+
+    isSure(row: SportsMatchRow): boolean {
+        return isSureState(row.focus.state);
+    }
+
+    /** Why the label is a judgement; empty when the guide says it outright. */
+    why(row: SportsMatchRow): string {
+        const state = row.focus.state;
+        if (isSureState(state)) return '';
+        const evidence =
+            row.focus.shows.find((show) => show.evidence?.state === state)
+                ?.evidence ?? row.match.evidence;
+        const label = this.translate.instant(
+            'SPORTS.STATE.' + sportsKey(state)
+        );
+        return evidence
+            ? sportsSentence(
+                  label,
+                  this.translate.instant(
+                      'SPORTS.REASON.' + sportsReasonKey(evidence)
+                  )
+              )
+            : label;
+    }
+
+    /** `Arena One +2`: the first channel and how many more carry it. */
+    where(row: SportsMatchRow): string {
+        const [first, ...rest] = row.channels;
+        return rest.length ? `${first} +${rest.length}` : (first ?? '');
+    }
+
+    /** The league when known, else the sport while every sport is listed. */
+    kind(row: SportsMatchRow): string {
+        if (row.match.league) return this.league() ? '' : row.match.league.name;
+        return this.sport()
+            ? ''
+            : this.translate.instant(
+                  'SPORTS.SPORT.' + sportsSportKey(row.match.sport)
+              );
+    }
+
+    /** `Sun, 20 December` for a day button; empty before the first answer. */
+    date(offset: number): string {
+        if (!this.dayMs()) return '';
+        const day = new Date(this.dayMs());
+        day.setDate(day.getDate() + offset - this.day());
+        return new Intl.DateTimeFormat(this.locale(), {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'long',
+        }).format(day);
+    }
+
+    open(timing: SportsSectionKind): void {
+        this.opened.update((list) => [...list, timing]);
+    }
+
+    time(ms: number): string {
+        return this.clock().format(ms);
+    }
+
+    select(match: SportsGuideMatch): void {
+        this.selectedId.set(match.id);
+        this.reading.set(true);
+    }
+
+    play(row: SportsMatchRow): void {
+        if (row.playable)
+            this.watch.emit({
+                option: row.playable.option,
+                title: row.match.title,
+            });
+    }
+
+    resetFilters(): void {
+        this.sport.set('');
+        this.league.set('');
+        this.liveOnly.set(false);
+        this.mineOnly.set(false);
+        if (this.query()) this.queryCleared.emit();
+    }
+
+    private locale(): string {
+        return normalizeDateLocale(
+            this.translate.currentLang || this.translate.defaultLang || 'en'
+        );
+    }
+}

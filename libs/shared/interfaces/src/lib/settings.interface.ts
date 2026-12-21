@@ -209,6 +209,12 @@ export interface Settings {
      */
     startupWindowMode?: StartupWindowMode;
     /**
+     * Hide the custom renderer-drawn title bar controls (menu, minimize,
+     * maximize, close) on Windows and Linux. Useful on tiling window managers
+     * such as Hyprland, Sway, or i3. Missing means `false`.
+     */
+    hideWindowControls?: boolean;
+    /**
      * Desktop update channel: `stable` (tagged releases) or `nightly`
      * (prereleases published from every master merge). Electron only;
      * a missing value means `stable`. Mirrored into the main-process config

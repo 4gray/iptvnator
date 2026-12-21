@@ -816,4 +816,230 @@ describe('DashboardRailComponent', () => {
             expect(scrollTo).not.toHaveBeenCalled();
         });
     });
+
+    describe('card actions', () => {
+        const removeAction = {
+            id: 'remove-from-history',
+            labelKey: 'WORKSPACE.DASHBOARD.REMOVE_FROM_HISTORY',
+            icon: 'delete',
+            destructive: true,
+        };
+
+        const render = async (
+            items: DashboardRailCard[],
+            layout: 'channel' | 'cover'
+        ) => {
+            await TestBed.configureTestingModule({
+                imports: [DashboardRailComponent, TranslateModule.forRoot()],
+                providers: [
+                    provideRouter([]),
+                    {
+                        provide: SettingsStore,
+                        useValue: { stripCountryPrefix: signal(false) },
+                    },
+                ],
+            }).compileComponents();
+            const fixture = TestBed.createComponent(DashboardRailComponent);
+            const selected: string[] = [];
+            fixture.componentInstance.actionSelected.subscribe(
+                ({ card: picked, action }) =>
+                    selected.push(`${picked.id}:${action.id}`)
+            );
+            fixture.componentRef.setInput('label', 'Recent');
+            fixture.componentRef.setInput('layout', layout);
+            fixture.componentRef.setInput('items', items);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            return {
+                fixture,
+                element: fixture.nativeElement as HTMLElement,
+                selected,
+            };
+        };
+
+        const menuItems = () =>
+            Array.from(
+                document.querySelectorAll<HTMLButtonElement>(
+                    '.mat-mdc-menu-panel button[mat-menu-item]'
+                )
+            );
+
+        afterEach(() => {
+            document
+                .querySelectorAll('.cdk-overlay-container')
+                .forEach((container) => (container.innerHTML = ''));
+        });
+
+        it('shows ⋮ on channel cards only when they carry actions', async () => {
+            const { element } = await render(
+                [
+                    card({
+                        id: 'with',
+                        contentType: 'live',
+                        actions: [removeAction],
+                    }),
+                    card({ id: 'without', contentType: 'live' }),
+                ],
+                'channel'
+            );
+            const cards = element.querySelectorAll('.rail__card--channel');
+            expect(
+                cards[0].querySelector('.rail__action-trigger--channel')
+            ).not.toBeNull();
+            expect(cards[0].classList).toContain('rail__card--has-actions');
+            expect(
+                cards[1].querySelector('.rail__action-trigger--channel')
+            ).toBeNull();
+            expect(cards[1].classList).not.toContain('rail__card--has-actions');
+        });
+
+        it('opens the ⋮ menu of a channel card and reports the picked action', async () => {
+            const { fixture, element, selected } = await render(
+                [
+                    card({
+                        id: 'cnn',
+                        contentType: 'live',
+                        actions: [removeAction],
+                    }),
+                ],
+                'channel'
+            );
+            (
+                element.querySelector(
+                    '.rail__action-trigger--channel'
+                ) as HTMLButtonElement
+            ).click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const items = menuItems();
+            expect(items).toHaveLength(1);
+            expect(items[0].classList).toContain('app-menu-item--danger');
+            items[0].click();
+            expect(selected).toEqual(['cnn:remove-from-history']);
+
+            // Choosing an item closes the menu (the click reaches the panel).
+            const trigger = element.querySelector(
+                '.rail__action-trigger--channel'
+            ) as HTMLButtonElement;
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it('opens the same menu on right-click and keeps the browser menu for cards without actions', async () => {
+            const { fixture, element, selected } = await render(
+                [
+                    card({
+                        id: 'cnn',
+                        contentType: 'live',
+                        actions: [removeAction],
+                    }),
+                    card({ id: 'bbc', contentType: 'live' }),
+                ],
+                'channel'
+            );
+            const cards = element.querySelectorAll('.rail__card--channel');
+
+            const plain = new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+                clientX: 40,
+                clientY: 50,
+            });
+            cards[1].dispatchEvent(plain);
+            expect(plain.defaultPrevented).toBe(false);
+
+            const withActions = new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+                clientX: 120,
+                clientY: 80,
+            });
+            cards[0].dispatchEvent(withActions);
+            expect(withActions.defaultPrevented).toBe(true);
+            await Promise.resolve();
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            const anchor = element.querySelector(
+                '.rail__context-anchor'
+            ) as HTMLElement;
+            expect(anchor.style.left).toBe('120px');
+            expect(anchor.style.top).toBe('80px');
+            const items = menuItems();
+            expect(items).toHaveLength(1);
+            items[0].click();
+            expect(selected).toEqual(['cnn:remove-from-history']);
+        });
+
+        it('opens the menu on right-click of a cover card too', async () => {
+            const { fixture, element, selected } = await render(
+                [
+                    card({
+                        id: 'movie',
+                        contentType: 'movie',
+                        actions: [removeAction],
+                    }),
+                ],
+                'cover'
+            );
+            const event = new MouseEvent('contextmenu', {
+                bubbles: true,
+                cancelable: true,
+                button: 2,
+                clientX: 10,
+                clientY: 10,
+            });
+            element.querySelector('.rail__card')?.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(true);
+            await Promise.resolve();
+            fixture.detectChanges();
+            await fixture.whenStable();
+
+            menuItems()[0].click();
+            expect(selected).toEqual(['movie:remove-from-history']);
+        });
+
+        it('returns focus to the card link when the right-click menu closes', async () => {
+            const { fixture, element } = await render(
+                [
+                    card({
+                        id: 'cnn',
+                        contentType: 'live',
+                        actions: [removeAction],
+                    }),
+                ],
+                'channel'
+            );
+            const link = element.querySelector(
+                '.rail__channel-link'
+            ) as HTMLElement;
+            link.focus();
+            // The keyboard context-menu key: no button, no pointer position.
+            link.dispatchEvent(
+                new MouseEvent('contextmenu', {
+                    bubbles: true,
+                    cancelable: true,
+                    button: 0,
+                })
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(menuItems()).toHaveLength(1);
+
+            (
+                fixture.componentInstance as unknown as {
+                    contextMenuTrigger(): { closeMenu(): void };
+                }
+            )
+                .contextMenuTrigger()
+                .closeMenu();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(document.activeElement).toBe(link);
+        });
+    });
 });

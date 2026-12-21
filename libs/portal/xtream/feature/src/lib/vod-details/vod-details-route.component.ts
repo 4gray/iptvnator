@@ -234,6 +234,8 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
             supersedePendingSwitch: () =>
                 this.multiSource.supersedePendingSwitch(),
             resetTarget: this.msUi.primaryTarget,
+            resumeFromMiniPlayer: () =>
+                void this.onPrimaryAction(this.playableVodItem()),
             reportExternalLaunchFailure: (error) => {
                 this.logger.error('External launch failed', error);
                 this.notifications.error('PORTALS.PLAYBACK_ERROR');
@@ -242,9 +244,7 @@ export class VodDetailsRouteComponent implements OnInit, OnDestroy {
 
         effect(() => {
             const position = this.playback.vodPlaybackPosition();
-            if (!position) {
-                return;
-            }
+            if (!position) return;
 
             if (this.inlinePlayback()) {
                 // Seeding only: the inline player reports the live timecode

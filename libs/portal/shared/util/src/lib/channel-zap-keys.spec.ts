@@ -13,7 +13,7 @@ describe('getChannelZapDirection', () => {
     });
 
     function press(
-        target: Element,
+        target: Element | Document,
         init: KeyboardEventInit,
         prepare?: (event: KeyboardEvent) => void
     ) {
@@ -49,6 +49,10 @@ describe('getChannelZapDirection', () => {
     it('maps PageUp to the previous channel and PageDown to the next', () => {
         expect(press(document.body, { key: 'PageUp' })).toBe('up');
         expect(press(document.body, { key: 'PageDown' })).toBe('down');
+    });
+
+    it('handles a channel key sent directly to the document', () => {
+        expect(press(document, { key: 'PageDown' })).toBe('down');
     });
 
     it('ignores other keys', () => {

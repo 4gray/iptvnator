@@ -364,7 +364,7 @@
     },
     "libs/playlist/m3u/feature-player/src/lib/video-player/video-player.component.ts": {
         "complexity": {
-            "Method 'handleKeyPress'": [28]
+            "Method 'handleKeyPress'": [24]
         },
         "max-lines-per-function": {
             "Constructor": [165]
@@ -401,7 +401,7 @@
     },
     "libs/portal/shared/data-access/src/lib/collection/unified-favorites-data.service.ts": {
         "complexity": {
-            "Async method 'addStalkerFavorite'": [27]
+            "Async method 'addStalkerFavorite'": [25]
         }
     },
     "libs/portal/shared/data-access/src/lib/collection/unified-recent-data.service.ts": {
@@ -494,7 +494,6 @@
     },
     "libs/portal/stalker/data-access/src/lib/stalker-second-stream.service.ts": {
         "complexity": {
-            "Async method 'episodes'": [24],
             "Async method 'resolve'": [29]
         }
     },
@@ -1039,15 +1038,15 @@
             "Function 'TvApp'": [33]
         },
         "max-lines-per-function": {
-            "Function 'TvApp'": [261]
+            "Function 'TvApp'": [256]
         }
     },
     "libs/tv/feature/src/detail.tsx": {
         "complexity": {
-            "Function 'Detail'": [35]
+            "Function 'Detail'": [34]
         },
         "max-lines-per-function": {
-            "Function 'Detail'": [203]
+            "Function 'Detail'": [197]
         }
     },
     "libs/tv/feature/src/episode-rail.tsx": {
@@ -1075,10 +1074,10 @@
     },
     "libs/tv/feature/src/native-player-view.tsx": {
         "complexity": {
-            "Function 'NativePlayerView'": [70]
+            "Function 'NativePlayerView'": [56]
         },
         "max-lines-per-function": {
-            "Function 'NativePlayerView'": [293]
+            "Function 'NativePlayerView'": [263]
         }
     },
     "libs/tv/feature/src/person-page.tsx": {
@@ -1097,11 +1096,6 @@
     "libs/tv/feature/src/programme-guide.tsx": {
         "max-lines-per-function": {
             "Function 'ProgrammeSchedule'": [217]
-        }
-    },
-    "libs/tv/feature/src/screens.tsx": {
-        "max-lines-per-function": {
-            "Function 'Home'": [166]
         }
     },
     "libs/tv/feature/src/settings-navigation.ts": {
@@ -1186,7 +1180,7 @@
     },
     "libs/tv/ui/src/hero.tsx": {
         "complexity": {
-            "Function 'Hero'": [29]
+            "Function 'Hero'": [28]
         }
     },
     "libs/tv/ui/src/select.tsx": {
@@ -1303,7 +1297,7 @@
     },
     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-slides.presenter.ts": {
         "complexity": {
-            "Method 'toSlide'": [48]
+            "Method 'toSlide'": [47]
         }
     },
     "libs/workspace/dashboard/feature/src/lib/rails/dashboard-hero-tmdb.service.ts": {
@@ -1338,7 +1332,6 @@
     },
     "libs/workspace/runtime/data-access/src/lib/favorites-reference-adapters.ts": {
         "complexity": {
-            "Async function 'playlistFavorite'": [31],
             "Function 'stalkerFavorite'": [21]
         }
     },
@@ -1422,7 +1415,7 @@
     },
     "libs/workspace/shell/util/src/lib/navigation/workspace-shell-route.utils.ts": {
         "complexity": {
-            "Function 'parseWorkspaceShellRoute'": [31],
+            "Function 'parseWorkspaceShellRoute'": [25],
             "Function 'resolvePortalSearchMode'": [22]
         }
     }

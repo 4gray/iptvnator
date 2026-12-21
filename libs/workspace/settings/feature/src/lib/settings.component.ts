@@ -175,7 +175,7 @@ export class SettingsComponent
     private readonly settingsSnackbar = inject(SettingsSnackbarService);
     private readonly unloadGuard = inject(SettingsUnloadGuardService);
     readonly confirmLeaveWithUnsavedChanges = this.unloadGuard.confirmLeave;
-    private readonly runtime = inject(RuntimeCapabilitiesService);
+    protected readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly vodSourceDiscovery = inject(VodSourceDiscoveryService);
     private readonly matDialog = inject(MatDialog);
     private readonly route = inject(ActivatedRoute);

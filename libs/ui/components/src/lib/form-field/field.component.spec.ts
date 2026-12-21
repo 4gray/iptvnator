@@ -92,6 +92,18 @@ class BoundControlHost {
 @Component({
     imports: [FieldComponent, FieldControlDirective, FormsModule],
     template: `
+        <app-field label="Row title" labelHidden>
+            <input appFieldControl [(ngModel)]="value" />
+        </app-field>
+    `,
+})
+class HiddenLabelHost {
+    value = '';
+}
+
+@Component({
+    imports: [FieldComponent, FieldControlDirective, FormsModule],
+    template: `
         <app-field label="PIN" hint="4 to 8 digits" [error]="message()">
             <input
                 appFieldControl
@@ -119,6 +131,16 @@ function setup<T>(host: new () => T) {
 }
 
 describe('FieldComponent', () => {
+    it('hides a row-titled label visually but keeps it as the name', () => {
+        const { root } = setup(HiddenLabelHost);
+        const label = root.querySelector('label') as HTMLLabelElement;
+        const input = root.querySelector('input') as HTMLInputElement;
+
+        expect(label.classList).toContain('app-field__label--hidden');
+        expect(label.getAttribute('for')).toBe(input.id);
+        expect(label.textContent?.trim()).toBe('Row title');
+    });
+
     it('links the label to the native control and marks it required', () => {
         const { root } = setup(ReactiveHost);
         const [label] = Array.from(root.querySelectorAll('label'));
