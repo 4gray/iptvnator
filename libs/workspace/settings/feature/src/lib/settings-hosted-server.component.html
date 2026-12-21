@@ -333,6 +333,7 @@
                                         "
                                         [disabled]="busy()"
                                         data-test-id="hosted-certificate-path"
+                                        placeholder="/etc/ssl/library.example/fullchain.pem"
                                     />
                                     <button
                                         mat-button
@@ -374,6 +375,7 @@
                                         (ngModelChange)="key.set($event)"
                                         [disabled]="busy()"
                                         data-test-id="hosted-key-path"
+                                        placeholder="/etc/ssl/library.example/privkey.pem"
                                     />
                                     <button
                                         mat-button
