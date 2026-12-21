@@ -166,26 +166,22 @@ test('@playback @electron @embedded-mpv the mini player takes the running frame-
 
         // Pause and mute in the window act on that same session.
         const windowControls = page.locator('[data-test-id="mini-player"]');
-        await windowControls.hover();
-        await windowControls
-            .locator('[data-test-id="mini-player-pause"]')
-            .click();
+        // The controls show on hover: point at the window before each click.
+        const press = async (id: string) => {
+            await windowControls.hover();
+            await windowControls.locator(`[data-test-id="${id}"]`).click();
+        };
+        await press('mini-player-pause');
         await expect
             .poll(async () => (await snapshot())?.status)
             .toBe('paused');
-        await windowControls
-            .locator('[data-test-id="mini-player-pause"]')
-            .click();
+        await press('mini-player-pause');
         await expect
             .poll(async () => (await snapshot())?.status)
             .toBe('playing');
-        await windowControls
-            .locator('[data-test-id="mini-player-mute"]')
-            .click();
+        await press('mini-player-mute');
         await expect.poll(async () => (await snapshot())?.volume).toBe(0);
-        await windowControls
-            .locator('[data-test-id="mini-player-mute"]')
-            .click();
+        await press('mini-player-mute');
         await expect
             .poll(async () => (await snapshot())?.volume ?? 0)
             .toBeGreaterThan(0);
