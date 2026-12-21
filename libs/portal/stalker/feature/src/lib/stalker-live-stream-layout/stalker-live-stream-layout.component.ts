@@ -1,3 +1,4 @@
+import { StandbyPanelComponent } from '@iptvnator/ui/state';
 import { personalScopeGeneration } from '@iptvnator/services/profiles';
 import { stalkerFavoriteReference } from '@iptvnator/shared/interfaces/favorites-sync';
 import {
@@ -173,6 +174,7 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         NgTemplateOutlet,
         ChannelListHiddenStateComponent,
         PortalEmptyStateComponent,
+        StandbyPanelComponent,
         ResizableDirective,
         StalkerItvAllItemsComponent,
         TranslatePipe,

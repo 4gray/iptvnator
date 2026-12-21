@@ -3,7 +3,14 @@
  * square with the figure standing on its bottom edge; `waves` and `plug`
  * are points on it, in those units.
  */
-export type StandbyMascot = 'welcome' | 'sources';
+export type StandbyMascot = 'welcome' | 'sources' | 'favorites' | 'history';
+
+/**
+ * A small scene drawn above the mascot where the pane is tall enough:
+ * `hearts` is a card whose heart lights up, `tape` a running time scale
+ * with cards filling their progress bars.
+ */
+type StandbyMotif = 'hearts' | 'tape';
 
 /** The side of the square the drawings were made on. */
 export const STANDBY_ART_UNITS = 1254;
@@ -24,6 +31,7 @@ export interface StandbyArt {
     readonly waves: readonly StandbyWave[];
     /** Where signal wires from the page's cards arrive; none without it. */
     readonly plug: { readonly x: number; readonly y: number } | null;
+    readonly motif: StandbyMotif | null;
 }
 
 export const STANDBY_ART: Readonly<Record<StandbyMascot, StandbyArt>> = {
@@ -34,12 +42,44 @@ export const STANDBY_ART: Readonly<Record<StandbyMascot, StandbyArt>> = {
             { x: 220, y: 185, reach: 1010, rings: 3, period: 10 },
         ],
         plug: null,
+        motif: null,
     },
     sources: {
         src: 'assets/images/mascot/sources.webp',
         waves: [{ x: 242, y: 215, reach: 720, rings: 3, period: 10 }],
         plug: { x: 242, y: 215 },
+        motif: null,
     },
+    favorites: {
+        src: 'assets/images/mascot/favorites.webp',
+        waves: [
+            { x: 743, y: 95, reach: 1120, rings: 3, period: 12 },
+            { x: 298, y: 205, reach: 640, rings: 2, period: 9 },
+        ],
+        plug: null,
+        motif: 'hearts',
+    },
+    history: {
+        src: 'assets/images/mascot/history.webp',
+        waves: [
+            { x: 780, y: 90, reach: 1120, rings: 3, period: 12 },
+            { x: 317, y: 163, reach: 640, rings: 2, period: 9 },
+        ],
+        plug: null,
+        motif: 'tape',
+    },
+};
+
+/**
+ * The peeking mascot of the compact standby panel: it looks over the bottom
+ * edge, which crosses the drawing at `edge` (its hands), in the same units.
+ */
+export const STANDBY_PEEK_ART = {
+    src: 'assets/images/mascot/player.webp',
+    edge: 1087,
+    waves: [{ x: 879, y: 130, reach: 1100, rings: 3, period: 12 }],
+} as const satisfies Pick<StandbyArt, 'src' | 'waves'> & {
+    readonly edge: number;
 };
 
 export interface StandbyRing {
@@ -53,7 +93,7 @@ export interface StandbyRing {
     readonly rest: number;
 }
 
-export function standbyRings(art: StandbyArt): StandbyRing[] {
+export function standbyRings(art: Pick<StandbyArt, 'waves'>): StandbyRing[] {
     const rings: StandbyRing[] = [];
     for (const wave of art.waves) {
         for (let index = 0; index < wave.rings; index++) {

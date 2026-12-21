@@ -22,6 +22,70 @@
     />
 </div>
 
+@if (art().motif; as motif) {
+    <div class="standby__stage" aria-hidden="true">
+        @if (motif === 'tape') {
+            <div class="standby__tape">
+                <span class="standby__tape-scale"></span>
+            </div>
+            <span class="standby__playhead"></span>
+        }
+        <div class="standby__fan" [class.standby__fan--tape]="motif === 'tape'">
+            <span class="standby__card standby__card--left">
+                @if (motif === 'tape') {
+                    <span class="standby__progress standby__progress--late"
+                        ><i></i
+                    ></span>
+                }
+            </span>
+            <span class="standby__card standby__card--right">
+                @if (motif === 'tape') {
+                    <span class="standby__progress standby__progress--later"
+                        ><i></i
+                    ></span>
+                }
+            </span>
+            <span class="standby__card standby__card--front">
+                @if (motif === 'hearts') {
+                    <span class="standby__card-fill"></span>
+                    <span class="standby__card-lines"><i></i><i></i></span>
+                    @for (spark of sparks; track spark) {
+                        <svg
+                            class="standby__spark"
+                            [class]="'standby__spark--' + spark"
+                            viewBox="0 0 24 24"
+                            focusable="false"
+                        >
+                            <path [attr.d]="heartPath" />
+                        </svg>
+                    }
+                    <span class="standby__heart">
+                        <svg viewBox="0 0 24 24" focusable="false">
+                            <path
+                                class="standby__heart-line"
+                                [attr.d]="heartPath"
+                            />
+                            <path
+                                class="standby__heart-fill"
+                                [attr.d]="heartPath"
+                            />
+                        </svg>
+                    </span>
+                } @else {
+                    <svg
+                        class="standby__card-play"
+                        viewBox="0 0 24 24"
+                        focusable="false"
+                    >
+                        <path d="M8 5.5v13l10.5-6.5z" />
+                    </svg>
+                    <span class="standby__progress"><i></i></span>
+                }
+            </span>
+        </div>
+    </div>
+}
+
 <svg class="standby__wires" aria-hidden="true" focusable="false">
     @for (wire of wires(); track $index) {
         <path
@@ -45,6 +109,38 @@
         }
         @if (description(); as description) {
             <p class="standby__description">{{ description }}</p>
+        }
+        @if (actionLabel() || secondaryLabel()) {
+            <div class="standby__actions">
+                @if (actionLabel(); as label) {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="standby__button standby__button--accent"
+                        data-standby-action="action"
+                        (click)="action.emit()"
+                    >
+                        @if (actionIcon(); as icon) {
+                            <mat-icon aria-hidden="true">{{ icon }}</mat-icon>
+                        }
+                        {{ label }}
+                    </button>
+                }
+                @if (secondaryLabel(); as label) {
+                    <button
+                        mat-flat-button
+                        type="button"
+                        class="standby__button"
+                        data-standby-action="secondary"
+                        (click)="secondaryAction.emit()"
+                    >
+                        @if (secondaryIcon(); as icon) {
+                            <mat-icon aria-hidden="true">{{ icon }}</mat-icon>
+                        }
+                        {{ label }}
+                    </button>
+                }
+            </div>
         }
         <ng-content />
     </section>

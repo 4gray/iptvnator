@@ -421,6 +421,9 @@ describe('StalkerLiveStreamLayoutComponent fullscreen panel search', () => {
         expect(
             fixture.nativeElement.querySelectorAll('app-portal-empty-state')
         ).toHaveLength(1);
+        expect(
+            fixture.nativeElement.querySelector('app-standby-panel')
+        ).toBeNull();
 
         const navigate = jest.fn();
         (component as unknown as { router: unknown }).router = { navigate };

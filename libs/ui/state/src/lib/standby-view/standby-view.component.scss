@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+@use '../../../../styles/app-controls' as controls;
 @use '../../../../styles/breakpoints' as bp;
 
 // Standby Screen (UI guidelines): a page with nothing added yet, drawn as a
@@ -215,6 +217,420 @@
     text-wrap: pretty;
 }
 
+// The motif scene (Favorites, History): a few blank cards above the mascot.
+// The stage is its own size container, so the cards can shrink to the room
+// left over the mascot and leave a short pane alone.
+.standby__stage {
+    position: absolute;
+    inset: 0;
+    display: none;
+    container: standby-stage / size;
+    pointer-events: none;
+}
+
+.standby__fan,
+.standby__playhead {
+    // The mascot's size, as the host's container query sets it.
+    --standby-stage-mascot: min(520px, 40cqw, 62vh);
+}
+
+.standby__fan {
+    --standby-fan-ratio: 0.76;
+
+    position: absolute;
+    right: calc(var(--app-space-5) + 0.04 * var(--standby-stage-mascot));
+    bottom: calc(0.96 * var(--standby-stage-mascot));
+    width: min(
+        0.62 * var(--standby-stage-mascot),
+        (100cqh - 0.96 * var(--standby-stage-mascot) - var(--app-space-6)) /
+            var(--standby-fan-ratio)
+    );
+    aspect-ratio: 1 / var(--standby-fan-ratio);
+
+    &--tape {
+        --standby-fan-ratio: 0.6;
+    }
+}
+
+.standby__card {
+    position: absolute;
+    overflow: hidden;
+    // The card's own width sizes what sits on it (heart, bars, lines).
+    container-type: inline-size;
+    border-radius: var(--app-radius-lg);
+    background: color-mix(in srgb, var(--app-heading-color) 11%, transparent);
+
+    &--left {
+        left: 0;
+        top: 17%;
+        width: 44%;
+        height: 82%;
+        opacity: 0.8;
+        transform: rotate(-9deg);
+    }
+
+    &--right {
+        left: 56%;
+        top: 14%;
+        width: 44%;
+        height: 82%;
+        opacity: 0.8;
+        transform: rotate(8deg);
+    }
+
+    &--front {
+        left: 26%;
+        top: 0;
+        width: 48%;
+        height: 92%;
+        overflow: visible;
+        background: var(--app-widget-bg);
+        box-shadow: var(--app-widget-shadow);
+        transform: rotate(-2deg);
+    }
+}
+
+.standby__fan--tape .standby__card {
+    &--left {
+        left: 0;
+        top: 0;
+        width: 62%;
+        height: 55%;
+        transform: rotate(-7deg);
+    }
+
+    &--right {
+        left: 38%;
+        top: 45%;
+        width: 62%;
+        height: 55%;
+        transform: rotate(6deg);
+    }
+
+    &--front {
+        left: 12%;
+        top: 18%;
+        width: 68%;
+        height: 60%;
+        overflow: hidden;
+        transform: rotate(-1.5deg);
+    }
+}
+
+// Hearts: once every seven seconds the heart pops, fills and lights the card.
+.standby__card-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--standby-accent) 34%, var(--app-widget-bg)),
+        var(--app-widget-bg) 75%
+    );
+    opacity: 0;
+    animation: standby-fill 7s infinite;
+}
+
+.standby__card-lines {
+    position: absolute;
+    right: 9cqw;
+    bottom: 9cqw;
+    left: 9cqw;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 14cqw;
+
+    i {
+        height: 5cqw;
+        border-radius: var(--app-radius-xs);
+        background: color-mix(
+            in srgb,
+            var(--app-heading-color) 14%,
+            transparent
+        );
+    }
+
+    i + i {
+        width: 60%;
+    }
+}
+
+.standby__heart {
+    position: absolute;
+    top: 7cqw;
+    right: 7cqw;
+    display: grid;
+    place-items: center;
+    width: 24cqw;
+    height: 24cqw;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--app-heading-color) 12%, transparent);
+    animation: standby-heart-pop 7s infinite;
+
+    svg {
+        grid-area: 1 / 1;
+        width: 58%;
+        height: 58%;
+    }
+}
+
+.standby__heart-line {
+    fill: none;
+    stroke: var(--app-heading-color);
+    stroke-width: 2;
+}
+
+.standby__heart-fill {
+    fill: var(--standby-accent);
+    opacity: 0;
+    animation: standby-fill 7s infinite;
+}
+
+.standby__spark {
+    position: absolute;
+    top: 9cqw;
+    right: 12cqw;
+    width: 11cqw;
+    height: 11cqw;
+    fill: var(--standby-accent);
+    opacity: 0;
+    animation: standby-spark 7s infinite;
+
+    &--b {
+        right: 22cqw;
+        width: 8cqw;
+        height: 8cqw;
+        animation-delay: 0.25s;
+    }
+
+    &--c {
+        right: 4cqw;
+        width: 7cqw;
+        height: 7cqw;
+        animation-delay: 0.45s;
+    }
+}
+
+@keyframes standby-fill {
+    0%,
+    26% {
+        opacity: 0;
+        animation-timing-function: steps(12);
+    }
+
+    34%,
+    86% {
+        opacity: 1;
+        animation-timing-function: steps(12);
+    }
+
+    96%,
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes standby-heart-pop {
+    0%,
+    22% {
+        transform: scale(1);
+        animation-timing-function: steps(8);
+    }
+
+    27% {
+        transform: scale(0.8);
+        animation-timing-function: steps(8);
+    }
+
+    33% {
+        transform: scale(1.28);
+        animation-timing-function: steps(8);
+    }
+
+    40%,
+    100% {
+        transform: scale(1);
+    }
+}
+
+@keyframes standby-spark {
+    0%,
+    32% {
+        transform: translateY(0);
+        opacity: 0;
+        animation-timing-function: steps(6);
+    }
+
+    36% {
+        opacity: 0.9;
+        animation-timing-function: steps(40);
+    }
+
+    62%,
+    100% {
+        transform: translateY(-110cqw) rotate(14deg);
+        opacity: 0;
+    }
+}
+
+// Tape: a time scale runs under a fixed playhead while the cards fill their
+// progress bars, the way "continue watching" will look.
+.standby__tape {
+    position: absolute;
+    top: var(--app-space-8);
+    right: 0;
+    left: 0;
+    height: 44px;
+    overflow: hidden;
+    mask-image: linear-gradient(
+        90deg,
+        transparent,
+        #000 35%,
+        #000 92%,
+        transparent
+    );
+}
+
+.standby__tape-scale {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(100% + 120px);
+    background-image:
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--standby-accent) 38%, transparent) 1.5px,
+            transparent 1.5px
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--standby-accent) 20%, transparent) 1px,
+            transparent 1px
+        );
+    background-position:
+        0 0,
+        0 100%;
+    background-repeat: repeat-x;
+    background-size:
+        120px 100%,
+        12px 40%;
+    animation: standby-tape 9s steps(216) infinite;
+}
+
+@keyframes standby-tape {
+    to {
+        transform: translateX(-120px);
+    }
+}
+
+.standby__playhead {
+    position: absolute;
+    top: calc(var(--app-space-8) - 22px);
+    right: calc(var(--app-space-5) + 0.62 * var(--standby-stage-mascot));
+    width: 2px;
+    height: 88px;
+    background: var(--standby-accent);
+    filter: drop-shadow(0 0 6px var(--standby-accent));
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: -6px;
+        left: -5px;
+        border: 6px solid transparent;
+        border-top-color: var(--standby-accent);
+    }
+}
+
+.standby__card-play {
+    position: absolute;
+    inset: 0 0 12cqw;
+    width: 16cqw;
+    height: 16cqw;
+    margin: auto;
+    fill: color-mix(in srgb, var(--app-heading-color) 55%, transparent);
+}
+
+.standby__progress {
+    position: absolute;
+    right: 6cqw;
+    bottom: 7cqw;
+    left: 6cqw;
+    height: 2.4cqw;
+    overflow: hidden;
+    border-radius: var(--app-radius-full);
+    background: color-mix(in srgb, var(--app-heading-color) 14%, transparent);
+
+    i {
+        position: absolute;
+        inset: 0;
+        background: var(--standby-accent);
+        transform: scaleX(0.02);
+        transform-origin: 0 50%;
+        animation: standby-progress 8s infinite;
+    }
+
+    &--late i {
+        animation-delay: -3s;
+    }
+
+    &--later i {
+        animation-delay: -5.5s;
+    }
+}
+
+@keyframes standby-progress {
+    0%,
+    6% {
+        transform: scaleX(0.02);
+        animation-timing-function: steps(96);
+    }
+
+    78%,
+    92% {
+        transform: scaleX(0.72);
+        animation-timing-function: steps(12);
+    }
+
+    100% {
+        transform: scaleX(0.02);
+    }
+}
+
+@container standby-stage (max-height: 559px) {
+    .standby__fan,
+    .standby__tape,
+    .standby__playhead {
+        display: none;
+    }
+}
+
+.standby__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-3);
+    margin-top: var(--app-space-6);
+}
+
+.standby__button {
+    @include controls.secondary-button;
+
+    &--accent {
+        $fill: color-mix(
+            in srgb,
+            var(--app-selection-color) 80%,
+            var(--app-heading-color)
+        );
+        @include controls.accent-button(md);
+        @include mat.button-overrides(
+            (
+                filled-container-color: $fill,
+                filled-disabled-container-color: $fill,
+            )
+        );
+    }
+}
+
 // A pane with room beside the copy shows the mascot, never taller than a
 // short window lets it stand. A container cannot style itself, so the size
 // is set on the two children that read it.
@@ -225,7 +641,8 @@
     }
 
     .standby__mascot,
-    .standby__wires {
+    .standby__wires,
+    .standby__stage {
         display: block;
     }
 }
@@ -237,7 +654,8 @@
     }
 
     .standby__mascot,
-    .standby__wires {
+    .standby__wires,
+    .standby__stage {
         display: none;
     }
 }
@@ -255,7 +673,8 @@
 :host(.app-standby-view--paused) {
     .standby__ring,
     .standby__wire,
-    .standby__lamp {
+    .standby__lamp,
+    .standby__stage * {
         animation-play-state: paused;
     }
 }
@@ -268,7 +687,18 @@
     }
 
     .standby__wire,
-    .standby__lamp {
+    .standby__lamp,
+    .standby__stage * {
         animation: none;
+    }
+
+    // Still frame: the heart is on, the bars stand half full.
+    .standby__card-fill,
+    .standby__heart-fill {
+        opacity: 1;
+    }
+
+    .standby__progress i {
+        transform: scaleX(0.45);
     }
 }
