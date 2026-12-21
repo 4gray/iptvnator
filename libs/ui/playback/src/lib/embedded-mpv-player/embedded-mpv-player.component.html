@@ -305,7 +305,7 @@
                          dock omits it on live too. -->
                     @if (!isLivePlayback()) {
                         <input
-                            class="embedded-mpv-player__slider"
+                            class="embedded-mpv-player__slider embedded-mpv-player__seek"
                             [style.--slider-progress.%]="
                                 canSeek()
                                     ? (timelineValue() /
