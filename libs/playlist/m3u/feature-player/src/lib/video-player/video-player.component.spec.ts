@@ -3,6 +3,7 @@ import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
+import { LiveEpgPanelComponent } from '@iptvnator/ui/epg';
 import { Store } from '@ngrx/store';
 import { StorageMap } from '@ngx-pwa/local-storage';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -67,7 +68,8 @@ import {
     StubEpgGuideComponent,
     StubEpgGuideNowPlayingComponent,
     StubEpgTimelineComponent,
-    StubPortalEmptyStateComponent,
+    EPG_PANEL_STUB,
+    StubStandbyPanelComponent,
     StubResizableDirective,
     StubSidebarComponent,
     StubWebPlayerViewComponent,
@@ -228,8 +230,9 @@ describe('VideoPlayerComponent', () => {
                         StubChannelListLoadingStateComponent,
                         StubEpgGuideComponent,
                         StubEpgGuideNowPlayingComponent,
+                        LiveEpgPanelComponent,
                         StubEpgTimelineComponent,
-                        StubPortalEmptyStateComponent,
+                        StubStandbyPanelComponent,
                         StubResizableDirective,
                         StubSidebarComponent,
                         StubWebPlayerViewComponent,
@@ -240,6 +243,7 @@ describe('VideoPlayerComponent', () => {
                     ],
                 },
             })
+            .overrideComponent(...EPG_PANEL_STUB)
             .compileComponents();
 
         fixture = TestBed.createComponent(VideoPlayerComponent);
@@ -1038,7 +1042,7 @@ describe('VideoPlayerComponent', () => {
 
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(
             fixture.nativeElement
                 .querySelector('.epg')
@@ -1064,7 +1068,7 @@ describe('VideoPlayerComponent', () => {
         timeline.componentInstance.collapsedChange.emit(true);
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(true);
+        expect(component.epgPanel.isCollapsed()).toBe(true);
         expect(timeline.componentInstance.collapsed()).toBe(true);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'collapsed'
@@ -1073,7 +1077,7 @@ describe('VideoPlayerComponent', () => {
         timeline.componentInstance.collapsedChange.emit(false);
         fixture.detectChanges();
 
-        expect(component.isLiveEpgPanelCollapsed()).toBe(false);
+        expect(component.epgPanel.isCollapsed()).toBe(false);
         expect(timeline.componentInstance.collapsed()).toBe(false);
         expect(localStorage.getItem(LIVE_EPG_PANEL_STATE_STORAGE_KEY)).toBe(
             'expanded'
@@ -1252,12 +1256,12 @@ describe('VideoPlayerComponent', () => {
         fixture.detectChanges();
 
         const emptyState = fixture.nativeElement.querySelector(
-            'app-portal-empty-state'
+            'app-standby-panel'
         ) as HTMLElement | null;
 
         expect(emptyState).not.toBeNull();
         expect(emptyState?.textContent).toContain(
-            'CHANNELS.SELECT_CHANNEL_PLAYBACK'
+            'CHANNELS.SELECT_CHANNEL_TITLE'
         );
     });
 

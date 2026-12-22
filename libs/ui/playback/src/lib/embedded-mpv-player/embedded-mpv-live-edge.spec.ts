@@ -113,7 +113,7 @@ describe('EmbeddedMpvLiveEdge', () => {
     it('seeks by the computed delta and ignores repeats until settled', () => {
         let now = 1_000;
         const session = signal<EmbeddedMpvSession | null>(liveSession());
-        const seekBy = jest.fn().mockResolvedValue(true);
+        const seekBy = vi.fn().mockResolvedValue(true);
         const liveEdge = new EmbeddedMpvLiveEdge(session, seekBy, () => now);
 
         expect(liveEdge.jump()).toBe(true);
@@ -138,7 +138,7 @@ describe('EmbeddedMpvLiveEdge', () => {
         const session = signal<EmbeddedMpvSession | null>(
             liveSession({ stats: { container: 'hls' } })
         );
-        const seekBy = jest.fn().mockResolvedValue(true);
+        const seekBy = vi.fn().mockResolvedValue(true);
         const liveEdge = new EmbeddedMpvLiveEdge(session, seekBy, () => 1_000);
 
         expect(liveEdge.supported()).toBe(false);

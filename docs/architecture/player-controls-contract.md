@@ -748,26 +748,32 @@ the settings button's violet dot marks a non-default fit. Aspect-ratio
 correction remains a separate group. Fit is a capability, state and command
 on `PlayerController`; the shared controls never discover or style engine DOM.
 
+`PlayerVideoFitStore` keeps one device preference for the main player across
+channels, VOD, engine changes and restarts. Only an explicit selection writes
+`crop` or `stretch` to the `playerVideoFit` localStorage key. Fit removes it.
+Missing or invalid values leave the engine at its original fit. If storage
+is unavailable the choice lasts for the current app session. Multiview slots
+2–4 start at Fit and keep independent choices until their players are destroyed.
+
 Web adapters apply `object-fit: cover` for Crop and `fill` for Stretch at
 100% viewport width/height. Fit restores the previous inline properties and
 priorities. Element replacement rebinds the adapter; standard PiP temporarily
-restores Fit. A fullscreen-owner WeakMap remembers explicit choices across
-engine remounts in the session. No default choice is written on mount.
+restores Fit without changing the preference and reapplies the choice on exit.
 Vendor-control opt-out retains a floating fit menu because it has no shared
 settings panel. ArtPlayer binds that menu to its engine-owned root, which stays
 attached to the video when vendor web fullscreen reparents it into the body.
 Floating controls stay in the current video's parent so both ArtPlayer and
 Video.js include them in vendor fullscreen. ArtPlayer places the control above
 vendor layers and uses the app overlay scale for web fullscreen, keeping the
-Material menu clickable. The Angular shell remains the remembered fit owner
-across engine replacement. Native HTML5 browser fullscreen exposes only browser
+Material menu clickable. Native HTML5 browser fullscreen exposes only browser
 controls; select image fit before entering, or use unified controls to change
 it within fullscreen.
 Native-view MPV retains compositor-safe in-dock chips.
 
 MPV captures `keepaspect` and `panscan` before the first explicit override,
-then restores those values for Fit. Merely mounting controls sends no fit
-command and preserves configured extra options. Linux waits for the real
+then restores those values for Fit. Each supported session replays a saved
+override. With no override, mounting controls sends no fit command and keeps
+configured extra options. Linux waits for the real
 session's IPC readiness and captures a fresh baseline for a new MPV process.
 The frame-copy helper renders Crop/Stretch at the full viewport size so the
 native crop/stretch affects actual frame geometry; Fit restores aspect-fit
@@ -1455,6 +1461,21 @@ contract. It uses DOM/media events and accepts optional engine-specific track
 accessors through `WebVideoControlsOptions`, so the adapter itself stays usable
 in the PWA and does not import a concrete web engine.
 
+An engine can own the timeline through `getTimeline()` (position, duration,
+`seekTo`); while it returns one, the adapter reads position and duration from
+it, seeks only through it, and treats the stream as seekable without an
+element seekable range. Video.js, HTML5 and ArtPlayer (shared controls only,
+through `WebVideoSourceControlsBridge`'s `timeline`) use this for MPEG-TS
+catch-up archives that carry `ArchiveSeekSource` (`archiveSeek` on the
+playback, an input of the HTML5 and ArtPlayer components): mpegts.js buffers
+only about three minutes ahead and can't seek raw TS past its buffer, so
+`MpegTsArchiveTimeline` spans the whole programme, seeks inside the buffer on
+the element, and otherwise reopens the archive from the provider's closest
+earlier start (Xtream: whole minutes) and skips the rest once it is buffered.
+Its `resumeAt` applies the player's resume point on the archive clock once per
+opened stream, not again after a seek reopen, and players report time updates
+on that clock while the timeline is active.
+
 ### Caption preference in both modes
 
 The `Settings.showCaptions` preference is **not** part of the rollout gate. It
@@ -1947,6 +1968,11 @@ the compositor-safe fixed controls dock below the viewport. Modal overlays hide
 the native surface with `HIDDEN_BOUNDS`; control menus render as horizontal
 panels inside the fixed-height dock strip, so they stay interactive without
 any bounds change.
+
+On live playback the dock renders no seek bar, matching the shared dock: the
+timeline cell holds the elapsed time, the LIVE badge and the recording status.
+A disabled bar beside the mute button reads as the volume slider, which stays
+collapsed until hover.
 
 The transparent BrowserWindow / `NSWindowBelow` tunnel-and-backdrop approach is
 not the shipped architecture. The shared-controls integration does not add

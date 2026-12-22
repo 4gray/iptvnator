@@ -1,14 +1,15 @@
+import type { Mock } from 'vitest';
 import { PlaybackProgressConfirmation } from './playback-progress-confirmation';
 
 describe('PlaybackProgressConfirmation', () => {
-    let onConfirmed: jest.Mock;
+    let onConfirmed: Mock;
     let confirmation: PlaybackProgressConfirmation;
 
     const play = (...positions: number[]) =>
         positions.forEach((position) => confirmation.record(position));
 
     beforeEach(() => {
-        onConfirmed = jest.fn();
+        onConfirmed = vi.fn();
         confirmation = new PlaybackProgressConfirmation(onConfirmed);
     });
 

@@ -1,0 +1,194 @@
+# Mini player
+
+The mini player is a lab (Settings → Labs → Mini player, off by default,
+see [labs.md](labs.md)). With it on, leaving a page whose player is playing
+collapses the player into a small floating window that stays over the rest
+of the app. The window leads back to the page, where watching continues.
+
+## How it works: stream hand-over
+
+Every page player is an `app-web-player-view` that lives and dies with its
+page. The mini player does not move it. The page player hands its stream
+over, and the workspace shell opens the same stream again:
+
+1. `createMiniPlayerSource()` (`mini-player-source.ts`) runs inside every
+   `app-web-player-view` (`WebPlayerPlaybackEvents`). While the view has a
+   stream it tells `MiniPlayerService` so (`pageStreamOpened` /
+   `pageStreamClosed`). It keeps the last position and the time of the last
+   _playing_ report.
+2. When the view is destroyed and a playing report is younger than four
+   seconds, it offers `{ playback, isLive, position, player }`. `player` is
+   the engine the page played it with (HTML5 for an M3U DASH channel while
+   Video.js is saved, or a recovery's choice); the window mounts the same
+   one, and with the volume the page player stored.
+3. `MiniPlayerService` (root, `mini-player.service.ts`) takes the offer only
+   while a router navigation is in flight and the lab is on. On
+   `NavigationEnd` to a different page it publishes `session()`, unless a
+   page player has a stream by then.
+4. The shell (`workspace-shell.component.html`) renders `<app-mini-player>`
+   in a `@defer` block while `session()` is set. The window mounts its own
+   `app-web-player-view` with the handed-over `ResolvedPortalPlayback`; a
+   movie or an episode starts at the handed-over second, a channel at the
+   live edge. Expect a gap of a second or two while the stream opens again.
+5. As soon as any page player gets a stream, the service closes the window:
+   one stream plays at a time, which also keeps single-connection providers
+   working.
+
+The window's player is marked with the `MINI_PLAYER_HOST` token, so it never
+offers itself.
+
+## Embedded MPV: the running session moves
+
+With the frame-copy engine nothing is opened again. A session lives in the
+main process and its picture is attached to a canvas by id, so a player can
+give it up without ending it. `EmbeddedMpvSessionHandover`
+(`embedded-mpv-player/embedded-mpv-session-handover.ts`, root) is the
+registry; `EmbeddedMpvSessionController.startSession` is its only user:
+
+- Page to window. `MiniPlayerService` calls `expectTakeover(true)` on
+  `NavigationStart`. A page controller torn down meanwhile detaches its frame
+  view and, when its session is playing and not recording, parks it instead
+  of disposing it. The window's controller starts the same `streamUrl`,
+  `claim`s the parked session, attaches its own canvas and syncs bounds:
+  no `createEmbeddedMpvSession`, no `loadEmbeddedMpvPlayback`.
+- Window to page. The window's controller registers its session with
+  `hold`. When a page player opens the stream the window plays
+  (`pageStreamOpened(streamUrl)`), the service calls `keepHeldFor`, so the
+  window's teardown parks the session for the page. A page controller that
+  starts before the window is gone takes it directly: `claim` makes the
+  window let go (`letGo`) first.
+- Nobody comes. A parked session ends after `EMBEDDED_MPV_PARK_MS`, at once
+  when the hand-over is declined (`settle` without a window, a profile
+  switch, the parental lock), and when another stream is claimed or started
+  by a frame-copy controller. Closing the window ends its session
+  immediately: only `keepHeldFor` keeps it.
+
+The session is matched by `streamUrl` alone. A page that resolves a fresh
+URL on return (expiring links) does not match and opens the stream as
+before. The adopting player ignores `startTime`: the session is already at
+the right second. Other engines and native-view MPV use the hand-over
+described above.
+
+## What is not handed over
+
+- A paused, stalled, failed or finished player, and one the user closed.
+- External players (MPV, VLC): they have their own dock in the shell footer.
+- The native-view Embedded MPV engine. It draws in a platform window under
+  the page and cannot follow a floating element; only the frame-copy engine
+  floats (`MiniPlayerService.canFloat`).
+- A navigation that stays on the same page (query or fragment change).
+
+A page must not close its player before it navigates away, or there is
+nothing left to hand over: the Back of the Xtream movie and series pages
+keeps the player while the lab is on (`closeBeforeLeaving`) and lets the
+route change remove it.
+
+- Leaving the workspace shell (the window belongs to the shell).
+
+A profile switch (`iptvnator-profile-switched`), the parental lock coming
+back on (`ParentalLockService.active`) and turning the lab off end the
+session and drop any pending hand-over or resume; it is not restored
+when the lab is turned on again. Nothing is restored after a reload.
+
+## The window
+
+`mini-player.component.*`. It reuses the floating window of multiview
+(`libs/ui/playback/src/lib/floating-window`): `FloatingWindowPosition` for
+the geometry, `appFloatingWindowMove` / `appFloatingWindowResize` for the
+pointer and the keyboard, and the `chrome` / `handle` / `resize-corner`
+mixins. Position and width are kept in `localStorage`
+(`mini-player:placement`) as a relative point, so the window stays in its
+corner when the app window is resized.
+
+The inner player is `inert` and takes no pointer events, and the engines'
+own controls are hidden. The window has its own controls, shown on hover and
+focus: back to the page, close, pause and mute. Pause and mute act on the
+`<video>` element of a web engine, or on the running Embedded MPV session
+whose id the frame canvas carries (`setEmbeddedMpvPaused`,
+`setEmbeddedMpvVolume`). A mute in the window is not stored: the page it
+returns to plays at its own level again. A click on the picture
+or Enter on the focused window goes back to the page. A movie or an episode
+shows a progress line, and its position is saved with the same writer the
+inline player uses (`createInlinePlaybackPositionWriter`), so "Continue
+watching" stays correct.
+
+## Going back
+
+`miniPlayerReturnTarget()` (`mini-player-return.ts`) decides where "back"
+leads:
+
+| Stream                         | Target                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| Xtream channel                 | `buildXtreamNavigationTarget` (auto-open state: the channel plays in its category)      |
+| Stalker channel                | `buildStalkerLiveNavigationTarget`                                                      |
+| M3U entry (channel or movie)   | `/workspace/playlists/:id/all` with `openM3uChannelUrl`                                 |
+| Portal movie or episode        | The left URL with that page's own history state; the page starts the title again itself |
+| Anything else (e.g. favorites) | The left URL                                                                            |
+
+The window keeps playing until the page's player has a stream, so a page
+that cannot start the title leaves the user with the mini player rather than
+with nothing.
+
+A detail page starts its title through `resumeFromMiniPlayer(ready, start)`:
+when the user arrives from the window and `ready()` is true (title and
+stored position loaded), `start(playing)` runs once with the stream the
+window plays. The page uses its own play action, and the window flushes its
+position before navigating, so the page resumes from the second the window
+reached. Wired today: Xtream movie (`VodDetailsPlaybackService`, its primary
+Play / Continue) and Xtream series (`resumeEpisodeFromMiniPlayer`: the very
+episode the window plays, the series' Continue only as a fallback). Stalker
+is wired too, see below.
+
+A Stalker detail has no URL of its own: the item lives in the store and the
+catalog drops it when its page is left. `StalkerCatalogDetailComponent`
+therefore offers the item as extra return state
+(`returnStateForMiniPlayer`, read by the service on `NavigationStart`), under
+`openStalkerItem`, the key every other hand-over into the catalog uses, so
+`createStalkerCatalogHandoff` opens the item again on arrival. Favorites and
+Recently viewed keep their open detail in their own history state already.
+The movie then starts through `resumeStalkerVodFromMiniPlayer` (catalog and
+collection detail), an episode through the series view's one-shot resume
+target (`injectStalkerSeriesResumeTarget`): the episode the window plays
+takes the path of the dashboard's "Resume episode", including the lazy
+season it may live in.
+
+Closing a Stalker detail with its Back while it stays on the same route (the
+list of the same category) is not a navigation, so nothing is handed over.
+
+An M3U movie keeps no position of its own. For it the service remembers the
+second the window reached when the user goes back
+(`MiniPlayerService.returnPosition(streamUrl)`), and the M3U page puts it
+into its playback as `startTime`. It is plain data, kept until the user
+leaves that page.
+
+An MPV or VLC session started from any page (`PORTAL_EXTERNAL_PLAYBACK`)
+closes the window too, like a page player's stream does.
+
+## Bundle
+
+`@iptvnator/ui/playback/mini-player` exports the service and
+`resumeFromMiniPlayer` only; the shell and the detail pages import it
+eagerly. The window and its player come from
+`@iptvnator/ui/playback/mini-player-window` and load on first use.
+
+## Tests
+
+- `mini-player.service.spec.ts`, `mini-player-source.spec.ts`,
+  `mini-player-return.spec.ts`, `mini-player-placement.spec.ts`.
+- `apps/web-e2e/src/mini-player.e2e.ts`: episode, movie, channel and M3U
+  entry through hand-over and back; the header Back from a playing movie;
+  close; paused player; lab off.
+- `apps/web-e2e/src/mini-player-stalker.e2e.ts`: Stalker episode and movie
+  from the catalog, and an episode from Favorites, through hand-over and
+  back.
+- `embedded-mpv-session-handover.spec.ts`,
+  `embedded-mpv-session-controller.handover.spec.ts`: park, claim, hold.
+- `apps/electron-backend-e2e/src/mini-player-mpv.e2e.ts`: one frame-copy
+  session and one helper process through page, window (with pause and mute),
+  page and close. It
+  needs the real frame-copy runtime and skips without it.
+
+## Planned
+
+A shortcut and a command, next episode in the window, the phone layout, native-view MPV, radio, and options (channels only, titles
+only, reset position).

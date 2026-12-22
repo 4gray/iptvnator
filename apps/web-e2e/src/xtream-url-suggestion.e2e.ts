@@ -140,7 +140,9 @@ test('@web @m3u @xtream optional settings and server details are disclosed only 
     await page.goto('/');
     await page.locator('[data-test-id="header-add-source"]').click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.locator('.app-dialog__subtitle')).toHaveCount(0);
+    // Every dialog carries a subtitle; waiting for it also makes sure the
+    // dialog is open before the "not visible" checks below can pass.
+    await expect(dialog.locator('.app-dialog__subtitle')).toBeVisible();
     const userAgent = dialog.locator(
         'app-url-upload [formcontrolname="userAgent"]'
     );

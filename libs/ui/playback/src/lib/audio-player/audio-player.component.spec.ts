@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
@@ -7,21 +8,21 @@ import { AudioPlayerComponent } from './audio-player.component';
 describe('AudioPlayerComponent', () => {
     let fixture: ComponentFixture<AudioPlayerComponent>;
     let component: AudioPlayerComponent;
-    let store: { dispatch: jest.Mock };
-    let playSpy: jest.SpyInstance;
-    let pauseSpy: jest.SpyInstance;
-    let loadSpy: jest.SpyInstance;
+    let store: { dispatch: Mock };
+    let playSpy: MockInstance;
+    let pauseSpy: MockInstance;
+    let loadSpy: MockInstance;
 
     beforeEach(async () => {
         localStorage.clear();
-        store = { dispatch: jest.fn() };
-        playSpy = jest
+        store = { dispatch: vi.fn() };
+        playSpy = vi
             .spyOn(HTMLMediaElement.prototype, 'play')
             .mockResolvedValue(undefined);
-        pauseSpy = jest
+        pauseSpy = vi
             .spyOn(HTMLMediaElement.prototype, 'pause')
             .mockImplementation(() => undefined);
-        loadSpy = jest
+        loadSpy = vi
             .spyOn(HTMLMediaElement.prototype, 'load')
             .mockImplementation(() => undefined);
 
@@ -34,7 +35,7 @@ describe('AudioPlayerComponent', () => {
     afterEach(() => {
         fixture?.destroy();
         localStorage.clear();
-        jest.restoreAllMocks();
+        vi.restoreAllMocks();
     });
 
     function createComponent(url = 'https://example.com/radio.mp3') {
@@ -144,7 +145,7 @@ describe('AudioPlayerComponent', () => {
         (role) => {
             const audio = createComponent();
             component.setVolume(0.5);
-            const emitted = jest.fn();
+            const emitted = vi.fn();
             component.volumeChange.subscribe(emitted);
             const dialog = document.createElement('div');
             dialog.setAttribute('role', role);
@@ -297,7 +298,7 @@ describe('AudioPlayerComponent', () => {
         });
 
         it('shows paused when playback is refused', async () => {
-            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
             playSpy.mockRejectedValueOnce(new Error('synthetic refusal'));
 
             createComponent();
@@ -308,7 +309,7 @@ describe('AudioPlayerComponent', () => {
         });
 
         it('stays paused after a failed retry even when the element reports unpaused', async () => {
-            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
             const audio = createComponent();
             Object.defineProperty(audio, 'paused', { value: false });
             audio.dispatchEvent(new Event('error'));
@@ -323,7 +324,7 @@ describe('AudioPlayerComponent', () => {
         });
 
         it('keeps a station playing when an older play() is rejected late', async () => {
-            jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
             let rejectOld: (error: Error) => void = () => undefined;
             playSpy.mockImplementationOnce(
                 () => new Promise<void>((_, reject) => (rejectOld = reject))
@@ -384,7 +385,7 @@ describe('AudioPlayerComponent', () => {
 
     it('records the station in history only after it has played', () => {
         const audio = createComponent('https://example.com/station.mp3');
-        const commit = jest.fn();
+        const commit = vi.fn();
         TestBed.inject(PlaybackHistoryGate).defer(
             { streamUrls: ['https://example.com/station.mp3'] },
             commit
@@ -411,7 +412,7 @@ describe('AudioPlayerComponent', () => {
 
     it('does not record a station that never advances', () => {
         const audio = createComponent('https://example.com/dead.mp3');
-        const commit = jest.fn();
+        const commit = vi.fn();
         TestBed.inject(PlaybackHistoryGate).defer(
             { streamUrls: ['https://example.com/dead.mp3'] },
             commit
@@ -435,16 +436,16 @@ describe('AudioPlayerComponent', () => {
 function createKeyboardEvent(
     key: string,
     options: { target?: EventTarget; init?: KeyboardEventInit } = {}
-): KeyboardEvent & { preventDefault: jest.Mock } {
+): KeyboardEvent & { preventDefault: Mock } {
     const event = new KeyboardEvent('keydown', {
         key,
         ...options.init,
     }) as KeyboardEvent & {
-        preventDefault: jest.Mock;
+        preventDefault: Mock;
     };
     Object.defineProperty(event, 'preventDefault', {
         configurable: true,
-        value: jest.fn(),
+        value: vi.fn(),
     });
     if (options.target) {
         Object.defineProperty(event, 'target', {

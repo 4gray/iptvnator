@@ -1,0 +1,113 @@
+<section class="start" data-test-id="explore-start">
+    <header class="start__intro">
+        <h2>{{ 'EXPLORE.START_TITLE' | translate }}</h2>
+        <p>{{ 'EXPLORE.START_DESCRIPTION' | translate }}</p>
+    </header>
+
+    @if (setupMissing() > 0) {
+        <div class="start__setup" role="note" data-test-id="explore-setup">
+            <mat-icon aria-hidden="true">tips_and_updates</mat-icon>
+            <p>
+                <b>{{ 'EXPLORE.START.SETUP' | translate }}</b>
+                {{
+                    'EXPLORE.START.SETUP_DESCRIPTION'
+                        | translate: { count: setupMissing() }
+                }}
+            </p>
+            <button mat-button type="button" (click)="setupRequested.emit()">
+                {{ 'EXPLORE.START.SETUP_ACTION' | translate }}
+            </button>
+        </div>
+    }
+
+    <section class="start__section" aria-labelledby="explore-start-history">
+        <h3 id="explore-start-history">
+            {{ 'EXPLORE.START.HISTORY' | translate }}
+        </h3>
+        @if (startPoints().length) {
+            <ul class="start__grid" data-test-id="explore-history">
+                @for (point of startPoints(); track point.key) {
+                    <li>
+                        <button
+                            type="button"
+                            class="card"
+                            [attr.data-test-id]="'explore-history-' + point.key"
+                            (click)="startPointSelected.emit(point)"
+                        >
+                            @if (point.imageUrl) {
+                                <img
+                                    class="card__image"
+                                    [src]="point.imageUrl"
+                                    alt=""
+                                    loading="lazy"
+                                />
+                            } @else {
+                                <span
+                                    class="card__image card__image--empty"
+                                    aria-hidden="true"
+                                    >{{ point.title.charAt(0) }}</span
+                                >
+                            }
+                            <span class="card__title">{{ point.title }}</span>
+                            <span class="card__meta">{{
+                                point.sourceName
+                            }}</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        } @else {
+            <p class="start__hint">
+                {{ 'EXPLORE.START.HISTORY_EMPTY' | translate }}
+            </p>
+        }
+    </section>
+
+    @if (seeds().length) {
+        <section class="start__section" aria-labelledby="explore-start-trend">
+            <h3 id="explore-start-trend">
+                {{ 'WORKSPACE.DASHBOARD.TMDB_TRENDING' | translate }}
+            </h3>
+            <ul class="start__grid">
+                @for (seed of seeds(); track seed.key) {
+                    <li>
+                        <button
+                            type="button"
+                            class="card"
+                            [attr.data-test-id]="'explore-seed-' + seed.key"
+                            (click)="nodeSelected.emit(seed)"
+                        >
+                            @if (seed.imageUrl) {
+                                <img
+                                    class="card__image"
+                                    [src]="seed.imageUrl"
+                                    alt=""
+                                    loading="lazy"
+                                />
+                            } @else {
+                                <span
+                                    class="card__image card__image--empty"
+                                    aria-hidden="true"
+                                    >{{ seed.title.charAt(0) }}</span
+                                >
+                            }
+                            @if (onAir(seed); as badge) {
+                                <span
+                                    class="card__air"
+                                    [class.card__air--live]="
+                                        badge === 'EXPLORE.ON_AIR.BADGE_LIVE'
+                                    "
+                                    >{{ badge | translate }}</span
+                                >
+                            }
+                            <span class="card__title">{{ seed.title }}</span>
+                            @if (seed.year) {
+                                <span class="card__meta">{{ seed.year }}</span>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+</section>

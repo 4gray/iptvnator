@@ -1,70 +1,119 @@
 @tailwind base;
+
+/*
+ * Archivo carries its own width axis: headings run condensed, like a channel
+ * ident. Kept out of @layer because Tailwind would otherwise expand these
+ * selectors into the `prose-headings:font-display` variant and emit broken CSS.
+ */
+.font-display,
+.prose :where(h2, h3, h4) {
+  font-family: theme('fontFamily.display');
+  font-stretch: 84%;
+}
+h1.font-display {
+  font-stretch: 80%;
+}
+h1.font-display,
+h2.font-display {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --ch: theme('colors.accent.500');
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: dark;
+  }
+
   html {
     @apply scroll-smooth;
+    scroll-padding-top: 5.5rem;
   }
 
   body {
-    @apply bg-surface-950 text-surface-200 antialiased font-body;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(32, 168, 168, 0.07), transparent),
-      url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+    @apply bg-surface-950 font-body text-surface-200 antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.accent.300');
+    outline-offset: 3px;
   }
 
   ::selection {
-    @apply bg-accent-500/30 text-white;
+    @apply bg-accent-500 text-accent-950;
   }
 
-  ::-webkit-scrollbar {
-    @apply w-1.5;
-  }
-
-  ::-webkit-scrollbar-track {
-    @apply bg-transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply rounded-full bg-surface-600 hover:bg-surface-500;
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
   }
 }
 
 @layer components {
-  .section-divider {
-    border: none;
-    border-top: 1px solid theme('colors.surface.800');
-    @apply mx-auto max-w-5xl;
+  .wrap {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
   }
 
-  /* Stagger animation: items hidden by default, animate on scroll via IntersectionObserver */
-  .stagger-children > * {
-    @apply opacity-0;
+  /* Buttons: flat fills. The primary one takes the colour of its channel. */
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg px-5 py-3 text-base font-semibold transition-colors duration-200;
   }
-  .stagger-children.stagger-visible > * {
-    @apply animate-fade-up;
+  .btn-primary {
+    @apply btn text-accent-950;
+    background: var(--ch);
   }
-  .stagger-children.stagger-visible > *:nth-child(1) { animation-delay: 0ms; }
-  .stagger-children.stagger-visible > *:nth-child(2) { animation-delay: 80ms; }
-  .stagger-children.stagger-visible > *:nth-child(3) { animation-delay: 160ms; }
-  .stagger-children.stagger-visible > *:nth-child(4) { animation-delay: 240ms; }
-  .stagger-children.stagger-visible > *:nth-child(5) { animation-delay: 320ms; }
-  .stagger-children.stagger-visible > *:nth-child(6) { animation-delay: 400ms; }
-  .stagger-children.stagger-visible > *:nth-child(7) { animation-delay: 480ms; }
-  .stagger-children.stagger-visible > *:nth-child(8) { animation-delay: 560ms; }
-  .stagger-children.stagger-visible > *:nth-child(9) { animation-delay: 640ms; }
-  .stagger-children.stagger-visible > *:nth-child(10) { animation-delay: 720ms; }
-  .stagger-children.stagger-visible > *:nth-child(11) { animation-delay: 800ms; }
-  .stagger-children.stagger-visible > *:nth-child(12) { animation-delay: 880ms; }
+  .btn-primary:hover {
+    background: color-mix(in srgb, var(--ch) 82%, white);
+  }
+  .btn-secondary {
+    @apply btn bg-surface-700 text-surface-50 hover:bg-surface-600;
+  }
 
-  /* Elevated panel: a bg step plus a hairline, never a dashed outline. */
+  .text-link {
+    @apply text-accent-400 underline decoration-accent-700 underline-offset-4 transition-colors hover:text-accent-200 hover:decoration-accent-400;
+  }
+
+  /* Panel: one tone above the page. Tone and space do the separating, not a line. */
   .card-panel {
-    @apply rounded-xl border border-surface-800 bg-surface-900/40 p-6 transition-colors duration-300;
+    @apply rounded-xl bg-surface-900 p-6 transition-colors duration-200;
   }
   a.card-panel:hover,
-  .card-panel:has(> a:hover),
   .card-panel:has(.card-link:hover) {
-    @apply border-surface-600 bg-surface-900/70;
+    @apply bg-surface-800;
+  }
+
+  /* Editorial row: a whole line is the target, the tone marks the hover. */
+  .row-link {
+    @apply -mx-4 block rounded-xl px-4 py-5 transition-colors duration-200 hover:bg-surface-850;
+  }
+
+  /* Number of a channel, set like an on-screen display. */
+  .channel-digit {
+    @apply font-extrabold leading-none tabular-nums;
+    font-family: theme('fontFamily.display');
+    font-stretch: 66%;
+    color: var(--ch);
+  }
+
+  /* Static over a screen for the length of a channel change; drawn by lib/static-noise. */
+  .tv-static {
+    @apply pointer-events-none absolute inset-0 h-full w-full opacity-0;
+    image-rendering: pixelated;
+  }
+}
+
+@layer utilities {
+  .skip-link {
+    @apply fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-accent-500 px-4 py-3 font-semibold text-accent-950;
+  }
+  .skip-link:focus {
+    @apply translate-y-0;
   }
 }

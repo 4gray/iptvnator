@@ -12,6 +12,45 @@ import {
 test.use({ serviceWorkers: 'block' });
 
 for (const player of ['HTML5 video player', 'Video.js player', 'ArtPlayer']) {
+    test(`${player} remembers image fit across channels and reloads`, async ({
+        page,
+    }) => {
+        await serveClip(page);
+        await selectPlayer(page, player);
+        await importPlaylist(page, true);
+        const { view, video } = await startClip(page);
+        const settings = view.locator(
+            '[data-test-id="player-controls-settings-button"]'
+        );
+        const close = view.locator('[data-test-id="player-settings-close"]');
+        await settings.click();
+        await view.locator('[data-video-fit="stretch"]').click();
+        await close.click();
+        await page
+            .locator('[data-test-id="channel-item"]')
+            .filter({ hasText: 'Second Clip' })
+            .click();
+        await expect
+            .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentSrc))
+            .toContain('/second.mp4');
+        await expect(video).toHaveCSS('object-fit', 'fill');
+        await page.reload();
+        await startClip(page);
+        await expect(video).toHaveCSS('object-fit', 'fill');
+        await settings.click();
+        await expect(
+            view.locator('[data-video-fit="stretch"]')
+        ).toHaveAttribute('aria-checked', 'true');
+        await view.locator('[data-video-fit="original"]').click();
+        await close.click();
+        await page.reload();
+        await startClip(page);
+        await settings.click();
+        await expect(
+            view.locator('[data-video-fit="original"]')
+        ).toHaveAttribute('aria-checked', 'true');
+    });
+
     test(`${player}: fit modes follow viewport and survive fullscreen`, async ({
         page,
     }) => {

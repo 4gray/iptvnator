@@ -34,6 +34,8 @@ export type ValidatedAxiosRequestConfig = Omit<
 > & {
     agentFactory?: ValidatedRequestAgentFactory;
     onResponse?: () => void;
+    /** Only offer an ETag to the exact validated hop that issued it. */
+    ifNoneMatch?: (url: string) => string | undefined;
     /** Replace all request headers on a host change or HTTPS downgrade. */
     headersForUnsafeRedirect?: RawAxiosRequestHeaders;
     /** Read the same verified address, without following a GET redirect. */
@@ -60,6 +62,19 @@ export type ValidatedAxiosRequestConfig = Omit<
 export type ValidatedAxiosResponse<T> = AxiosResponse<T> & {
     finalUrl: string;
 };
+
+function withConditionalTag(
+    config: AxiosRequestConfig,
+    url: URL,
+    ifNoneMatch: ValidatedAxiosRequestConfig['ifNoneMatch']
+): AxiosRequestConfig {
+    const tag = ifNoneMatch?.(url.href);
+    if (!tag) return config;
+    return {
+        ...config,
+        headers: { ...config.headers, 'If-None-Match': tag },
+    };
+}
 
 function copyHeadersWithoutSensitiveValues(
     headers: AxiosRequestConfig['headers']
@@ -254,6 +269,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
         onResponse,
         onConnect,
         headersForUnsafeRedirect,
+        ifNoneMatch,
         getAfterHead,
         ...config
     }: ValidatedAxiosRequestConfig = {},
@@ -296,7 +312,7 @@ export async function requestWithValidatedRedirects<T = unknown>(
             onConnect
         );
         const response = await axios<T>({
-            ...pinnedConfig,
+            ...withConditionalTag(pinnedConfig, validatedUrl, ifNoneMatch),
             maxRedirects: 0,
             url: validatedUrl.toString(),
             validateStatus: (status) =>

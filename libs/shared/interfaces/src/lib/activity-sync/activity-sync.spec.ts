@@ -120,7 +120,7 @@ describe('activity address', () => {
     });
 
     it.each(['', ' bad', 'bad ', 'bad\nkey', 'x'.repeat(1025)])(
-        'rejects invalid IDs',
+        'rejects invalid IDs (case %#)',
         (id) => {
             expect(() =>
                 activityAddressKey({ ...address, sourceId: id })

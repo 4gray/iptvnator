@@ -43,11 +43,11 @@ const INTERACTIVE_SELECTOR =
     ' a[href], [contenteditable=""], [contenteditable="true"]';
 
 /**
- * The guide's own grid surfaces (channel cells and programme cards) carry
- * `role="button"` for assistive technology, so they match the selector above
- * even though the guide owns their keys. They opt back in with
- * `data-epg-guide-grid`; a real control nested inside one (the catch-up
- * button) is the closest match and still wins.
+ * The guide's own grid surfaces (channel cells and programme cards) are
+ * buttons for assistive technology, so they match the selector above even
+ * though the guide owns their keys. They opt back in with
+ * `data-epg-guide-grid`; the catch-up button beside a card does not, and
+ * keeps its own keys.
  */
 const GUIDE_GRID_ATTRIBUTE = 'data-epg-guide-grid';
 

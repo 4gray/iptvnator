@@ -26,11 +26,11 @@ function createHero() {
 
 function createDiscover(canOpenYear: boolean): DiscoverFacetNavigation {
     return {
-        yearLabel: jest.fn(),
-        canOpenYear: jest.fn(() => canOpenYear),
-        openYear: jest.fn(),
-        openGenre: jest.fn(),
-        openCountry: jest.fn(),
+        yearLabel: vi.fn(),
+        canOpenYear: vi.fn(() => canOpenYear),
+        openYear: vi.fn(),
+        openGenre: vi.fn(),
+        openCountry: vi.fn(),
     };
 }
 

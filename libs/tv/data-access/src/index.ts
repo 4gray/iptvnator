@@ -15,31 +15,25 @@ export {
     ResidentLists,
     catalogFingerprint,
     pruneCatalogs,
-    type CatalogCache,
     type CatalogEntry,
     type CatalogStore,
 } from './catalog-cache';
-export { CatalogLists } from './catalog-lists';
 export { IndexedDbCatalogStore, pruneStoredCatalogs } from './catalog-store';
 export { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
 export {
-    isTvLogEntry,
     startTvLog,
     TV_LOG_LIMIT,
     TvLog,
     tvLog,
     type TvLogEntry,
-    type TvLogLevel,
 } from './tv-log';
 export { LoggedGateway } from './logged-gateway';
 export { readDeviceServiceLog } from './device-log';
 export { XtreamAccountError } from '@iptvnator/portal/xtream/client';
 export {
-    PROVIDER_CLIENT_TIMEOUT_MS,
     ProviderRequestError,
     ProviderUnavailableError,
     type ProviderGateway,
-    type ProviderRoute,
 } from './gateway';
 export {
     DirectProviderTransport,
@@ -50,15 +44,12 @@ export {
     DeviceServiceTransport,
     webOsDeviceServiceUri,
     WebOsDeviceService,
-    type DeviceService,
-    type DeviceServiceLocator,
 } from './device-service';
 export {
     createProviderGateway,
     deviceServiceLocator,
     loggedProviderGateway,
     providerGatewayMode,
-    type ProviderGatewayMode,
 } from './provider-gateway';
 export function createProvider(
     source: Source,

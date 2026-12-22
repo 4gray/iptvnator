@@ -22,7 +22,7 @@ const colClass = {
 <div class="not-prose my-6">
   <div class={`grid gap-3 ${colClass[columns]}`}>
     {images.map((img, idx) => (
-      <figure class="group overflow-hidden rounded-xl border border-surface-700/70 bg-surface-900/45">
+      <figure class="group overflow-hidden rounded-xl bg-surface-900">
         <button
           type="button"
           class="gallery-open block w-full"
@@ -35,19 +35,19 @@ const colClass = {
             src={img.src}
             alt={img.alt}
             loading="lazy"
-            class="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+            class="aspect-video w-full object-cover"
           />
         </button>
-        {img.caption && <figcaption class="px-3 py-2 text-xs text-surface-500">{img.caption}</figcaption>}
+        {img.caption && <figcaption class="px-3 py-2 text-xs text-surface-300">{img.caption}</figcaption>}
       </figure>
     ))}
   </div>
 </div>
 
 <div id="blog-gallery-lightbox" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/85 p-4" aria-hidden="true">
-  <button type="button" class="gallery-close absolute right-4 top-4 rounded-md border border-surface-600/60 bg-surface-900/70 px-2.5 py-1 text-xs text-surface-300">Close</button>
+  <button type="button" class="gallery-close absolute right-4 top-4 rounded-md bg-surface-900/70 px-2.5 py-1 text-xs text-surface-300">Close</button>
   <figure class="max-h-[92vh] max-w-[92vw]">
-    <img id="blog-gallery-lightbox-img" src="" alt="" class="max-h-[82vh] max-w-[92vw] rounded-lg border border-surface-700/70 object-contain" />
+    <img id="blog-gallery-lightbox-img" src="" alt="" class="max-h-[82vh] max-w-[92vw] rounded-lg object-contain" />
     <figcaption id="blog-gallery-lightbox-cap" class="mt-2 text-center text-sm text-surface-300"></figcaption>
   </figure>
 </div>

@@ -351,7 +351,8 @@ export function findExtractedResourceDir(extractionRoot) {
             throw new Error(
                 `Unable to inspect extracted package directory ${directoryPath}: ${
                     error instanceof Error ? error.message : String(error)
-                }`
+                }`,
+                { cause: error }
             );
         }
         for (const entry of entries) {
@@ -731,10 +732,7 @@ export function validateExtractedSnapMetadata(extractionRoot) {
             );
             continue;
         }
-        if (
-            !desktopScriptStat.isFile() ||
-            desktopScriptStat.isSymbolicLink()
-        ) {
+        if (!desktopScriptStat.isFile() || desktopScriptStat.isSymbolicLink()) {
             errors.push(
                 `Extracted Snap desktop runtime script must be a regular file: ${desktopScriptPath}`
             );

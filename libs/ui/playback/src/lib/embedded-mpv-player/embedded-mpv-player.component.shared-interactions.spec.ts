@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -43,7 +44,7 @@ const overlayActive = signal(false);
 
 describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
     const fixtures: ComponentFixture<EmbeddedMpvPlayerComponent>[] = [];
-    let requestFullscreen: jest.Mock;
+    let requestFullscreen: Mock;
     let requestFullscreenDescriptor: PropertyDescriptor | undefined;
     let exitFullscreenDescriptor: PropertyDescriptor | undefined;
 
@@ -58,7 +59,7 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
             document,
             'exitFullscreen'
         );
-        requestFullscreen = jest.fn().mockResolvedValue(undefined);
+        requestFullscreen = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
             configurable: true,
             writable: true,
@@ -67,7 +68,7 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
         Object.defineProperty(document, 'exitFullscreen', {
             configurable: true,
             writable: true,
-            value: jest.fn().mockResolvedValue(undefined),
+            value: vi.fn().mockResolvedValue(undefined),
         });
         await TestBed.configureTestingModule({
             imports: [EmbeddedMpvPlayerComponent, TranslateModule.forRoot()],
@@ -90,8 +91,8 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
             requestFullscreenDescriptor
         );
         restoreProperty(document, 'exitFullscreen', exitFullscreenDescriptor);
-        jest.useRealTimers();
-        jest.restoreAllMocks();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
     });
 
     function restoreProperty(
@@ -158,25 +159,25 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
 
     it('toggles pause exactly once after the shared click grace period', () => {
         const { fixture, controller } = render();
-        jest.useFakeTimers();
-        const togglePaused = jest
+        vi.useFakeTimers();
+        const togglePaused = vi
             .spyOn(controller, 'togglePaused')
             .mockResolvedValue(undefined);
 
         canvas(fixture).dispatchEvent(
             new MouseEvent('click', { bubbles: true })
         );
-        jest.advanceTimersByTime(249);
+        vi.advanceTimersByTime(249);
         expect(togglePaused).not.toHaveBeenCalled();
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
 
         expect(togglePaused).toHaveBeenCalledTimes(1);
     });
 
     it('double-clicks fullscreen exactly once on the player root', () => {
         const { fixture, controller } = render();
-        jest.useFakeTimers();
-        const togglePaused = jest
+        vi.useFakeTimers();
+        const togglePaused = vi
             .spyOn(controller, 'togglePaused')
             .mockResolvedValue(undefined);
 
@@ -186,7 +187,7 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
         canvas(fixture).dispatchEvent(
             new MouseEvent('dblclick', { bubbles: true })
         );
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         expect(togglePaused).not.toHaveBeenCalled();
         expect(requestFullscreen).toHaveBeenCalledTimes(1);
@@ -195,7 +196,7 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
 
     it('routes a keyboard playback toggle through shared controls once', () => {
         const { controller } = render();
-        const togglePaused = jest
+        const togglePaused = vi
             .spyOn(controller, 'togglePaused')
             .mockResolvedValue(undefined);
 
@@ -207,8 +208,8 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
 
     it('detaches shared surface and keyboard behavior when controls are hidden', () => {
         const { fixture, controller } = render(false);
-        jest.useFakeTimers();
-        const togglePaused = jest
+        vi.useFakeTimers();
+        const togglePaused = vi
             .spyOn(controller, 'togglePaused')
             .mockResolvedValue(undefined);
 
@@ -219,7 +220,7 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
             new MouseEvent('dblclick', { bubbles: true })
         );
         pressKey('k');
-        jest.advanceTimersByTime(1000);
+        vi.advanceTimersByTime(1000);
 
         expect(togglePaused).not.toHaveBeenCalled();
         expect(requestFullscreen).not.toHaveBeenCalled();
@@ -227,7 +228,7 @@ describe('EmbeddedMpvPlayerComponent shared controls interactions', () => {
 
     it('disables shared keyboard shortcuts while an app overlay is active', () => {
         const { fixture, controller } = render();
-        const togglePaused = jest
+        const togglePaused = vi
             .spyOn(controller, 'togglePaused')
             .mockResolvedValue(undefined);
         overlayActive.set(true);

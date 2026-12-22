@@ -6,12 +6,13 @@ import {
     signal,
 } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import { sortPortalChannelItems } from '@iptvnator/portal/shared/util';
+import { sortByName } from '@iptvnator/shared/interfaces';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     EpgSourceSettingsService,
     injectTranslationTick,
     ParentalLockService,
+    ProviderCatchUpService,
     RuntimeCapabilitiesService,
     SettingsStore,
 } from '@iptvnator/services';
@@ -109,7 +110,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         });
     });
     private readonly items = computed(() =>
-        sortPortalChannelItems(
+        sortByName(
             this.availableItems(),
             this.navigation.sortMode(),
             channelName
@@ -259,7 +260,7 @@ export class XtreamEpgGuideSourceService implements EpgGuideSource {
         scope: readonly XtreamLiveChannelItem[]
     ) => void;
 
-    readonly catchUp = this.runtime.supportsProviderCatchUp
+    readonly catchUp = inject(ProviderCatchUpService).enabled()
         ? createXtreamGuideCatchUp(
               this.settings.resolvedEpgOffsetMinutes,
               (channel) => this.scopedItem(channel),

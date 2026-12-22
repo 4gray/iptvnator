@@ -1,0 +1,255 @@
+---
+/**
+ * "On this page" as a programme listing: every section is a programme with the
+ * clock time the reader gets to it, the current one fills up to a red "now"
+ * line, and the whole post has an end time. Sections already read keep the time
+ * they were reached; the rest moves with the reader's own clock.
+ *
+ * Without JavaScript it is a plain table of contents. `bar` is the version for
+ * narrow screens: one line under the site header that opens into the list.
+ */
+interface Props {
+  sections: { slug: string; text: string }[];
+  minutes: number;
+  bar?: boolean;
+}
+
+const { sections, minutes, bar = false } = Astro.props;
+const rows = [{ slug: 'post-body', text: 'Intro' }, ...sections];
+const Root = bar ? 'details' : 'nav';
+const Head = bar ? 'summary' : 'div';
+---
+
+<Root class:list={['schedule', bar && 'is-bar']} aria-label={bar ? undefined : 'On this page'} data-schedule data-minutes={minutes}>
+  <Head class="head">
+    <span class="title" data-schedule-title>On this page</span>
+    <span class="left" data-schedule-left>{minutes} min read</span>
+    {bar && <span class="track" aria-hidden="true"><span class="played"></span></span>}
+  </Head>
+  <ol class="list">
+    {
+      rows.map((row) => (
+        <li>
+          <a href={`#${row.slug}`} class="row" data-schedule-row={row.slug}>
+            <span class="time" data-schedule-time aria-hidden="true" />
+            <span>{row.text}</span>
+          </a>
+        </li>
+      ))
+    }
+    <li class="end" aria-hidden="true" data-schedule-end hidden>
+      <span class="time" data-schedule-time></span>
+      <span data-schedule-end-label>The end</span>
+    </li>
+  </ol>
+</Root>
+
+<script>
+  import { planSchedule, readingLine } from '../../lib/reading-schedule';
+
+  const MINUTE_MS = 60_000;
+  const CLOCK_TICK_MS = 15_000;
+  const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+  const body = document.getElementById('post-body');
+  const end = document.getElementById('post-end');
+  const roots = [...document.querySelectorAll<HTMLElement>('[data-schedule]')];
+
+  if (body && end && roots.length > 0) {
+    const views = roots.map((root) => ({
+      root,
+      rows: [...root.querySelectorAll<HTMLElement>('[data-schedule-row]')],
+      times: [...root.querySelectorAll<HTMLElement>('[data-schedule-time]')],
+      title: root.querySelector<HTMLElement>('[data-schedule-title]')!,
+      left: root.querySelector<HTMLElement>('[data-schedule-left]')!,
+      endLabel: root.querySelector<HTMLElement>('[data-schedule-end-label]')!,
+      list: root.querySelector<HTMLElement>('.list')!,
+    }));
+    const marks = views[0].rows.map((row) => document.getElementById(row.dataset.scheduleRow!)!);
+    const totalMs = Number(roots[0].dataset.minutes) * MINUTE_MS;
+    // Clock time at which each section, and finally the end, was reached.
+    const reached: (number | undefined)[] = [];
+    let active = -1;
+
+    const update = () => {
+      // Positions are read every time: lazy images keep moving the sections.
+      const top = body.getBoundingClientRect().top;
+      const height = end.getBoundingClientRect().top - top;
+      const starts = marks.map((mark) => mark.getBoundingClientRect().top - top);
+      const line = readingLine(-top, height, window.innerHeight);
+      const plan = planSchedule({ starts, height, line, totalMs, now: Date.now(), reached });
+      const labels = plan.times.map((time) => clock.format(time));
+      const timeWidth = `${Math.max(...labels.map((label) => label.length))}ch`;
+      const done = plan.progress >= 1;
+      const minutesLeft = Math.max(1, Math.ceil(plan.leftMs / MINUTE_MS));
+
+      for (const { root, rows, times, title, left, endLabel } of views) {
+        root.style.setProperty('--all', String(plan.progress));
+        root.style.setProperty('--time', timeWidth);
+        root.classList.toggle('is-done', done);
+        times.forEach((time, i) => { time.textContent = labels[i]; });
+        rows.forEach((row, i) => {
+          const current = i === plan.active && !done;
+          row.classList.toggle('is-past', i < plan.active || done);
+          if (current) row.setAttribute('aria-current', 'location');
+          else row.removeAttribute('aria-current');
+          row.style.setProperty('--p', String(current ? plan.sectionProgress : 0));
+        });
+        left.textContent = done ? `Finished at ${labels.at(-1)}` : `${minutesLeft} min left`;
+        endLabel.textContent = done ? 'The end. Thanks for reading' : 'The end';
+        if (root.classList.contains('is-bar')) title.textContent = line > 0 && !done ? rows[plan.active].lastElementChild!.textContent : 'On this page';
+      }
+
+      if (plan.active !== active) {
+        active = plan.active;
+        // Keep the current row visible in a long list without moving the page.
+        for (const { rows, list } of views) {
+          const row = rows[active];
+          list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+        }
+      }
+    };
+
+    let queued = false;
+    const request = () => {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(() => {
+        queued = false;
+        update();
+      });
+    };
+
+    roots.forEach((root) => {
+      root.classList.add('is-live');
+      root.querySelector('[data-schedule-end]')?.removeAttribute('hidden');
+      if (root instanceof HTMLDetailsElement) {
+        root.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('a')) root.open = false;
+        });
+        root.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape' || !root.open) return;
+          root.open = false;
+          root.querySelector('summary')?.focus();
+        });
+        document.addEventListener('click', (event) => {
+          if (event.target instanceof Node && !root.contains(event.target)) root.open = false;
+        });
+        root.addEventListener('toggle', () => { active = -1; request(); });
+      }
+    });
+    window.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', request);
+    document.addEventListener('visibilitychange', request);
+    window.setInterval(() => { if (!document.hidden) update(); }, CLOCK_TICK_MS);
+    update();
+  }
+</script>
+
+<style>
+  .schedule {
+    --p: 0;
+    --all: 0;
+    @apply rounded-xl bg-surface-900;
+  }
+  .head {
+    @apply flex items-baseline justify-between gap-3 px-3 pb-2 pt-3;
+  }
+  .title {
+    @apply min-w-0 truncate font-semibold text-surface-50;
+  }
+  .left {
+    @apply shrink-0 text-sm tabular-nums text-surface-200;
+  }
+  .list {
+    @apply relative overflow-y-auto p-1.5 pt-0;
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.surface.600') transparent;
+  }
+  .row,
+  .end {
+    @apply relative flex min-h-10 items-baseline gap-3 overflow-hidden rounded-lg px-2 py-2 text-[0.9375rem] leading-snug text-surface-200;
+  }
+  .row {
+    @apply transition-colors duration-200 hover:bg-surface-800 hover:text-surface-50;
+  }
+  .row:focus-visible {
+    outline-offset: -2px;
+  }
+  .end,
+  .row.is-past {
+    @apply text-surface-300;
+  }
+  .time {
+    @apply hidden shrink-0 whitespace-nowrap text-right text-sm font-medium tabular-nums text-surface-300;
+  }
+  .is-live .time {
+    display: block;
+    /* As wide as the longest time: 24-hour and 12-hour clocks differ a lot. */
+    width: var(--time);
+  }
+  .row > span,
+  .end > span {
+    position: relative;
+    z-index: 1;
+  }
+  /* The programme on air: filled up to the red now line. */
+  .row[aria-current] {
+    @apply bg-surface-800 font-semibold text-surface-50;
+  }
+  .row[aria-current] .time,
+  .is-done .end,
+  .is-done .end .time {
+    @apply text-surface-50;
+  }
+  .row[aria-current]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #23405f;
+    transform: scaleX(var(--p));
+    transform-origin: left;
+  }
+  .row[aria-current]::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--p) * (100% - 2px));
+    width: 2px;
+    @apply bg-live;
+  }
+  .end[hidden] {
+    display: none;
+  }
+
+  nav.schedule {
+    @apply flex max-h-[calc(100vh-7.5rem)] flex-col;
+  }
+
+  .is-bar {
+    @apply relative bg-surface-800;
+  }
+  .is-bar .head {
+    @apply relative min-h-12 cursor-pointer list-none items-center overflow-hidden rounded-xl px-4 py-0;
+  }
+  .is-bar .head::-webkit-details-marker {
+    display: none;
+  }
+  .is-bar .list {
+    @apply absolute inset-x-0 top-full mt-1 max-h-[60vh] rounded-xl bg-surface-800 p-1.5;
+  }
+  .is-bar .row {
+    @apply min-h-11 py-2.5 hover:bg-surface-700;
+  }
+  .is-bar .row[aria-current] {
+    @apply bg-surface-700;
+  }
+  .track {
+    @apply absolute inset-x-0 bottom-0 h-[3px] bg-surface-700;
+  }
+  .played {
+    @apply block h-full bg-live;
+    transform: scaleX(var(--all));
+    transform-origin: left;
+  }
+</style>

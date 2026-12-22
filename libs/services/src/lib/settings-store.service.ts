@@ -29,6 +29,9 @@ import {
     normalizeEpgOffsetMinutes,
     normalizeDashboardRailsSettings,
     normalizeParentalLockRelockMinutes,
+    isLabEnabled,
+    labsWithLegacySwitches,
+    normalizeLabsSettings,
 } from '@iptvnator/shared/interfaces';
 
 import {
@@ -39,6 +42,10 @@ import {
     snapshotSettings,
     TMDB_KEY_CHANGE,
 } from './settings-store.defaults';
+import {
+    afterPlayerSaved,
+    mirrorLoadedPlayer,
+} from './settings-store.player-mirror';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('Settings');
@@ -53,15 +60,54 @@ export interface SettingsUpdateOptions {
 
 const pickEpg = ({ epgUrl, epgEnabled }: Settings) => ({ epgUrl, epgEnabled });
 const settingsStorage = () => import('./settings-storage');
+const failedInitialRead = {
+    initialReadComplete: true,
+    storageFailure: 'load',
+} as const;
+
+async function readStoredSettings(storage: StorageMap) {
+    const stored = await firstValueFrom(storage.get(STORE_KEY.Settings));
+    return stored
+        ? settingsFromStorage(stored as Partial<Settings>)
+        : undefined;
+}
+
+/** Stored settings over the defaults, each field brought to a valid value. */
+function settingsFromStorage(storedSettings: Partial<Settings>): Settings {
+    return {
+        ...DEFAULT_SETTINGS,
+        ...storedSettings,
+        epgUrl: normalizeEpgSourceUrls(storedSettings.epgUrl),
+        language: normalizeAppLanguage(storedSettings.language),
+        theme: normalizeTheme(storedSettings.theme),
+        epgOffsetMinutes: normalizeEpgOffsetMinutes(
+            storedSettings.epgOffsetMinutes
+        ),
+        ...resolveDefaultOnSettings(storedSettings),
+        dashboardRails: normalizeDashboardRailsSettings(
+            storedSettings.dashboardRails
+        ),
+        labs: normalizeLabsSettings(labsWithLegacySwitches(storedSettings)),
+        parentalLockEnabled: storedSettings.parentalLockEnabled === true,
+        parentalLockRelockMinutes: normalizeParentalLockRelockMinutes(
+            storedSettings.parentalLockRelockMinutes
+        ),
+    };
+}
 
 export const SettingsStore = signalStore(
     { providedIn: 'root' },
     withState<Settings>(DEFAULT_SETTINGS),
     withState<SettingsStorageState>({
+        initialReadComplete: false,
         storageFailure: null,
         savedTmdbApiKey: undefined,
     }),
     withComputed((store) => ({
+        // Wait for the saved preference, but not for EPG reconciliation.
+        showWindowControls: computed(
+            () => store.initialReadComplete() && !store.hideWindowControls?.()
+        ),
         /**
          * Live EPG panel layout with the `'timeline'` default applied — the
          * single source of truth for the four live hosts, so the fallback is
@@ -72,6 +118,16 @@ export const SettingsStore = signalStore(
         ),
         resolvedEpgOffsetMinutes: computed(() =>
             normalizeEpgOffsetMinutes(store.epgOffsetMinutes?.())
+        ),
+        /** Settings → Labs with defaults applied; every lab off when unset. */
+        resolvedLabs: computed(() => normalizeLabsSettings(store.labs?.())),
+        /** The "Local copy of Stalker catalogs" lab (desktop only). */
+        stalkerCatalogLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'stalkerCatalog')
+        ),
+        /** The "Catch-up in the web version" lab (browser and server only). */
+        webCatchUpLab: computed(() =>
+            isLabEnabled(store.labs?.(), 'webCatchUp')
         ),
     })),
     withMethods((store, storage = inject(StorageMap)) => {
@@ -92,36 +148,13 @@ export const SettingsStore = signalStore(
 
                 epgPreferences.beginLoad();
                 settingsLoadPromise = (async () => {
-                    const stored = await firstValueFrom(
-                        storage.get(STORE_KEY.Settings)
-                    );
-                    patchState(store, { storageFailure: null });
+                    const stored = await readStoredSettings(storage);
+                    patchState(store, {
+                        ...stored,
+                        storageFailure: null,
+                        initialReadComplete: true,
+                    });
                     if (stored) {
-                        const storedSettings = stored as Partial<Settings>;
-                        patchState(store, {
-                            ...DEFAULT_SETTINGS,
-                            ...storedSettings,
-                            epgUrl: normalizeEpgSourceUrls(
-                                storedSettings.epgUrl
-                            ),
-                            language: normalizeAppLanguage(
-                                storedSettings.language
-                            ),
-                            theme: normalizeTheme(storedSettings.theme),
-                            epgOffsetMinutes: normalizeEpgOffsetMinutes(
-                                storedSettings.epgOffsetMinutes
-                            ),
-                            ...resolveDefaultOnSettings(storedSettings),
-                            dashboardRails: normalizeDashboardRailsSettings(
-                                storedSettings.dashboardRails
-                            ),
-                            parentalLockEnabled:
-                                storedSettings.parentalLockEnabled === true,
-                            parentalLockRelockMinutes:
-                                normalizeParentalLockRelockMinutes(
-                                    storedSettings.parentalLockRelockMinutes
-                                ),
-                        });
                         committedEpg = pickEpg(this.getSettings());
                         void this.sanitizeEmbeddedMpvSelection().catch(
                             (error) => {
@@ -150,7 +183,7 @@ export const SettingsStore = signalStore(
                         // Keep default settings if loading fails, but remember
                         // that they are defaults-by-failure rather than by choice
                         // so the settings UI can warn about it.
-                        patchState(store, { storageFailure: 'load' });
+                        patchState(store, failedInitialRead);
                     })
                     .finally(() =>
                         epgPreferences.apply(store.epgEnabled?.() !== false)
@@ -230,11 +263,7 @@ export const SettingsStore = signalStore(
                 }
                 const epgSave = ++epgSaveRevision;
                 onPersisted?.();
-                if (completeSettings.player === VideoPlayer.EmbeddedMpv) {
-                    const { scheduleEmbeddedMpvPrepare } =
-                        await import('./settings-store.embedded-mpv');
-                    scheduleEmbeddedMpvPrepare();
-                }
+                await afterPlayerSaved(settings.player, completeSettings);
                 const enableEpg = completeSettings.epgEnabled !== false;
                 if (!enableEpg) await epgPreferences.apply(false);
                 if (
@@ -347,7 +376,9 @@ export const SettingsStore = signalStore(
     }),
     withHooks({
         onInit(store) {
-            store.loadSettings();
+            void store
+                .loadSettings()
+                .then(() => mirrorLoadedPlayer(store.player()));
             const refresh = (event: StorageEvent) => {
                 if (event.key === TMDB_KEY_CHANGE && event.newValue !== null)
                     void store.refreshSavedTmdbKey().catch(() => undefined);

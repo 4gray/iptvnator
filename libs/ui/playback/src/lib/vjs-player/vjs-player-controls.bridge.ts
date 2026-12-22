@@ -1,4 +1,5 @@
 import type { WebVideoControlsOptions } from '../player-controls/web-video-controls.adapter';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
 import { isNativeVideoFullscreen } from '../web-video-support/webkit-video-fullscreen';
 import { VjsAudioTracks } from './vjs-audio-tracks';
@@ -11,6 +12,8 @@ export interface VjsPlayerControlsBridgeConfig {
     adapter: WebVideoControlsAdapter;
     isLive: () => boolean;
     showCaptions: () => boolean;
+    /** Engine-owned timeline (MPEG-TS archive seeking), when there is one. */
+    timeline?: () => WebVideoTimeline | null;
 }
 
 export class VjsPlayerControlsBridge {
@@ -24,6 +27,7 @@ export class VjsPlayerControlsBridge {
     private readonly adapterOptions: WebVideoControlsOptions = {
         isLive: () => this.config.isLive(),
         getDuration: () => this.readDuration(),
+        getTimeline: () => this.config.timeline?.() ?? null,
         getAudioTracks: () => this.audioTracks.getAudioTracks(),
         setAudioTrack: (id) => this.audioTracks.setAudioTrack(id),
         getSubtitleTracks: () => this.textTracks.getSubtitleTracks(),

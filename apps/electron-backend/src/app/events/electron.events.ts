@@ -12,52 +12,53 @@ import {
     trace,
 } from '../services/debug-trace';
 import { createLogger } from '@iptvnator/shared/logging';
+import { handleBridgeInvoke } from './bridge-invoke-handler';
 
 const logger = createLogger('App');
 
 export default class ElectronEvents {
-  static bootstrapElectronEvents(): Electron.IpcMain {
-    return ipcMain;
-  }
+    static bootstrapElectronEvents(): Electron.IpcMain {
+        return ipcMain;
+    }
 }
 
 // Retrieve app version
-ipcMain.handle('get-app-version', (event) => {
-  logger.info(`Fetching application version... [v${environment.version}]`);
+handleBridgeInvoke(ipcMain, 'getAppVersion', (event) => {
+    logger.info(`Fetching application version... [v${environment.version}]`);
 
-  return environment.version;
+    return environment.version;
 });
 
 // Handle App termination
 ipcMain.on('quit', (event, code) => {
-  app.exit(code);
+    app.exit(code);
 });
 
 ipcMain.on(DEBUG_TRACE_EVENT_CHANNEL, (event, payload) => {
-  if (!isRendererApiTraceEnabled()) {
-    return;
-  }
+    if (!isRendererApiTraceEnabled()) {
+        return;
+    }
 
-  trace('renderer-api', 'event', {
-    payload,
-    senderId: event.sender.id,
-    url: event.sender.getURL(),
-  });
+    trace('renderer-api', 'event', {
+        payload,
+        senderId: event.sender.id,
+        url: event.sender.getURL(),
+    });
 });
 
 // Get local IP addresses for remote control URL display
-ipcMain.handle('get-local-ip-addresses', () => {
-  const interfaces = os.networkInterfaces();
-  const addresses: string[] = [];
+handleBridgeInvoke(ipcMain, 'getLocalIpAddresses', () => {
+    const interfaces = os.networkInterfaces();
+    const addresses: string[] = [];
 
-  for (const name of Object.keys(interfaces)) {
-    for (const iface of interfaces[name] || []) {
-      // Skip internal (loopback) and non-IPv4 addresses
-      if (iface.family === 'IPv4' && !iface.internal) {
-        addresses.push(iface.address);
-      }
+    for (const name of Object.keys(interfaces)) {
+        for (const iface of interfaces[name] || []) {
+            // Skip internal (loopback) and non-IPv4 addresses
+            if (iface.family === 'IPv4' && !iface.internal) {
+                addresses.push(iface.address);
+            }
+        }
     }
-  }
 
-  return addresses;
+    return addresses;
 });

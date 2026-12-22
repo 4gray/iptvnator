@@ -15,7 +15,7 @@
     padding: var(--tv-space-2);
     border: 1px solid var(--tv-line);
     border-radius: var(--tv-control-radius);
-    background: rgba(11, 15, 14, 0.88);
+    background: rgba(var(--tv-bg-rgb), 0.88);
     color: var(--tv-text);
     font: inherit;
     text-align: left;

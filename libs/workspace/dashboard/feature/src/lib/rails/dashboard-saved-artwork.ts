@@ -3,7 +3,7 @@ import {
     stalkerArtworkCandidates,
     stalkerCoverMatch,
 } from '@iptvnator/portal/stalker/client';
-import type { TmdbMatchChoice } from '@iptvnator/services';
+import type { TmdbMatchChoice } from '@iptvnator/shared/tmdb-runtime';
 import type {
     PortalActivityItem,
     StalkerCoverMatch,

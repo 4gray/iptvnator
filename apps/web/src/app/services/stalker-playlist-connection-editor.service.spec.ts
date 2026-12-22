@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import {
+    StalkerCatalogSyncService,
     StalkerPortalDiscoveryService,
     StalkerPortalError,
     StalkerPortalRepairService,
@@ -38,6 +39,9 @@ describe('AppStalkerPlaylistConnectionEditorService', () => {
         setCurrentPlaylist: jest.fn((playlist: PlaylistMeta) => {
             activePlaylist = playlist;
         }),
+    };
+    const catalogSync = {
+        remove: jest.fn(() => Promise.resolve()),
     };
     const translate = {
         instant: jest.fn((key: string) => key),
@@ -81,6 +85,7 @@ describe('AppStalkerPlaylistConnectionEditorService', () => {
                     useValue: stalkerSession,
                 },
                 { provide: StalkerStore, useValue: stalkerStore },
+                { provide: StalkerCatalogSyncService, useValue: catalogSync },
                 { provide: TranslateService, useValue: translate },
             ],
         });
@@ -569,4 +574,33 @@ describe('AppStalkerPlaylistConnectionEditorService', () => {
             }
         }
     );
+
+    describe('local catalog copy', () => {
+        const edited = { ...draft, macAddress: '00:1A:79:AA:BB:DD' };
+
+        it('drops the copy read through the previous connection', async () => {
+            await service.applyResolvedConnection(edited);
+
+            expect(catalogSync.remove).toHaveBeenCalledWith(draft._id);
+        });
+
+        it('keeps the saved edit when the copy cannot be removed', async () => {
+            catalogSync.remove.mockRejectedValueOnce(new Error('locked'));
+
+            await expect(
+                service.applyResolvedConnection(edited)
+            ).resolves.toMatchObject({ macAddress: edited.macAddress });
+        });
+
+        it('keeps the copy when the edit is not saved', async () => {
+            stalkerSession.replaceSessionAfterEdit.mockRejectedValueOnce(
+                new Error('rejected')
+            );
+
+            await expect(
+                service.applyResolvedConnection(edited)
+            ).rejects.toThrow('rejected');
+            expect(catalogSync.remove).not.toHaveBeenCalled();
+        });
+    });
 });

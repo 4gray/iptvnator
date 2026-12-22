@@ -191,6 +191,10 @@ describe('stalker-series.adapters', () => {
         expect(isVodSeriesItem({ is_series: 1 })).toBe(true);
         expect(isVodSeriesItem({ is_series: '1' })).toBe(true);
         expect(isVodSeriesItem({ is_series: false })).toBe(false);
+        expect(isVodSeriesItem({ series: true })).toBe(true);
+        expect(isVodSeriesItem({ series: 'TRUE' })).toBe(true);
+        expect(isVodSeriesItem({ series: 'false' })).toBe(false);
+        expect(isVodSeriesItem({ series: [1, 2] })).toBe(false);
     });
 
     it('maps VOD-series seasons to VM shape with defaults', () => {

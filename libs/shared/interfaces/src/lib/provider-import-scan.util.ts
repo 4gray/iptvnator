@@ -8,7 +8,7 @@ import { isFullStalkerPortalUrl } from './stalker-portal-mode.util';
  * canonical forms produced by the existing shared normalizers.
  */
 
-export type UrlRole = 'xtream-api' | 'm3u' | 'stalker' | 'generic';
+type UrlRole = 'xtream-api' | 'm3u' | 'stalker' | 'generic';
 
 export interface DetectedUrl {
     /** Exact substring as found, trailing punctuation stripped. */

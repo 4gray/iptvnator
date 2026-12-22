@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import type { PlaybackHistoryTarget } from '@iptvnator/playback/data-access';
 import { PlaybackHistoryConfirmation } from './playback-history-confirmation';
 
@@ -12,7 +13,7 @@ describe('PlaybackHistoryConfirmation', () => {
     };
     let target: PlaybackHistoryTarget;
     let revision: symbol;
-    let confirm: jest.Mock;
+    let confirm: Mock;
     let confirmation: PlaybackHistoryConfirmation;
 
     const play = (...positions: number[]) =>
@@ -21,7 +22,7 @@ describe('PlaybackHistoryConfirmation', () => {
     beforeEach(() => {
         target = streamA;
         revision = Symbol('first');
-        confirm = jest.fn();
+        confirm = vi.fn();
         confirmation = new PlaybackHistoryConfirmation({
             gate: { confirm },
             target: () => target,

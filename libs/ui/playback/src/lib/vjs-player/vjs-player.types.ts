@@ -1,4 +1,5 @@
 import type videoJs from 'video.js';
+import type { ArchiveSeekSource } from '@iptvnator/shared/interfaces';
 import type { NativePlaybackErrorInput } from '@iptvnator/playback/util';
 import { collectPlaybackCodecs } from '@iptvnator/playback/util';
 
@@ -11,6 +12,8 @@ export type VideoPlayerOptions = Record<string, unknown> & {
     autoplay?: boolean;
     controls?: boolean;
     isLive?: boolean;
+    /** MPEG-TS catch-up archive that seeks by reopening the stream. */
+    archiveSeek?: ArchiveSeekSource;
     reloadToken?: number;
     sources?: VideoPlayerSource[];
     spatialNavigation?: Record<string, unknown> & {
@@ -37,7 +40,7 @@ export type VideoJsTextTrack = {
     mode: TextTrackMode;
 };
 
-export type VideoJsTrackList<TTrack> = {
+type VideoJsTrackList<TTrack> = {
     length: number;
     [index: number]: TTrack;
     addEventListener?: (
@@ -67,7 +70,7 @@ export type VideoJsQualityLevelList = VideoJsTrackList<VideoJsQualityLevel> & {
     selectedIndex?: number;
 };
 
-export type VideoJsTech = {
+type VideoJsTech = {
     el?: () => Element | null;
     vhs?: {
         representations?: () => {
@@ -80,7 +83,7 @@ export type VideoJsTech = {
     };
 };
 
-export type VideoJsControlChild = {
+type VideoJsControlChild = {
     getChild?: (name: string) => VideoJsControlChild | null;
     addChild?: (
         name: string,

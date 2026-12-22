@@ -9,22 +9,20 @@ import type {
 } from './keyboard-shortcut-definitions';
 
 export { APP_KEYBOARD_SHORTCUTS };
-export type { KeyboardShortcutGroupId };
-
-export interface KeyboardShortcutDisplayItem {
+interface KeyboardShortcutDisplayItem {
     id: string;
     labelKey: string;
     icon: string;
     chords: readonly KeyboardShortcutDisplayChord[];
 }
 
-export interface KeyboardShortcutDisplayChord {
+interface KeyboardShortcutDisplayChord {
     id: string;
     ariaLabel: string;
     keys: readonly KeyboardShortcutDisplayKey[];
 }
 
-export interface KeyboardShortcutDisplayKey {
+interface KeyboardShortcutDisplayKey {
     id: string;
     label: string;
     ariaLabel: string;

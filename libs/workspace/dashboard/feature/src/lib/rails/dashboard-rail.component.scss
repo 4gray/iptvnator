@@ -1,6 +1,6 @@
 @use '@angular/material' as mat;
+@use '../../../../../../ui/styles/app-controls' as controls;
 @use '../../../../../../ui/styles/focus-ring';
-@use '../../../../../../ui/styles/skeleton-shimmer' as shimmer;
 // Everything that sets the rail's height comes from the geometry partial,
 // which the loading skeleton (`lib-dashboard-rail-skeleton`) shares.
 @use 'dashboard-rail-geometry' as geometry;
@@ -55,7 +55,7 @@
     }
 
     &:hover {
-        color: var(--app-selection-color);
+        color: var(--app-selection-text-color);
         background: color-mix(
             in srgb,
             var(--app-selection-color) 12%,
@@ -329,7 +329,7 @@
         var(--app-selection-color) 14%,
         transparent
     );
-    color: var(--app-selection-color);
+    color: var(--app-selection-text-color);
     letter-spacing: 0.02em;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -494,167 +494,56 @@
 }
 
 .rail__card--channel {
-    @include geometry.channel-card-box;
-    background: var(--app-widget-bg);
-    transition:
-        transform 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
+    // The box, hover and contents belong to `app-live-channel-card`.
+    transition: none;
 
     &:hover {
-        transform: translateY(-1px);
-        border-color: var(--app-selection-border, rgba(47, 123, 255, 0.4));
-        box-shadow:
-            0 6px 16px -10px rgba(0, 0, 0, 0.45),
-            0 0 0 1px var(--app-selection-border, rgba(47, 123, 255, 0.3));
-
-        .rail__channel-name {
-            color: var(--app-selection-color);
-        }
+        transform: none;
     }
 }
 
+// A channel card with actions keeps the end of its name row clear for ⋮.
+.rail__card--has-actions {
+    --live-channel-card-row-end-inset: 22px;
+}
+
+// ⋮ on a channel card: the channel list's quiet ghost button, centred on
+// the logo row, in the card's own text colour instead of the poster's white.
+.rail__action-trigger--channel {
+    top: 16px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--app-muted-color);
+    opacity: 0.76;
+    @include controls.ghost-icon-button(28px, 18px);
+
+    &:hover,
+    &:focus-visible,
+    &[aria-expanded='true'] {
+        opacity: 1;
+        color: var(--app-heading-color);
+        transform: none;
+    }
+}
+
+// The context menu's anchor: a zero-size point placed at the pointer.
+.rail__context-anchor {
+    position: fixed;
+    width: 0;
+    height: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
 .rail__channel-link {
-    @include geometry.channel-stack;
+    display: block;
     color: inherit;
     text-decoration: none;
-    border-radius: inherit;
+    border-radius: var(--rail-radius);
 
     &:focus-visible {
         @include focus-ring.focus-ring-declarations($offset: 3px);
     }
-}
-
-.rail__channel-row {
-    @include geometry.channel-row;
-}
-
-.rail__channel-logo {
-    @include geometry.channel-logo-box;
-    background: var(--app-content-bg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-
-    img {
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-        // Drop-shadow gives small logos some lift against the card surface
-        // without the dark wash from the poster-style live treatment.
-        filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.35));
-    }
-
-    &--fallback mat-icon {
-        font-size: 22px;
-        width: 22px;
-        height: 22px;
-        color: var(--app-selection-color);
-        opacity: 0.7;
-    }
-}
-
-.rail__channel-meta {
-    @include geometry.channel-meta-stack;
-}
-
-.rail__channel-name {
-    @include geometry.channel-name-type;
-    font-weight: 600;
-    color: var(--app-heading-color);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: color 0.15s ease;
-}
-
-.rail__channel-now {
-    @include geometry.channel-now-type;
-    font-weight: 500;
-    color: var(--app-muted-color);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-height: 1.35em;
-}
-
-// Shown while a portal card's first "now on air" answer is on its way: a
-// quiet shimmer bar in the programme slot, sized like one line of text.
-.rail__channel-now-placeholder {
-    @include shimmer.block(4px);
-
-    display: inline-block;
-    width: 62%;
-    height: 0.66em;
-    margin-top: 0.3em;
-    vertical-align: top;
-}
-
-@include shimmer.keyframes;
-
-.rail__channel-progress-row {
-    @include geometry.channel-progress-row-box;
-    color: var(--app-muted-color);
-}
-
-.rail__channel-live-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--app-space-1);
-    font-size: var(--app-text-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--app-status-live);
-    text-transform: uppercase;
-
-    &::before {
-        content: '';
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: var(--app-status-live);
-        box-shadow: 0 0 5px var(--app-status-live);
-    }
-}
-
-.rail__channel-progress {
-    position: relative;
-    flex: 1;
-    height: 3px;
-    border-radius: 2px;
-    background: color-mix(
-        in srgb,
-        var(--app-on-surface) 12%,
-        transparent
-    );
-    overflow: hidden;
-
-    i {
-        display: block;
-        width: 100%;
-        height: 100%;
-        background: var(--app-status-live);
-        border-radius: 2px;
-        // A full-width fill slid into place, neither a width nor animated: a
-        // live-EPG tick moves it by under one percent, so an animation was
-        // invisible yet cost a layout pass (width) or a burst of compositor
-        // frames (transform transition) on every tick.
-        transform: translateX(calc(var(--live-progress, 0) * 1% - 100%));
-    }
-
-    &--idle i {
-        // No EPG data yet — keep the bar neutral so it doesn't look like
-        // "0% watched".
-        background: color-mix(
-            in srgb,
-            var(--app-on-surface) 18%,
-            transparent
-        );
-    }
-}
-
-.rail__channel-time {
-    flex: 0 0 auto;
-    font-variant-numeric: tabular-nums;
 }

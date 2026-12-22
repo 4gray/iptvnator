@@ -1,0 +1,433 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { provideMockStore } from '@ngrx/store/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
+import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import {
+    SportsGuideService,
+    type SportsGuideQuery,
+    type SportsGuideResult,
+} from '@iptvnator/services';
+import type {
+    SportsFollows,
+    SportsGuideResponse,
+} from '@iptvnator/shared/interfaces';
+import { EpgProgrammeDialogService } from '@iptvnator/ui/epg';
+import { SportsRouteComponent } from './sports-route.component';
+
+// Synthetic sources and guide data only.
+function answer(
+    overrides: Partial<SportsGuideResponse> = {}
+): SportsGuideResponse {
+    return {
+        rows: 10,
+        guideSources: 1,
+        guideChannels: 2,
+        selection: 'confirmed',
+        confirmedCount: 0,
+        allCount: 0,
+        playlists: [
+            { id: 'm1', type: 'm3u', channels: 5, exact: 1, suggested: 0 },
+            { id: 'x1', type: 'xtream', channels: 9, exact: 1, suggested: 0 },
+            { id: 'empty', type: 'm3u', channels: 0, exact: 0, suggested: 0 },
+        ],
+        stalkerPlaylists: 1,
+        matches: [],
+        totals: { live: 0, replay: 0, unknown: 0, unmatched: 0 },
+        truncated: false,
+        ...overrides,
+    };
+}
+
+function setup(first: SportsGuideResult = { status: 'ok', guide: answer() }) {
+    const offsetMinutes = signal(0);
+    const lockVersion = signal(0);
+    const follows = signal<SportsFollows>({
+        teams: [],
+        leagues: [],
+        pins: [],
+    });
+    const load = jest
+        .fn<Promise<SportsGuideResult>, [SportsGuideQuery]>()
+        .mockResolvedValue(first);
+    const openProgramme = jest.fn().mockReturnValue(of(undefined));
+    const params = new BehaviorSubject(convertToParamMap({}));
+    TestBed.configureTestingModule({
+        imports: [SportsRouteComponent, TranslateModule.forRoot()],
+        providers: [
+            provideMockStore({
+                selectors: [
+                    {
+                        selector: selectAllPlaylistsMeta,
+                        value: [
+                            { _id: 'm1', title: 'Home list' },
+                            {
+                                _id: 'x1',
+                                title: 'Portal list',
+                                serverUrl: 'https://portal.example.test',
+                            },
+                            { _id: 'empty', title: 'Empty list' },
+                            { _id: 's1', macAddress: '00:1A:79:00:00:01' },
+                        ],
+                    },
+                ],
+            }),
+            {
+                provide: SportsGuideService,
+                useValue: {
+                    load,
+                    offsetMinutes,
+                    lockVersion,
+                    epgEnabled: signal(true),
+                    labEnabled: signal(true),
+                    follows,
+                    setFollows: (next: SportsFollows) => follows.set(next),
+                },
+            },
+            {
+                provide: Router,
+                useValue: { navigate: jest.fn().mockResolvedValue(true) },
+            },
+            {
+                provide: ActivatedRoute,
+                useValue: { queryParamMap: params },
+            },
+            {
+                provide: EpgProgrammeDialogService,
+                useValue: { open: openProgramme },
+            },
+        ],
+    });
+    const fixture = TestBed.createComponent(SportsRouteComponent);
+    const settle = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        await Promise.resolve();
+        fixture.detectChanges();
+    };
+    return {
+        fixture,
+        route: fixture.componentInstance,
+        load,
+        settle,
+        offsetMinutes,
+        lockVersion,
+        follows,
+        openProgramme,
+        navigate: TestBed.inject(Router).navigate as jest.Mock,
+        params,
+    };
+}
+
+describe('SportsRouteComponent', () => {
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('loads today for every list and offers lists that have channels', async () => {
+        const { route, load, settle } = setup();
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+        const query = load.mock.calls[0][0];
+        expect(query).toMatchObject({
+            playlistId: '',
+            selection: 'confirmed',
+            refresh: false,
+            // Stalker portals and Xtream sources have no M3U groups to lock.
+            m3uPlaylistIds: ['m1', 'empty'],
+        });
+        expect(new Date(query.fromMs).getHours()).toBe(0);
+        expect(query.toMs).toBeGreaterThan(query.fromMs);
+        expect(route.state()).toBe('ready');
+        expect(route.playlists()).toEqual([
+            { id: 'm1', name: 'Home list' },
+            { id: 'x1', name: 'Portal list' },
+        ]);
+    });
+
+    it('asks for names in the app language and stores what the viewer follows', async () => {
+        const { fixture, load, settle, follows } = setup();
+        TestBed.inject(TranslateService).use('ru');
+        await settle();
+        expect(load.mock.calls.at(-1)?.[0].locale).toBe('ru');
+
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.followsChanged.emit({ teams: ['Q1'], leagues: [], pins: [] });
+        expect(follows().teams).toEqual(['Q1']);
+    });
+
+    it('asks again when the day, list, offset or lock changes', async () => {
+        const { route, load, settle, offsetMinutes, lockVersion } = setup();
+        await settle();
+        route.day.set(1);
+        await settle();
+        route.playlistId.set('x1');
+        await settle();
+        offsetMinutes.set(30);
+        await settle();
+        lockVersion.set(1);
+        await settle();
+        route.reload(true);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(6);
+        expect(load.mock.calls[1][0].fromMs).toBe(load.mock.calls[0][0].toMs);
+        expect(load.mock.calls[2][0].playlistId).toBe('x1');
+        expect(load.mock.calls.map(([query]) => query.refresh)).toEqual([
+            false,
+            false,
+            false,
+            false,
+            false,
+            true,
+        ]);
+    });
+
+    it('drops a late answer to an older request', async () => {
+        const { route, load, settle } = setup();
+        let finishFirst!: (result: SportsGuideResult) => void;
+        load.mockReturnValueOnce(
+            new Promise<SportsGuideResult>((resolve) => (finishFirst = resolve))
+        );
+        await settle();
+        route.day.set(1);
+        await settle();
+        expect(route.guide()?.rows).toBe(10);
+        finishFirst({ status: 'ok', guide: answer({ rows: 999 }) });
+        await settle();
+        expect(route.guide()?.rows).toBe(10);
+    });
+
+    it('maps what the service could not do to a screen state', async () => {
+        for (const [status, state] of [
+            ['off', 'off'],
+            ['unavailable', 'unavailable'],
+            ['failed', 'error'],
+        ] as const) {
+            const { route, settle } = setup({ status });
+            await settle();
+            expect(route.state()).toBe(state);
+            expect(route.guide()).toBeNull();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('lets go of a chosen list that no longer has channels', async () => {
+        const { route, load, settle } = setup();
+        await settle();
+        load.mockResolvedValue({
+            status: 'ok',
+            guide: answer({ playlists: [] }),
+        });
+        route.playlistId.set('m1');
+        await settle();
+        await settle();
+        expect(route.playlistId()).toBe('');
+    });
+
+    it('opens an Xtream channel by its id and an M3U channel by its id', async () => {
+        const { route, settle, navigate } = setup();
+        await settle();
+        route.watch({
+            option: {
+                playlistId: 'x1',
+                name: 'Sample Sport 1',
+                via: 'id',
+                itemId: '101',
+            },
+            title: 'North City - South Town',
+        });
+        route.watch({
+            option: {
+                playlistId: 'm1',
+                name: 'Sample Sport 2',
+                via: 'manual',
+                itemId: 'c2',
+            },
+            title: 'North City - South Town',
+        });
+        // A list the answer does not know cannot be opened.
+        route.watch({
+            option: { playlistId: 'gone', name: '', via: 'id', itemId: '1' },
+            title: '',
+        });
+        expect(navigate).toHaveBeenCalledTimes(2);
+        const [xtream, m3u] = navigate.mock.calls;
+        expect(xtream[0]).toEqual(['/workspace', 'xtreams', 'x1', 'live']);
+        expect(JSON.stringify(xtream[1])).toContain('101');
+        expect(m3u).toEqual([
+            ['/workspace', 'playlists', 'm1', 'all'],
+            { state: { openM3uChannelId: 'c2' } },
+        ]);
+        // No stream address travels with either navigation.
+        expect(JSON.stringify(navigate.mock.calls)).not.toContain('http');
+
+        route.openEpgSettings();
+        expect(navigate).toHaveBeenLastCalledWith([
+            '/workspace/settings',
+            'epg',
+        ]);
+    });
+
+    it('shows the guide entry in the programme dialog and starts it from there', async () => {
+        const { route, settle, navigate, openProgramme, offsetMinutes } =
+            setup();
+        offsetMinutes.set(60);
+        await settle();
+        const option = {
+            playlistId: 'x1',
+            name: 'Sample Sport 1',
+            via: 'id',
+            itemId: '101',
+        } as const;
+        const show = {
+            channel: 'Guide Sport',
+            source: 1,
+            // Display time: the answer is already corrected by the offset.
+            startMs: Date.UTC(2026, 0, 10, 20, 0),
+            stopMs: Date.UTC(2026, 0, 10, 22, 0),
+            title: 'Football. North City - South Town',
+            description: 'Matchday 17.',
+            options: [option],
+        };
+        route.showProgramme({ show, channel: 'Sample Sport 1', option: null });
+        expect(openProgramme).toHaveBeenLastCalledWith({
+            // The dialog adds the offset itself.
+            start: '2026-01-10T19:00:00.000Z',
+            stop: '2026-01-10T21:00:00.000Z',
+            channel: 'Guide Sport',
+            title: 'Football. North City - South Town',
+            desc: 'Matchday 17.',
+            category: null,
+            channelName: 'Sample Sport 1',
+            primaryAction: null,
+        });
+        expect(navigate).not.toHaveBeenCalled();
+
+        openProgramme.mockReturnValue(of('live'));
+        route.showProgramme({ show, channel: 'Sample Sport 1', option });
+        expect(openProgramme.mock.calls[1][0].primaryAction).toBe('live');
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate.mock.calls[0][0]).toEqual([
+            '/workspace',
+            'xtreams',
+            'x1',
+            'live',
+        ]);
+    });
+
+    it('filters by the header search term and clears it on request', async () => {
+        const { fixture, route, navigate, params, settle } = setup();
+        await settle();
+        params.next(convertToParamMap({ q: 'harbour' }));
+        fixture.detectChanges();
+        expect(route.query()).toBe('harbour');
+        route.clearQuery();
+        expect(navigate).toHaveBeenCalledWith(
+            [],
+            expect.objectContaining({ queryParams: { q: null } })
+        );
+    });
+
+    it('shows placeholders only for a reload that takes a while', async () => {
+        jest.useFakeTimers();
+        try {
+            const { route, load, settle } = setup();
+            await settle();
+            let answer: (value: SportsGuideResult) => void = () => undefined;
+            const first = await load.mock.results[0].value;
+            load.mockReturnValueOnce(
+                new Promise<SportsGuideResult>((resolve) => (answer = resolve))
+            );
+            route.day.set(1);
+            await settle();
+            expect(route.refreshing()).toBe(false);
+            jest.advanceTimersByTime(200);
+            expect(route.refreshing()).toBe(true);
+            answer(first);
+            await settle();
+            expect(route.refreshing()).toBe(false);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('filters a day under the cap on screen without asking the worker again', async () => {
+        const { fixture, load, params, settle } = setup();
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.sport.set('hockey');
+        view.liveOnly.set(true);
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks the worker with active filters on a day over the cap', async () => {
+        const { fixture, load, params, settle } = setup({
+            status: 'ok',
+            guide: answer({
+                truncated: true,
+                facets: {
+                    scopedCount: 420,
+                    sports: [
+                        { sport: 'soccer', count: 410 },
+                        { sport: 'hockey', count: 10 },
+                    ],
+                    leagues: [],
+                },
+            }),
+        });
+        await settle();
+        // The over-cap answer alone, with no filter set, asks nothing more.
+        expect(load).toHaveBeenCalledTimes(1);
+
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.sport.set('hockey');
+        await settle();
+        expect(load).toHaveBeenCalledTimes(2);
+        expect(load.mock.calls[1][0]).toMatchObject({ sport: 'hockey' });
+
+        view.sport.set('');
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        const last = load.mock.calls.at(-1)?.[0];
+        expect(last).toMatchObject({ query: 'nightstar' });
+        expect(last?.sport).toBeUndefined();
+    });
+
+    it('asks a cut day again each minute while Live only is on', async () => {
+        const facets = { scopedCount: 420, sports: [], leagues: [] };
+        const { fixture, route, load, settle } = setup({
+            status: 'ok',
+            guide: answer({ truncated: true, facets }),
+        });
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.liveOnly.set(true);
+        await settle();
+        const asked = load.mock.calls.length;
+        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({ liveOnly: true });
+
+        // The same minute changes nothing; the next one asks again.
+        const minute = Math.floor(route.nowMs() / 60_000);
+        route.nowMs.set(minute * 60_000 + 59_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(asked);
+        route.nowMs.set((minute + 1) * 60_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(asked + 1);
+
+        // Without Live only the clock asks nothing.
+        view.liveOnly.set(false);
+        await settle();
+        const after = load.mock.calls.length;
+        route.nowMs.set((minute + 3) * 60_000);
+        await settle();
+        expect(load).toHaveBeenCalledTimes(after);
+    });
+});

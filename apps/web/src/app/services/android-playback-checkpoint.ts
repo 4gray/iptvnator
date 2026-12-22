@@ -1,4 +1,4 @@
-import { activityEnabled } from './activity-consent';
+import { activityEnabled } from '@iptvnator/workspace/runtime/data-access';
 import { playbackTimestamp } from '@iptvnator/shared/interfaces';
 import { inject } from '@angular/core';
 import { PORTAL_PLAYBACK_POSITIONS } from '@iptvnator/portal/shared/util/tokens';

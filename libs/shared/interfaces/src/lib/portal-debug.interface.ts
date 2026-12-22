@@ -5,7 +5,7 @@ export type PortalDebugTransport =
     | 'electron-renderer'
     | 'pwa-http';
 
-export type PortalDebugStatus = 'success' | 'error';
+type PortalDebugStatus = 'success' | 'error';
 
 export interface PortalDebugEvent {
     requestId: string;

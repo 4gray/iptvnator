@@ -4,7 +4,12 @@
     `resetActiveChannel()` — that clears the active channel the guide itself
     needs, so the guide would close again the moment it opened. `inert` keeps
     the hidden rail out of the tab order and away from assistive technology.
+    The list's title, the page's h1, is inert with it, so the guide brings its
+    own.
 -->
+@if (guideOpen()) {
+    <h1 class="visually-hidden">{{ 'EPG.GUIDE.TITLE' | translate }}</h1>
+}
 <div
     class="sidebar"
     [class.sidebar-collapsed]="isSidebarCollapsed()"
@@ -38,6 +43,7 @@
             [channels]="(channels$ | async)!"
             [channelsLoading]="channelsLoading()"
             [activeView]="activeView()"
+            [pageHeading]="!showMovieDetail()"
             [sidebarWidth]="sidebarWidth()"
             (sidebarWidthRequested)="onGroupedSidebarWidthRequested($event)"
             (sidebarWidthRequestEnded)="
@@ -47,11 +53,33 @@
             (selectedGroupChange)="onSidebarGroupSelected($event)"
         />
     } @loading {
+        <!-- Until the channel list's bundle loads, its title is not there. -->
+        @if (!showMovieDetail()) {
+            <h1 class="visually-hidden">
+                {{
+                    (activeView() === 'groups'
+                        ? 'CHANNELS.GROUPS'
+                        : 'CHANNELS.ALL_CHANNELS'
+                    ) | translate
+                }}
+            </h1>
+        }
         <app-channel-list-loading-state
             [view]="activeView()"
             [showEpg]="supportsEpg"
         />
     } @placeholder {
+        <!-- Until the channel list's bundle loads, its title is not there. -->
+        @if (!showMovieDetail()) {
+            <h1 class="visually-hidden">
+                {{
+                    (activeView() === 'groups'
+                        ? 'CHANNELS.GROUPS'
+                        : 'CHANNELS.ALL_CHANNELS'
+                    ) | translate
+                }}
+            </h1>
+        }
         <app-channel-list-loading-state
             [view]="activeView()"
             [showEpg]="supportsEpg"
@@ -121,6 +149,7 @@
                             [streamUrl]="embeddedPlayback()?.streamUrl ?? ''"
                             [title]="inlinePlayerTitle()"
                             [playback]="embeddedPlayback()"
+                            [startTime]="embeddedPlayback()?.startTime ?? 0"
                             [playerOverride]="
                                 activeChannelIsDash()
                                     ? dashPlayerOverride()
@@ -169,87 +198,42 @@
                 <div
                     class="epg"
                     [class.epg--inline]="canCollapseEpgPanel"
-                    [class.epg--list]="epgViewMode() === 'list'"
+                    [class.epg--list]="epgPanel.viewMode() === 'list'"
                     [class.epg-collapsed]="
-                        canCollapseEpgPanel && isLiveEpgPanelCollapsed()
+                        canCollapseEpgPanel && epgPanel.isCollapsed()
                     "
                 >
                     <div class="epg-content">
-                        @if (epgViewMode() === 'list') {
-                            <app-epg-list-view
-                                [programs]="epgPrograms()"
-                                [offsetMinutes]="epgOffsetMinutes()"
-                                [channelName]="timelineChannelName()"
-                                [channelLogo]="timelineChannelLogo()"
-                                [archiveContextKey]="archiveContextKey()"
-                                [archivePlaybackAvailable]="
-                                    archivePlaybackAvailable()
-                                "
-                                [archiveDays]="epgArchiveDays()"
-                                [activeProgram]="activeEpgProgramOrNull()"
-                                [isLivePlayback]="!showReturnToLive()"
-                                [selectedDate]="selectedLiveEpgDate()"
-                                [collapsed]="
-                                    canCollapseEpgPanel &&
-                                    isLiveEpgPanelCollapsed()
-                                "
-                                [summary]="liveEpgPanelSummary()"
-                                [summaryLabelKey]="
-                                    liveEpgPanelSummaryLabelKey()
-                                "
-                                [emptyReason]="liveEpgEmptyReason()"
-                                [guideAvailable]="canOpenGuide()"
-                                (programActivated)="
-                                    onTimelineProgramActivated($event)
-                                "
-                                (returnToLive)="returnToLivePlayback()"
-                                (selectedDateChange)="
-                                    onLiveEpgSelectedDateChange($event)
-                                "
-                                (collapsedChange)="
-                                    onLiveEpgPanelCollapsedChange($event)
-                                "
-                                (openEpgSettings)="openEpgSettings()"
-                                (openGuide)="openGuide()"
-                            />
-                        } @else {
-                            <app-epg-timeline
-                                [programs]="epgPrograms()"
-                                [offsetMinutes]="epgOffsetMinutes()"
-                                [channelName]="timelineChannelName()"
-                                [channelLogo]="timelineChannelLogo()"
-                                [archiveContextKey]="archiveContextKey()"
-                                [archivePlaybackAvailable]="
-                                    archivePlaybackAvailable()
-                                "
-                                [archiveDays]="epgArchiveDays()"
-                                [activeProgram]="activeEpgProgramOrNull()"
-                                [isLivePlayback]="!showReturnToLive()"
-                                [selectedDate]="selectedLiveEpgDate()"
-                                [collapsed]="
-                                    canCollapseEpgPanel &&
-                                    isLiveEpgPanelCollapsed()
-                                "
-                                [summary]="liveEpgPanelSummary()"
-                                [summaryLabelKey]="
-                                    liveEpgPanelSummaryLabelKey()
-                                "
-                                [emptyReason]="liveEpgEmptyReason()"
-                                [guideAvailable]="canOpenGuide()"
-                                (programActivated)="
-                                    onTimelineProgramActivated($event)
-                                "
-                                (returnToLive)="returnToLivePlayback()"
-                                (selectedDateChange)="
-                                    onLiveEpgSelectedDateChange($event)
-                                "
-                                (collapsedChange)="
-                                    onLiveEpgPanelCollapsedChange($event)
-                                "
-                                (openEpgSettings)="openEpgSettings()"
-                                (openGuide)="openGuide()"
-                            />
-                        }
+                        <app-live-epg-panel
+                            [viewMode]="epgPanel.viewMode()"
+                            [programs]="epgPrograms()"
+                            [offsetMinutes]="epgOffsetMinutes()"
+                            [channelName]="timelineChannelName()"
+                            [channelLogo]="timelineChannelLogo()"
+                            [archiveContextKey]="archiveContextKey()"
+                            [archivePlaybackAvailable]="
+                                archivePlaybackAvailable()
+                            "
+                            [archiveDays]="epgArchiveDays()"
+                            [activeProgram]="activeEpgProgramOrNull()"
+                            [isLivePlayback]="!showReturnToLive()"
+                            [selectedDate]="epgPanel.selectedDate()"
+                            [collapsed]="
+                                canCollapseEpgPanel && epgPanel.isCollapsed()
+                            "
+                            [summary]="liveEpgPanelSummary()"
+                            [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+                            [emptyReason]="liveEpgEmptyReason()"
+                            [guideAvailable]="canOpenGuide()"
+                            (programActivated)="
+                                onTimelineProgramActivated($event)
+                            "
+                            (returnToLive)="returnToLivePlayback()"
+                            (selectedDateChange)="epgPanel.selectDate($event)"
+                            (collapsedChange)="epgPanel.setCollapsed($event)"
+                            (openEpgSettings)="openEpgSettings()"
+                            (openGuide)="openGuide()"
+                        />
                     </div>
                 </div>
             }
@@ -265,9 +249,9 @@
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="toggleSidebar()" />
     } @else {
-        <app-portal-empty-state
-            icon="live_tv"
-            [message]="'CHANNELS.SELECT_CHANNEL_PLAYBACK' | translate"
+        <app-standby-panel
+            [heading]="'CHANNELS.SELECT_CHANNEL_TITLE' | translate"
+            [description]="'CHANNELS.SELECT_CHANNEL_HINT' | translate"
         />
     }
 </div>

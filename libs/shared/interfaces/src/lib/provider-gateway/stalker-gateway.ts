@@ -18,7 +18,7 @@ import {
  * transport sends, because the query string lands in portal and intermediary
  * access logs. `skipConnectionGuard` is a connection-guard flag.
  */
-export const STALKER_GATEWAY_CONTROL_KEYS: readonly string[] = [
+const STALKER_GATEWAY_CONTROL_KEYS: readonly string[] = [
     'targetId',
     'macAddress',
     'token',

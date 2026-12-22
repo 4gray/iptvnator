@@ -375,7 +375,7 @@ export function withStalkerEpg() {
                             )
                         );
 
-                        let mappings: Record<string, string> | null = null;
+                        let mappings: Record<string, string> | null;
                         try {
                             mappings = await epgBridge.getEpgMappingsBatch([
                                 ...keyById.values(),

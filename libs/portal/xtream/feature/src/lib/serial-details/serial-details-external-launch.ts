@@ -113,7 +113,7 @@ export function isEpisodeLaunchPending(owner: string | null): boolean {
 }
 
 /** Resolves once every queued launch of the owner settled (at once when none is pending). */
-export function whenEpisodeLaunchesSettle(owner: string | null): Promise<void> {
+function whenEpisodeLaunchesSettle(owner: string | null): Promise<void> {
     const tail = owner ? launchChains.get(scopedOwner(owner)) : undefined;
     return tail ? tail.then(() => undefined) : Promise.resolve();
 }
@@ -178,7 +178,7 @@ async function replayQueuedChoice(owner: string, key: string): Promise<void> {
         return;
     }
     countPending(key, 1);
-    let replaced = false;
+    let replaced: boolean;
     try {
         replaced = await closeOwnedEpisodeSession(queued.host, owner);
     } finally {

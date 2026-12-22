@@ -1,10 +1,4 @@
-import {
-    ComponentFixture,
-    fakeAsync,
-    flushMicrotasks,
-    TestBed,
-    tick,
-} from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateModule } from '@ngx-translate/core';
@@ -18,12 +12,12 @@ describe('EPG mapping search recovery', () => {
     let fixture: ComponentFixture<EpgMappingDialogComponent>;
     const matches = [{ id: 'demo', displayName: 'Demo news', iconUrl: null }];
     const bridge = {
-        getEpgMapping: jest.fn().mockResolvedValue(null),
-        searchEpgChannels: jest.fn(),
-        setEpgMapping: jest.fn().mockResolvedValue({ success: true }),
-        deleteEpgMapping: jest.fn().mockResolvedValue({ success: true }),
+        getEpgMapping: vi.fn().mockResolvedValue(null),
+        searchEpgChannels: vi.fn(),
+        setEpgMapping: vi.fn().mockResolvedValue({ success: true }),
+        deleteEpgMapping: vi.fn().mockResolvedValue({ success: true }),
     };
-    const epgService = { refreshEpgData: jest.fn() };
+    const epgService = { refreshEpgData: vi.fn() };
 
     beforeEach(async () => {
         bridge.searchEpgChannels.mockReset().mockResolvedValue(matches);
@@ -35,42 +29,56 @@ describe('EPG mapping search recovery', () => {
                     provide: MAT_DIALOG_DATA,
                     useValue: { channelKey: 'news', channelName: 'News' },
                 },
-                { provide: MatDialogRef, useValue: { close: jest.fn() } },
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatDialogRef, useValue: { close: vi.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
                 { provide: EpgRuntimeBridgeService, useValue: bridge },
                 { provide: EpgService, useValue: epgService },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(EpgMappingDialogComponent);
-        fixture.detectChanges();
         await fixture.whenStable();
+        // RxJS debounces with an interval. Leave Angular's render scheduler on real time.
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     });
 
-    function search(term: string) {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    async function search(term: string) {
         fixture.componentInstance.onSearchInput(term);
-        tick(301);
-        flushMicrotasks();
-        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(301);
+        await fixture.whenStable();
     }
+
+    it('says what the search matches while the query is empty', () => {
+        const input = (
+            fixture.nativeElement as HTMLElement
+        ).querySelector<HTMLInputElement>('input.app-field__control');
+
+        expect(input?.placeholder).toBe(
+            'EPG_MAPPING_DIALOG.SEARCH_PLACEHOLDER'
+        );
+    });
 
     it.each(['save', 'remove'] as const)(
         'reloads the open channel schedule after a mapping %s',
-        fakeAsync((action: 'save' | 'remove') => {
+        async (action: 'save' | 'remove') => {
             if (action === 'save') {
                 fixture.componentInstance.selectChannel('demo');
                 fixture.componentInstance.save();
             } else {
                 fixture.componentInstance.removeMapping();
             }
-            flushMicrotasks();
+            await fixture.whenStable();
 
             expect(epgService.refreshEpgData).toHaveBeenCalledTimes(1);
-        })
+        }
     );
 
-    it('distinguishes a rejected lookup from no matches and keeps accepting new queries', fakeAsync(() => {
+    it('distinguishes a rejected lookup from no matches and keeps accepting new queries', async () => {
         bridge.searchEpgChannels.mockRejectedValueOnce(new Error('offline'));
-        search('news');
+        await search('news');
         expect(fixture.componentInstance.searchFailed()).toBe(true);
         expect(
             fixture.nativeElement.querySelector('[role="alert"]').textContent
@@ -78,40 +86,39 @@ describe('EPG mapping search recovery', () => {
         expect(fixture.nativeElement.textContent).not.toContain(
             'EPG_MAPPING_DIALOG.NO_RESULTS'
         );
-        search('demo');
+        await search('demo');
         expect(bridge.searchEpgChannels).toHaveBeenCalledTimes(2);
         expect(fixture.componentInstance.searchFailed()).toBe(false);
         expect(fixture.componentInstance.results()).toEqual(matches);
         expect(fixture.componentInstance.loading()).toBe(false);
-    }));
+    });
 
-    it('retries the same query after a synchronous bridge failure', fakeAsync(() => {
+    it('retries the same query after a synchronous bridge failure', async () => {
         bridge.searchEpgChannels.mockImplementationOnce(() => {
             throw new Error('bridge unavailable');
         });
-        search('news');
+        await search('news');
         expect(fixture.componentInstance.searchFailed()).toBe(true);
         fixture.nativeElement
             .querySelector('[data-state-action="retry"]')
             .click();
-        tick(301);
-        flushMicrotasks();
+        await vi.advanceTimersByTimeAsync(301);
         expect(bridge.searchEpgChannels).toHaveBeenLastCalledWith('news');
         expect(fixture.componentInstance.results()).toEqual(matches);
         expect(fixture.componentInstance.searchFailed()).toBe(false);
-    }));
+    });
 
-    it('clears a previous selection when the query changes', fakeAsync(() => {
-        search('news');
+    it('clears a previous selection when the query changes', async () => {
+        await search('news');
         fixture.componentInstance.selectChannel('demo');
-        search('new query');
+        await search('new query');
         expect(fixture.componentInstance.selectedId()).toBeNull();
-    }));
+    });
 
-    it('clears a failed lookup when the query becomes too short without another request', fakeAsync(() => {
+    it('clears a failed lookup when the query becomes too short without another request', async () => {
         bridge.searchEpgChannels.mockRejectedValueOnce(new Error('offline'));
-        search('demo');
-        search(' ');
+        await search('demo');
+        await search(' ');
         expect(bridge.searchEpgChannels).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.searchFailed()).toBe(false);
         expect(fixture.componentInstance.loading()).toBe(false);
@@ -119,21 +126,21 @@ describe('EPG mapping search recovery', () => {
         expect(
             fixture.nativeElement.querySelector('[role="status"]')
         ).toBeNull();
-    }));
+    });
 
     it.each([undefined, null])(
         'treats an unavailable or empty bridge response (%s) as no results',
-        fakeAsync((response: undefined | null) => {
+        async (response: undefined | null) => {
             bridge.searchEpgChannels.mockReturnValueOnce(
                 response === undefined ? undefined : Promise.resolve(response)
             );
-            search('demo');
+            await search('demo');
             expect(fixture.componentInstance.results()).toEqual([]);
             expect(fixture.componentInstance.loading()).toBe(false);
             expect(fixture.componentInstance.searchFailed()).toBe(false);
             expect(fixture.nativeElement.textContent).toContain(
                 'EPG_MAPPING_DIALOG.NO_RESULTS'
             );
-        })
+        }
     );
 });

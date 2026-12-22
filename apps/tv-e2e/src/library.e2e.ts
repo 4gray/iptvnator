@@ -162,7 +162,9 @@ test('library removal of the active source resets Live categories for the replac
     const original = (await snapshot(page)).activeId;
     await nav(page, 'TV', false);
     await page.locator('.live-category').nth(1).click();
-    await expect(page.locator('.channel-pane-header')).toBeVisible();
+    await expect(
+        page.locator('.channel-pane .channel-pane-header')
+    ).toBeVisible();
     expect(
         (
             await request.delete(`${server}/v1/playlists/xtream`, { headers })
@@ -178,9 +180,9 @@ test('library removal of the active source resets Live categories for the replac
     await expect(page.locator('[data-focus="live-category:"]')).toBeFocused();
     await page.locator('[data-focus="live-category:"]').click();
     await expect(page.locator('.channel').first()).toBeVisible();
-    await expect(page.locator('.channel-pane-header')).toContainText(
-        'All channels'
-    );
+    await expect(
+        page.locator('.channel-pane .channel-pane-header')
+    ).toContainText('All channels');
 });
 test('renaming a retained server source preserves MAG identity; an explicit MAC edit normalizes it', async ({
     page,

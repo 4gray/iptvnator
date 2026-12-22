@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+// Nx supplies the project directory. Keep the workspace as Vitest's root
+// so JUnit classnames and coverage paths stay relative to the repository.
+const project = process.env['IPTVNATOR_TEST_ROOT'];
+if (!project) {
+    throw new Error('Run this configuration through pnpm nx test <project>.');
+}
+const src = `${project}/src`;
+const playback = project === 'libs/ui/playback';
+const compileComponents = playback || project === 'libs/ui/components';
+const useTestBed = compileComponents || project === 'libs/playlist/shared/util';
+
+// Vite's per-file tsconfig lookup misses projects without spec references.
+// Match sub-entrypoints before their parent barrels.
+const paths: Record<string, string[]> = JSON.parse(
+    readFileSync('tsconfig.base.json', 'utf8')
+).compilerOptions.paths;
+
+export default defineConfig({
+    plugins: compileComponents
+        ? [
+              (await import('@analogjs/vite-plugin-angular')).default({
+                  tsconfig: `${project}/tsconfig.spec.json`,
+                  jit: true,
+                  inlineStylesExtension: 'scss',
+                  // Unimported components also need Angular compilation for coverage.
+                  include: [`${src}/**/*.ts`],
+              }),
+          ]
+        : [],
+    resolve: {
+        alias: Object.keys(paths)
+            .filter(
+                (name) => name.startsWith('@iptvnator/') || name === '@package'
+            )
+            .sort((a, b) => b.length - a.length)
+            .map((find) => ({ find, replacement: resolve(paths[find][0]) })),
+    },
+    test: {
+        name: project,
+        globals: true,
+        pool: 'vmThreads',
+        restoreMocks: true,
+        unstubEnvs: true,
+        include: [`${src}/**/*.{spec,test}.ts`],
+        environment: useTestBed ? 'jsdom' : 'node',
+        setupFiles: useTestBed
+            ? [
+                  'libs/shared/testing/angular-test-setup.ts',
+                  ...(playback ? [`${src}/test-setup.ts`] : []),
+              ]
+            : [],
+        // Preserve the workspace ESM timeout for slower CI workers.
+        ...(compileComponents ? { testTimeout: 15_000 } : {}),
+        coverage: {
+            provider: 'istanbul',
+            reportsDirectory: `coverage/${project}`,
+            reporter: ['json', 'json-summary', 'lcovonly', 'text-summary'],
+            // Angular compiles HTML as a template. Istanbul can only instrument scripts.
+            include: [`${src}/**/*.{ts,js,mjs}`],
+            exclude: [
+                '**/*.{spec,test}.ts',
+                '**/test-setup.ts',
+                '**/test-stubs/**',
+                '**/*.generated.*',
+                '**/environments/**',
+                '**/index.ts',
+            ],
+        },
+    },
+});

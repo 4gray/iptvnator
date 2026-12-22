@@ -6,7 +6,7 @@ export interface SlowSeriesDownloadOptions {
     readonly totalBytes: number;
 }
 
-export const DEFAULT_SLOW_SERIES_DOWNLOAD_OPTIONS: SlowSeriesDownloadOptions = {
+const DEFAULT_SLOW_SERIES_DOWNLOAD_OPTIONS: SlowSeriesDownloadOptions = {
     chunkSize: 32 * 1024,
     intervalMs: 100,
     totalBytes: 8 * 1024 * 1024,

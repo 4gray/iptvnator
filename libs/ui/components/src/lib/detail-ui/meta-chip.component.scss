@@ -1,10 +1,12 @@
 @use '../../../../styles/focus-ring';
+@use '../../../../styles/hit-area';
 
 :host {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     box-sizing: border-box;
+    min-width: 0;
     max-width: 100%;
     padding: 3px 9px;
     border: 0;
@@ -25,7 +27,9 @@
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
-    overflow: hidden;
+    // Only the inline axis clips: a facet's pointer target is taller than
+    // the pill.
+    overflow: clip visible;
     text-overflow: ellipsis;
 }
 
@@ -38,7 +42,7 @@
 // selection tint sets it apart from the plain facts beside it.
 :host(.meta-chip--status) {
     --meta-chip-tint: var(--app-selection-surface, rgba(152, 184, 255, 0.16));
-    color: var(--app-selection-color, #98b8ff);
+    color: var(--app-selection-text-color, #98b8ff);
 }
 
 // Facets inside one chip ("Thriller · Drama"): each genre stays a button.
@@ -50,6 +54,7 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
+    @include hit-area.min-target;
 
     &:hover {
         text-decoration: underline;

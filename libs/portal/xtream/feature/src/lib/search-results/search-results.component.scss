@@ -119,3 +119,11 @@
     color: var(--mat-sys-on-surface-variant);
     font-size: var(--app-text-md);
 }
+
+// "Search all types" / "Include hidden categories" under an empty result.
+.search-widen {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--app-space-2);
+}

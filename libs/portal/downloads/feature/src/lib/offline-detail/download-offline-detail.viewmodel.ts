@@ -21,7 +21,7 @@ export type DeepReadonly<T> = T extends DeepReadonlyAtomic
           ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
           : T;
 
-export type DownloadOfflineSeasonCoordinate =
+type DownloadOfflineSeasonCoordinate =
     | {
           readonly seasonNumber: number;
           readonly seasonNumberState: 'known';
@@ -31,7 +31,7 @@ export type DownloadOfflineSeasonCoordinate =
           readonly seasonNumberState: 'unknown';
       };
 
-export type DownloadOfflineEpisodeCoordinate =
+type DownloadOfflineEpisodeCoordinate =
     | {
           readonly episodeNumber: number;
           readonly episodeNumberState: 'known';
@@ -59,7 +59,7 @@ export interface DownloadOfflineMovieDetail {
     readonly snapshot?: DeepReadonly<DownloadMetadataSnapshot>;
 }
 
-export interface DownloadOfflineSeriesDetail {
+interface DownloadOfflineSeriesDetail {
     readonly kind: 'series';
     readonly representative: DeepReadonly<DownloadItem>;
     readonly snapshot?: DeepReadonly<DownloadMetadataSnapshot>;

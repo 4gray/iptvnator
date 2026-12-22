@@ -148,6 +148,11 @@ The search worker opens the file from the initialized main SQLite connection.
 It keeps that profile during disconnect, even after the profile selector is
 cleared for relaunch.
 
+When the final search result lacks an end time, the lookup for a timed copy
+keeps the lowest matching row ID. `ORDER BY +p.id` preserves integer order
+while allowing the planner to seek by source and channel. Plain rowid order
+can make SQLite scan all listings for a source to satisfy `LIMIT 1`.
+
 "Now playing" for a channel list (`GET_CURRENT_PROGRAMS_BATCH`) runs on a
 second read-only worker of the same kind, `epgReadWorkerClient`, as the
 operation `DB_GET_CURRENT_EPG_PROGRAMS`. It is separate from the search worker
@@ -160,6 +165,32 @@ If the worker cannot answer or its query fails, the handler reads on the main
 connection (the worker runs the service with `onFailure: throw`), and
 `IPTVNATOR_DISABLE_EPG_READ_WORKER=1` forces that path (kill switch, remove
 after 0.27).
+
+For unscoped current programmes the dedicated reader uses
+`idx_epg_programs_time_range` when available. It can check `stop` in the
+index before looking up the full row. Without planner statistics a newly
+migrated guide can otherwise use the deduplication index and visit every
+historical row in the start range. The reader checks the schema once per
+connection. The indexed query first excludes out-of-window canonical UTC
+strings. It still checks normalized instants, including offset and legacy
+timestamps. It ranks active rows by start and title within each channel,
+keeping the latest valid end and its metadata for duplicate slots before
+applying the channel limit. Source-scoped reads and legacy catalogues keep
+planner selection.
+`IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` also restores planner selection here.
+
+EPG source settings read the oldest retained programme through
+`DB_GET_OLDEST_EPG_PROGRAM_STARTS` on the search worker instead: unlike the
+short "now playing" lookup, that scan can walk a large source, so it must not
+queue ahead of guide lookups or run on the main thread. The detail badge is
+advisory, so a failed worker read returns no date rather than falling back to a
+main-thread scan.
+
+Explore's "On air" (`DB_FIND_EPG_AIRINGS`) runs there for the same reason: it
+scans up to 300,000 programmes of the next days and indexes their titles.
+The Sports lab (`DB_FIND_SPORTS_GUIDE`) runs there too: it reads the
+programmes of up to three days plus a week of context and the saved live
+channel lists, inside one read transaction, and returns no source address.
 
 `EpgQueryService` therefore takes its connection as a constructor argument and
 must not import `database/connection`: the worker bundle would load the
@@ -933,19 +964,40 @@ pragmas.
 
 Applied now in both the shared connection path and worker-owned connections:
 
-1. `foreign_keys = ON`
-2. `journal_mode = WAL`
+1. `foreign_keys = ON`. The private connections that clear all guide rows
+   during handoff or a full reset disable checks and delete child tables
+   first so SQLite can truncate each table in bulk.
+2. `journal_mode = WAL` on published files. A new guide file uses the
+   rollback journal during its initial copy.
 3. `busy_timeout = 5000`, except the writable database worker, which waits
-   60 s (`database-worker-busy-timeout.ts`). An EPG import publishes a whole
-   guide in one IMMEDIATE transaction, measured at about 6 s of write lock
-   per 500,000 new programmes on an SSD. With 5 s, a favorite, playback
-   position or catalog batch written meanwhile failed with `SQLITE_BUSY`; the
-   worker now waits on its own thread and then writes. While it waits it
-   serves no other request. The main-process connection keeps 5 s because
-   its wait would freeze the window, so main-process writes (download and
-   recording progress) can still fail during a long publication.
+   60 s (`database-worker-busy-timeout.ts`). The longer timeout still covers
+   legacy single-file operation. The normal XMLTV writer uses a separate
+   [guide file](../../libs/shared/database/README.md#desktop-xmltv-cache).
+   Only the initial reservation and handoff write to the catalogue. Publication
+   uses IMMEDIATE on the guide alone. A guide lookup retries once if the
+   active connection changes during the read. Worker admission serializes
+   clears with the initial handoff, then releases the slot before downloads.
+   The optional small-guide search index is retried on the active file.
+   The M3U favorites and watch history mutations use BEGIN IMMEDIATE before
+   reading. This lets SQLite wait for a concurrent handoff before taking a
+   snapshot that would otherwise be stale at the first UPDATE.
    `IPTVNATOR_DISABLE_DB_WORKER_LONG_BUSY_TIMEOUT=1` restores 5 s; remove the
    switch after 0.27.
+
+The XMLTV writer uses an 8 MiB SQLite page cache and disables memory mapping
+on its own connection. Other connections keep their independent read budgets.
+`IPTVNATOR_DISABLE_EPG_WAL_TUNING=1` skips the writer's optional WAL tuning.
+
+For diagnostics, `IPTVNATOR_DISABLE_EPG_FAST_IMPORT=1` restores the former
+worker young generation and writer cache settings, uses SAX for all XML,
+stages one row per statement and uses SQL windows for interval merging.
+It also restores programme writes in batches of 1,000, full channel
+enumeration and plain rowid order for the search boundary lookup.
+It disables compact date acceleration, timestamp
+memoization, HTTP revalidation and incremental publication. It keeps
+unmigrated profiles on the legacy file.
+A started or completed move always uses the dedicated cache to avoid
+divergent data. Remove the switch after 0.27.
 
 Current sources:
 
@@ -971,9 +1023,12 @@ Keep worker lifecycle state out of the IPC registration layer. Add new EPG DB
 lookup behavior to `epg-query.service.ts`; add new EPG worker/progress behavior
 to `epg-worker.service.ts`.
 
-EPG fetch workers use an inactivity watchdog, not a fixed maximum import
-duration. `EpgWorkerService` starts the watchdog when the worker is created,
-refreshes it when the worker becomes ready, and refreshes it again whenever an
+EPG fetch workers use an inactivity watchdog. `EpgWorkerService` starts it
+when the worker is created. Fetch and clear workers pause their deadlines
+while waiting for database admission. The runtime rechecks outstanding
+shutdowns after each wait. Sending the command starts a fresh deadline.
+The fetch handler refreshes it on migration checkpoints, even after a
+failed cancellation, and whenever an
 `EPG_PROGRESS` event increases the channel or program counters. This lets very
 large XMLTV imports continue for longer than the nominal timeout as long as the
 parser/database pipeline is still making progress, while still terminating a
@@ -1387,7 +1442,6 @@ When adding another heavy SQLite operation:
 6. Reuse existing preload/service APIs where possible instead of creating a new
    renderer-facing contract.
 7. Re-run the worker unit test and at least one Electron runtime smoke.
-
 
 ### Optional favorites projection
 

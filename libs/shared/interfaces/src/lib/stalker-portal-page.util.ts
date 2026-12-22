@@ -10,7 +10,7 @@
  * Returned, never thrown, for the same reason as the auth-failure marker:
  * custom properties do not survive a rejected `ipcRenderer.invoke`.
  */
-export interface StalkerPortalPageMarker {
+interface StalkerPortalPageMarker {
     /** The landing page's `origin + pathname`, without query or credentials. */
     stalkerPortalPage: string;
 }

@@ -482,7 +482,8 @@ export async function launchPackagedElectronApp(
         throw new Error(
             `Packaged Linux executable is not a regular executable file at ${resolvedExecutablePath}: ${
                 error instanceof Error ? error.message : String(error)
-            }`
+            }`,
+            { cause: error }
         );
     }
 
@@ -679,7 +680,8 @@ export async function waitForAppReady(page: Page): Promise<void> {
         throw new Error(
             `Electron app did not render visible app-root within 30000ms. ${reason}. Diagnostics: ${JSON.stringify(
                 diagnostics
-            )}`
+            )}`,
+            { cause: error }
         );
     }
 
@@ -1384,7 +1386,7 @@ export function channelItemByTitle(page: Page, title: string): Locator {
 
 export function contentCardByTitle(page: Page, title: string): Locator {
     return page.locator('app-content-card').filter({
-        has: page.locator('h3', {
+        has: page.locator('.card-title', {
             hasText: flexibleTextPattern(title),
         }),
     });
@@ -1430,6 +1432,16 @@ export function playlistSwitcherTitle(page: Page): Locator {
     return page
         .locator('.playlist-switcher-trigger .playlist-info .name')
         .first();
+}
+
+/**
+ * A catalog grid card by its exact visible title. Not by accessible name: a
+ * card is named by everything it shows, so a rated one is "7.3 Title".
+ */
+export function catalogCardByTitle(page: Page, title: string): Locator {
+    return page
+        .locator('app-grid-list mat-card')
+        .filter({ has: page.getByText(title, { exact: true }) });
 }
 
 export function gridListCardByTitle(page: Page, title: string): Locator {
@@ -2331,7 +2343,7 @@ async function isButtonToggleSelected(toggle: Locator): Promise<boolean> {
 
 async function visibleContentCardTitles(page: Page): Promise<string[]> {
     return page
-        .locator('app-content-card h3')
+        .locator('app-content-card .card-title')
         .allInnerTexts()
         .then((titles) => titles.map((title) => title.trim()).filter(Boolean));
 }

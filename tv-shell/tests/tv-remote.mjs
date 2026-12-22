@@ -112,6 +112,18 @@ if (materialFocus) {
     await key('Enter');
     check(await materialInput.isChecked() === checked, 'another OK restores its original state');
 }
+// The footer sits right under the scrolling body: Down visits the controls scrolled past its
+// edge before Cancel, which is nearer the middle of a full-width field. Each field is focused
+// from the top of the body, so it scrolls in at the bottom edge with the next control clipped.
+const dialogBody = materialDialog.locator('mat-dialog-content');
+const focusFromTop = async (selector) => {
+    await dialogBody.evaluate((body) => { body.scrollTop = 0; });
+    await materialDialog.locator(selector).focus();
+};
+await focusFromTop('#serialNumber');
+check(/mdc-checkbox__native-control/.test(await key('ArrowDown')), 'Down from the serial number reaches the checkbox below it, not the footer');
+await focusFromTop('#signature2');
+check(/#username\b/.test(await key('ArrowDown')), 'Down from the last device field enters the credentials row before the footer');
 await key('Escape');
 await expect(materialDialog).toBeHidden();
 
@@ -124,11 +136,13 @@ await key('Enter');
 await page.waitForURL('**/workspace/sources');
 const addM3u = page.getByRole('button', { name: 'Add M3U', exact: true });
 await expect(addM3u).toBeVisible();
-// Past the last rail link, Down enters the welcome: its "Add source" action,
-// then the source types, one per row.
-// The header's add button has the same name, so scope to the welcome.
+// Down enters the paste field. Right reaches its action, which has the
+// same name as the header button. Down then visits the source types.
+const welcome = page.locator('app-welcome-paste');
 await key('ArrowDown', 3);
-await expect(page.locator('app-state-view').getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
+await expect(welcome.getByRole('textbox')).toBeFocused();
+await key('ArrowRight');
+await expect(welcome.getByRole('button', { name: 'Add source', exact: true })).toBeFocused();
 await key('ArrowDown');
 await expect(addM3u).toBeFocused();
 await key('ArrowDown');
@@ -143,14 +157,18 @@ check(await page.evaluate(() => /Xtream/i.test((document.querySelector('.apd-met
 const fields = [
     [/title|titre/i, 'Mock portal'],
     [/server|serveur|url/i, PROVIDER],
-    [/username|utilisateur/i, 'user'],
-    [/password|mot de passe/i, 'pass'],
 ];
 for (const [re, value] of fields) {
     const field = await reach(new RegExp('^input.*' + re.source, 'i'), ['ArrowDown'], 12);
     expect(field, `D-pad reaches the ${re.source} field`).toBeTruthy();
     await page.keyboard.type(value, { delay: 5 });
 }
+// Username and Password share a row under the full-width Server URL: one Down enters
+// the row at Username (not at the narrower Password), one Right moves on to Password.
+check(/^input#username/i.test(await key('ArrowDown')), 'one Down from Server URL lands on Username');
+await page.keyboard.type('user', { delay: 5 });
+check(/^input#password/i.test(await key('ArrowRight')), 'one Right from Username lands on Password');
+await page.keyboard.type('pass', { delay: 5 });
 await snap('form-filled');
 // Arrows reach the page only while the caret can still move: Left at the end of the
 // typed value is the browser's, Left at the start is the D-pad's (the layer stops it).
@@ -254,7 +272,7 @@ console.log('  after Enter on channel:', st.active);
 check(!!streamUrl, 'stream URL known for the external player: ' + streamUrl);
 
 console.log('5. Back / Menu');
-let handled = await page.evaluate(() => window.__tvShell.back());
+const handled = await page.evaluate(() => window.__tvShell.back());
 await page.waitForTimeout(800);
 console.log('  back →', handled, '| url:', page.url(), '| focused:', await focused());
 await snap('after-back');
@@ -263,7 +281,7 @@ await page.waitForTimeout(700);
 st = await state();
 console.log('  menu → scope:', st.scope, '| focused:', st.active);
 await snap('after-menu');
-handled = await page.evaluate(() => window.__tvShell.back());
+await page.evaluate(() => window.__tvShell.back());
 await page.waitForTimeout(500);
 st = await state();
 check(st.scope === 'document', 'Back closed the context menu (' + st.active + ')');
@@ -901,7 +919,7 @@ await page.evaluate(() => {
 await key('ArrowDown');
 check(await page.locator('#synthetic-card-link').evaluate((link) => document.activeElement === link),
     'a programmatic landing on a structural card enters its actionable child');
-console.log('15. player-loading rollback precedes the first Angular render');
+console.log('15. default startup renders before loading the web-player engines');
 const buildDir = join(dirname(fileURLToPath(import.meta.url)), '../../dist/apps/web');
 const selectors = ['app-art-player', 'app-vjs-player', 'app-html-video-player'];
 const engineChunks = readdirSync(buildDir).filter((name) => {
@@ -910,10 +928,9 @@ const engineChunks = readdirSync(buildDir).filter((name) => {
     return selectors.some((selector) => new RegExp('selectors:\\s*\\[\\[\\s*["\'`]' + selector + '["\'`]').test(code));
 });
 check(engineChunks.length > 0, 'the built PWA contains discoverable web-player engine chunks');
-for (const eager of [false, true]) {
+{
     const startupContext = await browser.newContext({ serviceWorkers: 'block' });
-    await startupContext.addInitScript((eager) => {
-        if (eager) localStorage.setItem('iptvnator.eagerPlayerLoading', '1');
+    await startupContext.addInitScript(() => {
         const observer = new MutationObserver(() => {
             if (document.querySelector('app-root')?.childElementCount) {
                 window.__syntheticFirstRender = performance.now();
@@ -921,15 +938,15 @@ for (const eager of [false, true]) {
             }
         });
         observer.observe(document, { childList: true, subtree: true });
-    }, eager);
+    });
     const startupPage = await startupContext.newPage();
     await startupPage.goto(URL_, { waitUntil: 'networkidle' });
     await startupPage.waitForFunction(() => window.__syntheticFirstRender > 0);
     const loaded = await startupPage.evaluate(() => performance.getEntriesByType('resource')
         .filter((entry) => entry.responseEnd > 0 && entry.responseEnd <= window.__syntheticFirstRender)
         .map((entry) => new URL(entry.name).pathname.split('/').pop()));
-    check(eager ? engineChunks.every((name) => loaded.includes(name)) : engineChunks.every((name) => !loaded.includes(name)),
-        eager ? 'rollback loads every engine before Angular renders' : 'default startup renders before loading the engines');
+    check(engineChunks.every((name) => !loaded.includes(name)),
+        'default startup renders before loading the engines');
     await startupContext.close();
 }
 console.log('16. backup export availability matches the runtime');

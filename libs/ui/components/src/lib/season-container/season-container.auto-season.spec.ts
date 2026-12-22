@@ -69,9 +69,9 @@ describe('SeasonContainerComponent default-season fallback', () => {
                         downloads: signal([]),
                     },
                 },
-                { provide: MatDialog, useValue: { open: jest.fn() } },
+                { provide: MatDialog, useValue: { open: vi.fn() } },
                 SeasonDownloadCoordinator,
-                { provide: MatSnackBar, useValue: { open: jest.fn() } },
+                { provide: MatSnackBar, useValue: { open: vi.fn() } },
             ],
         }).compileComponents();
 

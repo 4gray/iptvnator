@@ -106,11 +106,11 @@ describe('EpgEvents', () => {
                 }),
             });
             const result = await checkEpgFreshness(['shared-source'], 12);
-            expect(result).toEqual(
-                state === 'fresh'
-                    ? { freshUrls: ['shared-source'], staleUrls: [] }
-                    : { freshUrls: [], staleUrls: ['shared-source'] }
-            );
+            expect(result).toEqual({
+                freshUrls: state === 'fresh' ? ['shared-source'] : [],
+                staleUrls: state === 'fresh' ? [] : ['shared-source'],
+                oldestProgrammeStartByUrl: {},
+            });
         }
     );
 
@@ -244,7 +244,7 @@ describe('EpgEvents', () => {
         expect(Worker).toHaveBeenCalledWith(expect.any(URL), {
             resourceLimits: {
                 maxOldGenerationSizeMb: 4096,
-                maxYoungGenerationSizeMb: 512,
+                maxYoungGenerationSizeMb: 16,
             },
             workerData: {
                 nativeModuleSearchPaths: [

@@ -107,7 +107,7 @@ describe('readStalkerPortalPageUrl', () => {
     });
 
     it.each([null, undefined, HTML, { js: [] }, { stalkerPortalPage: '' }])(
-        'returns null for %p',
+        'returns null for %o',
         (value) => {
             expect(readStalkerPortalPageUrl(value)).toBeNull();
         }

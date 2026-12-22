@@ -15,7 +15,7 @@ import {
     ELECTRON_BRIDGE_APP_UPDATE_STATUSES,
     ElectronBridgeAppUpdateStatus,
 } from '@iptvnator/shared/interfaces';
-import { AppUpdateInstallService } from './services/app-update-install.service';
+import { AppUpdateInstallService } from '@iptvnator/workspace/runtime/data-access';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('App update');
@@ -164,7 +164,7 @@ export class AppUpdateNotificationCardComponent {
      * so specs can substitute it.
      */
     loadReleaseNotesDialog = () =>
-        import('./settings/app-update-release-notes-dialog.component');
+        import('@iptvnator/workspace/release-notes/ui');
 
     async openReleaseNotes(): Promise<void> {
         const status = this.status();

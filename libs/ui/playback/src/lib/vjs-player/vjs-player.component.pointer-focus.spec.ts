@@ -4,16 +4,16 @@ import { WEB_PLAYER_SHARED_CONTROLS } from '../player-controls/web-player-contro
 import type { VjsPlayerComponent as VjsPlayerComponentInstance } from './vjs-player.component';
 import type { VideoJsPlayer } from './vjs-player.types';
 
-const videoJsMock = jest.fn();
+const videoJsMock = vi.fn();
 
-jest.unstable_mockModule('video.js', () => ({ default: videoJsMock }));
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
-jest.unstable_mockModule('mpegts.js', () => ({
+vi.doMock('video.js', () => ({ default: videoJsMock }));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
+vi.doMock('mpegts.js', () => ({
     default: {
         Events: { ERROR: 'error' },
-        createPlayer: jest.fn(),
-        isSupported: jest.fn(() => false),
+        createPlayer: vi.fn(),
+        isSupported: vi.fn(() => false),
     },
 }));
 
@@ -105,27 +105,27 @@ describe('VjsPlayerComponent pointer focus release wiring', () => {
 
 function createPlayerMock(): VideoJsPlayer {
     const player = {
-        on: jest.fn(),
-        off: jest.fn(),
-        ready: jest.fn(),
-        getChild: jest.fn(() => null),
-        audioTracks: jest.fn(() => null),
-        textTracks: jest.fn(() => null),
-        currentTime: jest.fn(() => 0),
-        duration: jest.fn(() => 0),
-        error: jest.fn(() => null),
-        paused: jest.fn(() => true),
-        play: jest.fn(() => Promise.resolve()),
-        pause: jest.fn(),
-        volume: jest.fn(() => 1),
-        muted: jest.fn(() => false),
-        src: jest.fn(),
-        reset: jest.fn(),
-        dispose: jest.fn(),
-        isFullscreen: jest.fn(() => false),
-        requestFullscreen: jest.fn(),
-        exitFullscreen: jest.fn(),
-        controlBar: { getChild: jest.fn(() => null) },
+        on: vi.fn(),
+        off: vi.fn(),
+        ready: vi.fn(),
+        getChild: vi.fn(() => null),
+        audioTracks: vi.fn(() => null),
+        textTracks: vi.fn(() => null),
+        currentTime: vi.fn(() => 0),
+        duration: vi.fn(() => 0),
+        error: vi.fn(() => null),
+        paused: vi.fn(() => true),
+        play: vi.fn(() => Promise.resolve()),
+        pause: vi.fn(),
+        volume: vi.fn(() => 1),
+        muted: vi.fn(() => false),
+        src: vi.fn(),
+        reset: vi.fn(),
+        dispose: vi.fn(),
+        isFullscreen: vi.fn(() => false),
+        requestFullscreen: vi.fn(),
+        exitFullscreen: vi.fn(),
+        controlBar: { getChild: vi.fn(() => null) },
     };
     return player as unknown as VideoJsPlayer;
 }

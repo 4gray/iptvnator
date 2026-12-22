@@ -42,7 +42,7 @@ export type PlaylistMeta = Pick<
     | 'sourceSyncRevision'
 >;
 
-export interface StalkerPlaylistSessionMetadata {
+interface StalkerPlaylistSessionMetadata {
     stalkerToken: string;
     stalkerSessionIdentity?: string;
     stalkerWatchdogTimeout?: number;

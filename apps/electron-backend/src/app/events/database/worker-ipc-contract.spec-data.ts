@@ -74,6 +74,22 @@ const vodSourceRequest = {
     year: 1999,
     excludePlaylistId: playlistId,
 };
+const stalkerCatalogPage = {
+    type: 'vod',
+    status: 'running',
+    run: 1,
+    nextPage: 2,
+    total: 40,
+    items: [
+        {
+            providerId: '7',
+            title: 'Sample',
+            categoryId: '3',
+            added: null,
+            payload: { id: '7' },
+        },
+    ],
+};
 const vodSourceMatchKeys = ['tmdb:603', 'title:the matrix:1999'];
 const vodSourcePin = {
     matchKey: 'tmdb:603',
@@ -692,5 +708,28 @@ export const workerIpcContractCases: WorkerIpcContractCase[] = [
         operation: 'DB_CLEAR_VOD_SOURCE_PIN',
         args: [vodSourceMatchKeys],
         payload: { matchKeys: vodSourceMatchKeys },
+    },
+    {
+        operation: 'DB_GET_STALKER_CATALOG_STATE',
+        args: ['playlist-1'],
+        payload: { playlistId: 'playlist-1' },
+    },
+    {
+        operation: 'DB_SAVE_STALKER_CATALOG_PAGE',
+        args: ['playlist-1', stalkerCatalogPage],
+        payload: { playlistId: 'playlist-1', page: stalkerCatalogPage },
+    },
+    {
+        operation: 'DB_CLEAR_STALKER_CATALOG',
+        args: ['playlist-1'],
+        payload: { playlistId: 'playlist-1' },
+    },
+    {
+        operation: 'DB_SEARCH_STALKER_CATALOG',
+        args: ['playlist-1', { type: 'vod', term: 'matrix', page: 1 }],
+        payload: {
+            playlistId: 'playlist-1',
+            query: { type: 'vod', term: 'matrix', page: 1 },
+        },
     },
 ];

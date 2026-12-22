@@ -2,8 +2,8 @@
     @if (allPlaylistsLoaded()) {
         <app-empty-state
             [type]="'welcome-sources'"
-            [showElectronOnlyValueProps]="isElectron"
             (addPlaylistClicked)="onAddPlaylist($event)"
+            (pasteSubmitted)="pasteSubmitted.emit($event)"
         />
     }
 } @else if (visiblePlaylists().length === 0) {

@@ -171,7 +171,7 @@ describe('EpgWorkerService worker lifecycle', () => {
             expect(Worker).toHaveBeenCalledWith(expect.any(URL), {
                 resourceLimits: {
                     maxOldGenerationSizeMb: 4096,
-                    maxYoungGenerationSizeMb: 512,
+                    maxYoungGenerationSizeMb: 16,
                 },
                 workerData: {
                     nativeModuleSearchPaths: [
@@ -782,6 +782,7 @@ describe('EpgWorkerService worker lifecycle', () => {
         await new Promise((resolve) => setImmediate(resolve));
         for (const next of mockWorkerInstances.slice(1)) {
             next.emit('message', { type: 'READY' });
+            await new Promise((resolve) => setImmediate(resolve));
             next.emit('message', {
                 type:
                     next.postMessage.mock.calls[0][0].type === 'FETCH_EPG'
@@ -843,6 +844,7 @@ describe('EpgWorkerService worker lifecycle', () => {
         await new Promise((resolve) => setImmediate(resolve));
         for (const next of mockWorkerInstances.slice(beforeRetry)) {
             next.emit('message', { type: 'READY' });
+            await new Promise((resolve) => setImmediate(resolve));
             next.emit('message', {
                 type:
                     next.postMessage.mock.calls[0][0].type === 'FETCH_EPG'

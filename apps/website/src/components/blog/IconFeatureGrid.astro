@@ -22,16 +22,16 @@ const iconPaths = {
 
 <div class="not-prose my-6 grid gap-3 sm:grid-cols-2">
   {items.map((item) => (
-    <div class="rounded-xl border border-surface-700/70 bg-surface-900/45 p-4">
+    <div class="rounded-xl bg-surface-900 p-4">
       <div class="mb-2.5 flex items-center gap-2.5">
-        <span class="flex h-7 w-7 items-center justify-center rounded-md border border-accent-500/25 bg-accent-500/[0.1]">
-          <svg class="h-3.5 w-3.5 text-accent-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
+        <span>
+          <svg class="h-4 w-4 text-accent-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
             <path stroke-linecap="round" stroke-linejoin="round" d={iconPaths[item.icon ?? 'spark']} />
           </svg>
         </span>
         <h4 class="m-0 text-sm font-semibold text-surface-100">{item.title}</h4>
       </div>
-      <p class="m-0 text-sm leading-relaxed text-surface-400">{item.text}</p>
+      <p class="m-0 text-sm leading-relaxed text-surface-300">{item.text}</p>
     </div>
   ))}
 </div>

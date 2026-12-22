@@ -30,7 +30,7 @@ describe('SimilarRailComponent', () => {
 
     it('emits the item on click and swaps a broken poster for the fallback', () => {
         const host = fixture.nativeElement as HTMLElement;
-        const spy = jest.fn();
+        const spy = vi.fn();
         fixture.componentInstance.selected.subscribe(spy);
         host.querySelector<HTMLButtonElement>('.similar-card')!.click();
         expect(spy).toHaveBeenCalledWith(expect.objectContaining({ key: 'a' }));

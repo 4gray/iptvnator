@@ -138,7 +138,7 @@ export function withStalkerSnapshotRefresh() {
                             return false;
                         }
 
-                        let fresh: StalkerVodSource | null = null;
+                        let fresh: StalkerVodSource | null;
                         try {
                             const category = toSearchCategory(
                                 snapshot.category_id
@@ -268,10 +268,7 @@ function toSearchCategory(categoryId: unknown): string {
     return /^\d+$/.test(raw) ? raw : '*';
 }
 
-function sameEpisodeList(
-    a: unknown[] | undefined,
-    b: unknown[] | undefined
-): boolean {
+function sameEpisodeList(a: unknown, b: unknown): boolean {
     const left = Array.isArray(a) ? a : [];
     const right = Array.isArray(b) ? b : [];
     if (left.length !== right.length) {

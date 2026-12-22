@@ -24,13 +24,11 @@ import type {
     StalkerHandshakeOutcome,
 } from './stalker-auth.types';
 export type {
-    StalkerHandshakeResponse,
     StalkerProfileResponse,
     StalkerPortalCredentials,
     StalkerAuthenticateOptions,
     StalkerAuthenticationResult,
 } from './stalker-auth.types';
-export { StalkerAuthAbortedError } from './stalker-auth.utils';
 import {
     generatePrehash,
     generateRandom,

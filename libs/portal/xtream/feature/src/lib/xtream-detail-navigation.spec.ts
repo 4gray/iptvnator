@@ -7,8 +7,8 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import {
     CrossPortalSimilarService,
     RuntimeCapabilitiesService,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     injectXtreamDetailNavigation,
     type XtreamDetailNavigation,

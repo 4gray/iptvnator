@@ -68,7 +68,7 @@ export function formatClock(seconds: number): string {
  * Watched and remaining time from the same position and duration that draw the
  * progress bar, so the words can never contradict the bar.
  */
-export function progressParts(progress: Progress): {
+function progressParts(progress: Progress): {
     watched: string;
     left?: string;
 } {

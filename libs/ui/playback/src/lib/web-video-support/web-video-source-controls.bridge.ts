@@ -1,5 +1,6 @@
 import type { PlayerTrack } from '../player-controls/player-controls.model';
 import type { WebVideoControlsAdapter } from '../player-controls/web-video-controls.adapter';
+import type { WebVideoTimeline } from '../player-controls/web-video-controls.media-helpers';
 import { pickExternalSubtitleFile } from './web-video-external-subtitles';
 import { WebVideoSourceStats } from './web-video-source-stats';
 import { WebVideoSubtitleStyle } from './web-video-subtitle-style';
@@ -15,6 +16,8 @@ export interface WebVideoSourceControlsBridgeConfig {
     adapter: WebVideoControlsAdapter;
     isLive: () => boolean;
     showCaptions: () => boolean;
+    /** A catch-up archive's programme-long timeline, while one plays. */
+    timeline?: () => WebVideoTimeline | null;
 }
 
 export class WebVideoSourceControlsBridge {
@@ -43,6 +46,7 @@ export class WebVideoSourceControlsBridge {
         this.config.adapter.attach(this.config.video, {
             isLive: this.config.isLive,
             getDuration: () => this.readDuration(),
+            getTimeline: this.config.timeline,
             getAudioTracks: () => this.getAudioTracks(),
             setAudioTrack: (id) => this.setAudioTrack(id),
             getSubtitleTracks: () => this.getSubtitleTracks(),

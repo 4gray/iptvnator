@@ -112,7 +112,7 @@ export function sourceTypeLabel(
     return KIND_LABELS[kind];
 }
 
-export type SourceMetaPartKind =
+type SourceMetaPartKind =
     'type' | 'channels' | 'added' | 'updated' | 'url';
 
 export interface SourceMetaPart {

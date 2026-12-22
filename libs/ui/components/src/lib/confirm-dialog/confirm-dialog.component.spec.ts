@@ -8,8 +8,8 @@ describe('ConfirmDialogComponent actions', () => {
     it.each([false, true])(
         'keeps the action in place only when requested: %s',
         async (keepOpenOnConfirm) => {
-            const onConfirm = jest.fn();
-            const close = jest.fn();
+            const onConfirm = vi.fn();
+            const close = vi.fn();
             await TestBed.configureTestingModule({
                 imports: [
                     ConfirmDialogComponent,
@@ -70,11 +70,11 @@ describe('ConfirmDialogComponent labels and tone', () => {
                         subtitle: 'Living room · Xtream account',
                         message: 'Delete it?',
                         confirmLabel: 'Remove playlist',
-                        onConfirm: jest.fn(),
+                        onConfirm: vi.fn(),
                         ...data,
                     },
                 },
-                { provide: MatDialogRef, useValue: { close: jest.fn() } },
+                { provide: MatDialogRef, useValue: { close: vi.fn() } },
             ],
         }).compileComponents();
         const fixture = TestBed.createComponent(ConfirmDialogComponent);

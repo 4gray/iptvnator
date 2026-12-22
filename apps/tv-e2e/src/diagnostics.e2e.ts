@@ -131,12 +131,12 @@ test('with the TV service, Diagnostics adds that service’s own log', async ({
     ]);
     try {
         await page.addInitScript(
-            ({ port }) => {
+            ({ port, channel }) => {
                 class Bridge {
                     onservicecallback: (text: string) => void = () => undefined;
                     call(uri: string) {
                         const reply = uri.startsWith(
-                            'luna://com.iptvnator.tv.prototype.service/'
+                            `luna://com.iptvnator.tv.${channel}.service/`
                         )
                             ? {
                                   returnValue: true,
@@ -157,7 +157,12 @@ test('with the TV service, Diagnostics adds that service’s own log', async ({
                     window as unknown as { PalmServiceBridge: unknown }
                 ).PalmServiceBridge = Bridge;
             },
-            { port: service.port }
+            {
+                port: service.port,
+                channel: process.env.TV_NIGHTLY_VERSION
+                    ? 'nightly'
+                    : 'prototype',
+            }
         );
         await start(page);
         // start() admits only the fixed test servers; this one has its own port.

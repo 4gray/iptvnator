@@ -31,10 +31,11 @@ import {
 import {
     DataService,
     PlaylistsService,
+    RecordingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
-    TmdbEnrichmentService,
 } from '@iptvnator/services';
+import { TmdbEnrichmentService } from '@iptvnator/shared/tmdb-runtime';
 import {
     Channel,
     EpgProgram,
@@ -291,7 +292,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             false
         );
         expect(query('.sidebar-restore')).toBeNull();
-        expect(query('app-portal-empty-state')).not.toBeNull();
+        expect(query('app-standby-panel')).not.toBeNull();
         expect(hiddenState()).toBeNull();
     });
 
@@ -306,7 +307,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
             true
         );
         expect(query('.sidebar-restore')).not.toBeNull();
-        expect(query('app-portal-empty-state')).toBeNull();
+        expect(query('app-standby-panel')).toBeNull();
         expect(hiddenState()).not.toBeNull();
         expect(localStorage.getItem(liveSidebarStateStorageKey('m3u'))).toBe(
             'collapsed'
@@ -318,7 +319,7 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         expect(component.isSidebarCollapsed()).toBe(false);
         expect(query('.sidebar-restore')).toBeNull();
         expect(hiddenState()).toBeNull();
-        expect(query('app-portal-empty-state')).not.toBeNull();
+        expect(query('app-standby-panel')).not.toBeNull();
         expect(localStorage.getItem(liveSidebarStateStorageKey('m3u'))).toBe(
             'expanded'
         );
@@ -402,5 +403,101 @@ describe('VideoPlayerComponent — collapsible channels rail', () => {
         );
         expect(component.guideOpen()).toBe(true);
         expect(guideSource.scopeId()).toBe('group:Sports');
+    });
+
+    it('routes remote control events and disconnects them on destroy', () => {
+        const offChannel = jest.fn();
+        const offCommand = jest.fn();
+        let channelListener: (data: {
+            direction: 'up' | 'down';
+        }) => void = () => undefined;
+        let commandListener: (data: {
+            type: 'channel-select-number';
+            number: number;
+        }) => void = () => undefined;
+        const bridge = {
+            updateRemoteControlStatus: jest.fn(),
+            onChannelChange: jest.fn((listener: typeof channelListener) => {
+                channelListener = listener;
+                return offChannel;
+            }),
+            onRemoteControlCommand: jest.fn(
+                (listener: typeof commandListener) => {
+                    commandListener = listener;
+                    return offCommand;
+                }
+            ),
+        };
+        const previous = window.electron;
+        window.electron = bridge as unknown as typeof window.electron;
+        const runtime = TestBed.inject(RuntimeCapabilitiesService) as {
+            supportsRemoteControl: boolean;
+        };
+        runtime.supportsRemoteControl = true;
+        try {
+            const channelChange = jest
+                .spyOn(component, 'handleRemoteChannelChange')
+                .mockImplementation(() => undefined);
+            const selectNumber = jest
+                .spyOn(component, 'switchToChannelByNumber')
+                .mockImplementation(() => undefined);
+            fixture.detectChanges();
+
+            channelListener({ direction: 'down' });
+            commandListener({
+                type: 'channel-select-number',
+                number: 4,
+            });
+            fixture.destroy();
+
+            expect(channelChange).toHaveBeenCalledWith('down');
+            expect(selectNumber).toHaveBeenCalledWith(4);
+            expect(offChannel).toHaveBeenCalled();
+            expect(offCommand).toHaveBeenCalled();
+        } finally {
+            window.electron = previous;
+        }
+    });
+
+    it('enriches a stopped recording with the overlapping programmes', () => {
+        const liveChannel = {
+            id: 'channel-rec',
+            url: 'http://localhost/rec.m3u8',
+            name: 'Recorded TV',
+            epgParams: '',
+            radio: 'false',
+            tvg: { id: 'rec.tv', logo: '', name: 'Recorded TV' },
+        } as Channel;
+        const now = Date.now();
+        const program = {
+            start: new Date(now - 600_000).toISOString(),
+            stop: new Date(now + 600_000).toISOString(),
+            channel: 'rec.tv',
+            title: 'Recorded Show',
+            desc: null,
+            category: null,
+        } as EpgProgram;
+        activeChannel.set(liveChannel);
+        epgPrograms$.next([program]);
+        fixture.detectChanges();
+        const updatePrograms = jest
+            .spyOn(TestBed.inject(RecordingsService), 'updatePrograms')
+            .mockResolvedValue(undefined as never);
+        const event = {
+            targetPath: '/rec/m3u.ts',
+            startedAt: program.start,
+            endedAt: program.stop,
+            epgChannelId: component.recordingMetadata()?.epgChannelId,
+            sourceItemKey: 'channel-rec',
+        };
+
+        component.onRecordingStopped({ ...event, sourceItemKey: 'other' });
+        expect(updatePrograms).not.toHaveBeenCalled();
+
+        component.onRecordingStopped(event);
+        expect(updatePrograms).toHaveBeenCalledWith('/rec/m3u.ts', [
+            expect.objectContaining({ title: 'Recorded Show' }),
+        ]);
+        epgPrograms$.next([]);
     });
 });

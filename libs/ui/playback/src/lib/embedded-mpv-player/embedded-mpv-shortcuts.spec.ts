@@ -1,27 +1,28 @@
+import type { Mock } from 'vitest';
 import { EmbeddedMpvShortcuts } from './embedded-mpv-shortcuts';
 
 describe('EmbeddedMpvShortcuts', () => {
     let shortcuts: EmbeddedMpvShortcuts;
     let handlers: {
-        isAvailable: jest.Mock<boolean, []>;
-        onEscape: jest.Mock;
-        togglePaused: jest.Mock;
-        toggleFullscreen: jest.Mock;
-        seekBy: jest.Mock;
-        adjustVolume: jest.Mock;
-        toggleMute: jest.Mock;
+        isAvailable: Mock<() => boolean>;
+        onEscape: Mock;
+        togglePaused: Mock;
+        toggleFullscreen: Mock;
+        seekBy: Mock;
+        adjustVolume: Mock;
+        toggleMute: Mock;
     };
 
     beforeEach(() => {
         shortcuts = new EmbeddedMpvShortcuts();
         handlers = {
-            isAvailable: jest.fn(() => true),
-            onEscape: jest.fn(),
-            togglePaused: jest.fn(),
-            toggleFullscreen: jest.fn(),
-            seekBy: jest.fn(),
-            adjustVolume: jest.fn(),
-            toggleMute: jest.fn(),
+            isAvailable: vi.fn(() => true),
+            onEscape: vi.fn(),
+            togglePaused: vi.fn(),
+            toggleFullscreen: vi.fn(),
+            seekBy: vi.fn(),
+            adjustVolume: vi.fn(),
+            toggleMute: vi.fn(),
         };
         shortcuts.attach(handlers);
     });

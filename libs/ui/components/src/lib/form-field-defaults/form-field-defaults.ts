@@ -5,7 +5,7 @@ import {
 } from '@angular/material/form-field';
 
 /** The app's outlined, dynamically sized form fields (see m3-theme.scss). */
-export const APP_FORM_FIELD_DEFAULTS: MatFormFieldDefaultOptions = {
+const APP_FORM_FIELD_DEFAULTS: MatFormFieldDefaultOptions = {
     appearance: 'outline',
     subscriptSizing: 'dynamic',
 };

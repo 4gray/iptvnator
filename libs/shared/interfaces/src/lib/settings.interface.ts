@@ -1,4 +1,5 @@
 import type { AppUpdateChannel } from './app-update-channel.util';
+import type { LabsSettings } from './labs-settings';
 import { Language } from './language.enum';
 import { StreamFormat } from './stream-format.enum';
 import { ThemeAccent } from './theme-accent';
@@ -54,7 +55,7 @@ export enum StartupBehavior {
  */
 export type StartupWindowMode = 'normal' | 'maximized' | 'fullscreen';
 
-export const STARTUP_WINDOW_MODES: readonly StartupWindowMode[] = [
+const STARTUP_WINDOW_MODES: readonly StartupWindowMode[] = [
     'normal',
     'maximized',
     'fullscreen',
@@ -208,6 +209,12 @@ export interface Settings {
      */
     startupWindowMode?: StartupWindowMode;
     /**
+     * Hide the custom renderer-drawn title bar controls (menu, minimize,
+     * maximize, close) on Windows and Linux. Useful on tiling window managers
+     * such as Hyprland, Sway, or i3. Missing means `false`.
+     */
+    hideWindowControls?: boolean;
+    /**
      * Desktop update channel: `stable` (tagged releases) or `nightly`
      * (prereleases published from every master merge). Electron only;
      * a missing value means `stable`. Mirrored into the main-process config
@@ -260,18 +267,20 @@ export interface Settings {
     /** Custom live recording folder path (uses system Downloads folder if not set) */
     recordingFolder?: string;
     /**
-     * Embedded MPV frame-copy engine (experimental, macOS Apple Silicon and Linux).
-     * Applied on the next app start — the engine relaxes the window sandbox
-     * for its preload frame pump, which is fixed at window creation.
+     * Embedded MPV compatibility mode: keep the native-view engine instead
+     * of frame-copy, the default wherever its runtime is usable (macOS Apple
+     * Silicon, Windows, Linux x64). Applied on the next app start —
+     * frame-copy relaxes the window sandbox for its preload frame pump,
+     * which is fixed at window creation.
      */
-    embeddedMpvFrameCopy?: boolean;
+    embeddedMpvNativeView?: boolean;
     /**
      * Extra libmpv options for the embedded engine, one `key=value` per line
      * (no leading `--`), applied on every engine after the built-in options
      * and the network defaults, so a line here overrides them. Keys the
      * embed depends on (`EMBEDDED_MPV_FORBIDDEN_OPTION_KEYS`) are refused by
      * the form and skipped at session creation. Mirrored into the
-     * main-process config like `embeddedMpvFrameCopy`; a change applies to
+     * main-process config like `embeddedMpvNativeView`; a change applies to
      * the next embedded session.
      */
     embeddedMpvExtraOptions?: string;
@@ -338,6 +347,16 @@ export interface Settings {
      */
     preferEpgChannelLogos?: boolean;
     /**
+     * Legacy: the switch of web catch-up before it became the `webCatchUp`
+     * lab. Only read once, by `labsWithLegacySwitches`.
+     */
+    webXtreamCatchUp?: boolean;
+    /**
+     * Legacy: the switch of the Stalker catalog copy before it became the
+     * `stalkerCatalog` lab. Only read once, by `labsWithLegacySwitches`.
+     */
+    stalkerLocalCatalog?: boolean;
+    /**
      * Exact EPG source URLs the user has allowed to resolve to private/LAN
      * network addresses. Kept source-scoped instead of disabling SSRF
      * protection globally.
@@ -370,6 +389,12 @@ export interface Settings {
      * counts as interaction. Default 15.
      */
     parentalLockRelockMinutes?: ParentalLockRelockMinutes;
+    /**
+     * Settings → Labs: experimental features, all off by default and
+     * switched immediately (not through the staged settings form). See
+     * `labs-settings.ts`.
+     */
+    labs?: LabsSettings;
 }
 
 export type ParentalLockRelockMinutes = 0 | 5 | 15 | 30 | 60;

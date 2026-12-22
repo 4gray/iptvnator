@@ -1,15 +1,10 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import {
-    ELECTRON_BRIDGE_EPG_PROGRESS_PHASES,
-    ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES,
     ElectronBridgeApi,
     ElectronBridgeCurrentProgramsOptions,
     ElectronBridgeEpgFetchResult,
     ElectronBridgeEpgMapping,
     ElectronBridgeEpgProgress,
-    ElectronBridgeEpgProgressPhase,
-    ElectronBridgeEpgProgressStats,
-    ElectronBridgeEpgProgressStatus,
     ElectronBridgeEpgSearchProgram,
     ElectronBridgeEpgSearchResult,
     ElectronBridgeEpgGuideWindow,
@@ -25,11 +20,6 @@ import {
     RuntimeCapabilitiesService,
 } from '@iptvnator/services';
 
-export const EPG_IMPORT_STATUS = ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES;
-export const EPG_IMPORT_PHASE = ELECTRON_BRIDGE_EPG_PROGRESS_PHASES;
-export type EpgImportStatus = ElectronBridgeEpgProgressStatus;
-export type EpgImportPhase = ElectronBridgeEpgProgressPhase;
-export type EpgImportStats = ElectronBridgeEpgProgressStats;
 export type EpgImportProgress = ElectronBridgeEpgProgress;
 export type EpgFetchResult = ElectronBridgeEpgFetchResult;
 export type EpgFreshnessResult = ElectronBridgeEpgFreshnessResult;
@@ -75,6 +65,10 @@ type EpgElectronBridge = Pick<
 export class EpgRuntimeBridgeService {
     private readonly runtime = inject(RuntimeCapabilitiesService);
     private readonly preferences = inject(EpgPreferencesService);
+    private readonly clearRevisionState = signal(0);
+
+    /** Changes when renderer-initiated EPG data deletion succeeds. */
+    readonly clearRevision = this.clearRevisionState.asReadonly();
 
     get supportsImport(): boolean {
         return this.runtime.supportsEpgImport;
@@ -178,12 +172,23 @@ export class EpgRuntimeBridgeService {
         return this.bridge?.openEpgFileDialog?.() ?? Promise.resolve(null);
     }
 
+    private recordSuccessfulClear(
+        result: EpgClearResult | null
+    ): EpgClearResult | null {
+        if (result?.success) {
+            this.clearRevisionState.update((revision) => revision + 1);
+        }
+        return result;
+    }
+
     clearEpgData(): Promise<EpgClearResult | null> {
         if (!this.supportsDataManagement) {
             return Promise.resolve(null);
         }
 
-        return this.bridge?.clearEpgData?.() ?? Promise.resolve(null);
+        return (this.bridge?.clearEpgData?.() ?? Promise.resolve(null)).then(
+            (result) => this.recordSuccessfulClear(result)
+        );
     }
 
     clearEpgDataForSource(sourceUrl: string): Promise<EpgClearResult | null> {
@@ -199,7 +204,7 @@ export class EpgRuntimeBridgeService {
         return (
             this.bridge?.clearEpgDataForSource?.(normalizedSourceUrl) ??
             Promise.resolve(null)
-        );
+        ).then((result) => this.recordSuccessfulClear(result));
     }
 
     getChannelPrograms(
@@ -273,7 +278,8 @@ export class EpgRuntimeBridgeService {
 
     checkFreshness(
         urls: string[],
-        maxAgeHours?: number
+        maxAgeHours?: number,
+        includeOldestProgrammeStart = false
     ): Promise<EpgFreshnessResult | null> {
         if (!this.supportsSourceFreshness) {
             return Promise.resolve(null);
@@ -281,8 +287,11 @@ export class EpgRuntimeBridgeService {
 
         return this.preferences.run(
             () =>
-                this.bridge?.checkEpgFreshness?.(urls, maxAgeHours) ??
-                Promise.resolve(null),
+                this.bridge?.checkEpgFreshness?.(
+                    urls,
+                    maxAgeHours,
+                    includeOldestProgrammeStart
+                ) ?? Promise.resolve(null),
             null
         );
     }

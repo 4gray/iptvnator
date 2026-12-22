@@ -7,12 +7,12 @@ import { ResolvedPortalPlayback } from '@iptvnator/shared/interfaces';
 import { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import type { PortalInlinePlayerComponent as PortalInlinePlayerComponentInstance } from './portal-inline-player.component';
 
-jest.unstable_mockModule('video.js', () => ({
-    default: jest.fn(),
+vi.doMock('video.js', () => ({
+    default: vi.fn(),
 }));
 
-jest.unstable_mockModule('videojs-contrib-quality-levels', () => ({}));
-jest.unstable_mockModule('videojs-quality-selector-hls', () => ({}));
+vi.doMock('videojs-contrib-quality-levels', () => ({}));
+vi.doMock('videojs-quality-selector-hls', () => ({}));
 
 @Component({
     selector: 'app-web-player-view',
@@ -28,6 +28,8 @@ class StubWebPlayerViewComponent {
     readonly playback = input<unknown>(null);
     readonly volume = input(1);
     readonly playerOverride = input<unknown>(null);
+    /** The engine the view settled on; `null` = the stub does not say. */
+    readonly selectedPlayer = signal<string | null>(null);
     readonly startTime = input(0);
     readonly seriesNavigation = input<unknown>(null);
     readonly alternativeSources = input<unknown[]>([]);
@@ -159,7 +161,7 @@ describe('PortalInlinePlayerComponent', () => {
                 videoCodecs: [],
                 audioCodecs: [],
             },
-            trackLaunch: jest.fn(),
+            trackLaunch: vi.fn(),
         };
         let forwarded: PlaybackFallbackRequest | undefined;
         component.externalFallbackRequested.subscribe(
@@ -321,6 +323,133 @@ describe('PortalInlinePlayerComponent', () => {
             fixture.detectChanges();
 
             expect(component.title()).toBe('US | Some Movie');
+        });
+    });
+
+    describe('title and actions placement', () => {
+        async function setup(
+            player: string,
+            sharedControls?: boolean
+        ): Promise<void> {
+            TestBed.resetTestingModule();
+            await TestBed.configureTestingModule({
+                imports: [
+                    PortalInlinePlayerComponent,
+                    TranslateModule.forRoot(),
+                ],
+                providers: [
+                    {
+                        provide: SettingsStore,
+                        useValue: {
+                            player: signal(player),
+                            webPlayerSharedControls: signal(sharedControls),
+                            stripCountryPrefix: signal(false),
+                        },
+                    },
+                ],
+            })
+                .overrideComponent(PortalInlinePlayerComponent, {
+                    remove: { imports: [WebPlayerViewComponent] },
+                    add: { imports: [StubWebPlayerViewComponent] },
+                })
+                .compileComponents();
+
+            fixture = TestBed.createComponent(PortalInlinePlayerComponent);
+            fixture.componentRef.setInput(
+                'playbackSessionKey',
+                'host-owned-session-key'
+            );
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/movie.mp4',
+                title: 'Some Movie',
+            });
+            fixture.detectChanges();
+        }
+
+        const header = () =>
+            fixture.nativeElement.querySelector(
+                '.player-shell__header'
+            ) as HTMLElement;
+
+        it('lays the header on the picture for a web player with shared controls', async () => {
+            await setup('videojs');
+
+            expect(header().parentElement?.className).toBe(
+                'player-shell__screen'
+            );
+            expect(header().className).toContain(
+                'player-shell__header--overlay'
+            );
+            expect(header().querySelector('h1')?.textContent).toContain(
+                'Some Movie'
+            );
+            const close = header().querySelector(
+                '.player-shell__close'
+            ) as HTMLElement;
+            // Icon only on the picture, so the name comes from the label.
+            expect(close.getAttribute('aria-label')).toBe(
+                'PORTALS.CLOSE_PLAYER'
+            );
+        });
+
+        it.each([
+            ['Embedded MPV', 'embedded-mpv', undefined],
+            ['native web controls', 'html5', false],
+        ])(
+            'keeps a bar above the stage for %s',
+            async (_name, player, sharedControls) => {
+                await setup(player, sharedControls);
+
+                expect(header().parentElement?.className).toContain(
+                    'player-shell'
+                );
+                expect(header().closest('.player-shell__viewport')).toBeNull();
+                expect(header().className).not.toContain('--overlay');
+                expect(
+                    header()
+                        .querySelector('.player-shell__close')
+                        ?.textContent?.trim()
+                ).toContain('PORTALS.CLOSE_PLAYER');
+            }
+        );
+    });
+
+    describe('title and actions follow the playing engine', () => {
+        const header = () =>
+            fixture.nativeElement.querySelector(
+                '.player-shell__header'
+            ) as HTMLElement;
+
+        beforeEach(() => {
+            fixture.componentRef.setInput('playback', {
+                streamUrl: 'https://example.com/movie.mp4',
+                title: 'Some Movie',
+            });
+        });
+
+        it('uses the engine the host resolved, not the saved one', () => {
+            fixture.componentRef.setInput('playerOverride', 'embedded-mpv');
+            fixture.detectChanges();
+
+            expect(header().className).not.toContain('--overlay');
+            expect(header().closest('.player-shell__viewport')).toBeNull();
+        });
+
+        it('moves the header to a bar when one session switches to Embedded MPV', () => {
+            fixture.detectChanges();
+            expect(header().className).toContain(
+                'player-shell__header--overlay'
+            );
+
+            const view = fixture.debugElement.query(
+                By.directive(StubWebPlayerViewComponent)
+            ).componentInstance as StubWebPlayerViewComponent;
+            view.selectedPlayer.set('embedded-mpv');
+            fixture.detectChanges();
+            fixture.detectChanges();
+
+            expect(header().className).not.toContain('--overlay');
+            expect(header().closest('.player-shell__viewport')).toBeNull();
         });
     });
 
