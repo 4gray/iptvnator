@@ -311,7 +311,7 @@
                     [actionLabel]="'SPORTS.OPEN_EPG_SETTINGS' | translate"
                     (action)="settingsRequested.emit()"
                 />
-            } @else if (!data?.matches?.length) {
+            } @else if (!data?.matches?.length && !data?.facets) {
                 <app-state-view
                     icon="scoreboard"
                     data-test-id="sports-no-matches"

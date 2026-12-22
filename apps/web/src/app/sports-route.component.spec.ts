@@ -352,7 +352,20 @@ describe('SportsRouteComponent', () => {
         }
     });
 
-    it('re-queries the worker with active filters when the day is truncated', async () => {
+    it('filters a day under the cap on screen without asking the worker again', async () => {
+        const { fixture, load, params, settle } = setup();
+        await settle();
+        const view = fixture.debugElement.children[0].componentInstance;
+        view.sport.set('hockey');
+        view.liveOnly.set(true);
+        params.next(convertToParamMap({ q: 'nightstar' }));
+        await settle();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks the worker with active filters on a day over the cap', async () => {
         const { fixture, load, params, settle } = setup({
             status: 'ok',
             guide: answer({
@@ -368,39 +381,22 @@ describe('SportsRouteComponent', () => {
             }),
         });
         await settle();
+        // The over-cap answer alone, with no filter set, asks nothing more.
         expect(load).toHaveBeenCalledTimes(1);
 
-        load.mockResolvedValueOnce({
-            status: 'ok',
-            guide: answer({
-                truncated: false,
-                facets: {
-                    scopedCount: 420,
-                    sports: [
-                        { sport: 'soccer', count: 410 },
-                        { sport: 'hockey', count: 10 },
-                    ],
-                    leagues: [],
-                },
-            }),
-        });
         const view = fixture.debugElement.children[0].componentInstance;
         view.sport.set('hockey');
         await settle();
         expect(load).toHaveBeenCalledTimes(2);
         expect(load.mock.calls[1][0]).toMatchObject({ sport: 'hockey' });
 
-        // Clearing the filter after a server-filtered load re-queries unfiltered.
-        load.mockResolvedValueOnce({
-            status: 'ok',
-            guide: answer({ truncated: true }),
-        });
         view.sport.set('');
         params.next(convertToParamMap({ q: 'nightstar' }));
         await settle();
-        expect(load.mock.calls.at(-1)?.[0]).toMatchObject({
-            query: 'nightstar',
-        });
-        expect(load.mock.calls.at(-1)?.[0].sport).toBeUndefined();
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        await settle();
+        const last = load.mock.calls.at(-1)?.[0];
+        expect(last).toMatchObject({ query: 'nightstar' });
+        expect(last?.sport).toBeUndefined();
     });
 });

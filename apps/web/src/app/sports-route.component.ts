@@ -12,7 +12,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { map } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
 import {
     buildM3uChannelNavigationTarget,
@@ -41,6 +41,7 @@ import {
 const CLOCK_TICK_MS = 30_000;
 /** A reload faster than this never shows its placeholders. */
 const BUSY_DELAY_MS = 150;
+const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * `/workspace/sports` (Settings → Labs → Sports). Owns the request: the
@@ -108,9 +109,17 @@ export class SportsRouteComponent {
         liveOnly: false,
         mineOnly: false,
     });
-    private readonly serverFilterVersion = signal(0);
-    private serverFiltered = false;
-    private lastFilterKey = '';
+    /** The search as the worker gets it: typing does not ask per key. */
+    private readonly workerQuery = toSignal(
+        inject(ActivatedRoute).queryParamMap.pipe(
+            map((params) => (params.get('q') ?? '').trim()),
+            debounceTime(SEARCH_DEBOUNCE_MS),
+            distinctUntilChanged()
+        ),
+        { initialValue: '' }
+    );
+    /** A day over the match cap: only then do filters go to the worker. */
+    private readonly overCap = computed(() => !!this.guide()?.facets);
 
     /** The day follows the clock across midnight. */
     private readonly today = computed(() =>
@@ -169,59 +178,47 @@ export class SportsRouteComponent {
             this.request++;
         });
 
-        // Re-query the worker on filter changes when the day is truncated or
-        // the current answer was already narrowed by worker-side filters.
         effect(() => {
-            const filters = this.viewFilters();
-            const search = this.query().trim();
-            const follows = filters.mineOnly ? this.sports.follows() : null;
-            const key = JSON.stringify([filters, search, follows]);
-            if (key === this.lastFilterKey) return;
-            const initialized = this.lastFilterKey !== '';
-            this.lastFilterKey = key;
-            if (!initialized) return;
-            if (untracked(this.guide)?.truncated || this.serverFiltered) {
-                this.serverFilterVersion.update((count) => count + 1);
-            }
-        });
-
-        effect(() => {
-            const filters = untracked(this.viewFilters);
-            const search = untracked(this.query).trim();
-            const hasFilter =
-                !!filters.sport ||
-                !!filters.league ||
-                !!search ||
-                filters.liveOnly ||
-                filters.mineOnly;
             const query = {
                 ...this.window(),
                 playlistId: this.playlistId(),
                 selection: this.selection(),
                 m3uPlaylistIds: this.m3uIds(),
                 locale: this.language(),
-                ...(filters.sport ? { sport: filters.sport } : {}),
-                ...(filters.league ? { league: filters.league } : {}),
-                ...(search ? { query: search } : {}),
-                ...(filters.liveOnly ? { liveOnly: true } : {}),
-                ...(filters.mineOnly
-                    ? {
-                          mineOnly: true,
-                          follows: untracked(this.sports.follows),
-                      }
-                    : {}),
+                ...this.workerFilters(),
             };
             // Each of these changes what the worker may answer.
             this.sports.offsetMinutes();
             this.sports.lockVersion();
             this.sports.epgEnabled();
             this.sports.labEnabled();
-            this.serverFilterVersion();
             this.forced();
-            this.serverFiltered = hasFilter;
             untracked(() => void this.run(query, this.takeRefresh()));
         });
     }
+
+    /**
+     * Filters the worker applies before its cap. A day under the cap is
+     * filtered on screen and never asks again; one over it asks per change,
+     * including once when its first answer arrives with a filter already set.
+     */
+    private readonly workerFilters = computed(
+        () => {
+            if (!this.overCap()) return {};
+            const { sport, league, liveOnly, mineOnly } = this.viewFilters();
+            const query = this.workerQuery();
+            return {
+                ...(sport ? { sport } : {}),
+                ...(league ? { league } : {}),
+                ...(query ? { query } : {}),
+                ...(liveOnly ? { liveOnly: true } : {}),
+                ...(mineOnly
+                    ? { mineOnly: true, follows: this.sports.follows() }
+                    : {}),
+            };
+        },
+        { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+    );
 
     setFilters(filters: {
         sport: string;

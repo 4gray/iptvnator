@@ -205,7 +205,7 @@ export interface SportsGuideResponse {
     totals: Record<SportsWatchCategory, number>;
     /** More matches than `SPORTS_GUIDE_MAX_MATCHES` were found. */
     truncated: boolean;
-    /** Pre-cap counts for Sport and League menus across all matching games. */
+    /** A day over the cap only: Sport and League menu counts before the cap. */
     facets?: {
         scopedCount: number;
         sports: { sport: string; count: number }[];

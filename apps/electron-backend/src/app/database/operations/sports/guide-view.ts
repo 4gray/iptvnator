@@ -1,7 +1,9 @@
 import {
     SPORTS_GUIDE_MAX_MATCHES,
+    filterSportsMatches,
+    sportsCounts,
+    sportsLeagues,
     type ElectronBridgeSportsGuideRequest,
-    type SportsBroadcastState,
     type SportsGuideEvidence,
     type SportsGuideMatch,
     type SportsGuidePlaylist,
@@ -196,96 +198,6 @@ function match(card: any, locale: string): SportsGuideMatch {
     };
 }
 
-const foldText = (text: string) => text.toLowerCase().replace(/ё/g, 'е');
-
-function isLiveMatchState(state: SportsBroadcastState): boolean {
-    return state === 'live' || state === 'likelyLive';
-}
-
-function focusShowing(
-    item: SportsGuideMatch,
-    playlistId: string,
-    nowMs: number
-): SportsGuideShowing {
-    const isExact = (via: string) => via === 'id' || via === 'manual';
-    const hasExact = (show: SportsGuideShowing['shows'][number]) =>
-        show.options.some(
-            (opt) =>
-                (!playlistId || opt.playlistId === playlistId) &&
-                isExact(opt.via)
-        );
-    const own = item.showings.filter((s) => s.shows.some(hasExact));
-    const pool = own.length ? own : item.showings;
-    const shows = (s: SportsGuideShowing) =>
-        own.length ? s.shows.filter(hasExact) : s.shows;
-    const onNow = pool.find((s) =>
-        shows(s).some((show) => show.startMs <= nowMs && nowMs < show.stopMs)
-    );
-    if (onNow) return onNow;
-    const next = pool
-        .filter((s) => shows(s).some((show) => show.startMs > nowMs))
-        .sort((a, b) => a.startMs - b.startMs)[0];
-    return next ?? pool[pool.length - 1] ?? item.showings[0];
-}
-
-function pinKeyFor(item: SportsGuideMatch, displayOffsetMs = 0): string {
-    if (!item.sides?.length) return item.id;
-    const sides = item.sides.map((side) => side.key).sort();
-    const day = new Date(item.startMs + displayOffsetMs)
-        .toISOString()
-        .slice(0, 10);
-    return `${sides.join('/')}@${day}`;
-}
-
-function matchesSearch(item: SportsGuideMatch, words: string[]): boolean {
-    if (!words.length) return true;
-    const text = foldText(
-        [
-            item.title,
-            item.league?.name ?? '',
-            ...(item.variants ?? []),
-            ...item.showings.flatMap((s) =>
-                s.shows.map((show) =>
-                    [
-                        show.channel,
-                        show.title,
-                        ...show.options.map((opt) => opt.name),
-                    ].join(' ')
-                )
-            ),
-        ].join(' ')
-    );
-    return words.every((word) => text.includes(word));
-}
-
-function computeFacets(
-    scoped: readonly SportsGuideMatch[],
-    ofSport: readonly SportsGuideMatch[]
-): NonNullable<SportsGuideResponse['facets']> {
-    const sportMap = new Map<string, number>();
-    for (const item of scoped)
-        sportMap.set(item.sport, (sportMap.get(item.sport) ?? 0) + 1);
-    const sports = [...sportMap]
-        .map(([sport, count]) => ({ sport, count }))
-        .sort((a, b) => b.count - a.count || a.sport.localeCompare(b.sport));
-
-    const leagueMap = new Map<string, { name: string; count: number }>();
-    for (const { league } of ofSport) {
-        if (!league) continue;
-        const entry = leagueMap.get(league.key) ?? {
-            name: league.name,
-            count: 0,
-        };
-        entry.count++;
-        leagueMap.set(league.key, entry);
-    }
-    const leagues = [...leagueMap]
-        .map(([key, entry]) => ({ key, ...entry }))
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-
-    return { scopedCount: scoped.length, sports, leagues };
-}
-
 /**
  * Playlist and clock dependent part of the pipeline: pick the windows, fold
  * them into matches and vote once per match from the chosen playlist's
@@ -337,34 +249,35 @@ export function buildSportsGuide(
     const locale = request.locale ?? 'en';
     const allMatches = ordered.map((card: any) => match(card, locale));
 
-    // Apply filters before the 400-match cap so later games remain reachable.
-    const words = foldText((request.query ?? '').trim())
-        .split(/\s+/)
-        .filter(Boolean);
-    const follows = request.follows ?? { teams: [], leagues: [], pins: [] };
-    const displayOffsetMs = request.displayOffsetMs ?? 0;
-    const scoped = allMatches.filter((item) => {
-        if (
-            request.liveOnly &&
-            !isLiveMatchState(focusShowing(item, playlist, request.nowMs).state)
-        )
-            return false;
-        if (request.mineOnly) {
-            const mine =
-                follows.pins.includes(pinKeyFor(item, displayOffsetMs)) ||
-                (!!item.league && follows.leagues.includes(item.league.key)) ||
-                (item.sides ?? []).some((s) => follows.teams.includes(s.key));
-            if (!mine) return false;
-        }
-        return matchesSearch(item, words);
-    });
+    // Filters run before the cap so a later game stays reachable; the menus
+    // then need counts the screen cannot take from the capped list.
+    const scoped = filterSportsMatches(
+        allMatches,
+        {
+            query: request.query ?? '',
+            liveOnly: !!request.liveOnly,
+            mineOnly: !!request.mineOnly,
+        },
+        playlist,
+        request.nowMs,
+        request.follows,
+        request.displayOffsetMs
+    );
     const ofSport = request.sport
         ? scoped.filter((item) => item.sport === request.sport)
         : scoped;
     const visible = request.league
         ? ofSport.filter((item) => item.league?.key === request.league)
         : ofSport;
-    const facets = computeFacets(scoped, ofSport);
+    // Only a day over the cap needs them: otherwise the screen counts itself.
+    const facets =
+        allMatches.length > SPORTS_GUIDE_MAX_MATCHES
+            ? {
+                  scopedCount: scoped.length,
+                  sports: sportsCounts(scoped),
+                  leagues: sportsLeagues(ofSport),
+              }
+            : undefined;
 
     const index = teamIndex();
     return {
@@ -379,7 +292,7 @@ export function buildSportsGuide(
         matches: visible.slice(0, SPORTS_GUIDE_MAX_MATCHES),
         totals: totals as SportsGuideResponse['totals'],
         truncated: visible.length > SPORTS_GUIDE_MAX_MATCHES,
-        facets,
+        ...(facets ? { facets } : {}),
         ...(index
             ? { dictionary: { built: index.built, teams: index.size } }
             : {}),

@@ -99,6 +99,8 @@ describe('findSportsGuide', () => {
         expect(guide.guideSources).toBe(2);
         expect(guide.selection).toBe('confirmed');
         expect(guide.matches).toHaveLength(1);
+        // Under the cap the screen counts its own menus.
+        expect(guide.facets).toBeUndefined();
         const [match] = guide.matches;
         expect(match.title).toBe('Port Vega — Rif');
         expect(match.sport).toBe('soccer');
