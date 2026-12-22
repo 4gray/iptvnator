@@ -90,7 +90,7 @@ const ACCOUNT_CHECK_ROUTES = new Set([
     '/player_api.php',
     '/player_api.php?action=get_account_info',
 ]);
-export const JOURNEY_ACCOUNT_CHECK_DELAY_ENV =
+const JOURNEY_ACCOUNT_CHECK_DELAY_ENV =
     'IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS';
 
 export async function startJourneyMockRequestLedger(
