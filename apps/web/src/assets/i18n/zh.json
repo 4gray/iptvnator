@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "显示密码",
         "FILTER_BY_NAME": "按名称筛选",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "添加日期",
             "NAME_ASC": "名称（A-Z）",
             "NAME_DESC": "名称（Z-A）",
             "NEWEST": "添加日期（最新优先）",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "清理失效的源…",
+        "ACTION": "清理",
         "SCOPE": "媒体库中的所有网络源，不受页面筛选条件影响。",
         "CONSEQUENCES": "仅删除您选择的源。其保存的收藏、观看历史和播放进度也将一并移除。已下载的文件会保留。",
         "SUMMARY": "已检查 {{checked}}/{{total}} · 可用 {{available}} · 已删除 {{deleted}} · 已跳过 {{skipped}} · 失败 {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "缩短名称",
         "LAYOUT_BOARD": "列",
         "SEARCH_HINT": "示例：sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "折叠所有分类",
+        "EXPAND_ALL": "展开所有分类",
         "KEYBOARD_HINT": "方向键移动，空格选择，H 隐藏或显示，/ 搜索",
         "RULES": "规则",
         "RULES_HINT": "将搜索保存为规则，即可隐藏匹配的频道，包括以后新增的频道。",

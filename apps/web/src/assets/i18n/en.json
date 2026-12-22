@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Show password",
         "FILTER_BY_NAME": "Filter by name",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Date added",
             "NAME_ASC": "Name (A-Z)",
             "NAME_DESC": "Name (Z-A)",
             "NEWEST": "Date added (newest first)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Clean up inactive sources…",
+        "ACTION": "Clean up",
         "SCOPE": "All network sources in your library, regardless of page filters.",
         "CONSEQUENCES": "Delete only sources you select. Their saved favourites, history and playback progress will also be removed. Downloaded files are kept.",
         "SUMMARY": "Checked {{checked}}/{{total}} · Available {{available}} · Deleted {{deleted}} · Skipped {{skipped}} · Failed {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Shorten names",
         "LAYOUT_BOARD": "Columns",
         "SEARCH_HINT": "Examples: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Collapse all categories",
+        "EXPAND_ALL": "Expand all categories",
         "KEYBOARD_HINT": "Arrows move, Space selects, H hides or shows, / searches",
         "RULES": "Rules",
         "RULES_HINT": "Save a search as a rule to hide matching channels, also the ones that arrive later.",

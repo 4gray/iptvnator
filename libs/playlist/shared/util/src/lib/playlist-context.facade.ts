@@ -29,6 +29,8 @@ export interface PlaylistRouteContext {
     provider: PortalProvider | null;
     playlistId: string | null;
     section: PortalRailSection | null;
+    /** The route is the channel editor of `playlistId`, which has no provider. */
+    channelEditor?: boolean;
 }
 
 type PlaylistSectionMemory = {
@@ -208,6 +210,15 @@ export class PlaylistContextFacade {
 
         this.activatePlaylist(playlist._id);
 
+        if (routeContext.channelEditor) {
+            // Replaced, so Back and Done leave the editor in one step.
+            void this.router.navigate(
+                ['workspace', 'sources', playlist._id, 'channels'],
+                { replaceUrl: true }
+            );
+            return;
+        }
+
         const targetCommands = this.resolveTargetCommands(
             provider,
             playlist._id,
@@ -266,6 +277,18 @@ export class PlaylistContextFacade {
     }
 
     private getRouteContext(url: string): PlaylistRouteContext {
+        const edited = url.match(
+            /^\/workspace\/sources\/([^/?]+)\/channels(?:[?#]|$)/
+        );
+        if (edited) {
+            return {
+                inWorkspace: true,
+                provider: null,
+                playlistId: edited[1],
+                section: null,
+                channelEditor: true,
+            };
+        }
         const match = url.match(
             /^\/(?:workspace\/)?(playlists|xtreams|stalker)\/([^/?]+)(?:\/([^/?]+))?/
         );
@@ -418,7 +441,10 @@ export class PlaylistContextFacade {
             const parsedProviders = (parsed as Record<string, unknown>)[
                 'providers'
             ];
-            if (typeof parsedProviders === 'object' && parsedProviders !== null) {
+            if (
+                typeof parsedProviders === 'object' &&
+                parsedProviders !== null
+            ) {
                 const candidate = parsedProviders as Record<string, unknown>;
                 if (typeof candidate['playlists'] === 'string') {
                     providers.playlists = candidate['playlists'];

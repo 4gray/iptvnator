@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Mostra password",
         "FILTER_BY_NAME": "Filtra per nome",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Data aggiunta",
             "NAME_ASC": "Nome (A-Z)",
             "NAME_DESC": "Nome (Z-A)",
             "NEWEST": "Data aggiunta (prima più recenti)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Pulisci sorgenti inattive…",
+        "ACTION": "Pulisci",
         "SCOPE": "Tutte le sorgenti di rete della tua libreria, indipendentemente dai filtri della pagina.",
         "CONSEQUENCES": "Vengono eliminate solo le sorgenti che selezioni. Verranno rimossi anche i relativi preferiti salvati, la cronologia e l’avanzamento di riproduzione. I file scaricati vengono conservati.",
         "SUMMARY": "Verificate {{checked}}/{{total}} · Disponibili {{available}} · Eliminate {{deleted}} · Ignorate {{skipped}} · Non riuscite {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Accorcia i nomi",
         "LAYOUT_BOARD": "Colonne",
         "SEARCH_HINT": "Esempi: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Comprimi tutte le categorie",
+        "EXPAND_ALL": "Espandi tutte le categorie",
         "KEYBOARD_HINT": "Frecce per spostarsi, Spazio per selezionare, H per nascondere o mostrare, / per cercare",
         "RULES": "Regole",
         "RULES_HINT": "Salva una ricerca come regola per nascondere i canali corrispondenti, anche quelli che arriveranno in seguito.",

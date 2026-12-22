@@ -73,6 +73,36 @@ describe('ChannelEditorView', () => {
         expect(selected()).toEqual([]);
     });
 
+    it('adds a range of check marks to what is already picked', () => {
+        view.pick(channel('n1'), 'add-range');
+        expect(selected()).toEqual(['n1']);
+        view.pick(channel('n3'), 'toggle');
+        view.pick(channel('s2'), 'add-range');
+        expect(selected()).toEqual(['n1', 'n3', 's1', 's2']);
+    });
+
+    it('leaves folded channels out of the list, but not out of a search', () => {
+        view.setFolded(['news'], true);
+        expect(shown()).toHaveLength(5);
+
+        view.layout.set('list');
+        expect(shown()).toEqual(['s1', 's2']);
+        view.active.set(channel('n2'));
+        view.move('down', false);
+        expect(view.active()?.key).toBe('s1');
+        view.move('up', false);
+        expect(view.active()?.key).toBe('s1');
+        view.search('alpha');
+        expect(shown()).toEqual(['n1', 'n2']);
+
+        view.search('');
+        view.toggleAllFolded();
+        expect(view.allFolded()).toBe(true);
+        expect(shown()).toEqual([]);
+        view.toggleAllFolded();
+        expect(shown()).toHaveLength(5);
+    });
+
     it('acts on the selection only when the active channel is in it', () => {
         view.pick(channel('n1'), 'only');
         view.pick(channel('n2'), 'range');

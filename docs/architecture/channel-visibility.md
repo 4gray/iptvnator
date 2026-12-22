@@ -76,7 +76,9 @@ scrolls to a category, `filter=new|hidden` starts filtered.
   channel. None of it is saved.
 - The board renders only the columns in view (`editor-board-window.ts`), and
   each column has its own virtual list. The list layout shows the same rows in
-  one column.
+  one column under foldable headings, the current one pinned on top. Folded
+  channels are not "shown": select all, ranges and arrow keys skip them. A
+  search or a filter opens every category.
 - Rows are options of one listbox with `aria-activedescendant`. Their buttons
   are pointer shortcuts and stay out of the tab order.
 
@@ -84,13 +86,19 @@ Search and rules share one syntax (`compileChannelPattern`): `sport | news`
 for either, `uk * plus` for text in between, `re:\+\d$` for a regular
 expression. A rule therefore hides exactly what the search showed.
 
-Entry points: the source's ⋯ menu, the category dialog, the command palette,
-and "Show" in the toast after an M3U refresh that added channels.
+The header's source switcher changes the edited source in place and replaces
+the history entry, so Done leaves the editor in one step
+(`PlaylistContextFacade.selectPlaylist`).
 
-| Key | Action |
+Entry points: "Edit channels" on the Sources page (the active source, else the
+first), the source's ⋯ menu, the category dialog, the command palette, and "Show" in the toast after an M3U refresh that added channels.
+
+| Key or click | Action |
 | --- | --- |
 | Arrow keys | Move between channels and columns |
 | Shift + Up / Down | Select along the way |
+| Shift + click a row or its check mark | Select everything between; the check mark keeps the rest |
+| Shift + click a category box | Show or hide every category between, as one undo step |
 | Space | Select or deselect |
 | H | Hide or show the channel, or the selection it is part of |
 | / | Search |

@@ -44,6 +44,7 @@ export class EditorToolbarComponent {
     readonly detailsOpen = input.required<boolean>();
     readonly categoriesToggled = output<void>();
     readonly detailsToggled = output<void>();
+    readonly foldAllToggled = output<void>();
     /** Leaves the search field for the channels it found. */
     readonly searchLeft = output<void>();
 
@@ -84,6 +85,12 @@ export class EditorToolbarComponent {
             quick,
             count: this.view.countOf(quick),
         })).filter(({ count }) => count > 0)
+    );
+
+    protected readonly foldAllKey = computed(() =>
+        this.view.allFolded()
+            ? 'CHANNEL_VISIBILITY.EXPAND_ALL'
+            : 'CHANNEL_VISIBILITY.COLLAPSE_ALL'
     );
 
     focusSearch(): void {

@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Mostrar contraseña",
         "FILTER_BY_NAME": "Filtrar por nombre",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Fecha de adición",
             "NAME_ASC": "Nombre (A-Z)",
             "NAME_DESC": "Nombre (Z-A)",
             "NEWEST": "Fecha de adición (más recientes primero)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Limpiar fuentes inactivas…",
+        "ACTION": "Limpiar",
         "SCOPE": "Todas las fuentes de red de tu biblioteca, sin importar los filtros de la página.",
         "CONSEQUENCES": "Solo se eliminan las fuentes que selecciones. También se borrarán sus favoritos, historial y progreso de reproducción guardados. Los archivos descargados se conservan.",
         "SUMMARY": "Comprobadas {{checked}}/{{total}} · Disponibles {{available}} · Eliminadas {{deleted}} · Omitidas {{skipped}} · Fallidas {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Acortar nombres",
         "LAYOUT_BOARD": "Columnas",
         "SEARCH_HINT": "Ejemplos: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Contraer todas las categorías",
+        "EXPAND_ALL": "Expandir todas las categorías",
         "KEYBOARD_HINT": "Flechas para moverse, Espacio para seleccionar, H para ocultar o mostrar, / para buscar",
         "RULES": "Reglas",
         "RULES_HINT": "Guarda una búsqueda como regla para ocultar los canales que coincidan, también los que lleguen más adelante.",

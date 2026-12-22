@@ -31,6 +31,7 @@
         [detailsOpen]="detailsOpen()"
         (categoriesToggled)="categoriesOpen.set(!categoriesOpen())"
         (detailsToggled)="detailsOpen.set(!detailsOpen())"
+        (foldAllToggled)="toggleAllFolded()"
         (searchLeft)="focusChannels()"
     />
     <div class="channel-editor__body">

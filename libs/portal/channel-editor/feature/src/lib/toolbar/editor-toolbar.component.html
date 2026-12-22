@@ -117,6 +117,21 @@
     >
         <mat-icon>visibility_off</mat-icon>
     </button>
+} @else {
+    <button
+        type="button"
+        mat-icon-button
+        class="editor-toolbar__icon"
+        data-test-id="channel-editor-fold-all"
+        [disabled]="view.isNarrowed()"
+        [attr.aria-label]="foldAllKey() | translate"
+        [matTooltip]="foldAllKey() | translate"
+        (click)="foldAllToggled.emit()"
+    >
+        <mat-icon>{{
+            view.allFolded() ? 'unfold_more' : 'unfold_less'
+        }}</mat-icon>
+    </button>
 }
 <mat-button-toggle-group
     class="editor-toolbar__layout"

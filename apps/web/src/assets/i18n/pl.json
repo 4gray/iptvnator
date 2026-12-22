@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Pokaż hasło",
         "FILTER_BY_NAME": "Filtruj według nazwy",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Data dodania",
             "NAME_ASC": "Nazwa (A-Z)",
             "NAME_DESC": "Nazwa (Z-A)",
             "NEWEST": "Data dodania (najnowsze pierwsze)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Wyczyść nieaktywne źródła…",
+        "ACTION": "Wyczyść",
         "SCOPE": "Wszystkie źródła sieciowe w Twojej bibliotece, niezależnie od filtrów strony.",
         "CONSEQUENCES": "Usuwane są tylko zaznaczone źródła. Ich zapisane ulubione, historia i postęp odtwarzania również zostaną usunięte. Pobrane pliki zostaną zachowane.",
         "SUMMARY": "Sprawdzono {{checked}}/{{total}} · Dostępne {{available}} · Usunięto {{deleted}} · Pominięto {{skipped}} · Nieudane {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Skróć nazwy",
         "LAYOUT_BOARD": "Kolumny",
         "SEARCH_HINT": "Przykłady: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Zwiń wszystkie kategorie",
+        "EXPAND_ALL": "Rozwiń wszystkie kategorie",
         "KEYBOARD_HINT": "Strzałki przesuwają, spacja zaznacza, H ukrywa lub pokazuje, / szuka",
         "RULES": "Reguły",
         "RULES_HINT": "Zapisz wyszukiwanie jako regułę, aby ukrywać pasujące kanały, także te, które pojawią się później.",

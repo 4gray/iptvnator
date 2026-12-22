@@ -77,7 +77,7 @@ export class EditorRowComponent {
 
     protected onLogoClick(event: MouseEvent): void {
         event.stopPropagation();
-        this.view.toggle(this.channel());
+        this.view.pick(this.channel(), event.shiftKey ? 'add-range' : 'toggle');
     }
 
     protected onVisibilityClick(event: MouseEvent): void {

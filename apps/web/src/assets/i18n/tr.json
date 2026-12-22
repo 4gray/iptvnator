@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Parolayı göster",
         "FILTER_BY_NAME": "İsime göre filtrele",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Eklenme tarihi",
             "NAME_ASC": "İsim (A-Z)",
             "NAME_DESC": "İsim (Z-A)",
             "NEWEST": "Eklenme tarihi (en yeni önce)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Etkin olmayan kaynakları temizle…",
+        "ACTION": "Temizle",
         "SCOPE": "Sayfa filtrelerinden bağımsız olarak kitaplığınızdaki tüm ağ kaynakları.",
         "CONSEQUENCES": "Yalnızca seçtiğiniz kaynaklar silinir. Bu kaynakların kayıtlı favorileri, geçmişi ve oynatma ilerlemesi de kaldırılır. İndirilen dosyalar korunur.",
         "SUMMARY": "Kontrol edildi {{checked}}/{{total}} · Kullanılabilir {{available}} · Silindi {{deleted}} · Atlandı {{skipped}} · Başarısız {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Adları kısalt",
         "LAYOUT_BOARD": "Sütunlar",
         "SEARCH_HINT": "Örnekler: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Tüm kategorileri daralt",
+        "EXPAND_ALL": "Tüm kategorileri genişlet",
         "KEYBOARD_HINT": "Oklar taşır, Boşluk seçer, H gizler veya gösterir, / arar",
         "RULES": "Kurallar",
         "RULES_HINT": "Eşleşen kanalları, sonradan gelenler dahil, gizlemek için bir aramayı kural olarak kaydedin.",

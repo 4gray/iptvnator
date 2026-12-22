@@ -4,6 +4,7 @@ import type {
     EditorCategory,
     EditorChannel,
 } from '../catalog/channel-editor-catalog.model';
+import { checkboxRange } from '@iptvnator/ui/components';
 import { cleanChannelName, type QuickSelection } from './channel-name-traits';
 import { ChannelEditorStore } from './channel-editor.store';
 
@@ -20,6 +21,9 @@ export interface EditorColumn {
     readonly rows: readonly EditorChannel[];
 }
 
+const isListed = (column: EditorColumn) =>
+    !column.hidden && column.rows.length > 0;
+
 /** What the editor shows and what is picked in it. Nothing here is saved. */
 @Injectable()
 export class ChannelEditorView {
@@ -30,6 +34,8 @@ export class ChannelEditorView {
     readonly layout = signal<EditorLayout>('board');
     readonly cleanNames = signal(false);
     readonly showsHiddenCategories = signal(false);
+    /** Categories folded in the list; the board has none. */
+    private readonly folded = signal<ReadonlySet<string>>(new Set());
     readonly selection = signal<ReadonlySet<string>>(new Set());
     /** The channel the keyboard and the details panel are on. */
     readonly active = signal<EditorChannel | null>(null);
@@ -85,8 +91,16 @@ export class ChannelEditorView {
     });
     /** The channels on screen, column after column. */
     readonly shown = computed(() =>
-        this.visibleColumns((column) => column.rows)
+        this.visibleColumns((column) => this.rowsOf(column))
     );
+    readonly allFolded = computed(() => {
+        const folded = this.folded();
+        const columns = this.columns().filter(isListed);
+        return (
+            columns.length > 0 &&
+            columns.every(({ category }) => folded.has(category.key))
+        );
+    });
     /** The channels of the visible categories: what the counts are about. */
     private readonly pool = computed(() =>
         this.visibleColumns(
@@ -121,6 +135,42 @@ export class ChannelEditorView {
         if (!active) return this.selected();
         return this.selection().has(active.key) ? this.selected() : [active];
     });
+
+    /** A search or a filter opens every category, so no match stays unseen. */
+    isFolded({ category }: EditorColumn): boolean {
+        return (
+            this.layout() === 'list' &&
+            !this.isNarrowed() &&
+            this.folded().has(category.key)
+        );
+    }
+
+    /** The channels of a category that are on screen or a scroll away. */
+    rowsOf(column: EditorColumn): readonly EditorChannel[] {
+        return this.isFolded(column) ? [] : column.rows;
+    }
+
+    setFolded(keys: readonly string[], fold: boolean): void {
+        this.folded.update((current) => {
+            const next = new Set(current);
+            for (const key of keys) {
+                if (fold) next.add(key);
+                else next.delete(key);
+            }
+            return next;
+        });
+    }
+
+    resetFolds(): void {
+        this.folded.set(new Set());
+    }
+
+    toggleAllFolded(): void {
+        this.setFolded(
+            this.columns().map(({ category }) => category.key),
+            !this.allFolded()
+        );
+    }
 
     displayName(name: string): string {
         return this.cleanNames() ? cleanChannelName(name) : name;
@@ -161,12 +211,19 @@ export class ChannelEditorView {
         this.clearSelection();
     }
 
-    /** A click on a row, with the modifiers every list understands. */
-    pick(channel: EditorChannel, how: 'only' | 'toggle' | 'range'): void {
-        if (how === 'range' && this.anchor) this.extendTo(channel);
-        else if (how === 'toggle') this.toggle(channel);
-        else this.selection.set(new Set([channel.key]));
-        if (how !== 'range') this.anchor = channel;
+    /** `range` replaces the selection, `add-range` keeps what is in it. */
+    pick(
+        channel: EditorChannel,
+        how: 'only' | 'toggle' | 'range' | 'add-range'
+    ): void {
+        const ranged = how === 'range' || how === 'add-range';
+        if (ranged && this.anchor) {
+            this.extendTo(channel, how === 'add-range');
+        } else {
+            if (how === 'toggle' || how === 'add-range') this.toggle(channel);
+            else this.selection.set(new Set([channel.key]));
+            this.anchor = channel;
+        }
         this.active.set(channel);
     }
 
@@ -208,15 +265,23 @@ export class ChannelEditorView {
         from: EditorChannel | null,
         step: Step
     ): EditorChannel | null {
-        const columns = this.columns().filter(
-            (column) => !column.hidden && column.rows.length > 0
+        const all = this.columns();
+        const columns = all.filter(
+            (column) => isListed(column) && !this.isFolded(column)
         );
         const index = columns.findIndex(
             (column) => column.category.key === from?.category
         );
         const row = from && index >= 0 ? columns[index].rows.indexOf(from) : -1;
-        // Nothing active yet, or a filter took the active channel away.
-        if (row < 0) return columns[Math.max(index, 0)]?.rows[0] ?? null;
+        if (row < 0) {
+            // Nothing active yet, or a filter or a fold took it away: on to
+            // the next category that is open.
+            const start = all.findIndex(
+                (column) => column.category.key === from?.category
+            );
+            const next = columns.find((column) => all.indexOf(column) >= start);
+            return (next ?? columns[0])?.rows[0] ?? null;
+        }
         const isList = this.layout() === 'list';
         if (step === 'up' || step === 'down') {
             const delta = step === 'down' ? 1 : -1;
@@ -230,16 +295,13 @@ export class ChannelEditorView {
         return column?.rows[Math.min(row, column.rows.length - 1)] ?? null;
     }
 
-    private extendTo(channel: EditorChannel): void {
-        const shown = this.shown();
-        const ends = [
-            shown.indexOf(this.anchor ?? channel),
-            shown.indexOf(channel),
-        ];
-        const [from, to] = [Math.min(...ends), Math.max(...ends)];
-        if (from < 0) return this.toggle(channel);
+    private extendTo(channel: EditorChannel, keep: boolean): void {
+        const range = checkboxRange(this.shown(), this.anchor, channel, true);
         this.selection.set(
-            new Set(shown.slice(from, to + 1).map(({ key }) => key))
+            new Set([
+                ...(keep ? this.selection() : []),
+                ...range.map(({ key }) => key),
+            ])
         );
     }
 

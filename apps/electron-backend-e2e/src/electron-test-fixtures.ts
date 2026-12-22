@@ -1594,11 +1594,10 @@ export async function selectSourceSort(
     await expect(sortTrigger).toBeVisible();
     await sortTrigger.click();
 
+    // By name: the row shows the direction of a date sort as an arrow.
     const option = page
-        .locator('.cdk-overlay-pane [role="menuitemradio"]')
-        .filter({
-            hasText: flexibleTextPattern(sortLabel),
-        })
+        .locator('.cdk-overlay-pane')
+        .getByRole('menuitemradio', { name: flexibleTextPattern(sortLabel) })
         .first();
 
     await expect(option).toBeVisible();

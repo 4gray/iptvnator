@@ -17,7 +17,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { TranslatePipe } from '@ngx-translate/core';
 import { foldSearchText } from '@iptvnator/shared/interfaces';
-import { CategoryRailHeaderComponent } from '@iptvnator/ui/components';
+import {
+    CategoryRailHeaderComponent,
+    checkboxRange,
+} from '@iptvnator/ui/components';
 import {
     ChannelEditorView,
     type EditorColumn,
@@ -46,6 +49,7 @@ export class EditorRailComponent {
     protected readonly store = inject(ChannelEditorStore);
     protected readonly view = inject(ChannelEditorView);
     protected readonly search = signal('');
+    private lastToggled: string | null = null;
 
     /** The category whose column should come into view. */
     readonly categoryOpened = output<string>();
@@ -70,8 +74,17 @@ export class EditorRailComponent {
     protected readonly trackRow = (_: number, row: EditorColumn) =>
         row.category.key;
 
-    protected toggle(row: EditorColumn): void {
-        this.store.setCategoriesHidden([row.category.key], !row.hidden);
+    /** With Shift, every category since the last click takes the new state. */
+    protected toggle(row: EditorColumn, event: MouseEvent): void {
+        const { key } = row.category;
+        const keys = checkboxRange(
+            this.rows().map((listed) => listed.category.key),
+            this.lastToggled,
+            key,
+            event.shiftKey
+        );
+        this.lastToggled = key;
+        this.store.setCategoriesHidden(keys, !row.hidden);
     }
 
     /** Every category, or the ones the search in the header found. */

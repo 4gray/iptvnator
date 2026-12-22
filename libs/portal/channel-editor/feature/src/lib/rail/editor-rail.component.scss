@@ -32,6 +32,8 @@
 }
 
 .editor-rail__row {
+    // Shift with a click marks a range of boxes, not text.
+    user-select: none;
     display: flex;
     align-items: center;
     height: 36px;

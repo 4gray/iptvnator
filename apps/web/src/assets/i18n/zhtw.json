@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "顯示密碼",
         "FILTER_BY_NAME": "依名稱篩選",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "新增日期",
             "NAME_ASC": "名稱（A-Z）",
             "NAME_DESC": "名稱（Z-A）",
             "NEWEST": "新增日期（最新優先）",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "清理失效的來源…",
+        "ACTION": "清理",
         "SCOPE": "媒體庫中的所有網路來源，不受頁面篩選條件影響。",
         "CONSEQUENCES": "僅刪除您選取的來源。這些來源已儲存的我的最愛、觀看記錄和播放進度也會一併移除。已下載的檔案會保留。",
         "SUMMARY": "已檢查 {{checked}}/{{total}} · 可用 {{available}} · 已刪除 {{deleted}} · 已略過 {{skipped}} · 失敗 {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "縮短名稱",
         "LAYOUT_BOARD": "欄",
         "SEARCH_HINT": "範例：sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "摺疊所有分類",
+        "EXPAND_ALL": "展開所有分類",
         "KEYBOARD_HINT": "方向鍵移動，空白鍵選取，H 隱藏或顯示，/ 搜尋",
         "RULES": "規則",
         "RULES_HINT": "將搜尋儲存為規則，即可隱藏符合的頻道，包括之後新增的頻道。",

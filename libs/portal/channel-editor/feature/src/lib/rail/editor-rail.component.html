@@ -40,7 +40,7 @@
             [aria-label]="
                 row.category.name || ('CHANNELS.UNGROUPED' | translate)
             "
-            (change)="toggle(row)"
+            (click)="toggle(row, $event)"
         />
         <button
             type="button"

@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Jelszó megjelenítése",
         "FILTER_BY_NAME": "Szűrés név alapján",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Hozzáadás dátuma",
             "NAME_ASC": "Név szerint (A–Z)",
             "NAME_DESC": "Név szerint (Z–A)",
             "NEWEST": "Hozzáadás dátuma (legújabb elöl)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Inaktív források eltávolítása…",
+        "ACTION": "Eltávolítás",
         "SCOPE": "A médiatár összes hálózati forrása, az oldalon beállított szűrőktől függetlenül.",
         "CONSEQUENCES": "Csak a kijelölt források törlődnek, a hozzájuk mentett kedvencekkel, megtekintési előzményekkel és lejátszási pozíciókkal együtt. A letöltött fájlok megmaradnak.",
         "SUMMARY": "Ellenőrizve: {{checked}}/{{total}} · Elérhető: {{available}} · Törölve: {{deleted}} · Kihagyva: {{skipped}} · Sikertelen: {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Nevek rövidítése",
         "LAYOUT_BOARD": "Oszlopok",
         "SEARCH_HINT": "Példák: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Összes kategória összecsukása",
+        "EXPAND_ALL": "Összes kategória kibontása",
         "KEYBOARD_HINT": "Nyilak: mozgás, szóköz: kijelölés, H: elrejtés vagy megjelenítés, /: keresés",
         "RULES": "Szabályok",
         "RULES_HINT": "Mentsen el egy keresést szabályként, hogy elrejtse az egyező csatornákat, a később érkezőket is.",

@@ -59,7 +59,7 @@ async function seedSource(page: Page) {
                 ]) {
                     store.createIndex(name, name);
                 }
-                store.add({
+                const source = {
                     _id: sourceId,
                     title: 'Synthetic source',
                     count: items.length,
@@ -70,6 +70,14 @@ async function seedSource(page: Page) {
                         header: { attrs: {}, raw: '#EXTM3U' },
                         items,
                     },
+                };
+                store.add(source);
+                store.add({
+                    ...source,
+                    _id: `${sourceId}-other`,
+                    title: 'Synthetic other',
+                    count: 2,
+                    playlist: { ...source.playlist, items: items.slice(3) },
                 });
             };
             opening.onsuccess = () => {
@@ -99,6 +107,8 @@ test('edits the channels of a source by keyboard, search and rule @m3u', async (
     await seedSource(page);
     await page.goto('/workspace/sources');
     await page
+        .locator('app-source-row')
+        .filter({ hasText: 'Synthetic source' })
         .getByRole('button', { name: /more|actions/i })
         .last()
         .click();
@@ -136,4 +146,62 @@ test('edits the channels of a source by keyboard, search and rule @m3u', async (
     await expect(byTestId(page, 'channel-item')).toHaveCount(2);
     await expect(listed(page, 'Synthetic alpha HD')).toHaveCount(1);
     await expect(listed(page, 'Synthetic delta')).toHaveCount(1);
+});
+
+test('covers a range with Shift and a click @m3u', async ({ page }) => {
+    await seedSource(page);
+    await page.goto(`/workspace/sources/${sourceId}/channels`);
+    const pick = (name: string) =>
+        row(page, name).locator('[data-test-id="channel-editor-pick"]');
+    await pick('Synthetic alpha HD').click();
+    await pick('Synthetic gamma SD').click({ modifiers: ['Shift'] });
+    await expect(
+        page.locator('[role="option"][aria-selected="true"]')
+    ).toHaveCount(4);
+
+    const boxes = byTestId(page, 'channel-editor-category').locator('input');
+    await boxes.first().click();
+    await boxes.last().focus();
+    await page.keyboard.press('Shift+Space');
+    await expect(total(page)).toHaveText('0 of 0 visible');
+    await byTestId(page, 'channel-editor-undo').click();
+    await expect(total(page)).toHaveText('2 of 2 visible');
+});
+
+test('folds categories of the list and acts on one @m3u', async ({ page }) => {
+    await seedSource(page);
+    await page.goto(`/workspace/sources/${sourceId}/channels`);
+    await byTestId(page, 'channel-editor-layout-list').click();
+    const pinned = byTestId(page, 'channel-editor-list-pinned');
+    await expect(pinned).toContainText('Synthetic news');
+
+    await pinned.locator('[data-test-id="channel-editor-fold"]').click();
+    await expect(byTestId(page, 'channel-editor-row')).toHaveCount(2);
+    await pinned.locator('[data-test-id="channel-editor-column-menu"]').click();
+    await page.getByRole('menuitem', { name: 'Hide all channels' }).click();
+    await expect(pinned).toContainText('0 of 3 visible');
+
+    await byTestId(page, 'channel-editor-fold-all').click();
+    await expect(byTestId(page, 'channel-editor-row')).toHaveCount(0);
+    await byTestId(page, 'channel-editor-fold-all').click();
+    await expect(byTestId(page, 'channel-editor-row')).toHaveCount(5);
+});
+
+test('switches the edited source in the header @m3u', async ({ page }) => {
+    await seedSource(page);
+    await page.goto('/workspace/sources');
+    await byTestId(page, 'sources-edit-channels').click();
+    await expect(total(page)).toContainText('5 of 5');
+
+    await page.locator('app-playlist-switcher button').first().click();
+    await page
+        .locator('app-playlist-switcher-panel app-source-row')
+        .filter({ hasText: 'Synthetic other' })
+        .first()
+        .click();
+    await expect(total(page)).toContainText('2 of 2');
+
+    // One step leaves the editor, whatever was switched in it.
+    await byTestId(page, 'channel-editor-done').click();
+    await expect(page).toHaveURL(/\/workspace\/sources$/);
 });

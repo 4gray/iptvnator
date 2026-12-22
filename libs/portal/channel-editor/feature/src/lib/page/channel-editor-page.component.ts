@@ -81,6 +81,7 @@ export class ChannelEditorPageComponent {
     readonly category = input<string>();
     readonly filter = input<string>();
 
+    private openedId: string | null = null;
     private readonly listbox = viewChild<ElementRef<HTMLElement>>('listbox');
     private readonly toolbar = viewChild(EditorToolbarComponent);
     private readonly board = viewChild(EditorBoardComponent);
@@ -123,6 +124,13 @@ export class ChannelEditorPageComponent {
                 }
                 this.store.open(catalog);
                 this.view.clearSelection();
+                // Another source starts unfiltered; a reload of this one
+                // keeps the search.
+                if (this.openedId !== this.sourceId()) {
+                    this.openedId = this.sourceId();
+                    this.view.clearNarrowing();
+                    this.view.resetFolds();
+                }
                 this.applyStart();
             });
         });
@@ -148,6 +156,10 @@ export class ChannelEditorPageComponent {
         if (!isWide('laptop')) this.categoriesOpen.set(false);
         this.board()?.reveal(key);
         this.list()?.reveal(key);
+    }
+
+    protected toggleAllFolded(): void {
+        this.list()?.toggleAllFolded();
     }
 
     protected focusChannels(): void {

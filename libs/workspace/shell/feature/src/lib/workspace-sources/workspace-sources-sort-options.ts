@@ -4,6 +4,8 @@ export interface SourceSortOption {
     by: SortBy;
     order: SortOrder;
     translationKey: string;
+    /** A shorter label whose arrow shows the direction instead of words. */
+    compact?: { labelKey: string; icon: string };
 }
 
 /** The Sources sort menu, in menu order. Custom order allows dragging. */
@@ -12,11 +14,19 @@ export const SOURCE_SORT_OPTIONS: readonly SourceSortOption[] = [
         by: SortBy.DATE_ADDED,
         order: SortOrder.DESC,
         translationKey: 'HOME.SORT_OPTIONS.NEWEST',
+        compact: {
+            labelKey: 'HOME.SORT_OPTIONS.DATE_ADDED',
+            icon: 'arrow_downward',
+        },
     },
     {
         by: SortBy.DATE_ADDED,
         order: SortOrder.ASC,
         translationKey: 'HOME.SORT_OPTIONS.OLDEST',
+        compact: {
+            labelKey: 'HOME.SORT_OPTIONS.DATE_ADDED',
+            icon: 'arrow_upward',
+        },
     },
     {
         by: SortBy.UPDATED,

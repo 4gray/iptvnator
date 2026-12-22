@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "비밀번호 표시",
         "FILTER_BY_NAME": "이름으로 필터",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "추가 날짜",
             "NAME_ASC": "이름 (A-Z)",
             "NAME_DESC": "이름 (Z-A)",
             "NEWEST": "추가 날짜 (최신순)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "비활성 소스 정리…",
+        "ACTION": "정리",
         "SCOPE": "페이지 필터와 관계없이 라이브러리의 모든 네트워크 소스가 대상입니다.",
         "CONSEQUENCES": "선택한 소스만 삭제됩니다. 해당 소스에 저장된 즐겨찾기, 시청 기록, 재생 진행률도 함께 제거됩니다. 다운로드한 파일은 유지됩니다.",
         "SUMMARY": "확인 {{checked}}/{{total}} · 사용 가능 {{available}} · 삭제 {{deleted}} · 건너뜀 {{skipped}} · 실패 {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "이름 줄이기",
         "LAYOUT_BOARD": "열",
         "SEARCH_HINT": "예: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "모든 카테고리 접기",
+        "EXPAND_ALL": "모든 카테고리 펼치기",
         "KEYBOARD_HINT": "화살표로 이동, 스페이스로 선택, H로 숨기기/표시, /로 검색",
         "RULES": "규칙",
         "RULES_HINT": "검색을 규칙으로 저장하면 나중에 추가되는 채널을 포함해 일치하는 채널을 숨길 수 있습니다.",

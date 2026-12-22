@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "パスワードを表示",
         "FILTER_BY_NAME": "名前でフィルター",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "追加日",
             "NAME_ASC": "名前（A-Z）",
             "NAME_DESC": "名前（Z-A）",
             "NEWEST": "追加日（新しい順）",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "無効なソースを整理…",
+        "ACTION": "整理",
         "SCOPE": "ページのフィルターに関係なく、ライブラリ内のすべてのネットワークソースが対象です。",
         "CONSEQUENCES": "選択したソースのみを削除します。保存済みのお気に入り、履歴、再生位置も削除されます。ダウンロード済みのファイルは残ります。",
         "SUMMARY": "確認済み {{checked}}/{{total}} · 利用可能 {{available}} · 削除 {{deleted}} · スキップ {{skipped}} · 失敗 {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "名前を短くする",
         "LAYOUT_BOARD": "列",
         "SEARCH_HINT": "例: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "すべてのカテゴリを折りたたむ",
+        "EXPAND_ALL": "すべてのカテゴリを展開",
         "KEYBOARD_HINT": "矢印キーで移動、スペースで選択、H で非表示/表示、/ で検索",
         "RULES": "ルール",
         "RULES_HINT": "検索をルールとして保存すると、一致するチャンネルを、後から追加されたものも含めて非表示にできます。",

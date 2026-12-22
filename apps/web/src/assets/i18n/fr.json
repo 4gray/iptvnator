@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Afficher le mot de passe",
         "FILTER_BY_NAME": "Filtrer par nom",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Date d'ajout",
             "NAME_ASC": "Nom (A-Z)",
             "NAME_DESC": "Nom (Z-A)",
             "NEWEST": "Date d'ajout (plus récent)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Nettoyer les sources inactives…",
+        "ACTION": "Nettoyer",
         "SCOPE": "Toutes les sources réseau de votre bibliothèque, quels que soient les filtres de la page.",
         "CONSEQUENCES": "Seules les sources sélectionnées sont supprimées. Leurs favoris, leur historique et leur progression de lecture enregistrés seront également supprimés. Les fichiers téléchargés sont conservés.",
         "SUMMARY": "Vérifiées {{checked}}/{{total}} · Disponibles {{available}} · Supprimées {{deleted}} · Ignorées {{skipped}} · Échecs {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Raccourcir les noms",
         "LAYOUT_BOARD": "Colonnes",
         "SEARCH_HINT": "Exemples : sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Réduire toutes les catégories",
+        "EXPAND_ALL": "Développer toutes les catégories",
         "KEYBOARD_HINT": "Flèches pour se déplacer, Espace pour sélectionner, H pour masquer ou afficher, / pour rechercher",
         "RULES": "Règles",
         "RULES_HINT": "Enregistrez une recherche comme règle pour masquer les chaînes correspondantes, y compris celles qui arriveront plus tard.",

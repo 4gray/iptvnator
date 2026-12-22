@@ -20,69 +20,7 @@
             }
         </p>
     </div>
-    <button
-        type="button"
-        mat-icon-button
-        class="editor-column__menu"
-        data-test-id="channel-editor-column-menu"
-        [matMenuTriggerFor]="menu"
-        [attr.aria-label]="
-            'CHANNEL_VISIBILITY.CATEGORY_ACTIONS'
-                | translate: { name: column().category.name }
-        "
-    >
-        <mat-icon>more_vert</mat-icon>
-    </button>
-    <mat-menu #menu="matMenu">
-        <button
-            mat-menu-item
-            type="button"
-            [disabled]="column().rows.length === 0"
-            (click)="setHidden(true)"
-        >
-            <mat-icon>visibility_off</mat-icon>
-            <span>{{
-                (view.isNarrowed()
-                    ? 'CHANNEL_VISIBILITY.HIDE_FOUND'
-                    : 'CHANNEL_VISIBILITY.HIDE_ALL'
-                ) | translate
-            }}</span>
-        </button>
-        <button
-            mat-menu-item
-            type="button"
-            [disabled]="column().rows.length === 0"
-            (click)="setHidden(false)"
-        >
-            <mat-icon>visibility</mat-icon>
-            <span>{{
-                (view.isNarrowed()
-                    ? 'CHANNEL_VISIBILITY.SHOW_FOUND'
-                    : 'CHANNEL_VISIBILITY.SHOW_ALL'
-                ) | translate
-            }}</span>
-        </button>
-        <button
-            mat-menu-item
-            type="button"
-            data-test-id="channel-editor-only-selected"
-            (click)="toggleOnlySelected()"
-        >
-            <mat-icon>{{
-                onlySelected() ? 'playlist_add_check' : 'pause'
-            }}</mat-icon>
-            <span>{{
-                (onlySelected()
-                    ? 'CHANNEL_VISIBILITY.SHOW_NEW_CHANNELS'
-                    : 'CHANNEL_VISIBILITY.HOLD_NEW_CHANNELS'
-                ) | translate
-            }}</span>
-        </button>
-        <button mat-menu-item type="button" (click)="hideCategory()">
-            <mat-icon>close</mat-icon>
-            <span>{{ 'CHANNEL_VISIBILITY.HIDE_CATEGORY' | translate }}</span>
-        </button>
-    </mat-menu>
+    <app-editor-category-menu [column]="column()" />
 </header>
 <cdk-virtual-scroll-viewport
     class="editor-column__rows app-scrollbar"

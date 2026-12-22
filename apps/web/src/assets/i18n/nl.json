@@ -383,6 +383,7 @@
         "SHOW_PASSWORD": "Toon wachtwoord",
         "FILTER_BY_NAME": "Filter op naam",
         "SORT_OPTIONS": {
+            "DATE_ADDED": "Datum toegevoegd",
             "NAME_ASC": "Naam (A-Z)",
             "NAME_DESC": "Naam (Z-A)",
             "NEWEST": "Datum toegevoegd (nieuwste eerst)",
@@ -2787,6 +2788,7 @@
     },
     "SOURCE_CLEANUP": {
         "TITLE": "Inactieve bronnen opschonen…",
+        "ACTION": "Opschonen",
         "SCOPE": "Alle netwerkbronnen in de bibliotheek, ongeacht de paginafilters.",
         "CONSEQUENCES": "Alleen de geselecteerde bronnen worden verwijderd. Hun opgeslagen favorieten, kijkgeschiedenis en afspeelvoortgang worden ook verwijderd. Gedownloade bestanden blijven behouden.",
         "SUMMARY": "Gecontroleerd {{checked}}/{{total}} · Beschikbaar {{available}} · Verwijderd {{deleted}} · Overgeslagen {{skipped}} · Mislukt {{failed}}",
@@ -3460,6 +3462,8 @@
         "CLEAN_NAMES": "Namen inkorten",
         "LAYOUT_BOARD": "Kolommen",
         "SEARCH_HINT": "Voorbeelden: sport | news, uk * plus, re:\\+\\d$",
+        "COLLAPSE_ALL": "Alle categorieën inklappen",
+        "EXPAND_ALL": "Alle categorieën uitklappen",
         "KEYBOARD_HINT": "Pijlen verplaatsen, spatie selecteert, H verbergt of toont, / zoekt",
         "RULES": "Regels",
         "RULES_HINT": "Sla een zoekopdracht op als regel om passende kanalen te verbergen, ook die er later bij komen.",

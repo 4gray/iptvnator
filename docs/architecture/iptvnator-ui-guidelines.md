@@ -2612,7 +2612,7 @@ One `app-source-row` serves both lists: `size="regular"` on the Sources page
 Retry in view; touch screens always show the actions) and `size="compact"`
 in the switcher (52px, 32px tile, ⋯ only). In both the active source's row
 is tinted with the selected-row token; the switcher adds a check. The page
-header (title, Clean up, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
+header (title, Clean up, Edit channels, Sort) stays; only the list below it scrolls. The meta line is always type · channels · added · updated · URL, with
 empty parts left out; only M3U playlists store a channel count. The helpers
 in `@iptvnator/playlist/shared/util` (`source-display`, `source-format`,
 `source-list`) own that text, the filters and the counts.

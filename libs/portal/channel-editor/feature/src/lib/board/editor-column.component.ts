@@ -10,13 +10,12 @@ import {
     computed,
     inject,
     input,
+    untracked,
     viewChild,
 } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
 import { TranslatePipe } from '@ngx-translate/core';
 import type { EditorChannel } from '../catalog/channel-editor-catalog.model';
+import { EditorCategoryMenuComponent } from '../category-menu/editor-category-menu.component';
 import {
     EDITOR_ROW_HEIGHT,
     EditorRowComponent,
@@ -35,10 +34,8 @@ import { scrollToReveal } from './editor-board-window';
         CdkFixedSizeVirtualScroll,
         CdkVirtualForOf,
         CdkVirtualScrollViewport,
+        EditorCategoryMenuComponent,
         EditorRowComponent,
-        MatButtonModule,
-        MatIconModule,
-        MatMenuModule,
         TranslatePipe,
     ],
     templateUrl: './editor-column.component.html',
@@ -51,7 +48,7 @@ import { scrollToReveal } from './editor-board-window';
     },
 })
 export class EditorColumnComponent {
-    protected readonly store = inject(ChannelEditorStore);
+    private readonly store = inject(ChannelEditorStore);
     protected readonly view = inject(ChannelEditorView);
 
     readonly column = input.required<EditorColumn>();
@@ -64,8 +61,10 @@ export class EditorColumnComponent {
 
     constructor() {
         afterRenderEffect(() => {
+            // Only a new position scrolls: hiding a channel must not.
             const active = this.view.active();
-            const index = active ? this.column().rows.indexOf(active) : -1;
+            const { rows } = untracked(this.column);
+            const index = active ? rows.indexOf(active) : -1;
             if (index < 0) return;
             const viewport = this.viewport();
             const target = scrollToReveal(
@@ -80,20 +79,4 @@ export class EditorColumnComponent {
 
     protected readonly trackChannel = (_: number, channel: EditorChannel) =>
         channel;
-
-    /** The whole category, or what a search left of it. */
-    protected setHidden(hidden: boolean): void {
-        this.store.setHidden(this.column().rows, hidden);
-    }
-
-    protected toggleOnlySelected(): void {
-        this.store.setOnlySelected(
-            this.column().category.key,
-            !this.onlySelected()
-        );
-    }
-
-    protected hideCategory(): void {
-        this.store.setCategoriesHidden([this.column().category.key], true);
-    }
 }

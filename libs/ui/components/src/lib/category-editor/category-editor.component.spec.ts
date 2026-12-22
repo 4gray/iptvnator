@@ -57,6 +57,30 @@ describe('CategoryEditorComponent', () => {
         return result;
     }
 
+    it('gives a Shift-click range the state of the clicked box', () => {
+        fixture.componentRef.setInput(
+            'categories',
+            ['a', 'b', 'c', 'd'].map((id) => ({ ...rows[0], id, name: id }))
+        );
+        fixture.detectChanges();
+        const boxes = root.querySelectorAll<HTMLInputElement>(
+            '.category-item input'
+        );
+        const click = (index: number, shiftKey: boolean) => {
+            boxes[index].dispatchEvent(
+                new MouseEvent('click', { bubbles: true, shiftKey })
+            );
+            fixture.detectChanges();
+        };
+        const selected = () => editor.categories().map((row) => row.selected);
+
+        click(1, false);
+        expect(selected()).toEqual([true, false, true, true]);
+        click(3, true);
+        expect(selected()).toEqual([true, false, false, false]);
+        expect(boxes[2].checked).toBe(false);
+    });
+
     it('ignores spaces around the search text', () => {
         search('  studio ');
         expect(editor.filteredCategories().map((c) => c.name)).toEqual([

@@ -22,6 +22,7 @@ import {
     DialogShellComponent,
 } from '@iptvnator/ui/dialog';
 import { StateViewComponent } from '@iptvnator/ui/state';
+import { checkboxRange } from './checkbox-range';
 
 export interface CategoryEditorRow {
     readonly id: number | string;
@@ -67,6 +68,7 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
 
     private readonly router = inject(Router);
     readonly searchTerm = signal('');
+    private lastToggled: T['id'] | null = null;
 
     readonly filteredCategories = computed(() => {
         const term = foldSearchText(this.searchTerm().trim());
@@ -109,12 +111,18 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
         this.searchTerm.set('');
     }
 
-    toggleCategory(category: T): void {
-        this.categories.update((cats) =>
-            cats.map((c) =>
-                c.id === category.id ? { ...c, selected: !c.selected } : c
+    /** With Shift, every category since the last click takes the new state. */
+    toggleCategory(category: T, event?: MouseEvent): void {
+        const ids = new Set(
+            checkboxRange(
+                this.filteredCategories().map((c) => c.id),
+                this.lastToggled,
+                category.id,
+                event?.shiftKey ?? false
             )
         );
+        this.lastToggled = category.id;
+        this.setSelection(ids, !category.selected);
     }
 
     toggleLock(category: T, event?: Event): void {
@@ -135,7 +143,13 @@ export class CategoryEditorComponent<T extends CategoryEditorRow> {
     }
 
     private setFilteredSelection(selected: boolean): void {
-        const ids = new Set(this.filteredCategories().map((c) => c.id));
+        this.setSelection(
+            new Set(this.filteredCategories().map((c) => c.id)),
+            selected
+        );
+    }
+
+    private setSelection(ids: ReadonlySet<T['id']>, selected: boolean): void {
         this.categories.update((cats) =>
             cats.map((c) => (ids.has(c.id) ? { ...c, selected } : c))
         );

@@ -114,6 +114,23 @@ describe('ChannelEditorPageComponent', () => {
         expect(view().filter()).toBe('all');
     });
 
+    it('follows the source the header switches to', async () => {
+        await open();
+        view().search('sd');
+        await press('ArrowDown');
+        await press('h', { code: 'KeyH' });
+        fixture.componentRef.setInput('sourceId', 'synthetic-other');
+        await fixture.whenStable();
+        await fixture.whenStable();
+
+        expect(load).toHaveBeenLastCalledWith(
+            'synthetic-other',
+            expect.anything()
+        );
+        expect(view().query()).toBe('');
+        expect(store().lastChange()).toBeNull();
+    });
+
     it('adds the whole selection to a folder', async () => {
         await open();
         view().pick(view().shown()[0], 'only');
