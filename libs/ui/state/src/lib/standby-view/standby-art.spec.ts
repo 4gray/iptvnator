@@ -23,13 +23,14 @@ describe('standby art', () => {
     it('spreads the rings of a wave over its period', () => {
         const rings = standbyRings(STANDBY_ART.welcome);
 
-        expect(rings).toHaveLength(7);
-        expect(rings.slice(0, 4).map((ring) => ring.delay)).toEqual([
-            -0, -3.5, -7, -10.5,
-        ]);
+        expect(rings).toHaveLength(5);
+        const delays = rings.slice(0, 3).map((ring) => ring.delay);
+        expect(delays[0]).toBeCloseTo(0);
+        expect(delays[1]).toBeCloseTo(-14 / 3);
+        expect(delays[2]).toBeCloseTo(-28 / 3);
         // Still frames (reduced motion) sit apart, none at the full reach.
-        expect(rings.slice(0, 4).map((ring) => ring.rest)).toEqual([
-            0.2, 0.4, 0.6, 0.8,
+        expect(rings.slice(0, 3).map((ring) => ring.rest)).toEqual([
+            0.25, 0.5, 0.75,
         ]);
     });
 });

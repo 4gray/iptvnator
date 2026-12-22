@@ -218,26 +218,10 @@ test.describe('App theme over the OS colour scheme', () => {
                             dashboard
                                 .locator('.welcome__link .mdc-button__label')
                                 .first(),
-                            dashboard.locator('.feature-card__title').first(),
-                            dashboard.locator('.feature-card__desc').first(),
+                            dashboard.locator('.welcome__types-label'),
                             dashboard.locator(
                                 '[data-state-action="action"] .mdc-button__label'
                             ),
-                        ],
-                        hovered: [
-                            {
-                                card: dashboard
-                                    .locator('.feature-card')
-                                    .first(),
-                                texts: [
-                                    dashboard
-                                        .locator('.feature-card__title')
-                                        .first(),
-                                    dashboard
-                                        .locator('.feature-card__desc')
-                                        .first(),
-                                ],
-                            },
                         ],
                     })
                 );
