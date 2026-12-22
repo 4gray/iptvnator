@@ -90,7 +90,8 @@ export default defineConfig({
         emptyOutDir: true,
         // One classic bundle; syntax must parse before feature detection runs.
         target: ['chrome53', 'es2016'],
-        cssTarget: 'chrome68',
+        // Older engines drop a whole declaration over one #rrggbbaa colour.
+        cssTarget: 'chrome53',
         modulePreload: false,
         rollupOptions: {
             output: { format: 'iife' },
