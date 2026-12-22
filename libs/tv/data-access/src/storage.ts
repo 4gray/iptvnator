@@ -257,12 +257,12 @@ export class UserDataStorage {
                     next = foldJournal(data, journal, data.sources);
                     store.put({ version: VERSION, data: next }, 'user');
                     if (journal !== undefined) store.delete(journalKey('user'));
+                    transaction.oncomplete = () => resolve(next);
                 } catch {
                     refusal = new Error('The save was refused.');
                     transaction.abort();
                 }
             });
-            transaction.oncomplete = () => resolve(next);
             transaction.onabort = () =>
                 reject(
                     refusal ??
