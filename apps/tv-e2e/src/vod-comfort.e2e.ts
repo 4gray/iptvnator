@@ -787,7 +787,8 @@ test('TV VOD comfort lazy Ministra Next crosses seasons, resolves on demand and 
         expect(links).toBe(0);
         await next.click();
         await expect.poll(() => links).toBe(1);
-        await backFromPlayback(page);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.native-player.fullscreen')).toHaveCount(0);
         release();
         await expect(page.locator('video[src],video source')).toHaveCount(0);
         await expect(page.locator('.episode').last()).toBeFocused();

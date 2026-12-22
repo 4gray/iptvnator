@@ -3,4 +3,4 @@ type: fix
 area: tv
 ---
 
-Back first hides fullscreen player controls without exiting playback, and holding the button does not exit accidentally. Back can also cancel a pending source connection without trapping navigation.
+Back first hides fullscreen player controls without exiting playback, except while starting the next episode, when one press cancels it. Holding Back does not exit accidentally. Back also cancels pending source connections and server checks; verified server settings already saving can finish while you navigate away.
