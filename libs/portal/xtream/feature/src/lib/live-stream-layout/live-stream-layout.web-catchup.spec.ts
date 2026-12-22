@@ -24,13 +24,13 @@ describe('LiveStreamLayoutComponent catch-up in the web version', () => {
     let component: LiveStreamLayoutComponent;
     const { epgItems, runtime, restoreElectron, xtreamStore } =
         setupLiveStreamLayoutNativeFixture();
-    const webXtreamCatchUp = signal(false);
+    const webCatchUpLab = signal(false);
 
     beforeEach(() => {
         runtime.supportsProviderCatchUp = false;
         Object.assign(runtime, { isPwa: true });
-        webXtreamCatchUp.set(false);
-        Object.assign(TestBed.inject(SettingsStore), { webXtreamCatchUp });
+        webCatchUpLab.set(false);
+        Object.assign(TestBed.inject(SettingsStore), { webCatchUpLab });
         fixture = TestBed.createComponent(LiveStreamLayoutComponent);
         component = fixture.componentInstance;
         fixture.detectChanges();
@@ -65,7 +65,7 @@ describe('LiveStreamLayoutComponent catch-up in the web version', () => {
     });
 
     it('offers archive playback once the experimental setting is on', () => {
-        webXtreamCatchUp.set(true);
+        webCatchUpLab.set(true);
         fixture.detectChanges();
 
         expect(component.archivePlaybackAvailable()).toBe(true);
