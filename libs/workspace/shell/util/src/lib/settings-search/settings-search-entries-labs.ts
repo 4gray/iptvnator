@@ -16,6 +16,9 @@ export const LABS_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
             lab.id,
             ...(lab.searchKeywords ?? []),
         ],
+        ...(lab.runtime === 'web'
+            ? { requires: ['web-version'] as const }
+            : {}),
     })),
     {
         id: 'explore-max-links',
