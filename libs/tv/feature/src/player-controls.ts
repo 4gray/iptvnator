@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isBackKey } from '@iptvnator/tv/util';
 import { backspaceEdits } from '@iptvnator/tv/ui';
+/** Back must reach a pending start or a visible warning, not hide the controls. */
+export const playerNeedsAttention = (
+    tv: { error: string; progressSaveNotice: { message?: string } },
+    activating: boolean
+) => activating || !!tv.error || !!tv.progressSaveNotice.message;
+
 /** Controls reappear on remote/pointer input; Back first hides visible controls. */
 export function usePlayerControls(
     fullscreen: boolean,
