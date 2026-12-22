@@ -138,6 +138,9 @@ test('failed durable credential save retries the existing approval without issui
     });
     const fixture = await pairing(page, { paused });
     await expect(fixture.dialog.getByRole('img')).toBeVisible();
+    await page.screenshot({
+        path: test.info().outputPath('synthetic-tv-device-pairing.png'),
+    });
     await page.evaluate(() => {
         const proto = IDBObjectStore.prototype;
         const original = proto.put;
