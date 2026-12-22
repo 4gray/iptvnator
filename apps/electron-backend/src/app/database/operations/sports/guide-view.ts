@@ -199,6 +199,54 @@ function match(card: any, locale: string): SportsGuideMatch {
 }
 
 /**
+ * The request's own filters, and the counts for the screen's menus when the
+ * answer is only a part of the day.
+ */
+function narrowed(
+    allMatches: SportsGuideMatch[],
+    request: ElectronBridgeSportsGuideRequest,
+    playlist: string
+) {
+    // Filters run before the cap so a later game stays reachable; the menus
+    // then need counts the screen cannot take from the capped list.
+    const scoped = filterSportsMatches(
+        allMatches,
+        {
+            query: request.query ?? '',
+            liveOnly: !!request.liveOnly,
+            mineOnly: !!request.mineOnly,
+        },
+        playlist,
+        request.nowMs,
+        request.follows,
+        request.displayOffsetMs
+    );
+    const ofSport = request.sport
+        ? scoped.filter((item) => item.sport === request.sport)
+        : scoped;
+    const visible = request.league
+        ? ofSport.filter((item) => item.league?.key === request.league)
+        : ofSport;
+    // A capped or filtered answer cannot feed the menus; a full one can, and
+    // the screen counts it itself.
+    const filtered =
+        !!request.sport ||
+        !!request.league ||
+        !!request.query ||
+        !!request.liveOnly ||
+        !!request.mineOnly;
+    const facets =
+        filtered || allMatches.length > SPORTS_GUIDE_MAX_MATCHES
+            ? {
+                  scopedCount: scoped.length,
+                  sports: sportsCounts(scoped),
+                  leagues: sportsLeagues(ofSport),
+              }
+            : undefined;
+    return { visible, facets };
+}
+
+/**
  * Playlist and clock dependent part of the pipeline: pick the windows, fold
  * them into matches and vote once per match from the chosen playlist's
  * exact channels. Cheap enough to repeat per request on cached scan data.
@@ -249,42 +297,7 @@ export function buildSportsGuide(
     const locale = request.locale ?? 'en';
     const allMatches = ordered.map((card: any) => match(card, locale));
 
-    // Filters run before the cap so a later game stays reachable; the menus
-    // then need counts the screen cannot take from the capped list.
-    const scoped = filterSportsMatches(
-        allMatches,
-        {
-            query: request.query ?? '',
-            liveOnly: !!request.liveOnly,
-            mineOnly: !!request.mineOnly,
-        },
-        playlist,
-        request.nowMs,
-        request.follows,
-        request.displayOffsetMs
-    );
-    const ofSport = request.sport
-        ? scoped.filter((item) => item.sport === request.sport)
-        : scoped;
-    const visible = request.league
-        ? ofSport.filter((item) => item.league?.key === request.league)
-        : ofSport;
-    // A capped or filtered answer cannot feed the menus; a full one can, and
-    // the screen counts it itself.
-    const filtered =
-        !!request.sport ||
-        !!request.league ||
-        !!request.query ||
-        !!request.liveOnly ||
-        !!request.mineOnly;
-    const facets =
-        filtered || allMatches.length > SPORTS_GUIDE_MAX_MATCHES
-            ? {
-                  scopedCount: scoped.length,
-                  sports: sportsCounts(scoped),
-                  leagues: sportsLeagues(ofSport),
-              }
-            : undefined;
+    const { visible, facets } = narrowed(allMatches, request, playlist);
 
     const index = teamIndex();
     return {
