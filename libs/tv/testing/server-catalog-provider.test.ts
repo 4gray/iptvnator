@@ -7,7 +7,7 @@ import {
 } from '@iptvnator/tv/data-access';
 import { identity, initialData, type Source } from '@iptvnator/tv/util';
 
-const source: Source = {
+const source = {
     id: 'synthetic-tv-source',
     provider: 'xtream',
     libraryId: 'stored-source',
@@ -16,7 +16,7 @@ const source: Source = {
     username: 'synthetic-user',
     password: 'synthetic-password',
     searchBrowsing: 'server',
-};
+} satisfies Source;
 const library = {
     url: 'https://library.test/api',
     instanceId: 'synthetic-instance',
@@ -195,7 +195,7 @@ test('server browsing uses exact stored source and bounded page, no caller crede
                 /synthetic-user|synthetic-password/
             );
         }
-        assert.deepEqual(actions, []);
+        assert.equal(actions.length, 0);
         const stream = await provider.resolve(first.items[0], signal);
         assert.equal(
             new URL(stream.url).pathname,
@@ -250,7 +250,7 @@ test('no fallback when capability, account, instance or server page fails; local
             provider.catalog('movie', '*', 0, '', signal),
             /Server browsing/
         );
-        assert.deepEqual(actions, []);
+        assert.equal(actions.length, 0);
         assert.equal(
             f.requests.filter((r) => r.url.pathname.endsWith('/catalog'))
                 .length,
