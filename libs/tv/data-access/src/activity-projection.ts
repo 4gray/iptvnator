@@ -1,8 +1,10 @@
 import { createRandomId } from '@iptvnator/shared/interfaces';
-import { assertActivityToken } from '@iptvnator/shared/interfaces/activity-sync';
+import {
+    activityAddressKey,
+    assertActivityToken,
+} from '@iptvnator/shared/interfaces/activity-sync';
 import {
     identity,
-    withSeriesContext,
     type ActivityReadConsent,
     type Media,
     type Progress,
@@ -18,9 +20,19 @@ import {
 } from './profile-runtime-owner';
 import type { ActivityEntry } from './server-activity';
 
+import {
+    knownActivityMedia,
+    knownActivityEpisode,
+    type ResolvedActivityEpisodes,
+} from './activity-episode-identity';
+
 export interface ActivitySnapshot {
     started: UserData;
-    sources: { source: Source; entries: ActivityEntry[] }[];
+    sources: {
+        source: Source;
+        entries: ActivityEntry[];
+        resolvedEpisodes?: ResolvedActivityEpisodes;
+    }[];
 }
 export function createActivityReadConsent(data: UserData): ActivityReadConsent {
     if (!data.library) throw new Error('Connect the server library first.');
@@ -72,23 +84,11 @@ export function sameActivitySource(data: UserData, source: Source) {
     );
 }
 
-function knownMedia(data: UserData): Map<string, Media> {
-    const known = new Map<string, Media>();
-    for (const item of [
-        ...data.favorites,
-        ...data.history.map((p) => p.item),
-        ...Object.values(data.positions).map((p) => p.item),
-    ]) {
-        known.set(item.id, item);
-        if (item.parentSeries)
-            known.set(item.parentSeries.id, item.parentSeries);
-    }
-    return known;
-}
 function mediaForActivity(
     source: Source,
     entry: ActivityEntry,
-    known: Map<string, Media>
+    known: ReturnType<typeof knownActivityMedia>,
+    resolvedEpisodes?: ResolvedActivityEpisodes
 ): Media | undefined {
     const content = entry.address.content;
     const meta = entry.state.positionMetadata;
@@ -96,7 +96,7 @@ function mediaForActivity(
     if (content.kind === 'vod') {
         const id = identity(source, 'movie', content.id);
         return (
-            known.get(id) ?? {
+            known.media.get(id) ?? {
                 id,
                 kind: 'movie',
                 sourceId: source.id,
@@ -106,49 +106,9 @@ function mediaForActivity(
             }
         );
     }
-    const parentId = identity(source, 'series', content.seriesId);
-    const parent = known.get(parentId);
-    const matches = Array.from(known.values()).filter(
-        (m) =>
-            m.kind === 'episode' &&
-            m.parentId === parentId &&
-            m.providerId === content.id
-    );
-    if (matches.length === 1) return withSeriesContext(matches[0], parent);
-    if (
-        matches.length > 1 ||
-        meta?.seasonNumber === undefined ||
-        meta.episodeNumber === undefined
-    )
-        return;
-    const season = meta.seasonNumber,
-        episode = meta.episodeNumber;
-    const id = identity(
-        source,
-        'episode',
-        content.seriesId + ':' + season + ':' + content.id
-    );
-    const fallbackParent: Media = parent ?? {
-        id: parentId,
-        sourceId: source.id,
-        providerId: content.seriesId,
-        kind: 'series',
-        title: 'Series',
-        raw: {},
-    };
-    return withSeriesContext(
-        {
-            id,
-            sourceId: source.id,
-            providerId: content.id,
-            kind: 'episode',
-            parentId,
-            season,
-            episode,
-            title: meta.title || 'Episode ' + episode,
-            raw: {},
-        },
-        fallbackParent
+    return (
+        knownActivityEpisode(source, entry, known) ??
+        resolvedEpisodes?.get(activityAddressKey(entry.address))?.item
     );
 }
 function localWins(
@@ -224,10 +184,10 @@ export function projectServerActivity(
     snapshot?: ActivitySnapshot
 ): UserData {
     if (!snapshot || !sameActivityView(data, snapshot.started)) return data;
-    const known = knownMedia(data);
+    const known = knownActivityMedia(data);
     const positions = { ...data.positions };
     let changed = false;
-    for (const { source, entries } of snapshot.sources) {
+    for (const { source, entries, resolvedEpisodes } of snapshot.sources) {
         if (!sameActivitySource(data, source)) continue;
         for (const entry of entries) {
             if (
@@ -237,7 +197,12 @@ export function projectServerActivity(
                 entry.address.content.provider !== source.provider
             )
                 continue;
-            const item = mediaForActivity(source, entry, known);
+            const item = mediaForActivity(
+                source,
+                entry,
+                known,
+                resolvedEpisodes
+            );
             if (!item) continue;
             const local = data.positions[item.id];
             const remoteTime = changedAt(entry);

@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
+    ACTIVITY_EPISODE_LOOKUP_LIMIT,
     activityReadEnabled,
     createActivityReadConsent,
+    currentEpisodeMappings,
     favoritePersonalScope,
     projectServerActivity,
+    resolveActivityEpisodes,
+    loggedProviderGateway,
     readServerActivity,
     sameActivitySource,
     sameActivityView,
@@ -72,21 +76,27 @@ export function useServerActivity(
                 started,
                 current,
                 owns,
-                job.signal
+                job.signal,
+                latestSnapshot.current,
+                (sources) => {
+                    if (owns()) replace({ started, sources });
+                }
             );
             if (!result || !owns()) return;
             const { failed, results } = result;
             replace({ started, sources: results });
             setStatus(
                 failed
-                    ? 'Server progress unavailable'
+                    ? results.length
+                        ? 'Server progress partially received'
+                        : 'Server progress unavailable'
                     : results.length
                       ? 'Server progress received'
                       : 'No linked Xtream sources'
             );
             if (failed)
                 setError(
-                    'Some linked sources could not be read. Local viewing progress is preserved.'
+                    'Some server progress could not be matched or read. Local viewing progress is preserved.'
                 );
         } catch {
             if (owns()) {
@@ -177,7 +187,9 @@ async function receiveActivity(
     started: UserData,
     current: () => UserData,
     owns: () => boolean,
-    signal: AbortSignal
+    signal: AbortSignal,
+    previous: ActivitySnapshot | undefined,
+    publish: (sources: ActivitySnapshot['sources']) => void
 ) {
     const results: ActivitySnapshot['sources'] = [];
     let failed = false;
@@ -198,13 +210,60 @@ async function receiveActivity(
             if (owns() && sameActivitySource(current(), source)) {
                 count += entries.length;
                 if (count > 10000) failed = true;
-                else results.push({ source, entries });
+                else {
+                    const prior =
+                        previous && sameActivityView(started, previous.started)
+                            ? previous.sources.find((candidate) =>
+                                  sameActivitySource(
+                                      { ...started, sources: [source] },
+                                      candidate.source
+                                  )
+                              )
+                            : undefined;
+                    results.push({
+                        source,
+                        entries,
+                        resolvedEpisodes: currentEpisodeMappings(
+                            entries,
+                            prior?.resolvedEpisodes
+                        ),
+                    });
+                }
             }
         } catch {
             failed = true;
         }
     }
-    return { results, failed };
+    if (!owns()) return;
+    // Show safe movies and locally known episodes without waiting on provider details.
+    publish(results.map((result) => ({ ...result })));
+    const budget = { remaining: ACTIVITY_EPISODE_LOOKUP_LIMIT };
+    const gateway = loggedProviderGateway(started);
+    for (const result of results) {
+        const source = result.source;
+        const ownsSource = () =>
+            owns() && sameActivitySource(current(), source);
+        if (!owns()) return;
+        if (!ownsSource()) continue;
+        try {
+            const episodes = await resolveActivityEpisodes(
+                source,
+                result.entries,
+                started,
+                gateway,
+                signal,
+                ownsSource,
+                budget,
+                result.resolvedEpisodes
+            );
+            if (!ownsSource()) continue;
+            result.resolvedEpisodes = episodes.resolved;
+            failed ||= episodes.failed;
+        } catch {
+            failed = true;
+        }
+    }
+    return { results: [...results], failed };
 }
 
 function useActivityRefresh(
