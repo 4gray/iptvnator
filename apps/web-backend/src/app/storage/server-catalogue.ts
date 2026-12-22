@@ -8,12 +8,9 @@ import { sourceFromPlaylist } from '@iptvnator/shared/interfaces/source-definiti
 import { ServerFavoriteService } from './favorites-service';
 import type { ServerStorage } from './server-storage';
 import { StorageRequestError } from './storage-route-errors';
-import {
-    buildCatalogueIndex,
-    cataloguePage,
-    type CatalogueIndex,
-} from './catalogue-index';
+import { cataloguePage, type CatalogueIndex } from './catalogue-index';
 import type { StoredCatalogueFetcher } from './catalogue-fetch';
+import { buildCatalogueInWorker } from './catalogue-worker';
 const TTL = 6 * 60 * 60 * 1000;
 const MAX_INDEXES = 6,
     MAX_BYTES = 256 * 1024 * 1024,
@@ -31,7 +28,12 @@ const unavailable = () =>
         'Server catalogue unavailable. Retry shortly.'
     );
 type Captured = { source: SourceDefinition; key: string };
-type Job = { key: string; abort: AbortController; promise: Promise<void> };
+type Job = {
+    key: string;
+    tag: string;
+    abort: AbortController;
+    promise: Promise<void>;
+};
 
 export class ServerCatalogue {
     private entries = new Map<string, CatalogueIndex>();
@@ -145,10 +147,15 @@ export class ServerCatalogue {
         slot: string,
         id: string,
         captured: Captured,
-        query: XtreamCatalogueQuery
+        query: XtreamCatalogueQuery,
+        tag: string
     ) {
         const old = this.pending.get(slot);
-        if (old?.key === captured.key && !old.abort.signal.aborted)
+        if (
+            old?.key === captured.key &&
+            old.tag === tag &&
+            !old.abort.signal.aborted
+        )
             return old.promise;
         if (old) old.abort.abort();
         if (this.active.size >= MAX_BUILDS)
@@ -163,6 +170,7 @@ export class ServerCatalogue {
         timer.unref();
         const job: Job = {
             key: captured.key,
+            tag,
             abort,
             promise: Promise.resolve(),
         };
@@ -171,6 +179,7 @@ export class ServerCatalogue {
             id,
             captured,
             query,
+            tag,
             abort.signal
         ).finally(() => {
             clearTimeout(timer);
@@ -186,6 +195,7 @@ export class ServerCatalogue {
         id: string,
         captured: Captured,
         query: XtreamCatalogueQuery,
+        tag: string,
         signal: AbortSignal
     ) {
         const titles = await this.fetch(
@@ -196,6 +206,7 @@ export class ServerCatalogue {
         );
         signal.throwIfAborted();
         this.current(id, captured);
+        this.requireGeneration(id, tag);
         const categories = await this.fetch(
             captured.source,
             query.kind,
@@ -204,16 +215,29 @@ export class ServerCatalogue {
         );
         signal.throwIfAborted();
         this.current(id, captured);
+        this.requireGeneration(id, tag);
         this.revision = Math.max(this.revision + 1, Date.now());
-        const index = buildCatalogueIndex(
+        const index = await buildCatalogueInWorker(
             titles,
             categories,
-            captured.source,
-            query.kind,
-            captured.key,
-            this.revision
+            {
+                source: captured.source,
+                kind: query.kind,
+                key: captured.key,
+                revision: this.revision,
+                now: Date.now(),
+            },
+            signal
         );
-        this.remember(slot, index);
+        try {
+            signal.throwIfAborted();
+            this.current(id, captured);
+            this.requireGeneration(id, tag);
+            this.remember(slot, index);
+        } catch (error) {
+            index.db.close();
+            throw error;
+        }
     }
     private requireGeneration(id: string, tag: string | undefined): string {
         // Exact identity fence, not a wildcard/list cache validator.
@@ -240,7 +264,7 @@ export class ServerCatalogue {
             stale = false;
         if (query.refresh || !entry || Date.now() - entry.at > TTL) {
             try {
-                await this.start(slot, id, captured, query);
+                await this.start(slot, id, captured, query, sourceEtag);
             } catch (error) {
                 this.current(id, captured);
                 if (this.entries.get(slot)?.key !== captured.key)

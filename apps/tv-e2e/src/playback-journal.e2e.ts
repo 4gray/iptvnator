@@ -132,6 +132,7 @@ for (const named of [false, true]) {
                     seconds: 25,
                     duration: 100,
                     updated: 100,
+                    activityLocalModifiedAt: 100,
                     revision: 3,
                 };
                 const siblingFavorite = { ...movie, title: 'Taylor Favorite' };
@@ -255,6 +256,7 @@ for (const named of [false, true]) {
                     ...checkpoint,
                     seconds: 50,
                     updated: 150,
+                    activityLocalModifiedAt: 150,
                 });
                 const coalesced = await rawRecords();
                 const reopened = new UserDataStorage();
@@ -322,18 +324,31 @@ for (const named of [false, true]) {
         expect(result.coalesced.journal).toEqual([
             {
                 fingerprint: expect.any(String),
-                progress: { ...result.checkpoint, seconds: 50, updated: 150 },
+                progress: {
+                    ...result.checkpoint,
+                    seconds: 50,
+                    updated: 150,
+                    activityLocalModifiedAt: 150,
+                },
             },
         ]);
         expect(
             result.recovered.positions[result.checkpoint.item.id]?.seconds
         ).toBe(50);
+        expect(
+            result.recovered.positions[result.checkpoint.item.id]
+                ?.activityLocalModifiedAt
+        ).toBe(150);
         expect(result.refused).toBe(true);
         expect(result.failedFold).toEqual(result.coalesced);
         expect(result.folded.journal).toBeUndefined();
         expect(
             result.restored.positions[result.checkpoint.item.id]?.seconds
         ).toBe(50);
+        expect(
+            result.restored.positions[result.checkpoint.item.id]
+                ?.activityLocalModifiedAt
+        ).toBe(150);
         expect(result.restored.favoriteScope).toBe('current');
         expect(result.siblingAfter).toEqual(result.siblingBefore);
         if (named) expect(result.defaultAfter).toEqual(result.defaultBefore);

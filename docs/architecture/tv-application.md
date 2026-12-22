@@ -814,7 +814,10 @@ incarnation. Verified groups project as they complete; the periodic refresh does
 not replace a read already in progress. Unavailable or ambiguous episodes
 remain unprojected. Local playback/manual
 edits newer than the server state or made during the read take precedence,
-including manual edits whose history timestamp is unchanged. Disabling,
+including manual edits whose history timestamp is unchanged. A confirmed native
+checkpoint carries its capture time as the local activity-intent clock, so a
+later server reset or resume can supersede an earlier completed playback.
+Legacy manual records without an intent clock remain protected. Disabling,
 changing the library or profile, or a failed refresh removes the remote
 projection; local data remains available.
 
@@ -880,14 +883,17 @@ The server catalogue route verifies its instance and linked account before
 and after bounded 40-title page requests; only the stored source ID, filters
 and paging parameters cross the route. A cancelled or failed request never
 falls back to downloading the local list. Revision changes restart the
-grid's page sequence. In this mode, details, episodes and EPG reuse the
-existing authenticated library provider gateway when no separate backend is
-configured. Each request verifies the stored provider account and library
-revision before and after use; a replaced source is not accepted and there
-is no silent fallback. An explicitly configured backend still wins. Playback
-media URLs remain handled by the selected TV player, not proxied by the new
-mode. The original local list cache and direct/device provider paths remain
-usable after an explicit switch back.
+grid's page sequence. Update now explicitly rebuilds the current kind on the
+server, at most one refresh per kind and two catalogue requests per provider.
+A successful refresh reloads page one of the visible query without requesting
+another rebuild; a failed rebuild retains the displayed page. In this mode,
+details, episodes and EPG reuse the existing authenticated library provider
+gateway when no separate backend is configured. Each request verifies the
+stored provider account and library revision before and after use; a replaced
+source is not accepted and there is no silent fallback. An explicitly configured
+backend still wins. Playback media URLs remain handled by the selected TV player,
+not proxied by the new mode. The original local list cache and direct/device
+provider paths remain usable after an explicit switch back.
 
 Saved Favorites and History covers without artwork can request exact provider
 IDs from the verified stored Xtream catalogue in sequential bounded batches.

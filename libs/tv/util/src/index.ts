@@ -171,7 +171,7 @@ export interface Progress {
     revision?: number;
     /** Legacy manual status fence from before playback revisions. */
     watchedUpdated?: number;
-    /** Manual viewing changes need their own clock, separate from recently viewed ordering. */
+    /** Local viewing decisions and confirmed checkpoints retain their intent clock. */
     activityLocalModifiedAt?: number;
     /** In-memory remote overlay only, never persisted as local playback. */
     activityRemote?: boolean;
