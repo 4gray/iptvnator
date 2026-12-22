@@ -731,10 +731,14 @@ a single in-memory session. It retains the Default snapshot independently
 of the named projection, queues the transition after the old playback
 checkpoint, and publishes the new state only after the named partition read
 succeeds under the same library connection and selection generation. A
-`ProfileRuntime` coordinator stops and clears the player, then invokes the
-view's route, browse and retry retirement callback before the transition.
-Each captured personal edit or playback checkpoint owns its original generation;
-a delayed timer or retry cannot write through a different active profile.
+`ProfileRuntime` coordinator stops the player and awaits the old scope's pending
+checkpoints. If a save fails, it retains the latest unsaved checkpoint per item
+and leaves the previous profile and its retry controls active. Retrying the save
+or selecting again can commit that checkpoint before changing profiles. Only a
+still-current, successfully verified transition clears diagnostics and retires
+the view's routes, browsing and retries. Each personal edit or playback
+checkpoint owns its original generation; a delayed timer or retry cannot write
+through a different active profile.
 The same generation identity fences stale Default favorites work after returning
 to Default. Scope ownership is not persisted alongside user data.
 
@@ -764,8 +768,11 @@ controls. The Default choice also goes through verified selection and any
 required PIN; there is no shortcut around it. Closing a PIN prompt aborts the
 selection and clears the PIN, and closing the startup picker returns to the
 neutral choose-profile screen. Profile unlock and selection are in memory only.
-An approved switch stops native playback and queues its final checkpoint in the
-old scope before aborting its view. The old view unmounts, cancelling its route,
+An approved switch stops native playback and commits its final checkpoint in the
+old scope before aborting its view. If that write fails, the picker explains the
+storage failure and keeps the prior profile active; selecting again or using the
+existing progress retry can recover the checkpoint. The old view unmounts only
+once the switch succeeds, cancelling its route,
 catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the

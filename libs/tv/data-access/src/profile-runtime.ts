@@ -7,6 +7,21 @@ import type { NativePlayer } from './player';
 import type { PlayerSaveScope } from './player-save-scope';
 import type { UserDataRepository } from './user-data-repository';
 
+export class ProfileCheckpointError extends Error {
+    constructor() {
+        super(
+            'Viewing progress could not be saved. Free TV storage and retry before switching profiles.'
+        );
+    }
+}
+
+type Checkpoint = {
+    progress: Progress;
+    owns: () => boolean;
+    save: () => Promise<void>;
+    pending?: Promise<void>;
+};
+
 /**
  * First-stage runtime wiring, intentionally not a picker. The feature layer
  * supplies its route, browse, retry and selection retirement as one callback
@@ -14,6 +29,7 @@ import type { UserDataRepository } from './user-data-repository';
  * last checkpoint under the old owner.
  */
 export class ProfileRuntime {
+    private checkpoints = new Map<string, Checkpoint>();
     constructor(
         private repository: UserDataRepository,
         private player: Pick<NativePlayer, 'stop' | 'clearDiagnostic'>,
@@ -28,28 +44,90 @@ export class ProfileRuntime {
             this.repository.update(change, owner);
         const playback: PlayerSaveScope = {
             owns,
-            save: (progress: Progress) =>
-                update((data) =>
-                    data.sources.some(
-                        (source) => source.id === progress.item.sourceId
-                    )
-                        ? recordProgress(data, progress)
-                        : data
-                ),
+            save: (progress: Progress) => {
+                const save = () =>
+                    update((data) =>
+                        data.sources.some(
+                            (source) => source.id === progress.item.sourceId
+                        )
+                            ? recordProgress(data, progress)
+                            : data
+                    );
+                if (!owns()) return save();
+                const previous = this.checkpoints.get(progress.item.id);
+                // A delayed manual retry of an older position must not erase a
+                // newer failed checkpoint that still needs to be committed.
+                if (
+                    previous?.owns() &&
+                    !newerCheckpoint(progress, previous.progress)
+                )
+                    return save();
+                const checkpoint = { progress, owns, save };
+                this.checkpoints.set(progress.item.id, checkpoint);
+                return this.commit(checkpoint);
+            },
         };
         return { owns, update, playback };
     }
 
-    private retire = () => {
+    private commit(checkpoint: Checkpoint): Promise<void> {
+        const pending = checkpoint.save();
+        checkpoint.pending = pending;
+        void pending.then(
+            () => {
+                const id = checkpoint.progress.item.id;
+                if (this.checkpoints.get(id) === checkpoint)
+                    this.checkpoints.delete(id);
+            },
+            () => {
+                checkpoint.pending = undefined;
+            }
+        );
+        return pending;
+    }
+
+    private checkpoint = async () => {
         this.player.stop();
+        // stop() initiates its final scoped save synchronously. Failed writes
+        // remain retryable even once that player has no item left to persist.
+        try {
+            for (const [id, pending] of this.checkpoints)
+                if (!pending.owns()) this.checkpoints.delete(id);
+            while (this.checkpoints.size)
+                await Promise.all(
+                    [...this.checkpoints.values()].map(
+                        (entry) => entry.pending ?? this.commit(entry)
+                    )
+                );
+        } catch {
+            throw new ProfileCheckpointError();
+        }
+    };
+
+    private retire = () => {
         this.player.clearDiagnostic();
         this.retireView();
     };
 
     activate(id: string, pin: string, signal: AbortSignal) {
-        return this.repository.activateProfile(id, pin, signal, this.retire);
+        return this.repository.activateProfile(
+            id,
+            pin,
+            signal,
+            this.checkpoint,
+            this.retire
+        );
     }
     returnToDefault() {
-        return this.repository.returnToDefault(this.retire);
+        return this.repository.returnToDefault(this.checkpoint, this.retire);
     }
+}
+
+function newerCheckpoint(next: Progress, previous: Progress) {
+    const revision = next.revision ?? 0;
+    const prior = previous.revision ?? 0;
+    return (
+        revision > prior ||
+        (revision === prior && next.updated >= previous.updated)
+    );
 }
