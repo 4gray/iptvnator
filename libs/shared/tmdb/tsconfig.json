@@ -4,5 +4,7 @@
         "strict": true,
         "ignoreDeprecations": "6.0"
     },
+    "files": [],
+    "include": [],
     "references": [{ "path": "./tsconfig.spec.json" }]
 }
