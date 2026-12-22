@@ -217,7 +217,7 @@ export class SettingsComponent
     /** Player options */
     readonly players = computed(() =>
         buildSettingsPlayerOptions({
-            supportsEmbeddedMpv: this.embeddedMpv.supported(),
+            supportsEmbeddedMpv: this.embeddedMpv.selectable(),
             supportsManagedExternalPlayers: this.supportsManagedExternalPlayers,
         })
     );

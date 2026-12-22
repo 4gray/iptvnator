@@ -246,7 +246,12 @@ renderer reports that player to the main process on load and on every change
 (`settings-store.player-mirror.ts` → `EMBEDDED_MPV_SELECTED` in the config store; the load-time report is skipped when the preload's `embeddedMpvSelectedAtLaunch` already matches, so it adds no launch IPC), because
 the engine relaxes the window sandbox and other users should not pay for it.
 A first switch to Embedded MPV therefore runs native-view until the app is
-restarted (Settings shows the restart notice), and an install that already
+restarted (Settings shows the restart notice). Where native-view cannot run
+at all (Linux on native Wayland or without a system `mpv`) support reports
+`supported: false` with `frameCopyAvailable: true`; Settings still offers the
+player there (`SettingsEmbeddedMpvFacade.selectable`), because saving it is
+what makes the next launch start with frame-copy, and it does not play until
+that restart, and an install that already
 used Embedded MPV with native-view gets frame-copy from its second launch
 after updating. An install that had the earlier frame-copy opt-in on
 (`EMBEDDED_MPV_FRAME_COPY: true`) keeps frame-copy on that first launch too:

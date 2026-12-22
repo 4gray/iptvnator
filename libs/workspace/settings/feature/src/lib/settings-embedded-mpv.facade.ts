@@ -32,6 +32,17 @@ export class SettingsEmbeddedMpvFacade {
         () => this.runtime.isElectron && !!this.support()?.frameCopyAvailable
     );
 
+    /**
+     * Whether the player can be picked. Where only frame-copy can run it
+     * (Linux on native Wayland or without a system mpv) the player reports
+     * itself unsupported until the app starts with that engine, and the app
+     * only does so once the player is saved: the pick has to come first, and
+     * the restart notice says the rest.
+     */
+    readonly selectable = computed(
+        () => this.supported() || this.frameCopyAvailable()
+    );
+
     readonly frameCopyActive = computed(
         () => this.support()?.engine === 'frame-copy'
     );

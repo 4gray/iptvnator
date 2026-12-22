@@ -114,6 +114,22 @@ describe('SettingsEmbeddedMpvFacade', () => {
         }
     );
 
+    it('lets the player be picked where only frame-copy can run it', async () => {
+        // Native Wayland: unsupported until the app starts with frame-copy,
+        // which it only does once the player is saved.
+        getEmbeddedMpvSupport.mockResolvedValue({
+            supported: false,
+            platform: 'linux',
+            reason: 'requires X11',
+            frameCopyAvailable: true,
+        });
+        await facade.load();
+
+        expect(facade.supported()).toBe(false);
+        expect(facade.selectable()).toBe(true);
+        expect(facade.runningNativeView()).toBe(true);
+    });
+
     it('reports a failed probe as unsupported', async () => {
         getEmbeddedMpvSupport.mockRejectedValue(new Error('addon load failed'));
 
