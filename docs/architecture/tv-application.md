@@ -634,6 +634,17 @@ Startup, visible app return and a 60-second foreground timer refresh sources whi
 not playing; Settings also exposes manual refresh, status and last successful sync.
 This timer is independent of backend health checks and provider reconnection.
 
+The Library & sync panel also supports the existing approved-device pairing API.
+The QR contains only the public claim ID; the claim secret stays on the TV. The
+approval link must match the selected server origin and exact approval route.
+Browser approval requires HTTPS; a paired phone with approval permission or the
+server owner can approve via the existing controls. The TV verifies the public
+instance identity before sending the device token. The credential is committed to
+TV storage before any source refresh; a failed local save can retry the same
+approved credential in the dialog, and a failed refresh retains the saved pairing.
+Changing libraries detaches cached sources as with an explicit disconnect; viewing
+records survive. This does not introduce OAuth renewal or Cloudflare configuration.
+
 M3U URLs, stored file/pasted M3U payloads, Xtream and Stalker sources are supported.
 The mapper preserves provider credentials, explicit MAG identity and observed
 full/simple mode, but never imports another device's Stalker session token. Existing

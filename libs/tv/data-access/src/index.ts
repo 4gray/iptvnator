@@ -80,6 +80,7 @@ export * from './pairing';
 export { storedMediaPoster } from './stored-artwork';
 export { findParentSeries } from './parent-series';
 
+export * from './device-pairing';
 export * from './library';
 export * from './library-sources';
 export * from './favorites-projection';

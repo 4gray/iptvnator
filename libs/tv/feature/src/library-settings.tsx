@@ -1,12 +1,14 @@
 import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { TvModel } from './use-tv';
+import { DevicePairingDialog } from './device-pairing-dialog';
 
 export function LibrarySettings({ tv }: { tv: TvModel }) {
     const saved = tv.data.library;
     const [url, setUrl] = useState(saved?.url ?? '');
     const [token, setToken] = useState(saved?.token ?? '');
     const [sourceId, setSourceId] = useState('');
+    const [pairing, setPairing] = useState<string>();
     const local = tv.data.sources.filter((s) => !s.libraryId);
     useLayoutEffect(() => {
         setUrl(saved?.url ?? '');
@@ -56,7 +58,22 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
                 >
                     Connect library
                 </button>
+                <button
+                    type="button"
+                    data-focus="library:pair"
+                    disabled={!url.trim() || tv.library.busy || !!tv.playing}
+                    onClick={() => setPairing(url)}
+                >
+                    Pair with phone
+                </button>
             </form>
+            {pairing && (
+                <DevicePairingDialog
+                    url={pairing}
+                    close={() => setPairing(undefined)}
+                    connect={tv.library.connectPaired}
+                />
+            )}
             {tv.library.status ? (
                 <p role="status">{tv.library.status}</p>
             ) : null}
@@ -65,9 +82,11 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
                 <>
                     <p class="muted">
                         Last synchronized:{' '}
-                        {new Date(saved.lastSync).toLocaleString()}. Sources
-                        refresh on launch, on return and every minute while not
-                        playing.
+                        {saved.lastSync
+                            ? new Date(saved.lastSync).toLocaleString()
+                            : 'Not yet synchronized'}
+                        . Sources refresh on launch, on return and every minute
+                        while not playing.
                     </p>
                     <div class="filters">
                         <button
