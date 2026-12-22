@@ -121,7 +121,7 @@ export function useProvider(
         const snapshot = { ...active };
         const client = createBrowsingProvider(
             snapshot,
-            loggedProviderGateway(data),
+            loggedProviderGateway(data, snapshot),
             data,
             (source) =>
                 callbacks.current.update((d) => ({
@@ -146,7 +146,7 @@ export function useProvider(
         const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
         tvLog().info(
             'source',
-            `Connecting to the ${PROVIDER_NAMES[active.provider]} source (${GATEWAY_NAMES[providerGatewayMode(data)]})`
+            `Connecting to the ${PROVIDER_NAMES[active.provider]} source (${GATEWAY_NAMES[providerGatewayMode(data, snapshot)]})`
         );
         client
             .connect(abort.signal)
@@ -168,7 +168,12 @@ export function useProvider(
                     // A refused account, a missing home server or a playlist
                     // over a size limit stays so until someone acts.
                     callbacks.current.report(
-                        failureMessage(error, data.backend),
+                        failureMessage(
+                            error,
+                            providerGatewayMode(data, snapshot) === 'server'
+                                ? 'server'
+                                : ''
+                        ),
                         !(error instanceof XtreamAccountError) &&
                             !(
                                 error instanceof ProviderUnavailableError &&

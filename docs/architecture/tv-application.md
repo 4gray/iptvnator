@@ -872,9 +872,14 @@ The server catalogue route verifies its instance and linked account before
 and after bounded 40-title page requests; only the stored source ID, filters
 and paging parameters cross the route. A cancelled or failed request never
 falls back to downloading the local list. Revision changes restart the
-grid's page sequence. Details, episodes, EPG and playback stay on the
-existing provider gateway. The original local list cache remains usable
-after an explicit switch back.
+grid's page sequence. In this mode, details, episodes and EPG reuse the
+existing authenticated library provider gateway when no separate backend is
+configured. Each request verifies the stored provider account and library
+revision before and after use; a replaced source is not accepted and there
+is no silent fallback. An explicitly configured backend still wins. Playback
+media URLs remain handled by the selected TV player, not proxied by the new
+mode. The original local list cache and direct/device provider paths remain
+usable after an explicit switch back.
 
 ## Optional shared favorites
 

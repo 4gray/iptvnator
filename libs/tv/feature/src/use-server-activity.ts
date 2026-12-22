@@ -224,7 +224,6 @@ async function receiveActivity(
     // Show safe movies and locally known episodes without waiting on provider details.
     publish(results.map((result) => ({ ...result })));
     const budget = { remaining: ACTIVITY_EPISODE_LOOKUP_LIMIT };
-    const gateway = loggedProviderGateway(started);
     for (const result of results) {
         const source = result.source;
         const ownsSource = () =>
@@ -236,7 +235,7 @@ async function receiveActivity(
                 source,
                 result.entries,
                 started,
-                gateway,
+                loggedProviderGateway(started, source),
                 signal,
                 ownsSource,
                 budget,
