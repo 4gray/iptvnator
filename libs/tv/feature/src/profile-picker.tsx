@@ -104,37 +104,11 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
             ) : (
                 <>
                     {session.profiles ? (
-                        <div class="profile-cards">
-                            {session.profiles.profiles.map((profile, index) => (
-                                <button
-                                    key={profile.id}
-                                    class="profile-card"
-                                    data-focus={`profile:${profile.id}`}
-                                    data-dialog-initial={
-                                        index === 0 ? '' : undefined
-                                    }
-                                    disabled={busy || profile.kids}
-                                    onClick={() => choose(profile)}
-                                >
-                                    <span
-                                        class="profile-avatar"
-                                        style={{
-                                            backgroundColor: profile.colour,
-                                        }}
-                                        aria-hidden="true"
-                                    >
-                                        {profile.emoji ||
-                                            profile.name.slice(0, 1)}
-                                    </span>
-                                    <span>{profile.name}</span>
-                                    {profile.kids ? (
-                                        <small>Not available on this TV</small>
-                                    ) : profile.hasPin ? (
-                                        <small>PIN required</small>
-                                    ) : null}
-                                </button>
-                            ))}
-                        </div>
+                        <ProfileCards
+                            profiles={session.profiles.profiles}
+                            busy={busy}
+                            choose={choose}
+                        />
                     ) : !session.listing ? (
                         <p role="status">Server profiles are unavailable.</p>
                     ) : null}
@@ -155,5 +129,46 @@ export function ProfilePicker({ session }: { session: ProfileSession }) {
                 )}
             </div>
         </TvDialog>
+    );
+}
+
+function ProfileCards({
+    profiles,
+    busy,
+    choose,
+}: {
+    profiles: ServerProfile[];
+    busy: boolean;
+    choose: (profile: ServerProfile) => void;
+}) {
+    return (
+        <div class="profile-cards">
+            {profiles.map((profile, index) => (
+                <button
+                    key={profile.id}
+                    class="profile-card"
+                    data-focus={`profile:${profile.id}`}
+                    data-dialog-initial={index === 0 ? '' : undefined}
+                    disabled={busy || profile.kids}
+                    onClick={() => choose(profile)}
+                >
+                    <span
+                        class="profile-avatar"
+                        style={{
+                            backgroundColor: profile.colour,
+                        }}
+                        aria-hidden="true"
+                    >
+                        {profile.emoji || profile.name.slice(0, 1)}
+                    </span>
+                    <span>{profile.name}</span>
+                    {profile.kids ? (
+                        <small>Not available on this TV</small>
+                    ) : profile.hasPin ? (
+                        <small>PIN required</small>
+                    ) : null}
+                </button>
+            ))}
+        </div>
     );
 }

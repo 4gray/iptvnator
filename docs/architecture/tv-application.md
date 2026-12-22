@@ -751,7 +751,11 @@ repository and library stay mounted. After saved data loads, the TV makes a
 bounded profile discovery request only when a library is connected. A server
 that explicitly supports and enables profiles opens the adult profile picker
 before any personal view is mounted. Older, disabled or unreachable servers
-continue with the ordinary Default view. A known enabled household can open the
+continue with the ordinary Default view. A token-free policy hint, keyed to the
+exact library URL and instance, remembers only whether a verified enabled Default
+requires a PIN. If that known protected library is offline at startup, keep the
+neutral picker and offer retry instead of exposing Default data. A verified list
+that no longer requires the lock clears the hint. A known enabled household can open the
 picker from the navigation rail; an unavailable list during an explicit switch
 keeps the existing verified owner rather than returning to Default.
 

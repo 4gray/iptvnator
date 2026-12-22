@@ -96,7 +96,16 @@ const key = (profile: ServerProfile) =>
         profile.scope,
     ]);
 
-async function seed(page: Page, supported = true) {
+async function seed(
+    page: Page,
+    supported = true,
+    options: {
+        protectedDefault?: boolean;
+        enabled?: boolean;
+        unavailable?: boolean;
+        shared?: boolean;
+    } = {}
+) {
     await start(page);
     let profileReads = 0;
     let favoriteCalls = 0;
@@ -115,15 +124,22 @@ async function seed(page: Page, supported = true) {
     );
     await page.route(server + '/v1/profiles', async (route) => {
         profileReads++;
+        if (options.unavailable)
+            return route.fulfill({ status: 503, body: 'offline' });
         expect(route.request().headers().authorization).toBe('Bearer ' + token);
         expect(route.request().headers()['x-iptvnator-instance-id']).toBe(
             instanceId
         );
         await route.fulfill({
             json: {
-                enabled: true,
+                enabled: options.enabled !== false,
                 revision: 1,
-                profiles: [household, a, b, child],
+                profiles: [
+                    { ...household, hasPin: !!options.protectedDefault },
+                    a,
+                    b,
+                    child,
+                ],
             },
         });
     });
@@ -138,7 +154,23 @@ async function seed(page: Page, supported = true) {
         );
     });
     await page.route(server + '/v1/playlists?view=meta', (route) =>
-        route.fulfill({ json: [] })
+        route.fulfill({
+            json: options.shared
+                ? [
+                      {
+                          _id: 'linked-profile-source',
+                          title: source.name,
+                          importDate: '',
+                          lastUsage: '',
+                          autoRefresh: false,
+                          count: 0,
+                          serverUrl: xtream,
+                          username: source.username,
+                          password: source.password,
+                      },
+                  ]
+                : [],
+        })
     );
     await page.route(server + '/v1/favorites/**', (route) => {
         favoriteCalls++;
@@ -150,7 +182,18 @@ async function seed(page: Page, supported = true) {
     const defaults = {
         ...initialData(),
         ...state('Default private title', 33),
-        sources: [source],
+        ...(options.shared
+            ? {
+                  favoritesMode: 'shared' as const,
+                  favoritesConsent: 'default-consent',
+                  favoritesDeviceId: 'synthetic-tv',
+              }
+            : {}),
+        sources: [
+            options.shared
+                ? { ...source, libraryId: 'linked-profile-source' }
+                : source,
+        ],
         activeId: source.id,
         backend,
         library: { url: server, token, instanceId, lastSync: 1, originals: {} },
@@ -213,8 +256,17 @@ test('startup picker verifies PIN, isolates favorite/history titles, and returns
     let dialog = await picker(page);
     await expect(page.getByText('Default private title')).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: /Kids/ })).toBeDisabled();
-    await page.screenshot({ path: testInfo.outputPath('profile-picker.png') });
-    await dialog.getByRole('button', { name: /Robin/ }).click();
+    await page.screenshot({
+        path:
+            process.env['TV_PROFILE_SCREENSHOT'] ||
+            testInfo.outputPath('profile-picker.png'),
+    });
+    await expect(
+        dialog.getByRole('button', { name: /Household/ })
+    ).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog.getByRole('button', { name: /Robin/ })).toBeFocused();
+    await page.keyboard.press('Enter');
     const pin = dialog.getByLabel('Profile PIN');
     await fillTvField(pin, '9999');
     await dialog.getByRole('button', { name: 'Unlock profile' }).click();
@@ -308,7 +360,7 @@ test('cancelled PIN clears on reopening and switching profiles stops confirmed p
     let dialog = await picker(page);
     await dialog.getByRole('button', { name: /Robin/ }).click();
     await fillTvField(dialog.getByLabel('Profile PIN'), '12');
-    await dialog.getByRole('button', { name: 'Close' }).click();
+    await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await page.getByRole('button', { name: 'Choose profile' }).click();
     dialog = await picker(page);
@@ -398,4 +450,175 @@ test('retiring a profile aborts a pending playback resolution before another pro
     } finally {
         release();
     }
+});
+
+test('protected Default requires verified PIN at startup and after a named session', async ({
+    page,
+}) => {
+    await seed(page, true, { protectedDefault: true });
+    let dialog = await picker(page);
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await fillTvField(dialog.getByLabel('Profile PIN'), '9999');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await fillTvField(dialog.getByLabel('Profile PIN'), '1234');
+    await dialog.getByRole('button', { name: 'Unlock profile' }).click();
+    await expect(dialog).toHaveCount(0);
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Default private title').first()).toBeVisible();
+    await page
+        .getByRole('button', { name: /Switch profile: Household/ })
+        .click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Taylor/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: /Switch profile: Taylor/ }).click();
+    dialog = await picker(page);
+    await dialog.getByRole('button', { name: /Household/ }).click();
+    await expect(dialog.getByLabel('Profile PIN')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(
+        page.getByRole('button', { name: /Switch profile: Taylor/ })
+    ).toBeVisible();
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Taylor private title').first()).toBeVisible();
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+});
+
+for (const [label, options] of [
+    ['disabled', { enabled: false }],
+    ['unavailable', { unavailable: true }],
+] as const)
+    test(`${label} profile service retains normal Default startup`, async ({
+        page,
+    }) => {
+        await seed(page, true, options);
+        await nav(page, 'Favorites');
+        await expect(
+            page.getByText('Default private title').first()
+        ).toBeVisible();
+        await expect(
+            page.getByRole('dialog', { name: "Who's watching?" })
+        ).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: /Switch profile/ })
+        ).toHaveCount(0);
+    });
+
+test('unavailable profile discovery during explicit switch keeps the verified current named owner', async ({
+    page,
+}) => {
+    await seed(page);
+    await (await picker(page)).getByRole('button', { name: /Taylor/ }).click();
+    await expect(
+        page.getByRole('dialog', { name: "Who's watching?" })
+    ).toHaveCount(0);
+    await page.route(server + '/v1/profiles', (route) =>
+        route.fulfill({ status: 503, body: 'offline' })
+    );
+    await page.getByRole('button', { name: /Switch profile: Taylor/ }).click();
+    const dialog = await picker(page);
+    await expect(
+        dialog.getByText('Server profiles are unavailable.')
+    ).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Household/ })).toHaveCount(
+        0
+    );
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await nav(page, 'Favorites');
+    await expect(page.getByText('Taylor private title').first()).toBeVisible();
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+});
+
+test('pending Default favorite sync is retired on named activation without any named requests', async ({
+    page,
+}) => {
+    await seed(page, true, { shared: true });
+    let calls = 0,
+        settled = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((done) => {
+        release = done;
+    });
+    await page.route(server + '/v1/favorites/**', async (route) => {
+        calls++;
+        await gate;
+        try {
+            await route.fulfill({
+                json: {
+                    sourceId: 'linked-profile-source',
+                    sourceIncarnation: 'synthetic-incarnation',
+                    provider: 'xtream',
+                },
+            });
+        } catch {
+            /* old scope was cancelled */
+        } finally {
+            settled++;
+        }
+    });
+    try {
+        await (
+            await picker(page)
+        )
+            .getByRole('button', { name: /Household/ })
+            .click();
+        await expect.poll(() => calls).toBeGreaterThan(0);
+        const before = calls;
+        await page
+            .getByRole('button', { name: /Switch profile: Household/ })
+            .click();
+        await (
+            await picker(page)
+        )
+            .getByRole('button', { name: /Taylor/ })
+            .click();
+        await expect(
+            page.getByRole('dialog', { name: "Who's watching?" })
+        ).toHaveCount(0);
+        release();
+        await expect.poll(() => settled).toBeGreaterThanOrEqual(before);
+        await nav(page, 'Favorites');
+        await expect(
+            page.getByText('Taylor private title').first()
+        ).toBeVisible();
+        expect(calls).toBe(before);
+    } finally {
+        release();
+    }
+});
+
+test('previously verified protected Default stays hidden during offline restart', async ({
+    page,
+}) => {
+    await seed(page, true, { protectedDefault: true });
+    await (await picker(page)).getByRole('button', { name: /Taylor/ }).click();
+    await expect(
+        page.getByRole('dialog', { name: "Who's watching?" })
+    ).toHaveCount(0);
+    await page.route(server + '/v1/profiles', (route) =>
+        route.fulfill({ status: 503, body: 'offline' })
+    );
+    await page.reload();
+    const dialog = await picker(page);
+    await expect(
+        dialog.getByText('Server profiles are unavailable.')
+    ).toBeVisible();
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+    await expect(
+        page.getByRole('navigation', { name: 'Main navigation' })
+    ).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Choose profile' })
+    ).toBeVisible();
+    await expect(page.getByText('Default private title')).toHaveCount(0);
+    const hints = await page.evaluate(() =>
+        Object.keys(localStorage).filter((key) =>
+            key.includes('tv-default-pin-required')
+        )
+    );
+    expect(hints).toHaveLength(1);
+    expect(hints[0]).not.toContain(token);
 });

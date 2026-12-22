@@ -13,6 +13,7 @@ import {
     type UserData,
 } from '@iptvnator/tv/util';
 import type { ServerProfileList } from '@iptvnator/shared/interfaces/profiles';
+import { knownProtectedDefault, rememberDefaultPolicy } from './profile-policy';
 
 type View = ReturnType<typeof createView>;
 function createView(runtime: ProfileRuntime, key: number) {
@@ -77,13 +78,13 @@ export function useProfileSession() {
     const [profiles, setProfiles] = useState<ServerProfileList>();
     const [knownEnabled, setKnownEnabled] = useState(false);
     const connection = useRef<string>();
+    const listedConnection = useRef<string>();
     const [listing, setListing] = useState(false);
     const [listFailed, setListFailed] = useState(false);
     const [refresh, setRefresh] = useState(0);
     const [retired, setRetired] = useState(false);
     const retiredRef = useRef(false);
     const sequence = useRef(0);
-    const [viewKey, setViewKey] = useState(0);
     const storage = useRef(new UserDataStorage());
     const repo = useRef<UserDataRepository>();
     const view = useRef<View>();
@@ -109,7 +110,6 @@ export function useProfileSession() {
         if (!retiredRef.current || !runtime.current || !view.current) return;
         view.current = createView(runtime.current, view.current.key + 1);
         retiredRef.current = false;
-        setViewKey(view.current.key);
         setRetired(false);
     }
     const { storageReady, storageError, retryStorage } = useSavedStorage(
@@ -125,22 +125,30 @@ export function useProfileSession() {
         if (!storageReady) return;
         const abort = new AbortController();
         const first = !boot.current;
-        const binding =
-            library &&
-            JSON.stringify([library.url, library.instanceId, library.token]);
+        const binding = bindingOf(library);
         if (connection.current !== binding) {
             connection.current = binding;
             setKnownEnabled(false);
         }
         const finish = (list?: ServerProfileList, failed = false) => {
             if (abort.signal.aborted) return;
+            listedConnection.current = list?.enabled ? binding : undefined;
             setProfiles(list?.enabled ? list : undefined);
-            if (!failed) setKnownEnabled(!!list?.enabled);
+            const protectedOffline =
+                failed && !!library && knownProtectedDefault(library);
+            if (!failed) {
+                if (library) rememberDefaultPolicy(library, list);
+                setKnownEnabled(!!list?.enabled);
+                if (!list?.enabled && startupLocked) {
+                    setStartupLocked(false);
+                    setPickerOpen(false);
+                }
+            } else if (protectedOffline) setKnownEnabled(true);
             setListFailed(failed);
             setListing(false);
             if (first) {
                 boot.current = true;
-                if (list?.enabled) {
+                if (list?.enabled || protectedOffline) {
                     setStartupLocked(true);
                     setPickerOpen(true);
                 }
@@ -167,29 +175,24 @@ export function useProfileSession() {
         refresh,
     ]);
 
-    async function select(id: string, pin: string, signal: AbortSignal) {
-        const attempt = ++sequence.current;
-        try {
-            if (!runtime.current)
-                throw new Error('TV profile session unavailable.');
-            await runtime.current.activate(id, pin, signal);
-            if (sequence.current !== attempt) return;
+    const select = profileSelector({
+        runtime,
+        repo,
+        listedConnection,
+        sequence,
+        renew: renewView,
+        selected: () => {
             setStartupLocked(false);
             setPickerOpen(false);
-        } finally {
-            if (sequence.current === attempt) renewView();
-        }
-    }
+        },
+    });
     const named = repo.current.isNamedProfile;
-    const profileName =
-        repo.current.activeProfile?.name ??
-        profiles?.profiles.find((profile) => profile.id === 'default')?.name ??
-        'Default';
+    const profileName = viewerName(repo.current, profiles);
     return {
         data,
         repo,
         view: view.current,
-        viewKey,
+        viewKey: view.current.key,
         storageReady,
         storageError,
         retryStorage,
@@ -246,4 +249,48 @@ function useSavedStorage(
         };
     }, []);
     return { storageReady, storageError, retryStorage };
+}
+
+function viewerName(repo: UserDataRepository, profiles?: ServerProfileList) {
+    return (
+        repo.activeProfile?.name ??
+        profiles?.profiles.find((profile) => profile.id === 'default')?.name ??
+        'Default'
+    );
+}
+
+function bindingOf(library?: LibrarySettings) {
+    return (
+        library &&
+        JSON.stringify([library.url, library.instanceId, library.token])
+    );
+}
+
+function profileSelector(options: {
+    runtime: { current?: ProfileRuntime };
+    repo: { current?: UserDataRepository };
+    listedConnection: { current?: string };
+    sequence: { current: number };
+    renew: () => void;
+    selected: () => void;
+}) {
+    return async (id: string, pin: string, signal: AbortSignal) => {
+        const attempt = ++options.sequence.current;
+        try {
+            const runtime = options.runtime.current;
+            const listed = options.listedConnection.current;
+            if (
+                !runtime ||
+                !listed ||
+                listed !== bindingOf(options.repo.current?.data.library)
+            )
+                throw new Error(
+                    'The profile list belongs to a previous library. Refresh and choose again.'
+                );
+            await runtime.activate(id, pin, signal);
+            if (options.sequence.current === attempt) options.selected();
+        } finally {
+            if (options.sequence.current === attempt) options.renew();
+        }
+    };
 }
