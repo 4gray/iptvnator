@@ -18,6 +18,7 @@ import { ChannelEditorPageComponent } from './channel-editor-page.component';
 describe('ChannelEditorPageComponent', () => {
     let fixture: ComponentFixture<ChannelEditorPageComponent>;
     const load = jest.fn();
+    const lockVersion = signal(0);
     const back = jest.fn();
     const move = jest.fn(async () => true);
     const find = (id: string) =>
@@ -79,7 +80,7 @@ describe('ChannelEditorPageComponent', () => {
                 { provide: FavoriteFolderDialogs, useValue: { move } },
                 {
                     provide: ParentalLockService,
-                    useValue: { version: signal(0) },
+                    useValue: { version: lockVersion },
                 },
                 {
                     provide: EpgRuntimeBridgeService,
@@ -150,6 +151,19 @@ describe('ChannelEditorPageComponent', () => {
         );
         expect(view().query()).toBe('');
         expect(store().lastChange()).toBeNull();
+        expect(view().active()).toBeNull();
+    });
+
+    it('stays on the channel when the same source loads again', async () => {
+        await open();
+        await press('ArrowDown');
+        const before = view().active();
+        load.mockResolvedValue(editorCatalog());
+        lockVersion.update((version) => version + 1);
+        await fixture.whenStable();
+        await fixture.whenStable();
+        expect(view().active()).not.toBe(before);
+        expect(view().active()?.key).toBe(before?.key);
     });
 
     it('adds the whole selection to a folder', async () => {

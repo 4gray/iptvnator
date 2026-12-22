@@ -124,4 +124,21 @@ describe('ChannelEditorStore', () => {
         expect(store.lastChange()).toBeNull();
         expect(error).toHaveBeenCalledWith('CHANNEL_VISIBILITY.SAVE_FAILED');
     });
+
+    it('keeps the edits queued behind a failed one', async () => {
+        update.mockRejectedValueOnce(new Error('Synthetic write failure'));
+        store.setHidden(channel('n1'), true);
+        store.setHidden(channel('n2'), true);
+        setCategoriesHidden.mockRejectedValueOnce(
+            new Error('Synthetic write failure')
+        );
+        store.setCategoriesHidden(['news'], true);
+        store.setCategoriesHidden(['sports'], true);
+        await store.settled();
+        expect(Object.keys(saved.entries)).toEqual(['n2']);
+        expect(hidden()).toEqual(['n2']);
+        expect(store.isCategoryHidden('news')).toBe(false);
+        expect(store.isCategoryHidden('sports')).toBe(true);
+        expect(store.lastChange()).toBeNull();
+    });
 });

@@ -173,6 +173,11 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
+    /**
+     * Browser only: also return channels of hidden categories. SQLite reads
+     * always return them. Locked categories stay out either way.
+     */
+    includeHidden?: boolean;
 }
 
 /**

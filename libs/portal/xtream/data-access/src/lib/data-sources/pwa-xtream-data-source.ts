@@ -531,8 +531,12 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Check in-memory cache first
         const cachedContent = this.contentCache.get(cacheKey);
         if (cachedContent) {
-            return this.visibleCatalogRows(playlistId, type, cachedContent) as
-                XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
+            return this.visibleCatalogRows(
+                playlistId,
+                type,
+                cachedContent,
+                !options?.includeHidden
+            ) as XtreamLiveStream[] | XtreamVodStream[] | XtreamSerieItem[];
         }
 
         // Fetch from API
@@ -567,7 +571,12 @@ export class PwaXtreamDataSource implements IXtreamDataSource {
         // Cache in memory
         this.contentCache.set(cacheKey, content);
 
-        return this.visibleCatalogRows(playlistId, type, content);
+        return this.visibleCatalogRows(
+            playlistId,
+            type,
+            content,
+            !options?.includeHidden
+        );
     }
 
     async getCachedContent(

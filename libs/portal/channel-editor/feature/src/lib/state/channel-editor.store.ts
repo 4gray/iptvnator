@@ -20,6 +20,7 @@ import type {
     EditorChannel,
 } from '../catalog/channel-editor-catalog.model';
 import { EditQueue, type AppliedChange } from './channel-edit-queue';
+import { OptimisticValue } from './optimistic-value';
 
 const UNDO_LIMIT = 100;
 
@@ -27,7 +28,7 @@ type Edit = (state: ChannelVisibilityState) => ChannelVisibilityState;
 
 /**
  * What the source hides, edited in place. Every change shows at once and is
- * saved in the background; a failed save returns to what is stored.
+ * saved in the background; a failed save takes that change back.
  */
 @Injectable()
 export class ChannelEditorStore {
@@ -35,12 +36,14 @@ export class ChannelEditorStore {
     private readonly service = inject(ChannelVisibilityService);
     private readonly queue = new EditQueue();
     private readonly changes = signal<readonly AppliedChange[]>([]);
-    private stored = emptyChannelVisibility();
-    private storedCategories: ReadonlySet<string> = new Set();
+    private readonly state = new OptimisticValue(emptyChannelVisibility());
+    private readonly categories = new OptimisticValue<ReadonlySet<string>>(
+        new Set()
+    );
 
     readonly catalog = signal<EditorCatalog | null>(null);
-    readonly visibility = signal(this.stored);
-    private readonly hiddenCategories = signal(this.storedCategories);
+    readonly visibility = this.state.value;
+    private readonly hiddenCategories = this.categories.value;
 
     readonly lastChange = computed(() => this.changes().slice(-1)[0] ?? null);
     readonly rules = computed(() => this.visibility().rules);
@@ -52,15 +55,15 @@ export class ChannelEditorStore {
     );
 
     open(catalog: EditorCatalog): void {
-        this.stored = catalog.visibility;
-        this.storedCategories = new Set(
-            catalog.categories
-                .filter((category) => category.hidden)
-                .map((category) => category.key)
-        );
         this.catalog.set(catalog);
-        this.visibility.set(this.stored);
-        this.hiddenCategories.set(this.storedCategories);
+        this.state.reset(catalog.visibility);
+        this.categories.reset(
+            new Set(
+                catalog.categories
+                    .filter((category) => category.hidden)
+                    .map((category) => category.key)
+            )
+        );
         this.changes.set([]);
     }
 
@@ -214,13 +217,13 @@ export class ChannelEditorStore {
     private save(edit: Edit): void {
         const catalog = this.catalog();
         if (!catalog) return;
-        this.visibility.update(edit);
+        this.state.apply(edit);
         this.queue.run(
             async () => {
                 const saved = await this.service.update(catalog.sourceId, edit);
-                if (this.catalog() === catalog) this.stored = saved;
+                if (this.catalog() === catalog) this.state.commit(edit, saved);
             },
-            () => this.returnToStored(catalog)
+            () => this.takeBack(catalog, () => this.state.revert(edit))
         );
     }
 
@@ -235,21 +238,20 @@ export class ChannelEditorStore {
             }
             return set;
         };
-        this.hiddenCategories.update(next);
+        this.categories.apply(next);
         this.queue.run(
             async () => {
                 await catalog.setCategoriesHidden(keys, hidden);
-                if (this.catalog() === catalog)
-                    this.storedCategories = next(this.storedCategories);
+                if (this.catalog() === catalog) this.categories.commit(next);
             },
-            () => this.returnToStored(catalog)
+            () => this.takeBack(catalog, () => this.categories.revert(next))
         );
     }
 
-    private returnToStored(catalog: EditorCatalog): void {
+    private takeBack(catalog: EditorCatalog, revert: () => void): void {
         if (this.catalog() === catalog) {
-            this.visibility.set(this.stored);
-            this.hiddenCategories.set(this.storedCategories);
+            revert();
+            // Each Undo restores a state that may include the failed change.
             this.changes.set([]);
         }
         this.notifications.error('CHANNEL_VISIBILITY.SAVE_FAILED');

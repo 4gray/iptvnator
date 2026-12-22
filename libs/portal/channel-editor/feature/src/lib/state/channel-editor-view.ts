@@ -194,6 +194,12 @@ export class ChannelEditorView {
         this.anchor = null;
     }
 
+    /** Moves the keyboard position to the same channel of another load. */
+    rebaseActive(channels: readonly EditorChannel[]): void {
+        const key = this.active()?.key;
+        this.active.set(channels.find((item) => item.key === key) ?? null);
+    }
+
     invertSelection(): void {
         const keys = this.selection();
         this.selectChannels(

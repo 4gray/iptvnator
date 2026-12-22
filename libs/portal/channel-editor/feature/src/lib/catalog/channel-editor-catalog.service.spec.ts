@@ -34,6 +34,7 @@ describe('ChannelEditorCatalogService', () => {
     const updateCategoryVisibility = jest.fn(async () => true);
     const dataSource = {
         getPlaylist: jest.fn(async () => ({ id: sourceId })),
+        getCategories: jest.fn(async () => []),
         getContent: jest.fn(),
         getAllCategories: jest.fn(),
     };
@@ -234,6 +235,16 @@ describe('ChannelEditorCatalogService', () => {
             expect(catalog.toFavorite(catalog.channels[0])).toMatchObject({
                 sourceType: 'xtream',
                 xtreamId: 11,
+            });
+        });
+
+        it('imports the categories before the channels that need them', async () => {
+            await load();
+            expect(
+                dataSource.getCategories.mock.invocationCallOrder[0]
+            ).toBeLessThan(dataSource.getContent.mock.invocationCallOrder[0]);
+            expect(dataSource.getContent.mock.lastCall?.at(-1)).toMatchObject({
+                includeHidden: true,
             });
         });
 

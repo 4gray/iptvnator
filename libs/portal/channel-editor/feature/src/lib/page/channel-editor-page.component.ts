@@ -126,7 +126,9 @@ export class ChannelEditorPageComponent {
                 this.view.clearSelection();
                 // Another source starts unfiltered; a reload of this one
                 // keeps the search.
-                if (this.openedId !== this.sourceId()) {
+                const isReload = this.openedId === this.sourceId();
+                this.view.rebaseActive(isReload ? catalog.channels : []);
+                if (!isReload) {
                     this.openedId = this.sourceId();
                     this.view.clearNarrowing();
                     this.view.resetFolds();

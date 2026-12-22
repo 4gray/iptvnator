@@ -55,14 +55,18 @@ export class XtreamEditorCatalogLoader {
         const playlistId = playlist._id;
         const credentials = await this.dataSource.getPlaylist(playlistId);
         if (!credentials) throw new Error('Source unavailable');
-        // The rows first: on SQLite this imports a source nobody opened yet.
+        // On SQLite these two import a source nobody opened yet. Channels are
+        // stored by category, so the categories go first.
+        await this.dataSource.getCategories(playlistId, credentials, 'live', {
+            signal,
+        });
         const rows = (await this.dataSource.getContent(
             playlistId,
             credentials,
             'live',
             undefined,
             undefined,
-            { signal }
+            { signal, includeHidden: true }
         )) as readonly LiveRow[];
         const allCategories = await this.dataSource.getAllCategories(
             playlistId,
