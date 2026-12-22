@@ -15,8 +15,10 @@ records verified scenarios on a Samsung Q60C with Tizen 9.0 and remaining checks
 The standard TV package keeps a single classic script, lowered to ES2016 so
 older Chromium 53 engines can parse it before checking runtime capabilities.
 Missing browser APIs (including string padding) and focus-within behavior are
-installed conditionally. Where AbortController is missing, the legacy fetch
-wrapper rejects both the pending request and body reader on abort, preserving
+installed conditionally. Legacy focus classes expand the navigation rail only
+in remote mode; in pointer mode the rail follows its explicit open state even
+when focus stays on the selected button. Where AbortController is missing, the
+legacy fetch wrapper rejects both the pending request and body reader on abort, preserving
 application deadlines even if the browser cannot stop the underlying transfer;
 Flexbox layouts apply only when Grid is unavailable. Chromium 68 and newer
 retain their native implementations and existing Grid layout. Compatibility
@@ -733,7 +735,9 @@ rejects with `AbortError` may be interrupted by media startup: wait for
 readyState ≥ 2 for up to six seconds, retry that loaded source only once,
 and preserve the pending seek. Non-transient failures remain visible. Pause,
 stop, an explicit new play intent or changing the loaded media invalidates the
-retry; an obsolete request cannot report a failure. A confirmed current
+retry. A replacement request retires the old native attempt before resolving
+the new URL, without stopping confirmed playback; an obsolete request cannot
+report a failure. A confirmed current
 `playing` event clears the native playback warning, but not a failed resolution
 of another requested title or the independent progress-save warning.
 Focus movement never
@@ -1159,7 +1163,9 @@ Recent episode entries recover exact parent context and supplied sequences on
 Home, sequentially for at most three parents in the active source. Parents are
 deduplicated, successful sequences have a session cache capped at twelve, and
 route/source/provider changes cancel the lane. Named historical entries can use
-exact parent lookup, bounded to 20 pages per catalog and 15 seconds for the lane;
+exact parent lookup, bounded per catalog to 30 requests with 40-title pages
+(1,200 titles) or the previous 20 requests for 60-title rollback and smaller
+provider-defined pages, and 15 seconds for the lane;
 unnamed entries never trigger an unfiltered portal scan. A late exact parent
 from the Home catalog resumes lookup without leaving Home. Lookup failure
 leaves Home usable and Details retains explicit retry. Other sources are
@@ -1264,6 +1270,8 @@ Circular actor/director/creator controls open cached, language-scoped person
 details and the complete combined acting/directing/creating filmography. Missing
 photos keep initials. Selecting a filmography card searches only the current
 provider, trying display and original titles and paging its search results.
+Each title/catalog lookup shares the exact-parent lookup limit: 30 requests for
+40-title pages, and the previous 20 for other page sizes.
 Stalker TV credits search both the regular series catalog and VOD-embedded/lazy
 series. A failed catalog or query does not suppress a match from another one;
 absence is reported only after every relevant lookup completes.
@@ -1324,7 +1332,9 @@ response is logged. The settings section includes the official logo and attribut
 ## Remote Back and connection ownership
 
 Dialogs, channel and programme overlays, and the Up next card retain their
-existing Back priority. With no modal open, Back dismisses visible fullscreen
+existing Back priority. A pending Next episode activation also takes priority:
+one Back cancels it and leaves fullscreen. With no modal or activation pending,
+Back dismisses visible fullscreen
 controls without stopping the video; a distinct subsequent Back leaves
 fullscreen and restores the playback origin. A held Back acts once even across
 view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
@@ -1333,9 +1343,11 @@ deliberate input.
 
 Outside fullscreen, Back cancels an in-flight source connection or explicit
 backend setup/discovery. From Home it cancels without exiting the app; from
-other views it continues normal route navigation. Cancelled source attempts
-cannot publish a late ready or failed state and offer manual Retry connection.
-Periodic backend health checks are not treated as explicit setup.
+other views it continues normal route navigation. Backend setup is cancellable
+through verification, but once verified settings are queued to storage, Back
+navigates normally and the save completes with its actual result. Cancelled
+source attempts cannot publish a late ready or failed state and offer manual
+Retry connection. Periodic backend health checks are not treated as explicit setup.
 
 ## Horizontal navigation
 

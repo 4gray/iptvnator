@@ -275,8 +275,12 @@ export class NativePlayer {
         if (this.restore?.failed) this.startRestore(this.restore.target);
         void this.requestNativePlay(this.generation, true);
     }
-    pause() {
+    /** Retire pending native play attempts without stopping the current stream. */
+    cancelPendingStart() {
         this.playIntent++;
+    }
+    pause() {
+        this.cancelPendingStart();
         this.video.pause();
     }
     toggle() {

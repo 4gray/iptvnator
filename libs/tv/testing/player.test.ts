@@ -138,6 +138,7 @@ for (const scenario of [
     'retry fails',
     'readiness arrives later',
     'replacement cancels retry',
+    'pending selection retires retry',
     'resume supersedes retry',
     'non-transient failure',
     'media error prevents retry',
@@ -222,11 +223,14 @@ for (const scenario of [
                     { url: 'https://cdn.invalid/next.mkv' },
                     0
                 );
+            if (scenario === 'pending selection retires retry')
+                player.cancelPendingStart();
             if (scenario === 'resume supersedes retry') player.resume();
             if (scenario === 'pause cancels retry') player.pause();
             if (scenario === 'stop cancels retry') player.stop();
             await opening;
             const singleAttempt =
+                scenario === 'pending selection retires retry' ||
                 scenario === 'pause cancels retry' ||
                 scenario === 'stop cancels retry' ||
                 scenario === 'non-transient failure' ||
@@ -239,6 +243,10 @@ for (const scenario of [
             assert.equal(errors.length, failed ? 1 : 0);
             if (scenario === 'replacement cancels retry')
                 assert.equal(player.item?.id, 'next');
+            if (scenario === 'pending selection retires retry') {
+                assert.equal(player.item?.id, item.id);
+                assert.equal(loads, 2);
+            }
             assert.equal(
                 saved.length,
                 0,
