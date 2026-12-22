@@ -9,6 +9,7 @@ import {
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
 import { isDbAbortError } from '@iptvnator/services';
+import { XtreamAccountNotActiveError } from '../../data-sources/xtream-data-source.interface';
 import { ContentType } from '../../xtream-state';
 import {
     getCredentialsFromStore,
@@ -29,6 +30,10 @@ import {
     PUBLISH_PHASE,
     toStreamType,
 } from './with-content.state';
+
+/** Cancellation and an inactive account are outcomes, not faults. */
+const isQuietImportError = (error: unknown): boolean =>
+    isDbAbortError(error) || error instanceof XtreamAccountNotActiveError;
 
 export async function fetchAllCategories(
     runtime: XtreamContentRuntime,
@@ -51,6 +56,7 @@ export async function fetchAllCategories(
                 {
                     sessionId: options?.sessionId,
                     signal: options?.signal,
+                    beforeRemote: runtime.beforeRemote,
                     onPhaseChange: publishTypedImportPhase(
                         runtime,
                         type,
@@ -101,7 +107,7 @@ export async function fetchAllCategories(
             })
         );
     } catch (error) {
-        if (!isDbAbortError(error)) {
+        if (!isQuietImportError(error)) {
             runtime.logger.error('Error fetching categories', error);
         }
         patchState(runtime.store, { isLoadingCategories: false });
@@ -164,6 +170,7 @@ export async function fetchAllContent(
                     operationId,
                     sessionId: options?.sessionId,
                     signal: options?.signal,
+                    beforeRemote: runtime.beforeRemote,
                     onEvent: (event) => {
                         if (
                             !options?.importSessionId ||
@@ -188,7 +195,7 @@ export async function fetchAllContent(
         }
         patchState(runtime.store, { isLoadingContent: false });
     } catch (error) {
-        if (!isDbAbortError(error)) {
+        if (!isQuietImportError(error)) {
             runtime.logger.error('Error fetching content', error);
         }
         patchState(runtime.store, { isLoadingContent: false });

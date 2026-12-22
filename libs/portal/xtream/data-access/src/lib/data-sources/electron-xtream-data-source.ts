@@ -36,6 +36,7 @@ import {
     xtreamCollectionId,
     mapCategoryTypeToDbType,
     XtreamOperationOptions,
+    awaitRemoteGate,
     XtreamCategoryFromDb,
     XtreamContentItem,
     XtreamPlaylistData,
@@ -242,6 +243,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
                 this.pendingRestoreService.get(playlistId)
                     ?.preservePlaybackPositions)
         ) {
+            await awaitRemoteGate(options);
             const { clearIncompleteCatalog } =
                 await import('./xtream-category-import');
             options?.signal?.throwIfAborted();
@@ -270,6 +272,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
             return cached;
         }
 
+        await awaitRemoteGate(options);
         const { loadRemoteCategories } =
             await import('./xtream-category-import');
         options?.signal?.throwIfAborted();
@@ -396,6 +399,7 @@ export class ElectronXtreamDataSource implements IXtreamDataSource {
         }
 
         // Fetch from API
+        await awaitRemoteGate(options);
         options?.onPhaseChange?.(
             type === 'live'
                 ? 'loading-live'

@@ -2234,6 +2234,31 @@ reads are back, then the movie read (`dbGetContent`, 12,000 rows) for
 about 310 ms. The first page shows 50 cards, so that read is the next
 bottleneck (a paged first read, stage 3c of the roadmap).
 
+### Account-check latency (stage 3a)
+
+The loopback mock answers the account check in about a millisecond, so the
+journey above cannot show what a portal's latency costs.
+`IPTVNATOR_JOURNEY_ACCOUNT_CHECK_DELAY_MS=<ms>` makes the mock request
+ledger hold back `get_account_info` (and only it) by that long.
+
+Local measurement, 2026-12-22 (same Mac, one warm-up and five measured
+iterations per run, load average 4 to 7), `master b3a21a741` against the
+branch that starts reading the saved catalog ahead of the account check
+(`clickToFirstPageMs` P50 / P90):
+
+| Account-check delay | `master`      | Saved catalog first |
+| ------------------- | ------------- | ------------------- |
+| 0 ms                | 457.8 / 461.4 | 418.1 / 431.3       |
+| 150 ms              | 569.3 / 572.6 | 417.2 / 436.1       |
+| 400 ms              | 840.2 / 843.8 | 405.4 / 409.4       |
+
+`renderer.ipcCallsToFirstPage` stays 14 (13 when the account answer, and
+its timezone write, land after the first page). On `master` every
+millisecond of portal latency is added to the click; on the branch the
+first page costs the same at any latency. Two more `master` runs at 0 ms
+gave 426 and 433 ms, so the 0 ms row is within noise. What remains, about
+410 ms, is the local read of 12,000 movies for 50 cards: stage 3c.
+
 ## J4 on a large library (opt-in)
 
 `pnpm run check:local -- pnpm nx run electron-backend-e2e:journeys-search-large`

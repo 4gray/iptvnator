@@ -4,6 +4,7 @@ import {
     RENDERER_PERFORMANCE_PHASE,
 } from '@iptvnator/shared/logging';
 import { isDbAbortError } from '@iptvnator/services';
+import { XtreamAccountNotActiveError } from '../../data-sources/xtream-data-source.interface';
 import { ContentType } from '../../xtream-state';
 import {
     getCredentialsFromStore,
@@ -57,6 +58,32 @@ export function runContentInitialization(
 
     runtime.activeInitializationPromise = initializationPromise;
     return initializationPromise;
+}
+
+/**
+ * `firstType` is the section on screen; it is read first. With
+ * `accountActive` the run starts ahead of the account check: saved rows are
+ * read at once, anything remote waits for the answer and is refused when it
+ * is false.
+ */
+export async function initializeContent(
+    runtime: XtreamContentRuntime,
+    firstType?: ContentType,
+    accountActive?: Promise<boolean>
+): Promise<void> {
+    runtime.firstType = firstType;
+    if (!accountActive) return runContentInitialization(runtime);
+    // Without a saved catalog every read is remote.
+    if (!runtime.usesSqlite && !(await accountActive)) return;
+    const gate = async () => {
+        if (!(await accountActive)) throw new XtreamAccountNotActiveError();
+    };
+    runtime.beforeRemote = gate;
+    try {
+        await runContentInitialization(runtime);
+    } finally {
+        if (runtime.beforeRemote === gate) runtime.beforeRemote = undefined;
+    }
 }
 
 async function executeContentInitialization(
@@ -331,7 +358,9 @@ async function handleInitializationError(
                     getPortalStore(runtime).portalStatus?.()
                 ) ?? requestBlockReason,
         });
-        runtime.logger.error('Error initializing content', error);
+        if (!(error instanceof XtreamAccountNotActiveError)) {
+            runtime.logger.error('Error initializing content', error);
+        }
     }
 }
 

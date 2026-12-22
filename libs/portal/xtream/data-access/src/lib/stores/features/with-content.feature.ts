@@ -24,7 +24,7 @@ import {
     markContentScopeLoading,
 } from './with-content.context';
 import { fetchAllCategories, fetchAllContent } from './with-content.fetch';
-import { runContentInitialization } from './with-content.initialization';
+import { initializeContent } from './with-content.initialization';
 import {
     reloadCachedContent,
     reloadCategories,
@@ -166,10 +166,11 @@ export function withContent() {
                  * Initialize content (fetch categories and content).
                  * `firstType` is the section on screen; it is read first.
                  */
-                async initializeContent(type?: ContentType): Promise<void> {
-                    runtime.firstType = type;
-                    await runContentInitialization(runtime);
-                },
+                initializeContent: (
+                    type?: ContentType,
+                    accountActive?: Promise<boolean>
+                ): Promise<void> =>
+                    initializeContent(runtime, type, accountActive),
 
                 reconcilePendingRestoreBlock: (): boolean =>
                     reconcilePendingRestoreBlock(runtime),

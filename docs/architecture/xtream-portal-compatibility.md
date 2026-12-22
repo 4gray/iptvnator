@@ -88,6 +88,18 @@ state fields and renderer performance phase; cancellation and progress callbacks
 remain scoped to their owning session. Empty-catalog reuse and refill semantics
 are unchanged.
 
+On a playlist bootstrap the route session starts that initialization ahead of
+the account check (`initializeContent(firstType, accountActive)`), so a saved
+catalog shows without waiting for the portal. The promise becomes the
+`beforeRemote` option of every data-source read of that initialization: the
+Electron data source awaits it before clearing an unfinished import and
+before asking the provider, and a refusal (`XtreamAccountNotActiveError`)
+leaves the saved rows untouched and ends the initialization with the block
+reason of the answered status. The route session then decides between the
+cached-offline view and the block screen exactly as before. Runtimes without
+a saved catalog wait for the answer before starting. Kill switch:
+`localStorage['xtream-open:cached-first'] = 'off'` (remove by 0.29.0).
+
 While a session imports, the workspace shell blocks only what waits for it.
 A Live TV, Movies or Series section is covered until its own entry in
 `contentLoadStateByType` is `ready`; Search and Recently added read every type

@@ -163,6 +163,12 @@
             "kind": "env",
             "added": "0.27.0",
             "removeIn": "0.29.0"
+        },
+        {
+            "name": "xtream-open:cached-first",
+            "kind": "localStorage",
+            "added": "0.27.0",
+            "removeIn": "0.29.0"
         }
     ]
 }

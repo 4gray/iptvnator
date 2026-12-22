@@ -173,6 +173,25 @@ export interface XtreamOperationOptions {
     sessionId?: string;
     onEvent?: (event: DbOperationEvent) => void;
     onPhaseChange?: (phase: string) => void;
+    /**
+     * Awaited before a read leaves the saved catalog: before an incomplete
+     * import is cleared and before the provider is asked. Rejecting keeps
+     * the catalog untouched. Renderer-local; never serialized across IPC.
+     */
+    beforeRemote?: () => Promise<void>;
+}
+
+/** Waits for `beforeRemote`, when the caller set one. */
+export const awaitRemoteGate = (
+    options?: XtreamOperationOptions
+): Promise<void> | undefined => options?.beforeRemote?.();
+
+/** The account check did not answer "active", so no import may start. */
+export class XtreamAccountNotActiveError extends Error {
+    constructor() {
+        super('Xtream account is not active.');
+        this.name = 'XtreamAccountNotActiveError';
+    }
 }
 
 /**

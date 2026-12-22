@@ -24,10 +24,11 @@ import { XtreamCachedContentScope } from '@iptvnator/portal/xtream/data-access';
 import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
+import { checkXtreamAccount } from './xtream-route-account-check';
 import {
     isImportDrivenSection,
     toCachedContentScope,
-    toContentInitBlockReason,
+    toSectionType,
 } from './xtream-route-sections';
 import {
     getRoutePath,
@@ -283,6 +284,7 @@ export class XtreamWorkspaceRouteSession {
         let didBootstrapPlaylist = false;
         let canUseCachedContent = false;
         let section = routeSection;
+        let earlyInit: Promise<void> | null = null;
 
         if (playlistId && shouldBootstrapPlaylist) {
             this.xtreamStore.resetStore(playlistId);
@@ -295,25 +297,14 @@ export class XtreamWorkspaceRouteSession {
                 this.xtreamStore.prepareContentLoading(cacheScope);
             }
 
-            await this.xtreamStore.fetchXtreamPlaylist();
-            portalStatus = await this.xtreamStore.checkPortalStatus();
-            canUseCachedContent =
-                portalStatus !== 'active' && cacheScope
-                    ? this.xtreamStore.isCachedContentScopeReady(cacheScope) ||
-                      (await this.xtreamStore.hasUsableOfflineCache(cacheScope))
-                    : false;
-            const nextBlockReason = canUseCachedContent
-                ? null
-                : toContentInitBlockReason(portalStatus);
-            const currentBlockReason =
-                this.xtreamStore.contentInitBlockReason();
-
-            if (
-                nextBlockReason !== null ||
-                currentBlockReason !== 'cancelled'
-            ) {
-                this.xtreamStore.setContentInitBlockReason(nextBlockReason);
-            }
+            ({ portalStatus, canUseCachedContent, earlyInit } =
+                await checkXtreamAccount(
+                    this.xtreamStore,
+                    cacheScope,
+                    isImportDrivenSection(section)
+                        ? (active) => this.initializeContent(section, active)
+                        : null
+                ));
         }
 
         if (!didBootstrapPlaylist) {
@@ -334,9 +325,11 @@ export class XtreamWorkspaceRouteSession {
             return;
         }
 
+        await earlyInit;
         await this.initializeCurrentSectionContent(
             section,
-            didBootstrapPlaylist,
+            // An early start already was this bootstrap's initialization.
+            didBootstrapPlaylist && !earlyInit,
             canUseCachedContent,
             cacheScope
         );
@@ -397,10 +390,7 @@ export class XtreamWorkspaceRouteSession {
             return;
         }
 
-        const sectionType =
-            section === 'live' || section === 'vod' || section === 'series'
-                ? section
-                : undefined;
+        const sectionType = toSectionType(section);
         const sectionLoadState = sectionType
             ? this.xtreamStore.contentLoadStateByType()[sectionType]
             : null;
@@ -411,12 +401,22 @@ export class XtreamWorkspaceRouteSession {
                 !this.xtreamStore.isContentInitialized() ||
                 sectionLoadState !== 'ready')
         ) {
-            this.awaitingContentInit = true;
-            try {
-                await this.xtreamStore.initializeContent(sectionType);
-            } finally {
-                this.awaitingContentInit = false;
-            }
+            await this.initializeContent(section);
+        }
+    }
+
+    private async initializeContent(
+        section: PortalRailSection | null,
+        accountActive?: Promise<boolean>
+    ): Promise<void> {
+        this.awaitingContentInit = true;
+        try {
+            await this.xtreamStore.initializeContent(
+                toSectionType(section),
+                accountActive
+            );
+        } finally {
+            this.awaitingContentInit = false;
         }
     }
 }

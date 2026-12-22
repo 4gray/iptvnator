@@ -13,6 +13,7 @@ import { XtreamStore } from '@iptvnator/portal/xtream/data-access/store';
 import { SourceActivityService } from '@iptvnator/services';
 import { XtreamStartupRefreshService } from '@iptvnator/services/xtream-startup-refresh';
 import { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { XTREAM_CACHED_FIRST_KILL_SWITCH_KEY } from './xtream-route-sections';
 import { XtreamWorkspaceRouteSession } from './xtream-workspace-route-session.service';
 
 const PLAYLIST_ID = 'playlist-1';
@@ -169,14 +170,21 @@ describe('XtreamWorkspaceRouteSession', () => {
             return true;
         }),
         refreshSearchResults: jest.fn().mockResolvedValue(undefined),
-        initializeContent: jest.fn().mockImplementation(async () => {
-            isContentInitialized.set(true);
-            contentLoadStateByType.set({
-                live: 'ready',
-                vod: 'ready',
-                series: 'ready',
-            });
-        }),
+        // Models a cold cache: every read is remote, so a start made ahead
+        // of the account check reads nothing unless the answer is "active".
+        initializeContent: jest
+            .fn()
+            .mockImplementation(
+                async (_type?: string, accountActive?: Promise<boolean>) => {
+                    if (accountActive && !(await accountActive)) return;
+                    isContentInitialized.set(true);
+                    contentLoadStateByType.set({
+                        live: 'ready',
+                        vod: 'ready',
+                        series: 'ready',
+                    });
+                }
+            ),
         hydrateCachedContent: jest
             .fn()
             .mockImplementation(async (scope?: CachedScope | null) => {
@@ -594,13 +602,17 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.resetStore).toHaveBeenCalledWith(PLAYLIST_ID);
         expect(xtreamStore.prepareContentLoading).toHaveBeenCalledWith('vod');
         expect(contentLoadStateByType().vod).toBe('loading');
-        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+        // The saved catalog is read while the account check is pending.
+        expect(xtreamStore.initializeContent).toHaveBeenCalledWith(
+            'vod',
+            expect.any(Promise)
+        );
 
         portalStatus.set('active');
         portalStatusCheck.resolve('active');
         await flushEffects();
 
-        expect(xtreamStore.initializeContent).toHaveBeenCalled();
+        expect(xtreamStore.initializeContent).toHaveBeenCalledTimes(1);
     });
 
     it('prepares loading on navigation start when switching Xtream playlists', async () => {
@@ -867,8 +879,32 @@ describe('XtreamWorkspaceRouteSession', () => {
         expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
     });
 
+    it('waits for the account check when the cached-first kill switch is off', async () => {
+        localStorage.setItem(XTREAM_CACHED_FIRST_KILL_SWITCH_KEY, 'off');
+        try {
+            const portalStatusCheck = createDeferred<PortalStatusType>();
+            xtreamStore.checkPortalStatus.mockReturnValue(
+                portalStatusCheck.promise
+            );
+
+            TestBed.inject(XtreamWorkspaceRouteSession);
+            await flushEffects();
+            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+
+            portalStatus.set('active');
+            portalStatusCheck.resolve('active');
+            await flushEffects();
+            expect(xtreamStore.initializeContent).toHaveBeenCalledWith(
+                'vod',
+                undefined
+            );
+        } finally {
+            localStorage.removeItem(XTREAM_CACHED_FIRST_KILL_SWITCH_KEY);
+        }
+    });
+
     it.each(['expired', 'inactive', 'unavailable'] as const)(
-        'blocks %s portals before import-driven initialization starts',
+        'blocks %s portals: an early start is told the account is not active',
         async (status) => {
             xtreamStore.checkPortalStatus.mockImplementation(async () => {
                 portalStatus.set(status);
@@ -882,7 +918,10 @@ describe('XtreamWorkspaceRouteSession', () => {
             expect(xtreamStore.setContentInitBlockReason).toHaveBeenCalledWith(
                 status
             );
-            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+            // Started ahead of the check, but told the account is not active.
+            await expect(
+                xtreamStore.initializeContent.mock.calls[0][1]
+            ).resolves.toBe(false);
         }
     );
 
@@ -910,7 +949,10 @@ describe('XtreamWorkspaceRouteSession', () => {
             expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith(
                 'vod'
             );
-            expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+            // Started ahead of the check, but told the account is not active.
+            await expect(
+                xtreamStore.initializeContent.mock.calls[0][1]
+            ).resolves.toBe(false);
         }
     );
 
@@ -953,7 +995,10 @@ describe('XtreamWorkspaceRouteSession', () => {
             null
         );
         expect(xtreamStore.hydrateCachedContent).toHaveBeenCalledWith('search');
-        expect(xtreamStore.initializeContent).not.toHaveBeenCalled();
+        // Started ahead of the check, but told the account is not active.
+        await expect(
+            xtreamStore.initializeContent.mock.calls[0][1]
+        ).resolves.toBe(false);
     });
 
     it('rebootstraps the current Xtream playlist when its connection details change', async () => {
