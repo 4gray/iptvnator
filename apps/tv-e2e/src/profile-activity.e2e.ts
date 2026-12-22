@@ -288,6 +288,17 @@ test('explicit named read resumes actual playback, isolates watched and Default 
     await enable(page, household);
     await detail(page, 'Resume from 0:04');
     expect(requested).toContain('shared');
+    const count = requested.length;
+    await page.reload();
+    await expect(
+        page.getByRole('dialog', { name: "Who's watching?" })
+    ).toBeVisible();
+    expect(requested.length).toBe(count);
+    await choose(page, taylor);
+    await detail(page, 'Watch again');
+    expect(
+        requested.slice(count).every((scope) => scope === taylor.scope)
+    ).toBe(true);
     expect(mutations).toEqual([]);
     expect(
         (await rows(request, robin.scope))[0].state.resume.positionSeconds
@@ -381,6 +392,16 @@ test('late profile read and foreign response cannot populate another profile or 
     await detail(page, 'Watch now');
     expect(queried).toEqual([taylor.scope]);
     expect((await state(page, taylor))?.positions).toEqual({});
+    await page.unroute(list);
+    await page.route(list, (route) => route.abort());
+    await settings(page);
+    await activity(page)
+        .getByRole('button', { name: 'Refresh viewing progress' })
+        .click();
+    await expect(activity(page).getByRole('status')).toHaveText(
+        'Server progress unavailable'
+    );
+    await detail(page, 'Watch now');
     await page.unroute(list);
     await settings(page);
     await activity(page)
