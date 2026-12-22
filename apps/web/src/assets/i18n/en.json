@@ -1042,7 +1042,7 @@
             "SPORTS_DESCRIPTION": "Games found in your TV guide, grouped across channels: what is live, what is a replay and where you can watch it. Works from the guide alone, without a sports service.",
             "OPEN_SPORTS": "Open Sports",
             "STALKER_CATALOG": "Local copy of Stalker catalogs",
-            "STALKER_CATALOG_DESCRIPTION": "Adds a sync button to Stalker sources. It can save a source's movies and series on this device, slowly and one page at a time, so the portal is not overloaded. Sections are still read from the network for now.",
+            "STALKER_CATALOG_DESCRIPTION": "Adds a sync button to Stalker sources. It can save a source's movies and series on this device, slowly and one page at a time, so the portal is not overloaded. Once a copy is complete, movie and series lists and search are read from it.",
             "SHOW_DETAILS": "Show details",
             "HIDE_DETAILS": "Hide details"
         },

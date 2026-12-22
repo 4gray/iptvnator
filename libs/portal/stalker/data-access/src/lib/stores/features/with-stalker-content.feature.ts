@@ -7,7 +7,11 @@ import {
     withState,
 } from '@ngrx/signals';
 import { createLogger } from '@iptvnator/portal/shared/util';
-import { DataService, ParentalLockService } from '@iptvnator/services';
+import {
+    DataService,
+    ParentalLockService,
+    SettingsStore,
+} from '@iptvnator/services';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { StalkerPortalRepairService } from '../../stalker-portal-repair.service';
 import { StalkerSessionService } from '../../stalker-session.service';
@@ -54,7 +58,8 @@ export function withStalkerContent() {
                 stalkerSession = inject(StalkerSessionService),
                 portalRepair = inject(StalkerPortalRepairService),
                 itvCache = inject(StalkerItvCacheService),
-                parentalLock = inject(ParentalLockService)
+                parentalLock = inject(ParentalLockService),
+                settings = inject(SettingsStore)
             ) => {
                 const runtime = createStalkerContentRuntime({
                     store: store as typeof store &
@@ -65,6 +70,7 @@ export function withStalkerContent() {
                     portalRepair,
                     itvCache,
                     parentalLock,
+                    localCatalog: () => settings.stalkerCatalogLab?.(),
                 });
                 const props = {
                     saveCatalogSimilarReturn: (navigationId: number): boolean =>

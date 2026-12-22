@@ -1042,7 +1042,7 @@
             "SPORTS_DESCRIPTION": "從您的節目表中找到的比賽，跨頻道彙整：哪些是直播、哪些是重播，以及可以在哪裡觀看。只靠節目表運作，不需要體育資料服務。",
             "OPEN_SPORTS": "開啟體育",
             "STALKER_CATALOG": "Stalker 目錄本機副本",
-            "STALKER_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。目前各分區仍從網路讀取。",
+            "STALKER_CATALOG_DESCRIPTION": "為 Stalker 來源加入同步按鈕。它可以把來源的電影和影集儲存到此裝置，緩慢地逐頁進行，以免入口網站過載。副本完成後，電影和影集清單以及搜尋會從副本讀取。",
             "SHOW_DETAILS": "顯示詳細資料",
             "HIDE_DETAILS": "隱藏詳細資料"
         },

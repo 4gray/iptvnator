@@ -1042,7 +1042,7 @@
             "SPORTS_DESCRIPTION": "Le partite trovate nella tua guida TV, raggruppate per canali: cosa è in diretta, cosa è una replica e dove puoi guardarlo. Funziona con la sola guida, senza un servizio sportivo.",
             "OPEN_SPORTS": "Apri Sport",
             "STALKER_CATALOG": "Copia locale dei cataloghi Stalker",
-            "STALKER_CATALOG_DESCRIPTION": "Aggiunge un pulsante di sincronizzazione alle sorgenti Stalker. Consente di salvare film e serie di una sorgente su questo dispositivo, lentamente e una pagina alla volta, per non sovraccaricare il portale. Per ora le sezioni vengono ancora lette dalla rete.",
+            "STALKER_CATALOG_DESCRIPTION": "Aggiunge un pulsante di sincronizzazione alle sorgenti Stalker. Consente di salvare film e serie di una sorgente su questo dispositivo, lentamente e una pagina alla volta, per non sovraccaricare il portale. Quando una copia è completa, gli elenchi di film e serie e la ricerca vengono letti da essa.",
             "SHOW_DETAILS": "Mostra dettagli",
             "HIDE_DETAILS": "Nascondi dettagli"
         },

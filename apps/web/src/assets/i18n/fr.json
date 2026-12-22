@@ -1042,7 +1042,7 @@
             "SPORTS_DESCRIPTION": "Les matchs trouvés dans votre guide TV, regroupés par chaînes : ce qui est en direct, ce qui est une rediffusion et où le regarder. Fonctionne avec le guide seul, sans service sportif.",
             "OPEN_SPORTS": "Ouvrir Sport",
             "STALKER_CATALOG": "Copie locale des catalogues Stalker",
-            "STALKER_CATALOG_DESCRIPTION": "Ajoute un bouton de synchronisation aux sources Stalker. Il permet d'enregistrer les films et séries d'une source sur cet appareil, lentement et page par page, pour ne pas surcharger le portail. Pour l'instant, les sections sont toujours lues depuis le réseau.",
+            "STALKER_CATALOG_DESCRIPTION": "Ajoute un bouton de synchronisation aux sources Stalker. Il permet d'enregistrer les films et séries d'une source sur cet appareil, lentement et page par page, pour ne pas surcharger le portail. Une fois la copie terminée, les listes de films et de séries et la recherche sont lues depuis celle-ci.",
             "SHOW_DETAILS": "Afficher les détails",
             "HIDE_DETAILS": "Masquer les détails"
         },

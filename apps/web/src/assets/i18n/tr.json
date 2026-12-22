@@ -1042,7 +1042,7 @@
             "SPORTS_DESCRIPTION": "TV rehberinizde bulunan maçlar, kanallar arasında gruplanmış olarak: hangisi canlı, hangisi tekrar ve nereden izleyebilirsiniz. Yalnızca rehberle çalışır, spor servisi gerekmez.",
             "OPEN_SPORTS": "Spor’u aç",
             "STALKER_CATALOG": "Stalker kataloglarının yerel kopyası",
-            "STALKER_CATALOG_DESCRIPTION": "Stalker kaynaklarına bir eşitleme düğmesi ekler. Bir kaynağın filmlerini ve dizilerini bu cihaza, portalı aşırı yüklememek için yavaşça ve sayfa sayfa kaydedebilir. Bölümler şimdilik yine ağdan okunur.",
+            "STALKER_CATALOG_DESCRIPTION": "Stalker kaynaklarına bir eşitleme düğmesi ekler. Bir kaynağın filmlerini ve dizilerini bu cihaza, portalı aşırı yüklememek için yavaşça ve sayfa sayfa kaydedebilir. Kopya tamamlandığında film ve dizi listeleri ile arama kopyadan okunur.",
             "SHOW_DETAILS": "Ayrıntıları göster",
             "HIDE_DETAILS": "Ayrıntıları gizle"
         },
