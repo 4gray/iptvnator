@@ -113,6 +113,8 @@ export interface Program {
 }
 export interface Playback {
     url: string;
+    /** Same media identity, with exact provider metadata recovered during resolution. */
+    media?: Media;
     requiresHeaders?: boolean;
 }
 export interface ProviderClient {

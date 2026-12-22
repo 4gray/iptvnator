@@ -196,6 +196,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
         try {
             const resolved = await provider.current!.resolve(item, job.signal);
             if (!lane.owns(job)) return false;
+            if (resolved.media?.id === item.id) item = resolved.media;
             playerOrigin.remember(originAtStart);
             setPlaying(item);
             if (item.kind === 'live') {

@@ -874,6 +874,12 @@ channel so an earlier channel's programme cannot flash while its replacement loa
 The TV drawer uses a translucent dark gradient supported by Chromium 68; it does
 not depend on backdrop blur, animate full-screen surfaces or capture native video.
 
+Restored Xtream episode records may lack a container extension. The TV verifies
+the exact canonical source/series/episode identity, requests fresh series
+details, and takes only the matching episode's unambiguous valid extension.
+It never guesses a codec or format and never rewrites the saved position during
+resolution; the enriched metadata is saved only by confirmed native playback.
+
 Native VOD resume waits for confirmed playback and seek readiness, retries
 ignored/rejected assignments at most every 750 ms, and requires a subsequent
 media event at the requested position with seeking complete. Metadata alone is
