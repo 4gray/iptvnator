@@ -21,6 +21,7 @@ export function useBackend(
     const [found, setFound] = useState<BackendInfo[]>([]);
     const lane = useRef(new LatestRequest());
     const manualRequest = useRef<AbortController>();
+    const committing = useRef<AbortController>();
     const initialized = useRef(false);
     const latest = useRef({ data, update });
     latest.current = { data, update };
@@ -49,12 +50,17 @@ export function useBackend(
         try {
             const info = await checkBackend(value, secret, job.signal);
             if (!lane.current.owns(job)) return false;
-            if (persist)
+            if (persist) {
+                // The verified settings write is serialized by the repository;
+                // once queued it is a commit, not a cancellable network check.
+                committing.current = job;
+                setStatus('Saving backend settings.');
                 await latest.current.update((d) => ({
                     ...d,
                     backend: info.url,
                     backendToken: secret,
                 }));
+            }
             if (!lane.current.owns(job)) return false;
             setUrl(info.url);
             setToken(secret);
@@ -71,6 +77,7 @@ export function useBackend(
                 );
             return false;
         } finally {
+            if (committing.current === job) committing.current = undefined;
             if (manualRequest.current === job)
                 manualRequest.current = undefined;
         }
@@ -115,7 +122,8 @@ export function useBackend(
     /** Back cancels setup or discovery, never the periodic health check. */
     function cancelPending() {
         const job = manualRequest.current;
-        if (!job || !lane.current.owns(job)) return false;
+        if (!job || committing.current === job || !lane.current.owns(job))
+            return false;
         cancel();
         return true;
     }

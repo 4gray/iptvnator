@@ -365,3 +365,50 @@ test('Back cancels a pending backend setup and never publishes a late successful
         release();
     }
 });
+
+test('Back during a verified backend save leaves the page without reporting cancellation', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream', { backend: '' });
+    await nav(page, 'Sources');
+    await fillTvField(page.getByLabel('IPTVnator backend URL'), backend);
+    await page.evaluate((address) => {
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (value, key) {
+            const request = put.call(this, value, key);
+            if (
+                this.name === 'state' &&
+                key === 'user' &&
+                value?.data?.backend === address
+            ) {
+                IDBObjectStore.prototype.put = put;
+                document.documentElement.dataset.backDuringSave = 'true';
+                document.activeElement?.dispatchEvent(
+                    new KeyboardEvent('keydown', {
+                        key: 'Escape',
+                        bubbles: true,
+                        cancelable: true,
+                    })
+                );
+            }
+            return request;
+        };
+    }, backend);
+    await page.getByRole('button', { name: 'Check and connect' }).click();
+    await expect(page.locator('html')).toHaveAttribute(
+        'data-back-during-save',
+        'true'
+    );
+    await expect(page.locator('[data-focus="nav:home"]')).toHaveAttribute(
+        'aria-current',
+        'page'
+    );
+    await nav(page, 'Sources');
+    await expect(page.locator('.connection-status')).toContainText('Connected');
+    await expect(page.getByLabel('IPTVnator backend URL')).toHaveValue(backend);
+    await page.reload();
+    await nav(page, 'Sources');
+    await expect(page.getByLabel('IPTVnator backend URL')).toHaveValue(backend);
+    await expect(page.locator('.connection-status')).toContainText('Connected');
+});

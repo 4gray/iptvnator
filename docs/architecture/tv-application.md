@@ -1292,7 +1292,9 @@ response is logged. The settings section includes the official logo and attribut
 ## Remote Back and connection ownership
 
 Dialogs, channel and programme overlays, and the Up next card retain their
-existing Back priority. With no modal open, Back dismisses visible fullscreen
+existing Back priority. A pending Next episode activation also takes priority:
+one Back cancels it and leaves fullscreen. With no modal or activation pending,
+Back dismisses visible fullscreen
 controls without stopping the video; a distinct subsequent Back leaves
 fullscreen and restores the playback origin. A held Back acts once even across
 view changes; arrow repeats and typing Backspace retain their normal behavior. Controls
@@ -1301,9 +1303,11 @@ deliberate input.
 
 Outside fullscreen, Back cancels an in-flight source connection or explicit
 backend setup/discovery. From Home it cancels without exiting the app; from
-other views it continues normal route navigation. Cancelled source attempts
-cannot publish a late ready or failed state and offer manual Retry connection.
-Periodic backend health checks are not treated as explicit setup.
+other views it continues normal route navigation. Backend setup is cancellable
+through verification, but once verified settings are queued to storage, Back
+navigates normally and the save completes with its actual result. Cancelled
+source attempts cannot publish a late ready or failed state and offer manual
+Retry connection. Periodic backend health checks are not treated as explicit setup.
 
 ## Horizontal navigation
 
