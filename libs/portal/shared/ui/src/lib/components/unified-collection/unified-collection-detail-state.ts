@@ -9,7 +9,12 @@ import {
     untracked,
     WritableSignal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+    NavigationSkipped,
+    NavigationSkippedCode,
+    Router,
+} from '@angular/router';
 import {
     clearNavigationStateKeys,
     CollectionContentType,
@@ -149,6 +154,28 @@ export function createCollectionDetailState(options: {
                 state: navigation.state,
             });
         });
+    });
+
+    // The inline detail shares the list's URL, so the router ignores a click
+    // on the section's own rail link. Clear in place: `history.back()` could
+    // leave the section when the detail was opened from the dashboard. A
+    // popstate is skipped the same way, but belongs to `syncFromHistory`.
+    router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+        if (
+            !(event instanceof NavigationSkipped) ||
+            event.code !== NavigationSkippedCode.IgnoredSameUrlNavigation
+        ) {
+            return;
+        }
+        const navigation = router.currentNavigation();
+        if (
+            item() &&
+            navigation?.trigger === 'imperative' &&
+            !navigation.extras.state
+        ) {
+            miniPlayer.closingInPlace();
+            clear();
+        }
     });
 
     const syncFromHistory = (): void => {
