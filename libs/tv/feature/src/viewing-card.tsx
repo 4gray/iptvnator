@@ -18,6 +18,7 @@ export function ViewingCard({
     progress,
     actions,
     date,
+    poster,
     historyOnly = false,
     serverHistory = false,
     focusKey = progress.item.id,
@@ -30,6 +31,7 @@ export function ViewingCard({
         leave: () => void;
     };
     date?: number;
+    poster?: string;
     historyOnly?: boolean;
     serverHistory?: boolean;
     focusKey?: string;
@@ -63,10 +65,13 @@ export function ViewingCard({
                 }
                 focusKey={focusKey}
                 sourceName={source?.name ?? 'Source unavailable'}
-                poster={storedMediaPoster(item, source, [
-                    ...tv.home,
-                    ...tv.favoriteItems(),
-                ])}
+                poster={
+                    poster ??
+                    storedMediaPoster(item, source, [
+                        ...tv.home,
+                        ...tv.favoriteItems(),
+                    ])
+                }
                 open={() => {
                     actions.leave();
                     origin.current = navigationOrigin(focusKey);

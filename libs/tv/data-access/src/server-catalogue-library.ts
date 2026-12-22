@@ -37,7 +37,14 @@ export class ServerCatalogueLibrary extends ServerLibrary {
         const params = new URLSearchParams();
         for (const [key, value] of Object.entries(query)) {
             if (key !== 'refresh' || value)
-                params.set(key, key === 'refresh' ? '1' : String(value));
+                params.set(
+                    key,
+                    key === 'refresh'
+                        ? '1'
+                        : key === 'ids'
+                          ? JSON.stringify(value)
+                          : String(value)
+                );
         }
         return this.profileRequest(
             '/playlists/' + encodeURIComponent(sourceId) + '/catalog?' + params,

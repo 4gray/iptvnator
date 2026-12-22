@@ -884,6 +884,13 @@ grid's page sequence. Details, episodes, EPG and playback stay on the
 existing provider gateway. The original local list cache remains usable
 after an explicit switch back.
 
+Saved Favorites and History covers without artwork can request exact provider
+IDs from the verified stored Xtream catalogue in sequential bounded batches.
+Only the selected TV view owns the temporary cover projection; source changes,
+profile changes and consent changes discard it. No personal record or provider
+credential is published or persisted by this lookup. Older servers and direct
+browsing retain their existing cover fallback.
+
 ## Optional shared favorites
 
 Library settings can opt into the existing `favorites-v1` API for the selected

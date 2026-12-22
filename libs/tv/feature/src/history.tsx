@@ -1,3 +1,4 @@
+import { useCatalogueArtwork } from './use-catalogue-artwork';
 import { Empty, restoreFocus } from '@iptvnator/tv/ui';
 import type { Media } from '@iptvnator/tv/util';
 import type { TvModel } from './use-tv';
@@ -36,6 +37,12 @@ export function History({
         returnIndex >= 0
             ? Math.floor(returnIndex / PAGE_SIZE)
             : Math.max(0, Math.min(tv.route.page, pages - 1));
+    const artwork = useCatalogueArtwork(
+        tv,
+        entries
+            .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+            .map((p) => p.item)
+    );
     useLayoutEffect(() => {
         if (tv.fullscreen || !returnFocus) return;
         const fromPlayback = !!played.current;
@@ -101,6 +108,11 @@ export function History({
                                 }
                                 progress={
                                     position ? { ...position, item: p.item } : p
+                                }
+                                poster={
+                                    p.item.poster
+                                        ? undefined
+                                        : artwork(p.item).poster
                                 }
                                 date={p.updated}
                                 focusKey={`history:${p.item.id}`}
