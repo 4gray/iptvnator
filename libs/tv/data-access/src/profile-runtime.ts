@@ -118,8 +118,13 @@ export class ProfileRuntime {
             this.retire
         );
     }
-    returnToDefault() {
-        return this.repository.returnToDefault(this.checkpoint, this.retire);
+    returnToDefault(verify?: () => Promise<void>, signal?: AbortSignal) {
+        return this.repository.returnToDefault(
+            this.checkpoint,
+            this.retire,
+            verify,
+            signal
+        );
     }
 }
 

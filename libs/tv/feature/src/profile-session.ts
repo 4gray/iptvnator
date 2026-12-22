@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import {
     NativePlayer,
     ProfileRuntime,
+    ProfileCheckpointError,
     ServerLibrary,
     UserDataRepository,
     UserDataStorage,
@@ -86,6 +87,7 @@ export function useProfileSession() {
     const listedConnection = useRef<string>();
     const [listing, setListing] = useState(false);
     const [listFailed, setListFailed] = useState(false);
+    const [listError, setListError] = useState('');
     const [refresh, setRefresh] = useState(0);
     const [retired, setRetired] = useState(false);
     const retiredRef = useRef(false);
@@ -144,10 +146,62 @@ export function useProfileSession() {
             connection.current = binding;
             setKnownEnabled(false);
         }
-        const finish = (list?: ServerProfileList, failed = false) => {
+        const finish = async (list?: ServerProfileList, failed = false) => {
             if (abort.signal.aborted) return;
             listedConnection.current = list?.enabled ? binding : undefined;
             setProfiles(list?.enabled ? list : undefined);
+            // Only an explicit, authenticated disabled list changes a live
+            // named owner. Recheck after saving its final checkpoint so an
+            // enabled (possibly PIN-protected) Default cannot be entered.
+            if (
+                !failed &&
+                list?.enabled === false &&
+                repo.current?.isNamedProfile &&
+                library
+            ) {
+                const attempt = ++sequence.current;
+                try {
+                    const currentRuntime = runtime.current;
+                    if (!currentRuntime)
+                        throw new Error('Profile runtime unavailable.');
+                    await currentRuntime.returnToDefault(async () => {
+                        const confirmed = await discoverProfiles(
+                            library,
+                            abort.signal
+                        );
+                        if (
+                            abort.signal.aborted ||
+                            binding !== bindingOf(repo.current?.data.library) ||
+                            !confirmed ||
+                            confirmed.enabled
+                        )
+                            throw new Error('Server profile policy changed.');
+                    }, abort.signal);
+                    if (abort.signal.aborted || sequence.current !== attempt)
+                        return;
+                    setPickerOpen(false);
+                    setStartupLocked(false);
+                } catch (error) {
+                    if (!abort.signal.aborted && sequence.current === attempt) {
+                        setListError(
+                            error instanceof ProfileCheckpointError
+                                ? error.message
+                                : 'Could not verify disabled server profiles. Retry before switching.'
+                        );
+                        setListFailed(true);
+                        setListing(false);
+                    }
+                    return;
+                } finally {
+                    if (sequence.current === attempt) renewView();
+                }
+            }
+            // An unsupported capability is not verified disabled policy.
+            failed ||=
+                !!library &&
+                !list &&
+                (!!repo.current?.isNamedProfile ||
+                    knownProtectedDefault(library));
             const protectedOffline =
                 failed && !!library && knownProtectedDefault(library);
             if (!failed) {
@@ -175,6 +229,7 @@ export function useProfileSession() {
         }
         setListing(true);
         setListFailed(false);
+        setListError('');
         setProfiles(undefined);
         void discoverProfiles(library, abort.signal).then(
             (list) => finish(list),
@@ -216,6 +271,7 @@ export function useProfileSession() {
         profiles,
         listing,
         listFailed,
+        listError,
         named,
         profileName,
         canChoose: knownEnabled || named,
