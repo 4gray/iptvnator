@@ -776,8 +776,31 @@ once the switch succeeds, cancelling its route,
 catalogue, source and favorite actions; callbacks use the view's captured
 generation and signal. The same library and source settings remain available in
 the freshly mounted view. Local favorites/history/resume edits target only the
-selected scope. Named shared favorites are optional per profile; remote history
-and resume sync and kids' parental enforcement remain separate work.
+selected scope. Named shared favorites and read-only server viewing progress are optional per
+profile. Remote activity uploads, recently viewed history sync and kids'
+parental enforcement remain separate work.
+
+## Optional server viewing progress (read-only)
+
+Library & sync offers "Read from server" for linked Xtream sources. Consent is
+specific to the selected verified adult profile, normalized library URL and
+instance, independently of favorites. Older servers without activity-v1
+cannot enable this mode. The TV verifies the live library instance, provider
+account and independently tracked activity source incarnation; every named page
+has the exact scope, and malformed or foreign address/state, cursor loops,
+replacement and cancellation are rejected. The Default list keeps its
+historical unscoped route. No activity request may upload data.
+
+The validated activity snapshot is transient and owned by the current view and
+consent generation. It overlays resume/watched state in detail, episode and
+Home Continue watching displays and playback resume, but never rewrites the
+locally persisted positions or recently viewed history. Local playback/manual
+edits newer than the server state or made during the read take precedence,
+including manual edits whose history timestamp is unchanged. Disabling,
+changing the library or profile, or a failed refresh removes the remote
+projection; local data remains available. Receiving Stalker/M3U activity,
+durable outbound begin/checkpoint/watch synchronization and remote recently
+viewed history are not part of this read-only mode.
 
 ## Optional shared favorites
 
@@ -790,7 +813,8 @@ keys already confined to a verified named record are normalized in its
 projection. Connecting sources alone never enables sharing. Enabling offers
 an explicit local import; declining keeps the archive untouched. Linked Xtream,
 Stalker and M3U favorites use the shared typed references, while episodes and
-unlinked sources stay local. History and resume positions are not synchronized.
+unlinked sources stay local. Favorites consent is independent from viewing
+progress and does not enable any activity or history request.
 
 The TV stores membership and its outbox together in its existing IndexedDB record.
 Current shared membership, including removals, projects over matching local rows;

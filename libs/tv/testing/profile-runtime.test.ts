@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     sameFavoriteScope,
+    activityReadEnabled,
+    createActivityReadConsent,
     favoriteContextKey,
     queueFavorite,
     pendingFavorites,
@@ -319,5 +321,42 @@ test('named queue and merge preserve exact profile and consent without affecting
             (await storage.readProfileState(library, a)).sharedFavorites
         ).length,
         1
+    );
+});
+
+test('server activity consent is isolated per verified profile and exact library without mutating Default', async (t) => {
+    server(t);
+    const { repo, storage, library } = await setup(t);
+    await repo.update((data) => ({
+        ...data,
+        activityReadConsent: createActivityReadConsent(data),
+    }));
+    const defaultConsent = repo.data.activityReadConsent;
+    assert.equal(activityReadEnabled(repo.data), true);
+    await repo.activateProfile(aId, '1234', signal(), () => undefined);
+    assert.equal(activityReadEnabled(repo.data), false);
+    await repo.update((data) => ({
+        ...data,
+        activityReadConsent: createActivityReadConsent(data),
+    }));
+    const aConsent = repo.data.activityReadConsent;
+    assert.equal(aConsent?.scope, a.scope);
+    assert.equal(activityReadEnabled(repo.data), true);
+    await repo.activateProfile(bId, '', signal(), () => undefined);
+    assert.equal(activityReadEnabled(repo.data), false);
+    await repo.activateProfile(aId, '1234', signal(), () => undefined);
+    assert.deepEqual(repo.data.activityReadConsent, aConsent);
+    assert.deepEqual(
+        (await storage.read()).activityReadConsent,
+        defaultConsent
+    );
+    await assert.rejects(
+        storage.updateProfileState(library, a, (state) => ({
+            ...state,
+            activityReadConsent: {
+                ...aConsent!,
+                url: 'https://other.test/api',
+            },
+        }))
     );
 });

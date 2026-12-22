@@ -162,6 +162,10 @@ export interface Progress {
     revision?: number;
     /** Legacy manual status fence from before playback revisions. */
     watchedUpdated?: number;
+    /** Manual viewing changes need their own clock, separate from recently viewed ordering. */
+    activityLocalModifiedAt?: number;
+    /** In-memory remote overlay only, never persisted as local playback. */
+    activityRemote?: boolean;
 }
 export interface LibrarySettings {
     url: string;
@@ -170,6 +174,13 @@ export interface LibrarySettings {
     lastSync: number;
     /** Original local sources survive linking, server deletion and disconnect. */
     originals: Record<string, Source>;
+}
+/** Read-only server activity consent is bound to the exact library and personal scope. */
+export interface ActivityReadConsent {
+    url: string;
+    instanceId: string;
+    scope: string;
+    generation: string;
 }
 /** Shared favorite projection plus outbox, keyed by favoriteAddressKey. */
 export interface SharedFavoriteEntry {
@@ -197,6 +208,7 @@ export interface UserData {
     sharedFavorites: Record<string, SharedFavoriteEntry>;
     /** Verified source contexts keyed by server playlist id. */
     sharedFavoriteContexts: Record<string, FavoriteSourceContext>;
+    activityReadConsent?: ActivityReadConsent;
     history: Progress[];
     positions: Record<string, Progress>;
     catalogSort: CatalogSortPreferences;
@@ -219,6 +231,7 @@ export type ProfilePersonalState = Pick<
     | 'favoritesConsent'
     | 'sharedFavorites'
     | 'sharedFavoriteContexts'
+    | 'activityReadConsent'
     | 'history'
     | 'positions'
 >;

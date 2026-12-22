@@ -1,6 +1,10 @@
+import { ACTIVITY_SYNC_CAPABILITY } from '@iptvnator/shared/interfaces/activity-sync';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     DEFAULT_PROFILE_ID,
+    DEFAULT_PERSONAL_SCOPE,
+    parsePersonalScope,
+    type PersonalScope,
     PROFILE_LIMIT,
     PROFILES_CAPABILITY,
     parseServerProfileList,
@@ -220,6 +224,53 @@ export class ServerLibrary {
             throw new LibraryError('Server profiles changed. Choose again.');
         return selected;
     }
+    async supportsActivity(signal: AbortSignal) {
+        this.requireProfileRequest(signal);
+        const info = await this.inspect(signal);
+        this.requireProfileRequest(signal);
+        return (
+            Array.isArray(info.capabilities) &&
+            info.capabilities.includes(ACTIVITY_SYNC_CAPABILITY)
+        );
+    }
+
+    async activitySource(sourceId: string, signal: AbortSignal) {
+        const document = (await this.profileRequest(
+            '/playlists/' + encodeURIComponent(sourceId),
+            signal
+        )) as Playlist;
+        return librarySource(document, this.expectedInstance);
+    }
+
+    activityContext(sourceId: string, signal: AbortSignal) {
+        return this.profileRequest(
+            '/activity/sources/' + encodeURIComponent(sourceId),
+            signal
+        );
+    }
+
+    activityPage(
+        sourceId: string,
+        scope: PersonalScope,
+        signal: AbortSignal,
+        cursor?: string
+    ) {
+        const verified = parsePersonalScope(scope);
+        const query = [
+            ...(verified === DEFAULT_PERSONAL_SCOPE
+                ? []
+                : ['scope=' + encodeURIComponent(verified)]),
+            ...(cursor ? ['cursor=' + encodeURIComponent(cursor)] : []),
+        ].join('&');
+        return this.profileRequest(
+            '/activity/sources/' +
+                encodeURIComponent(sourceId) +
+                '/items' +
+                (query ? '?' + query : ''),
+            signal
+        );
+    }
+
     async read(
         signal: AbortSignal
     ): Promise<{ settings: LibrarySettings; sources: Source[] }> {

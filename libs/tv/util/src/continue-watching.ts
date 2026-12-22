@@ -9,7 +9,11 @@ export function continueWatching(
     lists = new Map<string, Media[]>()
 ): Progress[] {
     const seen = new Set<string>();
-    return data.history
+    const localIds = new Set(data.history.map((p) => p.item.id));
+    const remote = Object.values(data.positions).filter(
+        (p) => p.activityRemote && !localIds.has(p.item.id)
+    );
+    return [...data.history, ...remote]
         .map((progress, ordinal) => ({ progress, ordinal }))
         .filter(
             ({ progress: p }) =>
