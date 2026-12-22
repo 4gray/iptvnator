@@ -9,7 +9,7 @@ import { useHomeFeature } from './use-home-feature';
 import { PageHeader } from './page-header';
 import { Favorites } from './favorites';
 import { History } from './history';
-import { usePlayerControls } from './player-controls';
+import { playerNeedsAttention, usePlayerControls } from './player-controls';
 import { useEffect, useRef } from 'preact/hooks';
 import { useTv } from './use-tv';
 import { MainRail } from './main-rail';
@@ -116,11 +116,10 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
                   )
                 : tv.home,
     };
-    const element = video.current;
     const controls = usePlayerControls(
         tv.fullscreen,
-        !!overlay.panel || (element?.paused ?? true),
-        vod.activating || !!tv.error || !!tv.progressSaveNotice.message
+        !!overlay.panel || (video.current?.paused ?? true),
+        playerNeedsAttention(tv, vod.activating)
     );
     const openSources = () => {
         homeActions.leave();

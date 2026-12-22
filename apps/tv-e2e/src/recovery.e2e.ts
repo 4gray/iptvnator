@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { workspaceRoot } from '@nx/devkit';
 import {
     fillTvField,
@@ -255,63 +255,83 @@ test('Back cancels a pending playback resolution before it can publish fullscree
     }
 });
 
-for (const screen of ['Home', 'Movies']) {
-    test(`Back cancels a pending source connection from ${screen} without trapping navigation`, async ({
+/** Hold the source connection so a test can press Back while it is pending. */
+async function holdSourceConnection(page: Page) {
+    let release!: () => void;
+    let requested = false;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${backend}/provider-targets`, async (route) => {
+        requested = true;
+        await held;
+        await route.continue().catch(() => undefined);
+    });
+    return { release, requested: () => requested };
+}
+
+test('Back on Home cancels a pending source connection and offers a retry', async ({
+    page,
+}) => {
+    await start(page);
+    await addSource(page, 'xtream');
+    const connection = await holdSourceConnection(page);
+    try {
+        await nav(page, 'Sources');
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        await page.getByRole('button', { name: 'Save and connect' }).click();
+        await expect.poll(connection.requested).toBe(true);
+        await expect(page.locator('.loading')).toContainText(
+            'Connecting to your source'
+        );
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('alert')).toContainText(
+            'Connection cancelled'
+        );
+        await expect(page.locator('.loading')).toBeHidden();
+        await expect(page.locator('[data-focus="nav:home"]')).toHaveAttribute(
+            'aria-current',
+            'page'
+        );
+        connection.release();
+        await page.unroute(`${backend}/provider-targets`);
+        await page.getByRole('button', { name: 'Retry connection' }).click();
+        await expect(page.locator('.loading')).toBeHidden();
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        await nav(page, 'Settings');
+        await page.getByRole('tab', { name: /^Diagnostics/ }).click();
+        await expect(page.getByRole('tabpanel')).toContainText(
+            'Connection cancelled'
+        );
+    } finally {
+        connection.release();
+    }
+});
+
+for (const screen of ['Movies', 'Settings']) {
+    test(`Back from ${screen} leaves a source that is still starting connected`, async ({
         page,
     }) => {
         await start(page);
         await addSource(page, 'xtream');
-        let requested = false;
-        let release!: () => void;
-        const held = new Promise<void>((resolve) => (release = resolve));
-        await page.route(`${backend}/provider-targets`, async (route) => {
-            requested = true;
-            await held;
-            await route.continue().catch(() => undefined);
-        });
+        const connection = await holdSourceConnection(page);
         try {
-            await nav(page, 'Sources');
+            await page.reload();
+            await expect.poll(connection.requested).toBe(true);
             await page
-                .getByRole('button', { name: 'Edit', exact: true })
+                .getByRole('navigation')
+                .getByRole('button', { name: screen })
                 .click();
-            await page
-                .getByRole('button', { name: 'Save and connect' })
-                .click();
-            await expect.poll(() => requested).toBe(true);
-            await expect(page.locator('.loading')).toContainText(
-                'Connecting to your source'
-            );
-            if (screen === 'Movies') {
-                await page
-                    .getByRole('navigation')
-                    .getByRole('button', { name: 'Movies' })
-                    .click();
-                await expect(
-                    page.getByRole('heading', { name: 'Movies', exact: true })
-                ).toBeVisible();
-            }
             await page.keyboard.press('Escape');
-            await expect(page.getByRole('alert')).toContainText(
-                'Connection cancelled'
-            );
-            await expect(page.locator('.loading')).toBeHidden();
             await expect(
                 page.locator('[data-focus="nav:home"]')
             ).toHaveAttribute('aria-current', 'page');
-            release();
-            await page.unroute(`${backend}/provider-targets`);
-            await page
-                .getByRole('button', { name: 'Retry connection' })
-                .click();
+            await expect(page.locator('.loading')).toContainText(
+                'Connecting to your source'
+            );
+            connection.release();
             await expect(page.locator('.loading')).toBeHidden();
             await expect(page.getByRole('alert')).toHaveCount(0);
-            await nav(page, 'Settings');
-            await page.getByRole('tab', { name: /^Diagnostics/ }).click();
-            await expect(page.getByRole('tabpanel')).toContainText(
-                'Connection cancelled'
-            );
         } finally {
-            release();
+            connection.release();
         }
     });
 }
